@@ -1,7 +1,10 @@
 import {
+  isSuccessfulRun,
   activeDeliveryScopeSchema,
   type ActiveDeliveryScope,
   type ActiveDeliveryWork,
+  type LiveDeliveryState,
+  type RunResult,
 } from '@876/projects/contracts'
 import {
   classifyLiveDelivery,
@@ -10,6 +13,27 @@ import {
 } from './delivery.live-state.js'
 import { getLogger } from '../../platform/logger.js'
 const log = getLogger('live-delivery')
+const LIFECYCLE_LABELS: Record<LiveDeliveryState, string> = {
+  live: 'Live',
+  verifying: 'Verifying',
+  waiting: 'Waiting',
+  handoff: 'Handing off',
+  blocked: 'Blocked',
+  paused: 'Paused',
+  'needs-attention': 'Needs attention',
+  'ready-to-finalize': 'Ready to finalize',
+  'completed-recently': 'Completed',
+  'failed-recently': 'Failed',
+  'interrupted-recently': 'Interrupted',
+}
+const RESULT_LABELS: Record<RunResult, string> = {
+  completed: 'Completed',
+  partial: 'Partially completed',
+  blocked: 'Blocked attempt',
+  failed: 'Failed',
+  canceled: 'Canceled',
+  interrupted: 'Interrupted',
+}
 
 export function decorateScope(
   scope: ActiveDeliveryScope,
@@ -36,26 +60,23 @@ export function decorateScope(
       ...executions.map((execution) => execution.lastActivityAt ?? 0),
       ...work.map((item) => item.harnessSession?.admittedAt ?? 0)
     ) || null
-  const nonterminal =
-    (!work.length &&
-      scope.scope.kind === 'milestone' &&
-      !['completed', 'canceled'].includes(scope.scope.status)) ||
-    work.some(
-      (item) =>
-        (item.run &&
-          !['completed', 'failed', 'canceled'].includes(item.run.status)) ||
-        (!item.run &&
-          item.harnessSession?.status === 'active' &&
-          item.harnessSession.admittedAt != null)
-    )
-  const completedAt =
-    scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
+  const nonterminal = work.some(
+    (item) =>
+      (item.run &&
+        !['completed', 'failed', 'canceled'].includes(item.run.status)) ||
+      (!item.run &&
+        item.harnessSession?.status === 'active' &&
+        item.harnessSession.admittedAt != null)
+  )
+  const completedAt = !work.length
+    ? (milestoneCompletedAt ?? scope.lastCompletedIssue?.completedAt ?? null)
+    : scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
       ? milestoneCompletedAt
       : !nonterminal
         ? Math.max(
             0,
             ...work
-              .filter((item) => item.run?.status === 'completed')
+              .filter((item) => item.run != null && isSuccessfulRun(item.run))
               .map((item) => item.run?.completedAt ?? item.latestActivity.at)
           ) || null
         : null
@@ -63,7 +84,10 @@ export function decorateScope(
     ? Math.max(
         0,
         ...work
-          .filter((item) => item.run?.status === 'failed')
+          .filter(
+            (item) =>
+              item.run?.status === 'failed' || item.run?.result === 'failed'
+          )
           .map((item) => item.run?.completedAt ?? item.latestActivity.at)
       ) || null
     : null
@@ -153,6 +177,22 @@ export function decorateScope(
       )
     : null
   const classification = classifyLiveDelivery({
+    readiness:
+      work.length &&
+      work.every(
+        (item) =>
+          item.finalizationReadiness === 'ready' ||
+          item.finalizationReadiness === 'terminal'
+      )
+        ? 'ready'
+        : 'not-ready',
+    interruptedAt:
+      Math.max(
+        0,
+        ...work
+          .filter((item) => item.run?.result === 'interrupted')
+          .map((item) => item.run?.completedAt ?? 0)
+      ) || null,
     now,
     liveAgents: live.length,
     nonterminal,
@@ -196,7 +236,7 @@ export function decorateScope(
   ) {
     classification.state = 'needs-attention'
     classification.reason = 'Delivery activity without an execution record'
-    classification.homeVisible = false
+    classification.homeVisible = true
     classification.attentionVisible = true
   }
   if (
@@ -205,12 +245,40 @@ export function decorateScope(
     now - scope.lastCompletedIssue.completedAt <= HANDOFF_GRACE_SECONDS &&
     scope.nextIssue
   ) {
-    classification.state = 'handoff'
+    classification.state = 'needs-attention'
     classification.homeVisible = true
-    classification.attentionVisible = false
+    classification.attentionVisible = true
     classification.reason = 'Recent Issue completion; next Issue is ready'
   }
   scope.lifecycle = {
+    label:
+      !nonterminal && primary?.run?.result
+        ? RESULT_LABELS[primary.run.result]
+        : LIFECYCLE_LABELS[classification.state],
+    readiness: !nonterminal
+      ? 'terminal'
+      : work.some((item) => item.finalizationReadiness === 'blocked')
+        ? 'blocked'
+        : work.length &&
+            work.every((item) =>
+              ['ready', 'terminal'].includes(item.finalizationReadiness ?? '')
+            )
+          ? 'ready'
+          : 'not-ready',
+    runtime: live.length
+      ? 'live'
+      : !executions.length
+        ? 'none'
+        : executions.every((execution) => execution.finishedAt != null)
+          ? 'stopped'
+          : 'no-signal',
+    section: ['live', 'verifying'].includes(classification.state)
+      ? 'live'
+      : classification.state === 'waiting'
+        ? 'waiting'
+        : nonterminal
+          ? 'attention'
+          : 'recent',
     state: classification.state,
     reason: classification.reason,
     startedAt:
@@ -230,6 +298,16 @@ export function decorateScope(
             execution.parentExecutionId === null
         ).length > 1
     ),
+  }
+  if (work.some((item) => item.run?.issueLifecycleBlocked)) {
+    classification.state = 'needs-attention'
+    classification.attentionVisible = true
+    classification.homeVisible = true
+    scope.lifecycle.state = 'needs-attention'
+    scope.lifecycle.section = 'attention'
+    scope.lifecycle.label = 'Issue completion blocked'
+    scope.lifecycle.reason =
+      'The attempt completed, but the Issue workflow transition needs attention.'
   }
   if (!Number.isFinite(scope.lifecycle.startedAt))
     scope.lifecycle.startedAt = null
@@ -294,4 +372,72 @@ export function decorateScope(
     'live_delivery_classified'
   )
   return { scope: activeDeliveryScopeSchema.parse(scope), classification }
+}
+
+export function projectWorkLifecycle(work: ActiveDeliveryWork, now: number) {
+  const executions = [
+    ...work.activeExecutions,
+    ...(work.orchestrator ? [work.orchestrator] : []),
+  ]
+  const live = executions.filter(
+    (execution) =>
+      execution.status === 'running' &&
+      execution.presence?.state === 'live' &&
+      execution.presence.expiresAt != null &&
+      execution.presence.expiresAt >= now
+  )
+  const nonterminal = work.run
+    ? !['completed', 'failed', 'canceled'].includes(work.run.status)
+    : work.harnessSession?.status === 'active'
+  const readiness = nonterminal
+    ? (work.finalizationReadiness ?? 'not-ready')
+    : 'terminal'
+  const classification = classifyLiveDelivery({
+    now,
+    nonterminal,
+    readiness,
+    liveAgents: live.length,
+    lastActivityAt: work.meaningfulActivityAt ?? null,
+    verifying: work.run?.status === 'verifying',
+    declaredWait: work.run?.declaredWait,
+    completedAt:
+      work.run?.result === 'failed' || work.run?.result === 'interrupted'
+        ? null
+        : work.run?.completedAt,
+    failedAt:
+      work.run?.result === 'failed' || work.run?.status === 'failed'
+        ? work.run.completedAt
+        : null,
+    interruptedAt:
+      work.run?.result === 'interrupted' ? work.run.completedAt : null,
+  })
+  return {
+    readiness,
+    runtime: live.length
+      ? ('live' as const)
+      : !executions.length
+        ? ('none' as const)
+        : executions.every((execution) => execution.finishedAt != null)
+          ? ('stopped' as const)
+          : ('no-signal' as const),
+    section: work.run?.issueLifecycleBlocked
+      ? ('attention' as const)
+      : live.length
+        ? ('live' as const)
+        : classification.state === 'waiting'
+          ? ('waiting' as const)
+          : nonterminal
+            ? ('attention' as const)
+            : ('recent' as const),
+    label: work.run?.issueLifecycleBlocked
+      ? 'Issue completion blocked'
+      : !nonterminal && work.run?.result
+        ? RESULT_LABELS[work.run.result]
+        : LIFECYCLE_LABELS[classification.state],
+    reason: classification.reason,
+    actions:
+      nonterminal && !live.length
+        ? (['resume', 'finalize', 'finalize-with-gaps', 'interrupt'] as const)
+        : [],
+  }
 }

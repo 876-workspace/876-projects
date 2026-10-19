@@ -62,8 +62,7 @@ Keep a root Execution Live until both its Run and root Execution are terminal.
 A completed assistant turn does not end the Run: the native presence companion
 renews across turn boundaries and stops after both records become terminal, the
 native session ends, or its owning host exits. Finish delegated Executions first, call
-`runs_complete` with `finalizingExecutionId` for the active root Execution, then
-immediately mark that root Execution completed. Stopping its adapter is the
+`runs_complete` once with `finalizingExecutionId`, result, completionSummary and final taskResolutions. The server terminalizes the Run and root Execution and completes the eligible Issue atomically. Stopping its adapter is the
 final handoff step. Never finish the root Execution before the Run, because
 active Executions block Run completion.
 
@@ -322,13 +321,13 @@ Do not use Issue comments for mechanical Step progress such as “started UI” 
 ### At completion and handoff
 
 - Submit a `final` execution report summarizing scope, key decisions, meaningful files/areas, migration notes, verification, known limitations, documentation, and follow-up Issues.
-- Record required verification and development links, including the PR when available. Finish the implementation and terminate real executions truthfully, then complete the Run; a completed Run does not complete its Milestone. Tracking gaps never block termination: missing Plans, Reports, verification, docs, or reconciliation stay visible through `trackingHealth` and may be repaired later. Read `development_context` after completion to inspect `trackingHealth`.
+- Record required verification and development links, including the PR when available. Finish the implementation and children, then call runs_complete once with the admitted root, truthful result, summary and final Task resolutions; a completed Run does not complete its Milestone. Successful completion requires semantic Tasks, required verification and acceptance criteria to pass or be validly waived. Partial, blocked, failed, canceled and interrupted outcomes preserve unresolved work without claiming success. Optional tracking gaps remain visible through `trackingHealth`. Read `development_context` after completion to inspect `trackingHealth`.
 - Reconcile durable documentation and Software Entity context when the change warrants it.
 - Before ending, ask whether a fresh session can resume or review from `run_context`, the plan, Reports, verification, and development links without the original conversation. If not, bring Projects current.
 
 ### Implementation lifecycle vs tracking health
 
-Run status describes the lifecycle of the development attempt. Its `result` and `completionSummary` record what actually happened (`completed`, `partial`, `failed`, `blocked`, or `canceled`); tracking health describes how completely Projects recorded and reconciled it (`complete`, `attention-required`, or `degraded`). A terminal Run with gaps is valid; gaps never keep the agent active, and later reconciliation can move tracking to `complete` without changing the Run's completion time. Tracking `unavailable` means the caller could not reach Projects at all; it is a client-side projection, never a server-computed state. Tracking-v2 completion calls require a result and a non-empty completion summary.
+Run status describes the lifecycle of the development attempt. Its `result` and `completionSummary` record what actually happened (`completed`, `partial`, `failed`, `blocked`, `canceled`, or `interrupted`); tracking health describes how completely Projects recorded and reconciled it (`complete`, `attention-required`, or `degraded`). A terminal Run with gaps is valid; gaps never keep the agent active, and later reconciliation can move tracking to `complete` without changing the Run's completion time. Tracking `unavailable` means the caller could not reach Projects at all; it is a client-side projection, never a server-computed state. Every finalization requires a result and a non-empty completion summary.
 
 Example A — fully healthy:
 
@@ -385,7 +384,7 @@ At start, read the Issue/comments, compact implementation context, and Milestone
 - `issue_comment` is for reporting findings, asking a question, and recording a decision — write a comment when you make a design decision the issue does not record.
 - Prefer updating an existing issue with `issue_update` over filing a near-duplicate.
 - Comment and description bodies are **markdown**.
-- Do not close or re-status an issue unless you were asked to.
+- Delivery starts the Issue when real implementation begins and completes the eligible Issue after successful Run finalization. New implementation after a terminal Run creates a new Run and reopens the Issue.
 
 ## Agent authority
 
@@ -547,7 +546,7 @@ report their own identities rather than inheriting that example.
 
 Register the real root before dispatching workers and keep it running through
 integration, verification and Run completion. Complete the Run while the root
-Execution is still running, then finish that Execution and stop its adapter.
+Execution is still running. The server terminalizes that Execution in the finalization transaction; stop its adapter afterwards.
 Each child finishes independently. Live View groups those executions under the
 actual Project/Milestone/Issue and Run; a child exit must not end the root's
 lease. Supported native companions observe Codex and Muse task start/end events
@@ -615,7 +614,7 @@ Never load unrelated report bodies or infer completion from expired presence.
 - Record design decisions, progress, and questions with `issue_comment`.
 - Use Markdown for all issue descriptions and comment bodies.
 - Prefer updating an existing issue (`issue_update`) over filing duplicates.
-- Never close or change an issue's status unless explicitly asked.
+- Issue lifecycle follows authorized implementation: started on real work, completed after eligible successful finalization, reopened for follow-up work.
 ```
 
 ## Connecting the server
@@ -785,3 +784,7 @@ Planning presentation follows explicit user instructions, repository/harness/
 organization rules, project conventions, linked Plans/docs, optional Projects
 presentation guidance, then fallback defaults. `planning_capabilities_get`
 reports implemented capabilities without prescribing how an agent should plan.
+
+## Delivery lifecycle contract
+
+Starting real implementation moves the Issue to started; planning or review alone does not. Keep semantic Tasks current. When authorized work and required checks are complete, call runs_complete once with finalizingExecutionId, result, completionSummary and final taskResolutions. The server atomically finalizes the Run, root Execution and eligible Issue. Git artifacts are required only when the assignment or close policy requires them. If work cannot fully finish, finalize truthfully as partial, blocked, failed or canceled and state what remains. Further work after a terminal Run creates a new Run; never reopen a terminal Run.

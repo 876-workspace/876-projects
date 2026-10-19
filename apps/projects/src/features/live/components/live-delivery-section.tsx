@@ -68,11 +68,18 @@ export function LiveDeliverySection({
     now - lastSuccessAt > MAX_STALE_RETAIN_SECONDS
   const retained = collapsed ? [] : scopes
   const primary = retained.filter(
-    (scope) => scope.lifecycle?.state !== 'needs-attention'
+    (scope) =>
+      !['needs-attention', 'ready-to-finalize'].includes(
+        scope.lifecycle?.state ?? ''
+      )
   )
   const visible = includeAttention ? primary : homeLiveScopes(retained)
   const attention = includeAttention
-    ? retained.filter((scope) => scope.lifecycle?.state === 'needs-attention')
+    ? retained.filter((scope) =>
+        ['needs-attention', 'ready-to-finalize'].includes(
+          scope.lifecycle?.state ?? ''
+        )
+      )
     : []
   const liveExecutions = new Set(
     scopes
@@ -249,11 +256,15 @@ export function LiveDeliverySection({
             {[
               { title: 'Live now', states: ['live'] },
               { title: 'Verifying', states: ['verifying'] },
-              { title: 'Idle and waiting', states: ['handoff', 'waiting'] },
+              { title: 'Waiting', states: ['waiting'] },
               { title: 'Blocked and paused', states: ['blocked', 'paused'] },
               {
                 title: 'Recently completed and failed',
-                states: ['completed-recently', 'failed-recently'],
+                states: [
+                  'completed-recently',
+                  'failed-recently',
+                  'interrupted-recently',
+                ],
               },
             ].map((group) => {
               const items = visible.filter((scope) =>
@@ -276,7 +287,7 @@ export function LiveDeliverySection({
       {includeAttention && !collapsed ? (
         <details className="mt-6 space-y-4" aria-label="Needs attention">
           <summary className="text-fg-muted min-h-11 cursor-pointer py-3 text-sm">
-            Older work needing attention ({attention.length})
+            Needs attention ({attention.length})
           </summary>
           <h2 className="text-fg text-base font-medium">Needs attention</h2>
           {[

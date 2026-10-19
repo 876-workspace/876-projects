@@ -1,5 +1,6 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -19,12 +20,12 @@ import {
   runLifecycleCapabilities,
 } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
-import type { CompleteRunBody } from './delivery.schemas.js'
-import { resolveHardCompletionBlockers } from './delivery.completion.js'
-import {
-  buildRunPolicySnapshot,
-  parseTrackingPolicySnapshot,
-} from './delivery.policy-snapshot.js'
+import { completeRun } from './delivery.finalization-service.js'
+export {
+  completeRun,
+  retryIssueLifecycle,
+} from './delivery.finalization-service.js'
+import { buildRunPolicySnapshot } from './delivery.policy-snapshot.js'
 import { ensurePolicy } from './delivery.policy-repository.js'
 import { DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
 export type { CompletionBlocker } from '@876/projects/contracts'
@@ -405,6 +406,12 @@ export type CreateRunResult = {
   created: boolean
 }
 
+class SupersessionRejected extends Error {
+  constructor(readonly failure: ProjectsError) {
+    super(failure.message)
+  }
+}
+
 export async function createRun(
   organizationId: string,
   issueRef: string,
@@ -423,6 +430,23 @@ export async function createRun(
       return {
         data: { run: serializeRun(existing), created: false },
         error: null,
+      }
+  }
+  if (body.supersedesRunId) {
+    const predecessor = await repository.retrieveRun(
+      resolved.data.id,
+      body.supersedesRunId
+    )
+    if (
+      !predecessor ||
+      predecessor.issueId !== issue.id ||
+      isTerminalRunStatus(predecessor.status)
+    )
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'Supersession requires an unfinished Run on this Issue.',
+        }),
       }
   }
   const timestamp = now()
@@ -462,7 +486,7 @@ export async function createRun(
       policyVersion: policyRow.policyVersion ?? undefined,
     })
   )
-  const row = await repository.createNumberedRun({
+  const successorInput = {
     id: generateId('run'),
     tenantId: resolved.data.id,
     issueId: issue.id,
@@ -484,7 +508,50 @@ export async function createRun(
     trackingPolicySnapshot,
     createdAt: timestamp,
     updatedAt: timestamp,
-  })
+  }
+  const createSuccessor = (transaction?: Prisma.TransactionClient) =>
+    transaction
+      ? repository.createNumberedRun(successorInput, transaction)
+      : repository.createNumberedRun(successorInput)
+  let row: RunRow
+  if (body.supersedesRunId) {
+    try {
+      const successor = await repository.withRunTransaction(
+        resolved.data.id,
+        body.supersedesRunId,
+        async (transaction, predecessor) => {
+          if (
+            predecessor.issueId !== issue.id ||
+            isTerminalRunStatus(predecessor.status)
+          )
+            throw new SupersessionRejected(getError('projects/run-immutable'))
+          const successor = await createSuccessor(transaction)
+          const superseded = await completeRun(
+            organizationId,
+            predecessor.id,
+            {
+              result: 'interrupted',
+              supersededByRunId: successor.id,
+              completionSummary:
+                'Explicitly superseded by a new authorized implementation attempt. The previous attempt ended without a trustworthy recorded outcome.',
+            },
+            null,
+            true,
+            transaction
+          )
+          if (superseded.error) throw new SupersessionRejected(superseded.error)
+          return successor
+        }
+      )
+      if (!successor)
+        return { data: null, error: getError('projects/run-not-found') }
+      row = successor
+    } catch (error) {
+      if (error instanceof SupersessionRejected)
+        return { data: null, error: error.failure }
+      throw error
+    }
+  } else row = await createSuccessor()
   await emitDeliveryEvent(resolved.data.id, {
     projectId: issue.projectId,
     issueId: issue.id,
@@ -554,11 +621,12 @@ export async function updateRun(
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
   if (body.status !== undefined && body.status !== run.data.status) {
-    if (body.status === 'completed')
+    if (isTerminalRunStatus(body.status))
       return {
         data: null,
         error: getError('projects/completion-blocked', {
-          description: 'Complete a run through the completion endpoint.',
+          description:
+            'Finalize every terminal result through runs_complete with a truthful summary.',
         }),
       }
     if (!canTransitionRun(runStatusSchema.parse(run.data.status), body.status))
@@ -608,6 +676,7 @@ export async function updateRun(
         error: getError('projects/run-step-not-found'),
       }
   }
+  let issueTransitionError: ProjectsError | null = null
   const row = await repository.updateRun(
     resolved.data.id,
     run.data.id,
@@ -661,9 +730,58 @@ export async function updateRun(
           }
         : {}),
       updatedAt: now(),
-    }
+    },
+    body.status === 'implementing'
+      ? async (transaction) => {
+          const root = body.executionId
+            ? await repository.retrieveExecution(
+                resolved.data.id,
+                body.executionId
+              )
+            : (
+                await repository.listExecutionsByRun(
+                  resolved.data.id,
+                  run.data.id
+                )
+              ).find(
+                (execution) =>
+                  execution.parentExecutionId === null &&
+                  execution.status === 'running'
+              )
+          if (
+            !root ||
+            root.parentExecutionId !== null ||
+            root.runId !== run.data.id ||
+            root.status !== 'running' ||
+            !['implementer', 'orchestrator'].includes(root.role)
+          ) {
+            issueTransitionError = getError('projects/admission-required', {
+              description:
+                'Starting implementation requires an admitted running root Execution on this Run.',
+            })
+            return false
+          }
+          const admission = await requireExecutionAdmission(
+            resolved.data.id,
+            root.id
+          )
+          if (admission) {
+            issueTransitionError = admission
+            return false
+          }
+          const transition = await issues.transitionForDelivery(
+            organizationId,
+            run.data.issueId,
+            'started',
+            transaction
+          )
+          issueTransitionError = transition.error
+          return transition.error === null
+        }
+      : undefined
   )
   if (!row) {
+    if (issueTransitionError) return { data: null, error: issueTransitionError }
     if (body.planRevisionId !== undefined) {
       const current = await repository.retrieveRun(
         resolved.data.id,
@@ -689,105 +807,6 @@ export async function updateRun(
       metadata: { fromStatus: run.data.status, toStatus: body.status },
     })
   return { data: serializeRun(row), error: null }
-}
-
-export async function completeRun(
-  organizationId: string,
-  runId: string,
-  body: CompleteRunBody = {},
-  humanUserId: string | null = null
-): Promise<ServiceResult<SerializedRun>> {
-  const resolved = await resolveEnabledTenant(organizationId)
-  if (resolved.error !== null) return { data: null, error: resolved.error }
-  const run = await resolveRun(resolved.data.id, runId)
-  if (run.error !== null) return run
-  // Run completion is the terminal delivery claim: the attributed
-  // finalizing execution must be admitted before the run goes terminal.
-  if (body.finalizingExecutionId) {
-    const finalizer = await repository.retrieveExecution(
-      resolved.data.id,
-      body.finalizingExecutionId
-    )
-    if (!finalizer || finalizer.runId !== run.data.id)
-      return { data: null, error: getError('projects/execution-not-found') }
-    const completionDenial = await requireExecutionAdmission(
-      resolved.data.id,
-      body.finalizingExecutionId
-    )
-    if (completionDenial) return { data: null, error: completionDenial }
-  } else if (!humanUserId)
-    return {
-      data: null,
-      error: getError('projects/admission-required', {
-        description:
-          'AI completion requires finalizingExecutionId; human completion requires an authenticated user session.',
-      }),
-    }
-  const result = await repository.withRunCompletionWrite(
-    resolved.data.id,
-    run.data.id,
-    async (store) => {
-      const immutable = assertRunMutable(store.run)
-      if (immutable) return { data: null, error: immutable }
-      if (
-        !canTransitionRun(runStatusSchema.parse(store.run.status), 'completed')
-      )
-        return {
-          data: null,
-          error: getError('projects/invalid-run-transition'),
-        }
-      // Tracking v2: only hard invariants (active executions, plus the
-      // opt-in Tier 1 Docs gate) may reject completion. Inspect tracking
-      // gaps separately via development_context.
-      const completionState = await store.state('lifecycle')
-      const blockers = resolveHardCompletionBlockers(
-        completionState,
-        body.finalizingExecutionId
-      )
-      if (blockers.length)
-        return {
-          data: null,
-          error: getError('projects/completion-blocked', { blockers }),
-        }
-      if (
-        parseTrackingPolicySnapshot(store.run.trackingPolicySnapshot)
-          ?.version === 2 &&
-        (!body.result || !body.completionSummary?.trim())
-      )
-        return {
-          data: null,
-          error: getError('projects/invalid-request', {
-            description:
-              'Tracking-v2 Runs require a truthful result and completionSummary before termination.',
-          }),
-        }
-      // Terminal status and implementation result stay distinct: the
-      // caller declares what actually happened (completed/partial/failed);
-      // tracking gaps never alter that truth.
-      const row = await store.complete(now(), {
-        result: body.result ?? undefined,
-        completionSummary: body.completionSummary ?? undefined,
-      })
-      return { data: serializeRun(row), error: null }
-    }
-  )
-  if (result?.data)
-    await emitDeliveryEvent(resolved.data.id, {
-      projectId: run.data.projectId,
-      issueId: run.data.issueId,
-      runId: result.data.id,
-      subjectType: 'run',
-      subjectId: result.data.id,
-      eventType: 'run.completed',
-      actorType: 'system',
-      metadata: { strategy: result.data.strategy },
-    })
-  return (
-    result ?? {
-      data: null,
-      error: getError('projects/run-not-found'),
-    }
-  )
 }
 
 export async function listCriteria(
@@ -850,6 +869,11 @@ export async function updateCriterion(
   criterionId: string,
   body: UpdateCriterionBody
 ): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
+  if (body.status === 'waived')
+    return {
+      data: null,
+      error: getError('projects/waiver-authorization-required'),
+    }
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveCriterion(
@@ -904,10 +928,7 @@ export async function updateCriterion(
         error: getError('projects/execution-not-found'),
       }
   }
-  const marksVerified =
-    body.status === 'passed' ||
-    body.status === 'failed' ||
-    body.status === 'waived'
+  const marksVerified = body.status === 'passed' || body.status === 'failed'
   const row = await repository.updateCriterion(resolved.data.id, existing.id, {
     ...(body.description !== undefined
       ? { description: body.description }

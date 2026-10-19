@@ -117,7 +117,10 @@ it('retains recent server activity below Live without resetting meaningful-work 
     expiresAt: null,
   }
   const { classification } = decorateScope(scope, [work], now)
-  expect(classification).toMatchObject({ state: 'waiting', homeVisible: true })
+  expect(classification).toMatchObject({
+    state: 'needs-attention',
+    homeVisible: true,
+  })
   expect(scope.presence.liveAgentCount).toBe(0)
   expect(scope.clocks?.lastMeaningfulActivityAt).toBe(900)
 })
@@ -132,6 +135,7 @@ it('shows a finished Run inside an open Milestone as recently completed', () => 
     status: 'open',
   }
   work.run!.status = 'completed'
+  work.run!.result = 'completed'
   work.run!.completedAt = 900
   work.activeExecutions[0]!.status = 'completed'
   const result = decorateScope(scope, [work], 1000)

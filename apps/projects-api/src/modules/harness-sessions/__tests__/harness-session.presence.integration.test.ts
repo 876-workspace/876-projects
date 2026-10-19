@@ -19,9 +19,47 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
+      await prisma.project.create({
+        data: {
+          id: 'presence_project',
+          tenantId,
+          key: 'PRES',
+          slug: 'presence',
+          name: 'Presence',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.issue.create({
+        data: {
+          id: 'presence_issue',
+          tenantId,
+          projectId: 'presence_project',
+          number: 1,
+          identifier: 'PRES-1',
+          title: 'Presence',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.run.create({
+        data: {
+          id: 'presence_run',
+          tenantId,
+          projectId: 'presence_project',
+          issueId: 'presence_issue',
+          number: 1,
+          title: 'Presence',
+          targets: [],
+          status: 'implementing',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
     })
 
     beforeEach(async () => {
+      await prisma.execution.deleteMany({ where: { tenantId } })
       await prisma.harnessSession.deleteMany({ where: { tenantId } })
       await prisma.harnessSession.create({
         data: {
@@ -34,6 +72,19 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
+      for (const id of ['worker-1', 'worker-2', 'worker-3'])
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId,
+            runId: 'presence_run',
+            role: 'implementer',
+            status: 'running',
+            harnessSessionId: sessionId,
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        })
     })
 
     afterAll(async () => {

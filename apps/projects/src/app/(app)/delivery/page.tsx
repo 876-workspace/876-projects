@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { ActiveNowData } from '@/features/delivery/components/active-now-data'
+import { LifecycleHealthData } from '@/features/delivery/components/lifecycle-health-data'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -39,12 +40,11 @@ export default async function DeliveryLandingPage() {
           id="delivery-active"
           className="text-fg mb-1 text-[13.5px] font-medium"
         >
-          Active now
+          Delivery attempts
         </h2>
         <p className="text-fg-muted mb-3 text-[12.5px]">
-          All open delivery work, including nonterminal runs. Agent presence is
-          labeled live, queued, or by its last known activity so stale sessions
-          remain visible.
+          Live work requires a fresh observed runtime. Unfinished attempts
+          without a signal remain visible for recovery.
         </p>
         <ProjectsCard>
           <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
@@ -52,6 +52,9 @@ export default async function DeliveryLandingPage() {
           </Suspense>
         </ProjectsCard>
       </section>
+      <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
+        <LifecycleHealthData orgId={orgId} />
+      </Suspense>
     </div>
   )
 }

@@ -6,6 +6,10 @@ import {
   guidanceRevisionInputSchema,
 } from '../types/guidance'
 
+export const deliveryLifecycleContract = core.coreMarkdown
+  .slice(core.coreMarkdown.lastIndexOf('\n\n') + 2)
+  .trim()
+
 const guides = [
   {
     slug: 'projects-setup/managed-block',
@@ -69,8 +73,8 @@ const guides = [
     name: 'Implementation intake and completion',
     workIntents: ['implementation', 'documentation'],
     summary:
-      'Reuse one coherent Issue and its current Plan. Prepare with exactly one implementNow item, start the actual session, create/resume Run, register Execution, sync Tasks before edits. Use authoritative lifecycle capabilities. Record Reports, verification and known links. Finish actual work before runs_complete with finalizingExecutionId, then complete root and stop presence.',
-    body: `# Direct implementation\nUse one focused Issue lookup and plausible matches, not whole-workspace discovery. development_work_prepare is the canonical implementation intake; exactly one item may implementNow. Preserve returned intent and trackingWarnings in development_session_start. Session registration alone does not start work. Bind the actual session and runtime identity, create or resume the eligible Run with explicit executionPattern, create the actual queued Execution and transition it running. Read server lifecycle capabilities; never guess allowed transitions. Record current Plan revision, real Steps and known development links before edits. Sync and read Tasks. Runtime adapters own presence out of band.\n\nA native session may sequentially perform many assignments; keep each coherent assignment's Issue, Run and checklist distinct. Planning authorization is not implementation authorization. Do not create Runs merely to make planning visible. Preserve unknown legacy attribution and original descriptions.\n\nAt checks move the Run into verifying, start verification tasks/Step and record pending/pass/fail evidence. Submit execution Reports with results, files, decisions, verification, documentation impact and unresolved gates. Reconcile touched software/documentation evidence through supported capabilities and known branch/commit/PR links. Do not claim production fixed from local tests. Finish authorized outcome and required verification, then reconcile Tasks/Steps, finalize via runs_complete(finalizingExecutionId), complete root and stop presence. An assistant turn or PR is not completion.`,
+      'Reuse one coherent Issue and its current Plan. Prepare with exactly one implementNow item, start the actual session, create/resume Run, register Execution, sync Tasks before edits. Use authoritative lifecycle capabilities. Record Reports, verification and known links. Finish actual work before runs_complete with finalizingExecutionId, the server finalizes the Run, root Execution and eligible Issue atomically; include result, completionSummary and final taskResolutions.',
+    body: `# Direct implementation\nUse one focused Issue lookup and plausible matches, not whole-workspace discovery. development_work_prepare is the canonical implementation intake; exactly one item may implementNow. Preserve returned intent and trackingWarnings in development_session_start. Session registration alone does not start work. Bind the actual session and runtime identity, create or resume the eligible Run with explicit executionPattern, create the actual queued Execution and transition it running. Read server lifecycle capabilities; never guess allowed transitions. Record current Plan revision, real Steps and known development links before edits. Sync and read Tasks. Runtime adapters own presence out of band.\n\nA native session may sequentially perform many assignments; keep each coherent assignment's Issue, Run and checklist distinct. Planning authorization is not implementation authorization. Do not create Runs merely to make planning visible. Preserve unknown legacy attribution and original descriptions.\n\nAt checks move the Run into verifying, start verification tasks/Step and record pending/pass/fail evidence. Submit execution Reports with results, files, decisions, verification, documentation impact and unresolved gates. Reconcile touched software/documentation evidence through supported capabilities and known branch/commit/PR links. Do not claim production fixed from local tests. Finish authorized outcome and required verification, then reconcile Tasks/Steps, finalize once via runs_complete with finalizingExecutionId, result, completionSummary and final taskResolutions. The server finalizes the Run, root Execution and eligible Issue atomically. Stop presence after finalization. An assistant turn or PR is not completion.`,
   },
   {
     slug: 'projects-planning',
@@ -94,7 +98,7 @@ const guides = [
     executionPatterns: ['orchestrated', 'parallel', 'mixed'],
     summary:
       'Register the root before dispatch. Create a bounded Brief and genuine child lineage; workers bind their own sessions, identity and runtime observers. Use scoped delegated credentials, never root secrets. Workers report their evidence; roots govern shared integration. Capability denials are final. Integrate, verify and finish children before finalizing Run/root.',
-    body: `# Orchestration\nHonor user model, topology and delegation preferences. Register root and preserve the current Plan before dispatch. Runtime adapters own presence. Each worker needs a Projects Brief, supported delegation lineage and its own actual native identity/runtime observer. Queued dispatch may exist before startup; never invent a running worker or reuse parent session identity.\n\nEvery Brief and launch includes the read-first .agents/rules/876-projects-mcp.md reference (or portable canonical URL), Project, Issue, Run, Brief, assigned Step and genuine parent execution IDs. Include objective, acceptance, bounded scope, allowed/forbidden paths, exact sources/Plan revision/dependencies, requested harness/model, runtime identity reporting, scoped capabilities, further-delegation authorization, output/report destinations, verification, development links, startup and completion duties. Workers fetch execution_context and brief_context and verify their own MCP access.\n\nCross-harness workers receive fresh short-lived scoped credentials, never root/operator secrets. Nested delegation requires explicit authorization and server-supported subsets/depth. Capability denials are final, not invitations to bypass. Workers report execution-scoped progress/evidence/Delivery directly; roots govern Issues, Runs, Milestones, assignment and acceptance. A worker Report never completes the root Run. Keep root Live through integration, independently verify output, reconcile evidence and links, finish children, finalize Run, finish root and stop adapter.`,
+    body: `# Orchestration\nHonor user model, topology and delegation preferences. Register root and preserve the current Plan before dispatch. Runtime adapters own presence. Each worker needs a Projects Brief, supported delegation lineage and its own actual native identity/runtime observer. Queued dispatch may exist before startup; never invent a running worker or reuse parent session identity.\n\nEvery Brief and launch includes the read-first .agents/rules/876-projects-mcp.md reference (or portable canonical URL), Project, Issue, Run, Brief, assigned Step and genuine parent execution IDs. Include objective, acceptance, bounded scope, allowed/forbidden paths, exact sources/Plan revision/dependencies, requested harness/model, runtime identity reporting, scoped capabilities, further-delegation authorization, output/report destinations, verification, development links, startup and completion duties. Workers fetch execution_context and brief_context and verify their own MCP access.\n\nCross-harness workers receive fresh short-lived scoped credentials, never root/operator secrets. Nested delegation requires explicit authorization and server-supported subsets/depth. Capability denials are final, not invitations to bypass. Workers report execution-scoped progress/evidence/Delivery directly; roots govern Issues, Runs, Milestones, assignment and acceptance. A worker Report never completes the root Run. Keep root Live through integration, independently verify output, reconcile evidence and links, finish children, finalize through runs_complete with final Task resolutions; the server terminalizes the Run and root Execution and completes the eligible Issue. Stop the adapter after finalization.`,
   },
   {
     slug: 'projects-worker',
@@ -187,7 +191,15 @@ export const systemGuidanceSeed = guides.map((guide) => ({
     protected: guide.slug === 'projects-core',
   }),
   revision: guidanceRevisionInputSchema.parse({
-    bodyMarkdown: guide.body,
+    bodyMarkdown:
+      guide.body +
+      ([
+        'projects-implementation',
+        'projects-orchestration',
+        'projects-resume-recovery',
+      ].includes(guide.slug)
+        ? `\n\n${deliveryLifecycleContract}`
+        : ''),
     card: { summary: guide.summary, rules: [] },
     enforcement: 'enforcement' in guide ? guide.enforcement : 'mandatory',
     applicability: guidanceApplicabilitySchema.parse({

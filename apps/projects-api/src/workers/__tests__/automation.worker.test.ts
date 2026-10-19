@@ -62,6 +62,46 @@ const worker = await import('../automation.js')
 
 const tenantId = 'prjten_1'
 
+it('deduplicates repeated delivery.finalized side effects by event identity', async () => {
+  repository.listRules.mockResolvedValue([
+    ruleRow({ trigger: 'delivery.finalized' }),
+  ])
+  const completed = eventRow({
+    id: 'finalization_1',
+    type: 'delivery.finalized',
+  })
+  await worker.processAutomationEvent(completed)
+  repository.findRun.mockResolvedValue({ status: 'succeeded' })
+  await worker.processAutomationEvent(completed)
+  expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  ['work-item.state-changed', 'delivery.finalized'],
+  ['delivery.finalized', 'work-item.state-changed'],
+])(
+  'derives canonical state when lifecycle events arrive as %s then %s',
+  async (first, second) => {
+    repository.listRules.mockResolvedValue([
+      ruleRow({ trigger: 'delivery.finalized' }),
+      ruleRow({ id: 'arl_2', trigger: 'work-item.state-changed' }),
+    ])
+    for (const [index, type] of [first, second].entries())
+      await worker.processAutomationEvent(
+        eventRow({ id: `event_${index}`, type })
+      )
+    expect(subjects.buildSubjectSnapshot).toHaveBeenCalledTimes(2)
+    expect(subjects.buildSubjectSnapshot.mock.calls[0]).toEqual(
+      subjects.buildSubjectSnapshot.mock.calls[1]
+    )
+    expect(
+      automationService.createNotificationRecord.mock.calls.map(
+        ([, input]) => input.title
+      )
+    ).toEqual(['Shipped', 'Shipped'])
+  }
+)
+
 function eventRow(overrides = {}) {
   return {
     id: 'aev_1',

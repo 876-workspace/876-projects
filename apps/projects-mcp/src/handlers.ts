@@ -2477,6 +2477,14 @@ export async function handleRunsComplete(
   if (runAuthz) return runAuthz
   const parsed = runsCompleteSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const caller = effectiveCallerExecutionId(config)
+  if (!caller) return callerIdentityError()
+  if (parsed.data.finalizingExecutionId !== caller)
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message:
+        'The finalizing root must be the authenticated caller Execution.',
+    })
   const result = await client.delivery.runs.complete(
     config.organizationId,
     parsed.data.run,
@@ -2485,11 +2493,26 @@ export async function handleRunsComplete(
       result: parsed.data.result,
       completionSummary: parsed.data.completionSummary,
       finalizingExecutionId: parsed.data.finalizingExecutionId,
+      taskResolutions: parsed.data.taskResolutions,
+      waivers: parsed.data.waivers,
+      cancelChildren: parsed.data.cancelChildren,
+      supersededByRunId: parsed.data.supersededByRunId,
     }
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatRun(result.data), {
     run: result.data,
+    ...(result.data.finalization
+      ? {
+          finalization: result.data.finalization,
+          execution: result.data.finalization.execution,
+          issue: {
+            id: result.data.issueId,
+            status: result.data.finalization.finalIssueState,
+            category: result.data.finalization.issueCategory,
+          },
+        }
+      : {}),
   })
 }
 

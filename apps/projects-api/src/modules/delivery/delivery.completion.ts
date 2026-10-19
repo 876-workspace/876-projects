@@ -1,5 +1,6 @@
 import type {
   CompletionBlocker,
+  RunResult,
   TrackingHealthResult,
   TrackingRequirementResult,
 } from '@876/projects/contracts'
@@ -45,7 +46,7 @@ export type RunCompletionState = {
     trackingPolicySnapshot?: string | Record<string, unknown> | null
   }
   steps?: readonly { id: string; status: string }[]
-  taskAttempts?: readonly { id: string; status: string }[]
+  taskAttempts?: readonly { id: string; status: string; aliases?: string[] }[]
   policy?: TrackingPolicyLike | null
   checks: readonly Pick<VerificationRow, 'id' | 'status'>[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
@@ -170,6 +171,91 @@ export function resolveHardCompletionBlockers(
   if (effective.docsTier1Gate === true && tier1Unresolved.length > 0)
     blockers.push({ kind: 'docs-tier1-gate', ids: tier1Unresolved })
   return blockers
+}
+
+export function resolveResultCompletionBlockers(
+  state: RunCompletionState,
+  result: RunResult,
+  finalizingExecutionId?: string
+): CompletionBlocker[] {
+  const blockers = resolveHardCompletionBlockers(
+    state,
+    finalizingExecutionId
+  ).filter((blocker) => result === 'completed' || blocker.kind === 'executions')
+  if (result !== 'completed') return blockers
+  const unresolved = [
+    [
+      'tasks',
+      (state.taskAttempts ?? []).filter(
+        (task) => !['completed', 'canceled'].includes(task.status)
+      ),
+    ],
+    [
+      'checks',
+      resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
+        .verificationPolicy === 'required'
+        ? state.checks.filter(
+            (check) => !['passed', 'waived'].includes(check.status)
+          )
+        : [],
+    ],
+    [
+      'criteria',
+      state.criteria.filter(
+        (criterion) => !['passed', 'waived'].includes(criterion.status)
+      ),
+    ],
+    [
+      'steps',
+      (state.steps ?? []).filter((step) =>
+        ['failed', 'blocked'].includes(step.status)
+      ),
+    ],
+  ] as const
+  for (const [kind, items] of unresolved)
+    if (items.length) blockers.push({ kind, ids: items.map((item) => item.id) })
+  const effective = resolveEffectiveRunTrackingPolicy(
+    state.run,
+    state.policy ?? null
+  )
+  if (effective.verificationPolicy === 'required' && !state.checks.length)
+    blockers.push({ kind: 'checks', ids: [state.run.id] })
+  return blockers
+}
+
+export function resolveFinalizationReadiness(state: RunCompletionState) {
+  if (isTerminalRunStatus(state.run.status ?? '')) return 'terminal' as const
+  const root = state.executions.find(
+    (execution) =>
+      execution.parentExecutionId === null && execution.status === 'running'
+  )
+  const blockers = resolveResultCompletionBlockers(state, 'completed', root?.id)
+  if (!blockers.length) return 'ready' as const
+  if (
+    state.run.status === 'blocked' ||
+    state.steps?.some((step) => step.status === 'blocked')
+  )
+    return 'blocked' as const
+  return 'not-ready' as const
+}
+
+export function verificationOutcome(state: RunCompletionState) {
+  const required =
+    resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
+      .verificationPolicy === 'required'
+  if (!state.checks.length)
+    return required ? ('required-missing' as const) : ('not-run' as const)
+  if (state.checks.some((check) => check.status === 'failed'))
+    return required
+      ? ('required-failed' as const)
+      : ('advisory-failed' as const)
+  if (
+    state.checks.some((check) => !['passed', 'waived'].includes(check.status))
+  )
+    return required ? ('required-missing' as const) : ('not-run' as const)
+  return state.checks.some((check) => check.status === 'waived')
+    ? ('waived' as const)
+    : ('passed' as const)
 }
 
 export function resolveTrackingRequirements(

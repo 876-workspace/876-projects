@@ -367,6 +367,17 @@ const cases: Case[] = [
 ]
 
 describe('computeExecutionDisplayState', () => {
+  it('preserves interruption as a known terminal outcome', () => {
+    expect(
+      computeExecutionDisplayState(
+        evidence({ executionStatus: 'interrupted' }),
+        policy()
+      )
+    ).toMatchObject({
+      state: 'interrupted',
+      reasonCode: 'execution-interrupted',
+    })
+  })
   it.each(cases)('%s', (_name, input, policyOverride, state, reason) => {
     const result = computeExecutionDisplayState(input, policyOverride)
     expect(result.state).toBe(state)

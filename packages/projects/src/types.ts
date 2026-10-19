@@ -57,6 +57,8 @@ export * from './ai-runtime'
 export { createListSchema } from './list-schema'
 
 export interface ClientError {
+  description?: string
+  nextAction?: string
   code: string
   message: string
   blockers?: CompletionBlocker[]
@@ -968,6 +970,15 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
+  'delivery.finalized',
+  'run.completed',
+  'execution.started',
+  'execution.completed',
+  'execution.failed',
+  'execution.canceled',
+  'execution.interrupted',
+  'execution.quota-exhausted',
+  'execution.killed',
   'milestone.completed',
   'due-date.approaching',
   'time-entry.submitted',
@@ -3482,6 +3493,27 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
+  issueLifecycleResolution: z
+    .object({
+      state: z.literal('completed'),
+      finalIssueState: z.string(),
+      resolvedAt: z.number(),
+      resolvedByUserId: z.string().nullable(),
+    })
+    .optional(),
+  finalization: z
+    .object({
+      execution: z.object({ id: z.string(), status: z.string() }).optional(),
+      issueCategory: z.string().nullable().optional(),
+      supersededByRunId: z.string().nullable().optional(),
+      state: z.literal('terminal'),
+      idempotentReplay: z.boolean(),
+      issueLifecycle: z.enum(['completed', 'blocked', 'unchanged']),
+      issueLifecycleReason: z.string().nullable(),
+      previousIssueState: z.string().nullable(),
+      finalIssueState: z.string().nullable(),
+    })
+    .optional(),
   lifecycleCapabilities: z
     .object({
       allowedTransitions: z.array(z.string()),
@@ -3551,6 +3583,7 @@ export const runPlanAdoptionSchema = z.object({
 export type RunPlanAdoption = z.infer<typeof runPlanAdoptionSchema>
 export const runPlanAdoptionListSchema = createListSchema(runPlanAdoptionSchema)
 export type CreateRunInput = {
+  supersedesRunId?: string
   title: string
   strategy?: z.infer<typeof runStrategySchema>
   baseBranch?: string | null
@@ -3588,11 +3621,33 @@ export type UpdateRunInput = {
   completionSummary?: string | null
   executionId?: string | null
 }
+export const finalTaskResolutionSchema = z
+  .object({
+    taskId: z.string().trim().min(1),
+    status: z.enum(['completed', 'canceled']),
+    reason: z.string().trim().min(1).optional(),
+  })
+  .refine((value) => value.status !== 'canceled' || !!value.reason, {
+    message: 'Canceling authorized work requires a scope-change reason.',
+  })
+export const finalizationWaiverSchema = z.object({
+  kind: z.enum(['verification', 'criterion']),
+  id: z.string().trim().min(1),
+  reason: z.string().trim().min(1).max(5000),
+})
 export type CompleteRunInput = {
+  cancelChildren?: boolean
+  supersededByRunId?: string
   result: NonNullable<UpdateRunInput['result']>
   completionSummary: string
   finalizingExecutionId?: string
+  taskResolutions?: z.infer<typeof finalTaskResolutionSchema>[]
+  waivers?: z.infer<typeof finalizationWaiverSchema>[]
 }
+export type HumanRunFinalizationInput = Omit<
+  CompleteRunInput,
+  'finalizingExecutionId'
+> & { actorUserId: string }
 
 export const runStepSchema = z.object({
   object: z.literal('projects.run-step'),
@@ -4231,6 +4286,9 @@ export const workItemRolesSchema = z.strictObject({
 export type WorkItemRoles = z.infer<typeof workItemRolesSchema>
 
 export const developmentTrackingPolicySchema = z.object({
+  startedStateId: z.string().nullable().optional(),
+  completedStateId: z.string().nullable().optional(),
+  closePolicy: z.enum(['on-run-complete', 'manual']).default('on-run-complete'),
   object: z.literal('projects.development-tracking-policy'),
   id: z.string(),
   tenantId: z.string(),
@@ -4284,6 +4342,9 @@ export type DevelopmentTrackingPolicy = z.infer<
 >
 type MutableDevelopmentTrackingPolicyFields = Pick<
   DevelopmentTrackingPolicy,
+  | 'closePolicy'
+  | 'startedStateId'
+  | 'completedStateId'
   | 'trackingMode'
   | 'planPolicy'
   | 'nativeTaskSync'

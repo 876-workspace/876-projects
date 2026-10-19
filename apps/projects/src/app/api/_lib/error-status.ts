@@ -6,6 +6,9 @@
  * browser routes keep stable HTTP semantics after the cutover.
  */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
+  'projects/completion-blocked': 409,
+  'projects/run-immutable': 409,
+  'projects/invalid-run-transition': 409,
   'projects/ai-catalog-entry-not-found': 404,
   'projects/project-not-found': 404,
   'projects/external-work-item-not-found': 404,

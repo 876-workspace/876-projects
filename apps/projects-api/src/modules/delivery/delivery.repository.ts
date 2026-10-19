@@ -1,10 +1,13 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
+import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
-import { listUnaddressedTier1 } from '../docs/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
-import type { RunCompletionState } from './delivery.completion.js'
+import {
+  createIssueTransaction,
+  type IssueTransaction,
+} from '../issues/index.js'
 import type {
   AcceptanceCriterionRow,
   ExecutionRow,
@@ -177,6 +180,41 @@ export async function retrieveRun(
   const row = await prisma.run.findFirst({
     where: { id, tenantId },
   })
+  if (row && isTerminalRunStatus(row.status)) {
+    const event = await retrieveRunFinalization(tenantId, id)
+    const metadata = event?.metadata
+    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+      const finalization =
+        decodeRunFinalizationSnapshot(metadata).run.finalization
+      const retry = await prisma.deliveryEvent.findFirst({
+        where: {
+          tenantId,
+          runId: id,
+          eventType: 'delivery.issue-lifecycle-retried',
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      })
+      const resolution = retry?.metadata
+      if (
+        finalization &&
+        resolution &&
+        typeof resolution === 'object' &&
+        !Array.isArray(resolution) &&
+        typeof resolution.finalIssueState === 'string'
+      )
+        return {
+          ...row,
+          finalization,
+          issueLifecycleResolution: {
+            state: 'completed' as const,
+            finalIssueState: resolution.finalIssueState,
+            resolvedAt: Number(retry!.occurredAt),
+            resolvedByUserId: retry!.actorUserId,
+          },
+        }
+      return { ...row, finalization }
+    }
+  }
   return row as RunRow | null
 }
 
@@ -197,30 +235,37 @@ export async function retrieveRunBySourceRef(
   return row as RunRow | null
 }
 
-export async function createNumberedRun(params: {
-  id: string
-  tenantId: string
-  issueId: string
-  projectId: string
-  title: string
-  strategy: string
-  baseBranch: string | null
-  workingBranch: string | null
-  targets: string[]
-  sourceRef: string | null
-  createdByUserId: string | null
-  planId: string | null
-  planRevisionId: string | null
-  harnessSessionId: string | null
-  executionPattern: string | null
-  baseRevision: string | null
-  result: string | null
-  completionSummary: string | null
-  trackingPolicySnapshot?: string | null
-  createdAt: bigint
-  updatedAt: bigint
-}): Promise<RunRow> {
-  const row = await prisma.$transaction(async (tx) => {
+export async function createNumberedRun(
+  params: {
+    id: string
+    tenantId: string
+    issueId: string
+    projectId: string
+    title: string
+    strategy: string
+    baseBranch: string | null
+    workingBranch: string | null
+    targets: string[]
+    sourceRef: string | null
+    createdByUserId: string | null
+    planId: string | null
+    planRevisionId: string | null
+    harnessSessionId: string | null
+    executionPattern: string | null
+    baseRevision: string | null
+    result: string | null
+    completionSummary: string | null
+    trackingPolicySnapshot?: string | null
+    createdAt: bigint
+    updatedAt: bigint
+  },
+  transaction?: Prisma.TransactionClient
+): Promise<RunRow> {
+  const write = async (tx: Prisma.TransactionClient) => {
+    await tx.$queryRaw(Prisma.sql`
+      SELECT id FROM projects_issues
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.issueId} FOR UPDATE
+    `)
     const max = await tx.run.aggregate({
       where: { issueId: params.issueId },
       _max: { number: true },
@@ -243,7 +288,10 @@ export async function createNumberedRun(params: {
       })
     }
     return run
-  })
+  }
+  const row = transaction
+    ? await write(transaction)
+    : await prisma.$transaction(write)
   return row as RunRow
 }
 
@@ -274,7 +322,8 @@ export async function updateRun(
     waitReason?: string | null
     waitExpectedUntil?: bigint | null
     updatedAt: bigint
-  }
+  },
+  beforeWrite?: (transaction: IssueTransaction) => Promise<boolean>
 ): Promise<RunRow | null> {
   const {
     expectedCurrentRevisionId,
@@ -290,6 +339,8 @@ export async function updateRun(
       params.planRevisionId !== undefined &&
       params.planRevisionId !== run.planRevisionId
     if (adopting && expectedCurrentRevisionId !== run.planRevisionId)
+      return null
+    if (beforeWrite && !(await beforeWrite(createIssueTransaction(tx))))
       return null
     const adoptedPageId = params.planId ?? run.planId
     if (adopting && params.planRevisionId && adoptedPageId) {
@@ -326,26 +377,58 @@ export async function updateRun(
 export async function withRunTransaction<T>(
   tenantId: string,
   runId: string,
-  operation: (tx: Prisma.TransactionClient, run: RunRow) => Promise<T>
+  operation: (tx: Prisma.TransactionClient, run: RunRow) => Promise<T>,
+  transaction?: Prisma.TransactionClient,
+  skipLocked = false
 ): Promise<T | null> {
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
+    const owner = await tx.run.findFirst({
+      where: { tenantId, id: runId },
+      select: { issueId: true },
+    })
+    if (!owner) return null
+    const issues = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id FROM projects_issues
+      WHERE tenant_id = ${tenantId} AND id = ${owner.issueId} FOR UPDATE ${skipLocked ? Prisma.sql`SKIP LOCKED` : Prisma.empty}
+    `)
+    if (!issues.length) {
+      if (skipLocked) return null
+      throw new Error('Delivery invariant: Run has no lockable Issue')
+    }
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id FROM projects_runs
-      WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE
+      WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE ${skipLocked ? Prisma.sql`SKIP LOCKED` : Prisma.empty}
     `)
     if (!locked.length) return null
     const run = await tx.run.findFirst({
       where: { tenantId, id: runId },
     })
     if (!run) return null
+    await tx.$queryRaw(Prisma.sql`
+      SELECT id FROM projects_executions
+      WHERE tenant_id = ${tenantId} AND run_id = ${runId}
+      ORDER BY id FOR UPDATE
+    `)
     return operation(tx, run)
-  })
+  }
+  return transaction ? write(transaction) : prisma.$transaction(write)
 }
 
 export function listCompletionReportsByRun(tenantId: string, runId: string) {
   return prisma.executionReport.findMany({
     where: { tenantId, execution: { tenantId, runId } },
     select: { executionId: true, kind: true, status: true },
+  })
+}
+
+export function retrieveRunFinalization(tenantId: string, runId: string) {
+  return prisma.deliveryEvent.findFirst({
+    where: {
+      tenantId,
+      runId,
+      id: `devt_finalization_${runId}`,
+      eventType: 'delivery.finalized',
+    },
   })
 }
 
@@ -358,8 +441,14 @@ export async function getCompletionRequirements(
   const [taskAttempts, policy, repositoryChangeCount, entityLinks] =
     await Promise.all([
       prisma.runTaskAttempt.findMany({
-        where: { tenantId, runId },
-        select: { id: true, status: true },
+        where: {
+          tenantId,
+          runId,
+          task: { OR: [{ taskClass: null }, { taskClass: { not: 'system' } }] },
+        },
+        orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
+        distinct: ['taskId'],
+        select: { taskId: true, status: true },
       }),
       prisma.projectDevelopmentPolicy.findFirst({
         where: { tenantId, projectId },
@@ -396,7 +485,10 @@ export async function getCompletionRequirements(
       (!run.trackingPolicySnapshot && repositoryChangeCount > 0),
   }
   return {
-    taskAttempts,
+    taskAttempts: taskAttempts.map((task) => ({
+      id: task.taskId,
+      status: task.status,
+    })),
     policy,
     run,
     reconciliation,
@@ -409,184 +501,7 @@ export async function getCompletionRequirements(
   }
 }
 
-export function withRunCompletionWrite<T>(
-  tenantId: string,
-  runId: string,
-  operation: (store: {
-    run: RunRow
-    state(scope?: 'lifecycle' | 'tracking'): Promise<RunCompletionState>
-    complete(
-      timestamp: bigint,
-      patch?: { result?: string | null; completionSummary?: string | null }
-    ): Promise<RunRow>
-  }) => Promise<T>
-) {
-  return withRunTransaction(tenantId, runId, async (tx, run) =>
-    operation({
-      run,
-      state: async (scope = 'tracking') => {
-        if (scope === 'lifecycle') {
-          // Tracking capabilities must not be dependencies of termination,
-          // except the explicit opt-in Tier 1 Docs gate: gated projects
-          // refuse completion while contract obligations lack resolution.
-          const [executions, policy, tier1] = await Promise.all([
-            tx.execution.findMany({
-              where: { tenantId, runId },
-              select: {
-                id: true,
-                status: true,
-                role: true,
-                parentExecutionId: true,
-              },
-            }),
-            tx.projectDevelopmentPolicy.findFirst({
-              where: { tenantId, projectId: run.projectId },
-            }),
-            listUnaddressedTier1(tx, tenantId, run.projectId, runId),
-          ])
-          return {
-            run: {
-              ...run,
-              docsDebt: {
-                blocked: 0,
-                oldestBlockedAt: null,
-                tier1Unresolved: tier1.map((o) => o.id),
-              },
-            },
-            policy,
-            executions,
-            checks: [],
-            criteria: [],
-            reports: [],
-          }
-        }
-        await tx.$queryRaw(Prisma.sql`
-          SELECT id FROM projects_issues
-          WHERE tenant_id = ${tenantId} AND id = ${run.issueId} FOR SHARE
-        `)
-        const [
-          checks,
-          criteria,
-          executions,
-          reports,
-          steps,
-          taskAttempts,
-          policy,
-          repositoryChangeCount,
-          entityLinks,
-          developmentLinks,
-        ] = await Promise.all([
-          tx.verification.findMany({
-            where: { tenantId, runId },
-            orderBy: { id: 'asc' },
-            select: { id: true, status: true },
-          }),
-          tx.issueAcceptanceCriterion.findMany({
-            where: { tenantId, issueId: run.issueId },
-            orderBy: { id: 'asc' },
-            select: { id: true, status: true },
-          }),
-          tx.execution.findMany({
-            where: { tenantId, runId },
-            orderBy: { id: 'asc' },
-            select: {
-              id: true,
-              status: true,
-              role: true,
-              parentExecutionId: true,
-            },
-          }),
-          tx.executionReport.findMany({
-            where: { tenantId, execution: { tenantId, runId } },
-            select: { executionId: true, kind: true, status: true },
-          }),
-          tx.runStep.findMany({
-            where: { tenantId, runId },
-            select: { id: true, status: true },
-          }),
-          tx.runTaskAttempt.findMany({
-            where: { tenantId, runId },
-            select: { id: true, status: true },
-          }),
-          tx.projectDevelopmentPolicy.findFirst({
-            where: { tenantId, projectId: run.projectId },
-          }),
-          tx.repositoryChange.count({ where: { tenantId, runId } }),
-          tx.softwareEntityLink.findMany({
-            where: { tenantId, subjectType: 'run', subjectId: runId },
-            select: { entityId: true, docsStatus: true, docsReason: true },
-          }),
-          tx.workItemDevelopmentLink.findMany({
-            where: { tenantId, workItemId: run.issueId },
-            select: { kind: true, runId: true },
-          }),
-        ])
-        const entityIds = entityLinks.map((link) => link.entityId)
-        const staleLinks =
-          entityIds.length === 0
-            ? []
-            : await tx.softwareBindingLink.findMany({
-                where: {
-                  tenantId,
-                  projectId: run.projectId,
-                  ownerType: 'software-entity',
-                  ownerId: { in: entityIds },
-                  freshness: { in: ['possibly-stale', 'needs-review'] },
-                },
-                select: { freshness: true },
-              })
-        // Use the explicit marker for current reconciliations. Legacy Runs
-        // fall back to durable repository changes; entity links and editable
-        // docs/head fields alone do not prove reconciliation.
-        return {
-          run,
-          checks,
-          criteria,
-          executions,
-          reports,
-          steps,
-          taskAttempts,
-          policy,
-          reconciliation: {
-            performed:
-              (run.reconciledAt ?? null) !== null ||
-              (!run.trackingPolicySnapshot && repositoryChangeCount > 0),
-          },
-          touchedEntities: entityLinks.map((link) => ({
-            entityId: link.entityId,
-            docsStatus: link.docsStatus,
-            docsReason: link.docsReason,
-          })),
-          staleBindings: {
-            possiblyStale: staleLinks.filter(
-              (l) => l.freshness === 'possibly-stale'
-            ).length,
-            needsReview: staleLinks.filter(
-              (l) => l.freshness === 'needs-review'
-            ).length,
-          },
-          developmentLinks,
-        }
-      },
-      complete: (
-        timestamp,
-        patch?: { result?: string | null; completionSummary?: string | null }
-      ) =>
-        tx.run.update({
-          where: { id: runId, tenantId },
-          data: {
-            status: 'completed',
-            result: patch?.result ?? run.result ?? null,
-            completionSummary:
-              patch?.completionSummary ?? run.completionSummary ?? null,
-            completedAt: timestamp,
-            updatedAt: timestamp,
-          },
-        }),
-    })
-  )
-}
-
+export { withRunCompletionWrite } from './delivery.finalization-repository.js'
 export async function listStepsByRun(
   tenantId: string,
   runId: string
@@ -1222,6 +1137,72 @@ export async function updateExecutionIfStatus(
   if (!execution) return null
   return withRunTransaction(tenantId, execution.runId, async (tx, run) => {
     const terminalRun = isTerminalRunStatus(run.status)
+    if (!terminalRun && params.status === 'running') {
+      const candidate = await tx.execution.findFirst({
+        where: { tenantId, id },
+      })
+      if (candidate?.parentExecutionId === null) {
+        const predecessors = await tx.execution.findMany({
+          where: {
+            tenantId,
+            runId: run.id,
+            parentExecutionId: null,
+            id: { not: id },
+            status: { in: ['queued', 'running'] },
+          },
+          include: { harnessSession: true },
+        })
+        for (const predecessor of predecessors) {
+          const metadata = predecessor.harnessSession?.metadata
+          const observedAt =
+            metadata &&
+            typeof metadata === 'object' &&
+            !Array.isArray(metadata) &&
+            metadata.leaseExecutionId === predecessor.id &&
+            typeof metadata.leaseObservedAt === 'number'
+              ? metadata.leaseObservedAt
+              : 0
+          if (
+            Number(params.updatedAt) -
+              Math.max(
+                observedAt,
+                Number(predecessor.startedAt ?? predecessor.createdAt)
+              ) <=
+            90
+          )
+            return null
+        }
+        for (const predecessor of predecessors) {
+          await tx.execution.update({
+            where: { id: predecessor.id, tenantId },
+            data: {
+              status: 'interrupted',
+              finishedAt: params.updatedAt,
+              updatedAt: params.updatedAt,
+              terminationReason: `Taken over by Execution ${id}; previous outcome was not recorded.`,
+            },
+          })
+          const takeoverEvent = deliveryEventData(
+            tenantId,
+            run.projectId,
+            run.issueId,
+            run.id,
+            `devt_takeover_${id}_${predecessor.id}`,
+            {
+              subjectType: 'execution',
+              subjectId: predecessor.id,
+              eventType: 'execution.interrupted',
+              actorType: 'execution',
+              actorExecutionId: id,
+              occurredAt: params.updatedAt,
+            }
+          )
+          await tx.deliveryEvent.create({
+            data: { ...takeoverEvent, metadata: Prisma.DbNull },
+          })
+        }
+      }
+    }
     const finalizerCompletion =
       expectedStatus === 'running' &&
       params.status === 'completed' &&

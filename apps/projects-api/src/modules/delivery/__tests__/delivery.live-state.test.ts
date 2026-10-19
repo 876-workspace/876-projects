@@ -14,12 +14,28 @@ describe('live delivery lifecycle', () => {
   it.each([
     [{ liveAgents: 1 }, 'live', true],
     [{ liveAgents: 1, verifying: true }, 'verifying', true],
-    [{ rootLeaseLive: true, nextReady: true }, 'handoff', true],
-    [{ nextReady: true, lastChildFinishedAt: base.now - 300 }, 'handoff', true],
+    [{ readiness: 'ready' }, 'ready-to-finalize', true],
+    [{ readiness: 'ready', liveAgents: 1 }, 'live', true],
+    [
+      { readiness: 'not-ready', lastActivityAt: base.now },
+      'needs-attention',
+      true,
+    ],
+    [
+      { nonterminal: false, interruptedAt: base.now - 10 },
+      'interrupted-recently',
+      true,
+    ],
+    [{ rootLeaseLive: true, nextReady: true }, 'needs-attention', true],
+    [
+      { nextReady: true, lastChildFinishedAt: base.now - 300 },
+      'needs-attention',
+      true,
+    ],
     [
       { nextReady: true, lastChildFinishedAt: base.now - 301 },
       'needs-attention',
-      false,
+      true,
     ],
     [
       {
@@ -34,14 +50,18 @@ describe('live delivery lifecycle', () => {
     [
       { declaredWait: { reason: 'Expired', expectedUntil: base.now } },
       'needs-attention',
-      false,
+      true,
     ],
-    [{ blocked: true, lastActivityAt: base.now - 1800 }, 'blocked', true],
-    [{ paused: true, lastActivityAt: base.now }, 'paused', true],
-    [{ lastActivityAt: base.now - 1800 }, 'waiting', true],
-    [{ lastActivityAt: base.now - 1801 }, 'waiting', true],
-    [{ lastActivityAt: base.now - 18000 }, 'waiting', true],
-    [{ lastActivityAt: base.now - 18001 }, 'needs-attention', false],
+    [
+      { blocked: true, lastActivityAt: base.now - 1800 },
+      'needs-attention',
+      true,
+    ],
+    [{ paused: true, lastActivityAt: base.now }, 'needs-attention', true],
+    [{ lastActivityAt: base.now - 1800 }, 'needs-attention', true],
+    [{ lastActivityAt: base.now - 1801 }, 'needs-attention', true],
+    [{ lastActivityAt: base.now - 18000 }, 'needs-attention', true],
+    [{ lastActivityAt: base.now - 18001 }, 'needs-attention', true],
     [
       { nonterminal: false, completedAt: base.now - 17999 },
       'completed-recently',

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   buildRunPolicySnapshot,
   resolveHardCompletionBlockers,
+  resolveResultCompletionBlockers,
+  resolveFinalizationReadiness,
   resolveTrackingHealth,
   resolveTrackingRequirements,
+  verificationOutcome,
   type RunCompletionState,
 } from '../delivery.completion.js'
 
@@ -39,6 +42,123 @@ const worker = {
   parentExecutionId: null,
 }
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
+
+describe('result-aware semantic completion', () => {
+  it.each(['off', 'recommended', 'required'] as const)(
+    'applies the %s verification policy matrix',
+    (verificationPolicy) => {
+      for (const status of [null, 'pending', 'failed', 'passed', 'waived']) {
+        const snapshot = state({
+          policy: {
+            trackingMode: 'standard',
+            planPolicy: 'off',
+            reportPolicy: 'none',
+            verificationPolicy,
+          },
+          checks: status ? [{ id: 'check', status }] : [],
+        })
+        const blockers = resolveResultCompletionBlockers(
+          snapshot,
+          'completed'
+        ).filter((item) => item.kind === 'checks')
+        expect(blockers.length > 0).toBe(
+          verificationPolicy === 'required' &&
+            !['passed', 'waived'].includes(status ?? '')
+        )
+        for (const result of [
+          'partial',
+          'blocked',
+          'failed',
+          'canceled',
+          'interrupted',
+        ] as const)
+          expect(resolveResultCompletionBlockers(snapshot, result)).toEqual([])
+        if (status === 'failed' && verificationPolicy !== 'required')
+          expect(verificationOutcome(snapshot)).toBe('advisory-failed')
+      }
+    }
+  )
+  it('derives readiness independently from runtime observation', () => {
+    const ready = state({
+      run: { id: 'run', strategy: 'direct', status: 'verifying' },
+      executions: [{ ...worker, status: 'running' }],
+      taskAttempts: [{ id: 'task', status: 'completed' }],
+      checks: [{ id: 'check', status: 'passed' }],
+      criteria: [{ id: 'criterion', status: 'waived' }],
+    })
+    expect(resolveFinalizationReadiness(ready)).toBe('ready')
+    expect(
+      resolveFinalizationReadiness({
+        ...ready,
+        taskAttempts: [{ id: 'task', status: 'pending' }],
+      })
+    ).toBe('not-ready')
+    expect(
+      resolveFinalizationReadiness({
+        ...ready,
+        run: { ...ready.run, status: 'completed' },
+      })
+    ).toBe('terminal')
+  })
+  it('does not allow a required verification policy to pass without a check', () => {
+    expect(
+      resolveResultCompletionBlockers(
+        state({
+          policy: {
+            trackingMode: 'standard',
+            planPolicy: 'on-demand',
+            reportPolicy: 'none',
+            verificationPolicy: 'required',
+          },
+        }),
+        'completed'
+      )
+    ).toContainEqual({ kind: 'checks', ids: ['run'] })
+  })
+  const unfinished = () =>
+    state({
+      run: { id: 'run', strategy: 'direct', status: 'verifying' },
+      taskAttempts: [{ id: 'task', status: 'in-progress' }],
+      checks: [{ id: 'check', status: 'pending' }],
+      criteria: [{ id: 'criterion', status: 'pending' }],
+    })
+  it('blocks success on unresolved semantic work', () => {
+    expect(resolveResultCompletionBlockers(unfinished(), 'completed')).toEqual([
+      { kind: 'tasks', ids: ['task'] },
+      { kind: 'criteria', ids: ['criterion'] },
+    ])
+  })
+  it.each(['partial', 'blocked', 'failed', 'canceled', 'interrupted'] as const)(
+    'allows truthful %s termination with unresolved work',
+    (result) => {
+      const s = unfinished()
+      s.run.status = 'implementing'
+      expect(resolveResultCompletionBlockers(s, result)).toEqual([])
+    }
+  )
+  it('allows success without Git artifacts or ordinary Step cleanup', () => {
+    expect(
+      resolveResultCompletionBlockers(
+        state({
+          run: { id: 'run', strategy: 'direct', status: 'verifying' },
+          steps: [{ id: 'step', status: 'running' }],
+        }),
+        'completed'
+      )
+    ).toEqual([])
+  })
+  it('preserves explicit failed Steps as success blockers', () => {
+    expect(
+      resolveResultCompletionBlockers(
+        state({
+          run: { id: 'run', strategy: 'direct', status: 'verifying' },
+          steps: [{ id: 'step', status: 'failed' }],
+        }),
+        'completed'
+      )
+    ).toEqual([{ kind: 'steps', ids: ['step'] }])
+  })
+})
 
 describe('tracking v2 non-blocking completion', () => {
   it('never blocks on missing documentation; reports attention-required', () => {

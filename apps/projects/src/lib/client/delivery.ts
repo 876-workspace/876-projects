@@ -6,6 +6,7 @@ import type {
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
   Run,
+  CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
 } from '@876/projects/contracts'
@@ -16,6 +17,31 @@ import type { LiveRunTasks } from '@/types/live-run-tasks'
 import { request } from './request'
 
 export const deliveryClient = {
+  resumeRun(runId: string) {
+    return request<{ runId: string; issueId: string }>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/resume`,
+      { method: 'POST' }
+    )
+  },
+  retryIssueLifecycle(runId: string) {
+    return request<{ issueId: string; status: string }>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/retry-issue`,
+      { method: 'POST' }
+    )
+  },
+  finalizeRun(
+    runId: string,
+    input: Omit<CompleteRunInput, 'finalizingExecutionId'>
+  ) {
+    return request<Run>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/finalize`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
   runtimeTimeline(executionId: string, cursor: string) {
     return request<ExecutionTimelineContract>(
       `/api/delivery/executions/${encodeURIComponent(executionId)}/timeline?cursor=${encodeURIComponent(cursor)}`

@@ -17,7 +17,9 @@ export async function ensurePolicy(params: {
       createdAt: timestamp,
       updatedAt: timestamp,
     },
-    update: {},
+    // A nonempty update keeps this a database-native ON CONFLICT upsert;
+    // concurrent first Runs must not race Prisma's read-then-create path.
+    update: { projectId: params.projectId },
   })
 }
 

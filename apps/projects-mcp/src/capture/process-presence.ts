@@ -340,6 +340,10 @@ export function startProcessPresence(
           { signal: requestSignal(lifetime) }
         )
         if (result.error) {
+          if (result.error.code === 'projects/execution-terminal') {
+            stop()
+            return
+          }
           const rejected = [
             'projects/execution-session-invalid',
             'projects/harness-session-not-found',

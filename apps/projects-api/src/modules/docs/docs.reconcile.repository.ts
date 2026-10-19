@@ -8,8 +8,29 @@ export function listUnaddressedTier1(
   runId: string
 ) {
   return client.docsObligation.findMany({
-    where: { tenantId, projectId, runId, tier: 1, state: 'open' },
+    where: {
+      tenantId,
+      projectId,
+      runId,
+      tier: 1,
+      state: { in: ['open', 'blocked'] },
+    },
     select: { id: true },
+  })
+}
+
+export function listUnaddressedTier1ForRuns(
+  tenantId: string,
+  runIds: string[]
+) {
+  return prisma.docsObligation.findMany({
+    where: {
+      tenantId,
+      runId: { in: runIds },
+      tier: 1,
+      state: { in: ['open', 'blocked'] },
+    },
+    select: { id: true, runId: true },
   })
 }
 

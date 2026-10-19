@@ -5,6 +5,7 @@ import {
 import type { ListPayload, ServiceResult } from '../../http/result.js'
 import * as repository from './delivery.active-repository.js'
 import { addExecutionPresence } from './delivery.presence.js'
+import { projectWorkLifecycle } from './delivery.live-projection.js'
 import {
   listActiveWorkQuerySchema,
   type ListActiveWorkQuery,
@@ -24,12 +25,17 @@ export async function listActiveWork(
     .map((row) =>
       addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
     )
-    .filter(
-      (item) =>
-        !query.liveOnly ||
-        item.presence?.state === 'live' ||
-        item.runtimeState === 'starting'
-    )
+    .map((item) => {
+      const lifecycleView = projectWorkLifecycle(item, now)
+      return {
+        ...item,
+        lifecycleView: {
+          ...lifecycleView,
+          actions: [...lifecycleView.actions],
+        },
+      }
+    })
+    .filter((item) => !query.liveOnly || item.lifecycleView.section === 'live')
   return {
     data: {
       items: items.slice(0, query.limit),

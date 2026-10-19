@@ -1,4 +1,5 @@
 export * from './delivery.routes.js'
+export { createDeliveryRecoveryInternalRouter } from './delivery.recovery-routes.js'
 export { createHistoricalReconciliationRouter } from './delivery.historical-routes.js'
 export { authorizeWorkerRequest } from './delivery.worker-authorization.js'
 export * from './delivery.service.js'

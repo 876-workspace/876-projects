@@ -90,6 +90,8 @@ export type ProjectRepositoryRow = {
 }
 
 export type RunRow = {
+  issueLifecycleResolution?: import('@876/projects/contracts').Run['issueLifecycleResolution']
+  finalization?: import('@876/projects/contracts').Run['finalization']
   waitReason?: string | null
   waitExpectedUntil?: NullableDbTime
   id: string
@@ -312,6 +314,8 @@ export type SerializedProjectRepository = {
 }
 
 export type SerializedRun = {
+  issueLifecycleResolution?: import('@876/projects/contracts').Run['issueLifecycleResolution']
+  finalization?: import('@876/projects/contracts').Run['finalization']
   lifecycleCapabilities: ReturnType<typeof runLifecycleCapabilities>
   declaredWait?: { reason: string; expectedUntil: number } | null
   object: 'projects.run'
@@ -533,6 +537,10 @@ export function serializeProjectRepository(
 
 export function serializeRun(row: RunRow): SerializedRun {
   return {
+    ...(row.finalization ? { finalization: row.finalization } : {}),
+    ...(row.issueLifecycleResolution
+      ? { issueLifecycleResolution: row.issueLifecycleResolution }
+      : {}),
     lifecycleCapabilities: runLifecycleCapabilities(
       runStatusSchema.parse(row.status)
     ),

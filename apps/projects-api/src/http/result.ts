@@ -21,6 +21,16 @@ export function toClientError(error: ProjectsError) {
   return {
     code: error.code,
     message: error.message,
+    ...(error.code === 'projects/execution-terminal'
+      ? { nextAction: 'Start a new Run/Execution to continue implementation.' }
+      : {}),
+    ...(error.description ? { description: error.description } : {}),
+    ...(error.code === 'projects/completion-blocked'
+      ? {
+          nextAction:
+            'Resubmit runs_complete after resolving the blockers or selecting a truthful non-success result.',
+        }
+      : {}),
     ...(error.blockers ? { blockers: error.blockers } : {}),
     ...(error.details ? { details: error.details } : {}),
   }

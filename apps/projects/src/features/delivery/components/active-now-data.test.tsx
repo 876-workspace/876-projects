@@ -226,7 +226,9 @@ describe('ActiveNowData', () => {
     render(await ActiveNowData({ orgId: 'org_1' }))
 
     expect(screen.getByText('PROJ-8')).toBeInTheDocument()
-    expect(screen.getByText(/Running · stale presence/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/No signal · recorded Execution status: running/)
+    ).toBeInTheDocument()
   })
 
   it('loads later active-work pages without dropping the selected Issue cursor', async () => {

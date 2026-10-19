@@ -15,6 +15,7 @@ export const executionDisplayStateSchema = z.enum([
   'completed',
   'failed',
   'canceled',
+  'interrupted',
   'blocked',
   'paused',
   'needs-approval',
@@ -246,6 +247,11 @@ export function computeExecutionDisplayState(
     ])
   if (executionStatus === 'failed')
     return result('failed', 'execution-failed', [
+      ...activityEvidence,
+      ...sessionEvidence,
+    ])
+  if (executionStatus === 'interrupted')
+    return result('interrupted', 'execution-interrupted', [
       ...activityEvidence,
       ...sessionEvidence,
     ])

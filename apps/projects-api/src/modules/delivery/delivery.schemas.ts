@@ -7,6 +7,8 @@ import {
   executionReportStatusSchema,
   executionPatternSchema,
   runResultSchema,
+  finalTaskResolutionSchema,
+  finalizationWaiverSchema,
   workItemRolesSchema,
   canonicalReasoningEffortSchema,
   runtimeOptionSelectionSchema,
@@ -109,6 +111,7 @@ export const EXECUTION_STATUSES = [
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ] as const
 export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
 
@@ -137,6 +140,7 @@ export const CHECK_STATUSES = [
   'passed',
   'failed',
   'skipped',
+  'waived',
 ] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
 
@@ -380,6 +384,7 @@ export const linkRepositoryBodySchema = z.strictObject({
 })
 
 export const createRunBodySchema = z.strictObject({
+  supersedesRunId: z.string().trim().min(1).optional(),
   title: requiredText(300),
   strategy: runStrategySchema.optional(),
   baseBranch: z.string().trim().min(1).max(200).nullable().optional(),
@@ -445,6 +450,9 @@ export const projectDevelopmentPolicyParamsSchema = z.strictObject({
 
 export const updateDevelopmentPolicyBodySchema = z
   .strictObject({
+    closePolicy: z.enum(['on-run-complete', 'manual']).optional(),
+    startedStateId: z.string().trim().min(1).nullable().optional(),
+    completedStateId: z.string().trim().min(1).nullable().optional(),
     trackingMode: z.enum(['light', 'standard', 'strict']).optional(),
     planPolicy: z.enum(['off', 'on-demand', 'required']).optional(),
     nativeTaskSync: z.boolean().optional(),
@@ -502,17 +510,28 @@ export type AdoptTrackingPolicyVersionBody = z.infer<
   typeof adoptTrackingPolicyVersionBodySchema
 >
 
-// Truthful terminal declaration: what actually happened, kept distinct
-// from tracking completeness. Legacy Runs may omit it; the service requires
-// both fields for v2 Runs. Tracking outages never gate the agent's own exit.
+// The service requires a truthful result and summary for every finalization.
 export const completeRunBodySchema = z.strictObject({
+  cancelChildren: z.boolean().optional(),
+  supersededByRunId: z.string().trim().min(1).optional(),
   result: runResultSchema.nullable().optional(),
   completionSummary: z.string().max(5000).nullable().optional(),
-  // Allows one active root Execution to remain Live until this Run becomes
-  // terminal; its subsequent status-only completion is the final handoff.
+  // The coordinator terminalizes this admitted root in the same transaction.
   finalizingExecutionId: z.string().trim().min(1).optional(),
+  taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
+  waivers: z.array(finalizationWaiverSchema).max(100).optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
+export const operatorActorBodySchema = z.strictObject({
+  actorUserId: z.string().trim().min(1),
+})
+export const humanRunFinalizationSchema = completeRunBodySchema
+  .omit({ finalizingExecutionId: true })
+  .extend({
+    actorUserId: operatorActorBodySchema.shape.actorUserId,
+    result: runResultSchema,
+    completionSummary: z.string().trim().min(1).max(5000),
+  })
 
 export const createStepBodySchema = z.strictObject({
   key: z

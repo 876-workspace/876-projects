@@ -121,8 +121,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       runId = data(
         await runs.createRun(organizationId, issueId, { title: 'Direct run' })
       ).run.id
-      for (const status of ['planning', 'ready', 'implementing'] as const)
+      for (const status of ['planning', 'ready'] as const)
         data(await runs.updateRun(organizationId, runId, { status }))
+      // Domain fixtures below establish their own runtime/admission identities.
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'implementing' },
+      })
     })
     afterEach(async () => {
       await prisma.nativeChecklistSnapshot.deleteMany({ where: { tenantId } })
@@ -1335,7 +1340,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     })
 
-    it('terminates truthful work while unfinished Steps and Tasks remain visible', async () => {
+    it('closes ordinary Steps while preserving unfinished Tasks on partial termination', async () => {
       data(
         await plans.upsertPlan(organizationId, runId, {
           bodyMarkdown: 'Direct plan',
@@ -1411,7 +1416,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         context.trackingHealth.requirements.find(
           (item) => item.kind === 'steps'
         )?.state
-      ).toBe('pending')
+      ).toBe('satisfied')
       expect(
         context.trackingHealth.requirements.find(
           (item) => item.kind === 'tasks'

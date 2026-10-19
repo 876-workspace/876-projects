@@ -1,5 +1,7 @@
 import {
   developmentLinkSchema,
+  finalTaskResolutionSchema,
+  finalizationWaiverSchema,
   manualProjectIdentitySchema,
   projectIdentityObservationSchema,
   repositoryRootPathSchema,
@@ -22,7 +24,6 @@ import {
   labelSchema,
   captureSchema,
   milestoneDetailSchema,
-  milestoneSchema,
   projectHealthSchema,
   projectSchema,
   projectStatusSchema,
@@ -1848,6 +1849,7 @@ const deliveryRunResults = z.enum([
   'blocked',
   'failed',
   'canceled',
+  'interrupted',
 ])
 const deliveryStepStatuses = z.enum([
   'planned',
@@ -1888,6 +1890,7 @@ const deliveryExecutionStatuses = z.enum([
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ])
 const deliveryReportResults = z.enum(['completed', 'partial', 'failed'])
 const deliveryCheckKinds = z.enum([
@@ -2018,6 +2021,14 @@ export const runsListSchema = z
   .strict()
 export const runsCreateSchema = z
   .object({
+    supersedesRunId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Explicitly supersede an abandoned Run on this Issue; fresh runtime presence prevents supersession.'
+      ),
     ref: deliveryRunRef('The issue ID or identifier that owns the run.'),
     title: z.string().trim().min(1).max(300).describe('Run title.'),
     strategy: deliveryStatusField(
@@ -2204,27 +2215,56 @@ export const runsUpdateSchema = z
   )
 export const runsCompleteSchema = z
   .object({
+    cancelChildren: z
+      .boolean()
+      .optional()
+      .describe(
+        'Explicitly cancel unresolved child Executions for a non-success result. Successful completion cannot cancel child work.'
+      ),
+    supersededByRunId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'The newer Run on this Issue that explicitly supersedes an interrupted attempt. Fresh runtime evidence prevents interruption.'
+      ),
     run: deliveryRunRef(
       'The Run ID. Other active Executions and invalid transitions reject completion; the named finalizing root Execution may remain active until the Run is terminal.'
     ),
-    result: deliveryRunResults.describe(
-      'Required for tracking-v2 Runs: what actually happened (completed, partial, failed, blocked, canceled), distinct from tracking completeness.'
-    ),
+    result: z
+      .enum(['completed', 'partial', 'failed', 'blocked', 'canceled'])
+      .describe(
+        'Required: what actually happened (completed, partial, failed, blocked, canceled), distinct from tracking completeness. Interrupted is operator/system-only.'
+      ),
+    taskResolutions: z
+      .array(finalTaskResolutionSchema)
+      .max(100)
+      .optional()
+      .describe(
+        'Authoritative final semantic Task resolutions, applied atomically before successful-completion validation. Unknown Task IDs are rejected.'
+      ),
+    waivers: z
+      .array(finalizationWaiverSchema)
+      .max(100)
+      .optional()
+      .describe(
+        'Explicit reasoned verification or acceptance-criterion waivers where policy permits them.'
+      ),
     completionSummary: z
       .string()
       .trim()
       .min(1)
       .max(5000)
       .describe(
-        'Required for tracking-v2 Runs: short truthful summary of the implementation result.'
+        'Required: short truthful summary of the implementation result.'
       ),
     finalizingExecutionId: z
       .string()
       .trim()
       .min(1)
-      .optional()
       .describe(
-        'The ID of this Run’s active root Execution when finalizing the Run while keeping its Live lease through completion. All other active Executions must already be finished; mark this root Execution completed immediately after the Run completes.'
+        'The admitted root Execution requesting atomic Run finalization. The server terminalizes it with the Run.'
       ),
   })
   .strict()
@@ -3717,6 +3757,15 @@ export const runsListOutputSchema = z.object({
 })
 export const runOutputSchema = z.object({
   run: runPayloadSchema,
+  finalization: runPayloadSchema.shape.finalization,
+  execution: runPayloadSchema.shape.finalization.unwrap().shape.execution,
+  issue: z
+    .object({
+      id: z.string(),
+      status: z.string().nullable(),
+      category: z.string().nullable().optional(),
+    })
+    .optional(),
 })
 export const harnessSessionOutputSchema = z.object({
   session: harnessSessionPayloadSchema,

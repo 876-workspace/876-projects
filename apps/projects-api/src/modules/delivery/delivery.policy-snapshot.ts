@@ -9,6 +9,7 @@ import {
 import { DEVELOPMENT_POLICY_DEFAULTS } from './delivery.policy-defaults.js'
 
 export type TrackingPolicyLike = {
+  closePolicy?: string
   trackingMode: string
   planPolicy: string
   reportPolicy: string

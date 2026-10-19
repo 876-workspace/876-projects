@@ -38,7 +38,8 @@ export function buildExecutionTree(
   }
   for (const check of checks) {
     const node = check.executionId ? nodes.get(check.executionId) : undefined
-    if (node && check.status !== 'skipped') node.verification[check.status]++
+    if (node && check.status !== 'skipped' && check.status !== 'waived')
+      node.verification[check.status]++
   }
   const parents = new Map<string, string | null>()
   for (const node of nodes.values()) {

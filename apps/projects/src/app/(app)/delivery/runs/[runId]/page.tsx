@@ -25,7 +25,7 @@ export default async function DeliveryRunPage({
     module: 'delivery',
     permission: 'delivery.view',
   })
-  const { orgId, userId } = await requireProjectsContext()
+  const { orgId } = await requireProjectsContext()
   const query = await searchParams
   const returnHref = query.issueRef
     ? `/issues/${encodeURIComponent(query.issueRef)}/delivery`
@@ -55,6 +55,7 @@ export default async function DeliveryRunPage({
       >
         <RunDetailData
           orgId={orgId}
+          canFinalize={canAccess(access, 'issues.edit')}
 
           canViewDocs={
             canAccessModule(access, 'projects') &&

@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -583,7 +584,8 @@ export async function update(
   organizationId: string,
   issueRef: string,
   body: UpdateIssueBody,
-  context?: IssueMutationContext
+  context?: IssueMutationContext,
+  transaction?: repository.TransactionRepo
 ): Promise<ServiceResult<SerializedIssue>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -757,6 +759,8 @@ export async function update(
     targetStatus
   ) {
     if (targetStatus.category === 'started') {
+      completedAt = null
+      canceledAt = null
       if (existing.startedAt === null || existing.startedAt === undefined)
         startedAt = timestamp
     } else if (targetStatus.category === 'completed') {
@@ -958,7 +962,11 @@ export async function update(
       : []
 
   try {
-    updatedRow = await repository.transaction(async (tx) => {
+    const transact = transaction
+      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
+          callback(transaction)
+      : repository.transaction
+    updatedRow = await transact(async (tx) => {
       const issue = await tx.updateIssue(existing.id, updateParams)
 
       if (resolvedLabelIds !== undefined)
@@ -1078,6 +1086,74 @@ export async function update(
     }),
     error: null,
   }
+}
+
+export async function transitionForDelivery(
+  organizationId: string,
+  issueRef: string,
+  category: 'started' | 'completed',
+  transaction: repository.TransactionRepo,
+  actorUserId?: string | null
+): Promise<ServiceResult<SerializedIssue>> {
+  const states = await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { data: null, error: states.error }
+  const candidates = states.data.filter(
+    (state) => state.category === category && !state.archivedAt
+  )
+  const current = await transaction.transactionClient.issue.findFirst({
+    where: { id: issueRef, tenant: { organizationId } },
+    include: { project: { select: { key: true } } },
+  })
+  if (!current)
+    return { data: null, error: getError('projects/issue-not-found') }
+  if (
+    states.data.some(
+      (state) => state.key === current.status && state.category === category
+    )
+  )
+    return { data: serializeIssue(current as IssueRow), error: null }
+  const policy =
+    await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
+      where: { projectId: current.projectId },
+    })
+  const preferredId =
+    category === 'started' ? policy?.startedStateId : policy?.completedStateId
+  const preferred = candidates.find((state) => state.id === preferredId)
+  if (preferredId && !preferred)
+    getLogger('delivery-workflow').warn(
+      { projectId: current.projectId, category, preferredId },
+      'delivery.workflow_state_preference_missing'
+    )
+  const target =
+    preferred ??
+    [...candidates].sort(
+      (a, b) => a.position - b.position || a.id.localeCompare(b.id)
+    )[0]
+  if (!target)
+    return {
+      data: null,
+      error: getError('projects/delivery-workflow-state-missing', {
+        description: `Configure an active ${category} workflow state for Delivery.`,
+      }),
+    }
+  if (!preferred && candidates.length > 1)
+    getLogger('delivery-workflow').warn(
+      {
+        projectId: current.projectId,
+        category,
+        selectedStateId: target.id,
+        candidateStateIds: candidates.map((state) => state.id),
+        resolution: 'lowest-position-fallback',
+      },
+      'delivery.workflow_state_ambiguous'
+    )
+  return update(
+    organizationId,
+    issueRef,
+    { status: target.key, actorUserId },
+    undefined,
+    transaction
+  )
 }
 
 export async function listDueSoon(

@@ -233,7 +233,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const result = await listActiveDeliveryScopes(org)
       expect(result.data?.items).toMatchObject([
         {
-          lifecycle: { state: 'waiting' },
+          lifecycle: { state: 'needs-attention' },
           presence: { liveAgentCount: 0 },
           executions: [
             {
@@ -760,7 +760,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const attempt = await run((await issue()).id, 'completed')
       await prisma.run.update({
         where: { id: attempt.id },
-        data: { completedAt: current, updatedAt: current },
+        data: { completedAt: current, updatedAt: current, result: 'completed' },
       })
       expect((await listActiveDeliveryScopes(org)).data?.items).toMatchObject([
         { lifecycle: { state: 'completed-recently' } },

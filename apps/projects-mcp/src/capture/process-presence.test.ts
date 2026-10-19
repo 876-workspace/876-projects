@@ -353,6 +353,37 @@ describe('process-owned Projects session presence', () => {
     stop()
   })
 
+  it('stops cleanly on terminal finalization without attempting lease recovery', async () => {
+    vi.useFakeTimers()
+    const { client, sessions } = createClient({
+      refresh: async () => ({
+        data: null,
+        error: {
+          code: 'projects/execution-terminal',
+          message: 'Attempt finalized.',
+        },
+      }),
+    })
+    const onLeaseLost = vi.fn()
+    const warning = vi.fn()
+    const stop = startProcessPresence(
+      client,
+      config,
+      env,
+      new AbortController().signal,
+      warning,
+      onLeaseLost
+    )
+    await vi.waitFor(() =>
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(1)
+    )
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(sessions.renewPresence).toHaveBeenCalledTimes(1)
+    expect(onLeaseLost).not.toHaveBeenCalled()
+    expect(warning).not.toHaveBeenCalled()
+    stop()
+  })
+
   it.each([
     'network/offline',
     'projects/invalid-response',

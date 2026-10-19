@@ -1,4 +1,5 @@
 import { request } from '../request'
+import type { HumanRunFinalizationInput } from '../types'
 import { executionAdmissionSchema } from '../admission/codes'
 import { issueDeliveryProjectionSchema } from '../issue-delivery-projection'
 import { nativeChecklistSnapshotSchema } from '../task-mirror'
@@ -25,6 +26,7 @@ import {
   activeDeliveryWorkListSchema,
   type ListActiveDeliveryWorkQuery,
   compactRunContextSchema,
+  lifecycleHealthSchema,
   executionReportListSchema,
   executionReportSchema,
   executionReportSummaryListSchema,
@@ -430,6 +432,57 @@ export function createDeliveryResource(runtime: Runtime) {
           signal: options.signal,
         },
         runSchema
+      )
+    },
+    operatorFinalize(
+      organizationId: string,
+      runId: string,
+      input: HumanRunFinalizationInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/operator-finalize`,
+          body: input,
+          signal: options.signal,
+        },
+        runSchema
+      )
+    },
+    retryIssueLifecycle(
+      organizationId: string,
+      runId: string,
+      actorUserId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/retry-issue-lifecycle`,
+          body: { actorUserId },
+          signal: options.signal,
+        },
+        z.object({ issueId: z.string(), status: z.string() })
+      )
+    },
+    requestResume(
+      organizationId: string,
+      runId: string,
+      actorUserId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/resume`,
+          body: { actorUserId },
+          signal: options.signal,
+        },
+        z.object({ runId: z.string(), issueId: z.string() })
       )
     },
     context(
@@ -1359,6 +1412,17 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     repositories,
+    lifecycleHealth(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/lifecycle-health`,
+          signal: options.signal,
+        },
+        lifecycleHealthSchema
+      )
+    },
     runs,
     steps,
     briefs,

@@ -6,6 +6,7 @@ import {
   resolveEnabledTenant,
   retrieveExecution,
   retrieveRun,
+  isTerminalRunStatus,
 } from '../delivery/index.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { getLogger } from '../../platform/logger.js'
@@ -155,14 +156,44 @@ export async function renewPresence(
       'execution-ended',
       BigInt(nowUnixSeconds())
     )
-    return { data: null, error: getError('projects/execution-session-invalid') }
+    return {
+      data: null,
+      error: getError(
+        execution.data.status !== 'running' &&
+          execution.data.status !== 'queued'
+          ? 'projects/execution-terminal'
+          : 'projects/execution-session-invalid'
+      ),
+    }
   }
   const observedAt = nowUnixSeconds()
-  await repository.renewPresence(
+  const renewed = await repository.renewPresence(
     tenant.data.id,
     session.id,
     expected,
     BigInt(observedAt)
   )
+  if (renewed === 0) {
+    const current = await retrieveExecution(organizationId, executionId)
+    if (current.error) return current
+    const run = await retrieveRun(organizationId, current.data.runId)
+    if (run.error) return run
+    if (
+      (current.data.status !== 'running' && current.data.status !== 'queued') ||
+      isTerminalRunStatus(run.data.status)
+    )
+      return { data: null, error: getError('projects/execution-terminal') }
+    const latest = await repository.retrieveSession(tenant.data.id, sessionId)
+    const persisted = latest?.metadata?.leaseObservedAt
+    if (
+      latest?.metadata?.leaseTokenHash !== expected ||
+      typeof persisted !== 'number'
+    )
+      return {
+        data: null,
+        error: getError('projects/execution-session-invalid'),
+      }
+    return { data: { observedAt: persisted }, error: null }
+  }
   return { data: { observedAt }, error: null }
 }

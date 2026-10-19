@@ -9,7 +9,9 @@ const mocks = vi.hoisted(() => ({
   failure: vi.fn(),
   run: vi.fn(),
 }))
-vi.mock('../../delivery/index.js', () => ({
+vi.mock('../../delivery/index.js', async () => ({
+  isTerminalRunStatus: (await import('../../delivery/delivery.lifecycle.js'))
+    .isTerminalRunStatus,
   resolveEnabledTenant: mocks.tenant,
   retrieveExecution: mocks.execution,
   retrieveRun: mocks.run,
@@ -47,6 +49,7 @@ beforeEach(() => {
   })
   mocks.run.mockResolvedValue({ data: { projectId: 'project-1' }, error: null })
   mocks.claim.mockResolvedValue(1)
+  mocks.renew.mockResolvedValue(1)
 })
 
 describe('process presence capabilities', () => {
@@ -170,7 +173,7 @@ describe('process presence capabilities', () => {
     })
     expect(
       (await renewPresence('org', 'session-1', started.data!.token)).error?.code
-    ).toBe('projects/execution-session-invalid')
+    ).toBe('projects/execution-terminal')
     expect(mocks.renew).not.toHaveBeenCalled()
     expect(mocks.failure).toHaveBeenCalledWith(
       'tenant-1',
@@ -178,6 +181,44 @@ describe('process presence capabilities', () => {
       'execution-ended',
       expect.any(BigInt)
     )
+  })
+  it('returns a terminal signal when finalization races the renewal write', async () => {
+    const started = await beginPresence('org', 'session-1', 'execution-1')
+    mocks.retrieve.mockResolvedValue({
+      id: 'session-1',
+      status: 'active',
+      metadata: {
+        leaseTokenHash: mocks.claim.mock.calls[0]![3],
+        leaseExecutionId: 'execution-1',
+      },
+    })
+    mocks.execution
+      .mockResolvedValueOnce({
+        data: {
+          id: 'execution-1',
+          runId: 'run-1',
+          status: 'running',
+          harnessSessionId: 'session-1',
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: 'execution-1',
+          runId: 'run-1',
+          status: 'completed',
+          harnessSessionId: 'session-1',
+        },
+        error: null,
+      })
+    mocks.run.mockResolvedValue({
+      data: { id: 'run-1', status: 'completed' },
+      error: null,
+    })
+    mocks.renew.mockResolvedValue(0)
+    expect(
+      (await renewPresence('org', 'session-1', started.data!.token)).error?.code
+    ).toBe('projects/execution-terminal')
   })
   it('permits a new execution to replace a definitively ended holder using a compare-and-set hash', async () => {
     mocks.retrieve.mockResolvedValue({

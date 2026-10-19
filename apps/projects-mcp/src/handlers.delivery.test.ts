@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+afterEach(() => vi.unstubAllEnvs())
 
 import type {
   AcceptanceCriterion,
@@ -463,6 +465,7 @@ describe('delivery handlers', () => {
   })
 
   it('runs_complete finishes the run', async () => {
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
     const completeSpy = vi
       .spyOn(client.delivery.runs, 'complete')
       .mockResolvedValueOnce({
@@ -473,17 +476,23 @@ describe('delivery handlers', () => {
       run: 'imprun_1',
       result: 'completed',
       completionSummary: 'Implementation finished.',
+      finalizingExecutionId: 'agex_root',
     })
     expect(completeSpy).toHaveBeenCalledWith(
       'org_test_123',
       'imprun_1',
       {},
-      { result: 'completed', completionSummary: 'Implementation finished.' }
+      {
+        result: 'completed',
+        completionSummary: 'Implementation finished.',
+        finalizingExecutionId: 'agex_root',
+      }
     )
     expect(textOf(result)).toContain('[completed]')
   })
 
   it('runs_complete forwards the truthful result declaration', async () => {
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
     const completeSpy = vi
       .spyOn(client.delivery.runs, 'complete')
       .mockResolvedValueOnce({
@@ -506,12 +515,10 @@ describe('delivery handlers', () => {
         finalizingExecutionId: 'agex_root',
       }
     )
-    expect(textOf(result)).toContain('[completed]')
+    expect(textOf(result)).toContain('result: partial')
   })
 
-  it('runs_complete contract matches its non-blocking description', () => {
-    // Guards against description/schema drift: completion keeps returning
-    // the Run, so the description must direct agents to trackingHealth.
+  it('runs_complete describes atomic result-aware finalization', () => {
     const calls: Array<{ name: string; def: { description: string } }> = []
     const fakeServer = {
       registerTool: (name: string, def: { description: string }) => {
@@ -522,8 +529,8 @@ describe('delivery handlers', () => {
     const complete = calls.find((call) => call.name === 'runs_complete')
     expect(complete).toBeDefined()
     expect(complete?.def.description).toContain('lifecycle')
-    expect(complete?.def.description).toContain('development_context')
-    expect(complete?.def.description).toContain('trackingHealth')
+    expect(complete?.def.description).toContain('atomically')
+    expect(complete?.def.description).toContain('taskResolutions')
     expect(complete?.def.description).toContain('finalizingExecutionId')
     expect(complete?.def.description).not.toContain('tracking health findings')
     const parsed = runsCompleteSchema.parse({
@@ -534,6 +541,25 @@ describe('delivery handlers', () => {
     })
     expect(parsed.result).toBe('partial')
     expect(parsed.finalizingExecutionId).toBe('agex_root')
+  })
+
+  it('does not finalize another Execution supplied by an unbound or mismatched caller', async () => {
+    const complete = vi.spyOn(client.delivery.runs, 'complete')
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', '')
+    const input = {
+      run: 'imprun_1',
+      result: 'completed',
+      completionSummary: 'Verified.',
+      finalizingExecutionId: 'agex_other',
+    }
+    expect(textOf(await handleRunsComplete(client, config, input))).toContain(
+      'missing-caller-identity'
+    )
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
+    expect(textOf(await handleRunsComplete(client, config, input))).toContain(
+      'forbidden-capability'
+    )
+    expect(complete).not.toHaveBeenCalled()
   })
 
   it('run_context returns the run markdown', async () => {

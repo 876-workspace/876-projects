@@ -1107,7 +1107,7 @@ export function registerProjectTools(
     'runs_complete',
     {
       description:
-        'Complete a Run on implementation lifecycle truth. Provide a truthful result and completionSummary, required for tracking-v2 Runs. Other active Executions block completion. To keep the root Live through Run completion, pass finalizingExecutionId for its active root Execution; finish that Execution immediately after this succeeds. Invalid transitions and completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
+        'Finalize an implementation attempt once with a truthful result, completionSummary and the admitted root finalizingExecutionId. Supply final taskResolutions and permitted waivers in this call. Successful completion requires resolved semantic work, required checks and criteria, and terminal children. Non-success results preserve unresolved work. The server atomically finalizes the Run and root Execution, materializes the root Report, and completes the eligible Issue through its workflow. Git artifacts are required only by the assignment or close policy. Returns the reconciled lifecycle; repeat requests return the original finalization snapshot. Further implementation uses a new Run. Requires projects:write.',
       inputSchema: runsCompleteSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
