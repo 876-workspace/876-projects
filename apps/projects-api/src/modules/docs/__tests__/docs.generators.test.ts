@@ -76,7 +76,7 @@ describe('refreshGeneratedSections', () => {
   })
 
   it('skips sections whose fingerprint and version are current', async () => {
-    const { generateReference } = await import('@876/projects/contracts')
+    const { generateReference } = await import('@876/projects/doc-generators')
     const current = generateReference('mcp-tool-registry', SNAPSHOT)
     mocks.repository.getGeneratedSection.mockResolvedValue(
       section({
