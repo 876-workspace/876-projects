@@ -83,9 +83,9 @@ export async function list(
 export async function retrieve(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  planId: string
 ): Promise<ServiceResult<Plan>> {
-  return retrievePlan(organizationId, projectRef, pageRef)
+  return retrievePlan(organizationId, projectRef, planId)
 }
 
 export async function writeIssuePlan(
@@ -139,7 +139,7 @@ export async function writeIssuePlan(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description: `Revise the current primary Plan ${result.pageId} using plan_update.`,
+        description: `Revise the current primary Plan ${result.planId} using plan_update.`,
       }),
     }
   if (result.status === 'run-closed')
@@ -252,16 +252,16 @@ export async function create(
         description: result.error,
       }),
     }
-  return retrieve(organizationId, resolved.data.projectId, result.pageId!)
+  return retrieve(organizationId, resolved.data.projectId, result.planId!)
 }
 
 export async function history(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   query: { limit: number; starting_after?: string }
 ) {
-  return planHistory(organizationId, projectRef, pageRef, query)
+  return planHistory(organizationId, projectRef, planId, query)
 }
 
 export type { PlanExportRequest } from './plan-export.render.js'
@@ -269,11 +269,11 @@ export type { PlanExportRequest } from './plan-export.render.js'
 export async function update(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   input: UpdatePlanInput
 ) {
   const body = planUpdateSchema.parse(input)
-  const current = await retrieve(organizationId, projectRef, pageRef)
+  const current = await retrieve(organizationId, projectRef, planId)
   if (current.error) return current
   if (current.data.kind === 'implementation')
     return {
@@ -371,12 +371,12 @@ export async function update(
 export async function linksUpdate(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   links: DocumentLink[],
   authorUserId?: string,
   authorExecutionId?: string
 ) {
-  const current = await retrieve(organizationId, projectRef, pageRef)
+  const current = await retrieve(organizationId, projectRef, planId)
   if (current.error) return current
   const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
@@ -403,12 +403,12 @@ export async function linksUpdate(
 export async function createWork(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   input: PlanWorkInput,
   authorUserId: string
 ) {
   const body = planWorkSchema.parse(input)
-  let current = await retrieve(organizationId, projectRef, pageRef)
+  let current = await retrieve(organizationId, projectRef, planId)
   if (current.error) return current
   if (
     current.data.associations.length +
@@ -448,7 +448,7 @@ export async function createWork(
     return linksUpdate(
       organizationId,
       projectRef,
-      pageRef,
+      planId,
       [
         ...plan.associations.filter(
           (link) =>
@@ -481,7 +481,7 @@ export async function createWork(
     return linksUpdate(
       organizationId,
       projectRef,
-      pageRef,
+      planId,
       [
         ...plan.associations,
         {
@@ -580,7 +580,7 @@ export async function createWork(
     const next = await linksUpdate(
       organizationId,
       projectRef,
-      pageRef,
+      planId,
       [
         ...current.data.associations,
         { targetType: 'issue', targetId: issue.data.id, relation: 'plans' },
@@ -620,7 +620,7 @@ export type PaginatedPlanRevisions = {
 export type PlanHistoryItem = {
   object: 'projects.plan-revision'
   id: string
-  pageId: string
+  planId: string
   title: string
   authorUserId: string | null
   authorExecutionId: string | null
@@ -711,14 +711,14 @@ export async function listPageSummaries(
 export async function retrievePage(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  planId: string
 ): Promise<ServiceResult<SerializedPlanPage>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -740,15 +740,15 @@ export async function retrievePage(
 export async function listRevisions(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   query: { limit: number; starting_after?: string }
 ): Promise<ServiceResult<PaginatedPlanRevisions>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -772,15 +772,15 @@ export async function listRevisions(
 export async function retrieveRevision(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   revisionRef: string
 ): Promise<ServiceResult<SerializedPlanRevision>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -841,17 +841,17 @@ export async function listPagesByIssue(
 export async function retrievePlanSnapshot(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   revisionRef: string
 ) {
-  const page = await retrievePage(organizationId, projectRef, pageRef)
+  const page = await retrievePage(organizationId, projectRef, planId)
   if (page.error !== null) return page
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -922,14 +922,14 @@ export async function listPlans(
 export async function retrievePlan(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  planId: string
 ) {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -980,7 +980,7 @@ export async function retrievePlan(
 export async function planHistory(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   query: { limit: number; starting_after?: string }
 ): Promise<
   ServiceResult<{
@@ -991,10 +991,10 @@ export async function planHistory(
 > {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {
@@ -1011,7 +1011,7 @@ export async function planHistory(
     .map((entry) => ({
       object: 'projects.plan-revision' as const,
       id: entry.id,
-      pageId: resolved.plan.id,
+      planId: resolved.plan.id,
       title: entry.title,
       authorUserId: entry.draftedByKind === 'user' ? entry.draftedById : null,
       authorExecutionId:
@@ -1027,10 +1027,10 @@ export async function planHistory(
 export async function exportPlan(
   organizationId: string,
   projectRef: string,
-  pageRef: string,
+  planId: string,
   options: PlanExportRequest = {}
 ): Promise<ServiceResult<PlanExport>> {
-  const plan = await retrievePlan(organizationId, projectRef, pageRef)
+  const plan = await retrievePlan(organizationId, projectRef, planId)
   if (plan.error) return plan
   const page = plan.data.page
 
@@ -1045,7 +1045,7 @@ export async function exportPlan(
     const revision = await retrieveRevision(
       organizationId,
       projectRef,
-      pageRef,
+      planId,
       options.revisionId
     )
     if (revision.error) return revision
@@ -1073,14 +1073,14 @@ export async function exportPlan(
 export async function planLineage(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  planId: string
 ) {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanRef(
+  const resolved = await reads.resolvePlanId(
     scope.data.tenant.id,
     scope.data.project.id,
-    pageRef
+    planId
   )
   if (!resolved) {
     return {

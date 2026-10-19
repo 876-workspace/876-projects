@@ -15,7 +15,7 @@ export type WriteIssuePlanResult =
     }
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'run-closed' }
-  | { status: 'primary-plan'; pageId: string }
+  | { status: 'primary-plan'; planId: string }
 
 export async function writeIssuePlan(params: {
   tenantId: string
@@ -71,7 +71,7 @@ export async function writeIssuePlan(params: {
         },
       })
       if (selected?.kind !== 'issue-plan')
-        return { status: 'primary-plan', pageId: primary.planId } as const
+        return { status: 'primary-plan', planId: primary.planId } as const
     }
     const plans = await tx.plan.findMany({
       where: {

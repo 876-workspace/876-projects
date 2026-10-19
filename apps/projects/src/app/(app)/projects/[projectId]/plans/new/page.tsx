@@ -35,7 +35,7 @@ export default async function NewPlanPage({
           tenantId: orgId,
           userId,
           projectId,
-          pageId: null,
+          planId: null,
           kind: 'plan',
         }}
       />

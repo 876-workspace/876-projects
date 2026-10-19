@@ -30,19 +30,19 @@ import { PlanWorkForm } from './plan-work-form'
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
     object: 'projects.plan',
-    id: 'wpg_1',
+    id: 'plan_1',
     projectId: 'prj_1',
     title: 'Intent',
     kind: 'exploration',
     status: 'draft',
     summary: null,
     format: 'markdown',
-    webUrl: 'https://example.test/projects/prj_1/plans/wpg_1',
+    webUrl: 'https://example.test/projects/prj_1/plans/plan_1',
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
       object: 'projects.plan-page',
-      id: 'wpg_1',
+      id: 'plan_1',
       tenantId: 'org_1',
       projectId: 'prj_1',
       slug: 'intent',
@@ -171,11 +171,11 @@ describe('PlanWorkForm explicit submit', () => {
     expect(mocks.linksUpdate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.linksUpdate).toHaveBeenCalledWith('prj_1', 'wpg_1', [
+      expect(mocks.linksUpdate).toHaveBeenCalledWith('prj_1', 'plan_1', [
         { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
       ])
     )
-    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/wpg_1')
+    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/plan_1')
   })
 
   it('searches the Project by Issue title', async () => {
@@ -212,7 +212,7 @@ describe('PlanWorkForm explicit submit', () => {
     expect(screen.getByText('PROJ-7 · Keyboard selection')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.linksUpdate).toHaveBeenCalledWith('prj_1', 'wpg_1', [
+      expect(mocks.linksUpdate).toHaveBeenCalledWith('prj_1', 'plan_1', [
         { targetType: 'issue', targetId: 'iss_7', relation: 'plans' },
       ])
     )
@@ -311,7 +311,7 @@ describe('PlanWorkForm explicit submit', () => {
     createIssuesWithType('First\n\nSecond\n')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
         action: 'create-issues',
         items: [
           { title: 'First', typeKey: 'task' },
@@ -350,7 +350,7 @@ describe('PlanWorkForm explicit submit', () => {
     expect(screen.getByLabelText('Milestone')).toHaveValue('ph_1')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
         action: 'create-issues',
         items: [{ title: 'First', typeKey: 'task' }],
         milestoneId: 'ph_1',
@@ -411,7 +411,7 @@ describe('PlanWorkForm explicit submit', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
         action: 'create-milestone',
         name: 'Rich planning',
         key: 'rich-planning-v1',
@@ -454,7 +454,7 @@ describe('PlanWorkForm explicit submit', () => {
     await chooseIssue('PROJ-1', 'Issue one')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
         action: 'create-issues',
         items: [{ title: 'First', typeKey: 'feature' }],
         milestoneId: 'ph_1',
@@ -482,7 +482,7 @@ describe('PlanWorkForm explicit submit', () => {
     await chooseIssue('PROJ-1', 'Issue one')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
-      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
         action: 'plan',
         issueId: 'iss_1',
       })

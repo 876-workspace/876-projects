@@ -1,7 +1,7 @@
 /**
  * Local unsaved-draft preservation (D2 V1 minimum). Drafts live in
  * localStorage only, never touch the server, and are keyed by
- * tenant/user/project/page so users and tenants cannot see each other's
+ * tenant/user/project/Plan so users and tenants cannot see each other's
  * unsaved work. No published revision is ever created from a draft.
  */
 
@@ -12,8 +12,8 @@ export interface DraftScope {
   tenantId: string
   userId: string
   projectId: string
-  /** Page id, or null for a not-yet-created page (one slot per kind). */
-  pageId: string | null
+  /** Plan ID, or null for a not-yet-created Plan (one slot per kind). */
+  planId: string | null
   kind: 'plan'
 }
 
@@ -42,7 +42,7 @@ export function draftKey(scope: DraftScope): string {
     scope.userId,
     scope.projectId,
     scope.kind,
-    scope.pageId ?? 'new',
+    scope.planId ?? 'new',
   ].map((part) => encodeURIComponent(part))
   return `876.projects.draft.v${DRAFT_VERSION}.${parts.join('.')}`
 }

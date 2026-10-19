@@ -20,7 +20,7 @@ beforeEach(() => {
     userId: 'usr_1',
     response: null,
   })
-  mocks.create.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.create.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
 })
 describe('Plan creation boundary', () => {
   it('uses the authenticated tenant and human author', async () => {

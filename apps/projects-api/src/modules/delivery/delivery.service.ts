@@ -33,18 +33,18 @@ async function validateRunPlanPin(
   organizationId: string,
   projectId: string,
   issueId: string,
-  pageId: string | null | undefined,
+  planId: string | null | undefined,
   revisionId: string | null | undefined
 ) {
-  if (!pageId && !revisionId) return null
-  if (!pageId || !revisionId)
+  if (!planId && !revisionId) return null
+  if (!planId || !revisionId)
     return getError('projects/invalid-request', {
-      description: 'Plan page and revision must be supplied together.',
+      description: 'Plan and revision must be supplied together.',
     })
   const snapshot = await plans.retrievePlanSnapshot(
     organizationId,
     projectId,
-    pageId,
+    planId,
     revisionId
   )
   if (snapshot.error !== null) return snapshot.error

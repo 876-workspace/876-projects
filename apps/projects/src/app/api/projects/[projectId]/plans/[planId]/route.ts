@@ -7,7 +7,7 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 
 export const runtime = 'nodejs'
 
-type Context = { params: Promise<{ projectId: string; planRef: string }> }
+type Context = { params: Promise<{ projectId: string; planId: string }> }
 
 export async function GET(request: Request, context: Context) {
   const auth = await requireApiAccess({
@@ -15,11 +15,11 @@ export async function GET(request: Request, context: Context) {
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
-  const { projectId, planRef } = await context.params
+  const { projectId, planId } = await context.params
   const result = await projects.plans.retrieve(
     auth.orgId,
     decodeURIComponent(projectId),
-    decodeURIComponent(planRef),
+    decodeURIComponent(planId),
     { signal: request.signal }
   )
   return apiJson(result, {
@@ -30,7 +30,7 @@ export async function GET(request: Request, context: Context) {
 
 export async function PATCH(
   request: Request,
-  { params }: { params: Promise<{ projectId: string; planRef: string }> }
+  { params }: { params: Promise<{ projectId: string; planId: string }> }
 ) {
   const auth = await requireApiAccess({
     module: 'delivery',
@@ -46,8 +46,8 @@ export async function PATCH(
     parsed.data.authorExecutionId
   )
     return apiJson({ error: 'Enter a valid Plan update.' }, { status: 422 })
-  const { projectId, planRef } = await params
-  const result = await projects.plans.update(auth.orgId, projectId, planRef, {
+  const { projectId, planId } = await params
+  const result = await projects.plans.update(auth.orgId, projectId, planId, {
     ...parsed.data,
     authorUserId: auth.userId,
   })

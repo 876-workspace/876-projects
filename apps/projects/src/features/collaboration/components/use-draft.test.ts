@@ -27,7 +27,7 @@ const scope: DraftScope = {
   tenantId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  pageId: 'plan_1',
+  planId: 'plan_1',
   kind: 'plan',
 }
 

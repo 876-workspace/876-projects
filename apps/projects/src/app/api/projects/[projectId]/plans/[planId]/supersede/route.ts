@@ -6,7 +6,7 @@ import { projects } from '@/lib/clients/projects'
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ projectId: string; planRef: string }> }
+  { params }: { params: Promise<{ projectId: string; planId: string }> }
 ) {
   const auth = await requireApiAccess({
     module: 'delivery',
@@ -21,12 +21,10 @@ export async function POST(
       { error: 'Choose valid plans and a target.' },
       { status: 422 }
     )
-  const { projectId, planRef } = await params
-  const result = await projects.plans.supersede(
-    auth.orgId,
-    projectId,
-    planRef,
-    { ...parsed.data, authorUserId: auth.userId }
-  )
+  const { projectId, planId } = await params
+  const result = await projects.plans.supersede(auth.orgId, projectId, planId, {
+    ...parsed.data,
+    authorUserId: auth.userId,
+  })
   return apiJson(result, { status: result.error ? 400 : 201 })
 }

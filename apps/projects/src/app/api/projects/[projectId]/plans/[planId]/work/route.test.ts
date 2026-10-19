@@ -12,11 +12,11 @@ vi.mock('@/lib/clients/projects', () => ({
 const { POST } = await import('./route')
 
 const context = {
-  params: Promise.resolve({ projectId: 'prj_1', planRef: 'wpg_1' }),
+  params: Promise.resolve({ projectId: 'prj_1', planId: 'plan_1' }),
 }
 
 const request = (body: unknown) =>
-  new Request('http://localhost/api/projects/prj_1/plans/wpg_1/work', {
+  new Request('http://localhost/api/projects/prj_1/plans/plan_1/work', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -29,7 +29,7 @@ beforeEach(() => {
     userId: 'usr_1',
     response: null,
   })
-  mocks.createWork.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.createWork.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
 })
 
 describe('Plan work boundary', () => {
@@ -53,7 +53,7 @@ describe('Plan work boundary', () => {
     expect(mocks.createWork).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'wpg_1',
+      'plan_1',
       {
         action: 'create-issues',
         items: [{ title: 'First', typeKey: 'feature' }],
@@ -79,7 +79,7 @@ describe('Plan work boundary', () => {
     expect(mocks.createWork).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'wpg_1',
+      'plan_1',
       {
         action: 'create-milestone',
         key: 'rich-planning-v1',
@@ -102,7 +102,7 @@ describe('Plan work boundary', () => {
     expect(mocks.createWork).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'wpg_1',
+      'plan_1',
       { action: 'plan', issueId: 'iss_1' },
       'usr_1'
     )

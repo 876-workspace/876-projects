@@ -12,14 +12,14 @@ import { requireModules } from '../../http/module-access.js'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   projectParamsSchema,
-  pageRefParamsSchema,
+  planIdParamsSchema,
   summariesQuerySchema,
 } from './plans.schemas.js'
 import * as service from './plans.service.js'
 import * as lineage from './lineage.service.js'
 import * as pageService from './plans.service.js'
 
-const pageParamsSchema = pageRefParamsSchema
+const planParamsSchema = planIdParamsSchema
 
 const linksBodySchema = z.strictObject({
   associations: planLinksSchema,
@@ -48,16 +48,16 @@ export function createPlansRouter() {
     }
   )
   router.post(
-    '/:pageRef/supersede',
+    '/:planId/supersede',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
         res,
         await lineage.supersede(
           p.organizationId,
           p.projectId,
-          p.pageRef,
+          p.planId,
           req.body
         ),
         201
@@ -65,22 +65,22 @@ export function createPlansRouter() {
     }
   )
   router.get(
-    '/:pageRef/lineage',
+    '/:planId/lineage',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       return sendProjectsList(
         res,
-        await lineage.lineage(p.organizationId, p.projectId, p.pageRef),
-        `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plans/${p.pageRef}/lineage`
+        await lineage.lineage(p.organizationId, p.projectId, p.planId),
+        `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plans/${p.planId}/lineage`
       )
     }
   )
   router.post(
-    '/:pageRef/work',
+    '/:planId/work',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       const body = z
         .strictObject({
           input: planWorkSchema,
@@ -92,7 +92,7 @@ export function createPlansRouter() {
         await service.createWork(
           p.organizationId,
           p.projectId,
-          p.pageRef,
+          p.planId,
           body.input,
           body.authorUserId
         ),
@@ -133,44 +133,44 @@ export function createPlansRouter() {
     }
   )
   router.get(
-    '/:pageRef',
+    '/:planId',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
         res,
-        await service.retrieve(p.organizationId, p.projectId, p.pageRef)
+        await service.retrieve(p.organizationId, p.projectId, p.planId)
       )
     }
   )
   router.patch(
-    '/:pageRef',
+    '/:planId',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
         res,
         await service.update(
           p.organizationId,
           p.projectId,
-          p.pageRef,
+          p.planId,
           planUpdateSchema.parse(req.body)
         )
       )
     }
   )
   router.put(
-    '/:pageRef/links',
+    '/:planId/links',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       const body = linksBodySchema.parse(req.body)
       return sendProjectsResult(
         res,
         await service.linksUpdate(
           p.organizationId,
           p.projectId,
-          p.pageRef,
+          p.planId,
           body.associations,
           body.authorUserId,
           body.authorExecutionId
@@ -179,25 +179,25 @@ export function createPlansRouter() {
     }
   )
   router.get(
-    '/:pageRef/history',
+    '/:planId/history',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       const query = plansQuerySchema
         .pick({ limit: true, starting_after: true })
         .parse(req.query)
       return sendProjectsList(
         res,
-        await service.history(p.organizationId, p.projectId, p.pageRef, query),
+        await service.history(p.organizationId, p.projectId, p.planId, query),
         req.originalUrl.split('?')[0]!
       )
     }
   )
   router.get(
-    '/:pageRef/export',
+    '/:planId/export',
     [requireInternalKey, requireModules('delivery')],
     async (req: Request, res: Response) => {
-      const p = pageParamsSchema.parse(req.params)
+      const p = planParamsSchema.parse(req.params)
       const query = z
         .strictObject({
           format: z
@@ -208,12 +208,7 @@ export function createPlansRouter() {
         .parse(req.query)
       return sendProjectsResult(
         res,
-        await service.exportPlan(
-          p.organizationId,
-          p.projectId,
-          p.pageRef,
-          query
-        )
+        await service.exportPlan(p.organizationId, p.projectId, p.planId, query)
       )
     }
   )

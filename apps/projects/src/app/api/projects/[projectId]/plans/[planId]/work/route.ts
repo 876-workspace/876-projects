@@ -6,7 +6,7 @@ import { projects } from '@/lib/clients/projects'
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ projectId: string; planRef: string }> }
+  { params }: { params: Promise<{ projectId: string; planId: string }> }
 ) {
   const auth = await requireApiAccess({
     module: 'delivery',
@@ -34,11 +34,11 @@ export async function POST(
             permission: 'delivery.manage',
           })
   if (permission.response) return permission.response
-  const { projectId, planRef } = await params
+  const { projectId, planId } = await params
   const result = await projects.plans.createWork(
     auth.orgId,
     projectId,
-    planRef,
+    planId,
     parsed.data,
     auth.userId
   )

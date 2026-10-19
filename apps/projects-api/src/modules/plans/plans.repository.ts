@@ -110,7 +110,7 @@ export async function createPlan(
         return {
           error:
             'The Capture must be in the inbox and belong to this tenant and Project.',
-          pageId: null,
+          planId: null,
         }
       input = {
         ...input,
@@ -131,7 +131,7 @@ export async function createPlan(
       projectId,
       input.associations
     )
-    if (invalid) return { error: invalid, pageId: null }
+    if (invalid) return { error: invalid, planId: null }
     if (captureId) {
       const claim = await tx.capture.updateMany({
         where: {
@@ -145,7 +145,7 @@ export async function createPlan(
       if (claim.count !== 1)
         return {
           error: 'This Capture has already been promoted.',
-          pageId: null,
+          planId: null,
         }
     }
     const id = generateId('plan')
@@ -210,7 +210,7 @@ export async function createPlan(
         input.authorExecutionId
       ),
     })
-    return { error: null, pageId: id }
+    return { error: null, planId: id }
   })
 }
 

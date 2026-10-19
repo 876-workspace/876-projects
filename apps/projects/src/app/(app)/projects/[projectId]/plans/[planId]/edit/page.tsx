@@ -12,17 +12,17 @@ export const metadata = { title: 'Edit plan' }
 export default async function EditPlanPage({
   params,
 }: {
-  params: Promise<{ projectId: string; planRef: string }>
+  params: Promise<{ projectId: string; planId: string }>
 }) {
   await requireAppAccess({ module: 'delivery', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
-  const { projectId, planRef } = await params
+  const { projectId, planId } = await params
   return (
     <div className="projects-page">
       <ProjectsPageHeader
         eyebrow={
           <Link
-            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
+            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`}
             className="hover:text-fg"
           >
             Plan
@@ -41,7 +41,7 @@ export default async function EditPlanPage({
           orgId={orgId}
           userId={userId}
           projectId={projectId}
-          planRef={planRef}
+          planId={planId}
           canEdit
           editing
         />

@@ -11,10 +11,10 @@ vi.mock('@/lib/clients/projects', () => ({
 }))
 const { GET, PATCH } = await import('./route')
 const context = {
-  params: Promise.resolve({ projectId: 'prj_1', planRef: 'wpg_1' }),
+  params: Promise.resolve({ projectId: 'prj_1', planId: 'plan_1' }),
 }
 const request = (body: unknown) =>
-  new Request('http://localhost/api/projects/prj_1/plans/wpg_1', {
+  new Request('http://localhost/api/projects/prj_1/plans/plan_1', {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -26,7 +26,7 @@ beforeEach(() => {
     userId: 'usr_1',
     response: null,
   })
-  mocks.update.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.update.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
 })
 describe('Plan update boundary', () => {
   it('forwards rich content with the concurrency token', async () => {
@@ -43,7 +43,7 @@ describe('Plan update boundary', () => {
     expect(mocks.update).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'wpg_1',
+      'plan_1',
       expect.objectContaining({
         contentFormat: 'richdoc',
         content,
@@ -85,16 +85,16 @@ describe('Plan update boundary', () => {
 })
 describe('Plan retrieve boundary', () => {
   it('returns the plan without caching it', async () => {
-    mocks.retrieve.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+    mocks.retrieve.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
     const response = await GET(
-      new Request('http://localhost/api/projects/prj_1/plans/wpg_1'),
+      new Request('http://localhost/api/projects/prj_1/plans/plan_1'),
       context
     )
     expect(response.status).toBe(200)
     expect(mocks.retrieve).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'wpg_1',
+      'plan_1',
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
@@ -106,7 +106,7 @@ describe('Plan retrieve boundary', () => {
       response: new Response('forbidden', { status: 403 }),
     })
     const response = await GET(
-      new Request('http://localhost/api/projects/prj_1/plans/wpg_1'),
+      new Request('http://localhost/api/projects/prj_1/plans/plan_1'),
       context
     )
     expect(response.status).toBe(403)

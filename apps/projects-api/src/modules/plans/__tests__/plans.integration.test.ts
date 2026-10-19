@@ -83,7 +83,14 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       const plan = await prisma.plan.findUnique({
         where: { id: created.id },
       })
-      expect(plan?.kind).toBe('exploration')
+      if (!plan) throw new Error('Created Plan row is missing')
+      expect(plan.kind).toBe('exploration')
+      const slugLookup = await plans.retrieve(
+        organizationId,
+        projectId,
+        plan.key
+      )
+      expect(slugLookup.error?.code).toBe('projects/plan-not-found')
       const revisions = await prisma.planRevision.count({
         where: { planId: created.id },
       })
@@ -305,7 +312,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       const missing = await plans.retrieve(
         organizationId,
         projectId,
-        'wpg_doesnotexist'
+        'plan_doesnotexist'
       )
       expect(missing.error?.code).toBe('projects/plan-not-found')
     })

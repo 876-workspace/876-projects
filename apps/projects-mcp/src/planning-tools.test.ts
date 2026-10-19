@@ -8,7 +8,7 @@ import { withSubjectOnlyTitle } from './planning-tools'
 
 const mockPage = {
   object: 'projects.plan-page' as const,
-  id: 'dpg_1',
+  id: 'plan_1',
   tenantId: 'tnt_123',
   projectId: 'prj_1',
   slug: 'intent',
@@ -34,14 +34,14 @@ const mockPage = {
 
 const mockPlan = {
   object: 'projects.plan' as const,
-  id: 'dpg_1',
+  id: 'plan_1',
   projectId: 'prj_1',
   title: 'Intent',
   kind: 'exploration' as const,
   status: 'draft' as const,
   summary: null,
   format: 'markdown' as const,
-  webUrl: 'https://example.test/plans/dpg_1',
+  webUrl: 'https://example.test/plans/plan_1',
   updatedAt: 1788400000,
   currentRevision: 1,
   page: mockPage,
@@ -96,6 +96,18 @@ describe('planning tools', () => {
     vi.restoreAllMocks()
   })
 
+  it('rejects the removed planRef MCP argument in favor of planId', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const retrieve = vi.spyOn(operatorClient.plans, 'retrieve')
+    const result = await client.callTool({
+      name: 'plan_get',
+      arguments: { projectId: 'prj_1', planRef: 'plan_1' },
+    })
+    expect(result.isError).toBe(true)
+    expect(retrieve).not.toHaveBeenCalled()
+    await client.close()
+  })
+
   it('advertises rich documents without claiming future capabilities', async () => {
     const { client } = await connectedClient()
     const result = await client.callTool({
@@ -125,7 +137,7 @@ describe('planning tools', () => {
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'dpg_1',
+        planId: 'plan_1',
         input: { body: 'No token' },
       },
     })
@@ -143,7 +155,7 @@ describe('planning tools', () => {
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'dpg_1',
+        planId: 'plan_1',
         input: {
           contentFormat: 'richdoc',
           content: richdoc,
@@ -152,7 +164,7 @@ describe('planning tools', () => {
       },
     })
     expect(result.isError).not.toBe(true)
-    expect(update).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {
+    expect(update).toHaveBeenCalledWith('org_test_123', 'prj_1', 'plan_1', {
       contentFormat: 'richdoc',
       content: richdoc,
       expectedRevisionId: 'drv_9',
@@ -164,7 +176,7 @@ describe('planning tools', () => {
     vi.spyOn(operatorClient.plans, 'update').mockResolvedValue({
       data: null,
       error: {
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         message:
           'Expected revision "drv_1" but the current revision is "drv_2".',
         details: { expectedRevisionId: 'drv_1', currentRevisionId: 'drv_2' },
@@ -174,7 +186,7 @@ describe('planning tools', () => {
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'dpg_1',
+        planId: 'plan_1',
         input: { body: 'Stale', expectedRevisionId: 'drv_1' },
       },
     })
@@ -191,8 +203,8 @@ describe('planning tools', () => {
       .mockResolvedValue({
         data: {
           object: 'projects.plan',
-          webUrl: 'https://example.test/plans/dpg_9',
-          id: 'dpg_9',
+          webUrl: 'https://example.test/plans/plan_9',
+          id: 'plan_9',
           tenantId: 'tnt_123',
           projectId: 'prj_1',
           issueId: 'iss_1',
@@ -242,7 +254,7 @@ describe('planning tools', () => {
           converterVersion: 'richdoc-markdown/1',
           title: 'Intent',
           body: '# Intent',
-          webUrl: 'https://example.test/plans/dpg_1',
+          webUrl: 'https://example.test/plans/plan_1',
           revisionId: 'drv_1',
           exportedAt: 1700000000,
         },
@@ -250,10 +262,15 @@ describe('planning tools', () => {
       })
     const result = await client.callTool({
       name: 'plan_export',
-      arguments: { projectId: 'prj_1', planRef: 'dpg_1' },
+      arguments: { projectId: 'prj_1', planId: 'plan_1' },
     })
     expect(result.isError).not.toBe(true)
-    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {})
+    expect(exportSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'plan_1',
+      {}
+    )
     const structured = (
       result as unknown as {
         structuredContent: {
@@ -278,7 +295,7 @@ describe('planning tools', () => {
           converterVersion: 'richdoc-html/1',
           title: 'Intent',
           body: '<!doctype html>',
-          webUrl: 'https://example.test/plans/dpg_1',
+          webUrl: 'https://example.test/plans/plan_1',
           revisionId: 'drv_3',
           exportedAt: 1700000000,
           selfContained: true,
@@ -289,13 +306,13 @@ describe('planning tools', () => {
       name: 'plan_export',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'dpg_1',
+        planId: 'plan_1',
         format: 'self-contained-html',
         revisionId: 'drv_3',
       },
     })
     expect(result.isError).not.toBe(true)
-    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {
+    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'plan_1', {
       format: 'self-contained-html',
       revisionId: 'drv_3',
     })

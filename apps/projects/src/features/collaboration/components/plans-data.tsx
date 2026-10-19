@@ -172,18 +172,18 @@ export async function PlanData({
   orgId,
   userId,
   projectId,
-  planRef,
+  planId,
   canEdit,
   editing = false,
 }: {
   orgId: string
   userId?: string
   projectId: string
-  planRef: string
+  planId: string
   canEdit: boolean
   editing?: boolean
 }) {
-  const result = await projects.plans.retrieve(orgId, projectId, planRef)
+  const result = await projects.plans.retrieve(orgId, projectId, planId)
   if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
@@ -206,7 +206,7 @@ export async function PlanData({
                 tenantId: orgId,
                 userId,
                 projectId,
-                pageId: plan.page.id,
+                planId: plan.id,
                 kind: 'plan',
               }
             : null

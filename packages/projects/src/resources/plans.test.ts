@@ -18,13 +18,13 @@ describe('Plan transport', () => {
       milestoneId: 'ms_1',
       status: 'active',
       q: 'body phrase',
-      starting_after: 'wpg_0',
+      starting_after: 'plan_0',
     })
     expect(mock).toHaveBeenCalledWith(
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&milestoneId=ms_1&q=body+phrase&limit=5&starting_after=wpg_0',
+        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&milestoneId=ms_1&q=body+phrase&limit=5&starting_after=plan_0',
         signal: undefined,
       },
       planListSchema
@@ -53,10 +53,10 @@ describe('Plan transport', () => {
     )
   })
   it('parses export source format and converter version', async () => {
-    await resource.export('org_1', 'prj_1', 'wpg_1')
+    await resource.export('org_1', 'prj_1', 'plan_1')
     expect(mock.mock.calls[0]?.[1]).toMatchObject({
       method: 'GET',
-      path: '/v1/organizations/org_1/projects/prj_1/plans/wpg_1/export',
+      path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/export',
     })
     const schema = mock.mock.calls[0]?.[2] as unknown as {
       safeParse: (value: unknown) => { success: boolean }
@@ -70,8 +70,8 @@ describe('Plan transport', () => {
         converterVersion: 'richdoc-markdown/1',
         title: 'Intent',
         body: '# Intent',
-        webUrl: 'https://example.test/plans/wpg_1',
-        revisionId: 'wrv_1',
+        webUrl: 'https://example.test/plans/plan_1',
+        revisionId: 'planrev_1',
         exportedAt: 1700000000,
       }).success
     ).toBe(true)
@@ -81,18 +81,18 @@ describe('Plan transport', () => {
         format: 'markdown',
         title: 'Intent',
         body: '# Intent',
-        webUrl: 'https://example.test/plans/wpg_1',
+        webUrl: 'https://example.test/plans/plan_1',
       }).success
     ).toBe(false)
   })
   it('sends export format and exact revision as query', async () => {
-    await resource.export('org_1', 'prj_1', 'wpg_1', {
+    await resource.export('org_1', 'prj_1', 'plan_1', {
       format: 'self-contained-html',
-      revisionId: 'wrv_3',
+      revisionId: 'planrev_3',
     })
     expect(mock.mock.calls[0]?.[1]).toMatchObject({
       method: 'GET',
-      path: '/v1/organizations/org_1/projects/prj_1/plans/wpg_1/export?format=self-contained-html&revisionId=wrv_3',
+      path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/export?format=self-contained-html&revisionId=planrev_3',
     })
   })
   it('keeps revisions on Docs and requests metadata history', async () => {
@@ -110,12 +110,12 @@ describe('Plan transport', () => {
       },
       planSchema
     )
-    await resource.history('org_1', 'prj_1', 'wpg_1', { limit: 5 })
+    await resource.history('org_1', 'prj_1', 'plan_1', { limit: 5 })
     expect(mock).toHaveBeenLastCalledWith(
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org_1/projects/prj_1/plans/wpg_1/history?limit=5',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/history?limit=5',
         signal: undefined,
       },
       planRevisionListSchema

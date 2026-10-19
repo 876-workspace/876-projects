@@ -17,16 +17,16 @@ export const metadata = { title: 'Plan work' }
 async function WorkData({
   orgId,
   projectId,
-  planRef,
+  planId,
   memberLabels,
 }: {
   orgId: string
   projectId: string
-  planRef: string
+  planId: string
   memberLabels: ReturnType<typeof loadMemberLabels>
 }) {
   const [plan, milestones, types] = await Promise.all([
-    projects.plans.retrieve(orgId, projectId, planRef),
+    projects.plans.retrieve(orgId, projectId, planId),
     projects.milestones.list(orgId, projectId),
     projects.workItemTypes.list(orgId),
   ])
@@ -74,18 +74,18 @@ async function WorkData({
 export default async function PlanWorkPage({
   params,
 }: {
-  params: Promise<{ projectId: string; planRef: string }>
+  params: Promise<{ projectId: string; planId: string }>
 }) {
   await requireAppAccess({ module: 'delivery', permission: 'projects.edit' })
-  const { orgId, userId } = await requireProjectsContext()
-  const { projectId, planRef } = await params
+  const { orgId } = await requireProjectsContext()
+  const { projectId, planId } = await params
   const memberLabels = loadMemberLabels(orgId)
   return (
     <div className="projects-page">
       <ProjectsPageHeader
         eyebrow={
           <Link
-            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
+            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`}
             className="hover:text-fg"
           >
             Plan
@@ -97,7 +97,7 @@ export default async function PlanWorkPage({
         <WorkData
           orgId={orgId}
           projectId={projectId}
-          planRef={planRef}
+          planId={planId}
           memberLabels={memberLabels}
         />
       </Suspense>

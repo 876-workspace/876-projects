@@ -7,18 +7,16 @@ export type ResolvedPlan = {
   plan: Plan
 }
 
-export async function resolvePlanRef(
+export async function resolvePlanId(
   tenantId: string,
   projectId: string,
-  ref: string
+  planId: string
 ): Promise<ResolvedPlan | null> {
-  // Keys are unique per Project, so both ref shapes filter on projectId
-  // rather than relying on a post-read tenant check.
   const plan = await prisma.plan.findFirst({
     where: {
       tenantId,
       projectId,
-      OR: [{ id: ref }, { key: ref }],
+      id: planId,
     },
   })
   if (!plan) return null

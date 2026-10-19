@@ -375,10 +375,10 @@ export type PlanWorkInput = z.infer<typeof planWorkSchema>
 
 export function planWebUrl(
   projectId: string,
-  pageId: string,
+  planId: string,
   origin = 'https://876-projects.vercel.app'
 ) {
-  return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(pageId)}`
+  return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
 }
 
 const REDUNDANT_PLAN_PREFIX = /^plans?\s*[-–—:.|]\s+/i

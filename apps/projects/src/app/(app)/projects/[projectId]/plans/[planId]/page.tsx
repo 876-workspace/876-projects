@@ -13,14 +13,14 @@ export const metadata = { title: 'Plan' }
 export default async function PlanPage({
   params,
 }: {
-  params: Promise<{ projectId: string; planRef: string }>
+  params: Promise<{ projectId: string; planId: string }>
 }) {
   const access = await requireAppAccess({
     module: 'delivery',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { projectId, planRef } = await params
+  const { projectId, planId } = await params
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
@@ -42,7 +42,7 @@ export default async function PlanPage({
         <PlanData
           orgId={orgId}
           projectId={projectId}
-          planRef={planRef}
+          planId={planId}
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>

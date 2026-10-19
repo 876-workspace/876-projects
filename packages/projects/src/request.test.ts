@@ -62,7 +62,7 @@ describe('client error envelopes', () => {
       buildRuntime({ credential: testCredential().credential, fetch }),
       {
         method: 'PATCH',
-        path: '/v1/organizations/org_1/projects/prj_1/wiki/wpg_1',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1',
       },
       dataSchema
     )
@@ -95,7 +95,7 @@ describe('client error envelopes', () => {
     const fetch = vi.fn(async () => {
       const payload = {
         data: null,
-        error: { code: 'projects/wiki-page-not-found', message: 'Missing.' },
+        error: { code: 'projects/deleted-resource', message: 'Missing.' },
       }
       return new Response(JSON.stringify(payload), {
         status: 404,
@@ -106,12 +106,12 @@ describe('client error envelopes', () => {
       buildRuntime({ credential: testCredential().credential, fetch }),
       {
         method: 'GET',
-        path: '/v1/organizations/org_1/projects/prj_1/wiki/nope',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/pages/nope',
       },
       dataSchema
     )
     expect(result.error).toMatchObject({
-      code: 'projects/wiki-page-not-found',
+      code: 'projects/deleted-resource',
     })
     expect(result.error).not.toHaveProperty('details')
   })

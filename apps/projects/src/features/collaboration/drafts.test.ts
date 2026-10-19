@@ -30,7 +30,7 @@ const scope: DraftScope = {
   tenantId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  pageId: 'plan_1',
+  planId: 'plan_1',
   kind: 'plan',
 }
 
@@ -53,9 +53,9 @@ describe('draftKey', () => {
       draftKey({ ...scope, tenantId: 'org_2' }),
       draftKey({ ...scope, userId: 'usr_2' }),
       draftKey({ ...scope, projectId: 'prj_2' }),
-      draftKey({ ...scope, pageId: 'plan_2' }),
-      draftKey({ ...scope, pageId: null }),
-      draftKey({ ...scope, pageId: 'plan_3' }),
+      draftKey({ ...scope, planId: 'plan_2' }),
+      draftKey({ ...scope, planId: null }),
+      draftKey({ ...scope, planId: 'plan_3' }),
     ])
     expect(keys.size).toBe(7)
   })

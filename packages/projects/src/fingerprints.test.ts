@@ -75,7 +75,7 @@ describe('fingerprint engine', () => {
     ).not.toBe(fingerprintOpenApiOperation(operation).fingerprint)
 
     const tool = {
-      name: 'wiki_page_get',
+      name: 'docs_context',
       description: 'Retrieve one page.',
       inputSchema: { type: 'object', properties: { page: { type: 'string' } } },
     }

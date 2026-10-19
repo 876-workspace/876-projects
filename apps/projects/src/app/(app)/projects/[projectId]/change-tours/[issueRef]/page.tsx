@@ -10,6 +10,7 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../_components/project-tabs'
+import { docsKeyByEntity, docsPageHref } from '@/features/docs/docs-tree'
 
 type Props = {
   params: Promise<{ projectId: string; issueRef: string }>
@@ -76,6 +77,11 @@ async function TourData({
       />
     )
   const tour = result.data
+  const docsResult = await projects.docs.pages(orgId, projectId)
+  const readerPageByEntity = docsKeyByEntity(
+    docsResult.error ? [] : docsResult.data
+  )
+  const docsBase = `/projects/${encodeURIComponent(projectId)}/docs`
   const sections = [
     ['What changed', tour.whatChanged],
     ['Why', tour.why],
@@ -184,12 +190,19 @@ async function TourData({
           <ul className="flex flex-col gap-1 text-[12.5px]">
             {tour.entities.map((entity) => (
               <li key={entity.id}>
-                <Link
-                  className={linkClass}
-                  href={`/projects/${encodeURIComponent(projectId)}/docs/maintain/entities/${encodeURIComponent(entity.key)}`}
-                >
-                  {entity.name}
-                </Link>
+                {readerPageByEntity.get(entity.id) ? (
+                  <Link
+                    className={linkClass}
+                    href={docsPageHref(
+                      docsBase,
+                      readerPageByEntity.get(entity.id)!
+                    )}
+                  >
+                    {entity.name}
+                  </Link>
+                ) : (
+                  <span className="text-fg">{entity.name}</span>
+                )}
               </li>
             ))}
           </ul>

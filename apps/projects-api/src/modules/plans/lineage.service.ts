@@ -94,7 +94,7 @@ export async function supersede(
 export async function lineage(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  planId: string
 ) {
-  return planLineage(organizationId, projectRef, pageRef)
+  return planLineage(organizationId, projectRef, planId)
 }

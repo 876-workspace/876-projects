@@ -4,7 +4,7 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
 export function associationRows(
-  page: { id: string; tenantId: string; projectId: string },
+  plan: { id: string; tenantId: string; projectId: string },
   links: DocumentLink[],
   timestamp: bigint,
   authorUserId?: string,
@@ -15,9 +15,9 @@ export function associationRows(
     targetId: link.targetId,
     relation: link.relation,
     id: generateId('planAssociation'),
-    planId: page.id,
-    tenantId: page.tenantId,
-    projectId: page.projectId,
+    planId: plan.id,
+    tenantId: plan.tenantId,
+    projectId: plan.projectId,
     createdByUserId: authorUserId ?? null,
     createdByExecutionId: authorExecutionId ?? null,
     createdAt: timestamp,
@@ -29,7 +29,7 @@ export async function validateAssociationTargets(
   tenantId: string,
   projectId: string,
   links: DocumentLink[],
-  pageId?: string
+  planId?: string
 ) {
   for (const link of links) {
     const where = { id: link.targetId, tenantId, projectId }
@@ -83,13 +83,13 @@ export async function validateAssociationTargets(
       return 'Every association target must exist in this tenant and Project.'
     if (link.relation === 'primary_plan') {
       if (
-        pageId &&
+        planId &&
         (await tx.planAssociation.findFirst({
           where: {
             tenantId,
             projectId,
             targetType: 'plan',
-            targetId: pageId,
+            targetId: planId,
             relation: 'supersedes',
             AND: [
               { metadata: { path: ['targetType'], equals: link.targetType } },
@@ -106,7 +106,7 @@ export async function validateAssociationTargets(
           targetType: link.targetType,
           targetId: link.targetId,
           relation: 'primary_plan',
-          ...(pageId ? { planId: { not: pageId } } : {}),
+          ...(planId ? { planId: { not: planId } } : {}),
         },
       })
       if (primary)
@@ -116,16 +116,16 @@ export async function validateAssociationTargets(
   return null
 }
 
-export async function readAssociations(page: {
+export async function readAssociations(plan: {
   id: string
   tenantId: string
   projectId: string
 }) {
   const rows = await prisma.planAssociation.findMany({
     where: {
-      tenantId: page.tenantId,
-      projectId: page.projectId,
-      planId: page.id,
+      tenantId: plan.tenantId,
+      projectId: plan.projectId,
+      planId: plan.id,
     },
     select: { targetType: true, targetId: true, relation: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -141,7 +141,7 @@ export async function readAssociations(page: {
 }
 
 export async function replaceAssociations(
-  page: { id: string; tenantId: string; projectId: string },
+  plan: { id: string; tenantId: string; projectId: string },
   links: DocumentLink[],
   timestamp: bigint,
   authorUserId?: string,
@@ -150,27 +150,27 @@ export async function replaceAssociations(
   return prisma.$transaction(async (tx) => {
     if (links.some((link) => link.relation === 'primary_plan'))
       await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM projects_projects WHERE id = ${page.projectId} AND tenant_id = ${page.tenantId} FOR UPDATE`
+        Prisma.sql`SELECT id FROM projects_projects WHERE id = ${plan.projectId} AND tenant_id = ${plan.tenantId} FOR UPDATE`
       )
     const current = await tx.plan.findFirst({
       where: {
-        id: page.id,
-        tenantId: page.tenantId,
-        projectId: page.projectId,
+        id: plan.id,
+        tenantId: plan.tenantId,
+        projectId: plan.projectId,
       },
     })
-    if (!current) return 'The document no longer exists.'
+    if (!current) return 'The Plan no longer exists.'
     const invalid = await validateAssociationTargets(
       tx,
-      page.tenantId,
-      page.projectId,
+      plan.tenantId,
+      plan.projectId,
       links,
-      page.id
+      plan.id
     )
     if (invalid) return invalid
     const owningIssueId =
       current.kind === 'issue-plan'
-        ? await primaryIssueId(tx, page.tenantId, page.id)
+        ? await primaryIssueId(tx, plan.tenantId, plan.id)
         : null
     if (
       current.kind === 'issue-plan' &&
@@ -184,15 +184,15 @@ export async function replaceAssociations(
     )
       return 'The canonical Plan must retain its owning Issue association.'
     await tx.plan.update({
-      where: { id: page.id },
+      where: { id: plan.id },
       data: { updatedAt: timestamp },
     })
     await tx.planAssociation.deleteMany({
-      where: { tenantId: page.tenantId, planId: page.id },
+      where: { tenantId: plan.tenantId, planId: plan.id },
     })
     await tx.planAssociation.createMany({
       data: associationRows(
-        page,
+        plan,
         links,
         timestamp,
         authorUserId,
@@ -209,10 +209,10 @@ export async function replaceAssociations(
 export async function primaryIssueId(
   client: Prisma.TransactionClient | typeof prisma,
   tenantId: string,
-  pageId: string
+  planId: string
 ): Promise<string | null> {
   const links = await client.planAssociation.findMany({
-    where: { tenantId, planId: pageId, targetType: 'issue', relation: 'plans' },
+    where: { tenantId, planId, targetType: 'issue', relation: 'plans' },
     select: { targetId: true },
   })
   return links.length === 1 ? links[0]!.targetId : null
@@ -221,12 +221,12 @@ export async function primaryIssueId(
 export async function primaryRunId(
   client: Prisma.TransactionClient | typeof prisma,
   tenantId: string,
-  pageId: string
+  planId: string
 ): Promise<string | null> {
   const links = await client.planAssociation.findMany({
     where: {
       tenantId,
-      planId: pageId,
+      planId,
       targetType: 'run',
       relation: 'documents',
     },

@@ -52,10 +52,10 @@ async function listIssuePlanPages(
 async function revisionsForPage(
   organizationId: string,
   projectId: string,
-  pageId: string,
+  planId: string,
   limit = 1
 ) {
-  return plans.listRevisions(organizationId, projectId, pageId, { limit })
+  return plans.listRevisions(organizationId, projectId, planId, { limit })
 }
 
 function serializePlan(
