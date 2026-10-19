@@ -1,5 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { z } from 'zod'
+import { runtimeGuidanceSnapshotSchema } from '@876/projects/guidance'
 
 import { effectiveAuthorityRole, requireToolCapability } from './authorization'
 import type { Config } from './config'
@@ -25,6 +27,32 @@ import {
   clearDeliveredCards,
 } from './work-structure-cards'
 
+const STARTUP_OR_REPLAY_TOOLS = new Set([
+  'development_work_prepare',
+  'development_session_start',
+  'harness_sessions_create_or_resume',
+  'authorization_record',
+  'runs_create',
+  'execution_create',
+  'runs_complete',
+])
+
+function lifecycleDefinition(definition: unknown) {
+  if (
+    !definition ||
+    typeof definition !== 'object' ||
+    !('outputSchema' in definition) ||
+    !(definition.outputSchema instanceof z.ZodObject)
+  )
+    return definition
+  return {
+    ...definition,
+    outputSchema: definition.outputSchema.extend({
+      lifecycle: runtimeGuidanceSnapshotSchema.shape.lifecycle,
+    }),
+  }
+}
+
 /** Enforce authority on every invocation, including tools on the full surface. */
 export function withToolAuthorization(
   server: McpServer,
@@ -43,7 +71,7 @@ export function withToolAuthorization(
         definition: unknown,
         handler: (...args: unknown[]) => Promise<ToolResult>
       ) =>
-        register(name, definition, (...args: unknown[]) =>
+        register(name, lifecycleDefinition(definition), (...args: unknown[]) =>
           withWorkSession(
             args[1],
             () =>
@@ -83,6 +111,35 @@ export function withToolAuthorization(
                     policy.access
                   )
                   if (denied) return denied
+                }
+                const boundExecutionId =
+                  config.principal?.grant.executionId ?? callerExecutionId()
+                const legacyCompletion =
+                  name === 'execution_update' &&
+                  args[0] &&
+                  typeof args[0] === 'object' &&
+                  (args[0] as Record<string, unknown>).status === 'completed' &&
+                  (args[0] as Record<string, unknown>).execution ===
+                    boundExecutionId
+                if (
+                  boundExecutionId &&
+                  policy?.access === 'write' &&
+                  !STARTUP_OR_REPLAY_TOOLS.has(name) &&
+                  !legacyCompletion
+                ) {
+                  const execution = await client.delivery.executions.retrieve(
+                    config.organizationId,
+                    boundExecutionId
+                  )
+                  if (execution.error) return toolError(execution.error)
+                  if (!['queued', 'running'].includes(execution.data.status))
+                    return toolError({
+                      code: 'EXECUTION_TERMINAL',
+                      nextAction:
+                        'Start a new Run/Execution to continue implementation.',
+                      message:
+                        'Start a new Run/Execution to continue implementation. The bound Execution is terminal.',
+                    })
                 }
                 const workDenied = await authorizeWorkMutation(
                   client,
@@ -185,6 +242,17 @@ export function withToolAuthorization(
                     : (snapshot?.data.obligations ?? [])
                         .slice(0, 3)
                         .map((item) => `${item.code}: ${item.message}`)
+                  if (snapshot?.data?.lifecycle)
+                    result = {
+                      ...result,
+                      structuredContent: {
+                        ...(result.structuredContent &&
+                        typeof result.structuredContent === 'object'
+                          ? result.structuredContent
+                          : {}),
+                        lifecycle: snapshot.data.lifecycle,
+                      },
+                    }
                 } catch {
                   guidance = [
                     'GUIDANCE_NOT_RESOLVED: Tracking compliance could not be checked. Preserve the successful tool result; verify the assignment and adapter observation through recovery.',

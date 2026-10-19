@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
+import type { CompletionBlocker } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import type {
@@ -29,7 +30,6 @@ import type {
   IssueList,
   Label,
   LabelList,
-  MilestoneList,
   Project,
   ProjectList,
   ProjectTemplate,
@@ -679,7 +679,16 @@ export function toolSuccess<T>(
 }
 
 export function toolError(
-  error: { code: string; message: string; details?: unknown } | string,
+  error:
+    | {
+        code: string
+        message: string
+        details?: unknown
+        description?: string
+        blockers?: CompletionBlocker[]
+        nextAction?: string
+      }
+    | string,
   message?: string
 ): CallToolResult {
   const code = typeof error === 'string' ? error : error.code
@@ -705,6 +714,13 @@ export function toolError(
       error: {
         code,
         message: publicMessage,
+        ...(typeof error !== 'string' && !isUnexpected
+          ? {
+              ...(error.description ? { description: error.description } : {}),
+              ...(error.blockers ? { blockers: error.blockers } : {}),
+              ...(error.nextAction ? { nextAction: error.nextAction } : {}),
+            }
+          : {}),
         ...(typeof error !== 'string' &&
         error.details !== undefined &&
         !isUnexpected
@@ -742,7 +758,8 @@ export function formatRun(run: Run): string {
   const session = run.harnessSessionId
     ? `, session ${run.harnessSessionId}`
     : ''
-  return `#${run.number} ${run.title} [${run.status}] (${run.strategy}${pattern}${session}) (ID: ${run.id})`
+  const result = run.result ? `; result: ${run.result}` : ''
+  return `#${run.number} ${run.title} [${run.status}${result}] (${run.strategy}${pattern}${session}) (ID: ${run.id})`
 }
 
 export function formatRunList(list: RunList): string {
