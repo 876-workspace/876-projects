@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { NavGroupDefinition } from '@876/core/access'
 import { cn } from '@876/core/utils'
-import type { AppSwitcherApp } from '@876/ui/app-switcher'
 import {
   ArrowDownFromLine,
   Bell,
@@ -66,7 +65,6 @@ export function ProjectsSidebar({
   user,
   currentOrg,
   orgs,
-  apps,
   uiFeatures,
   notificationCount = 0,
   searchNavigation,
@@ -77,7 +75,6 @@ export function ProjectsSidebar({
   user: { name: string; email: string; avatar: string | null }
   currentOrg: OrgSwitcherOrg
   orgs: OrgSwitcherOrg[]
-  apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   notificationCount?: number
   searchNavigation: Array<{ title: string; href: string }>
@@ -319,66 +316,6 @@ export function ProjectsSidebar({
             align={collapsed ? 'start' : 'center'}
             side="top"
           >
-            {uiFeatures.appSwitcher && apps.length > 0 ? (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="text-fg-muted px-2.5 pt-1 pb-1 text-[11px] font-medium"
-                >
-                  Apps
-                </div>
-                {apps.map((app) => (
-                  <ProjectsMenuItem
-                    key={app.url}
-                    render={<Link href={app.url} />}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="bg-surface-2 text-fg-muted flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold"
-                      >
-                        {app.initials ?? app.name.slice(0, 2)}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">
-                        {app.name}
-                      </span>
-                      {app.current ? (
-                        <span
-                          aria-label="Current app"
-                          className="bg-good size-1.5 shrink-0 rounded-full"
-                        />
-                      ) : null}
-                    </span>
-                  </ProjectsMenuItem>
-                ))}
-                <div
-                  aria-hidden="true"
-                  className="border-line mx-2 my-1.5 border-t"
-                />
-              </>
-            ) : null}
-            {uiFeatures.globalAdd && createActions.length > 0 ? (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="text-fg-muted px-2.5 pt-1 pb-1 text-[11px] font-medium"
-                >
-                  Create new
-                </div>
-                {createActions.map((action) => (
-                  <ProjectsMenuItem
-                    key={action.href}
-                    render={<Link href={action.href} />}
-                  >
-                    {action.label}
-                  </ProjectsMenuItem>
-                ))}
-                <div
-                  aria-hidden="true"
-                  className="border-line mx-2 my-1.5 border-t"
-                />
-              </>
-            ) : null}
             {uiFeatures.orgSwitcher && orgs.length > 1 ? (
               <>
                 <div

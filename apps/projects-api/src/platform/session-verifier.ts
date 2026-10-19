@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 
+import { API_KEY_HEADER } from '@876/core/service-auth/claims'
+
 import { getLogger } from './logger.js'
 
 const log = getLogger('session')
@@ -37,7 +39,7 @@ export class SessionIdentityUnavailable extends Error {
 
 type VerifierSettings = {
   coreBaseUrl: string
-  serviceKey: string
+  apiKey: string
   issuer: string
   audience: string
   jwksUrl: string
@@ -45,20 +47,20 @@ type VerifierSettings = {
 
 function readSettings(): VerifierSettings {
   const coreBaseUrl = (process.env.API_URL ?? '').trim().replace(/\/+$/, '')
-  const serviceKey = (process.env.PROJECTS_API_876_KEY ?? '').trim()
+  const apiKey = (process.env.API_876_SECRET_KEY ?? '').trim()
   const issuer = (process.env.OAUTH_ISSUER ?? '').trim().replace(/\/+$/, '')
   const audience = (process.env.OAUTH_AUDIENCE ?? '').trim()
   const jwksUrl =
     (process.env.OAUTH_JWKS_URL ?? '').trim() ||
     (coreBaseUrl ? `${coreBaseUrl}/oauth/.well-known/jwks.json` : '')
 
-  if (!coreBaseUrl || !serviceKey || !issuer || !audience || !jwksUrl) {
+  if (!coreBaseUrl || !apiKey || !issuer || !audience || !jwksUrl) {
     throw new SessionIdentityUnavailable(
       'Session verification is not configured.'
     )
   }
 
-  return { coreBaseUrl, serviceKey, issuer, audience, jwksUrl }
+  return { coreBaseUrl, apiKey, issuer, audience, jwksUrl }
 }
 
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
@@ -219,7 +221,7 @@ async function introspect(
     response = await fetch(url, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${settings.serviceKey}`,
+        [API_KEY_HEADER]: settings.apiKey,
         'content-type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({ token }),
