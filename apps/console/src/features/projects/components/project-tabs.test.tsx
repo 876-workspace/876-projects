@@ -10,14 +10,13 @@ vi.mock('next/navigation', () => ({
 import { ProjectTabs } from './project-tabs'
 
 describe('ProjectTabs', () => {
-  it('renders the nine record tabs against the host base', () => {
+  it('renders the eight record tabs against the host base', () => {
     render(<ProjectTabs base="/projects" projectId="proj_test" />)
 
     for (const label of [
       'Overview',
       'Activity',
       'Discussions',
-      'Wiki',
       'Clients',
       'Gantt',
       'Time',
@@ -46,10 +45,6 @@ describe('ProjectTabs', () => {
     expect(screen.getByText('Discussions').closest('a')).toHaveAttribute(
       'href',
       '/projects/projects/proj_test/discussions'
-    )
-    expect(screen.getByText('Wiki').closest('a')).toHaveAttribute(
-      'href',
-      '/projects/projects/proj_test/wiki'
     )
     expect(screen.getByText('Clients').closest('a')).toHaveAttribute(
       'href',
