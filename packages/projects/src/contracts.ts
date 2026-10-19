@@ -693,6 +693,9 @@ export type {
   CanonicalReasoningEffort,
 } from './delivery-enums'
 export type { CompleteRunInput } from './types'
+export * from './run-finalization-snapshot'
+export * from './run-outcome'
+export * from './ids'
 export * from './plans'
 export * from './plan-artifacts'
 export * from './record-attachments'

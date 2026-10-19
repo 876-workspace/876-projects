@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isSemanticTaskClass } from './work-structure'
+import { isSuccessfulRun, isFailedRun } from './run-outcome'
 
 export const DELIVERY_STATES = [
   'not-started',
@@ -295,13 +296,13 @@ export function deriveIssueDeliveryProjection(
     .filter((run) => ACTIVE_RUN_STATUSES.has(run.status))
     .map((run) => run.id)
   const completedRunIds = input.runs
-    .filter((run) => run.status === 'completed')
+    .filter(isSuccessfulRun)
     .map((run) => run.id)
   const verifying = input.runs.some((run) => run.status === 'verifying')
   const terminalRuns = input.runs.filter((run) =>
     TERMINAL_RUN_STATUSES.has(run.status)
   )
-  const failedRuns = input.runs.filter((run) => run.status === 'failed')
+  const failedRuns = input.runs.filter(isFailedRun)
   const blockedRuns = input.runs.filter((run) => run.status === 'blocked')
 
   const openPullRequests = input.pullRequests
@@ -360,10 +361,7 @@ export function deriveIssueDeliveryProjection(
   )
 
   const evidenceComplete =
-    (input.runs.some(
-      (run) => run.status === 'completed' && run.result === 'completed'
-    ) ||
-      mergedPullRequests.length > 0) &&
+    (input.runs.some(isSuccessfulRun) || mergedPullRequests.length > 0) &&
     activeRunIds.length === 0 &&
     openPullRequests.length === 0 &&
     unresolvedChecks.length === 0 &&

@@ -3493,6 +3493,14 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
+  issueLifecycleResolution: z
+    .object({
+      state: z.literal('completed'),
+      finalIssueState: z.string(),
+      resolvedAt: z.number(),
+      resolvedByUserId: z.string().nullable(),
+    })
+    .optional(),
   finalization: z
     .object({
       execution: z.object({ id: z.string(), status: z.string() }).optional(),
@@ -4278,9 +4286,9 @@ export const workItemRolesSchema = z.strictObject({
 export type WorkItemRoles = z.infer<typeof workItemRolesSchema>
 
 export const developmentTrackingPolicySchema = z.object({
-  closePolicy: z
-    .enum(['on-run-complete', 'on-pr-merge', 'manual'])
-    .default('on-run-complete'),
+  startedStateId: z.string().nullable().optional(),
+  completedStateId: z.string().nullable().optional(),
+  closePolicy: z.enum(['on-run-complete', 'manual']).default('on-run-complete'),
   object: z.literal('projects.development-tracking-policy'),
   id: z.string(),
   tenantId: z.string(),
@@ -4335,6 +4343,8 @@ export type DevelopmentTrackingPolicy = z.infer<
 type MutableDevelopmentTrackingPolicyFields = Pick<
   DevelopmentTrackingPolicy,
   | 'closePolicy'
+  | 'startedStateId'
+  | 'completedStateId'
   | 'trackingMode'
   | 'planPolicy'
   | 'nativeTaskSync'
