@@ -8,7 +8,7 @@ import { RevisionDiff, type DiffableBody } from './revision-diff'
 
 export interface ConflictServerState {
   title: string
-  /** Plan summary; wiki conflicts always carry null. */
+  /** Plan summary. */
   summary: string | null
   body: DiffableBody
   currentRevisionId: string
@@ -37,7 +37,7 @@ export function conflictDetailsOf(
   expectedRevisionId: string | null
   currentRevisionId: string | null
 } | null {
-  if (!error || error.code !== 'projects/wiki-revision-conflict') return null
+  if (!error || error.code !== 'projects/plan-revision-conflict') return null
   if (!isConflictDetails(error.details)) return null
   return {
     expectedRevisionId: error.details.expectedRevisionId,

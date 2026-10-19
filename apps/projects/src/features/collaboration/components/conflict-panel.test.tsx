@@ -19,7 +19,7 @@ describe('conflictDetailsOf', () => {
   it('narrows revision conflicts with id-only details', () => {
     expect(
       conflictDetailsOf({
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         details: { expectedRevisionId: 'rev_1', currentRevisionId: 'rev_9' },
       })
     ).toEqual({ expectedRevisionId: 'rev_1', currentRevisionId: 'rev_9' })
@@ -32,7 +32,7 @@ describe('conflictDetailsOf', () => {
     ).toBeNull()
     expect(
       conflictDetailsOf({
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         details: { body: 'leaked?' },
       })
     ).toBeNull()

@@ -17,7 +17,6 @@ const GRANT_FLAGS = [
   { key: 'allowFiles', label: 'Files' },
   { key: 'allowTime', label: 'Time' },
   { key: 'allowInvoices', label: 'Invoices' },
-  { key: 'allowWiki', label: 'Wiki' },
 ] as const
 
 type GrantFlagKey = (typeof GRANT_FLAGS)[number]['key']
@@ -40,7 +39,6 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
     allowFiles: true,
     allowTime: true,
     allowInvoices: true,
-    allowWiki: true,
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ code?: string; message: string } | null>(

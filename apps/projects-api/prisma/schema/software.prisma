@@ -33,6 +33,7 @@ model SoftwareEntity {
   outgoingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
   incomingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationTo")
   links                SoftwareEntityLink[]
+  docsPages            DocsPage[]
 
   @@unique([tenantId, projectId, key])
   @@index([tenantId, projectId, kind])
@@ -81,16 +82,22 @@ model SoftwareEntityLink {
 }
 
 model SoftwareBinding {
-  id           String @id
-  tenantId     String @map("tenant_id")
-  repositoryId String? @map("repository_id")
-  kind         String
-  locator      String
-  identityKey  String @map("identity_key")
-  symbolName   String? @map("symbol_name")
-  symbolKind   String? @map("symbol_kind")
-  language     String?
-  createdAt    BigInt @map("created_at")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  repositoryId         String? @map("repository_id")
+  kind                 String
+  locator              String
+  identityKey          String  @map("identity_key")
+  symbolName           String? @map("symbol_name")
+  symbolKind           String? @map("symbol_kind")
+  language             String?
+  // M10: the observed contract fingerprint (fp1-prefixed) of the contract
+  // this binding carries, so the Docs resolver can compare stored versus
+  // current without re-deriving the contract.
+  contractFingerprint  String? @map("contract_fingerprint")
+  fingerprintType      String? @map("fingerprint_type")
+  fingerprintSource    String? @map("fingerprint_source")
+  createdAt            BigInt  @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
@@ -150,6 +157,7 @@ model RepositoryChange {
   sourceRef    String @map("source_ref")
   truncated    Boolean @default(false)
   observedAt   BigInt @map("observed_at")
+  invalidatedAt BigInt? @map("invalidated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)

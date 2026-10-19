@@ -7,11 +7,76 @@ import {
 } from './plan-artifacts'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
 import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software'
-import {
-  issuePrioritySchema,
-  wikiPageSchema,
-  wikiRevisionSchema,
-} from './types'
+import { issuePrioritySchema } from './types'
+
+export const PLAN_PAGE_KINDS = ['plan', 'issue-plan'] as const
+export const planPageKindSchema = z.enum(PLAN_PAGE_KINDS)
+
+export const planPageSchema = z.object({
+  object: z.literal('projects.plan-page'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  body: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
+  currentRevisionId: z.string().nullable().optional(),
+  issueId: z.string().nullable(),
+  runId: z.string().nullable(),
+  kind: planPageKindSchema.nullable(),
+  planStanding: z.enum(['current', 'previous']).nullable().optional(),
+  linkRole: z.string().nullable().optional(),
+  planStatus: z
+    .enum(['draft', 'active', 'superseded', 'completed'])
+    .nullable()
+    .default(null),
+  planSourceRef: z.string().nullable().default(null),
+  planSummary: z.string().nullable().default(null),
+  revisionCount: z.number(),
+  authorUserId: z.string().nullable().default(null),
+  authorExecutionId: z.string().nullable().default(null),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type PlanPage = z.infer<typeof planPageSchema>
+export const planPageSummarySchema = planPageSchema.omit({
+  body: true,
+  content: true,
+  contentFormat: true,
+  contentSchemaVersion: true,
+  revisionCount: true,
+  authorUserId: true,
+  authorExecutionId: true,
+})
+export type PlanPageSummary = z.infer<typeof planPageSummarySchema>
+export const planPageSummaryListSchema = createListSchema(planPageSummarySchema)
+export type PlanPageSummaryList = z.infer<typeof planPageSummaryListSchema>
+
+export const planRevisionSchema = z.object({
+  object: z.literal('projects.plan-revision'),
+  id: z.string(),
+  planId: z.string(),
+  title: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
+  authorUserId: z.string().nullable(),
+  authorExecutionId: z.string().nullable().default(null),
+  createdAt: z.number(),
+})
+export type PlanRevision = z.infer<typeof planRevisionSchema>
+export const planRevisionListSchema = createListSchema(planRevisionSchema)
+export type PlanRevisionList = z.infer<typeof planRevisionListSchema>
+
+export interface ListPlanSummariesQuery {
+  issueId?: string
+  runId?: string
+  limit?: number
+  startingAfter?: string
+}
 
 export const planKindSchema = z.enum([
   'exploration',
@@ -130,6 +195,15 @@ export const plansQuerySchema = z.strictObject({
     .optional()
     .describe('Optional lifecycle filter; never an execution approval gate.'),
   kind: planKindSchema.optional().describe('Optional Plan kind filter.'),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'Optional case-insensitive search over plan titles and summaries.'
+    ),
   limit: z.coerce
     .number()
     .int()
@@ -158,7 +232,7 @@ export const planSummarySchema = z.object({
   currentRevision: z.number().int().nonnegative(),
 })
 export const planSchema = planSummarySchema.extend({
-  page: wikiPageSchema,
+  page: planPageSchema,
   associations: z.array(
     documentLinkSchema.extend({ title: z.string().nullable().optional() })
   ),
@@ -167,8 +241,6 @@ export const planSchema = planSummarySchema.extend({
   ),
 })
 export const planListSchema = createListSchema(planSummarySchema)
-export const planRevisionSchema = wikiRevisionSchema.omit({ body: true })
-export const planRevisionListSchema = createListSchema(planRevisionSchema)
 export const planExportFormatSchema = z.enum([
   'markdown',
   'static-html',
@@ -303,10 +375,10 @@ export type PlanWorkInput = z.infer<typeof planWorkSchema>
 
 export function planWebUrl(
   projectId: string,
-  pageId: string,
+  planId: string,
   origin = 'https://876-projects.vercel.app'
 ) {
-  return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(pageId)}`
+  return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
 }
 
 const REDUNDANT_PLAN_PREFIX = /^plans?\s*[-–—:.|]\s+/i

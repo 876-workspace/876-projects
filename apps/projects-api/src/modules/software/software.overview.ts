@@ -13,15 +13,23 @@ export async function overview(organizationId: string, projectRef: string) {
   if (!(await repository.moduleEnabled(tenant.id)))
     return { data: null, error: getError('projects/software-disabled') }
   const scope = { tenantId: tenant.id, projectId: project.id }
-  const [kinds, areas, recent, staleBindings, proposedEntities, pendingRuns] =
-    await Promise.all([
-      repository.countEntitiesByKind(scope.tenantId, scope.projectId),
-      repository.listAreaEntities(scope.tenantId, scope.projectId),
-      repository.listRecentRunEntityLinks(scope.tenantId, scope.projectId),
-      repository.countAttentionBindingLinks(scope.tenantId, scope.projectId),
-      repository.countProposedEntities(scope.tenantId, scope.projectId),
-      repository.countPendingDocRuns(scope.tenantId, scope.projectId),
-    ])
+  const [
+    kinds,
+    areas,
+    recent,
+    staleBindings,
+    orphanedBindings,
+    proposedEntities,
+    pendingRuns,
+  ] = await Promise.all([
+    repository.countEntitiesByKind(scope.tenantId, scope.projectId),
+    repository.listAreaEntities(scope.tenantId, scope.projectId),
+    repository.listRecentRunEntityLinks(scope.tenantId, scope.projectId),
+    repository.countAttentionBindingLinks(scope.tenantId, scope.projectId),
+    repository.countOrphanedBindings(scope.tenantId, scope.projectId),
+    repository.countProposedEntities(scope.tenantId, scope.projectId),
+    repository.countAttentionDocRuns(scope.tenantId, scope.projectId),
+  ])
   const recentEntities = [
     ...new Map(recent.map((link) => [link.entity.id, link.entity])).values(),
   ].slice(0, 8)
@@ -40,7 +48,12 @@ export async function overview(organizationId: string, projectRef: string) {
       })),
       areas,
       recent: recentEntities,
-      needsAttention: { staleBindings, proposedEntities, pendingRuns },
+      needsAttention: {
+        staleBindings,
+        orphanedBindings,
+        proposedEntities,
+        pendingRuns,
+      },
     },
     error: null,
   }

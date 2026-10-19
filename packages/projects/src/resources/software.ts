@@ -16,6 +16,8 @@ import {
   softwareOverviewSchema,
   softwareReviewInputSchema,
   softwareBindingReviewInputSchema,
+  softwareSeedInputSchema,
+  softwareSeedResultSchema,
   type SoftwareEntityInput,
   type SoftwareRelationInput,
   type SoftwareBindingInput,
@@ -23,6 +25,7 @@ import {
   type SoftwareReconcileInput,
   type SoftwareReviewInput,
   type SoftwareBindingReviewInput,
+  type SoftwareSeedInput,
 } from '../types/software'
 import type { RequestOptions } from '../types'
 
@@ -59,6 +62,7 @@ export function createSoftwareResource(runtime: Runtime) {
       query: {
         q?: string
         kind?: string
+        reviewState?: 'proposed' | 'accepted'
         parent?: string
         path?: string
         limit?: number
@@ -69,6 +73,7 @@ export function createSoftwareResource(runtime: Runtime) {
       const params = new URLSearchParams()
       if (query.q) params.set('q', query.q)
       if (query.kind) params.set('kind', query.kind)
+      if (query.reviewState) params.set('review_state', query.reviewState)
       if (query.parent) params.set('parent', query.parent)
       if (query.path) params.set('path', query.path)
       if (query.limit) params.set('limit', String(query.limit))
@@ -131,6 +136,23 @@ export function createSoftwareResource(runtime: Runtime) {
           signal: options.signal,
         },
         softwareEntitySchema
+      )
+    },
+    seed(
+      organizationId: string,
+      projectId: string,
+      input: SoftwareSeedInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/seed`,
+          body: softwareSeedInputSchema.parse(input),
+          signal: options.signal,
+        },
+        softwareSeedResultSchema
       )
     },
     relate(

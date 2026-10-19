@@ -20,8 +20,6 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       listDiscussions: vi.fn(),
       retrieveDiscussion: vi.fn(),
       createDiscussionPost: vi.fn(),
-      listWikiPages: vi.fn(),
-      retrieveWikiPage: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
       getTimeByMilestone: vi.fn(),

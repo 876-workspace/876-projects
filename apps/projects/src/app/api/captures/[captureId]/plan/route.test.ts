@@ -27,7 +27,7 @@ beforeEach(() => {
     userId: 'usr_1',
     response: null,
   })
-  mocks.develop.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.develop.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
 })
 
 describe('Capture develop-into-plan boundary', () => {

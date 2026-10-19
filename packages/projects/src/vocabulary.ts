@@ -89,7 +89,7 @@ export const vocabulary = {
     label: { singular: 'Plan', plural: 'Plans' },
     definition: "The durable plan for how an Issue's work should be done.",
     agentDefinition:
-      'Wiki-backed and revisioned. A harness plan mode is not a Projects Plan.',
+      'Durable and revisioned. A harness plan mode is not a Projects Plan.',
     notToBeConfusedWith: [],
     since: 3,
   },

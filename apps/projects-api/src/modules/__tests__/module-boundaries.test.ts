@@ -56,4 +56,40 @@ describe('module boundaries', () => {
 
     expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])
   })
+
+  it('never imports between the plans and docs modules', () => {
+    // Plans describe intended work; Docs describe the software as it
+    // exists. The domains meet only through a Run, never through imports.
+    const offenders = files.filter((file) => {
+      const body = readFileSync(file, 'utf8')
+      const inPlans = file.includes('/plans/')
+      const inDocs = file.includes('/docs/')
+      if (inPlans) return /from\s+'\.\.\/docs(\/|')/.test(body)
+      if (inDocs) return /from\s+'\.\.\/plans(\/|')/.test(body)
+      return false
+    })
+
+    expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])
+  })
+
+  it('queries Docs tables only from the docs module', () => {
+    const offenders = files.filter(
+      (file) =>
+        !file.includes('/docs/') &&
+        /prisma\.docs[A-Z][A-Za-z]*\./.test(readFileSync(file, 'utf8'))
+    )
+
+    expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])
+  })
+
+  it('queries Plans tables only from the plans module', () => {
+    // Exact models only: planArtifact tables belong to plan-artifacts.
+    const offenders = files.filter(
+      (file) =>
+        !file.includes('/plans/') &&
+        /prisma\.plan(\.|Revision|Association)/.test(readFileSync(file, 'utf8'))
+    )
+
+    expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])
+  })
 })

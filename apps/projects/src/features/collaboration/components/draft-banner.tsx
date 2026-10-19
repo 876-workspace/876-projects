@@ -3,7 +3,7 @@
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
-import type { PlanWikiDraft } from '../drafts'
+import type { PlanDraft } from '../drafts'
 
 import type { DraftStatus } from './use-draft'
 
@@ -30,7 +30,7 @@ export function DraftBanner({
   onRestore,
   onDiscard,
 }: {
-  draft: PlanWikiDraft | null
+  draft: PlanDraft | null
   stale: boolean
   status: DraftStatus
   error: string | null

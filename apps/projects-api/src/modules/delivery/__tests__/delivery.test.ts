@@ -103,22 +103,15 @@ vi.mock('../delivery.admission.service.js', () => admissionMod)
 vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
 vi.mock('../../harness-sessions/index.js', () => sessionsMod)
-vi.mock('../../wiki/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../wiki/index.js')>()
+vi.mock('../../plans/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../plans/index.js')>()
   return {
     ...actual,
     writeIssuePlan: wikiWrites.writeIssuePlan,
-    createPage: wikiWrites.createPage,
-    updatePage: wikiWrites.updatePage,
-    removePage: wikiWrites.removePage,
-    restoreRevision: wikiWrites.restoreRevision,
-    plans: {
-      ...actual.plans,
-      create: wikiWrites.plansCreate,
-      update: wikiWrites.plansUpdate,
-      linksUpdate: wikiWrites.plansLinksUpdate,
-      createWork: wikiWrites.plansCreateWork,
-    },
+    create: wikiWrites.plansCreate,
+    update: wikiWrites.plansUpdate,
+    linksUpdate: wikiWrites.plansLinksUpdate,
+    createWork: wikiWrites.plansCreateWork,
   }
 })
 
@@ -375,6 +368,8 @@ describe('Runs', () => {
           reportPolicy: 'all-executions',
           verificationPolicy: 'recommended',
           docsImpactPolicy: 'required',
+          docsEnforcementPolicy: 'advisory',
+          docsTier1Gate: false,
           reconciliationPolicy: 'required',
           developmentLinkPolicy: 'when-known',
         }),
@@ -385,6 +380,41 @@ describe('Runs', () => {
       expect.objectContaining({
         eventType: 'run.created',
         subjectType: 'run',
+      })
+    )
+  })
+  it('preserves explicit Docs enforcement opt-ins in the run snapshot', async () => {
+    policyRepository.ensurePolicy.mockResolvedValue({
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'recommended',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+      policyVersion: 2,
+    })
+    repository.createNumberedRun.mockResolvedValue(runRow())
+    const result = await service.createRun('org_1', 'PROJ-1', {
+      title: 'Implement checkout',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createNumberedRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trackingPolicySnapshot: JSON.stringify({
+          version: 2,
+          trackingMode: 'standard',
+          planPolicy: 'on-demand',
+          reportPolicy: 'all-executions',
+          verificationPolicy: 'recommended',
+          docsImpactPolicy: 'required',
+          docsEnforcementPolicy: 'required-for-health',
+          docsTier1Gate: true,
+          reconciliationPolicy: 'required',
+          developmentLinkPolicy: 'when-known',
+        }),
       })
     )
   })
@@ -406,8 +436,8 @@ describe('Runs', () => {
   })
 
   it('never writes plan state while transitioning run lifecycle', async () => {
-    const wiki = await import('../../wiki/index.js')
-    expect(vi.isMockFunction(wiki.writeIssuePlan)).toBe(true)
+    const plansModule = await import('../../plans/index.js')
+    expect(vi.isMockFunction(plansModule.writeIssuePlan)).toBe(true)
     const transitions = [
       ['ready', 'implementing'],
       ['implementing', 'verifying'],

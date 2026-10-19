@@ -5,6 +5,7 @@ import type { ProjectsErrorCode } from '../http/errors.js'
 import type {
   AuthorizedExternalRepository,
   ExternalIssueProvider,
+  PullRequestChangedFile,
 } from '../types/external-issue-provider.js'
 
 export class GitHubProviderError extends Error {
@@ -48,14 +49,17 @@ async function request(
   path: string,
   token: string,
   method = 'GET',
-  body?: unknown
+  body?: unknown,
+  signal?: AbortSignal
 ): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(`https://api.github.com${path}`, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(15000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : AbortSignal.timeout(15000),
       headers: {
         authorization: `Bearer ${token}`,
         accept: 'application/vnd.github+json',
@@ -193,6 +197,169 @@ function normalizeIssue(
   }
 }
 
+const pullRequestFileSchema = z
+  .object({
+    filename: z.string().min(1),
+    status: z.string().min(1),
+    previous_filename: z.string().min(1).optional(),
+    changes: z.number().int().nonnegative().optional(),
+  })
+  .superRefine((file, context) => {
+    if (file.status === 'renamed' && file.changes === undefined)
+      context.addIssue({
+        code: 'custom',
+        message: 'A renamed file must include its change count.',
+      })
+    if (file.status === 'renamed' && file.previous_filename === undefined)
+      context.addIssue({
+        code: 'custom',
+        message: 'A renamed file must include its previous path.',
+      })
+  })
+
+// Documented ceiling for List pull request files (verified against
+// https://docs.github.com/en/rest/pulls/pulls 2026-10-17): responses
+// include a maximum of 3000 files, paginated at up to 100 per page, and
+// require "Pull requests" read permission. Anything beyond the ceiling
+// fails closed instead of silently truncating the change set.
+const MAX_PULL_REQUEST_FILES = 3000
+const PULL_REQUEST_FILES_PER_PAGE = 100
+
+function normalizePullRequestFile(raw: unknown): PullRequestChangedFile {
+  const parsed = pullRequestFileSchema.safeParse(raw)
+  if (!parsed.success)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  const file = parsed.data
+  // Normalize once at the provider boundary; unknown GitHub statuses map
+  // to modified so impact resolution reviews the path instead of hiding it.
+  if (file.status === 'added') return { path: file.filename, status: 'added' }
+  if (file.status === 'removed')
+    return { path: file.filename, status: 'deleted' }
+  if (file.status === 'renamed')
+    return {
+      path: file.filename,
+      ...(file.previous_filename ? { oldPath: file.previous_filename } : {}),
+      status: file.changes && file.changes > 0 ? 'renamed-edited' : 'renamed',
+    }
+  return { path: file.filename, status: 'modified' }
+}
+
+async function listPullRequestFiles(
+  token: string,
+  root: string,
+  pullRequestNumber: number,
+  signal?: AbortSignal
+): Promise<PullRequestChangedFile[]> {
+  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0)
+    throw new GitHubProviderError('projects/github-validation-failed')
+  const files: PullRequestChangedFile[] = []
+  for (let page = 1; ; page++) {
+    const raw = await request(
+      `${root}/pulls/${pullRequestNumber}/files?per_page=${PULL_REQUEST_FILES_PER_PAGE}&page=${page}`,
+      token,
+      'GET',
+      undefined,
+      signal
+    )
+    const parsed = z.array(pullRequestFileSchema).safeParse(raw)
+    if (!parsed.success)
+      throw new GitHubProviderError('projects/github-invalid-response')
+    for (const entry of parsed.data) {
+      if (files.length >= MAX_PULL_REQUEST_FILES)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      files.push(normalizePullRequestFile(entry))
+    }
+    if (parsed.data.length < PULL_REQUEST_FILES_PER_PAGE) break
+  }
+  // The endpoint caps responses at the documented ceiling without marking
+  // truncation, so reaching the ceiling is itself overflow: fail closed
+  // rather than reconciling Docs over a silently truncated change set.
+  if (files.length >= MAX_PULL_REQUEST_FILES)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  return files
+}
+
+/** One bounded observation; a moving head is retried rather than cached as truth. */
+export async function observeGitHubPullRequest(
+  connection: {
+    installationId: string
+    githubRepositoryId: string
+    fullName: string
+  },
+  number: number,
+  signal: AbortSignal
+) {
+  if (!Number.isSafeInteger(number) || number <= 0)
+    throw new GitHubProviderError('projects/github-validation-failed')
+  const credential = await installationToken(
+    connection.installationId,
+    connection.githubRepositoryId
+  )
+  const remote = repositorySchema.parse(
+    await request(
+      `/repositories/${encodeURIComponent(connection.githubRepositoryId)}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  if (
+    String(remote.id) !== connection.githubRepositoryId ||
+    remote.full_name !== connection.fullName
+  )
+    throw new GitHubProviderError('projects/github-repository-unauthorized')
+  const root = `/repos/${remote.full_name.split('/').map(encodeURIComponent).join('/')}`
+  const schema = z.object({
+    head: z.object({
+      sha: z.string().regex(/^[a-f0-9]{40,64}$/),
+      ref: z.string().trim().min(1).max(255),
+    }),
+    base: z.object({
+      sha: z.string().regex(/^[a-f0-9]{40,64}$/),
+      ref: z.string().trim().min(1).max(255),
+    }),
+  })
+  const before = schema.parse(
+    await request(
+      `${root}/pulls/${number}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  const paths = await listPullRequestFiles(
+    credential.token,
+    root,
+    number,
+    signal
+  )
+  const after = schema.parse(
+    await request(
+      `${root}/pulls/${number}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  if (
+    before.head.sha !== after.head.sha ||
+    before.head.ref !== after.head.ref ||
+    before.base.sha !== after.base.sha ||
+    before.base.ref !== after.base.ref
+  )
+    throw new GitHubProviderError('projects/github-unavailable')
+  return {
+    headRevision: after.head.sha,
+    headBranch: after.head.ref,
+    baseRevision: after.base.sha,
+    baseBranch: after.base.ref,
+    paths,
+  }
+}
+
 export async function createGitHubIssueProvider(connection: {
   installationId: string
   githubRepositoryId: string
@@ -262,6 +429,8 @@ export async function createGitHubIssueProvider(connection: {
   return {
     repository,
     getIssue: (number) => read(`${root}/issues/${number}`),
+    listPullRequestFiles: (pullRequestNumber) =>
+      listPullRequestFiles(credential.token, root, pullRequestNumber),
     async searchIssues(title) {
       // Search open and closed issues; similarity is a candidate, never identity.
       const terms = title

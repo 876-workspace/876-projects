@@ -25,6 +25,19 @@ export async function resolveTenant(
   return repository.retrieveByOrganization(organizationId)
 }
 
+/**
+ * Reverse lookup for server-driven flows (such as signed webhook
+ * processing) that hold a tenant row but need the owning organization.
+ * Sibling modules must use this rather than reaching for
+ * `tenants.repository` directly.
+ */
+export async function resolveOrganizationId(
+  tenantId: string
+): Promise<string | null> {
+  const row = await repository.retrieveById(tenantId)
+  return row?.organizationId ?? null
+}
+
 export async function setPresetKey(
   tenantId: string,
   presetKey: string

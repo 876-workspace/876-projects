@@ -26,40 +26,39 @@ const draftScope: DraftScope = {
   tenantId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  pageId: 'wpg_1',
+  planId: 'plan_1',
   kind: 'plan',
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
-  mocks.create.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
-  mocks.update.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.create.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
+  mocks.update.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
   mocks.retrieve.mockResolvedValue({ data: null, error: null })
 })
 
 function existingPlan(): Plan {
   return {
     object: 'projects.plan',
-    id: 'wpg_1',
+    id: 'plan_1',
     projectId: 'prj_1',
     title: 'Intent',
     kind: 'exploration',
     status: 'draft',
     summary: 'Why this exists',
     format: 'markdown',
-    webUrl: 'https://example.test/projects/prj_1/plans/wpg_1',
+    webUrl: 'https://example.test/projects/prj_1/plans/plan_1',
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
-      object: 'projects.wiki-page',
-      id: 'wpg_1',
+      object: 'projects.plan-page',
+      id: 'plan_1',
       tenantId: 'org_1',
       projectId: 'prj_1',
       slug: 'intent',
       title: 'Intent',
       body: 'Design before work',
-      parentPageId: null,
       issueId: null,
       runId: null,
       kind: null,
@@ -98,7 +97,7 @@ describe('Plan editor', () => {
         kind: 'milestone-plan',
       })
     )
-    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/wpg_1')
+    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/plan_1')
   })
   it('keeps failed saves visible without navigating', async () => {
     mocks.create.mockResolvedValue({
@@ -125,7 +124,7 @@ describe('Plan editor', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }))
     await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('prj_1', 'wpg_1', {
+      expect(mocks.update).toHaveBeenCalledWith('prj_1', 'plan_1', {
         title: 'Sharper intent',
         body: 'Design before work',
         summary: 'Why this exists',
@@ -133,7 +132,7 @@ describe('Plan editor', () => {
       })
     )
     expect(mocks.create).not.toHaveBeenCalled()
-    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/wpg_1')
+    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/plan_1')
   })
   it('keeps failed updates visible without navigating', async () => {
     mocks.update.mockResolvedValue({
@@ -153,7 +152,7 @@ describe('Plan editor', () => {
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(
         'prj_1',
-        'wpg_1',
+        'plan_1',
         expect.objectContaining({ expectedRevisionId: 'rev_7' })
       )
     )
@@ -192,7 +191,7 @@ describe('Plan editor', () => {
     mocks.update.mockResolvedValueOnce({
       data: null,
       error: {
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         message: 'Stale.',
         details: { expectedRevisionId: 'rev_3', currentRevisionId: 'rev_4' },
       },
@@ -213,7 +212,7 @@ describe('Plan editor', () => {
       })
     )
     await screen.findByText(/Token updated to the latest revision/)
-    mocks.update.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+    mocks.update.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }))
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
     const retry = mocks.update.mock.calls[1]?.[2] as Record<string, unknown>

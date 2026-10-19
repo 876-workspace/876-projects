@@ -109,11 +109,11 @@ export const projects = {
   get discussions() {
     return getServiceClient().discussions
   },
-  get wiki() {
-    return getServiceClient().wiki
-  },
   get plans() {
     return getServiceClient().plans
+  },
+  get docs() {
+    return getServiceClient().docs
   },
   get planArtifacts() {
     return getServiceClient().planArtifacts

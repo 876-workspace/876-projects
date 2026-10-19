@@ -21,8 +21,6 @@ const REQUIREMENTS: Record<string, GateRequirement> = {
   execution_create: IMPLEMENT,
   verification_create: { verify: true },
   verification_update: { verify: true },
-  wiki_page_create: { action: 'document' },
-  wiki_page_update: { action: 'document' },
   github_merge: { merge: true },
 }
 
@@ -88,15 +86,6 @@ export async function authorizeWorkMutation(
     if (step.error) return toolError(step.error)
     runId = step.data.runId
   }
-  if (
-    !issueRef &&
-    typeof args.projectId === 'string' &&
-    tool.startsWith('wiki_page_')
-  ) {
-    const session = await resolveWorkSession(client, config, args.projectId)
-    if (session.error) return toolError(session.error)
-    issueRef = session.data.metadata?.authorizationIssueId
-  }
   if (typeof runId === 'string') {
     const run = await client.delivery.runs.retrieve(
       config.organizationId,
@@ -114,7 +103,7 @@ export async function authorizeWorkMutation(
     return toolError({
       code: 'projects/authorization-context-unavailable',
       message:
-        'Bind an Issue authorization before this mutation. Use issue_plan_upsert for Issue Plans; generic Wiki requires explicit documentation authorization.',
+        'Bind an Issue authorization before this mutation. Use issue_plan_upsert for Issue Plans; other plan mutations require explicit documentation authorization.',
     })
   const issue = await client.issues.retrieve(config.organizationId, issueRef)
   if (issue.error) return toolError(issue.error)

@@ -13,7 +13,6 @@ export type ClientGrantRow = {
   allowFiles: boolean
   allowTime: boolean
   allowInvoices: boolean
-  allowWiki: boolean
   invitedBy: string | null
   revokedAt: bigint | number | null
   createdAt: bigint | number
@@ -31,14 +30,15 @@ export type SerializedClientGrant = {
   allowFiles: boolean
   allowTime: boolean
   allowInvoices: boolean
-  allowWiki: boolean
   invitedBy: string | null
   revokedAt: number | null
   createdAt: number
   updatedAt: number
 }
 
-export function serializeClientGrant(row: ClientGrantRow): SerializedClientGrant {
+export function serializeClientGrant(
+  row: ClientGrantRow
+): SerializedClientGrant {
   return {
     object: 'projects.client-grant',
     id: row.id,
@@ -50,7 +50,6 @@ export function serializeClientGrant(row: ClientGrantRow): SerializedClientGrant
     allowFiles: row.allowFiles,
     allowTime: row.allowTime,
     allowInvoices: row.allowInvoices,
-    allowWiki: row.allowWiki,
     invitedBy: row.invitedBy,
     revokedAt: nullableFromDbUnixSeconds(row.revokedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),

@@ -5,7 +5,6 @@ import * as discussions from '../discussions/index.js'
 import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as time from '../time/index.js'
-import * as wiki from '../wiki/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { milestoneDetails } from '../work-structure/index.js'
 import * as attachments from './attachment-links.service.js'
@@ -19,7 +18,6 @@ import {
   serializePortalIssue,
   serializePortalMilestone,
   serializePortalMilestoneComment,
-  serializePortalWikiPage,
   type PortalActivityItem,
   type PortalAttachment,
   type PortalComment,
@@ -30,7 +28,6 @@ import {
   type PortalMilestone,
   type PortalMilestoneComment,
   type PortalMilestoneHours,
-  type PortalWikiPage,
 } from './portal.serializers.js'
 
 export type ServiceResult<T> =
@@ -215,42 +212,6 @@ export async function retrieveDiscussion(
     },
     error: null,
   }
-}
-
-export async function listWikiPages(
-  scope: PortalScope,
-  query: PortalListQuery
-): Promise<ServiceResult<{ items: PortalWikiPage[]; hasMore: boolean }>> {
-  const denied = flagError(scope.grant.allowWiki)
-  if (denied) return { data: null, error: denied }
-  const result = await wiki.listPages(
-    scope.organizationId,
-    scope.projectId,
-    query
-  )
-  if (result.error) return { data: null, error: result.error }
-  return {
-    data: {
-      items: result.data.items.map(serializePortalWikiPage),
-      hasMore: result.data.hasMore,
-    },
-    error: null,
-  }
-}
-
-export async function retrieveWikiPage(
-  scope: PortalScope,
-  pageRef: string
-): Promise<ServiceResult<PortalWikiPage>> {
-  const denied = flagError(scope.grant.allowWiki)
-  if (denied) return { data: null, error: denied }
-  const result = await wiki.retrievePage(
-    scope.organizationId,
-    scope.projectId,
-    pageRef
-  )
-  if (result.error) return { data: null, error: result.error }
-  return { data: serializePortalWikiPage(result.data), error: null }
 }
 
 export async function listAttachments(

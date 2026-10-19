@@ -82,12 +82,25 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
+      await prisma.harnessSession.create({
+        data: {
+          id: 'delivery_db_test_session',
+          tenantId,
+          projectId: 'delivery_db_test_project',
+          status: 'active',
+          startedAt: stamp,
+          lastSeenAt: stamp,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
       await prisma.execution.create({
         data: {
           id: executionId,
           tenantId,
           runId,
           role: 'implementer',
+          harnessSessionId: 'delivery_db_test_session',
           createdAt: stamp,
           updatedAt: stamp,
         },
@@ -227,6 +240,19 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { tenantId, id: { not: executionId } },
       })
       await prisma.brief.deleteMany({ where: { tenantId } })
+      await prisma.harnessSession.update({
+        where: { id: 'delivery_db_test_session' },
+        data: {
+          status: 'active',
+          projectId: 'delivery_db_test_project',
+          lastSeenAt: stamp,
+          metadata: {
+            presenceMode: 'process-lease',
+            leaseExecutionId: executionId,
+            leaseObservedAt: Math.floor(Date.now() / 1000),
+          },
+        },
+      })
       await prisma.run.update({
         where: { id: runId },
         data: {
@@ -241,11 +267,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await prisma.execution.update({
         where: { id: executionId },
         data: {
+          harnessSessionId: 'delivery_db_test_session',
           reportMarkdown: null,
           reportSummary: null,
           reportResult: null,
-          status: 'queued',
-          startedAt: null,
+          status: 'running',
+          startedAt: stamp,
           finishedAt: null,
           briefId: null,
           accepted: false,
@@ -275,7 +302,31 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
     }
 
-    it('completes a failed worker attempt and repairs missing report tracking later', async () => {
+    it('records handoff reports in Delivery storage only, creating zero Docs rows', async () => {
+      const result = await createExecutionReport(
+        organizationId,
+        executionId,
+        createExecutionReportBodySchema.parse({
+          bodyMarkdown: 'Handoff narrative for the next assigning execution.',
+          status: 'partial',
+          kind: 'handoff',
+          sourceRef: 'handoff-zero-docs-check',
+        })
+      )
+      expect(result.error).toBeNull()
+      const report = await prisma.executionReport.findUniqueOrThrow({
+        where: { id: result.data!.id },
+        select: { kind: true, tenantId: true, sourceRef: true },
+      })
+      expect(report.kind).toBe('handoff')
+      expect(report.tenantId).toBe(tenantId)
+
+      expect(await prisma.docsPage.count({ where: { tenantId } })).toBe(0)
+      expect(await prisma.docsRevision.count({ where: { tenantId } })).toBe(0)
+      expect(await prisma.docsSection.count({ where: { tenantId } })).toBe(0)
+    })
+
+    it('submits the failed worker report while admitted and completes the run with the report gap closed', async () => {
       await prisma.run.update({
         where: { id: runId },
         data: {
@@ -293,26 +344,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           ),
         },
       })
-      await prisma.execution.update({
-        where: { id: executionId },
-        data: { status: 'failed' },
-      })
-      const completed = await completeRun(organizationId, runId, {
-        result: 'failed',
-        completionSummary: 'Worker failed; report follow-up remains.',
-      })
-      expect(completed.error).toBeNull()
-      expect(completed.data?.status).toBe('completed')
-      expect(completed.data?.result).toBe('failed')
-      const before = await withRunCompletionWrite(
-        tenantId,
-        runId,
-        async (store) => resolveTrackingHealth(await store.state())
-      )
-      expect(
-        before?.requirements.find((item) => item.kind === 'report')?.state
-      ).toBe('missing')
-      await createExecutionReport(
+      // Reports are claims from admitted executions: the final report is
+      // submitted before terminalization, and the tracking gap is closed at
+      // completion time rather than through a post-completion repair.
+      const submitted = await createExecutionReport(
         organizationId,
         executionId,
         createExecutionReportBodySchema.parse({
@@ -321,14 +356,31 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           bodyMarkdown: 'Work failed honestly.',
         })
       )
-      const after = await withRunCompletionWrite(
+      expect(submitted.error).toBeNull()
+      const tracked = await withRunCompletionWrite(
         tenantId,
         runId,
         async (store) => resolveTrackingHealth(await store.state())
       )
       expect(
-        after?.requirements.find((item) => item.kind === 'report')?.state
+        tracked?.requirements.find((item) => item.kind === 'report')?.state
       ).toBe('satisfied')
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { status: 'failed' },
+      })
+      const completed = await completeRun(
+        organizationId,
+        runId,
+        {
+          result: 'failed',
+          completionSummary: 'Worker failed; report recorded before repair.',
+        },
+        'user'
+      )
+      expect(completed.error).toBeNull()
+      expect(completed.data?.status).toBe('completed')
+      expect(completed.data?.result).toBe('failed')
       expect(
         (
           await prisma.execution.findUniqueOrThrow({
@@ -390,7 +442,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         data: { status: 'completed' },
       })
       const [completion, check] = await Promise.all([
-        completeRun(organizationId, runId),
+        completeRun(organizationId, runId, {}, 'user'),
         createCheck(organizationId, runId, {
           name: 'Concurrent check',
           kind: 'unit-test',
@@ -426,6 +478,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('allows only one conflicting execution transition to win', async () => {
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { status: 'queued', startedAt: null, finishedAt: null },
+      })
       const results = await Promise.all([
         updateExecutionIfStatus(tenantId, executionId, 'queued', {
           status: 'running',
@@ -456,7 +512,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('fills a missing timestamp atomically even on same-status writes', async () => {
       await prisma.execution.update({
         where: { id: executionId },
-        data: { status: 'running' },
+        data: { status: 'running', startedAt: null, finishedAt: null },
       })
       const results = await Promise.all([
         updateExecutionIfStatus(tenantId, executionId, 'running', {
@@ -603,7 +659,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: executionId },
       })
       expect(execution.reportMarkdown).toBe('New result')
-      expect(execution.status).toBe('queued')
+      // Report projection never transits the execution lifecycle: the
+      // admitted baseline state persists unchanged.
+      expect(execution.status).toBe('running')
     })
 
     it('does not let an older partial finalized later replace the latest-final projection', async () => {

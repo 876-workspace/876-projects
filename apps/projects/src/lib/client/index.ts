@@ -1,5 +1,6 @@
 import { externalWorkItemsClient } from './external-work-items'
 import { softwareClient } from './software'
+import { docsClient } from './docs'
 import { appMemberships } from './app-memberships'
 import { baselinesClient } from './baselines'
 import { cyclesClient } from './cycles'
@@ -34,7 +35,6 @@ import {
   discussionsClient,
   followsClient,
   visibilityClient,
-  wikiClient,
 } from './collaboration'
 import { onboarding } from './onboarding'
 import { remindersClient } from './reminders'
@@ -54,6 +54,7 @@ export const client = {
   onboarding,
   projects: projectsClient,
   software: softwareClient,
+  docs: docsClient,
   issues: issuesClient,
   milestones: milestonesClient,
   cycles: cyclesClient,
@@ -82,7 +83,6 @@ export const client = {
   reminders: remindersClient,
   follows: followsClient,
   discussions: discussionsClient,
-  wiki: wikiClient,
   clientGrants: clientGrantsClient,
   visibility: visibilityClient,
   templates: templatesClient,
@@ -104,7 +104,6 @@ export {
   discussionsClient,
   followsClient,
   visibilityClient,
-  wikiClient,
 } from './collaboration'
 export { taskListsClient } from './task-lists'
 export { templatesClient } from './templates'

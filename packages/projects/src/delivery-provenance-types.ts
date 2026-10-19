@@ -518,6 +518,7 @@ export const completionBlockerSchema = z.object({
     'tasks',
     'plan',
     'documentation',
+    'docs-tier1-gate',
   ]),
   ids: z.array(z.string()),
 })
@@ -531,7 +532,7 @@ export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
 // - complete: every required tracking fact is resolved.
 // - attention-required: Projects is reachable and tracking gaps exist.
 // - degraded: Projects is reachable but a subordinate capability
-//   (Wiki, reconciliation, presence) was unavailable while evaluating.
+//   (plan reads, reconciliation, presence) was unavailable while evaluating.
 // - unavailable: the caller could not obtain tracking health at all. This is
 //   a client/harness projection, never a server-computed state: when Projects
 //   cannot load Run state the resolver never runs, so callers synthesize
@@ -626,7 +627,7 @@ const compactRunContextInputSchema = z.strictObject({
     executionPattern: z.string().nullable(),
     baseRevision: z.string().nullable(),
     workingBranch: z.string().nullable(),
-    planPageId: z.string().nullable(),
+    planId: z.string().nullable(),
     planRevisionId: z.string().nullable(),
   }),
   plan: z

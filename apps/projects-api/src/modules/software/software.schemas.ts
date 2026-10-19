@@ -2,10 +2,12 @@ import {
   softwareBindingInputSchema,
   softwareEntityInputSchema,
   softwareEntityKindSchema,
+  softwareReviewStateSchema,
   softwareRelationInputSchema,
   softwareReconcileInputSchema,
   softwareReviewInputSchema,
   softwareBindingReviewInputSchema,
+  softwareSeedInputSchema,
   softwareWorkLinkInputSchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
@@ -22,6 +24,7 @@ export const entityParamsSchema = projectParamsSchema.extend({
 export const listEntitiesQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(160).optional(),
   kind: softwareEntityKindSchema.optional(),
+  review_state: softwareReviewStateSchema.optional(),
   parent: z.string().trim().min(1).optional(),
   path: z.string().trim().min(1).max(1024).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
@@ -29,6 +32,7 @@ export const listEntitiesQuerySchema = z.strictObject({
 })
 
 export const upsertEntityBodySchema = softwareEntityInputSchema
+export const seedBodySchema = softwareSeedInputSchema
 export const relationBodySchema = softwareRelationInputSchema
 export const bindingBodySchema = softwareBindingInputSchema
 export const workLinkBodySchema = softwareWorkLinkInputSchema

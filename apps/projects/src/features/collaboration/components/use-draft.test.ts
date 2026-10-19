@@ -27,8 +27,8 @@ const scope: DraftScope = {
   tenantId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  pageId: 'wiki_1',
-  kind: 'wiki',
+  planId: 'plan_1',
+  kind: 'plan',
 }
 
 const initial = { contentFormat: 'markdown' as const, body: 'Hello' }

@@ -2,6 +2,56 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 
+export async function findRunPullRequest(
+  tenantId: string,
+  runId: string,
+  repositoryId?: string | null
+) {
+  if (!repositoryId) {
+    const repositories = await prisma.workItemDevelopmentLink.findMany({
+      where: {
+        tenantId,
+        runId,
+        kind: 'pull-request',
+        repositoryId: { not: null },
+      },
+      select: { repositoryId: true },
+      distinct: ['repositoryId'],
+      take: 2,
+    })
+    if (repositories.length !== 1) return null
+    repositoryId = repositories[0]!.repositoryId
+  }
+  return prisma.workItemDevelopmentLink.findFirst({
+    where: {
+      tenantId,
+      runId,
+      repositoryId: repositoryId ?? { not: null },
+      kind: 'pull-request',
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+}
+
+export function listPullRequestRuns(
+  tenantId: string,
+  repositoryId: string,
+  url: string
+) {
+  return prisma.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId,
+      repositoryId,
+      kind: 'pull-request',
+      url,
+      runId: { not: null },
+    },
+    select: { runId: true },
+    distinct: ['runId'],
+    take: 101,
+  })
+}
+
 type PrismaDevelopmentLinkRow = {
   id: string
   tenantId: string
@@ -84,7 +134,8 @@ export async function applyMergedPullRequest(
   repositoryId: string,
   url: string,
   headRevision: string,
-  mergeRevision: string
+  mergeRevision: string,
+  baseRevision?: string
 ) {
   return prisma.$transaction(async (tx) => {
     const links = await tx.workItemDevelopmentLink.findMany({
@@ -105,13 +156,19 @@ export async function applyMergedPullRequest(
             ...metadata,
             headRevision,
             mergeRevision,
+            // Only stored when the signed envelope carried it; older
+            // receipts keep no baseRevision rather than a fabricated one.
+            ...(baseRevision ? { baseRevision } : {}),
             source: 'github-signed-merge',
           },
           updatedAt: BigInt(Math.floor(Date.now() / 1000)),
         },
       })
     }
-    return { updated: links.length }
+    return {
+      updated: links.length,
+      runIds: links.map((link) => link.runId),
+    }
   })
 }
 

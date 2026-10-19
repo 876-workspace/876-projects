@@ -27,6 +27,10 @@ function serializePolicy(row: {
   reportPolicy: string
   verificationPolicy: string
   docsImpactPolicy: string
+  docsEnforcementPolicy?: string | null
+  docsTier1Gate?: boolean | null
+  docsRigor?: string | null
+  docsSignoffPolicy?: string | null
   reconciliationPolicy?: string | null
   developmentLinkPolicy?: string | null
   childResultVisibility: string
@@ -55,6 +59,11 @@ function serializePolicy(row: {
     reconciliationPolicy:
       version === 1 ? 'recommended' : (row.reconciliationPolicy ?? 'required'),
     developmentLinkPolicy: row.developmentLinkPolicy ?? 'when-known',
+    docsEnforcementPolicy:
+      version === 1 ? 'advisory' : (row.docsEnforcementPolicy ?? 'advisory'),
+    docsTier1Gate: version === 1 ? false : (row.docsTier1Gate ?? false),
+    docsRigor: row.docsRigor ?? 'lightweight',
+    docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })

@@ -1,25 +1,25 @@
 model Repository {
-  id            String  @id
-  tenantId      String  @map("tenant_id")
-  name          String
-  url           String?
-  providerKey   String? @map("provider_key")
-  defaultBranch String? @map("default_branch")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  name                 String
+  url                  String?
+  providerKey          String? @map("provider_key")
+  defaultBranch        String? @map("default_branch")
   lastObservedRevision String? @map("last_observed_revision")
-  lastObservedAt BigInt? @map("last_observed_at")
-  createdAt     BigInt  @map("created_at")
-  updatedAt     BigInt  @map("updated_at")
+  lastObservedAt       BigInt? @map("last_observed_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
   tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   projectLinks     ProjectRepository[]
   developmentLinks WorkItemDevelopmentLink[]
 
-  externalWorkItems ExternalWorkItemLink[]
+  externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
-  githubConnection GitHubRepositoryConnection?
-  harnessSessions HarnessSession[]
-  softwareBindings SoftwareBinding[]
-  changes RepositoryChange[]
+  githubConnection     GitHubRepositoryConnection?
+  harnessSessions      HarnessSession[]
+  softwareBindings     SoftwareBinding[]
+  changes              RepositoryChange[]
 
   @@index([tenantId, name])
   @@map("projects_repositories")
@@ -44,95 +44,97 @@ model ProjectRepository {
 }
 
 model Run {
-  id              String   @id
-  tenantId        String   @map("tenant_id")
-  issueId         String   @map("issue_id")
-  projectId       String   @map("project_id")
-  number          Int
-  title           String
-  status          String   @default("proposed")
-  strategy        String   @default("direct")
-  baseBranch      String?  @map("base_branch")
-  workingBranch   String?  @map("working_branch")
-  targets         String[]
-  startedAt       BigInt?  @map("started_at")
-  completedAt     BigInt?  @map("completed_at")
-  createdByUserId String?  @map("created_by_user_id")
-  sourceRef       String?  @map("source_ref")
-  planPageId      String?  @map("plan_page_id")
-  planRevisionId  String?  @map("plan_revision_id")
-  harnessSessionId String? @map("harness_session_id")
-  executionPattern String? @map("execution_pattern")
-  baseRevision    String?  @map("base_revision")
-  headRevision    String?  @map("head_revision")
-  docsStatus      String?  @map("docs_status")
-  docsNote        String?  @map("docs_note")
-  publicContractChanged Boolean @default(false) @map("public_contract_changed")
-  reconciledAt    BigInt?  @map("reconciled_at")
-  reconciledByExecutionId String? @map("reconciled_by_execution_id")
-  reconciliationSourceRef String? @map("reconciliation_source_ref")
-  documentationEvidence Json? @map("documentation_evidence")
-  result         String?
-  completionSummary String? @map("completion_summary")
-  trackingPolicySnapshot String? @map("tracking_policy_snapshot")
-  waitReason        String? @map("wait_reason")
-  waitExpectedUntil BigInt? @map("wait_expected_until")
-  summary           String? // one-line milestone for the run picker and run card
-  createdAt       BigInt   @map("created_at")
-  updatedAt       BigInt   @map("updated_at")
+  id                      String   @id
+  tenantId                String   @map("tenant_id")
+  issueId                 String   @map("issue_id")
+  projectId               String   @map("project_id")
+  number                  Int
+  title                   String
+  status                  String   @default("proposed")
+  strategy                String   @default("direct")
+  baseBranch              String?  @map("base_branch")
+  workingBranch           String?  @map("working_branch")
+  targets                 String[]
+  startedAt               BigInt?  @map("started_at")
+  completedAt             BigInt?  @map("completed_at")
+  createdByUserId         String?  @map("created_by_user_id")
+  sourceRef               String?  @map("source_ref")
+  planId              String?  @map("plan_id")
+  planRevisionId          String?  @map("plan_revision_id")
+  harnessSessionId        String?  @map("harness_session_id")
+  executionPattern        String?  @map("execution_pattern")
+  baseRevision            String?  @map("base_revision")
+  headRevision            String?  @map("head_revision")
+  docsStatus              String?  @map("docs_status")
+  docsNote                String?  @map("docs_note")
+  publicContractChanged   Boolean  @default(false) @map("public_contract_changed")
+  reconciledAt            BigInt?  @map("reconciled_at")
+  reconciledByExecutionId String?  @map("reconciled_by_execution_id")
+  reconciliationSourceRef String?  @map("reconciliation_source_ref")
+  documentationEvidence   Json?    @map("documentation_evidence")
+  result                  String?
+  completionSummary       String?  @map("completion_summary")
+  trackingPolicySnapshot  String?  @map("tracking_policy_snapshot")
+  waitReason              String?  @map("wait_reason")
+  waitExpectedUntil       BigInt?  @map("wait_expected_until")
+  summary                 String? // one-line milestone for the run picker and run card
+  createdAt               BigInt   @map("created_at")
+  updatedAt               BigInt   @map("updated_at")
 
-  tenant       Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue        Issue                      @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  project      Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  steps        RunStep[]
-  planAdoptions RunPlanAdoption[]
-  briefs       Brief[]
-  dependencies RunDependency[]
-  decisions    Decision[]
-  executions   Execution[]
-  verifications       Verification[]
-  taskAttempts RunTaskAttempt[]
-  taskSyncStates RunTaskSyncState[]
-  transcripts  AgentTranscript[]
+  tenant             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue              Issue                    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  project            Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  harnessSession     HarnessSession?          @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  steps              RunStep[]
+  planAdoptions      RunPlanAdoption[]
+  plan               Plan?                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planRevision       PlanRevision?            @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
+  briefs             Brief[]
+  dependencies       RunDependency[]
+  decisions          Decision[]
+  executions         Execution[]
+  verifications      Verification[]
+  taskAttempts       RunTaskAttempt[]
+  taskSyncStates     RunTaskSyncState[]
+  transcripts        AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
-  traceArtifacts AgentTraceArtifact[]
+  traceArtifacts     AgentTraceArtifact[]
 
   @@unique([issueId, number])
+  @@unique([tenantId, sourceRef])
   @@index([tenantId, updatedAt])
   @@index([tenantId, waitExpectedUntil])
-  @@unique([tenantId, sourceRef])
   @@index([tenantId, issueId])
   @@index([tenantId, projectId])
-  @@index([tenantId, planPageId, planRevisionId])
+  @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@map("projects_runs")
 }
 
 model RunStep {
-  id                  String @id
-  tenantId            String @map("tenant_id")
-  runId               String @map("run_id")
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  runId               String  @map("run_id")
   key                 String
   title               String
-  descriptionMarkdown String @default("") @map("description_markdown")
-  status              String @default("planned")
+  descriptionMarkdown String  @default("") @map("description_markdown")
+  status              String  @default("planned")
   kind                String?
-  objectiveMarkdown        String? @map("objective_markdown")
-  completionCriteria  Json? @map("completion_criteria")
+  objectiveMarkdown   String? @map("objective_markdown")
+  completionCriteria  Json?   @map("completion_criteria")
   sourceRef           String? @map("source_ref")
-  position            Int    @default(0)
+  position            Int     @default(0)
   startedAt           BigInt? @map("started_at")
   finishedAt          BigInt? @map("finished_at")
-  createdAt           BigInt @map("created_at")
-  updatedAt           BigInt @map("updated_at")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
 
-  tenant     Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run        Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
-  briefs     Brief[]
-  decisions  Decision[]
-  executions Execution[]
-  verifications     Verification[]
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run           Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
+  briefs        Brief[]
+  decisions     Decision[]
+  executions    Execution[]
+  verifications Verification[]
 
   @@unique([runId, key])
   @@unique([tenantId, sourceRef])
@@ -143,45 +145,47 @@ model RunStep {
 // Durable issue-scoped development work. Run-local progress is recorded by
 // RunTaskAttempt; TaskList remains project planning over Issues.
 model RunTask {
-  id                    String  @id
-  tenantId              String  @map("tenant_id")
-  projectId             String  @map("project_id")
-  issueId               String  @map("issue_id")
-  planPageId            String? @map("plan_page_id")
-  milestoneKey              String? @map("milestone_key")
-  parentTaskId          String? @map("parent_task_id")
-  key                   String?
-  title                 String
-  description           String  @default("")
-  content               String?
-  activeForm            String? @map("active_form")
-  taskClass             String? @map("task_class")
-  status                String  @default("pending")
-  position              Int     @default(0)
-  priority              String  @default("none")
-  origin                String  @default("projects")
-  sourceRef             String? @map("source_ref")
-  createdByUserId       String? @map("created_by_user_id")
-  createdByExecutionId  String? @map("created_by_execution_id")
-  assignedExecutionId   String? @map("assigned_execution_id")
-  blockingReason        String? @map("blocking_reason")
-  startedAt             BigInt? @map("started_at")
-  completedAt           BigInt? @map("completed_at")
-  canceledAt            BigInt? @map("canceled_at")
-  revision              Int     @default(1)
-  createdAt             BigInt  @map("created_at")
-  updatedAt             BigInt  @map("updated_at")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  issueId              String  @map("issue_id")
+  planId           String? @map("plan_id")
+  milestoneKey         String? @map("milestone_key")
+  parentTaskId         String? @map("parent_task_id")
+  key                  String?
+  title                String
+  description          String  @default("")
+  content              String?
+  activeForm           String? @map("active_form")
+  taskClass            String? @map("task_class")
+  status               String  @default("pending")
+  position             Int     @default(0)
+  priority             String  @default("none")
+  origin               String  @default("projects")
+  sourceRef            String? @map("source_ref")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  assignedExecutionId  String? @map("assigned_execution_id")
+  blockingReason       String? @map("blocking_reason")
+  startedAt            BigInt? @map("started_at")
+  completedAt          BigInt? @map("completed_at")
+  canceledAt           BigInt? @map("canceled_at")
+  revision             Int     @default(1)
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
-  tenant        Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project       Project                        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  issue         Issue                          @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  parent        RunTask?             @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
-  children      RunTask[]            @relation("RunTaskTree")
-  attempts      RunTaskAttempt[]
-  syncLinks     RunTaskSyncLink[]
-  plan          WikiPage? @relation(fields: [planPageId], references: [id], onDelete: SetNull)
-  creator       Execution? @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
-  assignee      Execution? @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan      Plan?             @relation(fields: [planId], references: [id], onDelete: Restrict)
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  issue     Issue             @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  parent    RunTask?          @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  children  RunTask[]         @relation("RunTaskTree")
+  attempts  RunTaskAttempt[]
+  syncLinks RunTaskSyncLink[]
+  // M6: plan pins reference Docs pages by id. No DB relation: pins are
+  // validated in service code and nulled when Docs cut over from Wiki.
+  creator   Execution?        @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
+  assignee  Execution?        @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, issueId, key])
   @@unique([tenantId, sourceRef])
@@ -191,24 +195,24 @@ model RunTask {
 }
 
 model RunTaskAttempt {
-  id             String  @id
-  tenantId       String  @map("tenant_id")
-  taskId         String  @map("task_id")
-  runId          String  @map("run_id")
-  executionId    String? @map("execution_id")
-  sourceRef      String? @map("source_ref")
-  attemptNumber  Int @default(1) @map("attempt_number")
-  status         String  @default("pending")
-  startedAt      BigInt? @map("started_at")
-  completedAt    BigInt? @map("completed_at")
-  failureReason  String? @map("failure_reason")
-  createdAt      BigInt  @map("created_at")
-  updatedAt      BigInt  @map("updated_at")
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  taskId        String  @map("task_id")
+  runId         String  @map("run_id")
+  executionId   String? @map("execution_id")
+  sourceRef     String? @map("source_ref")
+  attemptNumber Int     @default(1) @map("attempt_number")
+  status        String  @default("pending")
+  startedAt     BigInt? @map("started_at")
+  completedAt   BigInt? @map("completed_at")
+  failureReason String? @map("failure_reason")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
 
-  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  task      RunTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  run       Run  @relation(fields: [runId], references: [id], onDelete: Cascade)
-  execution Execution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task      RunTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  run       Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, sourceRef])
   @@unique([tenantId, taskId, runId, attemptNumber], map: "projects_run_task_attempt_number_key")
@@ -219,20 +223,20 @@ model RunTaskAttempt {
 }
 
 model RunTaskSyncLink {
-  id                    String  @id
-  tenantId              String  @map("tenant_id")
-  taskId                String  @map("task_id")
-  harnessSessionId      String  @map("harness_session_id")
-  harnessKey            String @map("provider")
-  externalListId        String  @default("") @map("external_list_id")
-  externalTaskId        String  @map("external_task_id")
-  lastExternalRevision  Int?    @map("last_external_revision")
-  lastSyncedAt          BigInt  @map("last_synced_at")
-  metadata              Json?
+  id                   String @id
+  tenantId             String @map("tenant_id")
+  taskId               String @map("task_id")
+  harnessSessionId     String @map("harness_session_id")
+  harnessKey           String @map("provider")
+  externalListId       String @default("") @map("external_list_id")
+  externalTaskId       String @map("external_task_id")
+  lastExternalRevision Int?   @map("last_external_revision")
+  lastSyncedAt         BigInt @map("last_synced_at")
+  metadata             Json?
 
-  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  task           RunTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession     @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task           RunTask        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
 
   @@unique([harnessSessionId, harnessKey, externalListId, externalTaskId], map: "projects_run_task_sync_session_provider_list_external_key")
   @@index([tenantId, taskId])
@@ -247,13 +251,13 @@ model RunTaskSyncState {
   harnessKey       String @map("provider")
   externalListId   String @default("") @map("external_list_id")
   runId            String @map("run_id")
-  revision         Int @default(0)
+  revision         Int    @default(0)
   snapshotHash     String @map("snapshot_hash")
   lastSyncedAt     BigInt @map("last_synced_at")
 
   tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
-  run            Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run            Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@unique([harnessSessionId, harnessKey, externalListId], map: "projects_run_task_sync_states_session_provider_list_")
   @@index([tenantId, runId, lastSyncedAt])
@@ -267,15 +271,15 @@ model Brief {
   stepId                String?  @map("step_id")
   key                   String
   title                 String
-  objective                  String?
+  objective             String?
   bodyMarkdown          String   @map("body_markdown")
   status                String   @default("draft")
   scopePaths            String[] @map("scope_paths")
   forbiddenPaths        String[] @map("forbidden_paths")
   recommendedCapability String?  @map("recommended_capability")
   position              Int      @default(0)
-  authorExecutionId     String?  @map("author_execution_id")  // orchestrator execution that wrote this brief
-  authorUserId          String?  @map("author_user_id")       // human author when origin is manual
+  authorExecutionId     String?  @map("author_execution_id") // orchestrator execution that wrote this brief
+  authorUserId          String?  @map("author_user_id") // human author when origin is manual
   predecessorBriefId    String?  @map("predecessor_brief_id")
   lineageKind           String?  @map("lineage_kind")
   continuationReason    String?  @map("continuation_reason")
@@ -284,14 +288,14 @@ model Brief {
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
-  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run             Run   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step            RunStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run             Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step            RunStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
   authorExecution Execution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
-  predecessor     Brief? @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
-  successors      Brief[] @relation("BriefLineage")
+  predecessor     Brief?         @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
+  successors      Brief[]        @relation("BriefLineage")
   executions      Execution[]
-  verifications          Verification[]
+  verifications   Verification[]
 
   @@unique([runId, key])
   @@index([tenantId, runId])
@@ -310,8 +314,8 @@ model RunDependency {
   toId      String @map("to_id")
   createdAt BigInt @map("created_at")
 
-  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run    Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@unique([runId, fromType, fromId, toType, toId])
   @@index([tenantId, runId])
@@ -319,24 +323,24 @@ model RunDependency {
 }
 
 model Decision {
-  id                String  @id
-  tenantId          String  @map("tenant_id")
-  runId             String  @map("run_id")
-  stepId            String? @map("step_id")
-  title             String
-  kind              String @default("decision")
-  createdByUserId String? @map("created_by_user_id")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  runId                String  @map("run_id")
+  stepId               String? @map("step_id")
+  title                String
+  kind                 String  @default("decision")
+  createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
-  decisionMarkdown  String  @map("decision_markdown")
-  rationaleMarkdown String  @default("") @map("rationale_markdown")
-  status            String  @default("proposed")
-  supersededById    String? @map("superseded_by_id")
-  createdAt         BigInt  @map("created_at")
-  updatedAt         BigInt  @map("updated_at")
+  decisionMarkdown     String  @map("decision_markdown")
+  rationaleMarkdown    String  @default("") @map("rationale_markdown")
+  status               String  @default("proposed")
+  supersededById       String? @map("superseded_by_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
-  tenant       Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run          Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step         RunStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  step         RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
   supersededBy Decision?  @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
   supersedes   Decision[] @relation("DecisionSupersede")
 
@@ -384,7 +388,7 @@ model Execution {
   terminationReason     String? @map("termination_reason")
   reportMarkdown        String? @map("report_markdown")
   reportSummary         String? @map("report_summary")
-  reportResult         String? @map("report_result")
+  reportResult          String? @map("report_result")
   accepted              Boolean @default(false)
   acceptedAt            BigInt? @map("accepted_at")
   acceptedByUserId      String? @map("accepted_by_user_id")
@@ -394,26 +398,26 @@ model Execution {
   createdAt             BigInt  @map("created_at")
   updatedAt             BigInt  @map("updated_at")
 
-  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run              Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step             RunStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  brief            Brief?      @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  harnessSession   HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  parent           Execution?           @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
-  children         Execution[]          @relation("ExecutionTree")
-  reports          ExecutionReport[]
-  developmentLinks WorkItemDevelopmentLink[]
-  verifications           Verification[]
-  taskAttempts     RunTaskAttempt[]
-  createdTasks     RunTask[]      @relation("TaskCreator")
-  assignedTasks    RunTask[]      @relation("TaskAssignee")
-  authoredBriefs   Brief[]     @relation("BriefAuthor")
-  authoredSections IssueSection[]            @relation("IssueSectionAuthor")
-  transcripts      AgentTranscript[]
+  tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run                Run                       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  parent             Execution?                @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
+  children           Execution[]               @relation("ExecutionTree")
+  reports            ExecutionReport[]
+  developmentLinks   WorkItemDevelopmentLink[]
+  verifications      Verification[]
+  taskAttempts       RunTaskAttempt[]
+  createdTasks       RunTask[]                 @relation("TaskCreator")
+  assignedTasks      RunTask[]                 @relation("TaskAssignee")
+  authoredBriefs     Brief[]                   @relation("BriefAuthor")
+  authoredSections   IssueSection[]            @relation("IssueSectionAuthor")
+  transcripts        AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
-  traceArtifacts   AgentTraceArtifact[]
-  usage            ExecutionUsage?
-  delegationTokens DelegationToken[]
+  traceArtifacts     AgentTraceArtifact[]
+  usage              ExecutionUsage?
+  delegationTokens   DelegationToken[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -439,7 +443,7 @@ model DelegationToken {
   revokedAt            BigInt? @map("revoked_at")
   createdAt            BigInt  @map("created_at")
 
-  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, tokenHash])
@@ -449,22 +453,24 @@ model DelegationToken {
 }
 
 model RunPlanAdoption {
-  id                   String @id
-  tenantId             String @map("tenant_id")
-  runId                String @map("run_id")
-  sequence              Int
-  planPageId            String @map("plan_page_id")
-  planRevisionId        String @map("plan_revision_id")
-  relation              String
-  reason                String?
-  stepId                String? @map("step_id")
-  executionId           String? @map("execution_id")
-  adoptedByUserId       String? @map("adopted_by_user_id")
-  adoptedByExecutionId  String? @map("adopted_by_execution_id")
-  adoptedAt             BigInt @map("adopted_at")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  runId                String  @map("run_id")
+  sequence             Int
+  planId           String  @map("plan_id")
+  planRevisionId       String  @map("plan_revision_id")
+  relation             String
+  reason               String?
+  stepId               String? @map("step_id")
+  executionId          String? @map("execution_id")
+  adoptedByUserId      String? @map("adopted_by_user_id")
+  adoptedByExecutionId String? @map("adopted_by_execution_id")
+  adoptedAt            BigInt  @map("adopted_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run    Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planRevision PlanRevision @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
 
   @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")
   @@index([tenantId, runId, sequence], map: "projects_run_plan_adoptions_tenant_run_sequence_idx")
@@ -472,20 +478,20 @@ model RunPlanAdoption {
 }
 
 model MilestoneReconciliationMapping {
-  id                String   @id
-  tenantId          String   @map("tenant_id")
-  legacyMilestoneId String   @map("legacy_milestone_id")
-  batchId           String   @map("batch_id")
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  legacyMilestoneId String  @map("legacy_milestone_id")
+  batchId           String  @map("batch_id")
   classification    String
-  destinationKind   String?  @map("destination_kind")
-  destinationIds    Json?    @map("destination_ids")
-  movedIssueIds     Json?    @map("moved_issue_ids")
-  status            String   @default("proposed")
-  reviewedByUserId  String?  @map("reviewed_by_user_id")
-  appliedAt         BigInt?  @map("applied_at")
-  auditNote         String?  @map("audit_note")
-  createdAt         BigInt   @map("created_at")
-  updatedAt         BigInt   @map("updated_at")
+  destinationKind   String? @map("destination_kind")
+  destinationIds    Json?   @map("destination_ids")
+  movedIssueIds     Json?   @map("moved_issue_ids")
+  status            String  @default("proposed")
+  reviewedByUserId  String? @map("reviewed_by_user_id")
+  appliedAt         BigInt? @map("applied_at")
+  auditNote         String? @map("audit_note")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -499,26 +505,26 @@ model MilestoneReconciliationMapping {
 // provider/harness figure; calculatedCost is derived from usage + catalogue
 // pricing and must never overwrite it.
 model ExecutionUsage {
-  id                  String  @id
-  tenantId            String  @map("tenant_id")
-  executionId         String  @unique @map("execution_id")
-  inputTokens         Int?    @map("input_tokens")
-  cachedInputTokens   Int?    @map("cached_input_tokens")
-  outputTokens        Int?    @map("output_tokens")
-  reasoningTokens     Int?    @map("reasoning_tokens")
-  cacheWrites         Int?    @map("cache_writes")
-  cacheReads          Int?    @map("cache_reads")
-  requestCount        Int?    @map("request_count")
-  durationMs          Int?    @map("duration_ms")
-  reportedCost        Decimal? @db.Decimal(18, 8) @map("reported_cost")
-  reportedCurrency    String? @map("reported_currency")
-  calculatedCost      Decimal? @db.Decimal(18, 8) @map("calculated_cost")
-  calculatedCurrency  String? @map("calculated_currency")
-  metadata            Json?
-  createdAt           BigInt  @map("created_at")
-  updatedAt           BigInt  @map("updated_at")
+  id                 String   @id
+  tenantId           String   @map("tenant_id")
+  executionId        String   @unique @map("execution_id")
+  inputTokens        Int?     @map("input_tokens")
+  cachedInputTokens  Int?     @map("cached_input_tokens")
+  outputTokens       Int?     @map("output_tokens")
+  reasoningTokens    Int?     @map("reasoning_tokens")
+  cacheWrites        Int?     @map("cache_writes")
+  cacheReads         Int?     @map("cache_reads")
+  requestCount       Int?     @map("request_count")
+  durationMs         Int?     @map("duration_ms")
+  reportedCost       Decimal? @map("reported_cost") @db.Decimal(18, 8)
+  reportedCurrency   String?  @map("reported_currency")
+  calculatedCost     Decimal? @map("calculated_cost") @db.Decimal(18, 8)
+  calculatedCurrency String?  @map("calculated_currency")
+  metadata           Json?
+  createdAt          BigInt   @map("created_at")
+  updatedAt          BigInt   @map("updated_at")
 
-  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
   @@map("projects_execution_usage")
@@ -531,7 +537,7 @@ model ExecutionReport {
   sequence           Int
   kind               String
   status             String  @default("partial")
-  result            String?
+  result             String?
   title              String
   summary            String  @default("")
   bodyMarkdown       String  @map("body_markdown")
@@ -544,7 +550,7 @@ model ExecutionReport {
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
-  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   execution    Execution         @relation(fields: [executionId], references: [id], onDelete: Cascade)
   supersedes   ExecutionReport?  @relation("ExecutionReportSupersession", fields: [supersedesReportId], references: [id], onDelete: SetNull)
   supersededBy ExecutionReport[] @relation("ExecutionReportSupersession")
@@ -557,8 +563,8 @@ model ExecutionReport {
 }
 
 model DeliveryEvent {
-  id        String @id
-  tenantId  String @map("tenant_id")
+  id       String @id
+  tenantId String @map("tenant_id")
 
   projectId String @map("project_id")
   issueId   String @map("issue_id")
@@ -574,7 +580,7 @@ model DeliveryEvent {
 
   eventType String @map("event_type")
 
-  actorType        String @map("actor_type")
+  actorType        String  @map("actor_type")
   actorUserId      String? @map("actor_user_id")
   actorExecutionId String? @map("actor_execution_id")
 
@@ -589,37 +595,36 @@ model DeliveryEvent {
   @@index([tenantId, runId, occurredAt])
   @@index([tenantId, issueId, occurredAt])
   @@index([tenantId, executionId, occurredAt])
-
   @@map("projects_delivery_events")
 }
 
 model Verification {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  runId        String  @map("run_id")
-  stepId       String? @map("step_id")
-  briefId      String? @map("brief_id")
-  executionId  String? @map("execution_id")
-  name         String
-  kind         String
-  level        String  @default("worker")
-  command      String  @default("")
-  status       String  @default("pending")
-  summary      String  @default("")
-  testCount    Int?    @map("test_count")
-  failureCount Int?    @map("failure_count")
-  durationMs   Int?    @map("duration_ms")
-  externalUrl  String? @map("external_url")
-  verifiedAt   BigInt? @map("verified_at")
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  runId              String  @map("run_id")
+  stepId             String? @map("step_id")
+  briefId            String? @map("brief_id")
+  executionId        String? @map("execution_id")
+  name               String
+  kind               String
+  level              String  @default("worker")
+  command            String  @default("")
+  status             String  @default("pending")
+  summary            String  @default("")
+  testCount          Int?    @map("test_count")
+  failureCount       Int?    @map("failure_count")
+  durationMs         Int?    @map("duration_ms")
+  externalUrl        String? @map("external_url")
+  verifiedAt         BigInt? @map("verified_at")
   evidenceProvenance String? @map("evidence_provenance")
-  createdAt    BigInt  @map("created_at")
-  updatedAt    BigInt  @map("updated_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
 
-  tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run       Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step      RunStep?  @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  brief     Brief? @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  execution Execution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run       Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step      RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  brief     Brief?     @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, runId])
   @@map("projects_verifications")
@@ -662,31 +667,35 @@ model OrganizationModule {
 }
 
 model ProjectDevelopmentPolicy {
-  id                       String @id
-  tenantId                 String @map("tenant_id")
-  projectId                String @unique @map("project_id")
-  policyVersion            Int @default(2) @map("policy_version")
-  trackingMode             String @default("standard") @map("tracking_mode")
-  planPolicy               String @default("on-demand") @map("plan_policy")
-  nativeTaskSync           Boolean @default(false) @map("native_task_sync")
-  briefPolicy              String @default("delegated-only") @map("brief_policy")
-  reportPolicy             String @default("all-executions") @map("report_policy")
-  verificationPolicy       String @default("recommended") @map("verification_policy")
-  docsImpactPolicy         String @default("required") @map("docs_impact_policy")
-  reconciliationPolicy     String @default("required") @map("reconciliation_policy")
-  developmentLinkPolicy    String @default("when-known") @map("development_link_policy")
-  childResultVisibility    String @default("summary") @map("child_result_visibility")
-  repositoryBootstrapPolicy String @default("link-if-known") @map("repository_bootstrap_policy")
-  transcriptCapture        String @default("off") @map("transcript_capture")
-  traceCapture             String @default("off") @map("trace_capture")
-  captureMainAgent         Boolean @default(true) @map("capture_main_agent")
-  captureSubagents         Boolean @default(true) @map("capture_subagents")
-  transcriptRetentionDays  Int? @default(30) @map("transcript_retention_days")
-  traceRetentionDays       Int? @default(30) @map("trace_retention_days")
+  id                        String  @id
+  tenantId                  String  @map("tenant_id")
+  projectId                 String  @unique @map("project_id")
+  policyVersion             Int     @default(2) @map("policy_version")
+  trackingMode              String  @default("standard") @map("tracking_mode")
+  planPolicy                String  @default("on-demand") @map("plan_policy")
+  nativeTaskSync            Boolean @default(false) @map("native_task_sync")
+  briefPolicy               String  @default("delegated-only") @map("brief_policy")
+  reportPolicy              String  @default("all-executions") @map("report_policy")
+  verificationPolicy        String  @default("recommended") @map("verification_policy")
+  docsImpactPolicy          String  @default("required") @map("docs_impact_policy")
+  docsEnforcementPolicy     String  @default("advisory") @map("docs_enforcement_policy")
+  docsTier1Gate             Boolean @default(false) @map("docs_tier1_gate")
+  docsRigor                 String  @default("lightweight") @map("docs_rigor")
+  docsSignoffPolicy         String  @default("off") @map("docs_signoff_policy")
+  reconciliationPolicy      String  @default("required") @map("reconciliation_policy")
+  developmentLinkPolicy     String  @default("when-known") @map("development_link_policy")
+  childResultVisibility     String  @default("summary") @map("child_result_visibility")
+  repositoryBootstrapPolicy String  @default("link-if-known") @map("repository_bootstrap_policy")
+  transcriptCapture         String  @default("off") @map("transcript_capture")
+  traceCapture              String  @default("off") @map("trace_capture")
+  captureMainAgent          Boolean @default(true) @map("capture_main_agent")
+  captureSubagents          Boolean @default(true) @map("capture_subagents")
+  transcriptRetentionDays   Int?    @default(30) @map("transcript_retention_days")
+  traceRetentionDays        Int?    @default(30) @map("trace_retention_days")
   captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
-  workItemRoles             Json @default("{}") @map("work_item_roles")
-  createdAt                BigInt @map("created_at")
-  updatedAt                BigInt @map("updated_at")
+  workItemRoles             Json    @default("{}") @map("work_item_roles")
+  createdAt                 BigInt  @map("created_at")
+  updatedAt                 BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -696,42 +705,42 @@ model ProjectDevelopmentPolicy {
 }
 
 model HarnessSession {
-  id String @id
-  tenantId String @map("tenant_id")
-  projectId String? @map("project_id")
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  projectId    String? @map("project_id")
   repositoryId String? @map("repository_id")
-  userId String? @map("user_id")
+  userId       String? @map("user_id")
 
-  harnessKey String? @map("harness_key")
+  harnessKey     String? @map("harness_key")
   harnessVersion String? @map("harness_version")
-  clientName String? @map("client_name")
-  clientVersion String? @map("client_version")
+  clientName     String? @map("client_name")
+  clientVersion  String? @map("client_version")
 
   externalSessionId String? @map("external_session_id")
-  sourceRef String? @map("source_ref")
-  parentSessionId String? @map("parent_session_id")
+  sourceRef         String? @map("source_ref")
+  parentSessionId   String? @map("parent_session_id")
 
-  status String @default("active")
-  startedAt BigInt @map("started_at")
-  endedAt BigInt? @map("ended_at")
-  lastSeenAt BigInt @map("last_seen_at")
+  status     String  @default("active")
+  startedAt  BigInt  @map("started_at")
+  endedAt    BigInt? @map("ended_at")
+  lastSeenAt BigInt  @map("last_seen_at")
 
   metadata Json?
 
   createdAt BigInt @map("created_at")
   updatedAt BigInt @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  executions Execution[]
-  taskSyncLinks RunTaskSyncLink[]
+  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  executions     Execution[]
+  taskSyncLinks  RunTaskSyncLink[]
   taskSyncStates RunTaskSyncState[]
-  runs Run[]
-  transcripts  AgentTranscript[]
+  runs           Run[]
+  transcripts    AgentTranscript[]
   traceArtifacts AgentTraceArtifact[]
-  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  parent HarnessSession? @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
-  children HarnessSession[] @relation("SessionTree")
+  project        Project?             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  repository     Repository?          @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  parent         HarnessSession?      @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  children       HarnessSession[]     @relation("SessionTree")
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, status, lastSeenAt])
@@ -743,40 +752,40 @@ model HarnessSession {
 // Never expose file IDs to the client; resolve content through the Storage boundary.
 // Only serve content when redactionStatus is 'redacted' or when capturePolicy allows 'skipped'.
 model AgentTranscript {
-  id               String  @id
-  tenantId         String  @map("tenant_id")
-  harnessSessionId String? @map("harness_session_id")
-  executionId      String? @map("execution_id")
-  runId            String? @map("run_id")
-  captureKey       String  @map("capture_key")
-  chunkIndex       Int     @default(0) @map("chunk_index")
-  scope            String  @default("session")
-  sourceAgentId    String? @map("source_agent_id")
-  sourceSessionRef String? @map("source_session_ref")
+  id                     String  @id
+  tenantId               String  @map("tenant_id")
+  harnessSessionId       String? @map("harness_session_id")
+  executionId            String? @map("execution_id")
+  runId                  String? @map("run_id")
+  captureKey             String  @map("capture_key")
+  chunkIndex             Int     @default(0) @map("chunk_index")
+  scope                  String  @default("session")
+  sourceAgentId          String? @map("source_agent_id")
+  sourceSessionRef       String? @map("source_session_ref")
   storageUploadSessionId String? @map("storage_upload_session_id")
-  fileId           String? @map("file_id")           // opaque 876 Storage file ID
-  format           String  @default("jsonl")         // jsonl|markdown
-  mimeType         String? @map("mime_type")
-  sourceFormatVersion String? @map("source_format_version")
-  encoding         String  @default("identity")
-  messageCount     Int     @default(0) @map("message_count")
-  byteSize         Int     @default(0) @map("byte_size")
-  capturePolicy    String  @map("capture_policy")    // copied from ProjectDevelopmentPolicy at capture time
-  captureStatus    String  @default("pending") @map("capture_status")
-  redactionStatus  String  @default("pending") @map("redaction_status") // pending|redacted|skipped
-  contentSha256    String? @map("content_sha256")
-  redactionRulesVersion String? @map("redaction_rules_version")
-  startedAt        BigInt? @map("started_at")
-  endedAt          BigInt? @map("ended_at")
-  capturedAt       BigInt? @map("captured_at")
-  failureCode      String? @map("failure_code")
-  createdAt        BigInt  @map("created_at")
-  updatedAt        BigInt  @map("updated_at")
+  fileId                 String? @map("file_id") // opaque 876 Storage file ID
+  format                 String  @default("jsonl") // jsonl|markdown
+  mimeType               String? @map("mime_type")
+  sourceFormatVersion    String? @map("source_format_version")
+  encoding               String  @default("identity")
+  messageCount           Int     @default(0) @map("message_count")
+  byteSize               Int     @default(0) @map("byte_size")
+  capturePolicy          String  @map("capture_policy") // copied from ProjectDevelopmentPolicy at capture time
+  captureStatus          String  @default("pending") @map("capture_status")
+  redactionStatus        String  @default("pending") @map("redaction_status") // pending|redacted|skipped
+  contentSha256          String? @map("content_sha256")
+  redactionRulesVersion  String? @map("redaction_rules_version")
+  startedAt              BigInt? @map("started_at")
+  endedAt                BigInt? @map("ended_at")
+  capturedAt             BigInt? @map("captured_at")
+  failureCode            String? @map("failure_code")
+  createdAt              BigInt  @map("created_at")
+  updatedAt              BigInt  @map("updated_at")
 
-  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession?    @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  execution      Execution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  run            Run? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  tenant         Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession?          @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  execution      Execution?               @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run            Run?                     @relation(fields: [runId], references: [id], onDelete: SetNull)
   segments       AgentTranscriptSegment[]
 
   @@unique([tenantId, harnessSessionId, captureKey])
@@ -799,10 +808,10 @@ model AgentTranscriptSegment {
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
 
-  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  transcript AgentTranscript   @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
-  run        Run @relation(fields: [runId], references: [id], onDelete: Cascade)
-  execution  Execution?   @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transcript AgentTranscript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  run        Run             @relation(fields: [runId], references: [id], onDelete: Cascade)
+  execution  Execution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@unique([transcriptId, runId, executionId])
   @@index([tenantId, runId, startedAt])
@@ -813,35 +822,35 @@ model AgentTranscriptSegment {
 // Trace events are kept in a compact NDJSON bundle in private 876 Storage.
 // Projects stores bundle metadata here instead of one row per event.
 model AgentTraceArtifact {
-  id                    String  @id
-  tenantId              String  @map("tenant_id")
-  harnessSessionId      String? @map("harness_session_id")
-  executionId           String? @map("execution_id")
-  runId                 String? @map("run_id")
-  captureKey            String  @map("capture_key")
+  id                     String  @id
+  tenantId               String  @map("tenant_id")
+  harnessSessionId       String? @map("harness_session_id")
+  executionId            String? @map("execution_id")
+  runId                  String? @map("run_id")
+  captureKey             String  @map("capture_key")
   chunkIndex             Int     @default(0) @map("chunk_index")
   storageUploadSessionId String? @map("storage_upload_session_id")
-  fileId                String? @map("file_id")
-  format                String  @default("ndjson")
-  encoding              String  @default("identity")
-  eventCount            Int     @default(0) @map("event_count")
-  byteSize              Int     @default(0) @map("byte_size")
-  capturePolicy         String  @map("capture_policy")
-  captureStatus         String  @default("pending") @map("capture_status")
-  redactionStatus       String  @default("pending") @map("redaction_status")
-  contentSha256         String? @map("content_sha256")
-  redactionRulesVersion String? @map("redaction_rules_version")
-  startedAt             BigInt? @map("started_at")
-  endedAt               BigInt? @map("ended_at")
-  capturedAt            BigInt? @map("captured_at")
-  failureCode           String? @map("failure_code")
-  createdAt             BigInt  @map("created_at")
-  updatedAt             BigInt  @map("updated_at")
+  fileId                 String? @map("file_id")
+  format                 String  @default("ndjson")
+  encoding               String  @default("identity")
+  eventCount             Int     @default(0) @map("event_count")
+  byteSize               Int     @default(0) @map("byte_size")
+  capturePolicy          String  @map("capture_policy")
+  captureStatus          String  @default("pending") @map("capture_status")
+  redactionStatus        String  @default("pending") @map("redaction_status")
+  contentSha256          String? @map("content_sha256")
+  redactionRulesVersion  String? @map("redaction_rules_version")
+  startedAt              BigInt? @map("started_at")
+  endedAt                BigInt? @map("ended_at")
+  capturedAt             BigInt? @map("captured_at")
+  failureCode            String? @map("failure_code")
+  createdAt              BigInt  @map("created_at")
+  updatedAt              BigInt  @map("updated_at")
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   harnessSession HarnessSession? @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  execution      Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  run            Run? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  execution      Execution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run            Run?            @relation(fields: [runId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, harnessSessionId, captureKey])
   @@index([tenantId, runId])

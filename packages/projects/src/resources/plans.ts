@@ -9,11 +9,13 @@ import {
 import {
   planExportSchema,
   planListSchema,
+  planPageSummaryListSchema,
   planRevisionListSchema,
   planSchema,
   type CreatePlanInput,
   type UpdatePlanInput,
   type DocumentLink,
+  type ListPlanSummariesQuery,
   type PlanExportOptions,
   type PlansQuery,
   type PlanWorkInput,
@@ -23,8 +25,8 @@ export function createPlansResource(runtime: Runtime) {
   function root(org: string, project: string) {
     return `/v1/organizations/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}/plans`
   }
-  function item(org: string, project: string, ref: string) {
-    return `${root(org, project)}/${encodeURIComponent(ref)}`
+  function item(org: string, project: string, planId: string) {
+    return `${root(org, project)}/${encodeURIComponent(planId)}`
   }
   return {
     supersede(
@@ -48,14 +50,14 @@ export function createPlansResource(runtime: Runtime) {
     lineage(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${item(org, project, ref)}/lineage`,
+          path: `${item(org, project, planId)}/lineage`,
           signal: options.signal,
         },
         createListSchema(planLineageSchema)
@@ -64,7 +66,7 @@ export function createPlansResource(runtime: Runtime) {
     createWork(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       input: PlanWorkInput,
       authorUserId: string,
       options: RequestOptions = {}
@@ -73,7 +75,7 @@ export function createPlansResource(runtime: Runtime) {
         runtime,
         {
           method: 'POST',
-          path: `${item(org, project, ref)}/work`,
+          path: `${item(org, project, planId)}/work`,
           body: { input, authorUserId },
           signal: options.signal,
         },
@@ -90,6 +92,7 @@ export function createPlansResource(runtime: Runtime) {
         'status',
         'kind',
         'milestoneId',
+        'q',
         'limit',
         'starting_after',
       ] as const)
@@ -107,14 +110,14 @@ export function createPlansResource(runtime: Runtime) {
     retrieve(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: item(org, project, ref),
+          path: item(org, project, planId),
           signal: options.signal,
         },
         planSchema
@@ -140,7 +143,7 @@ export function createPlansResource(runtime: Runtime) {
     update(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       input: UpdatePlanInput,
       options: RequestOptions = {}
     ) {
@@ -148,7 +151,7 @@ export function createPlansResource(runtime: Runtime) {
         runtime,
         {
           method: 'PATCH',
-          path: item(org, project, ref),
+          path: item(org, project, planId),
           body: input,
           signal: options.signal,
         },
@@ -158,7 +161,7 @@ export function createPlansResource(runtime: Runtime) {
     linksUpdate(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       associations: DocumentLink[],
       author: { authorUserId?: string; authorExecutionId?: string } = {},
       options: RequestOptions = {}
@@ -167,7 +170,7 @@ export function createPlansResource(runtime: Runtime) {
         runtime,
         {
           method: 'PUT',
-          path: `${item(org, project, ref)}/links`,
+          path: `${item(org, project, planId)}/links`,
           body: { associations, ...author },
           signal: options.signal,
         },
@@ -177,7 +180,7 @@ export function createPlansResource(runtime: Runtime) {
     history(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       query: { limit?: number; starting_after?: string } & RequestOptions = {}
     ) {
       const search = new URLSearchParams()
@@ -188,7 +191,7 @@ export function createPlansResource(runtime: Runtime) {
         runtime,
         {
           method: 'GET',
-          path: `${item(org, project, ref)}/history?${search}`,
+          path: `${item(org, project, planId)}/history?${search}`,
           signal: query.signal,
         },
         planRevisionListSchema
@@ -197,7 +200,7 @@ export function createPlansResource(runtime: Runtime) {
     export(
       org: string,
       project: string,
-      ref: string,
+      planId: string,
       options: RequestOptions & PlanExportOptions = {}
     ) {
       const search = new URLSearchParams()
@@ -208,10 +211,34 @@ export function createPlansResource(runtime: Runtime) {
         runtime,
         {
           method: 'GET',
-          path: `${item(org, project, ref)}/export${query}`,
+          path: `${item(org, project, planId)}/export${query}`,
           signal: options.signal,
         },
         planExportSchema
+      )
+    },
+    summaries(
+      org: string,
+      project: string,
+      query: ListPlanSummariesQuery & RequestOptions = {}
+    ) {
+      const { signal, ...params } = query
+      const search = new URLSearchParams()
+      if (typeof params.limit === 'number')
+        search.set('limit', String(params.limit))
+      if (params.startingAfter)
+        search.set('starting_after', params.startingAfter)
+      if (params.issueId) search.set('issueId', params.issueId)
+      if (params.runId) search.set('runId', params.runId)
+      const suffix = search.size > 0 ? `?${search}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org, project)}/-/summaries${suffix}`,
+          signal,
+        },
+        planPageSummaryListSchema
       )
     },
   }

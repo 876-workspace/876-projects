@@ -14,6 +14,8 @@ export type TrackingPolicyLike = {
   reportPolicy: string
   verificationPolicy?: string
   docsImpactPolicy?: string
+  docsEnforcementPolicy?: string
+  docsTier1Gate?: boolean
   reconciliationPolicy?: string
   developmentLinkPolicy?: string
   policyVersion?: number | null
@@ -33,6 +35,8 @@ export const LEGACY_V1_TRACKING_POLICY: TrackingPolicySnapshotLike = {
   reportPolicy: 'delegated-only',
   verificationPolicy: 'recommended',
   docsImpactPolicy: 'ask-on-change',
+  docsEnforcementPolicy: 'advisory',
+  docsTier1Gate: false,
   reconciliationPolicy: 'recommended',
   developmentLinkPolicy: 'when-known',
 }
@@ -51,6 +55,14 @@ function snapshotFromPolicy(
     verificationPolicy:
       policy?.verificationPolicy ?? defaults.verificationPolicy,
     docsImpactPolicy: policy?.docsImpactPolicy ?? defaults.docsImpactPolicy,
+    docsEnforcementPolicy:
+      version === 1
+        ? LEGACY_V1_TRACKING_POLICY.docsEnforcementPolicy
+        : (policy?.docsEnforcementPolicy ?? defaults.docsEnforcementPolicy),
+    docsTier1Gate:
+      version === 1
+        ? LEGACY_V1_TRACKING_POLICY.docsTier1Gate
+        : (policy?.docsTier1Gate ?? defaults.docsTier1Gate),
     // These fields did not exist in v1. Ignore migration backfills and keep
     // their genuine legacy defaults while preserving all prior preferences.
     reconciliationPolicy:

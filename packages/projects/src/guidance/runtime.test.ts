@@ -83,7 +83,7 @@ const context = compactRunContextSchema.parse({
     executionPattern: 'direct',
     baseRevision: null,
     workingBranch: null,
-    planPageId: null,
+    planId: null,
     planRevisionId: null,
   },
   plan: null,
@@ -257,5 +257,117 @@ describe('projectRuntimeGuidance presence obligations', () => {
       { observerOwned: true, observerHealth: 'healthy' }
     )
     expect(codes(snapshot)).toContain('TASKS_MISSING')
+  })
+})
+
+describe('projectRuntimeGuidance Docs obligations', () => {
+  const healthy = { observerOwned: true, observerHealth: 'healthy' } as const
+  const withDocs = (
+    state: 'missing' | 'pending' | 'satisfied',
+    reason?: string
+  ) => ({
+    ...context,
+    trackingHealth: {
+      ...context.trackingHealth,
+      requirements: [
+        {
+          kind: 'documentation' as const,
+          state,
+          ...(reason === undefined ? {} : { reason }),
+        },
+      ],
+    },
+  })
+
+  it('nudges once at startup for implementing runs without blocking Docs state', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      context,
+      session,
+      'startup',
+      now,
+      healthy
+    )
+    const due = snapshot.obligations.filter(
+      (item) => item.code === 'DOCS_CONTEXT_DUE'
+    )
+    expect(due).toHaveLength(1)
+    expect(due[0]?.severity).toBe('info')
+    expect(due[0]?.actionTool).toBe('docs_context')
+    const tool = projectRuntimeGuidance(
+      execution,
+      context,
+      session,
+      'tool',
+      now,
+      healthy
+    )
+    expect(codes(tool)).not.toContain('DOCS_CONTEXT_DUE')
+  })
+
+  it('escalates failing Docs health at every boundary', () => {
+    for (const boundary of ['tool', 'startup', 'handoff'] as const) {
+      const snapshot = projectRuntimeGuidance(
+        execution,
+        withDocs('missing', 'Docs obligations are unresolved'),
+        session,
+        boundary,
+        now,
+        healthy
+      )
+      const failing = snapshot.obligations.filter(
+        (item) => item.code === 'DOCS_HEALTH_FAILING'
+      )
+      expect(failing).toHaveLength(1)
+      expect(failing[0]?.severity).toBe('required')
+      expect(failing[0]?.message).toContain('Docs obligations are unresolved')
+      expect(failing[0]?.actionTool).toBe('docs_context')
+      expect(codes(snapshot)).not.toContain('DOCS_CONTEXT_DUE')
+      expect(codes(snapshot)).not.toContain('DOCS_UNRESOLVED')
+      expect(snapshot.docs).toEqual({
+        requirement: 'missing',
+        reason: 'Docs obligations are unresolved',
+      })
+    }
+  })
+
+  it('flags unresolved Docs only at handoff audits', () => {
+    const handoff = projectRuntimeGuidance(
+      execution,
+      withDocs('pending', 'Docs debt is open on this Run'),
+      session,
+      'handoff',
+      now,
+      healthy
+    )
+    const unresolved = handoff.obligations.filter(
+      (item) => item.code === 'DOCS_UNRESOLVED'
+    )
+    expect(unresolved).toHaveLength(1)
+    expect(unresolved[0]?.severity).toBe('important')
+    expect(unresolved[0]?.actionTool).toBe('development_reconcile')
+    const tool = projectRuntimeGuidance(
+      execution,
+      withDocs('pending', 'Docs debt is open on this Run'),
+      session,
+      'tool',
+      now,
+      healthy
+    )
+    expect(codes(tool)).not.toContain('DOCS_UNRESOLVED')
+  })
+
+  it('stays silent when Docs are satisfied', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      withDocs('satisfied'),
+      session,
+      'handoff',
+      now,
+      healthy
+    )
+    expect(codes(snapshot)).not.toContain('DOCS_HEALTH_FAILING')
+    expect(codes(snapshot)).not.toContain('DOCS_UNRESOLVED')
+    expect(snapshot.docs.requirement).toBe('satisfied')
   })
 })

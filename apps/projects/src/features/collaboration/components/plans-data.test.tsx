@@ -44,25 +44,24 @@ import { planKindLabel } from '../mappers'
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
     object: 'projects.plan',
-    id: 'wpg_1',
+    id: 'plan_1',
     projectId: 'prj_1',
     title: 'Intent',
     kind: 'exploration',
     status: 'draft',
     summary: 'Why this exists',
     format: 'markdown',
-    webUrl: 'https://example.test/projects/prj_1/plans/wpg_1',
+    webUrl: 'https://example.test/projects/prj_1/plans/plan_1',
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
-      object: 'projects.wiki-page',
-      id: 'wpg_1',
+      object: 'projects.plan-page',
+      id: 'plan_1',
       tenantId: 'org_1',
       projectId: 'prj_1',
       slug: 'intent',
       title: 'Intent',
       body: '# Intent\n\nDesign before work',
-      parentPageId: null,
       issueId: null,
       runId: null,
       kind: null,
@@ -128,20 +127,20 @@ describe('PlansData list', () => {
     mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
     const link = screen.getByRole('link', { name: 'Intent' })
-    expect(link).toHaveAttribute('href', '/projects/prj_1/plans/wpg_1')
+    expect(link).toHaveAttribute('href', '/projects/prj_1/plans/plan_1')
     expect(screen.getByText('Why this exists')).toBeInTheDocument()
     expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
   })
 
   it('paginates from the last plan id', async () => {
     const first = makePlan()
-    const second = makePlan({ id: 'wpg_2', title: 'Second' })
+    const second = makePlan({ id: 'plan_2', title: 'Second' })
     mocks.list.mockResolvedValue(
       listEnvelope([summaryOf(first), summaryOf(second)], true)
     )
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
     const next = screen.getByRole('link', { name: 'Next plans' })
-    expect(next.getAttribute('href') ?? '').toContain('starting_after=wpg_2')
+    expect(next.getAttribute('href') ?? '').toContain('starting_after=plan_2')
   })
 
   it('keeps the list shell visible when loading fails', async () => {
@@ -155,7 +154,7 @@ describe('PlansData list', () => {
 
   it('preserves every supported filter while pagination changes only the cursor', async () => {
     const first = makePlan()
-    const second = makePlan({ id: 'wpg_2', title: 'Second' })
+    const second = makePlan({ id: 'plan_2', title: 'Second' })
     mocks.list.mockResolvedValue(
       listEnvelope([summaryOf(first), summaryOf(second)], true)
     )
@@ -177,7 +176,7 @@ describe('PlansData list', () => {
     expect(href).toContain('kind=milestone-plan')
     expect(href).toContain('milestoneId=ph_1')
     expect(href).toContain('limit=50')
-    expect(href).toContain('starting_after=wpg_2')
+    expect(href).toContain('starting_after=plan_2')
   })
 
   it('renders the milestone-plan kind as Milestone Plan', () => {
@@ -209,27 +208,27 @@ describe('PlanData reader', () => {
     return listEnvelope(
       [
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_human',
-          pageId: 'wpg_1',
+          planId: 'plan_1',
           title: 'Human edit',
           authorUserId: 'usr_1',
           authorExecutionId: null,
           createdAt: 1700000000,
         },
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_ai',
-          pageId: 'wpg_1',
+          planId: 'plan_1',
           title: 'Agent edit',
           authorUserId: null,
           authorExecutionId: 'agex_1',
           createdAt: 1700000100,
         },
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_unknown',
-          pageId: 'wpg_1',
+          planId: 'plan_1',
           title: 'Legacy edit',
           authorUserId: null,
           authorExecutionId: null,
@@ -263,7 +262,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )
@@ -281,7 +280,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )
@@ -296,7 +295,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )
@@ -311,7 +310,6 @@ describe('PlanData reader', () => {
     expect(hrefs).not.toContainEqual(expect.stringContaining('rev_human'))
     expect(hrefs).not.toContainEqual(expect.stringContaining('rev_ai'))
     expect(hrefs).not.toContainEqual(expect.stringContaining('revision'))
-    expect(hrefs).toContain('/projects/prj_1/wiki/wpg_1')
   })
 
   it('shows kind metadata with combined AI and user plan authorship', async () => {
@@ -334,7 +332,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )
@@ -373,7 +371,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )
@@ -418,7 +416,7 @@ describe('PlanData reader', () => {
       await PlanData({
         orgId: 'org_1',
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planId: 'plan_1',
         canEdit: false,
       })
     )

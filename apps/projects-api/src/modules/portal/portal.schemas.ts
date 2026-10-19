@@ -23,12 +23,6 @@ export const portalDiscussionParamsSchema = z.strictObject({
   discussionId: z.string().trim().min(1),
 })
 
-export const portalPageParamsSchema = z.strictObject({
-  organizationId: z.string().trim().min(1),
-  projectId: z.string().trim().min(1),
-  pageRef: z.string().trim().min(1),
-})
-
 export const portalListQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),

@@ -3,7 +3,7 @@ import { planWebUrl } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as issues from '../issues/index.js'
-import * as wiki from '../wiki/index.js'
+import * as plans from '../plans/index.js'
 import * as executionService from './delivery.execution-service.js'
 import { resolveEnabledTenant, resolveRun } from './delivery.service.js'
 import type {
@@ -14,7 +14,7 @@ import type {
 
 const PLAN_KIND = 'plan'
 
-function activePage(pages: wiki.SerializedWikiPage[]) {
+function activePage(pages: plans.SerializedPlanPage[]) {
   pages = pages.filter((page) => page.planStanding !== 'previous')
   return (
     pages.find((page) => page.planStanding === 'current') ??
@@ -35,7 +35,11 @@ async function listIssuePlanPages(
   projectId: string,
   issueId: string
 ) {
-  const result = await wiki.listPagesByIssue(organizationId, projectId, issueId)
+  const result = await plans.listPagesByIssue(
+    organizationId,
+    projectId,
+    issueId
+  )
   if (result.error) return result
   return {
     data: result.data.filter(
@@ -48,16 +52,16 @@ async function listIssuePlanPages(
 async function revisionsForPage(
   organizationId: string,
   projectId: string,
-  pageId: string,
+  planId: string,
   limit = 1
 ) {
-  return wiki.listRevisions(organizationId, projectId, pageId, { limit })
+  return plans.listRevisions(organizationId, projectId, planId, { limit })
 }
 
 function serializePlan(
-  page: wiki.SerializedWikiPage,
+  page: plans.SerializedPlanPage,
   issueId: string,
-  latest: wiki.SerializedWikiRevision | null,
+  latest: plans.SerializedPlanRevision | null,
   options: { includeBody: boolean; runId?: string | null }
 ): IssuePlan {
   const rawStatus = page.planStatus
@@ -183,7 +187,7 @@ export async function upsertIssuePlan(
   )
   if (authorError !== null) return { data: null, error: authorError }
 
-  return wiki.writeIssuePlan(
+  return plans.writeIssuePlan(
     organizationId,
     issue.projectId,
     issue.id,
@@ -245,11 +249,11 @@ export async function getPlan(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
-  if (run.data.planPageId && run.data.planRevisionId) {
-    const snapshot = await wiki.retrievePlanSnapshot(
+  if (run.data.planId && run.data.planRevisionId) {
+    const snapshot = await plans.retrievePlanSnapshot(
       organizationId,
       run.data.projectId,
-      run.data.planPageId,
+      run.data.planId,
       run.data.planRevisionId
     )
     if (snapshot.error !== null) return { data: null, error: snapshot.error }
@@ -292,7 +296,7 @@ export async function listPlanHistory(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
-  if (run.data.planPageId && run.data.planRevisionId) {
+  if (run.data.planId && run.data.planRevisionId) {
     const plan = await getPlan(organizationId, runId, { include_body: true })
     if (plan.error !== null) return plan
     // Run history is deliberately the pinned snapshot. Issue history exposes

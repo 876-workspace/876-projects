@@ -7,7 +7,6 @@ const {
   financeMod,
   issuesMod,
   timeMod,
-  wikiMod,
   workStructureMod,
   attachmentsMod,
 } = vi.hoisted(() => ({
@@ -21,7 +20,6 @@ const {
   financeMod: { listBilledInvoices: vi.fn() },
   issuesMod: {},
   timeMod: { listTimeEntries: vi.fn() },
-  wikiMod: {},
   workStructureMod: { listVisibleMilestones: vi.fn() },
   attachmentsMod: {},
 }))
@@ -32,7 +30,6 @@ vi.mock('../../discussions/index.js', () => discussionsMod)
 vi.mock('../../finance/index.js', () => financeMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../../time/index.js', () => timeMod)
-vi.mock('../../wiki/index.js', () => wikiMod)
 vi.mock('../../work-structure/index.js', () => workStructureMod)
 vi.mock('../attachment-links.service.js', () => attachmentsMod)
 

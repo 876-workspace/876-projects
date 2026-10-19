@@ -8,6 +8,7 @@ import {
   softwareEntityInputSchema,
   softwareEntityKindSchema,
   softwareRelationInputSchema,
+  softwareSeedInputSchema,
   softwareWorkLinkInputSchema,
   softwareReconcileInputSchema,
 } from '@876/projects/contracts'
@@ -103,7 +104,7 @@ export function registerSoftwareTools(
     'software_entity_get',
     {
       description:
-        'Read one Software Entity, its typed relationships, work links and source bindings with freshness. Prose remains in its linked Wiki page.',
+        'Read one Software Entity, its typed relationships, work links and source bindings with freshness. Prose remains in its linked documentation page.',
       inputSchema: z.strictObject({ projectId, entityRef }),
       outputSchema: z.object({
         detail: z.object({ entity: z.object({ id: z.string() }) }),
@@ -309,10 +310,52 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
+    'software_structural_seed',
+    {
+      description:
+        'Seed the structural software map: create the application anchor plus one proposed stub per app/package/service root with root source bindings. Idempotent; re-running reports existing stubs without overwriting review state.',
+      inputSchema: z.strictObject({
+        projectId,
+        seed: softwareSeedInputSchema.describe(
+          'Repository, application anchor, and up to 200 structural roots.'
+        ),
+      }),
+      outputSchema: z.object({
+        application: z.object({ id: z.string(), key: z.string() }),
+        created: z.array(z.object({ id: z.string(), key: z.string() })),
+        existing: z.array(z.object({ id: z.string(), key: z.string() })),
+        bindingsEnsured: z.number(),
+      }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      // Canonical shared knowledge: orchestrator-only. Workers report
+      // findings through execution reports and proposals instead.
+      const softwareAuthz = requireWriteCapability(config, 'software.manage')
+      if (softwareAuthz) return softwareAuthz
+      const result = await client.software.seed(
+        config.organizationId,
+        args.projectId,
+        args.seed
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Seeded ${result.data.created.length} stubs, ${result.data.existing.length} already present, ${result.data.bindingsEnsured} root bindings ensured.`,
+        { ...result.data }
+      )
+    })
+  )
+
+  server.registerTool(
     'development_reconcile',
     {
       description:
-        'Reconcile one Run: link touched software, record changed paths, verify reread references, and declare documentation impact. Idempotent by sourceRef; pending documentation does not block ordinary work.',
+        'Reconcile one Run: link touched software, record changed paths, verify reread references, resolve Docs obligations from the server-known diff, and return server-verified Docs health. Idempotent by sourceRef.',
       inputSchema: z.strictObject({
         projectId,
         input: softwareReconcileInputSchema.describe(
@@ -348,8 +391,12 @@ export function registerSoftwareTools(
         args.input
       )
       if (result.error) return toolError(result.error)
+      const counts = result.data.obligations
+      const obligationSummary = counts
+        ? ` Obligations: ${counts.open} open, ${counts.satisfied} satisfied, ${counts.attested} attested, ${counts.blocked} blocked, ${counts.waived} waived.`
+        : ''
       return toolSuccess(
-        `Run ${result.data.runId}: ${result.data.docsStatus}; ${result.data.staleBindings} stale bindings. ${result.data.warnings.join(' ')}`,
+        `Run ${result.data.runId}: Docs ${result.data.docsStatus}; ${result.data.staleBindings} stale bindings.${obligationSummary} ${result.data.warnings.join(' ')}`,
         { reconciliation: result.data }
       )
     })

@@ -35,7 +35,7 @@ function richParagraph(text: string, mentions: string[] = []) {
   }
 }
 
-describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
+describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
   'rich comment persistence',
   () => {
     let organizationId: string

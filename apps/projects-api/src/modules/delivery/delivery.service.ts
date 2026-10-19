@@ -8,7 +8,7 @@ import {
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as wiki from '../wiki/index.js'
+import * as plans from '../plans/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { requireExecutionAdmission } from './delivery.admission.service.js'
@@ -33,18 +33,18 @@ async function validateRunPlanPin(
   organizationId: string,
   projectId: string,
   issueId: string,
-  pageId: string | null | undefined,
+  planId: string | null | undefined,
   revisionId: string | null | undefined
 ) {
-  if (!pageId && !revisionId) return null
-  if (!pageId || !revisionId)
+  if (!planId && !revisionId) return null
+  if (!planId || !revisionId)
     return getError('projects/invalid-request', {
-      description: 'Plan page and revision must be supplied together.',
+      description: 'Plan and revision must be supplied together.',
     })
-  const snapshot = await wiki.retrievePlanSnapshot(
+  const snapshot = await plans.retrievePlanSnapshot(
     organizationId,
     projectId,
-    pageId,
+    planId,
     revisionId
   )
   if (snapshot.error !== null) return snapshot.error
@@ -436,7 +436,7 @@ export async function createRun(
     organizationId,
     issue.projectId,
     issue.id,
-    body.planPageId,
+    body.planId,
     body.planRevisionId
   )
   if (pinError !== null) return { data: null, error: pinError }
@@ -455,6 +455,8 @@ export async function createRun(
       reportPolicy: policyRow.reportPolicy,
       verificationPolicy: policyRow.verificationPolicy,
       docsImpactPolicy: policyRow.docsImpactPolicy,
+      docsEnforcementPolicy: policyRow.docsEnforcementPolicy ?? undefined,
+      docsTier1Gate: policyRow.docsTier1Gate ?? undefined,
       reconciliationPolicy: policyRow.reconciliationPolicy ?? undefined,
       developmentLinkPolicy: policyRow.developmentLinkPolicy ?? undefined,
       policyVersion: policyRow.policyVersion ?? undefined,
@@ -472,7 +474,7 @@ export async function createRun(
     targets: body.targets ?? [],
     sourceRef: body.sourceRef ?? null,
     createdByUserId: body.createdByUserId ?? null,
-    planPageId: body.planPageId ?? null,
+    planId: body.planId ?? null,
     planRevisionId: body.planRevisionId ?? null,
     harnessSessionId: body.harnessSessionId ?? null,
     executionPattern: body.executionPattern ?? null,
@@ -586,12 +588,12 @@ export async function updateRun(
     run.data.projectId
   )
   if (sessionError !== null) return { data: null, error: sessionError }
-  if (body.planPageId !== undefined || body.planRevisionId !== undefined) {
+  if (body.planId !== undefined || body.planRevisionId !== undefined) {
     const pinError = await validateRunPlanPin(
       organizationId,
       run.data.projectId,
       run.data.issueId,
-      body.planPageId !== undefined ? body.planPageId : run.data.planPageId,
+      body.planId !== undefined ? body.planId : run.data.planId,
       body.planRevisionId !== undefined
         ? body.planRevisionId
         : run.data.planRevisionId
@@ -625,7 +627,7 @@ export async function updateRun(
       ...(body.completedAt !== undefined
         ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
         : {}),
-      ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
+      ...(body.planId !== undefined ? { planId: body.planId } : {}),
       ...(body.planRevisionId !== undefined
         ? { planRevisionId: body.planRevisionId }
         : {}),
@@ -734,8 +736,9 @@ export async function completeRun(
           data: null,
           error: getError('projects/invalid-run-transition'),
         }
-      // Tracking v2: only hard invariants (active executions) may reject
-      // completion. Inspect tracking gaps separately via development_context.
+      // Tracking v2: only hard invariants (active executions, plus the
+      // opt-in Tier 1 Docs gate) may reject completion. Inspect tracking
+      // gaps separately via development_context.
       const completionState = await store.state('lifecycle')
       const blockers = resolveHardCompletionBlockers(
         completionState,

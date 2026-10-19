@@ -44,7 +44,6 @@ import {
   workflowStateSchema,
   workItemTypeSchema,
   workItemRolesSchema,
-  wikiPageSummaryListSchema,
   trackingWarningSchema,
   workIntentSchema,
   runtimeSelectionInputSchema,
@@ -63,8 +62,6 @@ import {
   activityItemSchema,
   discussionPostSchema,
   discussionSchema,
-  wikiPageSchema,
-  wikiPageKindSchema,
 } from '@876/projects'
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
@@ -1330,178 +1327,6 @@ export const activityListSchema = z
   })
   .strict()
 
-export const wikiPageGetSchema = z
-  .object({
-    projectId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('Project ID holding the wiki page.'),
-    page: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('Wiki page slug or ID whose details to retrieve.'),
-  })
-  .strict()
-
-export const wikiPageCreateSchema = z
-  .strictObject({
-    projectId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('Project ID owning this Wiki page.'),
-    title: z.string().trim().min(1).max(300).describe('Document title.'),
-    body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100000)
-      .optional()
-      .describe('Document Markdown body. Provide body or content, not both.'),
-    contentFormat: z
-      .enum(['markdown', 'richdoc'])
-      .optional()
-      .describe('Set "richdoc" when content carries a RichDoc document.'),
-    content: z
-      .unknown()
-      .optional()
-      .describe(
-        'RichDoc document JSON; the Markdown body is generated from it.'
-      ),
-    slug: z
-      .string()
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-      .max(200)
-      .optional()
-      .describe('Unique document slug; generated from title when omitted.'),
-    parentPageId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Parent Wiki page ID.'),
-    issueId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Issue ID associated with this document.'),
-    runId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Canonical Delivery run ID associated with this document.'),
-    kind: wikiPageKindSchema
-      .nullable()
-      .optional()
-      .describe('Canonical Wiki document kind.'),
-    authorExecutionId: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .describe(
-        'Execution that authored this revision; validated against tenant and run.'
-      ),
-  })
-  .refine((value) => !!value.body !== (value.content !== undefined), {
-    message: 'Provide a Markdown body or rich content, not both.',
-  })
-export const wikiPagesListSchema = z.strictObject({
-  projectId: z
-    .string()
-    .trim()
-    .min(1)
-    .describe('Project ID or key owning the documentation.'),
-  issueId: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe('Filter by linked Issue ID.'),
-  runId: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe('Filter by linked Issue-scoped Run ID.'),
-  startingAfter: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe('Last Wiki page ID from the previous result.'),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .describe('Maximum metadata summaries; defaults to 25.'),
-})
-export const wikiPagesListOutputSchema = z.object({
-  pages: wikiPageSummaryListSchema,
-})
-export const wikiPageUpdateSchema = z
-  .strictObject({
-    projectId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('Project ID owning this Wiki page.'),
-    page: z.string().trim().min(1).describe('Wiki page ID or slug to update.'),
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .optional()
-      .describe('Replacement document title.'),
-    body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100000)
-      .optional()
-      .describe(
-        'Replacement Markdown body. Provide body or content, not both.'
-      ),
-    contentFormat: z
-      .enum(['markdown', 'richdoc'])
-      .optional()
-      .describe('Set "richdoc" when content carries a RichDoc document.'),
-    content: z
-      .unknown()
-      .optional()
-      .describe(
-        'RichDoc document JSON; the Markdown body is generated from it.'
-      ),
-    expectedRevisionId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe(
-        'Current revision ID from wiki_page_get; the write is rejected when stale.'
-      ),
-    authorExecutionId: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .describe(
-        'Execution that authored this revision; validated against tenant and run.'
-      ),
-  })
-  .refine((body) => !!body.title || !!body.body || body.content !== undefined, {
-    message: 'Provide document content.',
-  })
-  .refine((body) => !(body.body && body.content !== undefined), {
-    message: 'Provide a Markdown body or rich content, not both.',
-  })
-
 export const timeEntryCreateSchema = z
   .object({
     userId: z
@@ -1937,10 +1762,6 @@ export const activityListOutputSchema = z.object({
   hasMore: z.boolean(),
 })
 
-export const wikiPageGetOutputSchema = z.object({
-  page: wikiPageSchema,
-})
-
 export const timeEntryCreateOutputSchema = z.object({
   timeEntry: timeEntrySchema,
 })
@@ -1997,7 +1818,6 @@ export type CustomModulesListArgs = z.infer<typeof customModulesListSchema>
 export type CustomRecordsListArgs = z.infer<typeof customRecordsListSchema>
 export type CustomRecordGetArgs = z.infer<typeof customRecordGetSchema>
 export type ActivityListArgs = z.infer<typeof activityListSchema>
-export type WikiPageGetArgs = z.infer<typeof wikiPageGetSchema>
 export type TimeEntryCreateArgs = z.infer<typeof timeEntryCreateSchema>
 
 const deliveryRunRef = (description: string) =>
@@ -2316,10 +2136,10 @@ export const runsUpdateSchema = z
     targets: deliveryTargetsField,
     startedAt: timestampSchema.describe('Run start time.'),
     completedAt: timestampSchema.describe('Run completion time.'),
-    planPageId: deliveryRunRef('Pinned Issue Plan page ID.')
+    planId: deliveryRunRef('Pinned Plan ID.')
       .nullable()
       .optional()
-      .describe('Pinned Issue Plan page ID.'),
+      .describe('Pinned Plan ID.'),
     planRevisionId: deliveryRunRef('Plan revision to adopt for this Run.')
       .nullable()
       .optional()
@@ -2560,14 +2380,14 @@ export const runTasksCreateSchema = z
       .nullable()
       .optional()
       .describe('Semantic class: work, verification, integration, or system.'),
-    planPageId: z
+    planId: z
       .string()
       .trim()
       .min(1)
       .max(200)
       .nullable()
       .optional()
-      .describe('Owning Plan page.'),
+      .describe('Owning Plan ID.'),
     milestoneKey: z
       .string()
       .trim()
@@ -2665,6 +2485,23 @@ export const developmentPolicyUpdateSchema = z
       .enum(['off', 'ask-on-change', 'required'])
       .optional()
       .describe('How documentation impact is handled.'),
+    docsEnforcementPolicy: z
+      .enum(['advisory', 'required-for-health'])
+      .optional()
+      .describe('Whether failing Docs health blocks completion.'),
+    docsTier1Gate: z
+      .boolean()
+      .optional()
+      .describe('Opt in to hard-gating completion on Tier 1 Docs obligations.'),
+    docsRigor: z
+      .enum(['lightweight', 'standard', 'regulated'])
+      .optional()
+      .describe('Docs rigor level. Regulated behavior is future work.'),
+    docsSignoffPolicy: z
+      .enum(['off', 'required'])
+      .optional()
+      .describe('Human sign-off requirement. Enforcement is future work.'),
+
     childResultVisibility: z
       .enum(['status-only', 'summary', 'full-report'])
       .optional()

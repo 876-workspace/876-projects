@@ -56,7 +56,7 @@ describe('tracking v2 non-blocking completion', () => {
       health.requirements.find((r) => r.kind === 'documentation')?.state
     ).toBe('missing')
   })
-  it('permits pending docs as valid terminal tracking state', () => {
+  it('permits needs-attention docs as valid terminal tracking state', () => {
     const policy = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
@@ -65,10 +65,198 @@ describe('tracking v2 non-blocking completion', () => {
     }
     const s = state({
       policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'pending' },
+      run: { id: 'run', strategy: 'direct', docsStatus: 'needs-attention' },
     })
     expect(resolveHardCompletionBlockers(s)).toEqual([])
     expect(resolveTrackingHealth(s).status).toBe('attention-required')
+    expect(
+      resolveTrackingHealth(s).requirements.find(
+        (r) => r.kind === 'documentation'
+      )?.state
+    ).toBe('pending')
+  })
+  it('reports failing docs as missing under explicit required-for-health enforcement', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'required-for-health',
+    }
+    const s = state({
+      policy,
+      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+    })
+    expect(
+      resolveTrackingHealth(s).requirements.find(
+        (r) => r.kind === 'documentation'
+      )?.state
+    ).toBe('missing')
+  })
+  it('keeps failing docs pending under the advisory default', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const s = state({
+      policy,
+      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+    })
+    expect(
+      resolveTrackingHealth(s).requirements.find(
+        (r) => r.kind === 'documentation'
+      )?.state
+    ).toBe('pending')
+  })
+  it('keeps failing docs pending under advisory enforcement', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'advisory',
+    }
+    const s = state({
+      policy,
+      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+    })
+    expect(
+      resolveTrackingHealth(s).requirements.find(
+        (r) => r.kind === 'documentation'
+      )?.state
+    ).toBe('pending')
+  })
+  it('surfaces docs debt count and age on needs-attention', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const threeDaysAgo = Math.floor(Date.now() / 1000) - 3 * 86400
+    const s = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsStatus: 'needs-attention',
+        docsDebt: { blocked: 2, oldestBlockedAt: threeDaysAgo },
+      },
+    })
+    const requirement = resolveTrackingHealth(s).requirements.find(
+      (r) => r.kind === 'documentation'
+    )
+    expect(requirement?.state).toBe('pending')
+    expect(requirement?.reason).toBe(
+      'Docs debt is open on this Run (2 blocked obligations, oldest 3 days old)'
+    )
+  })
+  it('surfaces docs debt without age when unresolved timestamp is missing', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const s = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsStatus: 'needs-attention',
+        docsDebt: { blocked: 1, oldestBlockedAt: null },
+      },
+    })
+    const requirement = resolveTrackingHealth(s).requirements.find(
+      (r) => r.kind === 'documentation'
+    )
+    expect(requirement?.reason).toBe(
+      'Docs debt is open on this Run (1 blocked obligation)'
+    )
+  })
+  it('gates completion on unresolved Tier 1 obligations when opted in', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      docsTier1Gate: true,
+    }
+    const s = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 0,
+          oldestBlockedAt: null,
+          tier1Unresolved: ['dobl_1', 'dobl_2'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([
+      { kind: 'docs-tier1-gate', ids: ['dobl_1', 'dobl_2'] },
+    ])
+  })
+  it('leaves the Tier 1 gate open without opt-in', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const s = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 0,
+          oldestBlockedAt: null,
+          tier1Unresolved: ['dobl_1'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+  })
+  it('passes the Tier 1 gate once obligations resolve', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      docsTier1Gate: true,
+    }
+    const s = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: { blocked: 0, oldestBlockedAt: null, tier1Unresolved: [] },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+  })
+  it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
+    const base = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      policyVersion: 2,
+    }
+    const snapshot = buildRunPolicySnapshot(base)
+    expect(snapshot.docsEnforcementPolicy).toBe('advisory')
+    expect(snapshot.docsTier1Gate).toBe(false)
+    const optedIn = buildRunPolicySnapshot({
+      ...base,
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+    })
+    expect(optedIn.docsEnforcementPolicy).toBe('required-for-health')
+    expect(optedIn.docsTier1Gate).toBe(true)
   })
   it('never blocks on missing plan, verification, reports, steps, tasks, criteria', () => {
     const policy = {
@@ -205,10 +393,10 @@ describe('tracking v2 non-blocking completion', () => {
       run: {
         id: 'run',
         strategy: 'direct',
-        planPageId: 'p',
+        planId: 'p',
         planRevisionId: 'r',
-        docsStatus: 'updated',
-        documentationEvidence: [{ wikiPageId: 'docs', revisionId: 'revision' }],
+        docsStatus: 'clean',
+        documentationEvidence: [{ docsRevisionId: 'drv_1', pageId: 'dpg_1' }],
       },
       checks: [{ id: 'v', status: 'passed' }],
       criteria: [{ id: 'c', status: 'passed' }],
@@ -398,13 +586,13 @@ describe('tracking v2 requirement evaluation', () => {
         'software-reconciliation'
       )
     ).toBe('not-required')
-    // Touched entities with pending docs stay visible as a gap.
+    // Touched entities with open docs stay visible as a gap.
     expect(
       kinds(
         state({
           policy,
           executions: [worker],
-          touchedEntities: [{ ...touched[0], docsStatus: 'pending' }],
+          touchedEntities: [{ ...touched[0], docsStatus: 'open' }],
           reconciliation: { performed: true },
         })
       ).get('software-reconciliation')
@@ -418,10 +606,12 @@ describe('tracking v2 requirement evaluation', () => {
           run: {
             id: 'run',
             strategy: 'direct',
-            docsStatus: 'updated',
-            documentationEvidence: [{ wikiPageId: 'wiki', revisionId: 'rev' }],
+            docsStatus: 'clean',
+            documentationEvidence: [
+              { docsRevisionId: 'drv_1', pageId: 'dpg_1' },
+            ],
           },
-          touchedEntities: [{ ...touched[0], docsStatus: 'updated' }],
+          touchedEntities: [{ ...touched[0], docsStatus: 'resolved' }],
           reconciliation: { performed: true },
         })
       ).get('software-reconciliation')
@@ -610,6 +800,8 @@ describe('tracking v2 requirement evaluation', () => {
       reportPolicy: 'all-executions',
       verificationPolicy: 'required',
       docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'advisory',
+      docsTier1Gate: false,
       reconciliationPolicy: 'recommended',
       developmentLinkPolicy: 'when-known',
     })

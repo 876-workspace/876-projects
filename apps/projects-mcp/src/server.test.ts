@@ -83,6 +83,8 @@ describe('server', () => {
         'development_reconciliation_candidates',
         'development_session_start',
         'discussion_get',
+        'docs_apply',
+        'docs_context',
         'discussion_posts_list',
         'discussions_list',
         'github_issue_get',
@@ -131,6 +133,7 @@ describe('server', () => {
         'issue_create',
         'issue_dependencies_list',
         'issue_dependency_create',
+        'issue_delivery_projection',
         'issue_development_link',
         'issue_development_links',
         'issue_events',
@@ -177,6 +180,7 @@ describe('server', () => {
         'software_entities_list',
         'software_entity_get',
         'software_entity_upsert',
+        'software_structural_seed',
         'task_lists_list',
         'template_get',
         'templates_list',
@@ -185,10 +189,6 @@ describe('server', () => {
         'time_summary',
         'verification_create',
         'verification_update',
-        'wiki_page_create',
-        'wiki_page_get',
-        'wiki_page_update',
-        'wiki_pages_list',
         'work_item_types_list',
         'workflow_states_list',
         'workspace_get',
@@ -210,7 +210,7 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(44)
+    expect(names.length).toBeLessThanOrEqual(45)
     expect(names).toContain('brief_context')
     expect(names).toContain('development_reconcile')
     expect(names).toContain('execution_runtime_state_get')
@@ -267,8 +267,6 @@ describe('server', () => {
       'custom_records_list',
       'custom_record_get',
       'activity_list',
-      'wiki_page_get',
-      'wiki_pages_list',
       'repositories_list',
       'repositories_get',
       'runs_list',
@@ -303,7 +301,6 @@ describe('server', () => {
     }
 
     const creationTools = [
-      'wiki_page_create',
       'project_create',
       'issue_create',
       'issue_comment',

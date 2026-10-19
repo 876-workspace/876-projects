@@ -34,6 +34,13 @@ const TOOL_TO_CARDS: Record<string, WorkStructureCardSlug[]> = {
 
 const delivered = new Map<string, { cards: Set<string>; expiresAt: number }>()
 
+/**
+ * Clients without a resolvable harness session identity (tests, or hosts that
+ * pass no native session env) share one anonymous session so the delivered
+ * digest still prevents re-delivery on every call; the 4h expiry bounds it.
+ */
+const ANONYMOUS_SESSION_KEY = 'unbound'
+
 /** Forget delivered cards (tests and session teardown). */
 export function clearDeliveredCards(sessionKey?: string): void {
   if (sessionKey) delivered.delete(sessionKey)
@@ -48,7 +55,7 @@ export type DeliveredCard = { slug: string; name: string; body: string }
  */
 export function takeUndeliveredCards(
   tool: string,
-  sessionKey = guidanceSessionKey()
+  sessionKey = guidanceSessionKey() ?? ANONYMOUS_SESSION_KEY
 ): DeliveredCard[] {
   const now = Date.now()
   for (const [key, session] of delivered)

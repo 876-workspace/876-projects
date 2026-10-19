@@ -387,7 +387,7 @@ export const createRunBodySchema = z.strictObject({
   targets: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
   sourceRef: z.string().trim().min(1).max(200).nullable().optional(),
   createdByUserId: z.string().trim().min(1).max(200).nullable().optional(),
-  planPageId: z.string().trim().min(1).max(200).nullable().optional(),
+  planId: z.string().trim().min(1).max(200).nullable().optional(),
   planRevisionId: z.string().trim().min(1).max(200).nullable().optional(),
   harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
   executionPattern: executionPatternSchema.nullable().optional(),
@@ -413,7 +413,7 @@ export const updateRunBodySchema = z
     targets: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
     startedAt: z.number().int().nullable().optional(),
     completedAt: z.number().int().nullable().optional(),
-    planPageId: z.string().trim().min(1).max(200).nullable().optional(),
+    planId: z.string().trim().min(1).max(200).nullable().optional(),
     planRevisionId: z.string().trim().min(1).max(200).nullable().optional(),
     expectedCurrentRevisionId: z.string().trim().min(1).nullable().optional(),
     planAdoptionReason: z.string().trim().max(1000).nullable().optional(),
@@ -454,6 +454,12 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     verificationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']).optional(),
+    docsEnforcementPolicy: z
+      .enum(['advisory', 'required-for-health'])
+      .optional(),
+    docsTier1Gate: z.boolean().optional(),
+    docsRigor: z.enum(['lightweight', 'standard', 'regulated']).optional(),
+    docsSignoffPolicy: z.enum(['off', 'required']).optional(),
     reconciliationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     developmentLinkPolicy: z
       .enum(['off', 'when-known', 'required-for-health'])

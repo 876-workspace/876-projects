@@ -4,7 +4,6 @@ import {
 } from '../../platform/timestamps.js'
 import type { SerializedDiscussion } from '../discussions/discussions.serializers.js'
 import type { SerializedDiscussionPost } from '../discussions/discussions.serializers.js'
-import type { SerializedWikiPage } from '../wiki/wiki.serializers.js'
 import type { IssueRow } from '../issues/issues.serializers.js'
 import type { MilestoneRow } from '../work-structure/work-structure.serializers.js'
 import type { AttachmentLinkRow } from './attachment-links.serializers.js'
@@ -76,17 +75,6 @@ export type PortalDiscussionPost = {
   authorUserId: string | null
   body: string
   createdAt: number
-  updatedAt: number
-}
-
-export type PortalWikiPage = {
-  object: 'portal.wiki-page'
-  id: string
-  projectId: string
-  slug: string
-  title: string
-  body: string
-  parentPageId: string | null
   updatedAt: number
 }
 
@@ -229,21 +217,6 @@ export function serializePortalDiscussionPost(
     authorUserId: row.authorUserId,
     body: row.body,
     createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }
-}
-
-export function serializePortalWikiPage(
-  row: SerializedWikiPage
-): PortalWikiPage {
-  return {
-    object: 'portal.wiki-page',
-    id: row.id,
-    projectId: row.projectId,
-    slug: row.slug,
-    title: row.title,
-    body: row.body,
-    parentPageId: row.parentPageId,
     updatedAt: row.updatedAt,
   }
 }

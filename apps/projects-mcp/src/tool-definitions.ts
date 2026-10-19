@@ -10,6 +10,7 @@ import { registerLiveDeliveryTools } from './live-delivery-tools'
 import { registerRuntimeStateTools } from './runtime-state-tools'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
 import { registerSoftwareTools } from './software-tools'
+import { registerDocsTools } from './docs-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -120,10 +121,6 @@ import {
   handleTimeSummary,
   handleVerificationCreate,
   handleVerificationUpdate,
-  handleWikiPageGet,
-  handleWikiPageCreate,
-  handleWikiPagesList,
-  handleWikiPageUpdate,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleWorkspaceGet,
@@ -312,12 +309,6 @@ import {
   verificationCreateSchema,
   verificationOutputSchema,
   verificationUpdateSchema,
-  wikiPageGetOutputSchema,
-  wikiPageGetSchema,
-  wikiPageCreateSchema,
-  wikiPagesListSchema,
-  wikiPagesListOutputSchema,
-  wikiPageUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
   workItemTypesListOutputSchema,
@@ -367,6 +358,7 @@ export function registerProjectTools(
   registerRuntimeStateTools(server, client, config)
   registerRuntimeTimelineTools(server, client, config)
   registerSoftwareTools(server, client, config)
+  registerDocsTools(server, client, config)
 
   // 1. workspace_get
   server.registerTool(
@@ -916,53 +908,7 @@ export function registerProjectTools(
     withToolErrorBoundary((args) => handleActivityList(client, config, args))
   )
 
-  server.registerTool(
-    'wiki_page_create',
-    {
-      description:
-        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and runId when relevant. Use issue_plan_upsert for the canonical Plan. Supply authorExecutionId for agent authorship; the API verifies tenant, project and run. Human authorship comes from authenticated web context and cannot be supplied through MCP.',
-      inputSchema: wikiPageCreateSchema,
-      outputSchema: wikiPageGetOutputSchema,
-      annotations: CREATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handleWikiPageCreate(client, config, args))
-  )
-  server.registerTool(
-    'wiki_pages_list',
-    {
-      description:
-        'Discover existing canonical project documentation before creating another page. Returns bounded metadata without document bodies; filter by Issue/Run and paginate by page ID. Read a selected page with wiki_page_get.',
-      inputSchema: wikiPagesListSchema,
-      outputSchema: wikiPagesListOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handleWikiPagesList(client, config, args))
-  )
-  server.registerTool(
-    'wiki_page_update',
-    {
-      description:
-        'Write a new Wiki revision with validated execution authorship when supplied. Human authorship comes from authenticated web context and cannot be supplied through MCP. Historical revisions remain unchanged.',
-      inputSchema: wikiPageUpdateSchema,
-      outputSchema: wikiPageGetOutputSchema,
-      annotations: UPDATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handleWikiPageUpdate(client, config, args))
-  )
-
-  // 36. wiki_page_get
-  server.registerTool(
-    'wiki_page_get',
-    {
-      description: 'Retrieve one wiki page by project and slug or ID.',
-      inputSchema: wikiPageGetSchema,
-      outputSchema: wikiPageGetOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handleWikiPageGet(client, config, args))
-  )
-
-  // 37. time_entry_create
+  // 36. time_entry_create
   server.registerTool(
     'time_entry_create',
     {
@@ -1148,7 +1094,7 @@ export function registerProjectTools(
     'runs_update',
     {
       description:
-        'Update a Run. Adopt a new plan revision by supplying planPageId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
+        'Update a Run. Adopt a new plan revision by supplying planId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
       inputSchema: runsUpdateSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1290,7 +1236,7 @@ export function registerProjectTools(
     'issue_plan_upsert',
     {
       description:
-        'Create or revise the Issue-owned implementation approach. Each write creates an immutable Wiki-backed revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Milestone to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Milestone to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
       inputSchema: issuePlansUpsertSchema,
       outputSchema: issuePlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

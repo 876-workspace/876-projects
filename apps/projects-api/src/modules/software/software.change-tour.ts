@@ -1,4 +1,5 @@
 import { getError } from '../../http/errors.js'
+import * as plans from '../plans/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
@@ -39,12 +40,8 @@ export async function getChangeTour(
     changes,
     developmentLinks,
   ] = await Promise.all([
-    run.planRevisionId
-      ? repository.findTourPlanRevision(
-          tenant.id,
-          run.planRevisionId,
-          run.planPageId
-        )
+    run.planRevisionId && run.planId
+      ? plans.findPlanRevisionBody(tenant.id, run.planId, run.planRevisionId)
       : Promise.resolve(null),
     repository.listTourFinalReports(tenant.id, run.id),
     repository.listTourDecisions(tenant.id, run.id),
@@ -84,7 +81,11 @@ export async function getChangeTour(
         status: item.status,
       })),
     plan: plan
-      ? { pageId: plan.pageId, revisionId: plan.id, goal: truncate(goal, 500) }
+      ? {
+          planId: plan.planId,
+          planRevisionId: plan.id,
+          goal: truncate(goal, 500),
+        }
       : null,
     whatChanged:
       truncate(selectedReport?.summary || run.completionSummary, 1200) ||

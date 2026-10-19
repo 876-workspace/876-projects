@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
+import * as docs from '../docs/index.js'
 
 export function projectIdentityKinds(tenantId: string, projectIds: string[]) {
   return prisma.softwareEntity.groupBy({
@@ -32,6 +35,7 @@ export async function list(
   filters: {
     q?: string
     kind?: string
+    reviewState?: string
     parentEntityId?: string | null
     path?: string
     limit: number
@@ -62,6 +66,7 @@ export async function list(
       projectId,
       archivedAt: null,
       ...(filters.kind ? { kind: filters.kind } : {}),
+      ...(filters.reviewState ? { reviewState: filters.reviewState } : {}),
       ...(filters.parentEntityId !== undefined
         ? { parentEntityId: filters.parentEntityId }
         : {}),
@@ -85,6 +90,42 @@ export async function list(
 export function getById(tenantId: string, projectId: string, id: string) {
   return prisma.softwareEntity.findFirst({
     where: { id, tenantId, projectId, archivedAt: null },
+  })
+}
+
+// Bounded full-catalog read for Docs coverage. Archived entities never
+// carry Docs expectations.
+export function listAll(tenantId: string, projectId: string, limit: number) {
+  return prisma.softwareEntity.findMany({
+    where: { tenantId, projectId, archivedAt: null },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: limit + 1,
+  })
+}
+
+const DOC_DEPTH_RANK = { stub: 0, outline: 1, documented: 2 } as const
+
+// Doc depth only advances: page creation moves stub → outline, first
+// publication moves outline → documented. Never downgrades.
+export async function setDocDepth(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docDepth: 'stub' | 'outline' | 'documented',
+  docPageId?: string | null
+) {
+  const current = await getById(tenantId, projectId, entityId)
+  if (!current) return null
+  const currentRank =
+    DOC_DEPTH_RANK[current.docDepth as keyof typeof DOC_DEPTH_RANK] ?? 0
+  if (DOC_DEPTH_RANK[docDepth] < currentRank) return current
+  return prisma.softwareEntity.update({
+    where: { id: current.id },
+    data: {
+      docDepth,
+      ...(docPageId !== undefined ? { docPageId } : {}),
+      revision: { increment: 1 },
+    },
   })
 }
 
@@ -206,13 +247,8 @@ export async function subjectBelongsToProject(
           select: { id: true },
         })
       )
-    case 'wiki-page':
-      return Boolean(
-        await prisma.wikiPage.findFirst({
-          where: { ...where, deletedAt: null },
-          select: { id: true },
-        })
-      )
+    case 'docs-page':
+      return docs.docsPageExists(tenantId, projectId, subjectId)
     case 'decision':
       return Boolean(
         await prisma.decision.findFirst({
@@ -344,24 +380,9 @@ export function listTourRuns(
       status: true,
       docsStatus: true,
       completionSummary: true,
-      planPageId: true,
+      planId: true,
       planRevisionId: true,
     },
-  })
-}
-
-export function findTourPlanRevision(
-  tenantId: string,
-  revisionId: string,
-  pageId: string | null
-) {
-  return prisma.wikiRevision.findFirst({
-    where: {
-      id: revisionId,
-      tenantId,
-      pageId: pageId ?? undefined,
-    },
-    select: { id: true, pageId: true, body: true },
   })
 }
 
@@ -486,9 +507,35 @@ export function countProposedEntities(tenantId: string, projectId: string) {
   })
 }
 
-export function countPendingDocRuns(tenantId: string, projectId: string) {
+/**
+ * Bindings whose current links all record a deleted target. Historical
+ * verification does not prove a target survived a later deletion. These need a
+ * maintainer to retarget or remove the binding.
+ */
+export function countOrphanedBindings(
+  tenantId: string,
+  projectId: string
+): Promise<number> {
+  return prisma.$queryRaw<Array<{ orphaned: number }>>`
+    SELECT COUNT(*)::int AS orphaned FROM (
+      SELECT l.binding_id
+      FROM projects_software_binding_links AS l
+      WHERE l.tenant_id = ${tenantId}
+        AND l.project_id = ${projectId}
+      GROUP BY l.binding_id
+      HAVING BOOL_AND(l.freshness = 'needs-review'
+        AND COALESCE(l.freshness_reason = 'deleted', false))
+    ) t
+  `.then((rows) => rows[0]?.orphaned ?? 0)
+}
+
+export function countAttentionDocRuns(tenantId: string, projectId: string) {
   return prisma.run.count({
-    where: { tenantId, projectId, docsStatus: 'pending' },
+    where: {
+      tenantId,
+      projectId,
+      docsStatus: { in: ['needs-attention', 'failing'] },
+    },
   })
 }
 
@@ -561,6 +608,37 @@ export function findPriorRepositoryChange(tenantId: string, sourceRef: string) {
   })
 }
 
+/**
+ * M14 server-known diff: every recorded change for the Run across all
+ * sourceRefs. Reconcile resolves impact over recorded ∪ declared paths so
+ * an incomplete agent declaration cannot hide Docs impact.
+ */
+export function listRunRepositoryChanges(tenantId: string, runId: string) {
+  return prisma.repositoryChange.findMany({
+    where: { tenantId, runId },
+    include: {
+      changedPaths: { select: { path: true, oldPath: true, status: true } },
+    },
+    orderBy: { observedAt: 'asc' },
+  })
+}
+
+export function invalidateObservedBranchChanges(
+  tenantId: string,
+  repositoryId: string,
+  branch: string
+) {
+  return prisma.repositoryChange.updateMany({
+    where: {
+      tenantId,
+      repositoryId,
+      source: 'github-pr',
+      sourceRef: { contains: `:${encodeURIComponent(branch)}:` },
+    },
+    data: { invalidatedAt: BigInt(nowUnixSeconds()) },
+  })
+}
+
 export function upsertRunEntityLink(
   tx: Prisma.TransactionClient,
   input: {
@@ -600,30 +678,6 @@ export function upsertRunEntityLink(
       docsStatus: input.docsStatus,
       docsReason: input.docsReason,
     },
-  })
-}
-
-export function findAuthoredWikiRevision(
-  tx: Prisma.TransactionClient,
-  input: {
-    tenantId: string
-    pageId: string
-    executionId: string
-    since: bigint
-    projectId: string
-    revisionId?: string
-  }
-) {
-  return tx.wikiRevision.findFirst({
-    where: {
-      tenantId: input.tenantId,
-      pageId: input.pageId,
-      id: input.revisionId,
-      page: { projectId: input.projectId, tenantId: input.tenantId },
-      authorExecutionId: input.executionId,
-      createdAt: { gte: input.since },
-    },
-    select: { id: true },
   })
 }
 
@@ -685,6 +739,36 @@ export function findTransactionRepositoryChange(
   })
 }
 
+export function listRunRepositoryChangesForTransaction(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string
+) {
+  return tx.repositoryChange.findMany({
+    where: { tenantId, runId },
+    select: {
+      repositoryId: true,
+      source: true,
+      headRevision: true,
+      invalidatedAt: true,
+      observedAt: true,
+      changedPaths: { select: { path: true, oldPath: true, status: true } },
+    },
+    orderBy: { observedAt: 'asc' },
+  })
+}
+
+export function confirmRepositoryChangeObservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  observedAt: bigint
+) {
+  return tx.repositoryChange.update({
+    where: { id },
+    data: { observedAt, invalidatedAt: null },
+  })
+}
+
 export async function createRepositoryChangeWithPaths(
   tx: Prisma.TransactionClient,
   change: Prisma.RepositoryChangeUncheckedCreateInput,
@@ -719,8 +803,84 @@ export function findBindingLinksForChangedPath(
         locator: input.locator,
       },
     },
-    select: { id: true, verifiedAt: true },
+    select: {
+      id: true,
+      verifiedAt: true,
+      binding: { select: { id: true, kind: true } },
+    },
   })
+}
+
+export async function movePathBinding(
+  tx: Prisma.TransactionClient,
+  bindingId: string,
+  linkId: string,
+  oldPath: string,
+  newPath: string,
+  now: bigint
+) {
+  const binding = await tx.softwareBinding.findUnique({
+    where: { id: bindingId },
+    select: {
+      id: true,
+      tenantId: true,
+      repositoryId: true,
+      kind: true,
+      locator: true,
+    },
+  })
+  if (!binding || binding.kind !== 'path') return false
+  const identityKey = createHash('sha256')
+    .update(JSON.stringify([binding.repositoryId, 'path', newPath, null]))
+    .digest('hex')
+  await tx.$queryRaw<Array<{ acquired: number }>>(
+    Prisma.sql`WITH binding_lock AS (
+      SELECT pg_advisory_xact_lock(hashtext(${binding.tenantId}), hashtext(${identityKey}))
+    ) SELECT 1::int AS acquired FROM binding_lock`
+  )
+  const target = await tx.softwareBinding.findFirst({
+    where: {
+      tenantId: binding.tenantId,
+      repositoryId: binding.repositoryId,
+      kind: 'path',
+      locator: newPath,
+      id: { not: binding.id },
+    },
+    select: { id: true },
+  })
+  if (target) return false
+  const identityCollision = await tx.softwareBinding.findUnique({
+    where: {
+      tenantId_identityKey: { tenantId: binding.tenantId, identityKey },
+    },
+    select: { id: true },
+  })
+  if (identityCollision && identityCollision.id !== binding.id) return false
+  // Shared bindings may already have moved while processing another owner.
+  // Re-read under the identity lock and update only the observed owner's link.
+  const current = await tx.softwareBinding.findUnique({
+    where: { id: bindingId },
+  })
+  if (!current || (current.locator !== oldPath && current.locator !== newPath))
+    return false
+  if (current.locator === oldPath) {
+    const moved = await tx.softwareBinding.updateMany({
+      where: { id: bindingId, kind: 'path', locator: oldPath },
+      data: { locator: newPath, identityKey },
+    })
+    if (moved.count !== 1) return false
+  }
+  await tx.softwareBindingLink.updateMany({
+    where: { id: linkId, bindingId, tenantId: binding.tenantId },
+    data: {
+      freshness: 'current',
+      freshnessReason: 'path-moved',
+      suggestedNewLocator: null,
+      freshnessRunId: null,
+      updatedAt: now,
+    },
+  })
+  return true
 }
 
 export function markBindingLinkStale(
@@ -770,9 +930,10 @@ export function updateRunDocs(
     reconciledByExecutionId: string | null
     reconciliationSourceRef: string
     documentationEvidence: Array<{
-      wikiPageId: string
-      revisionId: string
+      docsRevisionId: string
+      pageId: string
       entityId?: string
+      obligationId?: string
     }>
     updatedAt: bigint
   }
@@ -805,6 +966,39 @@ export function countStaleBindingsForEntities(
       ownerType: 'software-entity',
       ownerId: { in: entityIds },
       freshness: { in: ['possibly-stale', 'needs-review'] },
+    },
+  })
+}
+
+export function listStaleBindingLinkRows(staleBefore: bigint, limit: number) {
+  return prisma.softwareBindingLink.findMany({
+    where: {
+      freshness: { in: ['possibly-stale', 'needs-review'] },
+      updatedAt: { lte: staleBefore },
+    },
+    select: {
+      id: true,
+      tenantId: true,
+      projectId: true,
+      bindingId: true,
+      freshness: true,
+      freshnessReason: true,
+      verifiedAt: true,
+      updatedAt: true,
+    },
+    orderBy: { updatedAt: 'asc' },
+    take: limit,
+  })
+}
+
+export function listBindingLinkStateFor(bindingIds: string[]) {
+  return prisma.softwareBindingLink.findMany({
+    where: { bindingId: { in: bindingIds } },
+    select: {
+      bindingId: true,
+      verifiedAt: true,
+      freshness: true,
+      freshnessReason: true,
     },
   })
 }

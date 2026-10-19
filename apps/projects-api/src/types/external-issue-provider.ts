@@ -10,9 +10,17 @@ export type AuthorizedExternalRepository = {
   capabilities: GitHubCapabilities
   issueTypes: { id: string; name: string }[]
 }
+export type PullRequestChangedFile = {
+  path: string
+  oldPath?: string
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'renamed-edited'
+}
 export interface ExternalIssueProvider {
   repository: AuthorizedExternalRepository
   getIssue(number: number): Promise<ExternalIssue>
+  listPullRequestFiles(
+    pullRequestNumber: number
+  ): Promise<PullRequestChangedFile[]>
   searchIssues(title: string): Promise<ExternalIssue[]>
   recoverPublication(
     token: string,

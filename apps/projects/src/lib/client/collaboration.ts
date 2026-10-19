@@ -4,9 +4,7 @@ import type {
   ClientGrant,
   Discussion,
   DiscussionPost,
-  WikiPage,
 } from '@876/projects'
-import type { WikiPageSummaryList } from '@876/projects/contracts'
 
 import { request } from './request'
 
@@ -99,94 +97,6 @@ export const discussionsClient = {
   },
 }
 
-export const wikiClient = {
-  summaries(
-    projectId: string,
-    query: {
-      issueId?: string
-      runId?: string
-      startingAfter?: string
-      limit?: number
-    },
-    signal?: AbortSignal
-  ) {
-    const search = new URLSearchParams()
-    for (const [key, value] of Object.entries(query))
-      if (value !== undefined) search.set(key, String(value))
-    return request<WikiPageSummaryList>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki/-/summaries?${search}`,
-      { signal }
-    )
-  },
-  retrieve(projectId: string, pageRef: string, signal?: AbortSignal) {
-    return request<WikiPage>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
-      { signal }
-    )
-  },
-  create(
-    projectId: string,
-    params: {
-      title: string
-      body?: string
-      contentFormat?: 'markdown' | 'richdoc'
-      content?: unknown
-      slug?: string
-      parentPageId?: string | null
-    }
-  ) {
-    return request<WikiPage>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      }
-    )
-  },
-  update(
-    projectId: string,
-    pageRef: string,
-    params: {
-      title?: string
-      body?: string
-      contentFormat?: 'markdown' | 'richdoc'
-      content?: unknown
-      expectedRevisionId?: string
-      parentPageId?: string | null
-    }
-  ) {
-    return request<WikiPage>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
-      {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      }
-    )
-  },
-  remove(projectId: string, pageRef: string) {
-    return request<{ object: string; id: string; deleted: boolean }>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
-      { method: 'DELETE' }
-    )
-  },
-  restore(
-    projectId: string,
-    pageRef: string,
-    params: { revisionId: string; expectedRevisionId?: string }
-  ) {
-    return request<WikiPage>(
-      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}/restore`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      }
-    )
-  },
-}
-
 export const clientGrantsClient = {
   invite(
     projectId: string,
@@ -197,7 +107,6 @@ export const clientGrantsClient = {
       allowFiles?: boolean
       allowTime?: boolean
       allowInvoices?: boolean
-      allowWiki?: boolean
     }
   ) {
     return request<ClientGrant>(

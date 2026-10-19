@@ -12,9 +12,11 @@ import {
   reconcileBodySchema,
   reviewBodySchema,
   bindingReviewBodySchema,
+  seedBodySchema,
   upsertEntityBodySchema,
   workLinkBodySchema,
 } from './software.schemas.js'
+import * as seed from './software.seed.js'
 import * as service from './software.service.js'
 import * as changeTour from './software.change-tour.js'
 import * as overviewService from './software.overview.js'
@@ -25,6 +27,7 @@ export async function list(req: Request, res: Response) {
   const result = await service.list(params.organizationId, params.projectId, {
     q: query.q,
     kind: query.kind,
+    reviewState: query.review_state,
     parentEntityId: query.parent,
     path: query.path,
     limit: query.limit,
@@ -45,6 +48,21 @@ export async function upsert(req: Request, res: Response) {
     res,
     result,
     result.data?.revision === 1 ? 201 : 200
+  )
+}
+
+export async function seedStructuralMap(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = seedBodySchema.parse(req.body)
+  const result = await seed.seedStructuralMap(
+    params.organizationId,
+    params.projectId,
+    body
+  )
+  return sendProjectsResult(
+    res,
+    result,
+    result.data && result.data.created.length > 0 ? 201 : 200
   )
 }
 

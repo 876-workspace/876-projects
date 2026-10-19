@@ -12,7 +12,7 @@ import {
   saveDraft,
   type DraftScope,
   type DraftStorage,
-  type PlanWikiDraft,
+  type PlanDraft,
 } from '../drafts'
 
 export type DraftStatus = 'disabled' | 'clean' | 'saved' | 'error'
@@ -26,7 +26,7 @@ function browserStorage(): DraftStorage | null {
   }
 }
 
-function toDraftValue(value: RichDocFieldValue): PlanWikiDraft['value'] {
+function toDraftValue(value: RichDocFieldValue): PlanDraft['value'] {
   return value.contentFormat === 'markdown'
     ? { contentFormat: 'markdown', body: value.body }
     : { contentFormat: 'richdoc', content: value.content }
@@ -61,7 +61,7 @@ export function useDraft({
   storage?: DraftStorage | null
 }) {
   const store = storage === undefined ? browserStorage() : storage
-  const [stored, setStored] = useState<PlanWikiDraft | null>(() => {
+  const [stored, setStored] = useState<PlanDraft | null>(() => {
     if (!scope || !store) return null
     const found = loadDraft(store, scope)
     if (!found) return null

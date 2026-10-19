@@ -227,7 +227,7 @@ export function ActiveRefresh({
                   {item.softwareEntities.slice(0, 3).map((entity) => (
                     <Link
                       key={entity.id}
-                      href={`/projects/${encodeURIComponent(item.project.id)}/software/${encodeURIComponent(entity.key)}`}
+                      href={`/projects/${encodeURIComponent(item.project.id)}/docs/maintain/entities/${encodeURIComponent(entity.key)}`}
                       className={`${linkClass} border-line rounded-md border px-2 py-0.5 text-[11.5px] no-underline hover:underline`}
                     >
                       {entity.name}

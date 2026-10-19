@@ -31,6 +31,34 @@ beforeEach(() => {
 })
 
 describe('independent API access planes', () => {
+  it('requires a maintainer permission and never authorizes an empty requirement', async () => {
+    context.modules = ['documentation']
+    context.permissions = ['projects.view']
+    expect(
+      (
+        await requireApiAccess({
+          module: 'documentation',
+          anyPermission: ['docs.maintain', 'projects.edit'],
+        })
+      ).response?.status
+    ).toBe(403)
+    context.permissions = ['docs.maintain']
+    expect(
+      (
+        await requireApiAccess({
+          module: 'documentation',
+          anyPermission: ['docs.maintain', 'projects.edit'],
+        })
+      ).response
+    ).toBeNull()
+    expect(
+      (await requireApiAccess({ module: 'documentation', anyPermission: [] }))
+        .response?.status
+    ).toBe(403)
+    expect(
+      (await requireApiAccess({ module: 'documentation' })).response?.status
+    ).toBe(403)
+  })
   it('authorizes only when all required planes permit access', async () => {
     expect(await requireApiAccess(requirement)).toEqual({
       response: null,

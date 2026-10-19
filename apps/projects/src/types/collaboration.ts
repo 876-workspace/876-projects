@@ -9,7 +9,6 @@ export type UiActivityItem = {
     | 'timesheet'
     | 'automation-run'
     | 'discussion'
-    | 'wiki-page'
   subjectId: string
   subjectLabel: string
   actorLabel: string | null
@@ -42,35 +41,6 @@ export type UiDiscussionPost = {
   createdAt: number
 }
 
-export type UiWikiPage = {
-  object: 'projects.wiki-page'
-  id: string
-  projectId: string
-  slug: string
-  title: string
-  parentId: string | null
-  currentRevision: number
-  /** OCC token for the next content write; null when the service omits it. */
-  currentRevisionId: string | null
-  contentFormat: 'markdown' | 'richdoc'
-  /** Canonical rich payload; present only when contentFormat is richdoc. */
-  content?: unknown
-  updatedAt: number
-}
-
-export type UiWikiRevision = {
-  object: 'projects.wiki-revision'
-  id: string
-  pageId: string
-  revision: number
-  authorLabel: string
-  bodyMarkdown: string
-  contentFormat: 'markdown' | 'richdoc'
-  /** Canonical rich payload; present only when contentFormat is richdoc. */
-  content?: unknown
-  createdAt: number
-}
-
 export type UiClientGrant = {
   object: 'projects.client-grant'
   id: string
@@ -82,14 +52,9 @@ export type UiClientGrant = {
 
 export type FollowSubjectType = 'project' | 'milestone' | 'work-item'
 
-export type { ActivityFeed, DiscussionPost, WikiRevision } from '@876/projects'
+export type { ActivityFeed, DiscussionPost } from '@876/projects'
 
 export type MentionMember = {
   userId: string
   label: string
-}
-
-export type WikiPageOption = {
-  id: string
-  title: string
 }

@@ -17,8 +17,6 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       listMilestoneComments: vi.fn(),
       listDiscussions: vi.fn(),
       retrieveDiscussion: vi.fn(),
-      listWikiPages: vi.fn(),
-      retrieveWikiPage: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
       getTimeByMilestone: vi.fn(),
@@ -118,11 +116,6 @@ beforeEach(() => {
     data: { discussion: { id: 'dsc_1' }, posts: [] },
     error: null,
   })
-  portalService.listWikiPages.mockResolvedValue(okList())
-  portalService.retrieveWikiPage.mockResolvedValue({
-    data: { id: 'wpg_1' },
-    error: null,
-  })
   portalService.listAttachments.mockResolvedValue(okList())
   portalService.listActivity.mockResolvedValue({
     data: { items: [], nextCursor: null, hasMore: false },
@@ -210,8 +203,6 @@ describe.each([
   ],
   ['discussions', `${BASE}/discussions`, 'listDiscussions'],
   ['discussion detail', `${BASE}/discussions/dsc_1`, 'retrieveDiscussion'],
-  ['wiki pages', `${BASE}/wiki`, 'listWikiPages'],
-  ['wiki page', `${BASE}/wiki/kickoff`, 'retrieveWikiPage'],
   ['attachments', `${BASE}/attachments`, 'listAttachments'],
   ['activity', `${BASE}/activity`, 'listActivity'],
   ['time by milestone', `${BASE}/time-by-milestone`, 'getTimeByMilestone'],

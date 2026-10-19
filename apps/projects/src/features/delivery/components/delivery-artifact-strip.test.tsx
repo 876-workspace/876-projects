@@ -2,27 +2,66 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WikiPage, WikiPageSummary } from '@876/projects/contracts'
+import type { Plan, PlanPageSummary } from '@876/projects/contracts'
 import { DeliveryArtifactStrip } from './delivery-artifact-strip'
 
-const mocks = vi.hoisted(() => ({ retrieve: vi.fn(), summaries: vi.fn() }))
-vi.mock('@/lib/client/collaboration', () => ({ wikiClient: mocks }))
+const plansMocks = vi.hoisted(() => ({ summaries: vi.fn(), retrieve: vi.fn() }))
+
+vi.mock('@/lib/client/plans', () => ({ plansClient: plansMocks }))
+
+function planDetail(id: string, overrides?: Partial<Plan>): Plan {
+  return {
+    object: 'projects.plan',
+    id,
+    projectId: 'project',
+    title: `Architecture ${id}`,
+    kind: 'exploration',
+    status: 'draft',
+    summary: null,
+    format: 'markdown',
+    webUrl: `https://example.test/projects/project/plans/${id}`,
+    updatedAt: 2,
+    currentRevision: 1,
+    page: {
+      object: 'projects.plan-page',
+      id,
+      tenantId: 'tenant',
+      projectId: 'project',
+      slug: id,
+      title: `Architecture ${id}`,
+      body: 'Body',
+      issueId: 'issue',
+      runId: 'run',
+      kind: null,
+      planStatus: null,
+      planSourceRef: null,
+      planSummary: null,
+      revisionCount: 1,
+      authorUserId: null,
+      authorExecutionId: null,
+      createdAt: 1,
+      updatedAt: 2,
+    },
+    associations: [],
+    pinnedRuns: [],
+    ...overrides,
+  }
+}
 vi.mock('@876/ui/markdown', () => ({
   Markdown: ({ content }: { content: string }) => <p>{content}</p>,
 }))
 
-function page(id: string): WikiPageSummary {
+function page(id: string): PlanPageSummary {
   return {
-    object: 'projects.wiki-page',
+    object: 'projects.plan-page',
     id,
     tenantId: 'tenant',
     projectId: 'project',
     slug: id,
     title: `Architecture ${id}`,
-    parentPageId: null,
     issueId: 'issue',
     runId: 'run',
-    kind: 'architecture',
+    kind: 'plan',
     planStatus: null,
     planSourceRef: null,
     planSummary: null,
@@ -62,14 +101,29 @@ describe('linked documents', () => {
     ).not.toBeInTheDocument()
   })
   it('uses a singular revision and repairs legacy newline escapes in the reader', async () => {
-    mocks.retrieve.mockResolvedValue({
-      data: {
-        ...page('single'),
-        body: '# Objective\\n\\nRender narrative',
-        revisionCount: 1,
-        authorExecutionId: null,
-        authorUserId: null,
-      },
+    plansMocks.retrieve.mockResolvedValue({
+      data: planDetail('single', {
+        page: {
+          object: 'projects.plan-page',
+          id: 'single',
+          tenantId: 'tenant',
+          projectId: 'project',
+          slug: 'single',
+          title: 'Architecture single',
+          body: '# Objective\\n\\nRender narrative',
+          issueId: 'issue',
+          runId: 'run',
+          kind: null,
+          planStatus: null,
+          planSourceRef: null,
+          planSummary: null,
+          revisionCount: 1,
+          authorUserId: null,
+          authorExecutionId: null,
+          createdAt: 1,
+          updatedAt: 2,
+        },
+      }),
       error: null,
     })
     render(
@@ -85,15 +139,31 @@ describe('linked documents', () => {
     ).toBeInTheDocument()
   })
   it('loads bodies only when opened and links revision history and execution authorship', async () => {
-    const summary = page('first')
-    const detail: WikiPage = {
-      ...summary,
-      body: 'Durable design decisions',
-      revisionCount: 3,
-      authorExecutionId: 'execution',
-      authorUserId: null,
-    }
-    mocks.retrieve.mockResolvedValue({ data: detail, error: null })
+    const summary = { ...page('first'), planStanding: 'current' as const }
+    const detail = planDetail('first', {
+      currentRevision: 3,
+      page: {
+        object: 'projects.plan-page',
+        id: 'first',
+        tenantId: 'tenant',
+        projectId: 'project',
+        slug: 'first',
+        title: 'Architecture first',
+        body: 'Durable design decisions',
+        issueId: 'issue',
+        runId: 'run',
+        kind: null,
+        planStatus: null,
+        planSourceRef: null,
+        planSummary: null,
+        revisionCount: 3,
+        authorUserId: null,
+        authorExecutionId: 'execution',
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    })
+    plansMocks.retrieve.mockResolvedValue({ data: detail, error: null })
     render(
       <DeliveryArtifactStrip
         projectId="project"
@@ -101,19 +171,19 @@ describe('linked documents', () => {
         pages={[summary]}
       />
     )
-    expect(mocks.retrieve).not.toHaveBeenCalled()
+    expect(plansMocks.retrieve).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /Architecture first/ }))
     expect(
       await screen.findByText('Durable design decisions')
     ).toBeInTheDocument()
-    expect(mocks.retrieve).toHaveBeenCalledWith(
+    expect(plansMocks.retrieve).toHaveBeenCalledWith(
       'project',
       'first',
       expect.any(AbortSignal)
     )
-    expect(screen.getByRole('link', { name: /full page/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open plan' })).toHaveAttribute(
       'href',
-      '/projects/project/wiki/first'
+      '/projects/project/plans/first'
     )
     expect(
       screen.getByRole('link', {
@@ -123,7 +193,7 @@ describe('linked documents', () => {
   })
 
   it('paginates within the same Issue and Run without duplicating documents', async () => {
-    mocks.summaries.mockResolvedValue({
+    plansMocks.summaries.mockResolvedValue({
       data: { data: [page('first'), page('second')], has_more: false },
       error: null,
     })
@@ -140,7 +210,7 @@ describe('linked documents', () => {
     expect(
       await screen.findByRole('button', { name: /Architecture second/ })
     ).toBeInTheDocument()
-    expect(mocks.summaries).toHaveBeenCalledWith(
+    expect(plansMocks.summaries).toHaveBeenCalledWith(
       'project',
       {
         issueId: 'issue',
@@ -159,7 +229,7 @@ describe('linked documents', () => {
   })
 
   it('keeps existing documents and a retry action after pagination fails', async () => {
-    mocks.summaries.mockResolvedValue({
+    plansMocks.summaries.mockResolvedValue({
       data: null,
       error: {
         code: 'projects/internal-error',

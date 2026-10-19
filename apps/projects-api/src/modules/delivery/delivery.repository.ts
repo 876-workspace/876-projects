@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
 import { prisma } from '../../db/index.js'
+import { listUnaddressedTier1 } from '../docs/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import type { RunCompletionState } from './delivery.completion.js'
@@ -208,7 +209,7 @@ export async function createNumberedRun(params: {
   targets: string[]
   sourceRef: string | null
   createdByUserId: string | null
-  planPageId: string | null
+  planId: string | null
   planRevisionId: string | null
   harnessSessionId: string | null
   executionPattern: string | null
@@ -227,14 +228,14 @@ export async function createNumberedRun(params: {
     const run = await tx.run.create({
       data: { ...params, number: (max._max.number ?? 0) + 1 },
     })
-    if (run.planPageId && run.planRevisionId) {
+    if (run.planId && run.planRevisionId) {
       await tx.runPlanAdoption.create({
         data: {
           id: `rpa_${run.id}`,
           tenantId: run.tenantId,
           runId: run.id,
           sequence: 1,
-          planPageId: run.planPageId,
+          planId: run.planId,
           planRevisionId: run.planRevisionId,
           relation: 'initial',
           adoptedAt: run.startedAt ?? run.createdAt,
@@ -259,7 +260,7 @@ export async function updateRun(
     targets?: string[]
     startedAt?: bigint | null
     completedAt?: bigint | null
-    planPageId?: string | null
+    planId?: string | null
     planRevisionId?: string | null
     expectedCurrentRevisionId?: string | null
     planAdoptionReason?: string | null
@@ -290,7 +291,7 @@ export async function updateRun(
       params.planRevisionId !== run.planRevisionId
     if (adopting && expectedCurrentRevisionId !== run.planRevisionId)
       return null
-    const adoptedPageId = params.planPageId ?? run.planPageId
+    const adoptedPageId = params.planId ?? run.planId
     if (adopting && params.planRevisionId && adoptedPageId) {
       const aggregate = await tx.runPlanAdoption.aggregate({
         where: { runId: id },
@@ -302,7 +303,7 @@ export async function updateRun(
           tenantId,
           runId: id,
           sequence: (aggregate._max.sequence ?? 0) + 1,
-          planPageId: adoptedPageId,
+          planId: adoptedPageId,
           planRevisionId: params.planRevisionId,
           relation: run.planRevisionId ? 'adopted' : 'initial',
           reason: planAdoptionReason ?? null,
@@ -425,17 +426,39 @@ export function withRunCompletionWrite<T>(
       run,
       state: async (scope = 'tracking') => {
         if (scope === 'lifecycle') {
-          // Tracking capabilities must not be dependencies of termination.
-          const executions = await tx.execution.findMany({
-            where: { tenantId, runId },
-            select: {
-              id: true,
-              status: true,
-              role: true,
-              parentExecutionId: true,
+          // Tracking capabilities must not be dependencies of termination,
+          // except the explicit opt-in Tier 1 Docs gate: gated projects
+          // refuse completion while contract obligations lack resolution.
+          const [executions, policy, tier1] = await Promise.all([
+            tx.execution.findMany({
+              where: { tenantId, runId },
+              select: {
+                id: true,
+                status: true,
+                role: true,
+                parentExecutionId: true,
+              },
+            }),
+            tx.projectDevelopmentPolicy.findFirst({
+              where: { tenantId, projectId: run.projectId },
+            }),
+            listUnaddressedTier1(tx, tenantId, run.projectId, runId),
+          ])
+          return {
+            run: {
+              ...run,
+              docsDebt: {
+                blocked: 0,
+                oldestBlockedAt: null,
+                tier1Unresolved: tier1.map((o) => o.id),
+              },
             },
-          })
-          return { run, executions, checks: [], criteria: [], reports: [] }
+            policy,
+            executions,
+            checks: [],
+            criteria: [],
+            reports: [],
+          }
         }
         await tx.$queryRaw(Prisma.sql`
           SELECT id FROM projects_issues

@@ -127,14 +127,16 @@ describe('MCP_TOOL_POLICY structure', () => {
   it('reserves execution creation and canonical knowledge for the orchestrator', () => {
     expect(MCP_TOOL_POLICY.execution_create.profiles).toEqual(['orchestrator'])
     expect(MCP_TOOL_POLICY.execution_create.capability).toBe('execution.create')
-    expect(MCP_TOOL_POLICY.wiki_page_update.profiles).toEqual(['orchestrator'])
-    expect(MCP_TOOL_POLICY.wiki_page_update.capability).toBe(
-      'documentation.manage'
-    )
     expect(MCP_TOOL_POLICY.software_entity_upsert.profiles).toEqual([
       'orchestrator',
     ])
     expect(MCP_TOOL_POLICY.software_entity_upsert.capability).toBe(
+      'software.manage'
+    )
+    expect(MCP_TOOL_POLICY.software_structural_seed.profiles).toEqual([
+      'orchestrator',
+    ])
+    expect(MCP_TOOL_POLICY.software_structural_seed.capability).toBe(
       'software.manage'
     )
   })
@@ -163,7 +165,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(22)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(23)
     for (const tool of MINIMAL_WORKER_TOOLS) {
       expect(WORKER_TOOLS, `${tool} minimal must nest in worker`).toContain(
         tool

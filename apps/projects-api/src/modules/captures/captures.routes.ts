@@ -5,7 +5,7 @@ import * as controller from './captures.controller.js'
 import { z } from 'zod'
 import { sendProjectsResult } from '../../http/result.js'
 import { captureParamsSchema } from './captures.schemas.js'
-import { plans } from '../wiki/index.js'
+import { create as createPlan } from '../plans/index.js'
 export function createCapturesRouter(): Router {
   const router = Router({ mergeParams: true })
   router.post(
@@ -22,7 +22,7 @@ export function createCapturesRouter(): Router {
         .parse(req.body)
       return sendProjectsResult(
         res,
-        await plans.create(
+        await createPlan(
           p.organizationId,
           body.projectId,
           {

@@ -16,7 +16,6 @@ import {
   portalIssueListSchema,
   portalMilestoneCommentSchema,
   portalMilestoneHoursArraySchema,
-  portalWikiPageSchema,
 } from './types'
 
 describe('portal client', () => {
@@ -56,16 +55,7 @@ describe('portal client', () => {
     )
   })
 
-  it('reads wiki, activity, time and invoices', async () => {
-    await client.retrieveWikiPage('org_1', 'prj_1', 'kickoff')
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        path: '/portal/organizations/org_1/projects/prj_1/wiki/kickoff',
-      }),
-      portalWikiPageSchema
-    )
-
+  it('reads activity, time and invoices', async () => {
     await client.listActivity('org_1', 'prj_1', { cursor: 'abc' })
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),

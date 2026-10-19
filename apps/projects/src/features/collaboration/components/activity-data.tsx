@@ -53,7 +53,6 @@ export async function ProjectActivityData({
         timesheet: '/time',
         'automation-run': '/settings/automation',
         discussion: `/projects/${encodeURIComponent(projectId)}/discussions`,
-        'wiki-page': `/projects/${encodeURIComponent(projectId)}/wiki`,
       }}
       nextHref={nextHref}
     />
@@ -97,7 +96,6 @@ export async function GlobalActivityData({
         timesheet: '/time',
         'automation-run': '/settings/automation',
         discussion: '/projects',
-        'wiki-page': '/projects',
       }}
       nextHref={null}
     />

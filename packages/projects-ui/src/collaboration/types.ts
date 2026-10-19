@@ -9,7 +9,6 @@ export type ActivityItem = {
     | 'timesheet'
     | 'automation-run'
     | 'discussion'
-    | 'wiki-page'
   subjectId: string
   subjectLabel: string
   actorLabel: string | null
@@ -36,27 +35,6 @@ export type DiscussionPost = {
   authorLabel: string
   bodyMarkdown: string
   editedAt: number | null
-  createdAt: number
-}
-
-export type WikiPage = {
-  object: 'projects.wiki-page'
-  id: string
-  projectId: string
-  slug: string
-  title: string
-  parentId: string | null
-  currentRevision: number
-  updatedAt: number
-}
-
-export type WikiRevision = {
-  object: 'projects.wiki-revision'
-  id: string
-  pageId: string
-  revision: number
-  authorLabel: string
-  bodyMarkdown: string
   createdAt: number
 }
 

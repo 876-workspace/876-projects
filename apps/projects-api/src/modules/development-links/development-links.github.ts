@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import * as repository from './development-links.repository.js'
 
+const shaSchema = z.string().regex(/^[a-f0-9]{40,64}$/)
+
 export const mergedPullRequestSchema = z.object({
   action: z.literal('closed'),
   installation: z.object({
@@ -13,10 +15,23 @@ export const mergedPullRequestSchema = z.object({
     number: z.number().int().positive().refine(Number.isSafeInteger),
     merged: z.literal(true),
     html_url: z.url(),
-    merge_commit_sha: z.string().regex(/^[a-f0-9]{40,64}$/),
-    head: z.object({ sha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
+    merge_commit_sha: shaSchema,
+    head: z.object({ sha: shaSchema }),
+    // Captured when the signed envelope carries it. Receipts enqueued
+    // before this field existed parse without it and must never gain a
+    // fabricated base revision downstream.
+    base: z.object({ sha: shaSchema, ref: z.string().optional() }).optional(),
   }),
 })
+
+export type MergedPullRequestEvent = z.infer<typeof mergedPullRequestSchema>
+
+export class SignedMergeRepositoryMismatchError extends Error {
+  constructor() {
+    super('Signed merge does not match the connected repository')
+    this.name = 'SignedMergeRepositoryMismatchError'
+  }
+}
 
 export async function reconcileSignedMerge(
   tenantId: string,
@@ -28,12 +43,21 @@ export async function reconcileSignedMerge(
   const pr = event.pull_request
   const expectedUrl = `https://github.com/${fullName}/pull/${pr.number}`
   if (pr.html_url !== expectedUrl)
-    throw new Error('Signed merge does not match the connected repository')
-  return repository.applyMergedPullRequest(
+    throw new SignedMergeRepositoryMismatchError()
+  const applied = await repository.applyMergedPullRequest(
     tenantId,
     repositoryId,
     expectedUrl,
     pr.head.sha,
-    pr.merge_commit_sha
+    pr.merge_commit_sha,
+    pr.base?.sha
   )
+  // Explicitly linked Runs drive post-merge Docs reconciliation. Links
+  // without a Run stay link-only; deduplication keeps one Docs call per Run.
+  const runIds = [
+    ...new Set(
+      applied.runIds.filter((runId): runId is string => runId !== null)
+    ),
+  ]
+  return { updated: applied.updated, runIds, event }
 }

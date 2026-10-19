@@ -53,7 +53,6 @@ import type {
   ActivityItem,
   Discussion,
   DiscussionPost,
-  WikiPage,
 } from '@876/projects'
 import type { MilestoneDetail } from '@876/projects/contracts'
 
@@ -667,13 +666,6 @@ export function formatActivityItem(item: ActivityItem): string {
       ? `: ${item.fromValue ?? 'none'} -> ${item.toValue ?? 'none'}`
       : ''
   return `[${dateStr}] ${item.type}${actorStr}${changeStr}`
-}
-
-export function formatWikiPage(page: WikiPage): string {
-  const lines: string[] = [page.title, `Slug: ${page.slug}`]
-  if (page.body) lines.push(`\n${page.body}`)
-  lines.push(`Revisions: ${page.revisionCount}`)
-  return lines.join('\n')
 }
 
 export function toolSuccess<T>(

@@ -80,11 +80,15 @@ export async function requireApiPermission(
  */
 export async function requireApiAccess(requirement: {
   module: string | readonly string[]
-  permission: string
+  permission?: string
+  anyPermission?: readonly string[]
   feature?: string
 }): Promise<ApiContext> {
   const access = await resolveApiAccess()
   if (access.response) return access
+
+  if (!requirement.permission && requirement.anyPermission === undefined)
+    return { response: apiJson({ error: 'Forbidden.' }, { status: 403 }) }
 
   const modules = [requirement.module].flat()
   if (!modules.every((module) => canAccessModule(access.context, module)))
@@ -92,7 +96,20 @@ export async function requireApiAccess(requirement: {
       response: apiJson({ error: 'Forbidden.' }, { status: 403 }),
     }
 
-  if (!canAccess(access.context, requirement.permission))
+  if (
+    requirement.permission &&
+    !canAccess(access.context, requirement.permission)
+  )
+    return {
+      response: apiJson({ error: 'Forbidden.' }, { status: 403 }),
+    }
+
+  if (
+    requirement.anyPermission !== undefined &&
+    !requirement.anyPermission.some((permission) =>
+      canAccess(access.context, permission)
+    )
+  )
     return {
       response: apiJson({ error: 'Forbidden.' }, { status: 403 }),
     }

@@ -5,7 +5,7 @@ import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import type { ServiceResult } from '../../../http/result.js'
 import * as artifacts from '../plan-artifacts.service.js'
-import * as plans from '../../wiki/wiki.plans.service.js'
+import * as plans from '../../plans/plans.service.js'
 
 function data<T>(result: ServiceResult<T>): T {
   if (result.error) throw new Error(JSON.stringify(result.error))
@@ -55,7 +55,7 @@ function storageStub(sources: Record<string, Buffer>) {
   }
 }
 
-describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
+describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
   'plan artifact persistence',
   () => {
     let tenantId: string
@@ -546,11 +546,11 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
       await prisma.run.update({
         where: { id: authorRun.id },
         data: {
-          planPageId: plan.id,
+          planId: plan.id,
           planRevisionId: revisionId,
         },
       })
-      const before = await prisma.wikiRevision.findUniqueOrThrow({
+      const before = await prisma.planRevision.findUniqueOrThrow({
         where: { id: revisionId },
       })
       const beforeJson = JSON.stringify(before.contentJson)
@@ -571,12 +571,12 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         )
       )
 
-      const after = await prisma.wikiRevision.findUniqueOrThrow({
+      const after = await prisma.planRevision.findUniqueOrThrow({
         where: { id: revisionId },
       })
       expect(JSON.stringify(after.contentJson)).toBe(beforeJson)
       const run = await prisma.run.findFirstOrThrow({
-        where: { tenantId, planPageId: plan.id },
+        where: { tenantId, planId: plan.id },
       })
       expect(run.planRevisionId).toBe(revisionId)
       const pinned = data(

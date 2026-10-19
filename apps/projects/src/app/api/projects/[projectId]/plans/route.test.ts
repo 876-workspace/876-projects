@@ -20,7 +20,7 @@ beforeEach(() => {
     userId: 'usr_1',
     response: null,
   })
-  mocks.create.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  mocks.create.mockResolvedValue({ data: { id: 'plan_1' }, error: null })
 })
 describe('Plan creation boundary', () => {
   it('uses the authenticated tenant and human author', async () => {
@@ -88,7 +88,7 @@ describe('Plan creation boundary', () => {
     mocks.create.mockResolvedValue({
       data: null,
       error: {
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         message: 'Stale.',
         details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
       },
@@ -100,7 +100,7 @@ describe('Plan creation boundary', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({
       error: expect.objectContaining({
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
       }),
     })
   })

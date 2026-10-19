@@ -45,7 +45,6 @@ function flagsFrom(
   | 'allowFiles'
   | 'allowTime'
   | 'allowInvoices'
-  | 'allowWiki'
 > {
   return {
     allowComments: body.allowComments ?? true,
@@ -53,7 +52,6 @@ function flagsFrom(
     allowFiles: body.allowFiles ?? true,
     allowTime: body.allowTime ?? true,
     allowInvoices: body.allowInvoices ?? true,
-    allowWiki: body.allowWiki ?? true,
   }
 }
 
@@ -197,7 +195,6 @@ export async function updateGrant(
     ...(body.allowInvoices !== undefined
       ? { allowInvoices: body.allowInvoices }
       : {}),
-    ...(body.allowWiki !== undefined ? { allowWiki: body.allowWiki } : {}),
     updatedAt: now(),
   })
   return { data: serializeClientGrant(updated), error: null }

@@ -2642,83 +2642,6 @@ export type DiscussionPost = z.infer<typeof discussionPostSchema>
 export const discussionPostListSchema = createListSchema(discussionPostSchema)
 export type DiscussionPostList = z.infer<typeof discussionPostListSchema>
 
-export const WIKI_PAGE_KINDS = [
-  'plan',
-  'document',
-  'specification',
-  'issue-plan',
-  'investigation',
-  'architecture',
-  'decision-record',
-  'runbook',
-  'handoff',
-  'postmortem',
-] as const
-export const wikiPageKindSchema = z.enum(WIKI_PAGE_KINDS)
-
-export const wikiPageSchema = z.object({
-  object: z.literal('projects.wiki-page'),
-  id: z.string(),
-  tenantId: z.string(),
-  projectId: z.string(),
-  slug: z.string(),
-  title: z.string(),
-  body: z.string(),
-  contentFormat: z.string().optional(),
-  content: z.unknown().optional(),
-  contentSchemaVersion: z.number().nullable().optional(),
-  currentRevisionId: z.string().nullable().optional(),
-  parentPageId: z.string().nullable(),
-  issueId: z.string().nullable(),
-  runId: z.string().nullable(),
-  kind: wikiPageKindSchema.nullable(),
-  planStanding: z.enum(['current', 'previous']).nullable().optional(),
-  linkRole: z.string().nullable().optional(),
-  planStatus: z
-    .enum(['draft', 'active', 'superseded', 'completed'])
-    .nullable()
-    .default(null),
-  planSourceRef: z.string().nullable().default(null),
-  planSummary: z.string().nullable().default(null),
-  revisionCount: z.number(),
-  authorUserId: z.string().nullable().default(null),
-  authorExecutionId: z.string().nullable().default(null),
-  createdAt: z.number(),
-  updatedAt: z.number(),
-})
-export type WikiPage = z.infer<typeof wikiPageSchema>
-export const wikiPageSummarySchema = wikiPageSchema.omit({
-  body: true,
-  content: true,
-  contentFormat: true,
-  contentSchemaVersion: true,
-  revisionCount: true,
-  authorUserId: true,
-  authorExecutionId: true,
-})
-export type WikiPageSummary = z.infer<typeof wikiPageSummarySchema>
-export const wikiPageSummaryListSchema = createListSchema(wikiPageSummarySchema)
-export type WikiPageSummaryList = z.infer<typeof wikiPageSummaryListSchema>
-export const wikiPageListSchema = createListSchema(wikiPageSchema)
-export type WikiPageList = z.infer<typeof wikiPageListSchema>
-
-export const wikiRevisionSchema = z.object({
-  object: z.literal('projects.wiki-revision'),
-  id: z.string(),
-  pageId: z.string(),
-  title: z.string(),
-  body: z.string(),
-  contentFormat: z.string().optional(),
-  content: z.unknown().optional(),
-  contentSchemaVersion: z.number().nullable().optional(),
-  authorUserId: z.string().nullable(),
-  authorExecutionId: z.string().nullable().default(null),
-  createdAt: z.number(),
-})
-export type WikiRevision = z.infer<typeof wikiRevisionSchema>
-export const wikiRevisionListSchema = createListSchema(wikiRevisionSchema)
-export type WikiRevisionList = z.infer<typeof wikiRevisionListSchema>
-
 export const clientGrantSchema = z.object({
   object: z.literal('projects.client-grant'),
   id: z.string(),
@@ -2730,7 +2653,6 @@ export const clientGrantSchema = z.object({
   allowFiles: z.boolean(),
   allowTime: z.boolean(),
   allowInvoices: z.boolean(),
-  allowWiki: z.boolean(),
   invitedBy: z.string().nullable(),
   revokedAt: z.number().nullable(),
   createdAt: z.number(),
@@ -2817,55 +2739,6 @@ export interface UpdateDiscussionPostInput {
   authorUserId: string
 }
 
-export interface ListWikiPagesQuery {
-  issueId?: string
-  runId?: string
-  limit?: number
-  startingAfter?: string
-  parentPageId?: string | null
-}
-
-export interface CreateWikiPageInput {
-  title: string
-  body?: string
-  contentFormat?: 'markdown' | 'richdoc'
-  content?: unknown
-  slug?: string
-  parentPageId?: string | null
-  issueId?: string | null
-  runId?: string | null
-  planStatus?: 'draft' | 'active' | 'superseded' | 'completed' | null
-  planSourceRef?: string | null
-  planSummary?: string | null
-  kind?: z.infer<typeof wikiPageKindSchema> | null
-  authorUserId?: string
-  authorExecutionId?: string
-}
-
-export interface UpdateWikiPageInput {
-  title?: string
-  body?: string
-  contentFormat?: 'markdown' | 'richdoc'
-  content?: unknown
-  expectedRevisionId?: string
-  parentPageId?: string | null
-  issueId?: string | null
-  runId?: string | null
-  planStatus?: 'draft' | 'active' | 'superseded' | 'completed' | null
-  planSourceRef?: string | null
-  planSummary?: string | null
-  kind?: z.infer<typeof wikiPageKindSchema> | null
-  authorUserId?: string
-  authorExecutionId?: string
-}
-
-export interface RestoreWikiRevisionInput {
-  revisionId: string
-  expectedRevisionId?: string
-  authorUserId?: string
-  authorExecutionId?: string
-}
-
 export interface InviteClientGrantInput {
   userId: string
   invitedBy?: string
@@ -2874,7 +2747,6 @@ export interface InviteClientGrantInput {
   allowFiles?: boolean
   allowTime?: boolean
   allowInvoices?: boolean
-  allowWiki?: boolean
 }
 
 export interface UpdateClientGrantInput {
@@ -2883,7 +2755,6 @@ export interface UpdateClientGrantInput {
   allowFiles?: boolean
   allowTime?: boolean
   allowInvoices?: boolean
-  allowWiki?: boolean
 }
 
 export interface CreateAttachmentLinkInput {
@@ -2999,20 +2870,6 @@ export const portalDiscussionDetailSchema = z.object({
 export type PortalDiscussionDetail = z.infer<
   typeof portalDiscussionDetailSchema
 >
-
-export const portalWikiPageSchema = z.object({
-  object: z.literal('portal.wiki-page'),
-  id: z.string(),
-  projectId: z.string(),
-  slug: z.string(),
-  title: z.string(),
-  body: z.string(),
-  parentPageId: z.string().nullable(),
-  updatedAt: z.number(),
-})
-export type PortalWikiPage = z.infer<typeof portalWikiPageSchema>
-export const portalWikiPageListSchema = createListSchema(portalWikiPageSchema)
-export type PortalWikiPageList = z.infer<typeof portalWikiPageListSchema>
 
 export const portalAttachmentSchema = z.object({
   object: z.literal('portal.attachment'),
@@ -3615,6 +3472,8 @@ export const trackingPolicySnapshotSchema = z.object({
   reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),
   verificationPolicy: z.enum(['off', 'recommended', 'required']),
   docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
+  docsEnforcementPolicy: z.enum(['advisory', 'required-for-health']).optional(),
+  docsTier1Gate: z.boolean().optional(),
   reconciliationPolicy: z.enum(['off', 'recommended', 'required']),
   developmentLinkPolicy: z.enum(['off', 'when-known', 'required-for-health']),
 })
@@ -3650,13 +3509,14 @@ export const runSchema = z.object({
     .optional(),
   createdByUserId: z.string().nullable(),
   sourceRef: z.string().nullable(),
-  planPageId: z.string().nullable().default(null),
+  planId: z.string().nullable().default(null),
   planRevisionId: z.string().nullable().default(null),
   harnessSessionId: z.string().nullable().default(null),
   executionPattern: executionPatternSchema.nullable().default(null),
   baseRevision: z.string().nullable().default(null),
   result: runResultSchema.nullable().default(null),
   completionSummary: z.string().nullable().default(null),
+  docsStatus: z.string().nullable().default(null),
   trackingPolicySnapshot: trackingPolicySnapshotSchema.nullable().default(null),
   reconciledAt: z.number().nullable().optional(),
   reconciledByExecutionId: z.string().nullable().optional(),
@@ -3678,7 +3538,7 @@ export const runPlanAdoptionSchema = z.object({
   tenantId: z.string(),
   runId: z.string(),
   sequence: z.number().int(),
-  planPageId: z.string(),
+  planId: z.string(),
   planRevisionId: z.string(),
   relation: z.enum(['initial', 'adopted']),
   reason: z.string().nullable(),
@@ -3698,7 +3558,7 @@ export type CreateRunInput = {
   targets?: string[]
   sourceRef?: string | null
   createdByUserId?: string | null
-  planPageId?: string | null
+  planId?: string | null
   planRevisionId?: string | null
   harnessSessionId?: string | null
   executionPattern?: z.infer<typeof executionPatternSchema> | null
@@ -3716,7 +3576,7 @@ export type UpdateRunInput = {
   targets?: string[]
   startedAt?: number | null
   completedAt?: number | null
-  planPageId?: string | null
+  planId?: string | null
   planRevisionId?: string | null
   expectedCurrentRevisionId?: string | null
   planAdoptionReason?: string | null
@@ -3898,7 +3758,7 @@ export const runTaskSchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   issueId: z.string(),
-  planPageId: z.string().nullable(),
+  planId: z.string().nullable(),
   milestoneKey: z.string().nullable(),
   parentTaskId: z.string().nullable(),
   key: z.string().nullable(),
@@ -3934,7 +3794,7 @@ export type CreateRunTaskInput = {
   content?: string | null
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
-  planPageId?: string | null
+  planId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>
@@ -3957,7 +3817,7 @@ export type UpdateRunTaskInput = {
   content?: string | null
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
-  planPageId?: string | null
+  planId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>
@@ -4383,6 +4243,14 @@ export const developmentTrackingPolicySchema = z.object({
   reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),
   verificationPolicy: z.enum(['off', 'recommended', 'required']),
   docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
+  docsEnforcementPolicy: z
+    .enum(['advisory', 'required-for-health'])
+    .default('advisory'),
+  docsTier1Gate: z.boolean().default(false),
+  docsRigor: z
+    .enum(['lightweight', 'standard', 'regulated'])
+    .default('lightweight'),
+  docsSignoffPolicy: z.enum(['off', 'required']).default('off'),
   reconciliationPolicy: z
     .enum(['off', 'recommended', 'required'])
     .default('recommended'),

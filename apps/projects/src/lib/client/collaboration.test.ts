@@ -5,7 +5,6 @@ import {
   discussionsClient,
   followsClient,
   visibilityClient,
-  wikiClient,
 } from './collaboration'
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -77,17 +76,6 @@ describe('discussionsClient', () => {
     expect(url).toBe('/api/projects/prj_1/discussions/dis_1/posts')
     expect(init?.method).toBe('POST')
     expect(JSON.parse(init?.body as string)).toEqual({ body: 'Agreed' })
-  })
-})
-
-describe('wikiClient', () => {
-  it('restores a revision through the restore route', async () => {
-    await wikiClient.restore('prj_1', 'home', { revisionId: 'rev_3' })
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/projects/prj_1/wiki/home/restore')
-    expect(init?.method).toBe('POST')
-    expect(JSON.parse(init?.body as string)).toEqual({ revisionId: 'rev_3' })
   })
 })
 

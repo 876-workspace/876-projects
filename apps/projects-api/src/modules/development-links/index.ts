@@ -2,6 +2,8 @@ export * from './development-links.routes.js'
 export {
   mergedPullRequestSchema,
   reconcileSignedMerge,
+  SignedMergeRepositoryMismatchError,
+  type MergedPullRequestEvent,
 } from './development-links.github.js'
 export * from './development-links.service.js'
 export * from './development-links.schemas.js'

@@ -8,7 +8,6 @@ import type {
   UpdateProjectInput,
 } from '@876/projects/contracts'
 import {
-  contentLooksLikeProcedure,
   lintIssue,
   lintTaskList,
   validateSemanticTasks,
@@ -101,7 +100,6 @@ import {
   formatTimeReport,
   formatTimeSummary,
   formatVerification,
-  formatWikiPage,
   formatWorkloadReport,
   formatWorkReport,
   formatWorkflowStateList,
@@ -152,10 +150,6 @@ import {
   timeEntriesListSchema,
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
-  wikiPageGetSchema,
-  wikiPageCreateSchema,
-  wikiPagesListSchema,
-  wikiPageUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
@@ -2060,99 +2054,6 @@ export async function handleActivityList(
     items: result.data.items,
     nextCursor: result.data.nextCursor,
     hasMore: result.data.hasMore,
-  })
-}
-
-export async function handleWikiPageCreate(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
-  const parsed = wikiPageCreateSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const { projectId, ...input } = parsed.data
-  const result = await client.wiki.create(
-    config.organizationId,
-    projectId,
-    input
-  )
-  if (result.error) return toolError(result.error)
-  const planAdvisory =
-    parsed.data.body && contentLooksLikeProcedure(parsed.data.body)
-      ? '\nWarning [ISSUE_PLAN_PREFERRED]: This looks like an Issue solution plan. Use issue_plan_upsert instead of a generic Wiki page; tracking setup creates no generic Wiki content.'
-      : ''
-  return toolSuccess(formatWikiPage(result.data) + planAdvisory, {
-    page: result.data,
-  })
-}
-export async function handleWikiPagesList(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = wikiPagesListSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const { projectId, ...query } = parsed.data
-  const result = await client.wiki.summaries(
-    config.organizationId,
-    projectId,
-    query
-  )
-  if (result.error) return toolError(result.error)
-  const text = result.data.data
-    .map((page) => `${page.id} — ${page.title} (${page.kind ?? 'document'})`)
-    .join('\n')
-  return toolSuccess(
-    `${text || 'No linked documents.'}${result.data.has_more ? '\nMore documents available; continue with startingAfter.' : ''}`,
-    { pages: result.data }
-  )
-}
-export async function handleWikiPageUpdate(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = wikiPageUpdateSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const { projectId, page, ...input } = parsed.data
-  // Canonical shared knowledge: orchestrator-only. Workers report findings
-  // through execution reports and proposals instead.
-  const wikiAuthz = requireWriteCapability(config, 'documentation.manage')
-  if (wikiAuthz) return wikiAuthz
-  const result = await client.wiki.update(
-    config.organizationId,
-    projectId,
-    page,
-    input
-  )
-  if (result.error) return toolError(result.error)
-  return toolSuccess(formatWikiPage(result.data), { page: result.data })
-}
-
-export async function handleWikiPageGet(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = wikiPageGetSchema.safeParse(args)
-  if (!parsed.success)
-    return toolError({
-      code: 'validation/invalid-arguments',
-      message: parsed.error.issues
-        .map((i) => `${i.path.join('.')}: ${i.message}`)
-        .join(', '),
-    })
-
-  const result = await client.wiki.retrieve(
-    config.organizationId,
-    parsed.data.projectId,
-    parsed.data.page
-  )
-  if (result.error !== null) return toolError(result.error)
-
-  return toolSuccess(formatWikiPage(result.data), {
-    page: result.data,
   })
 }
 

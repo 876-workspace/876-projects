@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../projects/index.js', () => ({ resolveProject: mocks.project }))
+vi.mock('../plans/index.js', () => ({
+  findPlanRevisionBody: mocks.plan,
+}))
 vi.mock('./software.repository.js', () => ({
   findTourIssue: mocks.issue,
   listTourRuns: mocks.runs,
-  findTourPlanRevision: mocks.plan,
   listTourFinalReports: mocks.reports,
   listTourDecisions: mocks.decisions,
   listTourChecks: mocks.checks,
@@ -47,7 +49,7 @@ beforeEach(() => {
       status: 'completed',
       docsStatus: null,
       completionSummary: null,
-      planPageId: null,
+      planId: null,
       planRevisionId: null,
     },
     {
@@ -56,7 +58,7 @@ beforeEach(() => {
       status: 'failed',
       docsStatus: null,
       completionSummary: null,
-      planPageId: null,
+      planId: null,
       planRevisionId: null,
     },
   ])
@@ -93,7 +95,7 @@ describe('Change Tour projection', () => {
         status: 'completed',
         docsStatus: null,
         completionSummary: 'Second change',
-        planPageId: null,
+        planId: null,
         planRevisionId: null,
       },
       {
@@ -102,13 +104,13 @@ describe('Change Tour projection', () => {
         status: 'completed',
         docsStatus: null,
         completionSummary: 'First change',
-        planPageId: 'page-1',
+        planId: 'page-1',
         planRevisionId: 'revision-1',
       },
     ])
     mocks.plan.mockResolvedValue({
       id: 'revision-1',
-      pageId: 'page-1',
+      planId: 'page-1',
       body: '**Goal:** Customers can be created.',
     })
     mocks.decisions.mockResolvedValue([
@@ -122,7 +124,7 @@ describe('Change Tour projection', () => {
     const result = await getChangeTour('org-1', 'project-1', 'PROJ-1', 'run-1')
     expect(result.data?.run.id).toBe('run-1')
     expect(result.data?.whatChanged).toBe('First change')
-    expect(result.data?.plan?.revisionId).toBe('revision-1')
+    expect(result.data?.plan?.planRevisionId).toBe('revision-1')
     expect(result.data?.deviations).toHaveLength(1)
     expect(mocks.decisions).toHaveBeenCalledWith('tenant-1', 'run-1')
   })

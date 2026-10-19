@@ -29,8 +29,8 @@ import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 
 const project = z.string().trim().min(1).describe('Existing Project ID or key.')
-const ref = z.string().trim().min(1).describe('Existing Plan page ID or slug.')
-const item = z.strictObject({ projectId: project, planRef: ref })
+const planId = z.string().trim().min(1).describe('Existing Plan ID.')
+const item = z.strictObject({ projectId: project, planId })
 const read = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -103,7 +103,7 @@ export function registerPlanningTools(
         'Replace current plans with an existing successor atomically. Preserves history and revision-pinned evidence, records lineage and activity, and updates the target primary plan. Does not start execution.',
       inputSchema: z.strictObject({
         projectId: project,
-        planRef: ref,
+        planId,
         ...planSupersedeSchema.omit({ authorUserId: true }).shape,
         authorExecutionId: z
           .string()
@@ -121,11 +121,11 @@ export function registerPlanningTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const { projectId, planRef, ...input } = args
+      const { projectId, planId, ...input } = args
       const result = await client.plans.supersede(
         config.organizationId,
         projectId,
-        planRef,
+        planId,
         { ...input, authorUserId: config.defaultUserId }
       )
       if (result.error) return toolError(result.error)
@@ -238,7 +238,7 @@ export function registerPlanningTools(
     'plan_get',
     {
       description:
-        'Read one Plan, its Wiki body, associations, authorship and exact Run revision pins.',
+        'Read one Plan, its body, associations, authorship and exact Run revision pins.',
       inputSchema: item,
       outputSchema: z.object({ plan: planSchema }),
       annotations: read,
@@ -247,7 +247,7 @@ export function registerPlanningTools(
       const result = await client.plans.retrieve(
         config.organizationId,
         args.projectId,
-        args.planRef
+        args.planId
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(
@@ -260,7 +260,7 @@ export function registerPlanningTools(
     'plan_create',
     {
       description:
-        'Create a draft planning document over Wiki without creating Issues or starting a Run. Supply a subject-only title (no "Plan" prefix or suffix; kind badges render separately). Use issue_plan_upsert for canonical Issue plans.',
+        'Create a draft planning document without creating Issues or starting a Run. Supply a subject-only title (no "Plan" prefix or suffix; kind badges render separately). Use issue_plan_upsert for canonical Issue plans.',
       inputSchema: z.strictObject({
         projectId: project,
         input: planMcpCreateSchema.describe(
@@ -311,7 +311,7 @@ export function registerPlanningTools(
       const result = await client.plans.update(
         config.organizationId,
         args.projectId,
-        args.planRef,
+        args.planId,
         withSubjectOnlyTitle(args.input)
       )
       if (result.error) return toolError(result.error)
@@ -347,7 +347,7 @@ export function registerPlanningTools(
       const result = await client.plans.linksUpdate(
         config.organizationId,
         args.projectId,
-        args.planRef,
+        args.planId,
         args.associations,
         { authorExecutionId: args.authorExecutionId }
       )
@@ -358,8 +358,7 @@ export function registerPlanningTools(
   server.registerTool(
     'plan_history',
     {
-      description:
-        'Read bounded Wiki revision history and authorship for one Plan.',
+      description: 'Read bounded revision history and authorship for one Plan.',
       inputSchema: item.extend({
         limit: z
           .number()
@@ -383,7 +382,7 @@ export function registerPlanningTools(
       const result = await client.plans.history(
         config.organizationId,
         args.projectId,
-        args.planRef,
+        args.planId,
         { limit: args.limit, starting_after: args.starting_after }
       )
       if (result.error) return toolError(result.error)
@@ -399,7 +398,7 @@ export function registerPlanningTools(
         'Export one Plan as Markdown, semantic static HTML, or self-contained HTML with its stable web URL. HTML builds on the sanitized static renderer and never executes scripts; self-contained output embeds approved images within budget and discloses remote references.',
       inputSchema: z.strictObject({
         projectId: project,
-        planRef: ref,
+        planId,
         format: planExportFormatSchema
           .optional()
           .describe('Export profile; defaults to markdown.'),
@@ -419,7 +418,7 @@ export function registerPlanningTools(
       const result = await client.plans.export(
         config.organizationId,
         args.projectId,
-        args.planRef,
+        args.planId,
         {
           ...(args.format ? { format: args.format } : {}),
           ...(args.revisionId ? { revisionId: args.revisionId } : {}),

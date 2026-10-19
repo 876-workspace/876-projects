@@ -172,19 +172,19 @@ export async function PlanData({
   orgId,
   userId,
   projectId,
-  planRef,
+  planId,
   canEdit,
   editing = false,
 }: {
   orgId: string
   userId?: string
   projectId: string
-  planRef: string
+  planId: string
   canEdit: boolean
   editing?: boolean
 }) {
-  const result = await projects.plans.retrieve(orgId, projectId, planRef)
-  if (result.error?.code === 'projects/wiki-page-not-found') notFound()
+  const result = await projects.plans.retrieve(orgId, projectId, planId)
+  if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
       <ProjectsNotice
@@ -206,7 +206,7 @@ export async function PlanData({
                 tenantId: orgId,
                 userId,
                 projectId,
-                pageId: plan.page.id,
+                planId: plan.id,
                 kind: 'plan',
               }
             : null
@@ -379,12 +379,6 @@ export async function PlanData({
               ))}
             </ol>
           )}
-          <Link
-            className={`${linkClass} mt-3 inline-block`}
-            href={`/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(plan.id)}`}
-          >
-            Full Wiki history
-          </Link>
         </section>
       </aside>
     </div>

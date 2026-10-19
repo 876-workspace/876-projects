@@ -13,6 +13,15 @@ export {
 } from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
+export {
+  archetypeForProfile,
+  composeCategoryGroups,
+  DEFAULT_ARCHETYPE_GROUPS,
+  DOCS_ARCHETYPES,
+  type DocsArchetype,
+} from './docs-archetypes'
+export * from './fingerprints'
+export * from './doc-generators'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
 export * from './issue-delivery-projection'
@@ -681,19 +690,6 @@ export type {
   ReasoningEffort,
   CanonicalReasoningEffort,
 } from './delivery-enums'
-export {
-  wikiPageSchema,
-  wikiPageSummarySchema,
-  wikiPageSummaryListSchema,
-  wikiRevisionSchema,
-  wikiPageKindSchema,
-} from './types'
-export type {
-  WikiPage,
-  WikiPageSummary,
-  WikiPageSummaryList,
-  WikiRevision,
-} from './types'
 export * from './plans'
 export * from './plan-artifacts'
 export * from './record-attachments'
@@ -703,3 +699,4 @@ export * from './work-lints'
 export * from './task-mirror'
 export * from './types/plan-lineage'
 export * from './types/modules'
+export * from './types/docs'

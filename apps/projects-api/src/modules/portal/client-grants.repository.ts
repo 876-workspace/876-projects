@@ -63,7 +63,6 @@ export async function createGrant(params: {
   allowFiles: boolean
   allowTime: boolean
   allowInvoices: boolean
-  allowWiki: boolean
   invitedBy: string | null
   createdAt: bigint
   updatedAt: bigint
@@ -80,7 +79,6 @@ export async function updateGrant(
     allowFiles?: boolean
     allowTime?: boolean
     allowInvoices?: boolean
-    allowWiki?: boolean
     revokedAt?: bigint | null
     updatedAt: bigint
   }

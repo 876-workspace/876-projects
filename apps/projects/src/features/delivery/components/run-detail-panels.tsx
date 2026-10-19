@@ -259,6 +259,11 @@ export function RunTrackingHealthPanel({
                       ? stepsLabel
                       : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
                         requirement.kind)}
+                    {!satisfied && !notRequired && requirement.reason ? (
+                      <span className="text-fg-muted block truncate text-[11.5px]">
+                        {requirement.reason}
+                      </span>
+                    ) : null}
                   </span>
                   <StatusDot
                     tone={

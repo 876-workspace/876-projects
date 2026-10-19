@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   diffMarkdownLines,
+  mergeMarkdownLines,
   RICHDOC_TEXTDIFF_MAX_LINE_CHARS,
   RICHDOC_TEXTDIFF_MAX_LINES,
 } from './textdiff'
@@ -54,5 +55,33 @@ describe('diffMarkdownLines', () => {
     const long = 'x'.repeat(RICHDOC_TEXTDIFF_MAX_LINE_CHARS + 1)
     const diff = diffMarkdownLines(long, `${long}y`)
     expect(diff.truncated).toBe(true)
+  })
+})
+
+describe('mergeMarkdownLines', () => {
+  it('merges independent paragraph replacements', () => {
+    expect(
+      mergeMarkdownLines(
+        'one\n\ntwo\n\nthree',
+        'ONE\n\ntwo\n\nthree',
+        'one\n\ntwo\n\nTHREE'
+      )
+    ).toBe('ONE\n\ntwo\n\nTHREE')
+  })
+  it('deduplicates identical edits and refuses conflicting replacements', () => {
+    expect(mergeMarkdownLines('old', 'same', 'same')).toBe('same')
+    expect(mergeMarkdownLines('old', 'a', 'b')).toBeNull()
+    expect(
+      mergeMarkdownLines('one\ntwo', 'one\na\ntwo', 'one\nb\ntwo')
+    ).toBeNull()
+  })
+  it('preserves independent insertions and deletions', () => {
+    expect(mergeMarkdownLines('a\nb\nc\nd', 'a\nc\nd', 'a\nb\nc\nd\ne')).toBe(
+      'a\nc\nd\ne'
+    )
+  })
+  it('fails closed when diff limits prevent a safe merge', () => {
+    const base = 'line\n'.repeat(RICHDOC_TEXTDIFF_MAX_LINES + 1)
+    expect(mergeMarkdownLines(base, `x${base}`, `${base}y`)).toBeNull()
   })
 })

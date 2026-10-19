@@ -185,6 +185,42 @@ export function projectRuntimeGuidance(
       'Tracking obligations remain; do not complete the Run from PR existence alone.',
       'development_context'
     )
+  // Progressive Docs reminders. The documentation requirement already
+  // encodes server-verified health, so guidance only surfaces it: failing
+  // health at any boundary, unresolved debt at handoff audits, and one
+  // startup nudge per implementing run. The three codes are mutually
+  // exclusive and the snapshot cache deduplicates repeat reads.
+  const docsRequirement = context.trackingHealth.requirements.find(
+    (r) => r.kind === 'documentation'
+  )
+  const docsBlocking =
+    docsRequirement !== undefined &&
+    !['satisfied', 'not-required'].includes(docsRequirement.state)
+  if (docsRequirement?.state === 'missing')
+    add(
+      'DOCS_HEALTH_FAILING',
+      `Docs health is failing: ${docsRequirement.reason ?? 'obligations lack valid resolution'}. Resolve obligations with docs_context, then docs_apply, then development_reconcile.`,
+      'docs_context'
+    )
+  else if (audit && docsRequirement?.state === 'pending')
+    add(
+      'DOCS_UNRESOLVED',
+      `Docs are unresolved at handoff: ${docsRequirement.reason ?? 'open debt'}. Reconcile before handoff; block or waive with structured evidence.`,
+      'development_reconcile',
+      'important'
+    )
+  else if (
+    boundary === 'startup' &&
+    active &&
+    context.run.status === 'implementing' &&
+    !docsBlocking
+  )
+    add(
+      'DOCS_CONTEXT_DUE',
+      'Durable changes need Docs. Resolve current obligations with docs_context before the first durable edit.',
+      'docs_context',
+      'info'
+    )
   return {
     generatedAt: now,
     assignment: {
@@ -224,6 +260,10 @@ export function projectRuntimeGuidance(
       prLinked: Boolean(pr),
       branch: context.run.workingBranch,
       pr: pr?.url ?? null,
+    },
+    docs: {
+      requirement: docsRequirement?.state ?? null,
+      reason: docsRequirement?.reason ?? null,
     },
     obligations,
   }

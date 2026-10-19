@@ -5,6 +5,7 @@ import {
 import { formatBrief, formatRunHandoff } from '@876/projects/delivery-brief'
 import { getError } from '../../http/errors.js'
 import * as developmentLinks from '../development-links/index.js'
+import * as docs from '../docs/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './delivery.repository.js'
@@ -146,6 +147,7 @@ export async function getCompactRunContext(
     planResult,
     requirements,
     sessionMetadata,
+    docsDebt,
   ] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),
     runTaskService.listRunTasks(organizationId, run.id),
@@ -159,6 +161,7 @@ export async function getCompactRunContext(
     run.harnessSessionId
       ? repository.getHarnessSessionMetadata(tenant.id, run.harnessSessionId)
       : Promise.resolve(null),
+    docs.getRunDocsDebt(tenant.id, run.projectId, run.id),
   ])
   if (tasks.error !== null) return { data: null, error: tasks.error }
   if (links.error !== null) return { data: null, error: links.error }
@@ -201,7 +204,7 @@ export async function getCompactRunContext(
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
   const completionState = {
-    run,
+    run: { ...run, docsDebt },
     steps,
     taskAttempts: requirements.taskAttempts,
     policy: requirements.policy,
@@ -269,7 +272,7 @@ export async function getCompactRunContext(
         executionPattern: run.executionPattern,
         baseRevision: run.baseRevision,
         workingBranch: run.workingBranch,
-        planPageId: run.planPageId,
+        planId: run.planId,
         planRevisionId: run.planRevisionId,
       },
       plan: plan
@@ -382,6 +385,7 @@ export async function getRunContext(
     links,
     reports,
     requirements,
+    docsDebt,
   ] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),
     repository.listBriefsByRun(tenant.id, run.id),
@@ -393,15 +397,17 @@ export async function getRunContext(
     developmentLinks.list(organizationId, run.issueId),
     repository.listCompletionReportsByRun(tenant.id, run.id),
     repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
+    docs.getRunDocsDebt(tenant.id, run.projectId, run.id),
   ])
 
   const serializedSteps = steps.map(serializeRunStep)
+  const runWithDocsDebt = { ...run, docsDebt }
   // Tracking v2: completion gating uses hard blockers only.
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
   const completionState = {
-    run,
+    run: runWithDocsDebt,
     steps,
     taskAttempts: requirements.taskAttempts,
     policy: requirements.policy,

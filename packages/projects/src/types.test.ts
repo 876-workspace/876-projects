@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   commentSchema,
   deletedSchema,
+  developmentTrackingPolicySchema,
   issueEventSchema,
   issueListSchema,
   issueSchema,
@@ -331,6 +332,55 @@ describe('other schemas', () => {
     expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data).toEqual(tombstone)
+    }
+  })
+})
+
+describe('developmentTrackingPolicySchema Docs enforcement', () => {
+  const basePolicy = {
+    object: 'projects.development-tracking-policy' as const,
+    id: 'dtp_1',
+    tenantId: 'ten_1',
+    projectId: 'prj_1',
+    trackingMode: 'standard' as const,
+    planPolicy: 'on-demand' as const,
+    nativeTaskSync: false,
+    briefPolicy: 'delegated-only' as const,
+    reportPolicy: 'all-executions' as const,
+    verificationPolicy: 'recommended' as const,
+    docsImpactPolicy: 'required' as const,
+    childResultVisibility: 'summary' as const,
+    repositoryBootstrapPolicy: 'link-if-known' as const,
+    transcriptCapture: 'off' as const,
+    traceCapture: 'off' as const,
+    captureMainAgent: true,
+    captureSubagents: true,
+    transcriptRetentionDays: 30,
+    traceRetentionDays: 30,
+    captureToolPayloads: false,
+    createdAt: 1680000000,
+    updatedAt: 1680000000,
+  }
+
+  it('defaults Docs enforcement to advisory with the Tier 1 gate off', () => {
+    const result = developmentTrackingPolicySchema.safeParse(basePolicy)
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.docsEnforcementPolicy).toBe('advisory')
+      expect(result.data.docsTier1Gate).toBe(false)
+    }
+  })
+
+  it('preserves explicit required-for-health and Tier 1 gate opt-ins', () => {
+    const result = developmentTrackingPolicySchema.safeParse({
+      ...basePolicy,
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.docsEnforcementPolicy).toBe('required-for-health')
+      expect(result.data.docsTier1Gate).toBe(true)
     }
   })
 })

@@ -21,6 +21,7 @@ import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
+import { retargetPathBinding } from './software.binding-repair.repository.js'
 
 export async function projectIdentityKinds(
   tenantId: string,
@@ -32,6 +33,187 @@ export async function projectIdentityKinds(
   for (const row of rows)
     kinds.set(row.projectId, [...(kinds.get(row.projectId) ?? []), row.kind])
   return kinds
+}
+
+/**
+ * Cross-module accessors. The Docs domain resolves entities, bindings,
+ * and Run change sets through these explicit service functions instead
+ * of reaching into this module's repository (see module-boundaries).
+ */
+export function findEntityById(
+  tenantId: string,
+  projectId: string,
+  entityId: string
+) {
+  return repository.getById(tenantId, projectId, entityId)
+}
+
+export function findEntityByKey(
+  tenantId: string,
+  projectId: string,
+  key: string
+) {
+  return repository.getByKey(tenantId, projectId, key)
+}
+
+export function createEntity(data: Prisma.SoftwareEntityUncheckedCreateInput) {
+  return repository.create(data)
+}
+
+export function listEntities(
+  tenantId: string,
+  projectId: string,
+  limit: number
+) {
+  return repository.listAll(tenantId, projectId, limit)
+}
+
+export function setEntityDocDepth(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docDepth: 'stub' | 'outline' | 'documented',
+  docPageId?: string | null
+) {
+  return repository.setDocDepth(
+    tenantId,
+    projectId,
+    entityId,
+    docDepth,
+    docPageId
+  )
+}
+
+export function upsertPathBinding(
+  data: Prisma.SoftwareBindingUncheckedCreateInput
+) {
+  return repository.upsertBinding(data)
+}
+
+export function linkBindingToEntity(
+  data: Prisma.SoftwareBindingLinkUncheckedCreateInput
+) {
+  return repository.createBindingLink(data)
+}
+
+export function findRunForReconcile(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return repository.findReconcileRun(tenantId, projectId, runId)
+}
+
+export function listRunChanges(tenantId: string, runId: string) {
+  return repository.listRunRepositoryChanges(tenantId, runId)
+}
+
+export function invalidateObservedBranchChanges(
+  tenantId: string,
+  repositoryId: string,
+  branch: string
+) {
+  return repository.invalidateObservedBranchChanges(
+    tenantId,
+    repositoryId,
+    branch
+  )
+}
+
+export async function recordObservedRunChange(
+  tenantId: string,
+  runId: string,
+  repositoryId: string,
+  observation: {
+    headRevision: string
+    headBranch: string
+    baseRevision: string
+    baseBranch: string
+    paths: Array<{ path: string; oldPath?: string; status: string }>
+  }
+) {
+  const sourceRef = [
+    'github-pr',
+    runId,
+    repositoryId,
+    encodeURIComponent(observation.headBranch),
+    observation.headRevision,
+    encodeURIComponent(observation.baseBranch),
+    observation.baseRevision,
+  ].join(':')
+  const now = BigInt(nowUnixSeconds())
+  await repository.withTransaction(async (tx) => {
+    await repository.lockReconcileRun(tx, tenantId, runId)
+    const existing = await repository.findTransactionRepositoryChange(
+      tx,
+      tenantId,
+      sourceRef
+    )
+    if (existing) {
+      await repository.confirmRepositoryChangeObservation(tx, existing.id, now)
+      return
+    }
+    await repository.createRepositoryChangeWithPaths(
+      tx,
+      {
+        id: generateId('repositoryChange'),
+        tenantId,
+        repositoryId,
+        runId,
+        source: 'github-pr',
+        sourceRef,
+        headRevision: observation.headRevision,
+        baseRevision: observation.baseRevision,
+        observedAt: now,
+      },
+      observation.paths.map((path) => ({
+        id: generateId('repositoryChangedPath'),
+        tenantId,
+        repositoryId,
+        path: path.path,
+        oldPath: path.oldPath ?? null,
+        status: path.status,
+        observedAt: now,
+      }))
+    )
+  })
+}
+
+export function lockRunForReconcile(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string
+) {
+  return repository.lockReconcileRun(tx, tenantId, runId)
+}
+
+export function recordRunDocsOutcome(
+  tx: Prisma.TransactionClient,
+  runId: string,
+  input: {
+    docsStatus: string
+    docsNote: string | null
+    publicContractChanged: boolean
+    headRevision: string | null
+    reconciledAt: bigint
+    reconciledByExecutionId: string | null
+    reconciliationSourceRef: string
+    documentationEvidence: Array<{
+      docsRevisionId: string
+      pageId: string
+      entityId?: string
+      obligationId?: string
+    }>
+    updatedAt: bigint
+  }
+) {
+  return repository.updateRunDocs(tx, runId, input)
+}
+
+export function runInTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>
+) {
+  return repository.withTransaction(fn)
 }
 
 export type ServiceResult<T> =
@@ -99,6 +281,7 @@ export async function list(
   filters: {
     q?: string
     kind?: string
+    reviewState?: string
     parentEntityId?: string | null
     path?: string
     limit?: number
@@ -186,7 +369,7 @@ export async function upsert(
     !(await repository.subjectBelongsToProject(
       scope.tenantId,
       scope.projectId,
-      'wiki-page',
+      'docs-page',
       input.docPageId
     ))
   )
@@ -450,6 +633,39 @@ export async function reviewBinding(
   if (!link)
     return { data: null, error: getError('projects/software-binding-invalid') }
   const now = toDbUnixSeconds(nowUnixSeconds())
+  if (input.action === 'retarget') {
+    let locator: string
+    try {
+      locator = normalizeRepositoryPath(input.locator ?? '')
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    }
+    const updated = await retargetPathBinding({
+      tenantId: scope.tenantId,
+      projectId: scope.projectId,
+      entityId: entity.id,
+      linkId: link.id,
+      locator,
+      now,
+    })
+    if (!updated)
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    return {
+      data: {
+        id: updated.id,
+        freshness: updated.freshness,
+        verifiedAt: null,
+        verifiedByKind: null,
+      },
+      error: null,
+    }
+  }
   const updated = await repository.updateBindingLink(
     link.id,
     input.action === 'mark-current'

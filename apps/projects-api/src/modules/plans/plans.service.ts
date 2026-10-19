@@ -1,0 +1,1115 @@
+import {
+  type CreateIssuePlanInput,
+  type CreatePlanInput,
+  type IssuePlan,
+  type Plan,
+  type PlansQuery,
+  type UpdatePlanInput,
+  type DocumentLink,
+  planCreateSchema,
+  planUpdateSchema,
+  planWebUrl,
+} from '@876/projects/contracts'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as tenants from '../tenants/index.js'
+import * as projects from '../projects/index.js'
+import {
+  resolveRevisionContent,
+  revisionConflictError,
+} from './plans.content.js'
+import * as repository from './plans.repository.js'
+import { replaceAssociations } from './plan-associations.repository.js'
+import { writeIssuePlan as persistIssuePlan } from './plan.repository.js'
+import * as issues from '../issues/index.js'
+import * as workStructure from '../work-structure/index.js'
+import * as delivery from '../delivery/index.js'
+import * as collaboration from '../collaboration/index.js'
+import * as planArtifacts from '../plan-artifacts/index.js'
+import { planWorkSchema, type PlanWorkInput } from '@876/projects/contracts'
+import { type PlanExport } from '@876/projects/contracts'
+import { planLineageSchema } from '@876/projects/contracts'
+import type { PlanExportRequest } from './plan-export.render.js'
+import { renderPlanExport } from './plan-export.render.js'
+import * as reads from './plans.reads.js'
+import {
+  isPlanKind,
+  serializePlanDetail,
+  serializePlanPageSummary,
+  serializePlanRecord,
+  serializePlanRevisionRecord,
+  serializePlanSnapshot,
+  serializePlanSummary,
+  toPlanRow,
+} from './serializers.js'
+import type {
+  SerializedPlanPage,
+  SerializedPlanRevision,
+} from './plan-serializers.js'
+import { associationTitles } from './plans.repository.js'
+
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+function timestamp() {
+  return toDbUnixSeconds(nowUnixSeconds())
+}
+
+async function scope(organizationId: string, projectRef: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
+}
+
+export async function list(
+  organizationId: string,
+  projectRef: string,
+  query: PlansQuery
+) {
+  return listPlans(organizationId, projectRef, {
+    limit: query.limit,
+    starting_after: query.starting_after,
+    status: query.status,
+    kind: query.kind,
+    milestone_id: query.milestoneId,
+    q: query.q,
+  })
+}
+
+export async function retrieve(
+  organizationId: string,
+  projectRef: string,
+  planId: string
+): Promise<ServiceResult<Plan>> {
+  return retrievePlan(organizationId, projectRef, planId)
+}
+
+export async function writeIssuePlan(
+  organizationId: string,
+  projectId: string,
+  issueId: string,
+  slug: string,
+  body: CreateIssuePlanInput
+): Promise<ServiceResult<IssuePlan>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const content = resolveRevisionContent({
+    body: body.bodyMarkdown,
+    content: body.content,
+    contentFormat: body.contentFormat,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'richdoc') {
+    const pinError = await planArtifacts.validatePins(
+      tenant.id,
+      projectId,
+      content.data.doc
+    )
+    if (pinError) return { data: null, error: pinError }
+  }
+  if (content.data.format === 'markdown' && !body.bodyMarkdown) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'bodyMarkdown',
+        description: 'A Markdown plan revision requires bodyMarkdown.',
+      }),
+    }
+  }
+  const result = await persistIssuePlan({
+    ...body,
+    bodyMarkdown: content.data.body,
+    contentFormat: content.data.format,
+    contentJson:
+      content.data.format === 'richdoc' ? content.data.doc : undefined,
+    expectedRevisionId: body.expectedRevisionId ?? null,
+    status: body.status ?? 'active',
+    tenantId: tenant.id,
+    projectId,
+    issueId,
+    slug,
+    timestamp: timestamp(),
+  })
+  if (result.status === 'primary-plan')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: `Revise the current primary Plan ${result.planId} using plan_update.`,
+      }),
+    }
+  if (result.status === 'run-closed')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'The plan run must be mutable and belong to the same issue.',
+      }),
+    }
+  if (result.status === 'conflict')
+    return {
+      data: null,
+      error: revisionConflictError(
+        body.expectedRevisionId,
+        result.currentRevisionId
+      ),
+    }
+  const { page, revision, revisionCount } = result
+  return {
+    data: {
+      object: 'projects.plan',
+      webUrl: planWebUrl(
+        page.projectId,
+        page.id,
+        process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL
+      ),
+      id: page.id,
+      tenantId: page.tenantId,
+      projectId: page.projectId,
+      issueId,
+      runId: body.runId ?? null,
+      revisionId: revision.id,
+      status: body.status ?? 'active',
+      sourceRef: page.sourceRef,
+      createdByUserId:
+        revision.draftedByKind === 'user' ? revision.draftedById : null,
+      createdByExecutionId:
+        revision.draftedByKind === 'execution' ? revision.draftedById : null,
+      title: revision.title,
+      summary: page.summary,
+      bodyMarkdown: revision.bodyMarkdown,
+      contentFormat:
+        revision.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
+      revisionCount,
+      createdAt: Number(page.createdAt),
+      updatedAt: Number(revision.createdAt),
+    },
+    error: null,
+  }
+}
+
+export async function create(
+  organizationId: string,
+  projectRef: string,
+  input: CreatePlanInput,
+  captureId?: string
+) {
+  const body = planCreateSchema.parse(input)
+  const resolved = await scope(organizationId, projectRef)
+  if (resolved.error) return resolved
+  const authorError = await collaboration.validateExecutionAuthor(
+    organizationId,
+    resolved.data.projectId,
+    null,
+    body.authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
+  const content = resolveRevisionContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'richdoc') {
+    const pinError = await planArtifacts.validatePins(
+      resolved.data.tenantId,
+      resolved.data.projectId,
+      content.data.doc
+    )
+    if (pinError) return { data: null, error: pinError }
+  }
+  if (content.data.format === 'markdown' && !body.body && !captureId) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown plan requires a body.',
+      }),
+    }
+  }
+  const result = await repository.createPlan(
+    resolved.data.tenantId,
+    resolved.data.projectId,
+    {
+      ...body,
+      body: content.data.body,
+      contentFormat: content.data.format,
+      contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+      contentSchemaVersion:
+        content.data.format === 'richdoc' ? content.data.doc.version : null,
+    },
+    timestamp(),
+    captureId
+  )
+  if (result.error)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: result.error,
+      }),
+    }
+  return retrieve(organizationId, resolved.data.projectId, result.planId!)
+}
+
+export async function history(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  query: { limit: number; starting_after?: string }
+) {
+  return planHistory(organizationId, projectRef, planId, query)
+}
+
+export type { PlanExportRequest } from './plan-export.render.js'
+
+export async function update(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  input: UpdatePlanInput
+) {
+  const body = planUpdateSchema.parse(input)
+  const current = await retrieve(organizationId, projectRef, planId)
+  if (current.error) return current
+  if (current.data.kind === 'implementation')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Use issue_plan_upsert to revise a canonical Issue Plan.',
+      }),
+    }
+  const authorError = await collaboration.validateExecutionAuthor(
+    organizationId,
+    current.data.projectId,
+    null,
+    body.authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
+  if (body.expectedRevisionId === undefined) {
+    return {
+      data: null,
+      error: revisionConflictError(
+        undefined,
+        current.data.page.currentRevisionId ?? null
+      ),
+    }
+  }
+  const latest = current.data.page
+  const hasContentWrite =
+    body.body !== undefined ||
+    body.content !== undefined ||
+    body.contentFormat !== undefined
+  const content = hasContentWrite
+    ? resolveRevisionContent({
+        body: body.body,
+        content: body.content,
+        contentFormat: body.contentFormat,
+      })
+    : null
+  if (content?.error) return { data: null, error: content.error }
+  if (content?.data.format === 'richdoc') {
+    const pinError = await planArtifacts.validatePins(
+      current.data.page.tenantId,
+      current.data.projectId,
+      content.data.doc
+    )
+    if (pinError) return { data: null, error: pinError }
+  }
+  const written = await repository.updatePlan(
+    current.data.page.tenantId,
+    current.data.projectId,
+    current.data.id,
+    {
+      ...body,
+      // Metadata-only writes inherit the latest snapshot verbatim so rich
+      // pages are never downgraded by a status change.
+      body: content ? content.data.body : latest.body,
+      contentFormat: content
+        ? content.data.format
+        : latest.contentFormat === 'richdoc'
+          ? 'richdoc'
+          : 'markdown',
+      contentJson: content
+        ? content.data.format === 'richdoc'
+          ? content.data.doc
+          : null
+        : (latest.content ?? null),
+      contentSchemaVersion: content
+        ? content.data.format === 'richdoc'
+          ? content.data.doc.version
+          : null
+        : (latest.contentSchemaVersion ?? null),
+    },
+    timestamp(),
+    body.expectedRevisionId
+  )
+  if (written.status === 'not-found')
+    return { data: null, error: getError('projects/plan-not-found') }
+  if (written.status === 'invalid-status')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'status',
+        description: written.error,
+      }),
+    }
+  if (written.status === 'conflict')
+    return {
+      data: null,
+      error: revisionConflictError(
+        body.expectedRevisionId,
+        written.currentRevisionId
+      ),
+    }
+  return retrieve(organizationId, projectRef, current.data.id)
+}
+
+export async function linksUpdate(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  links: DocumentLink[],
+  authorUserId?: string,
+  authorExecutionId?: string
+) {
+  const current = await retrieve(organizationId, projectRef, planId)
+  if (current.error) return current
+  const authorError = await collaboration.validateExecutionAuthor(
+    organizationId,
+    current.data.projectId,
+    null,
+    authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
+  const invalid = await replaceAssociations(
+    current.data.page,
+    links,
+    timestamp(),
+    authorUserId,
+    authorExecutionId
+  )
+  if (invalid)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', { description: invalid }),
+    }
+  return retrieve(organizationId, projectRef, current.data.id)
+}
+
+export async function createWork(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  input: PlanWorkInput,
+  authorUserId: string
+) {
+  const body = planWorkSchema.parse(input)
+  let current = await retrieve(organizationId, projectRef, planId)
+  if (current.error) return current
+  if (
+    current.data.associations.length +
+      (body.action === 'create-issues' ? body.items.length : 1) >
+    100
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'A Plan supports at most 100 associations.',
+      }),
+    }
+  const plan = current.data
+  if (body.action === 'plan') {
+    const issue = await issues.retrieve(organizationId, body.issueId)
+    if (issue.error) return issue
+    if (issue.data.projectId !== plan.projectId)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'The Issue must belong to this Project.',
+        }),
+      }
+    const canonical = await delivery.upsertIssuePlan(
+      organizationId,
+      issue.data.id,
+      {
+        title: plan.title,
+        bodyMarkdown: plan.page.body,
+        summary: plan.summary,
+        sourceRef: plan.id,
+        status: 'active',
+        createdByUserId: authorUserId,
+      }
+    )
+    if (canonical.error) return canonical
+    return linksUpdate(
+      organizationId,
+      projectRef,
+      planId,
+      [
+        ...plan.associations.filter(
+          (link) =>
+            !(
+              link.targetType === 'issue' &&
+              link.targetId === issue.data.id &&
+              link.relation === 'plans'
+            )
+        ),
+        { targetType: 'issue', targetId: issue.data.id, relation: 'plans' },
+      ],
+      authorUserId
+    )
+  }
+  if (body.action === 'create-milestone') {
+    const milestone = await workStructure.milestoneDetails.createMilestone(
+      organizationId,
+      {
+        projectId: plan.projectId,
+        key: body.key,
+        name: body.name,
+        description: body.description ?? plan.summary,
+        startDate: body.startDate,
+        targetDate: body.targetDate,
+        ownerUserId: body.ownerUserId,
+        actorUserId: authorUserId,
+      }
+    )
+    if (milestone.error) return milestone
+    return linksUpdate(
+      organizationId,
+      projectRef,
+      planId,
+      [
+        ...plan.associations,
+        {
+          targetType: 'milestone',
+          targetId: milestone.data.id,
+          relation: 'plans',
+        },
+      ],
+      authorUserId
+    )
+  }
+
+  const linkedMilestoneIds = plan.associations
+    .filter(
+      (link) => link.targetType === 'milestone' && link.relation === 'plans'
+    )
+    .map((link) => link.targetId)
+  let milestoneId = body.milestoneId
+  if (milestoneId === undefined) {
+    if (linkedMilestoneIds.length > 1)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description:
+            'Choose one linked Milestone or explicitly select No Milestone before creating Issues from this Plan.',
+        }),
+      }
+    milestoneId = linkedMilestoneIds[0] ?? null
+  }
+  if (milestoneId) {
+    const milestones = await workStructure.listMilestones(
+      organizationId,
+      plan.projectId
+    )
+    if (milestones.error) return milestones
+    if (!milestones.data.some((milestone) => milestone.id === milestoneId))
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'The selected Milestone must belong to this Project.',
+        }),
+      }
+  }
+
+  let parentIssueId = body.parentIssueId ?? null
+  if (parentIssueId) {
+    const parent = await issues.retrieve(organizationId, parentIssueId)
+    if (parent.error) return parent
+    if (parent.data.projectId !== plan.projectId)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'The parent Issue must belong to this Project.',
+        }),
+      }
+    parentIssueId = parent.data.id
+  }
+
+  const linkedIssueIds: string[] = []
+  for (const item of body.items) {
+    const existingLink = current.data.associations.find(
+      (link) =>
+        link.targetType === 'issue' &&
+        link.relation === 'plans' &&
+        link.title === item.title
+    )
+    if (existingLink) {
+      linkedIssueIds.push(existingLink.targetId)
+      continue
+    }
+    const issue = await issues.create(organizationId, {
+      projectId: plan.projectId,
+      title: item.title,
+      description: `Plan: ${plan.webUrl}${
+        (item.description ?? plan.summary)
+          ? `\n\n${item.description ?? plan.summary}`
+          : ''
+      }`,
+      typeKey: item.typeKey,
+      priority: item.priority,
+      milestoneId,
+      parentIssueId,
+      creatorUserId: authorUserId,
+    })
+    if (issue.error) {
+      if (linkedIssueIds.length === 0) return issue
+      return {
+        data: null,
+        error: {
+          ...issue.error,
+          description: `Created or reused ${linkedIssueIds.length} of ${body.items.length} Issues (${linkedIssueIds.join(', ')}). Failed on "${item.title}": ${issue.error.description ?? issue.error.message} Retry the same batch; Issues already linked to this Plan will be reused to avoid duplication.`,
+        },
+      }
+    }
+    if (current.error) return current
+    const next = await linksUpdate(
+      organizationId,
+      projectRef,
+      planId,
+      [
+        ...current.data.associations,
+        { targetType: 'issue', targetId: issue.data.id, relation: 'plans' },
+      ],
+      authorUserId
+    )
+    if (next.error)
+      return {
+        data: null,
+        error: {
+          ...next.error,
+          description: `${next.error.description ?? next.error.message} Created Issue ${issue.data.id} ("${item.title}") was not linked, and ${linkedIssueIds.length} earlier Issue(s) remain linked${linkedIssueIds.length > 0 ? ` (${linkedIssueIds.join(', ')})` : ''}. Link ${issue.data.id} to this Plan before retrying the batch to avoid duplication.`,
+        },
+      }
+    linkedIssueIds.push(issue.data.id)
+    current = next
+  }
+  return current
+}
+
+// ---------------------------------------------------------------------------
+// Read layer: plan retrieval, history, export, lineage, and snapshots.
+// ---------------------------------------------------------------------------
+
+export type PaginatedPlans = {
+  items: SerializedPlanPage[]
+  hasMore: boolean
+  totalCount: null
+}
+
+export type PaginatedPlanRevisions = {
+  items: SerializedPlanRevision[]
+  hasMore: boolean
+  totalCount: null
+}
+
+export type PlanHistoryItem = {
+  object: 'projects.plan-revision'
+  id: string
+  planId: string
+  title: string
+  authorUserId: string | null
+  authorExecutionId: string | null
+  createdAt: number
+}
+
+async function resolveScope(organizationId: string, projectRef: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return { data: { tenant, project }, error: null }
+}
+
+async function serializePage(
+  tenantId: string,
+  plan: reads.ResolvedPlan['plan'],
+  ownership: reads.PrimaryIssueRun
+): Promise<SerializedPlanPage> {
+  const [latest, revisionCount] = await Promise.all([
+    reads.latestRevision(plan),
+    reads.countRevisions(plan.id),
+  ])
+  return serializePlanRecord(plan, ownership, latest, revisionCount)
+}
+
+async function ownershipFor(
+  tenantId: string,
+  rows: reads.ResolvedPlan['plan'][]
+): Promise<Map<string, reads.PrimaryIssueRun>> {
+  return reads.primaryIssueRunForPlans(
+    tenantId,
+    rows.map((row) => row.id)
+  )
+}
+
+const EMPTY_OWNERSHIP: reads.PrimaryIssueRun = {
+  issueId: null,
+  runId: null,
+}
+
+export async function listPageSummaries(
+  organizationId: string,
+  projectRef: string,
+  query: {
+    limit: number
+    starting_after?: string
+    issue_id?: string
+    run_id?: string
+  }
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const rows = await reads.listPlansForSummaries(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    {
+      limit: query.limit,
+      startingAfter: query.starting_after,
+      issueId: query.issue_id,
+      runId: query.run_id,
+    }
+  )
+  const planRows = rows.slice(0, query.limit)
+  const [standings, ownership] = await Promise.all([
+    reads.documentStanding(
+      scope.data.tenant.id,
+      scope.data.project.id,
+      planRows.map((row) => row.id),
+      query.issue_id
+    ),
+    ownershipFor(scope.data.tenant.id, planRows),
+  ])
+  const items = planRows.map((row) => ({
+    ...serializePlanPageSummary(
+      toPlanRow(row, ownership.get(row.id) ?? EMPTY_OWNERSHIP)
+    ),
+    ...standings.get(row.id),
+  }))
+  return {
+    data: { items, hasMore: rows.length > query.limit, totalCount: null },
+    error: null,
+  }
+}
+
+export async function retrievePage(
+  organizationId: string,
+  projectRef: string,
+  planId: string
+): Promise<ServiceResult<SerializedPlanPage>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const ownership = await ownershipFor(scope.data.tenant.id, [resolved.plan])
+  return {
+    data: await serializePage(
+      scope.data.tenant.id,
+      resolved.plan,
+      ownership.get(resolved.plan.id) ?? EMPTY_OWNERSHIP
+    ),
+    error: null,
+  }
+}
+
+export async function listRevisions(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  query: { limit: number; starting_after?: string }
+): Promise<ServiceResult<PaginatedPlanRevisions>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const entries = await reads.listRevisions(resolved.plan.id, {
+    limit: query.limit,
+    startingAfter: query.starting_after,
+  })
+  const items = entries
+    .slice(0, query.limit)
+    .map((entry) => serializePlanRevisionRecord(resolved.plan.id, entry))
+  return {
+    data: { items, hasMore: entries.length > query.limit, totalCount: null },
+    error: null,
+  }
+}
+
+export async function retrieveRevision(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  revisionRef: string
+): Promise<ServiceResult<SerializedPlanRevision>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const entry = await reads.retrieveRevisionById(resolved.plan.id, revisionRef)
+  const serialized = entry
+    ? serializePlanRevisionRecord(resolved.plan.id, entry)
+    : null
+  if (!serialized) {
+    return {
+      data: null,
+      error: getError('projects/plan-revision-not-found'),
+    }
+  }
+  return { data: serialized, error: null }
+}
+
+export async function listPagesByIssue(
+  organizationId: string,
+  projectRef: string,
+  issueId: string,
+  kind?: string | null
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const rows = await reads.listPlansByIssue(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    issueId,
+    kind
+  )
+  const [standings, ownership] = await Promise.all([
+    reads.documentStanding(
+      scope.data.tenant.id,
+      scope.data.project.id,
+      rows.map((row) => row.id),
+      issueId
+    ),
+    ownershipFor(scope.data.tenant.id, rows),
+  ])
+  const items = []
+  for (const row of rows) {
+    items.push({
+      ...(await serializePage(
+        scope.data.tenant.id,
+        row,
+        ownership.get(row.id) ?? EMPTY_OWNERSHIP
+      )),
+      ...standings.get(row.id),
+    })
+  }
+  return { data: items, error: null }
+}
+
+export async function retrievePlanSnapshot(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  revisionRef: string
+) {
+  const page = await retrievePage(organizationId, projectRef, planId)
+  if (page.error !== null) return page
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const entry = await reads.retrieveRevisionById(resolved.plan.id, revisionRef)
+  const snapshot = entry
+    ? serializePlanSnapshot(page.data, entry.id, entry, {
+        status: entry.status,
+        summary: entry.summary,
+        sourceRef: entry.sourceRef,
+      })
+    : null
+  if (!snapshot) {
+    return {
+      data: null,
+      error: getError('projects/plan-revision-not-found'),
+    }
+  }
+  return { data: snapshot, error: null }
+}
+
+export async function listPlans(
+  organizationId: string,
+  projectRef: string,
+  query: {
+    limit: number
+    starting_after?: string
+    status?: string
+    kind?: string
+    milestone_id?: string
+    q?: string
+  }
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const rows = await reads.listPlans(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    {
+      limit: query.limit,
+      startingAfter: query.starting_after,
+      status: query.status,
+      kind: query.kind,
+      milestoneId: query.milestone_id,
+      q: query.q,
+    }
+  )
+  const hasMore = rows.length > query.limit
+  const items = await Promise.all(
+    rows.slice(0, query.limit).map(async (row) => {
+      const [latest, revisionCount] = await Promise.all([
+        reads.latestRevision(row),
+        reads.countRevisions(row.id),
+      ])
+      return serializePlanSummary({
+        plan: row,
+        format: latest?.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
+        revisionCount,
+      })
+    })
+  )
+  return { data: { items, hasMore, totalCount: null }, error: null }
+}
+
+export async function retrievePlan(
+  organizationId: string,
+  projectRef: string,
+  planId: string
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  if (!isPlanKind(resolved.plan.kind)) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const [context, associations, latest, revisionCount, ownership] =
+    await Promise.all([
+      reads.planContext(
+        scope.data.tenant.id,
+        scope.data.project.id,
+        resolved.plan.id
+      ),
+      reads.readAssociations(resolved.plan),
+      reads.latestRevision(resolved.plan),
+      reads.countRevisions(resolved.plan.id),
+      ownershipFor(scope.data.tenant.id, [resolved.plan]),
+    ])
+  const titles = await associationTitles(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    associations
+  )
+  return {
+    data: serializePlanDetail({
+      plan: resolved.plan,
+      ownership: ownership.get(resolved.plan.id) ?? EMPTY_OWNERSHIP,
+      latest,
+      format: latest?.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
+      revisionCount,
+      associations: associations.map((link) => ({
+        ...link,
+        title: titles.get(link.targetId) ?? null,
+      })),
+      pinnedRuns: context.pinnedRuns,
+    }),
+    error: null,
+  }
+}
+
+export async function planHistory(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  query: { limit: number; starting_after?: string }
+): Promise<
+  ServiceResult<{
+    items: PlanHistoryItem[]
+    hasMore: boolean
+    totalCount: null
+  }>
+> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const entries = await reads.listRevisions(resolved.plan.id, {
+    limit: query.limit,
+    startingAfter: query.starting_after,
+  })
+  const items: PlanHistoryItem[] = entries
+    .slice(0, query.limit)
+    .map((entry) => ({
+      object: 'projects.plan-revision' as const,
+      id: entry.id,
+      planId: resolved.plan.id,
+      title: entry.title,
+      authorUserId: entry.draftedByKind === 'user' ? entry.draftedById : null,
+      authorExecutionId:
+        entry.draftedByKind === 'execution' ? entry.draftedById : null,
+      createdAt: Number(entry.createdAt),
+    }))
+  return {
+    data: { items, hasMore: entries.length > query.limit, totalCount: null },
+    error: null,
+  }
+}
+
+export async function exportPlan(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  options: PlanExportRequest = {}
+): Promise<ServiceResult<PlanExport>> {
+  const plan = await retrievePlan(organizationId, projectRef, planId)
+  if (plan.error) return plan
+  const page = plan.data.page
+
+  let revisionId = page.currentRevisionId ?? ''
+  let title = plan.data.title
+  let body = page.body
+  let sourceFormat: 'markdown' | 'richdoc' =
+    page.contentFormat === 'richdoc' ? 'richdoc' : 'markdown'
+  let storedContent: unknown = page.content
+
+  if (options.revisionId !== undefined) {
+    const revision = await retrieveRevision(
+      organizationId,
+      projectRef,
+      planId,
+      options.revisionId
+    )
+    if (revision.error) return revision
+    revisionId = revision.data.id
+    title = revision.data.title
+    body = revision.data.body
+    sourceFormat =
+      revision.data.contentFormat === 'richdoc' ? 'richdoc' : 'markdown'
+    storedContent = revision.data.content
+  }
+
+  return renderPlanExport(
+    {
+      title,
+      body,
+      sourceFormat,
+      storedContent,
+      webUrl: plan.data.webUrl,
+      revisionId,
+    },
+    options
+  )
+}
+
+export async function planLineage(
+  organizationId: string,
+  projectRef: string,
+  planId: string
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved) {
+    return {
+      data: null,
+      error: getError('projects/plan-not-found'),
+    }
+  }
+  const links = await reads.listSupersedesLinks(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    resolved.plan.id
+  )
+  const items = links.slice(0, 100).map((link) =>
+    planLineageSchema.parse({
+      object: 'projects.plan-lineage',
+      id: link.id,
+      tenantId: scope.data.tenant.id,
+      projectId: scope.data.project.id,
+      successorId: link.successorPlanId,
+      predecessorIds: link.predecessorPlanIds,
+      targetType: link.targetType,
+      targetId: link.targetId,
+      reason: link.reason,
+      provenance: link.provenance,
+      createdAt: Number(link.createdAt),
+    })
+  )
+  return {
+    data: { items, hasMore: links.length > 100, totalCount: null },
+    error: null,
+  }
+}

@@ -23,8 +23,18 @@ describe('Projects surface catalog', () => {
     expect(Object.values(PROJECTS_MODULES).map((entry) => entry.key)).toEqual([
       'projects',
       'issues',
+      'milestones',
+      'cycles',
+      'calendar',
+      'time-tracking',
       'reports',
       'delivery',
+      'automation',
+      'integrations',
+      'documentation',
+      'project-finance',
+      'client-portal',
+      'custom-data',
     ])
   })
 
@@ -55,6 +65,7 @@ describe('Projects surface catalog', () => {
       'labels',
       'members',
       'delivery',
+      'docs',
       'settings',
     ])
   })
