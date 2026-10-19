@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -1099,20 +1100,53 @@ export async function transitionForDelivery(
   const candidates = states.data.filter(
     (state) => state.category === category && !state.archivedAt
   )
-  const defaults = candidates.filter((state) => state.isDefault)
+  const current = await transaction.transactionClient.issue.findFirst({
+    where: { id: issueRef, tenant: { organizationId } },
+    include: { project: { select: { key: true } } },
+  })
+  if (!current)
+    return { data: null, error: getError('projects/issue-not-found') }
+  if (
+    states.data.some(
+      (state) => state.key === current.status && state.category === category
+    )
+  )
+    return { data: serializeIssue(current as IssueRow), error: null }
+  const policy =
+    await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
+      where: { projectId: current.projectId },
+    })
+  const preferredId =
+    category === 'started' ? policy?.startedStateId : policy?.completedStateId
+  const preferred = candidates.find((state) => state.id === preferredId)
+  if (preferredId && !preferred)
+    getLogger('delivery-workflow').warn(
+      { projectId: current.projectId, category, preferredId },
+      'delivery.workflow_state_preference_missing'
+    )
   const target =
-    defaults.length === 1
-      ? defaults[0]
-      : candidates.length === 1
-        ? candidates[0]
-        : null
+    preferred ??
+    [...candidates].sort(
+      (a, b) => a.position - b.position || a.id.localeCompare(b.id)
+    )[0]
   if (!target)
     return {
       data: null,
-      error: getError('projects/invalid-request', {
-        description: `Delivery requires an unambiguous ${category} workflow state.`,
+      error: getError('projects/delivery-workflow-state-missing', {
+        description: `Configure an active ${category} workflow state for Delivery.`,
       }),
     }
+  if (!preferred && candidates.length > 1)
+    getLogger('delivery-workflow').warn(
+      {
+        projectId: current.projectId,
+        category,
+        selectedStateId: target.id,
+        candidateStateIds: candidates.map((state) => state.id),
+        resolution: 'lowest-position-fallback',
+      },
+      'delivery.workflow_state_ambiguous'
+    )
   return update(
     organizationId,
     issueRef,

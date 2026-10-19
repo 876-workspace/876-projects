@@ -1,6 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
-import { runSchema } from '@876/projects/contracts'
+import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
@@ -184,7 +184,8 @@ export async function retrieveRun(
     const event = await retrieveRunFinalization(tenantId, id)
     const metadata = event?.metadata
     if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-      const finalization = runSchema.parse(metadata.run).finalization
+      const finalization =
+        decodeRunFinalizationSnapshot(metadata).run.finalization
       const retry = await prisma.deliveryEvent.findFirst({
         where: {
           tenantId,
@@ -203,12 +204,12 @@ export async function retrieveRun(
       )
         return {
           ...row,
-          finalization: {
-            ...finalization,
-            issueLifecycle: 'completed',
-            issueLifecycleReason: null,
+          finalization,
+          issueLifecycleResolution: {
+            state: 'completed' as const,
             finalIssueState: resolution.finalIssueState,
-            issueCategory: 'completed',
+            resolvedAt: Number(retry!.occurredAt),
+            resolvedByUserId: retry!.actorUserId,
           },
         }
       return { ...row, finalization }
@@ -234,30 +235,33 @@ export async function retrieveRunBySourceRef(
   return row as RunRow | null
 }
 
-export async function createNumberedRun(params: {
-  id: string
-  tenantId: string
-  issueId: string
-  projectId: string
-  title: string
-  strategy: string
-  baseBranch: string | null
-  workingBranch: string | null
-  targets: string[]
-  sourceRef: string | null
-  createdByUserId: string | null
-  planId: string | null
-  planRevisionId: string | null
-  harnessSessionId: string | null
-  executionPattern: string | null
-  baseRevision: string | null
-  result: string | null
-  completionSummary: string | null
-  trackingPolicySnapshot?: string | null
-  createdAt: bigint
-  updatedAt: bigint
-}): Promise<RunRow> {
-  const row = await prisma.$transaction(async (tx) => {
+export async function createNumberedRun(
+  params: {
+    id: string
+    tenantId: string
+    issueId: string
+    projectId: string
+    title: string
+    strategy: string
+    baseBranch: string | null
+    workingBranch: string | null
+    targets: string[]
+    sourceRef: string | null
+    createdByUserId: string | null
+    planId: string | null
+    planRevisionId: string | null
+    harnessSessionId: string | null
+    executionPattern: string | null
+    baseRevision: string | null
+    result: string | null
+    completionSummary: string | null
+    trackingPolicySnapshot?: string | null
+    createdAt: bigint
+    updatedAt: bigint
+  },
+  transaction?: Prisma.TransactionClient
+): Promise<RunRow> {
+  const write = async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw(Prisma.sql`
       SELECT id FROM projects_issues
       WHERE tenant_id = ${params.tenantId} AND id = ${params.issueId} FOR UPDATE
@@ -284,7 +288,10 @@ export async function createNumberedRun(params: {
       })
     }
     return run
-  })
+  }
+  const row = transaction
+    ? await write(transaction)
+    : await prisma.$transaction(write)
   return row as RunRow
 }
 
@@ -370,21 +377,27 @@ export async function updateRun(
 export async function withRunTransaction<T>(
   tenantId: string,
   runId: string,
-  operation: (tx: Prisma.TransactionClient, run: RunRow) => Promise<T>
+  operation: (tx: Prisma.TransactionClient, run: RunRow) => Promise<T>,
+  transaction?: Prisma.TransactionClient,
+  skipLocked = false
 ): Promise<T | null> {
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const owner = await tx.run.findFirst({
       where: { tenantId, id: runId },
       select: { issueId: true },
     })
     if (!owner) return null
-    await tx.$queryRaw(Prisma.sql`
+    const issues = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id FROM projects_issues
-      WHERE tenant_id = ${tenantId} AND id = ${owner.issueId} FOR UPDATE
+      WHERE tenant_id = ${tenantId} AND id = ${owner.issueId} FOR UPDATE ${skipLocked ? Prisma.sql`SKIP LOCKED` : Prisma.empty}
     `)
+    if (!issues.length) {
+      if (skipLocked) return null
+      throw new Error('Delivery invariant: Run has no lockable Issue')
+    }
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id FROM projects_runs
-      WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE
+      WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE ${skipLocked ? Prisma.sql`SKIP LOCKED` : Prisma.empty}
     `)
     if (!locked.length) return null
     const run = await tx.run.findFirst({
@@ -397,7 +410,8 @@ export async function withRunTransaction<T>(
       ORDER BY id FOR UPDATE
     `)
     return operation(tx, run)
-  })
+  }
+  return transaction ? write(transaction) : prisma.$transaction(write)
 }
 
 export function listCompletionReportsByRun(tenantId: string, runId: string) {

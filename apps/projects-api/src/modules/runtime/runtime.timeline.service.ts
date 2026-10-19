@@ -51,8 +51,7 @@ async function resolveExecutionTenant(
   | { error: ProjectsError }
 > {
   const tenantResolution = await resolveEnabledTenant(organizationId)
-  if (tenantResolution.error !== null)
-    return { error: tenantResolution.error }
+  if (tenantResolution.error !== null) return { error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
   const executionResolution = await retrieveExecution(
     organizationId,
@@ -157,19 +156,24 @@ export async function getExecutionTimeline(
   const { tenantId, execution } = resolved
 
   const limit = Math.min(Math.max(filters.limit ?? 200, 1), 1000)
-  const [turns, itemsPlusOne, checksResolution, reportsResolution, runResolution] =
-    await Promise.all([
-      repository.listTurnsByExecution(tenantId, executionId),
-      repository.listItemsByExecution(tenantId, executionId, {
-        ...(filters.turnId !== undefined ? { turnId: filters.turnId } : {}),
-        ...(filters.kinds !== undefined ? { kinds: filters.kinds } : {}),
-        ...(filters.cursor !== undefined ? { cursor: filters.cursor } : {}),
-        limit: limit + 1,
-      }),
-      listChecks(organizationId, execution.runId),
-      listAllReportsByRun(organizationId, execution.runId),
-      retrieveRun(organizationId, execution.runId),
-    ])
+  const [
+    turns,
+    itemsPlusOne,
+    checksResolution,
+    reportsResolution,
+    runResolution,
+  ] = await Promise.all([
+    repository.listTurnsByExecution(tenantId, executionId),
+    repository.listItemsByExecution(tenantId, executionId, {
+      ...(filters.turnId !== undefined ? { turnId: filters.turnId } : {}),
+      ...(filters.kinds !== undefined ? { kinds: filters.kinds } : {}),
+      ...(filters.cursor !== undefined ? { cursor: filters.cursor } : {}),
+      limit: limit + 1,
+    }),
+    listChecks(organizationId, execution.runId),
+    listAllReportsByRun(organizationId, execution.runId),
+    retrieveRun(organizationId, execution.runId),
+  ])
   if (checksResolution.error !== null)
     return { data: null, error: checksResolution.error }
   if (reportsResolution.error !== null)
@@ -234,16 +238,14 @@ export async function getExecutionTimeline(
       entry: 'semantic',
       id: `run:${run.id}:completed`,
       occurredAt: run.completedAt,
-      title: `Run ${run.status}: ${run.title}`,
-      status: run.status === 'completed' ? 'completed' : 'failed',
+      title: `Run ${run.result ?? run.status}: ${run.title}`,
+      status: run.result ?? run.status,
       source: 'run',
       executionId: null,
     })
 
   const entries: TimelineEntry[] = [
-    ...items.map(
-      (item): TimelineEntry => ({ entry: 'item', item })
-    ),
+    ...items.map((item): TimelineEntry => ({ entry: 'item', item })),
     ...semantic,
   ].sort((a, b) => entryTime(a) - entryTime(b))
 

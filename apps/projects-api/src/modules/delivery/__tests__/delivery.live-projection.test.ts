@@ -135,6 +135,7 @@ it('shows a finished Run inside an open Milestone as recently completed', () => 
     status: 'open',
   }
   work.run!.status = 'completed'
+  work.run!.result = 'completed'
   work.run!.completedAt = 900
   work.activeExecutions[0]!.status = 'completed'
   const result = decorateScope(scope, [work], 1000)

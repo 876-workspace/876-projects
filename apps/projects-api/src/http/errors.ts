@@ -407,6 +407,15 @@ export const PROJECTS_ERRORS = {
     message: 'This run is closed and can no longer be changed.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/waiver-authorization-required': {
+    httpStatus: 403,
+    message:
+      'Request an authorized operator waiver or satisfy the requirement.',
+  },
+  'projects/delivery-workflow-state-missing': {
+    httpStatus: 409,
+    message: 'Add an active workflow state in the requested Delivery category.',
+  },
   'projects/completion-blocked': {
     message: 'This run cannot be completed yet.',
     httpStatus: 409 as HttpStatusCode,

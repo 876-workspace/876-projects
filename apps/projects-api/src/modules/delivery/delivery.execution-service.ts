@@ -903,6 +903,11 @@ export async function createCheck(
   runId: string,
   body: CreateCheckBody
 ): Promise<ServiceResult<SerializedVerification>> {
+  if (body.status === 'waived')
+    return {
+      data: null,
+      error: getError('projects/waiver-authorization-required'),
+    }
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -1018,6 +1023,11 @@ export async function updateCheck(
   checkId: string,
   body: UpdateCheckBody
 ): Promise<ServiceResult<SerializedVerification>> {
+  if (body.status === 'waived')
+    return {
+      data: null,
+      error: getError('projects/waiver-authorization-required'),
+    }
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }

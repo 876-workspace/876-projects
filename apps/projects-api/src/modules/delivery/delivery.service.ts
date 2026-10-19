@@ -1,5 +1,6 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -405,6 +406,12 @@ export type CreateRunResult = {
   created: boolean
 }
 
+class SupersessionRejected extends Error {
+  constructor(readonly failure: ProjectsError) {
+    super(failure.message)
+  }
+}
+
 export async function createRun(
   organizationId: string,
   issueRef: string,
@@ -479,7 +486,7 @@ export async function createRun(
       policyVersion: policyRow.policyVersion ?? undefined,
     })
   )
-  const row = await repository.createNumberedRun({
+  const successorInput = {
     id: generateId('run'),
     tenantId: resolved.data.id,
     issueId: issue.id,
@@ -501,30 +508,50 @@ export async function createRun(
     trackingPolicySnapshot,
     createdAt: timestamp,
     updatedAt: timestamp,
-  })
-  if (body.supersedesRunId) {
-    const superseded = await completeRun(
-      organizationId,
-      body.supersedesRunId,
-      {
-        result: 'interrupted',
-        supersededByRunId: row.id,
-        completionSummary:
-          'Explicitly superseded by a new authorized implementation attempt. The previous attempt ended without a trustworthy recorded outcome.',
-      },
-      null,
-      true
-    )
-    if (superseded.error)
-      return {
-        data: null,
-        error: getError('projects/completion-blocked', {
-          description:
-            'The previous Run could not be superseded. The new Run is queued; resolve the active runtime before starting it.',
-          details: { newRunId: row.id, supersededRunId: body.supersedesRunId },
-        }),
-      }
   }
+  const createSuccessor = (transaction?: Prisma.TransactionClient) =>
+    transaction
+      ? repository.createNumberedRun(successorInput, transaction)
+      : repository.createNumberedRun(successorInput)
+  let row: RunRow
+  if (body.supersedesRunId) {
+    try {
+      const successor = await repository.withRunTransaction(
+        resolved.data.id,
+        body.supersedesRunId,
+        async (transaction, predecessor) => {
+          if (
+            predecessor.issueId !== issue.id ||
+            isTerminalRunStatus(predecessor.status)
+          )
+            throw new SupersessionRejected(getError('projects/run-immutable'))
+          const successor = await createSuccessor(transaction)
+          const superseded = await completeRun(
+            organizationId,
+            predecessor.id,
+            {
+              result: 'interrupted',
+              supersededByRunId: successor.id,
+              completionSummary:
+                'Explicitly superseded by a new authorized implementation attempt. The previous attempt ended without a trustworthy recorded outcome.',
+            },
+            null,
+            true,
+            transaction
+          )
+          if (superseded.error) throw new SupersessionRejected(superseded.error)
+          return successor
+        }
+      )
+      if (!successor)
+        return { data: null, error: getError('projects/run-not-found') }
+      row = successor
+    } catch (error) {
+      if (error instanceof SupersessionRejected)
+        return { data: null, error: error.failure }
+      throw error
+    }
+  } else row = await createSuccessor()
   await emitDeliveryEvent(resolved.data.id, {
     projectId: issue.projectId,
     issueId: issue.id,
@@ -842,6 +869,11 @@ export async function updateCriterion(
   criterionId: string,
   body: UpdateCriterionBody
 ): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
+  if (body.status === 'waived')
+    return {
+      data: null,
+      error: getError('projects/waiver-authorization-required'),
+    }
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveCriterion(
@@ -896,10 +928,7 @@ export async function updateCriterion(
         error: getError('projects/execution-not-found'),
       }
   }
-  const marksVerified =
-    body.status === 'passed' ||
-    body.status === 'failed' ||
-    body.status === 'waived'
+  const marksVerified = body.status === 'passed' || body.status === 'failed'
   const row = await repository.updateCriterion(resolved.data.id, existing.id, {
     ...(body.description !== undefined
       ? { description: body.description }

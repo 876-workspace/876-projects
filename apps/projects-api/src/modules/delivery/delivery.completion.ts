@@ -192,9 +192,12 @@ export function resolveResultCompletionBlockers(
     ],
     [
       'checks',
-      state.checks.filter(
-        (check) => !['passed', 'waived'].includes(check.status)
-      ),
+      resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
+        .verificationPolicy === 'required'
+        ? state.checks.filter(
+            (check) => !['passed', 'waived'].includes(check.status)
+          )
+        : [],
     ],
     [
       'criteria',
@@ -234,6 +237,25 @@ export function resolveFinalizationReadiness(state: RunCompletionState) {
   )
     return 'blocked' as const
   return 'not-ready' as const
+}
+
+export function verificationOutcome(state: RunCompletionState) {
+  const required =
+    resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
+      .verificationPolicy === 'required'
+  if (!state.checks.length)
+    return required ? ('required-missing' as const) : ('not-run' as const)
+  if (state.checks.some((check) => check.status === 'failed'))
+    return required
+      ? ('required-failed' as const)
+      : ('advisory-failed' as const)
+  if (
+    state.checks.some((check) => !['passed', 'waived'].includes(check.status))
+  )
+    return required ? ('required-missing' as const) : ('not-run' as const)
+  return state.checks.some((check) => check.status === 'waived')
+    ? ('waived' as const)
+    : ('passed' as const)
 }
 
 export function resolveTrackingRequirements(

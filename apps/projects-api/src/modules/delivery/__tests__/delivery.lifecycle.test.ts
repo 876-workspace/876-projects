@@ -7,6 +7,7 @@ import {
   canTransitionExecution,
   executionLifecycleTimestamps,
   isTerminalExecutionStatus,
+  runtimeRecoveryClock,
 } from '../delivery.lifecycle.js'
 
 const terminal: ExecutionStatus[] = [
@@ -19,6 +20,19 @@ const terminal: ExecutionStatus[] = [
 ]
 
 describe('execution lifecycle', () => {
+  it('ignores client-supplied start time for recovery eligibility', () => {
+    const execution = {
+      id: 'execution',
+      status: 'running',
+      createdAt: 100,
+      startedAt: 99999,
+      harnessSession: null,
+    }
+    expect(runtimeRecoveryClock(100, [execution], 100000)).toEqual({
+      latestEvidenceAt: 100,
+      startupPending: false,
+    })
+  })
   it.each(EXECUTION_STATUSES)(
     'permits an identical %s status retry',
     (status) => {

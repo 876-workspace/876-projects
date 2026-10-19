@@ -6,6 +6,7 @@ import {
   resolveFinalizationReadiness,
   resolveTrackingHealth,
   resolveTrackingRequirements,
+  verificationOutcome,
   type RunCompletionState,
 } from '../delivery.completion.js'
 
@@ -43,6 +44,40 @@ const worker = {
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
 describe('result-aware semantic completion', () => {
+  it.each(['off', 'recommended', 'required'] as const)(
+    'applies the %s verification policy matrix',
+    (verificationPolicy) => {
+      for (const status of [null, 'pending', 'failed', 'passed', 'waived']) {
+        const snapshot = state({
+          policy: {
+            trackingMode: 'standard',
+            planPolicy: 'off',
+            reportPolicy: 'none',
+            verificationPolicy,
+          },
+          checks: status ? [{ id: 'check', status }] : [],
+        })
+        const blockers = resolveResultCompletionBlockers(
+          snapshot,
+          'completed'
+        ).filter((item) => item.kind === 'checks')
+        expect(blockers.length > 0).toBe(
+          verificationPolicy === 'required' &&
+            !['passed', 'waived'].includes(status ?? '')
+        )
+        for (const result of [
+          'partial',
+          'blocked',
+          'failed',
+          'canceled',
+          'interrupted',
+        ] as const)
+          expect(resolveResultCompletionBlockers(snapshot, result)).toEqual([])
+        if (status === 'failed' && verificationPolicy !== 'required')
+          expect(verificationOutcome(snapshot)).toBe('advisory-failed')
+      }
+    }
+  )
   it('derives readiness independently from runtime observation', () => {
     const ready = state({
       run: { id: 'run', strategy: 'direct', status: 'verifying' },
@@ -90,7 +125,6 @@ describe('result-aware semantic completion', () => {
   it('blocks success on unresolved semantic work', () => {
     expect(resolveResultCompletionBlockers(unfinished(), 'completed')).toEqual([
       { kind: 'tasks', ids: ['task'] },
-      { kind: 'checks', ids: ['check'] },
       { kind: 'criteria', ids: ['criterion'] },
     ])
   })

@@ -1,4 +1,7 @@
-import { runSchema, runStatusSchema } from '@876/projects/contracts'
+import {
+  decodeRunFinalizationSnapshot,
+  runStatusSchema,
+} from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -8,6 +11,8 @@ import { requireExecutionAdmission } from './delivery.admission.service.js'
 import {
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
+  resolveEffectiveRunTrackingPolicy,
+  verificationOutcome,
 } from './delivery.completion.js'
 import {
   canTransitionRun,
@@ -24,6 +29,7 @@ import type { CompleteRunBody } from './delivery.schemas.js'
 import type { RunRow, SerializedRun } from './delivery.serializers.js'
 import { serializeRun } from './delivery.serializers.js'
 import { getLogger } from '../../platform/logger.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 
 const now = () => toDbUnixSeconds(nowUnixSeconds())
 const log = getLogger('delivery-finalization')
@@ -33,8 +39,22 @@ export async function completeRun(
   runId: string,
   body: CompleteRunBody = {},
   humanUserId: string | null = null,
-  systemInterruption = false
+  systemInterruption = false,
+  transaction?: Prisma.TransactionClient
 ): Promise<ServiceResult<SerializedRun>> {
+  if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'Interrupted outcomes require an authorized operator or system recovery action.',
+      }),
+    }
+  if (body.waivers?.length && !humanUserId)
+    return {
+      data: null,
+      error: getError('projects/waiver-authorization-required'),
+    }
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
@@ -85,7 +105,7 @@ export async function completeRun(
           metadata.humanUserId === humanUserId &&
           metadata.result === body.result
         ) {
-          const snapshot = runSchema.parse(metadata.run)
+          const snapshot = decodeRunFinalizationSnapshot(metadata).run
           return {
             data: {
               ...snapshot,
@@ -220,11 +240,7 @@ export async function completeRun(
             ? completionState.checks
             : completionState.criteria
         ).find((entry) => entry.id === waiver.id)
-        if (
-          !item ||
-          (waiver.kind === 'verification' &&
-            completionState.policy?.verificationPolicy === 'required')
-        )
+        if (!item || !humanUserId)
           return {
             data: null,
             error: getError('projects/invalid-request', {
@@ -287,24 +303,24 @@ export async function completeRun(
             })),
           }),
         }
-      const issueBefore = await issues.resolveIssue(
-        organizationId,
-        run.data.issueId
-      )
       const finalization: NonNullable<RunRow['finalization']> = {
         state: 'terminal',
         idempotentReplay: false,
         issueLifecycle: 'unchanged',
         issueLifecycleReason: null,
-        previousIssueState: issueBefore?.status ?? null,
-        finalIssueState: issueBefore?.status ?? null,
+        previousIssueState: store.issue.status,
+        finalIssueState: store.issue.status,
         issueCategory: null,
       }
       if (body.supersededByRunId) {
-        const successor = await repository.retrieveRun(
-          resolved.data.id,
-          body.supersededByRunId
-        )
+        const successor = transaction
+          ? await transaction.run.findFirst({
+              where: { tenantId: resolved.data.id, id: body.supersededByRunId },
+            })
+          : await repository.retrieveRun(
+              resolved.data.id,
+              body.supersededByRunId
+            )
         if (
           body.result !== 'interrupted' ||
           !successor ||
@@ -358,6 +374,14 @@ export async function completeRun(
         taskResolutions: [...taskResolutions.values()],
         waivers: body.waivers,
         cancelChildren: body.cancelChildren,
+        verificationSnapshot: {
+          policy: resolveEffectiveRunTrackingPolicy(
+            completionState.run,
+            completionState.policy ?? null
+          ).verificationPolicy,
+          outcome: verificationOutcome(completionState),
+          checks: completionState.checks.map((check) => ({ ...check })),
+        },
         finalization,
         unresolvedWorkSnapshot: {
           tasks: (completionState.taskAttempts ?? []).filter(
@@ -375,7 +399,9 @@ export async function completeRun(
         },
       })
       return { data: serializeRun(row), error: null }
-    }
+    },
+    transaction,
+    systemInterruption && !body.supersededByRunId
   )
   if (result?.error?.code === 'projects/completion-blocked')
     log.info(
@@ -403,7 +429,11 @@ export async function completeRun(
   return (
     result ?? {
       data: null,
-      error: getError('projects/run-not-found'),
+      error: getError(
+        systemInterruption
+          ? 'projects/completion-blocked'
+          : 'projects/run-not-found'
+      ),
     }
   )
 }
@@ -416,6 +446,14 @@ export async function retryIssueLifecycle(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const run = await repository.retrieveRun(tenant.data.id, runId)
+  if (run?.issueLifecycleResolution)
+    return {
+      data: {
+        issueId: run.issueId,
+        status: run.issueLifecycleResolution.finalIssueState,
+      },
+      error: null,
+    }
   if (
     !run ||
     run.result !== 'completed' ||
@@ -427,6 +465,11 @@ export async function retryIssueLifecycle(
       tenant.data.id,
       runId,
       async (store) => {
+        if (await store.hasIssueResolution())
+          return {
+            data: { issueId: run.issueId, status: store.issue.status },
+            error: null,
+          }
         if (await store.hasCompetingRun())
           return { data: null, error: getError('projects/completion-blocked') }
         const transition = await issues.transitionForDelivery(

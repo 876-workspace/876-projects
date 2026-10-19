@@ -8,6 +8,19 @@ export function listLifecycleOrganizations() {
   })
 }
 
+export function listFinalizationSnapshots(tenantId: string, after?: string) {
+  return prisma.deliveryEvent.findMany({
+    where: {
+      tenantId,
+      eventType: 'delivery.finalized',
+      ...(after ? { id: { gt: after } } : {}),
+    },
+    orderBy: { id: 'asc' },
+    take: 100,
+    select: { id: true, metadata: true },
+  })
+}
+
 export function listInterruptionCandidates(
   timestamp: number,
   limit: number,
@@ -84,7 +97,9 @@ export async function lifecycleDiagnostics(
         AND NOT EXISTS (SELECT 1 FROM projects_runs newer WHERE newer.tenant_id = facts.tenant_id AND newer.issue_id = facts.issue_id AND newer.number > facts.number)) AS "successfulRunWithOpenIssue",
       COUNT(*) FILTER (WHERE NOT terminal AND category = 'completed' AND status IN ('implementing', 'verifying') AND running_root) AS "completedIssueWithActiveRun",
       COUNT(*) FILTER (WHERE terminal AND result = 'completed' AND open_tasks) AS "successfulRunWithUnresolvedTasks",
-      COUNT(*) FILTER (WHERE terminal AND result = 'completed' AND open_checks) AS "successfulRunWithUnresolvedVerification",
+      COUNT(*) FILTER (WHERE terminal AND result = 'completed'
+        AND COALESCE(tracking_policy_snapshot::jsonb->>'verificationPolicy', 'recommended') = 'required'
+        AND (open_checks OR NOT EXISTS (SELECT 1 FROM projects_verifications v WHERE v.run_id = facts.id AND v.tenant_id = facts.tenant_id))) AS "successfulRunWithUnresolvedVerification",
       COUNT(*) FILTER (WHERE terminal AND open_steps) AS "terminalRunWithOpenSteps",
       COUNT(*) FILTER (WHERE NOT terminal AND NOT live) AS "nonterminalRunWithoutRuntime",
       COUNT(*) FILTER (WHERE NOT terminal AND NOT live AND created_at <= ${timestamp - 86400}) AS "nonterminalRunBeyondInterruptionTtl"

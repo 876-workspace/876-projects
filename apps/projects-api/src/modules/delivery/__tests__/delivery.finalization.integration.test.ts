@@ -5,12 +5,26 @@ import {
   completeRun,
   retryIssueLifecycle,
   updateRun,
+  createRun,
+  retrieveRun,
 } from '../delivery.service.js'
 import { updateExecutionIfStatus } from '../delivery.repository.js'
 import { renewPresence } from '../../harness-sessions/harness-session.repository.js'
 import { withRunCompletionWrite } from '../delivery.finalization-repository.js'
 import { listRunReadiness } from '../delivery.readiness-repository.js'
 import { lifecycleDiagnostics } from '../delivery.recovery-repository.js'
+import { getWorkStructurePreset } from '../../work-structure/presets.js'
+import {
+  decodeRunFinalizationSnapshot,
+  runSchema,
+} from '@876/projects/contracts'
+import { z } from 'zod'
+import { buildRunPolicySnapshot } from '../delivery.completion.js'
+import { interruptAbandonedRuns } from '../delivery.recovery-service.js'
+import {
+  withRunTransaction,
+  createNumberedRun,
+} from '../delivery.repository.js'
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'atomic Delivery finalization',
@@ -51,19 +65,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: timestamp,
         },
       })
-      for (const [key, category] of [
-        ['working', 'started'],
-        ['done', 'completed'],
-      ])
+      for (const state of getWorkStructurePreset('software-development')!
+        .workflowStates)
         await prisma.workflowState.create({
           data: {
-            id: `wfs_${key}_${suffix}`,
+            ...state,
+            id: `wfs_${state.key}_${suffix}`,
             tenantId,
-            key: key!,
-            category: category!,
-            name: key!,
-            color: '#2563eb',
-            isDefault: key === 'working',
             createdAt: timestamp,
             updatedAt: timestamp,
           },
@@ -90,8 +98,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           number: 1,
           identifier: 'FIN-1',
           title: 'Finalize delivery',
-          status: 'working',
-          workflowStateId: `wfs_working_${suffix}`,
+          status: 'in-progress',
+          workflowStateId: `wfs_in-progress_${suffix}`,
           typeKey: 'task',
           workItemTypeId: `wit_${suffix}`,
           createdAt: timestamp,
@@ -153,6 +161,439 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     afterAll(disconnectDb)
     const summary =
       'Registered the application and independently verified discovery.'
+    async function staleAttempt() {
+      const old = timestamp - 90000n
+      await prisma.run.update({
+        where: { id: runId },
+        data: { createdAt: old, updatedAt: old, status: 'implementing' },
+      })
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { startedAt: old, createdAt: old, updatedAt: old },
+      })
+    }
+    async function admitRoot() {
+      const id = `hses_${runId}`
+      await prisma.harnessSession.create({
+        data: {
+          id,
+          tenantId,
+          projectId,
+          harnessKey: 'codex',
+          externalSessionId: runId,
+          status: 'active',
+          metadata: {
+            leaseExecutionId: executionId,
+            leaseObservedAt: Math.floor(Date.now() / 1000),
+          },
+          startedAt: timestamp,
+          lastSeenAt: timestamp,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { harnessSessionId: id, harnessKey: 'codex' },
+      })
+    }
+    it.each(['todo', 'in-review'])(
+      'starts implementation from %s using the real software preset',
+      async (status) => {
+        await admitRoot()
+        const state = await prisma.workflowState.findFirstOrThrow({
+          where: { tenantId, key: status },
+        })
+        await prisma.issue.update({
+          where: { id: issueId },
+          data: { status, workflowStateId: state.id },
+        })
+        await prisma.run.update({
+          where: { id: runId },
+          data: { status: 'ready' },
+        })
+        expect(
+          (
+            await updateRun(organizationId, runId, {
+              status: 'implementing',
+              executionId,
+            })
+          ).error
+        ).toBeNull()
+        expect(
+          (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
+            .status
+        ).toBe(status === 'in-review' ? 'in-review' : 'in-progress')
+      }
+    )
+    it('uses the lowest position for ambiguous started states and rejects a missing category', async () => {
+      await admitRoot()
+      await prisma.issue.update({
+        where: { id: issueId },
+        data: { status: 'todo' },
+      })
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'ready' },
+      })
+      await prisma.workflowState.updateMany({
+        where: { tenantId, key: 'in-progress' },
+        data: { position: 20 },
+      })
+      await prisma.workflowState.updateMany({
+        where: { tenantId, key: 'in-review' },
+        data: { position: 10 },
+      })
+      expect(
+        (
+          await updateRun(organizationId, runId, {
+            status: 'implementing',
+            executionId,
+          })
+        ).error
+      ).toBeNull()
+      expect(
+        (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
+          .status
+      ).toBe('in-review')
+      await prisma.issue.update({
+        where: { id: issueId },
+        data: { status: 'todo' },
+      })
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'ready' },
+      })
+      await prisma.workflowState.updateMany({
+        where: { tenantId, category: 'started' },
+        data: { archivedAt: timestamp },
+      })
+      expect(
+        (
+          await updateRun(organizationId, runId, {
+            status: 'implementing',
+            executionId,
+          })
+        ).error?.code
+      ).toBe('projects/delivery-workflow-state-missing')
+      expect(
+        (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).status
+      ).toBe('ready')
+    })
+    it('uses explicit Delivery preference before position fallback', async () => {
+      await admitRoot()
+      const review = await prisma.workflowState.findFirstOrThrow({
+        where: { tenantId, key: 'in-review' },
+      })
+      await prisma.projectDevelopmentPolicy.create({
+        data: {
+          id: `policy_${runId}`,
+          tenantId,
+          projectId,
+          startedStateId: review.id,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+      await prisma.issue.update({
+        where: { id: issueId },
+        data: { status: 'todo' },
+      })
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'ready' },
+      })
+      expect(
+        (
+          await updateRun(organizationId, runId, {
+            status: 'implementing',
+            executionId,
+          })
+        ).error
+      ).toBeNull()
+      expect(
+        (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
+          .status
+      ).toBe('in-review')
+    })
+    it('rejects AI interruption and AI waivers independently of MCP validation', async () => {
+      expect(
+        (
+          await completeRun(organizationId, runId, {
+            result: 'interrupted',
+            completionSummary: summary,
+            finalizingExecutionId: executionId,
+          })
+        ).error?.code
+      ).toBe('projects/invalid-request')
+      expect(
+        (
+          await completeRun(organizationId, runId, {
+            result: 'completed',
+            completionSummary: summary,
+            finalizingExecutionId: executionId,
+            waivers: [{ kind: 'criterion', id: 'criterion', reason: 'Skip' }],
+          })
+        ).error?.code
+      ).toBe('projects/waiver-authorization-required')
+      expect(
+        (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).status
+      ).toBe('verifying')
+    })
+    it('persists advisory verification and versioned immutable evidence', async () => {
+      await prisma.verification.create({
+        data: {
+          id: `check_${runId}`,
+          tenantId,
+          runId,
+          name: 'Optional check',
+          kind: 'test',
+          status: 'failed',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+      expect(
+        (
+          await completeRun(
+            organizationId,
+            runId,
+            {
+              result: 'completed',
+              completionSummary: summary,
+              taskResolutions: [{ taskId, status: 'completed' }],
+            },
+            'operator'
+          )
+        ).error
+      ).toBeNull()
+      const event = await prisma.deliveryEvent.findFirstOrThrow({
+        where: { runId, eventType: 'delivery.finalized' },
+      })
+      const snapshot = decodeRunFinalizationSnapshot(event.metadata)
+      expect(snapshot.snapshotVersion).toBe(1)
+      expect(snapshot.verification.outcome).toBe('advisory-failed')
+      expect(snapshot.run.finalization?.previousIssueState).toBe('in-progress')
+      expect(snapshot.run.finalization?.finalIssueState).toBe('done')
+      expect(
+        runSchema
+          .extend({ futureRequiredField: z.string() })
+          .safeParse(snapshot.run).success
+      ).toBe(false)
+      expect(decodeRunFinalizationSnapshot(event.metadata)).toEqual(snapshot)
+      expect(
+        decodeRunFinalizationSnapshot({
+          ...snapshot,
+          futureResourceField: 'new live contract',
+        })
+      ).toEqual(snapshot)
+    })
+    it('records human waiver actor, reason and target in V1 evidence', async () => {
+      await prisma.run.update({
+        where: { id: runId },
+        data: {
+          trackingPolicySnapshot: JSON.stringify(
+            buildRunPolicySnapshot({
+              trackingMode: 'standard',
+              planPolicy: 'off',
+              reportPolicy: 'none',
+              verificationPolicy: 'required',
+            })
+          ),
+        },
+      })
+      const checkId = `check_${runId}`
+      await prisma.verification.create({
+        data: {
+          id: checkId,
+          tenantId,
+          runId,
+          name: 'Check',
+          kind: 'test',
+          status: 'pending',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+      expect(
+        (
+          await completeRun(
+            organizationId,
+            runId,
+            {
+              result: 'completed',
+              completionSummary: summary,
+              taskResolutions: [{ taskId, status: 'completed' }],
+              waivers: [
+                {
+                  kind: 'verification',
+                  id: checkId,
+                  reason: 'Operator reviewed equivalent evidence',
+                },
+              ],
+            },
+            'operator'
+          )
+        ).error
+      ).toBeNull()
+      const event = await prisma.deliveryEvent.findFirstOrThrow({
+        where: { runId, eventType: 'delivery.finalized' },
+      })
+      expect(
+        decodeRunFinalizationSnapshot(event.metadata).waivers[0]
+      ).toMatchObject({
+        actorUserId: 'operator',
+        id: checkId,
+        runId,
+        issueId,
+        reason: 'Operator reviewed equivalent evidence',
+      })
+    })
+    it('refuses supersession of fresh work without creating a successor', async () => {
+      await admitRoot()
+      expect(
+        (
+          await createRun(organizationId, issueId, {
+            title: 'Successor',
+            supersedesRunId: runId,
+          })
+        ).error?.code
+      ).toBe('projects/completion-blocked')
+      expect(await prisma.run.count({ where: { issueId } })).toBe(1)
+    })
+    it('allows exactly one concurrent atomic supersession', async () => {
+      await staleAttempt()
+      const results = await Promise.all(
+        [1, 2].map((number) =>
+          createRun(organizationId, issueId, {
+            title: `Successor ${number}`,
+            supersedesRunId: runId,
+          })
+        )
+      )
+      expect(results.filter((result) => result.error === null)).toHaveLength(1)
+      expect(await prisma.run.count({ where: { issueId } })).toBe(2)
+      expect(
+        (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).result
+      ).toBe('interrupted')
+    })
+    it('keeps recovery off or dry-run free of lifecycle mutations', async () => {
+      await staleAttempt()
+      expect(await interruptAbandonedRuns(100, 'off')).toEqual({
+        examined: 0,
+        interrupted: 0,
+        deferred: 0,
+      })
+      expect((await interruptAbandonedRuns(100, 'dry-run')).interrupted).toBe(0)
+      expect(
+        (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).result
+      ).toBeNull()
+    })
+    it('skips a candidate locked by another lifecycle writer', async () => {
+      await staleAttempt()
+      let release!: () => void
+      let acquired!: () => void
+      const ready = new Promise<void>((resolve) => {
+        acquired = resolve
+      })
+      const held = withRunTransaction(tenantId, runId, async () => {
+        acquired()
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      })
+      await ready
+      try {
+        expect(
+          (
+            await completeRun(
+              organizationId,
+              runId,
+              { result: 'interrupted', completionSummary: 'TTL elapsed' },
+              null,
+              true
+            )
+          ).error?.code
+        ).toBe('projects/completion-blocked')
+        expect(
+          (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).result
+        ).toBeNull()
+      } finally {
+        release()
+        await held
+      }
+    })
+    it('rolls back successor insert and predecessor finalization together', async () => {
+      await staleAttempt()
+      await expect(
+        withRunTransaction(tenantId, runId, async (transaction) => {
+          const row = await transaction.run.findUniqueOrThrow({
+            where: { id: runId },
+          })
+          const { number, ...input } = row
+          expect(number).toBe(1)
+          const successor = await createNumberedRun(
+            { ...input, id: `${runId}_successor`, title: 'Successor' },
+            transaction
+          )
+          expect(
+            (
+              await completeRun(
+                organizationId,
+                runId,
+                {
+                  result: 'interrupted',
+                  supersededByRunId: successor.id,
+                  completionSummary: 'Superseded',
+                },
+                null,
+                true,
+                transaction
+              )
+            ).error
+          ).toBeNull()
+          throw new Error('failure before commit')
+        })
+      ).rejects.toThrow('failure before commit')
+      expect(await prisma.run.count({ where: { issueId } })).toBe(1)
+      expect(
+        (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).result
+      ).toBeNull()
+      expect(
+        await prisma.deliveryEvent.count({
+          where: { runId, eventType: 'delivery.finalized' },
+        })
+      ).toBe(0)
+    })
+    it.each(['fresh-runtime', 'declared-wait'])(
+      'rechecks %s before recovery writes',
+      async (condition) => {
+        await staleAttempt()
+        if (condition === 'fresh-runtime') await admitRoot()
+        else
+          await prisma.run.update({
+            where: { id: runId },
+            data: {
+              waitReason: 'Dependency',
+              waitExpectedUntil: timestamp + 3600n,
+            },
+          })
+        expect(
+          (
+            await completeRun(
+              organizationId,
+              runId,
+              { result: 'interrupted', completionSummary: 'TTL elapsed' },
+              null,
+              true
+            )
+          ).error?.code
+        ).toBe('projects/completion-blocked')
+        expect(
+          (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).result
+        ).toBeNull()
+      }
+    )
     it('does not enter implementation before a root is admitted', async () => {
       await prisma.execution.delete({ where: { id: executionId } })
       await prisma.run.update({
@@ -212,7 +653,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
           .status
-      ).toBe('working')
+      ).toBe('in-progress')
       expect(
         (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
           .completedAt
@@ -351,6 +792,21 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe(0)
     })
     it('rejects unknown Task IDs and verification failure without partial reconciliation', async () => {
+      await prisma.run.update({
+        where: { id: runId },
+        data: {
+          trackingPolicySnapshot: JSON.stringify({
+            version: 2,
+            trackingMode: 'standard',
+            planPolicy: 'off',
+            reportPolicy: 'none',
+            verificationPolicy: 'required',
+            docsImpactPolicy: 'off',
+            reconciliationPolicy: 'off',
+            developmentLinkPolicy: 'off',
+          }),
+        },
+      })
       const unknown = await completeRun(
         organizationId,
         runId,
@@ -435,7 +891,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       await prisma.execution.update({
         where: { id: executionId },
-        data: { createdAt: old, updatedAt: old, startedAt: timestamp },
+        data: { createdAt: timestamp, updatedAt: old, startedAt: old },
       })
       const input = {
         result: 'interrupted' as const,
@@ -447,7 +903,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe('projects/completion-blocked')
       await prisma.execution.update({
         where: { id: executionId },
-        data: { startedAt: old },
+        data: { createdAt: old, startedAt: timestamp },
       })
       const result = await completeRun(organizationId, runId, input, null, true)
       expect(result.error).toBeNull()
@@ -462,7 +918,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
           .status
-      ).toBe('working')
+      ).toBe('in-progress')
     })
     it('keeps ready abandoned work for operator finalization instead of interrupting it', async () => {
       const old = timestamp - 86401n
@@ -491,17 +947,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe('verifying')
     })
     it('records a workflow-blocked split and retries only the Issue transition', async () => {
-      await prisma.workflowState.create({
-        data: {
-          id: `${runId}_ambiguous`,
-          tenantId,
-          key: 'approved',
-          name: 'Approved',
-          category: 'completed',
-          color: '#2563eb',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        },
+      await prisma.workflowState.updateMany({
+        where: { tenantId, category: 'completed' },
+        data: { archivedAt: timestamp },
       })
       const result = await completeRun(
         organizationId,
@@ -522,7 +970,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           })
         ).status
       ).toBe('completed')
-      await prisma.workflowState.delete({ where: { id: `${runId}_ambiguous` } })
+      const original = await prisma.deliveryEvent.findFirstOrThrow({
+        where: { tenantId, runId, eventType: 'delivery.finalized' },
+      })
+      expect(
+        decodeRunFinalizationSnapshot(original.metadata).run.finalization
+          ?.previousIssueState
+      ).toBe('in-progress')
+      await prisma.workflowState.updateMany({
+        where: { tenantId, category: 'completed' },
+        data: { archivedAt: null },
+      })
       expect(
         (await retryIssueLifecycle(organizationId, runId, 'operator')).error
       ).toBeNull()
@@ -530,6 +988,19 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
           .status
       ).toBe('done')
+      expect(
+        (
+          await prisma.deliveryEvent.findUniqueOrThrow({
+            where: { id: original.id },
+          })
+        ).metadata
+      ).toEqual(original.metadata)
+      const updated = await retrieveRun(organizationId, runId)
+      expect(updated.data?.finalization?.issueLifecycle).toBe('blocked')
+      expect(updated.data?.issueLifecycleResolution).toMatchObject({
+        state: 'completed',
+        resolvedByUserId: 'operator',
+      })
       expect(await prisma.executionReport.count({ where: { tenantId } })).toBe(
         1
       )
@@ -641,7 +1112,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(first.error).toBeNull()
       await prisma.issue.update({
         where: { id: issueId },
-        data: { status: 'working', completedAt: null },
+        data: { status: 'in-progress', completedAt: null },
       })
       const replay = await completeRun(
         organizationId,
@@ -656,7 +1127,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
           .status
-      ).toBe('working')
+      ).toBe('in-progress')
       expect(
         (
           await completeRun(
@@ -684,7 +1155,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         expect(
           (await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }))
             .status
-        ).toBe('working')
+        ).toBe('in-progress')
         expect(
           (
             await prisma.execution.findUniqueOrThrow({
@@ -706,6 +1177,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           await store.complete(timestamp, {
             result: 'partial',
             completionSummary: 'Transaction failure fixture.',
+            verificationSnapshot: {
+              policy: 'recommended',
+              outcome: 'not-run',
+              checks: [],
+            },
           })
           throw new Error('Crash before commit')
         })

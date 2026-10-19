@@ -318,6 +318,7 @@ beforeEach(() => {
             reports: [],
           }
         },
+        issue: { id: issue.id, status: 'in-progress' },
         issueTransaction: {},
         hasCompetingRun: async () => false,
         hasLiveRuntime: async () => false,
@@ -518,9 +519,7 @@ describe('Runs', () => {
     expect(result.error?.code).toBe('projects/completion-blocked')
   })
 
-  // Tracking v2: pending checks/criteria are tracking gaps, never hard
-  // blockers. A verifying Run completes truthfully with attention-required.
-  it('blocks successful completion while checks are pending', async () => {
+  it('allows recommended pending checks while preserving advisory evidence', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([
       checkRow({ status: 'pending' }),
@@ -535,8 +534,13 @@ describe('Runs', () => {
       { result: 'completed', completionSummary: 'Work verified.' },
       'user_1'
     )
-    expect(result.error?.code).toBe('projects/completion-blocked')
-    expect(repository.completeLockedRun).not.toHaveBeenCalled()
+    expect(result.error).toBeNull()
+    expect(repository.completeLockedRun).toHaveBeenCalledWith(
+      expect.any(BigInt),
+      expect.objectContaining({
+        verificationSnapshot: expect.objectContaining({ outcome: 'not-run' }),
+      })
+    )
   })
 
   it('completes with its active root Execution as the finalizer', async () => {
@@ -562,6 +566,7 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issue: { id: issue.id, status: 'in-progress' },
           issueTransaction: {},
           hasCompetingRun: async () => false,
           hasLiveRuntime: async () => false,
@@ -670,6 +675,7 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issue: { id: issue.id, status: 'in-progress' },
           issueTransaction: {},
           hasCompetingRun: async () => false,
           hasLiveRuntime: async () => false,
@@ -742,6 +748,7 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issue: { id: issue.id, status: 'in-progress' },
           issueTransaction: {},
           hasCompetingRun: async () => false,
           hasLiveRuntime: async () => false,

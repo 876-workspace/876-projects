@@ -1,4 +1,5 @@
 import {
+  isSuccessfulRun,
   activeDeliveryScopeSchema,
   type ActiveDeliveryScope,
   type ActiveDeliveryWork,
@@ -59,30 +60,23 @@ export function decorateScope(
       ...executions.map((execution) => execution.lastActivityAt ?? 0),
       ...work.map((item) => item.harnessSession?.admittedAt ?? 0)
     ) || null
-  const nonterminal =
-    (!work.length &&
-      scope.scope.kind === 'milestone' &&
-      !['completed', 'canceled'].includes(scope.scope.status)) ||
-    work.some(
-      (item) =>
-        (item.run &&
-          !['completed', 'failed', 'canceled'].includes(item.run.status)) ||
-        (!item.run &&
-          item.harnessSession?.status === 'active' &&
-          item.harnessSession.admittedAt != null)
-    )
-  const completedAt =
-    scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
+  const nonterminal = work.some(
+    (item) =>
+      (item.run &&
+        !['completed', 'failed', 'canceled'].includes(item.run.status)) ||
+      (!item.run &&
+        item.harnessSession?.status === 'active' &&
+        item.harnessSession.admittedAt != null)
+  )
+  const completedAt = !work.length
+    ? (milestoneCompletedAt ?? scope.lastCompletedIssue?.completedAt ?? null)
+    : scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
       ? milestoneCompletedAt
       : !nonterminal
         ? Math.max(
             0,
             ...work
-              .filter(
-                (item) =>
-                  item.run?.status === 'completed' &&
-                  !['failed', 'interrupted'].includes(item.run.result ?? '')
-              )
+              .filter((item) => item.run != null && isSuccessfulRun(item.run))
               .map((item) => item.run?.completedAt ?? item.latestActivity.at)
           ) || null
         : null

@@ -450,9 +450,9 @@ export const projectDevelopmentPolicyParamsSchema = z.strictObject({
 
 export const updateDevelopmentPolicyBodySchema = z
   .strictObject({
-    closePolicy: z
-      .enum(['on-run-complete', 'on-pr-merge', 'manual'])
-      .optional(),
+    closePolicy: z.enum(['on-run-complete', 'manual']).optional(),
+    startedStateId: z.string().trim().min(1).nullable().optional(),
+    completedStateId: z.string().trim().min(1).nullable().optional(),
     trackingMode: z.enum(['light', 'standard', 'strict']).optional(),
     planPolicy: z.enum(['off', 'on-demand', 'required']).optional(),
     nativeTaskSync: z.boolean().optional(),

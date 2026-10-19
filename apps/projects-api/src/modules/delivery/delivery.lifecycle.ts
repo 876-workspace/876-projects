@@ -132,8 +132,8 @@ export function runtimeRecoveryClock(
         : 0
     latestEvidenceAt = Math.max(
       latestEvidenceAt,
-      Number(execution.startedAt ?? 0) <= timestamp
-        ? Number(execution.startedAt ?? 0)
+      Number(execution.createdAt) <= timestamp
+        ? Number(execution.createdAt)
         : 0,
       observation
     )

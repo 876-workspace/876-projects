@@ -4,6 +4,7 @@ import {
   listInterruptionCandidates,
   listNonterminalRuntime,
   listLifecycleOrganizations,
+  listFinalizationSnapshots,
 } from './delivery.recovery-repository.js'
 import { listRunReadiness } from './delivery.readiness-repository.js'
 import { runtimeRecoveryClock } from './delivery.lifecycle.js'
@@ -13,6 +14,9 @@ import { getError } from '../../http/errors.js'
 import { withRunCompletionWrite } from './delivery.finalization-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import { generateId } from '../../platform/ids.js'
+import { resolveFinalizationReadiness } from './delivery.completion.js'
+import { z } from 'zod'
+import { runFinalizationSnapshotV1Schema } from '@876/projects/contracts'
 
 export async function getLifecycleDiagnostics(organizationId: string) {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -23,6 +27,16 @@ export async function getLifecycleDiagnostics(organizationId: string) {
     listNonterminalRuntime(tenant.data.id),
   ])
   let readyToFinalize = 0
+  let finalizationSnapshotDecodeFailures = 0
+  let afterSnapshot: string | undefined
+  while (true) {
+    const page = await listFinalizationSnapshots(tenant.data.id, afterSnapshot)
+    for (const record of page)
+      if (!runFinalizationSnapshotV1Schema.safeParse(record.metadata).success)
+        finalizationSnapshotDecodeFailures += 1
+    if (page.length < 100) break
+    afterSnapshot = page.at(-1)!.id
+  }
   let nonterminalRunBeyondInterruptionTtl = 0
   for (let offset = 0; offset < nonterminal.length; offset += 100) {
     const page = nonterminal.slice(offset, offset + 100)
@@ -63,7 +77,12 @@ export async function getLifecycleDiagnostics(organizationId: string) {
     }
   }
   return {
-    data: { ...health, readyToFinalize, nonterminalRunBeyondInterruptionTtl },
+    data: {
+      ...health,
+      readyToFinalize,
+      nonterminalRunBeyondInterruptionTtl,
+      finalizationSnapshotDecodeFailures,
+    },
     error: null,
   }
 }
@@ -98,8 +117,14 @@ export async function requestRunResume(
 }
 
 // Successful reconciliation is deliberately operator-assisted in the initial rollout.
-export async function interruptAbandonedRuns(limit = 100) {
+export async function interruptAbandonedRuns(
+  limit = 100,
+  mode = z
+    .enum(['off', 'dry-run', 'enforce'])
+    .parse(process.env.DELIVERY_RECOVERY_MODE ?? 'off')
+) {
   const result = { examined: 0, interrupted: 0, deferred: 0 }
+  if (mode === 'off') return result
   let after: { id: string; createdAt: bigint } | undefined
   while (true) {
     const candidates = await listInterruptionCandidates(
@@ -109,6 +134,43 @@ export async function interruptAbandonedRuns(limit = 100) {
     )
     result.examined += candidates.length
     for (const candidate of candidates) {
+      if (mode === 'dry-run') {
+        await withRunCompletionWrite(
+          candidate.tenantId,
+          candidate.id,
+          async (store) => {
+            const state = await store.state('tracking')
+            const readiness = resolveFinalizationReadiness(state)
+            const evidence = await store.recoveryEvidence(nowUnixSeconds())
+            const eligible =
+              !isTerminalRunStatus(store.run.status) &&
+              readiness !== 'ready' &&
+              (await store.interruptionEligible(nowUnixSeconds(), 86400))
+            getLogger('delivery-recovery').info(
+              {
+                runId: candidate.id,
+                readiness,
+                latestRuntimeEvidenceAt: evidence.latestEvidenceAt,
+                startupPending: evidence.startupPending,
+                waitExpectedUntil:
+                  store.run.waitExpectedUntil == null
+                    ? null
+                    : Number(store.run.waitExpectedUntil),
+                eligible,
+                proposedResult: eligible ? 'interrupted' : null,
+                reason: eligible
+                  ? 'No trustworthy runtime or takeover within TTL'
+                  : 'Readiness, runtime, wait or terminal state excludes interruption',
+              },
+              'delivery.recovery.dry_run'
+            )
+          },
+          undefined,
+          true
+        )
+        result.deferred += 1
+        continue
+      }
       const outcome = await completeRun(
         candidate.tenant.organizationId,
         candidate.id,
@@ -120,7 +182,8 @@ export async function interruptAbandonedRuns(limit = 100) {
         null,
         true
       )
-      if (outcome.error) result.deferred += 1
+      if (outcome.error || outcome.data.finalization?.idempotentReplay)
+        result.deferred += 1
       else result.interrupted += 1
     }
     if (candidates.length < limit) break
