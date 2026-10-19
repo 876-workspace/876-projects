@@ -20,8 +20,8 @@ export {
   DOCS_ARCHETYPES,
   type DocsArchetype,
 } from './docs-archetypes'
-export * from './fingerprints'
-export * from './doc-generators'
+export type { ContractFingerprint, FingerprintType } from './fingerprints'
+export * from './doc-generator-contracts'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
 export * from './issue-delivery-projection'

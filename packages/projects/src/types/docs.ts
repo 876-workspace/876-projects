@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { DOC_GENERATOR_NAMES } from '../doc-generators'
+import { DOC_GENERATOR_NAMES } from '../doc-generator-contracts'
 import { DOCS_ARCHETYPES, composeCategoryGroups } from '../docs-archetypes'
 import { createListSchema } from '../list-schema'
 
