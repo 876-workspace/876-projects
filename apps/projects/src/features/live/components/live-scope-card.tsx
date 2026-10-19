@@ -1,4 +1,5 @@
 'use client'
+import { isTerminalRun, isSuccessfulRun } from '@876/projects/contracts'
 
 import Link from 'next/link'
 import type { LiveFreshness } from '@/types/live-delivery-client'
@@ -53,8 +54,7 @@ export function LiveScopeCard({
   const live = executions.filter((execution) => isExecutionLive(execution, now))
   const state = scope.lifecycle?.state ?? 'waiting'
   const terminal =
-    work?.run?.status === 'completed' ||
-    work?.run?.status === 'failed' ||
+    (work?.run != null && isTerminalRun(work.run)) ||
     state === 'completed-recently' ||
     state === 'failed-recently'
   const status =
@@ -71,8 +71,8 @@ export function LiveScopeCard({
             : lead?.displayState
               ? displayStateLabel(lead.displayState.state)
               : terminal
-                ? work?.run?.status === 'completed' ||
-                  state === 'completed-recently'
+                ? (work?.run != null && isSuccessfulRun(work.run)) ||
+                  (!work?.run && state === 'completed-recently')
                   ? 'Completed'
                   : 'Failed'
                 : live.length

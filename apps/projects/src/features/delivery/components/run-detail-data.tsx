@@ -289,7 +289,9 @@ export async function RunDetailData({
     result.data.docsStatus === 'failing'
   return (
     <>
-      {canFinalize && result.data.finalization?.issueLifecycle === 'blocked' ? (
+      {canFinalize &&
+      !result.data.issueLifecycleResolution &&
+      result.data.finalization?.issueLifecycle === 'blocked' ? (
         <RetryIssueLifecycle
           runId={result.data.id}
           reason={result.data.finalization.issueLifecycleReason}

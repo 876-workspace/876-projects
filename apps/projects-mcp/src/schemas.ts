@@ -2232,9 +2232,11 @@ export const runsCompleteSchema = z
     run: deliveryRunRef(
       'The Run ID. Other active Executions and invalid transitions reject completion; the named finalizing root Execution may remain active until the Run is terminal.'
     ),
-    result: deliveryRunResults.describe(
-      'Required: what actually happened (completed, partial, failed, blocked, canceled, interrupted), distinct from tracking completeness.'
-    ),
+    result: z
+      .enum(['completed', 'partial', 'failed', 'blocked', 'canceled'])
+      .describe(
+        'Required: what actually happened (completed, partial, failed, blocked, canceled), distinct from tracking completeness. Interrupted is operator/system-only.'
+      ),
     taskResolutions: z
       .array(finalTaskResolutionSchema)
       .max(100)

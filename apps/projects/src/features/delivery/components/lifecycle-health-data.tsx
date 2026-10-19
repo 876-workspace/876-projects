@@ -14,6 +14,10 @@ export async function LifecycleHealthData({ orgId }: { orgId: string }) {
   const health = result.data
   const rows = [
     [
+      'Finalization snapshots failing decode',
+      health.finalizationSnapshotDecodeFailures,
+    ],
+    [
       'Open attempts without a fresh runtime',
       health.nonterminalRunWithoutRuntime,
     ],
