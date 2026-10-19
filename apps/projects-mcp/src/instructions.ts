@@ -15,8 +15,11 @@ calls. Never fabricate presence or borrow an unrelated process or execution.
 
 Read this complete guide before repository work and resume/takeover. Preserve
 the user's planning, model, reasoning, execution and delegation preferences.
-Implementation: development_work_prepare → development_session_start → Run →
-execution queued/running. Reuse assignments. Maintain semantic native todos for
+New implementation: development_work_prepare → development_session_start → Run →
+execution queued/running. Known continuation: development_resume once, then inspect
+git status, git diff and modified files. Its ready envelope is authoritative for
+assignment, context and initial observed presence; do not repeat intake or reads.
+Reuse assignments. Maintain semantic native todos for
 substantive work with multiple meaningful steps. Supported mirrors own Projects
 sync; otherwise disclose and use Projects Tasks, syncing and reading back stable
 IDs at meaningful transitions. Trivial one-step work needs one Task or none;
