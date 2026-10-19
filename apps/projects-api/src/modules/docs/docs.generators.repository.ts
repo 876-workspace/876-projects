@@ -1,10 +1,8 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  canonicalizeJsonContract,
-  flattenReferenceSnapshot,
-} from '@876/projects/contracts'
+import { flattenReferenceSnapshot } from '@876/projects/contracts'
+import { canonicalizeJsonContract } from '@876/projects/fingerprints'
 
 export async function getGeneratedSection(
   tenantId: string,

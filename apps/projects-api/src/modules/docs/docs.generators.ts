@@ -1,9 +1,6 @@
-import {
-  GENERATOR_OWNER,
-  canonicalizeJsonContract,
-  generateReference,
-  type DocsRefreshInput,
-} from '@876/projects/contracts'
+import { GENERATOR_OWNER, type DocsRefreshInput } from '@876/projects/contracts'
+import { canonicalizeJsonContract } from '@876/projects/fingerprints'
+import { generateReference } from '@876/projects/doc-generators'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'

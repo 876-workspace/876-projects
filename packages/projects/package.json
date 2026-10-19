@@ -7,6 +7,8 @@
   "private": false,
   "sideEffects": false,
   "exports": {
+    "./doc-generators": "./src/doc-generators.ts",
+    "./fingerprints": "./src/fingerprints.ts",
     "./settings-catalog": "./src/settings-catalog.ts",
     "./guidance/digest": "./src/guidance/digest.ts",
     "./guidance/core-source": "./src/guidance/core-source.json",
