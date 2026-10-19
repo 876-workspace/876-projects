@@ -62,6 +62,7 @@ export function createSoftwareResource(runtime: Runtime) {
       query: {
         q?: string
         kind?: string
+        reviewState?: 'proposed' | 'accepted'
         parent?: string
         path?: string
         limit?: number
@@ -72,6 +73,7 @@ export function createSoftwareResource(runtime: Runtime) {
       const params = new URLSearchParams()
       if (query.q) params.set('q', query.q)
       if (query.kind) params.set('kind', query.kind)
+      if (query.reviewState) params.set('review_state', query.reviewState)
       if (query.parent) params.set('parent', query.parent)
       if (query.path) params.set('path', query.path)
       if (query.limit) params.set('limit', String(query.limit))

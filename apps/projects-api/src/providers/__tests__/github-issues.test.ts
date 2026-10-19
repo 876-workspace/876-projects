@@ -42,7 +42,10 @@ describe('PR change-set observation', () => {
           response({ id: 88, full_name: 'org/repo', default_branch: 'main' })
         )
         .mockResolvedValueOnce(
-          response({ head: { sha: head }, base: { sha: base } })
+          response({
+            head: { sha: head, ref: 'feature/docs' },
+            base: { sha: base, ref: 'main' },
+          })
         )
         .mockResolvedValueOnce(
           response([
@@ -50,13 +53,17 @@ describe('PR change-set observation', () => {
               filename: 'new.ts',
               previous_filename: 'old.ts',
               status: 'renamed',
+              changes: 0,
             },
           ])
         )
         .mockResolvedValueOnce(
           response({
-            head: { sha: moving ? 'c'.repeat(40) : head },
-            base: { sha: base },
+            head: {
+              sha: moving ? 'c'.repeat(40) : head,
+              ref: 'feature/docs',
+            },
+            base: { sha: base, ref: 'main' },
           })
         )
       const result = observeGitHubPullRequest(
@@ -71,11 +78,53 @@ describe('PR change-set observation', () => {
       else
         expect(await result).toEqual({
           headRevision: head,
+          headBranch: 'feature/docs',
           baseRevision: base,
+          baseBranch: 'main',
           paths: [{ path: 'new.ts', oldPath: 'old.ts', status: 'renamed' }],
         })
     }
   )
+
+  it('rejects a branch move even when both commit SHAs are unchanged', async () => {
+    const head = 'a'.repeat(40)
+    const base = 'b'.repeat(40)
+    fetchMock
+      .mockResolvedValueOnce(
+        response({
+          token: 'installation-token',
+          permissions: { issues: 'read' },
+        })
+      )
+      .mockResolvedValueOnce(
+        response({ id: 88, full_name: 'org/repo', default_branch: 'main' })
+      )
+      .mockResolvedValueOnce(
+        response({
+          head: { sha: head, ref: 'feature/old' },
+          base: { sha: base, ref: 'main' },
+        })
+      )
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(
+        response({
+          head: { sha: head, ref: 'feature/new' },
+          base: { sha: base, ref: 'main' },
+        })
+      )
+
+    await expect(
+      observeGitHubPullRequest(
+        {
+          installationId: '7',
+          githubRepositoryId: '88',
+          fullName: 'org/repo',
+        },
+        12,
+        new AbortController().signal
+      )
+    ).rejects.toMatchObject({ code: 'projects/github-unavailable' })
+  })
 })
 const rawIssue = {
   id: 900,
@@ -297,6 +346,13 @@ describe('GitHub App issue provider', () => {
           filename: 'apps/a/renamed.ts',
           status: 'renamed',
           previous_filename: 'apps/a/original.ts',
+          changes: 0,
+        },
+        {
+          filename: 'apps/a/edited-rename.ts',
+          status: 'renamed',
+          previous_filename: 'apps/a/edited-original.ts',
+          changes: 3,
         },
         { filename: 'apps/a/touched.ts', status: 'modified' },
         { filename: 'apps/a/odd.ts', status: 'changed' },
@@ -310,6 +366,11 @@ describe('GitHub App issue provider', () => {
         oldPath: 'apps/a/original.ts',
         status: 'renamed',
       },
+      {
+        path: 'apps/a/edited-rename.ts',
+        oldPath: 'apps/a/edited-original.ts',
+        status: 'renamed-edited',
+      },
       { path: 'apps/a/touched.ts', status: 'modified' },
       // Unknown GitHub statuses resolve as modified so impact review
       // sees the path instead of hiding it.
@@ -318,6 +379,31 @@ describe('GitHub App issue provider', () => {
     expect(fetchMock.mock.calls.at(-1)![0]).toContain(
       '/repos/org/repo/pulls/832/files?per_page=100&page=1'
     )
+  })
+  it('fails closed when a renamed file has no change count', async () => {
+    const provider = await setup()
+    fetchMock.mockResolvedValueOnce(
+      response([
+        {
+          filename: 'apps/a/new.ts',
+          status: 'renamed',
+          previous_filename: 'apps/a/old.ts',
+        },
+      ])
+    )
+    await expect(provider.listPullRequestFiles(833)).rejects.toMatchObject({
+      code: 'projects/github-invalid-response',
+    })
+  })
+
+  it('fails closed when a renamed file has no previous path', async () => {
+    const provider = await setup()
+    fetchMock.mockResolvedValueOnce(
+      response([{ filename: 'new.ts', status: 'renamed', changes: 0 }])
+    )
+    await expect(provider.listPullRequestFiles(12)).rejects.toMatchObject({
+      code: 'projects/github-invalid-response',
+    })
   })
   it('paginates pull request files across full pages', async () => {
     const provider = await setup()

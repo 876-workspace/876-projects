@@ -13,7 +13,7 @@ export type AuthorizedExternalRepository = {
 export type PullRequestChangedFile = {
   path: string
   oldPath?: string
-  status: 'added' | 'modified' | 'deleted' | 'renamed'
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'renamed-edited'
 }
 export interface ExternalIssueProvider {
   repository: AuthorizedExternalRepository

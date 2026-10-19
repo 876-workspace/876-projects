@@ -374,3 +374,208 @@ describe('dedupe, dry-run, and validation', () => {
     expect(result.error?.code).toBe('projects/invalid-request')
   })
 })
+
+describe('binding identity, directory scopes, and orphans', () => {
+  const operationBinding = () =>
+    binding({
+      bindingId: 'swbin_op',
+      kind: 'http-route',
+      locator: 'createSubmission',
+      contractFingerprint: 'fp1:stored',
+      fingerprintType: 'http-contract',
+      entityId: 'ent_http',
+    })
+
+  it('matches Tier 1 contracts by identity before any path inference', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({ entityId: 'ent_path' }),
+      operationBinding(),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      contracts: [
+        {
+          path: 'apps/api/routes/submissions.ts',
+          type: 'http-contract',
+          fingerprint: 'fp1:moved',
+          identity: 'createSubmission',
+        },
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.obligations).toEqual([
+      expect.objectContaining({
+        entityId: 'ent_http',
+        tier: 1,
+        impactKind: 'contract-changed',
+        reason: expect.stringContaining('identity createSubmission'),
+      }),
+    ])
+  })
+
+  it('matches exported symbol identities through symbolName bindings', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({
+        bindingId: 'swbin_sym',
+        kind: 'symbol',
+        locator: 'packages/projects/src/richdoc/textdiff.ts',
+        symbolName: 'mergeMarkdownLines',
+        contractFingerprint: 'fp1:stored',
+        fingerprintType: 'typedoc',
+        entityId: 'ent_symbol',
+      }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      contracts: [
+        {
+          path: 'packages/projects/src/richdoc/textdiff.ts',
+          type: 'typedoc',
+          fingerprint: 'fp1:changed',
+          identity: 'mergeMarkdownLines',
+        },
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.obligations).toEqual([
+      expect.objectContaining({
+        entityId: 'ent_symbol',
+        tier: 1,
+        impactKind: 'contract-changed',
+      }),
+    ])
+  })
+
+  it('falls back to path matching when no binding carries the identity', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({
+        entityId: 'ent_path',
+        contractFingerprint: 'fp1:stored',
+        fingerprintType: 'http-contract',
+      }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      contracts: [
+        {
+          path: 'apps/projects-api/src/modules/wiki/page.ts',
+          type: 'http-contract',
+          fingerprint: 'fp1:moved',
+          identity: 'unknownOp',
+        },
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.obligations).toEqual([
+      expect.objectContaining({ entityId: 'ent_path', tier: 1 }),
+    ])
+  })
+
+  it('scopes Tier 2 with directory globs across nested segments', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({
+        bindingId: 'swbin_glob',
+        locator: 'packages/projects/src/richdoc/**',
+        entityId: 'ent_richdoc',
+      }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      changedPaths: [
+        'packages/projects/src/richdoc/textdiff.ts',
+        'packages/projects/src/richdoc/internal/render/json.ts',
+        'packages/projects/src/runtime/other.ts',
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.obligations).toEqual([
+      expect.objectContaining({ entityId: 'ent_richdoc', tier: 2 }),
+    ])
+    expect(result.data?.shadow).toMatchObject({ unmappedPaths: 1 })
+  })
+
+  it('does not let a star glob cross a whole segment', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({
+        bindingId: 'swbin_glob',
+        locator: 'packages/*/src',
+        entityId: 'ent_richdoc',
+      }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      changedPaths: ['packages/projects/src/one.ts'],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.obligations).toEqual([])
+    expect(result.data?.shadow).toMatchObject({ unmappedPaths: 1 })
+  })
+
+  it('keeps directory bindings reviewable without declaring them empty when a member is deleted', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({ locator: 'src' }),
+      binding({ locator: 'src/**', entityId: 'ent_glob' }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      changedPaths: ['src/deleted.ts'],
+      deletedPaths: ['src/deleted.ts'],
+      dryRun: true,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.orphanedBindings).toEqual([])
+    expect(
+      result.data?.obligations.some(
+        (item) => item.impactKind === 'binding-changed'
+      )
+    ).toBe(true)
+  })
+
+  it('obligates an orphaned binding when its source is deleted', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({
+        entityId: 'ent_plan',
+        locator: 'apps/projects-api/src/modules/wiki/page.ts',
+      }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      deletedPaths: ['apps/projects-api/src/modules/wiki/page.ts'],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.orphanedBindings).toEqual([
+      {
+        entityId: 'ent_plan',
+        locator: 'apps/projects-api/src/modules/wiki/page.ts',
+      },
+    ])
+    expect(result.data?.obligations).toEqual([
+      expect.objectContaining({
+        entityId: 'ent_plan',
+        tier: 2,
+        impactKind: 'binding-orphaned',
+        reason: expect.stringContaining('retarget or remove'),
+      }),
+    ])
+  })
+
+  it('creates no orphan without a binding under the deleted source', async () => {
+    mocks.repository.listEntityBindings.mockResolvedValue([
+      binding({ entityId: 'ent_plan' }),
+    ])
+    const result = await resolver.resolveDocsImpact('org_1', 'prj_1', {
+      ...baseInput,
+      deletedPaths: ['apps/projects-api/unmapped/deleted.ts'],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.orphanedBindings).toEqual([])
+    expect(result.data?.obligations).toEqual([])
+  })
+})

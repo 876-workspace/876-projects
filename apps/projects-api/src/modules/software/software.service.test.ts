@@ -5,10 +5,16 @@ const mocks = vi.hoisted(() => ({
   projects: { resolveProject: vi.fn() },
   delivery: { listProjectRepositories: vi.fn() },
   repository: {
+    withTransaction: vi.fn(),
+    lockReconcileRun: vi.fn(),
+    findTransactionRepositoryChange: vi.fn(),
+    createRepositoryChangeWithPaths: vi.fn(),
+    confirmRepositoryChangeObservation: vi.fn(),
     moduleEnabled: vi.fn(),
     getById: vi.fn(),
     getByKey: vi.fn(),
     subjectBelongsToProject: vi.fn(),
+    list: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     upsertBinding: vi.fn(),
@@ -60,10 +66,27 @@ beforeEach(() => {
   mocks.repository.getByKey.mockResolvedValue(null)
   mocks.repository.getById.mockResolvedValue(row)
   mocks.repository.subjectBelongsToProject.mockResolvedValue(true)
+  mocks.repository.list.mockResolvedValue([])
   mocks.repository.create.mockResolvedValue(row)
+  mocks.repository.withTransaction.mockImplementation(
+    async (callback: (tx: object) => Promise<unknown>) => callback({})
+  )
+  mocks.repository.findTransactionRepositoryChange.mockResolvedValue(null)
 })
 
 describe('software service ownership', () => {
+  it('passes the proposed review-state filter into project-scoped listing', async () => {
+    const result = await service.list('org_1', 'prj_1', {
+      reviewState: 'proposed',
+      limit: 20,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.repository.list).toHaveBeenCalledWith('ten_1', 'prj_1', {
+      reviewState: 'proposed',
+      limit: 20,
+      path: undefined,
+    })
+  })
   it('rejects a document outside the owning Project before creating an entity', async () => {
     mocks.repository.subjectBelongsToProject.mockResolvedValue(false)
     const result = await service.upsert('org_1', 'prj_1', {
@@ -120,5 +143,32 @@ describe('software service ownership', () => {
     })
     expect(result.error?.code).toBe('projects/software-binding-invalid')
     expect(mocks.repository.upsertBinding).not.toHaveBeenCalled()
+  })
+
+  it('keys observed PR scopes by repository branch as well as commit SHAs', async () => {
+    const common = {
+      headRevision: 'head-sha',
+      baseRevision: 'base-sha',
+      baseBranch: 'main',
+      paths: [{ path: 'src/customer.ts', status: 'modified' }],
+    }
+
+    await service.recordObservedRunChange('ten_1', 'run_1', 'repo_1', {
+      ...common,
+      headBranch: 'feature/one',
+    })
+    await service.recordObservedRunChange('ten_1', 'run_1', 'repo_1', {
+      ...common,
+      headBranch: 'feature/two',
+    })
+
+    const sourceRefs =
+      mocks.repository.createRepositoryChangeWithPaths.mock.calls.map(
+        (call) => call[1].sourceRef
+      )
+    expect(sourceRefs).toHaveLength(2)
+    expect(sourceRefs[0]).not.toBe(sourceRefs[1])
+    expect(sourceRefs[0]).toContain('feature%2Fone')
+    expect(sourceRefs[1]).toContain('feature%2Ftwo')
   })
 })

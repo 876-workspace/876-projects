@@ -6,7 +6,10 @@ import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { sendProjectsError } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import * as repository from './external-work-items.repository.js'
-import { refreshLinkedPullRequestChangeSets } from './github-change-set.js'
+import {
+  invalidateLinkedPullRequestChangeSetsForBranch,
+  refreshLinkedPullRequestChangeSets,
+} from './github-change-set.js'
 import { pullRequestChangeSchema } from './github-change-set.schemas.js'
 import * as delivery from '../delivery/index.js'
 import {
@@ -33,6 +36,16 @@ const eventSchema = z.object({
   issue: z.object({
     id: z.number().int().positive().refine(Number.isSafeInteger),
   }),
+})
+const pushEventSchema = z.object({
+  installation: z.object({
+    id: z.number().int().positive().refine(Number.isSafeInteger),
+  }),
+  repository: z.object({
+    id: z.number().int().positive().refine(Number.isSafeInteger),
+  }),
+  ref: z.string().regex(/^refs\/heads\/.{1,255}$/),
+  deleted: z.boolean(),
 })
 export function verifyGitHubWebhook(
   body: Buffer,
@@ -168,7 +181,11 @@ export function createGitHubWebhookRouter() {
     )
       return sendProjectsError(res, 'projects/unauthorized')
     const eventKind = req.header('x-github-event')
-    if (eventKind !== 'issues' && eventKind !== 'pull_request')
+    if (
+      eventKind !== 'issues' &&
+      eventKind !== 'pull_request' &&
+      eventKind !== 'push'
+    )
       return res.sendStatus(204)
     const deliveryId = req.header('x-github-delivery')
     if (!deliveryId || !/^[a-zA-Z0-9-]{1,100}$/.test(deliveryId))
@@ -178,6 +195,20 @@ export function createGitHubWebhookRouter() {
       payload = JSON.parse(req.body.toString('utf8'))
     } catch {
       return sendProjectsError(res, 'projects/invalid-request')
+    }
+    if (eventKind === 'push') {
+      const parsed = pushEventSchema.safeParse(payload)
+      if (!parsed.success)
+        return sendProjectsError(res, 'projects/invalid-request')
+      await repository.enqueueWebhook(
+        deliveryId,
+        String(parsed.data.installation.id),
+        String(parsed.data.repository.id),
+        parsed.data.ref.slice('refs/heads/'.length),
+        parsed.data,
+        'push-updated'
+      )
+      return res.sendStatus(202)
     }
     if (eventKind === 'pull_request') {
       const parsed = mergedPullRequestSchema.safeParse(payload)
@@ -232,6 +263,26 @@ export function createGitHubWebhookRouter() {
               await refreshLinkedPullRequestChangeSets(
                 connection,
                 event.payload
+              )
+            await repository.completeWebhook(event.deliveryId)
+            processed++
+            continue
+          }
+          if (event.eventKind === 'push-updated') {
+            const parsed = pushEventSchema.safeParse(event.payload)
+            if (!parsed.success) {
+              await repository.completeWebhook(event.deliveryId)
+              processed++
+              continue
+            }
+            const branch = parsed.data.ref.slice('refs/heads/'.length)
+            for (const connection of await repository.webhookConnections(
+              event.installationId,
+              event.githubRepositoryId
+            ))
+              await invalidateLinkedPullRequestChangeSetsForBranch(
+                connection,
+                branch
               )
             await repository.completeWebhook(event.deliveryId)
             processed++

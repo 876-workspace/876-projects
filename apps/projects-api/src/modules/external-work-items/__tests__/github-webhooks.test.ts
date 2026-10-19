@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   resolveOrganizationId: vi.fn(),
   reconcilePostMerge: vi.fn(),
   refreshScope: vi.fn(),
+  refreshBranchScope: vi.fn(),
 }))
 vi.mock('../external-work-items.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
@@ -39,6 +40,7 @@ vi.mock('../../development-links/index.js', async (original) => ({
 vi.mock('../github-change-set.js', async (original) => ({
   ...(await original<typeof import('../github-change-set.js')>()),
   refreshLinkedPullRequestChangeSets: mocks.refreshScope,
+  invalidateLinkedPullRequestChangeSetsForBranch: mocks.refreshBranchScope,
 }))
 vi.mock('../../../providers/github-issues.js', async (original) => ({
   ...(await original<typeof import('../../../providers/github-issues.js')>()),
@@ -156,6 +158,63 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('GitHub signed inbound issue events', () => {
+  it('queues signed branch pushes for PR scope refresh', async () => {
+    const payload = {
+      installation: { id: 7 },
+      repository: { id: 88 },
+      ref: 'refs/heads/feature/docs',
+      deleted: false,
+    }
+    const value = JSON.stringify(payload)
+    const response = await call('/webhooks/github', 'POST', value, {
+      'x-github-event': 'push',
+      'x-github-delivery': 'push-877',
+      'x-hub-signature-256': signature(value),
+    })
+    expect(response.status).toBe(202)
+    expect(mocks.enqueue).toHaveBeenCalledWith(
+      'push-877',
+      '7',
+      '88',
+      'feature/docs',
+      payload,
+      'push-updated'
+    )
+  })
+
+  it('invalidates linked PR scopes for lazy refresh after a queued push', async () => {
+    const payload = {
+      installation: { id: 7 },
+      repository: { id: 88 },
+      ref: 'refs/heads/feature/docs',
+      deleted: false,
+    }
+    const connection = { tenantId: 'tenant1', repositoryId: 'repo1' }
+    mocks.pending.mockResolvedValue([
+      {
+        deliveryId: 'push-877',
+        eventKind: 'push-updated',
+        installationId: '7',
+        githubRepositoryId: '88',
+        payload,
+        attempts: 0,
+      },
+    ])
+    mocks.connections.mockResolvedValue([connection])
+    const response = await call(
+      '/internal/github/webhooks/process',
+      'GET',
+      undefined,
+      { authorization: cronAuthorization }
+    )
+    expect(response.status).toBe(200)
+    expect(mocks.refreshBranchScope).toHaveBeenCalledWith(
+      connection,
+      'feature/docs'
+    )
+    expect(mocks.complete).toHaveBeenCalledWith('push-877')
+  })
+
   it.each(['opened', 'reopened', 'synchronize'])(
     'queues signed PR %s scope observations',
     async (action) => {

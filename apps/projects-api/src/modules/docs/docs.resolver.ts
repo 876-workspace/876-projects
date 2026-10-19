@@ -46,6 +46,13 @@ export type ImpactContractInput = {
   type: string
   fingerprint: string
   source?: string | null
+  /**
+   * Stable contract identity independent of file location: an OpenAPI
+   * operationId, MCP tool name, config key, or exported symbol name.
+   * Bindings match on identity before path so moving a file never
+   * breaks contract resolution.
+   */
+  identity?: string | null
 }
 
 export type BehavioralHintInput = {
@@ -60,6 +67,8 @@ export type ResolveDocsImpactInput = {
   baseRevision?: string | null
   headRevision?: string | null
   changedPaths: string[]
+  /** Observed deletions: bindings resolving to zero files/symbols. */
+  deletedPaths?: string[]
   contracts?: ImpactContractInput[]
   behavioralHints?: BehavioralHintInput[]
   newFeature?: boolean
@@ -91,6 +100,8 @@ export type ResolveDocsImpactResult = {
   unmapped: Array<{ path: string; proposedStub: ProposedStub }>
   proposedStubs: ProposedStub[]
   unresolvedFlags: Array<'new-feature' | 'behavior-change'>
+  /** Bindings whose source was deleted: zero files/symbols resolve. */
+  orphanedBindings: Array<{ entityId: string; locator: string }>
   shadow: {
     wouldCreate: number
     deduped: number
@@ -100,7 +111,65 @@ export type ResolveDocsImpactResult = {
 }
 
 function locatorMatches(locator: string, path: string): boolean {
-  return path === locator || path.startsWith(`${locator}/`)
+  if (!locator.includes('*')) {
+    return path === locator || path.startsWith(`${locator}/`)
+  }
+  return globMatches(locator, path)
+}
+
+/**
+ * The identity token a binding carries for Tier 1 matching: symbol names
+ * for TypeDoc symbol bindings, and the locator for dedicated contract
+ * bindings (operation id, MCP tool name, config key) rather than file
+ * paths. Path bindings carry no identity; they resolve by location.
+ */
+function identityTokensOf(binding: {
+  kind: string
+  locator: string
+  symbolName: string | null
+}): string[] {
+  if (binding.symbolName) return [binding.symbolName]
+  if (binding.kind === 'path') return []
+  return [binding.locator]
+}
+
+/**
+ * Bounded glob support for Tier 2 directory scopes: `*` matches within a
+ * segment and `**` matches across segments (`src/api/**` covers
+ * `src/api/users/detail.ts`). Patterns are anchored and translation is
+ * purely mechanical, so callers cannot smuggle regex behavior.
+ */
+const globCache = new Map<string, RegExp | null>()
+
+function globMatches(pattern: string, path: string): boolean {
+  if (pattern.length > 256 || globCache.size > 256) return false
+  let re = globCache.get(pattern)
+  if (re === undefined) {
+    try {
+      let source = ''
+      let index = 0
+      while (index < pattern.length) {
+        if (pattern.startsWith('**/', index)) {
+          source += '(?:.*/)?'
+          index += 3
+        } else if (pattern.startsWith('**', index)) {
+          source += '.*'
+          index += 2
+        } else if (pattern[index] === '*') {
+          source += '[^/]*'
+          index += 1
+        } else {
+          source += pattern[index].replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+          index += 1
+        }
+      }
+      re = new RegExp(`^${source}$`)
+    } catch {
+      re = null
+    }
+    globCache.set(pattern, re)
+  }
+  return re !== null && re.test(path)
 }
 
 function deriveStubKey(path: string): string {
@@ -189,6 +258,21 @@ export async function resolveDocsImpact(
     let best: (typeof pathBindings)[number] | null = null
     for (const binding of pathBindings) {
       if (!locatorMatches(binding.locator, path)) continue
+      if (!best || binding.locator.length > best.locator.length) best = binding
+    }
+    return best
+  }
+  // Tier 1 identity preference: operationIds, MCP tool names, config keys
+  // and exported symbols match their dedicated binding before any path
+  // inference, so contract identity survives file moves. Identity falls
+  // back to path matching when no binding carries it.
+  const identityBindingList = bindings.filter(
+    (binding) => identityTokensOf(binding).length > 0
+  )
+  const matchIdentity = (identity: string) => {
+    let best: (typeof identityBindingList)[number] | null = null
+    for (const binding of identityBindingList) {
+      if (!identityTokensOf(binding).includes(identity)) continue
       if (!best || binding.locator.length > best.locator.length) best = binding
     }
     return best
@@ -398,7 +482,11 @@ export async function resolveDocsImpact(
           description: `Contract path "${contract.path}" is not repository-relative.`,
         }),
       }
-    const match = matchBinding(locator)
+    const identityMatch =
+      contract.identity != null && contract.identity.trim() !== ''
+        ? matchIdentity(contract.identity)
+        : null
+    const match = identityMatch ?? matchBinding(locator)
     if (!match) {
       const stub = await ensureStub(locator)
       if (stub.entityId) {
@@ -425,7 +513,9 @@ export async function resolveDocsImpact(
         entityId: match.entityId,
         tier: 1,
         impactKind: 'contract-changed',
-        reason: `The ${contract.type} contract at ${locator} moved (stored ${match.contractFingerprint} vs observed ${contract.fingerprint}).`,
+        reason: `The ${contract.type} contract at ${locator}${
+          identityMatch ? ` (identity ${contract.identity})` : ''
+        } moved (stored ${match.contractFingerprint} vs observed ${contract.fingerprint}).`,
         sourceFingerprint: contract.fingerprint,
         modes: ['reference'],
         sectionKeys: ['reference'],
@@ -455,6 +545,51 @@ export async function resolveDocsImpact(
         paths.length === 1
           ? `Bound source changed at ${paths[0]}; review the entity Docs.`
           : `${paths.length} bound source paths changed; review the entity Docs.`,
+    })
+  }
+
+  // Observed deletions are bindings resolving to zero files or symbols.
+  // The entity keeps its binding-changed review, and the binding itself
+  // gains an orphaned obligation to retarget or remove with the deleted
+  // path as explicit evidence.
+  const orphanedBindings: ResolveDocsImpactResult['orphanedBindings'] = []
+  const orphanedEntities: { entityId: string; locators: string[] }[] = []
+  for (const rawPath of input.deletedPaths ?? []) {
+    const locator = normalize(rawPath)
+    if (locator === null)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'deletedPaths',
+          description: `Deleted path "${rawPath}" is not repository-relative.`,
+        }),
+      }
+    // A deleted member of a directory/glob does not prove that the binding
+    // resolves to zero targets. Only exact deleted paths establish that fact.
+    for (const match of pathBindings.filter(
+      (binding) => binding.locator === locator
+    )) {
+      const existing = orphanedEntities.find(
+        (entry) => entry.entityId === match.entityId
+      )
+      if (existing) {
+        if (!existing.locators.includes(match.locator))
+          existing.locators.push(match.locator)
+        continue
+      }
+      orphanedEntities.push({
+        entityId: match.entityId,
+        locators: [match.locator],
+      })
+    }
+  }
+  for (const { entityId, locators } of orphanedEntities) {
+    orphanedBindings.push(...locators.map((locator) => ({ entityId, locator })))
+    await ensureObligation({
+      entityId,
+      tier: 2,
+      impactKind: 'binding-orphaned',
+      reason: `The binding at ${locators.join(', ')} resolved to zero files or symbols; retarget or remove it.`,
     })
   }
 
@@ -510,7 +645,14 @@ export async function resolveDocsImpact(
     stubsCreated: proposedStubs.filter((s) => s.entityId !== null).length,
   }
   return {
-    data: { obligations, unmapped, proposedStubs, unresolvedFlags, shadow },
+    data: {
+      obligations,
+      unmapped,
+      proposedStubs,
+      unresolvedFlags,
+      orphanedBindings,
+      shadow,
+    },
     error: null,
   }
 }

@@ -60,7 +60,7 @@ export async function reconcile(
     paths: Array<{
       path: string
       oldPath?: string
-      status: 'added' | 'modified' | 'deleted' | 'renamed'
+      status: 'added' | 'modified' | 'deleted' | 'renamed' | 'renamed-edited'
     }>
   }> = []
   const seenRepositories = new Set<string>()
@@ -205,36 +205,44 @@ export async function reconcile(
         })
         for (const link of links) {
           if (
-            changedPath.status === 'renamed' &&
-            changedPath.oldPath &&
-            link.binding.kind === 'path'
+            (changedPath.status === 'renamed' ||
+              changedPath.status === 'renamed-edited') &&
+            changedPath.oldPath
           ) {
-            await repository.movePathBinding(
-              tx,
-              link.binding.id,
-              link.id,
-              changedPath.oldPath,
-              changedPath.path,
-              now
-            )
+            // Caller declarations are useful impact hints, but cannot prove
+            // a VCS rename. Keep the old binding actionable until the signed
+            // provider observation confirms the move.
+            if (link.verifiedAt !== null)
+              await repository.markBindingLinkStale(tx, link.id, {
+                freshness: 'needs-review',
+                reason: 'rename-unverified',
+                runId: run.id,
+                suggestedLocator: changedPath.path,
+                updatedAt: now,
+              })
             continue
           }
           if (verifiedLinkIds.has(link.id) || link.verifiedAt === null) continue
           await repository.markBindingLinkStale(tx, link.id, {
             freshness:
               changedPath.status === 'deleted' ||
-              changedPath.status === 'renamed'
+              changedPath.status === 'renamed' ||
+              changedPath.status === 'renamed-edited'
                 ? 'needs-review'
                 : 'possibly-stale',
             reason:
-              changedPath.status === 'renamed'
+              changedPath.status === 'renamed' ||
+              changedPath.status === 'renamed-edited'
                 ? 'renamed'
                 : changedPath.status === 'deleted'
                   ? 'deleted'
                   : 'path-changed',
             runId: run.id,
             suggestedLocator:
-              changedPath.status === 'renamed' ? changedPath.path : null,
+              changedPath.status === 'renamed' ||
+              changedPath.status === 'renamed-edited'
+                ? changedPath.path
+                : null,
             updatedAt: now,
           })
         }
@@ -246,6 +254,88 @@ export async function reconcile(
         now
       )
     }
+    // Signed provider observations own their file statuses. Apply their
+    // rename/edit evidence even when the agent omitted `changes` from this
+    // reconciliation request.
+    const observations =
+      await repository.listRunRepositoryChangesForTransaction(
+        tx,
+        tenant.id,
+        run.id
+      )
+    const latestByRepository = new Map<string, (typeof observations)[number]>()
+    for (const change of observations) {
+      if (change.source !== 'github-pr' || change.invalidatedAt !== null)
+        continue
+      const prior = latestByRepository.get(change.repositoryId)
+      if (!prior || change.observedAt > prior.observedAt)
+        latestByRepository.set(change.repositoryId, change)
+    }
+    for (const change of latestByRepository.values()) {
+      for (const changedPath of change.changedPaths) {
+        const locator = changedPath.oldPath ?? changedPath.path
+        const links = await repository.findBindingLinksForChangedPath(tx, {
+          tenantId: tenant.id,
+          projectId: project.id,
+          repositoryId: change.repositoryId,
+          locator,
+        })
+        for (const link of links) {
+          if (
+            (changedPath.status === 'renamed' ||
+              changedPath.status === 'renamed-edited') &&
+            changedPath.oldPath &&
+            link.binding.kind === 'path'
+          ) {
+            const moved = await repository.movePathBinding(
+              tx,
+              link.binding.id,
+              link.id,
+              changedPath.oldPath,
+              changedPath.path,
+              now
+            )
+            if (!moved) {
+              await repository.markBindingLinkStale(tx, link.id, {
+                freshness: 'needs-review',
+                reason: 'rename-collision',
+                runId: run.id,
+                suggestedLocator: changedPath.path,
+                updatedAt: now,
+              })
+            } else if (changedPath.status === 'renamed-edited') {
+              await repository.markBindingLinkStale(tx, link.id, {
+                freshness: 'possibly-stale',
+                reason: 'path-changed',
+                runId: run.id,
+                suggestedLocator: null,
+                updatedAt: now,
+              })
+            }
+            continue
+          }
+          if (link.verifiedAt === null) continue
+          await repository.markBindingLinkStale(tx, link.id, {
+            freshness:
+              changedPath.status === 'deleted'
+                ? 'needs-review'
+                : 'possibly-stale',
+            reason:
+              changedPath.status === 'deleted' ? 'deleted' : 'path-changed',
+            runId: run.id,
+            suggestedLocator: null,
+            updatedAt: now,
+          })
+        }
+      }
+      if (change.headRevision)
+        await repository.touchRepositoryObserved(
+          tx,
+          change.repositoryId,
+          change.headRevision,
+          now
+        )
+    }
   })
 
   // Phase 2: resolve impact over the server-known diff (recorded ∪
@@ -254,10 +344,26 @@ export async function reconcile(
   // entity, tier, and kind per run.
   const recorded = await repository.listRunRepositoryChanges(tenant.id, run.id)
   const pathsByRepository = new Map<string, string[]>()
+  const deletedByRepository = new Map<string, string[]>()
+  const latestTrusted = new Map<string, (typeof recorded)[number]>()
+  for (const change of recorded)
+    if (change.source === 'github-pr' && change.invalidatedAt === null)
+      latestTrusted.set(change.repositoryId, change)
   for (const change of recorded) {
     const list = pathsByRepository.get(change.repositoryId) ?? []
-    for (const item of change.changedPaths) list.push(item.path)
+    const deletions = deletedByRepository.get(change.repositoryId) ?? []
+    for (const item of change.changedPaths) {
+      list.push(item.path)
+      if (item.oldPath) list.push(item.oldPath)
+      if (
+        latestTrusted.get(change.repositoryId) === change &&
+        item.status === 'deleted'
+      )
+        deletions.push(item.path)
+    }
     pathsByRepository.set(change.repositoryId, list)
+    if (deletions.length > 0)
+      deletedByRepository.set(change.repositoryId, deletions)
   }
   const declaredByRepository = new Map(
     normalizedChanges.map((change) => [change.repositoryId, change])
@@ -292,6 +398,10 @@ export async function reconcile(
       baseRevision: declared?.baseRevision ?? run.baseRevision,
       headRevision: declared?.headRevision ?? run.headRevision,
       changedPaths: call.paths,
+      deletedPaths:
+        call.repositoryId === null
+          ? []
+          : (deletedByRepository.get(call.repositoryId) ?? []),
       contracts: input.contracts,
       behavioralHints: input.behavioralHints,
     })

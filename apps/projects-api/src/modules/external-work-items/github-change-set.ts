@@ -3,7 +3,10 @@ import {
   findRunPullRequest,
   listPullRequestRuns,
 } from '../development-links/index.js'
-import { recordObservedRunChange } from '../software/index.js'
+import {
+  invalidateObservedBranchChanges,
+  recordObservedRunChange,
+} from '../software/index.js'
 import * as repository from './external-work-items.repository.js'
 import { pullRequestChangeSchema } from './github-change-set.schemas.js'
 
@@ -63,6 +66,21 @@ export async function refreshLinkedPullRequestChangeSets(
         connection.repositoryId,
         observation
       )
+}
+
+/** Invalidate all cached PR scopes mentioning the pushed branch. */
+export async function invalidateLinkedPullRequestChangeSetsForBranch(
+  connection: {
+    tenantId: string
+    repositoryId: string
+  },
+  branch: string
+) {
+  return invalidateObservedBranchChanges(
+    connection.tenantId,
+    connection.repositoryId,
+    branch
+  )
 }
 
 /** Cache a trusted PR observation, with a total deadline including credential setup. */

@@ -3,6 +3,10 @@
   "buildCommand": "pnpm --filter @876/projects-api build:deployment",
   "crons": [
     {
+      "path": "/internal/software/binding-health",
+      "schedule": "0 10 * * *"
+    },
+    {
       "path": "/internal/reconciliation/drain",
       "schedule": "0 9 * * *"
     },

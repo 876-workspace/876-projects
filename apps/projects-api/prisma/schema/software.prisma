@@ -157,6 +157,7 @@ model RepositoryChange {
   sourceRef    String @map("source_ref")
   truncated    Boolean @default(false)
   observedAt   BigInt @map("observed_at")
+  invalidatedAt BigInt? @map("invalidated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   link: vi.fn(),
   connection: vi.fn(),
   record: vi.fn(),
+  invalidateBranch: vi.fn(),
   runs: vi.fn(),
 }))
 vi.mock('../../../providers/github-issues.js', () => ({
@@ -15,16 +16,22 @@ vi.mock('../../development-links/index.js', () => ({
   listPullRequestRuns: mocks.runs,
 }))
 vi.mock('../../software/index.js', () => ({
+  invalidateObservedBranchChanges: mocks.invalidateBranch,
   recordObservedRunChange: mocks.record,
 }))
 vi.mock('../external-work-items.repository.js', () => ({
   getConnection: mocks.connection,
 }))
-const { refreshRunChangeSet, refreshLinkedPullRequestChangeSets } =
-  await import('../github-change-set.js')
+const {
+  refreshRunChangeSet,
+  refreshLinkedPullRequestChangeSets,
+  invalidateLinkedPullRequestChangeSetsForBranch,
+} = await import('../github-change-set.js')
 const snapshot = {
   headRevision: 'head',
+  headBranch: 'feature/docs',
   baseRevision: 'base',
+  baseBranch: 'main',
   paths: [{ path: 'b.ts', status: 'modified' }],
 }
 beforeEach(() => {
@@ -35,6 +42,7 @@ beforeEach(() => {
   })
   mocks.connection.mockResolvedValue({ fullName: 'org/repo' })
   mocks.observe.mockResolvedValue(snapshot)
+  mocks.invalidateBranch.mockResolvedValue({ count: 1 })
 })
 afterEach(() => vi.useRealTimers())
 describe('trusted PR scope refresh', () => {
@@ -63,6 +71,19 @@ describe('trusted PR scope refresh', () => {
       ['tenant', 'run-a', 'repo', snapshot],
       ['tenant', 'run-b', 'repo', snapshot],
     ])
+  })
+  it('invalidates affected cached PR scope after a branch push for lazy refresh', async () => {
+    await invalidateLinkedPullRequestChangeSetsForBranch(
+      { tenantId: 'tenant', repositoryId: 'repo' },
+      'feature/docs'
+    )
+    expect(mocks.invalidateBranch).toHaveBeenCalledWith(
+      'tenant',
+      'repo',
+      'feature/docs'
+    )
+    expect(mocks.record).not.toHaveBeenCalled()
+    expect(mocks.runs).not.toHaveBeenCalled()
   })
   it('caches the provider-observed head and complete path set', async () => {
     expect(await refreshRunChangeSet('tenant', 'run', 'repo')).toEqual({

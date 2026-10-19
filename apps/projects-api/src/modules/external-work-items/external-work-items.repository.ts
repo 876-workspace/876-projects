@@ -419,7 +419,9 @@ export async function enqueueWebhook(
   externalId: string,
   mergePayload?: Prisma.InputJsonObject,
   eventKind:
-    'pull-request-merged' | 'pull-request-updated' = 'pull-request-merged'
+    | 'pull-request-merged'
+    | 'pull-request-updated'
+    | 'push-updated' = 'pull-request-merged'
 ) {
   await prisma.gitHubWebhookReceipt.createMany({
     data: [

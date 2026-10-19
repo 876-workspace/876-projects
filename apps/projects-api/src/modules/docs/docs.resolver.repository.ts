@@ -10,6 +10,7 @@ export type EntityBindingRow = {
   repositoryId: string | null
   kind: string
   locator: string
+  symbolName: string | null
   contractFingerprint: string | null
   fingerprintType: string | null
   fingerprintSource: string | null
@@ -36,6 +37,7 @@ export async function listEntityBindings(
     repositoryId: link.binding.repositoryId,
     kind: link.binding.kind,
     locator: link.binding.locator,
+    symbolName: link.binding.symbolName,
     contractFingerprint: link.binding.contractFingerprint,
     fingerprintType: link.binding.fingerprintType,
     fingerprintSource: link.binding.fingerprintSource,

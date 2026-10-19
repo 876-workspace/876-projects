@@ -55,17 +55,22 @@ export async function readDocsContext(
     ? await software.listRunChanges(tenant.id, input.runId)
     : []
   const warnings: string[] = []
+  const requiresRepositorySelection =
+    !input.repositoryId &&
+    new Set(recorded.map((change) => change.repositoryId)).size > 1
   const expectedHead = input.headRevision ?? runHeadRevision
   const cached = [...recorded]
     .reverse()
     .find(
       (change) =>
         change.source === 'github-pr' &&
+        change.invalidatedAt == null &&
         (!input.repositoryId || change.repositoryId === input.repositoryId)
     )
   if (
     input.runId &&
-    (!cached ||
+    (requiresRepositorySelection ||
+      !cached ||
       (expectedHead && cached.headRevision !== expectedHead) ||
       (!input.headRevision &&
         cached &&
@@ -83,10 +88,13 @@ export async function readDocsContext(
     (change) =>
       !input.repositoryId || change.repositoryId === input.repositoryId
   )
-  if (
+  const usableScoped = scoped.filter(
+    (change) => change.source !== 'github-pr' || change.invalidatedAt == null
+  )
+  const ambiguousRepositoryScope =
     !input.repositoryId &&
     new Set(scoped.map((change) => change.repositoryId)).size > 1
-  )
+  if (ambiguousRepositoryScope)
     warnings.push(
       'This Run spans repositories; supply repositoryId for a repository-specific head observation.'
     )
@@ -95,12 +103,40 @@ export async function readDocsContext(
       path.oldPath ? [path.path, path.oldPath] : [path.path]
     )
   )
+  const latestTrustedByRepository = new Map<string, (typeof scoped)[number]>()
+  for (const change of usableScoped) {
+    if (change.source === 'github-pr')
+      latestTrustedByRepository.set(change.repositoryId, change)
+  }
+  const deletedPaths = [
+    ...new Set(
+      [...latestTrustedByRepository.values()].flatMap((change) =>
+        change.changedPaths
+          .filter((path) => path.status === 'deleted')
+          .map((path) => path.path)
+      )
+    ),
+  ]
   const callerPaths = new Set(input.changedPaths)
   const changedPaths = [...new Set([...serverPaths, ...callerPaths])]
-  const latest = scoped.at(-1)
+  // A SHA and base/head pair belong to one repository. Keep the union of
+  // paths for impact resolution, but never present one repository's head as
+  // the authoritative head for an unselected multi-repository Run.
+  const latest = ambiguousRepositoryScope ? undefined : usableScoped.at(-1)
   const headRevision = input.headRevision ?? latest?.headRevision ?? null
-  const baseRevision = input.baseRevision ?? scoped.at(0)?.baseRevision ?? null
-  if (input.runId && !latest)
+  const baseRevision =
+    input.baseRevision ??
+    (ambiguousRepositoryScope ? null : (scoped.at(0)?.baseRevision ?? null))
+  const latestTrustedObservation = usableScoped
+    .filter((change) => change.source === 'github-pr')
+    .reduce<(typeof usableScoped)[number] | null>(
+      (current, change) =>
+        !current || Number(change.observedAt) > Number(current.observedAt)
+          ? change
+          : current,
+      null
+    )
+  if (input.runId && scoped.length === 0)
     warnings.push(
       'No server-observed change set is available; scope uses caller hints only.'
     )
@@ -123,9 +159,29 @@ export async function readDocsContext(
     warnings.push(
       'Recorded Run paths are stored declarations, not trusted VCS observations.'
     )
-  const latestObservation = scoped
+  const latestObservation = usableScoped
     .filter((change) => change.source === 'github-pr')
     .at(-1)
+  const latestInvalidation = scoped
+    .filter(
+      (change) => change.source === 'github-pr' && change.invalidatedAt != null
+    )
+    .reduce<(typeof scoped)[number] | null>(
+      (latest, change) =>
+        !latest || Number(change.invalidatedAt) > Number(latest.invalidatedAt)
+          ? change
+          : latest,
+      null
+    )
+  if (
+    latestInvalidation &&
+    (!latestObservation ||
+      Number(latestInvalidation.invalidatedAt) >
+        Number(latestObservation.observedAt))
+  )
+    warnings.push(
+      'A VCS observation was invalidated by a branch update; its known paths remain in scope until refresh.'
+    )
   if (
     latestObservation &&
     !input.headRevision &&
@@ -142,6 +198,7 @@ export async function readDocsContext(
     baseRevision,
     headRevision,
     changedPaths,
+    deletedPaths,
     contracts: input.contracts,
     behavioralHints: input.behavioralHints,
     newFeature: input.newFeature,
@@ -154,6 +211,15 @@ export async function readDocsContext(
   const entityIds = [
     ...new Set(impact.data.obligations.map((item) => item.entityId)),
   ]
+  const conceptualPages = await repository.listCoveredPages(
+    tenant.id,
+    project.id,
+    entityIds
+  )
+  for (const page of conceptualPages)
+    warnings.push(
+      `Conceptual page '${page.key}' covers changed software; review for possible staleness. This advisory creates no obligation.`
+    )
   const [entities, pages, persisted, fingerprints] = await Promise.all([
     Promise.all(
       entityIds.map((id) => software.findEntityById(tenant.id, project.id, id))
@@ -229,12 +295,16 @@ export async function readDocsContext(
         baseRevision,
         headRevision,
         source:
-          latest?.source === 'github-pr'
+          latest?.source === 'github-pr' || latestTrustedObservation
             ? 'github-pr'
-            : latest
+            : latest || scoped.length > 0
               ? 'recorded-run'
               : 'caller',
-        observedAt: latest ? Number(latest.observedAt) : null,
+        observedAt: latestTrustedObservation
+          ? Number(latestTrustedObservation.observedAt)
+          : latest
+            ? Number(latest.observedAt)
+            : null,
         serverOnlyPaths: [...new Set(serverPaths)].filter(
           (path) => !callerPaths.has(path)
         ),

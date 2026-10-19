@@ -197,11 +197,25 @@ function normalizeIssue(
   }
 }
 
-const pullRequestFileSchema = z.object({
-  filename: z.string().min(1),
-  status: z.string().min(1),
-  previous_filename: z.string().min(1).optional(),
-})
+const pullRequestFileSchema = z
+  .object({
+    filename: z.string().min(1),
+    status: z.string().min(1),
+    previous_filename: z.string().min(1).optional(),
+    changes: z.number().int().nonnegative().optional(),
+  })
+  .superRefine((file, context) => {
+    if (file.status === 'renamed' && file.changes === undefined)
+      context.addIssue({
+        code: 'custom',
+        message: 'A renamed file must include its change count.',
+      })
+    if (file.status === 'renamed' && file.previous_filename === undefined)
+      context.addIssue({
+        code: 'custom',
+        message: 'A renamed file must include its previous path.',
+      })
+  })
 
 // Documented ceiling for List pull request files (verified against
 // https://docs.github.com/en/rest/pulls/pulls 2026-10-17): responses
@@ -225,7 +239,7 @@ function normalizePullRequestFile(raw: unknown): PullRequestChangedFile {
     return {
       path: file.filename,
       ...(file.previous_filename ? { oldPath: file.previous_filename } : {}),
-      status: 'renamed',
+      status: file.changes && file.changes > 0 ? 'renamed-edited' : 'renamed',
     }
   return { path: file.filename, status: 'modified' }
 }
@@ -297,8 +311,14 @@ export async function observeGitHubPullRequest(
     throw new GitHubProviderError('projects/github-repository-unauthorized')
   const root = `/repos/${remote.full_name.split('/').map(encodeURIComponent).join('/')}`
   const schema = z.object({
-    head: z.object({ sha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
-    base: z.object({ sha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
+    head: z.object({
+      sha: z.string().regex(/^[a-f0-9]{40,64}$/),
+      ref: z.string().trim().min(1).max(255),
+    }),
+    base: z.object({
+      sha: z.string().regex(/^[a-f0-9]{40,64}$/),
+      ref: z.string().trim().min(1).max(255),
+    }),
   })
   const before = schema.parse(
     await request(
@@ -324,9 +344,20 @@ export async function observeGitHubPullRequest(
       signal
     )
   )
-  if (before.head.sha !== after.head.sha || before.base.sha !== after.base.sha)
+  if (
+    before.head.sha !== after.head.sha ||
+    before.head.ref !== after.head.ref ||
+    before.base.sha !== after.base.sha ||
+    before.base.ref !== after.base.ref
+  )
     throw new GitHubProviderError('projects/github-unavailable')
-  return { headRevision: after.head.sha, baseRevision: after.base.sha, paths }
+  return {
+    headRevision: after.head.sha,
+    headBranch: after.head.ref,
+    baseRevision: after.base.sha,
+    baseBranch: after.base.ref,
+    paths,
+  }
 }
 
 export async function createGitHubIssueProvider(connection: {

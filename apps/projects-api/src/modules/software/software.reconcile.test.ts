@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   markBindingLinkStale: vi.fn(),
   movePathBinding: vi.fn(),
   touchRepositoryObserved: vi.fn(),
+  listRunRepositoryChangesForTransaction: vi.fn(),
   listRunRepositoryChanges: vi.fn(),
   withTransaction: vi.fn(),
   upsertRunEntityLink: vi.fn(),
@@ -41,6 +42,8 @@ vi.mock('./software.repository.js', () => ({
   markBindingLinkStale: mocks.markBindingLinkStale,
   movePathBinding: mocks.movePathBinding,
   touchRepositoryObserved: mocks.touchRepositoryObserved,
+  listRunRepositoryChangesForTransaction:
+    mocks.listRunRepositoryChangesForTransaction,
   listRunRepositoryChanges: mocks.listRunRepositoryChanges,
   withTransaction: mocks.withTransaction,
   upsertRunEntityLink: mocks.upsertRunEntityLink,
@@ -101,7 +104,9 @@ beforeEach(() => {
   mocks.findPriorRepositoryChange.mockResolvedValue(null)
   mocks.findTransactionRepositoryChange.mockResolvedValue(null)
   mocks.findBindingLinksForChangedPath.mockResolvedValue([])
+  mocks.movePathBinding.mockResolvedValue(true)
   mocks.listRunRepositoryChanges.mockResolvedValue([])
+  mocks.listRunRepositoryChangesForTransaction.mockResolvedValue([])
   mocks.countStaleBindingsForEntities.mockResolvedValue(0)
   mocks.findBindingLinksByLocator.mockResolvedValue([
     { id: 'binding-link-1', binding: { repositoryId: 'repo-1' } },
@@ -130,7 +135,7 @@ beforeEach(() => {
 })
 
 describe('authoritative Run reconciliation', () => {
-  it('moves a renamed path binding without raising a stale flag', async () => {
+  it('keeps a caller-declared rename in review until VCS verifies the move', async () => {
     mocks.findBindingLinksForChangedPath.mockResolvedValue([
       {
         id: 'link-1',
@@ -156,6 +161,136 @@ describe('authoritative Run reconciliation', () => {
       behavioralHints: [],
     })
     expect(result.error).toBeNull()
+    expect(mocks.movePathBinding).not.toHaveBeenCalled()
+    expect(mocks.markBindingLinkStale).toHaveBeenCalledWith(
+      expect.anything(),
+      'link-1',
+      expect.objectContaining({
+        freshness: 'needs-review',
+        reason: 'rename-unverified',
+        suggestedLocator: 'src/new.ts',
+      })
+    )
+  })
+  it('does not trust caller rename-plus-edit claims as verified path moves', async () => {
+    mocks.findBindingLinksForChangedPath.mockResolvedValue([
+      {
+        id: 'link-1',
+        verifiedAt: 100n,
+        binding: { id: 'binding-1', kind: 'path' },
+      },
+    ])
+    const result = await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'rename-edit:run-1',
+      executionId: 'execution-1',
+      entities: [],
+      changes: [
+        {
+          repositoryId: 'repo-1',
+          headRevision: HEAD,
+          paths: [
+            {
+              path: 'src/new.ts',
+              oldPath: 'src/old.ts',
+              status: 'renamed-edited',
+            },
+          ],
+        },
+      ],
+      contracts: [],
+      behavioralHints: [],
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.movePathBinding).not.toHaveBeenCalled()
+    expect(mocks.markBindingLinkStale).toHaveBeenCalledWith(
+      expect.anything(),
+      'link-1',
+      expect.objectContaining({
+        freshness: 'needs-review',
+        reason: 'rename-unverified',
+        runId: 'run-1',
+      })
+    )
+  })
+  it('keeps a trusted rename collision in review instead of marking links current', async () => {
+    mocks.movePathBinding.mockResolvedValue(false)
+    mocks.findBindingLinksForChangedPath.mockResolvedValue([
+      {
+        id: 'link-1',
+        verifiedAt: 100n,
+        binding: { id: 'binding-1', kind: 'path' },
+      },
+    ])
+    mocks.listRunRepositoryChangesForTransaction.mockResolvedValue([
+      {
+        repositoryId: 'repo-1',
+        source: 'github-pr',
+        headRevision: HEAD,
+        observedAt: 100n,
+        invalidatedAt: null,
+        changedPaths: [
+          { path: 'src/new.ts', oldPath: 'src/old.ts', status: 'renamed' },
+        ],
+      },
+    ])
+    const result = await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'rename-collision:run-1',
+      executionId: 'execution-1',
+      entities: [],
+      changes: [],
+      contracts: [],
+      behavioralHints: [],
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.markBindingLinkStale).toHaveBeenCalledWith(
+      expect.anything(),
+      'link-1',
+      expect.objectContaining({
+        freshness: 'needs-review',
+        reason: 'rename-collision',
+        suggestedLocator: 'src/new.ts',
+      })
+    )
+  })
+  it('applies signed PR rename evidence when reconcile omits caller file changes', async () => {
+    mocks.findBindingLinksForChangedPath.mockResolvedValue([
+      {
+        id: 'link-1',
+        verifiedAt: 100n,
+        binding: { id: 'binding-1', kind: 'path' },
+      },
+    ])
+    mocks.listRunRepositoryChangesForTransaction.mockResolvedValue([
+      {
+        repositoryId: 'repo-1',
+        source: 'github-pr',
+        headRevision: HEAD,
+        observedAt: 100n,
+        invalidatedAt: null,
+        changedPaths: [
+          {
+            path: 'src/new.ts',
+            oldPath: 'src/old.ts',
+            status: 'renamed-edited',
+          },
+        ],
+      },
+    ])
+    const result = await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'server-scope:run-1',
+      executionId: 'execution-1',
+      entities: [],
+      changes: [],
+      contracts: [],
+      behavioralHints: [],
+    })
+
+    expect(result.error).toBeNull()
     expect(mocks.movePathBinding).toHaveBeenCalledWith(
       expect.anything(),
       'binding-1',
@@ -164,7 +299,45 @@ describe('authoritative Run reconciliation', () => {
       'src/new.ts',
       expect.anything()
     )
-    expect(mocks.markBindingLinkStale).not.toHaveBeenCalled()
+    expect(mocks.markBindingLinkStale).toHaveBeenCalledWith(
+      expect.anything(),
+      'link-1',
+      expect.objectContaining({
+        freshness: 'possibly-stale',
+        reason: 'path-changed',
+      })
+    )
+  })
+  it('does not move a binding from an invalidated PR observation', async () => {
+    mocks.findBindingLinksForChangedPath.mockResolvedValue([
+      {
+        id: 'link-1',
+        verifiedAt: 100n,
+        binding: { id: 'binding-1', kind: 'path' },
+      },
+    ])
+    mocks.listRunRepositoryChangesForTransaction.mockResolvedValue([
+      {
+        repositoryId: 'repo-1',
+        source: 'github-pr',
+        headRevision: HEAD,
+        observedAt: 100n,
+        invalidatedAt: 200n,
+        changedPaths: [
+          { path: 'src/new.ts', oldPath: 'src/old.ts', status: 'renamed' },
+        ],
+      },
+    ])
+    await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'invalidated:run-1',
+      executionId: 'execution-1',
+      entities: [],
+      changes: [],
+      contracts: [],
+      behavioralHints: [],
+    })
+    expect(mocks.movePathBinding).not.toHaveBeenCalled()
   })
   it('resolves impact over recorded and declared paths, then records computed health', async () => {
     mocks.listRunRepositoryChanges.mockResolvedValue([
@@ -268,6 +441,44 @@ describe('authoritative Run reconciliation', () => {
       expect.objectContaining({ changedPaths: ['src/hidden.ts'] })
     )
   })
+
+  it.each([
+    { source: 'github-pr', invalidatedAt: null, deletedPaths: ['src/gone.ts'] },
+    { source: 'run', invalidatedAt: null, deletedPaths: [] },
+    { source: 'github-pr', invalidatedAt: 123n, deletedPaths: [] },
+  ])(
+    'uses only current trusted deletion evidence: $source / $invalidatedAt',
+    async ({ source, invalidatedAt, deletedPaths }) => {
+      mocks.listRunRepositoryChanges.mockResolvedValue([
+        {
+          repositoryId: 'repo-1',
+          source,
+          invalidatedAt,
+          changedPaths: [
+            { path: 'src/gone.ts', oldPath: null, status: 'deleted' },
+            { path: 'src/here.ts', oldPath: null, status: 'modified' },
+          ],
+        },
+      ])
+      const result = await reconcile('org-1', 'project-1', {
+        runId: 'run-1',
+        sourceRef: 'report:run-1',
+        entities: [],
+        changes: [],
+        contracts: [],
+        behavioralHints: [],
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.resolveDocsImpact).toHaveBeenCalledWith(
+        'org-1',
+        'project-1',
+        expect.objectContaining({
+          changedPaths: ['src/gone.ts', 'src/here.ts'],
+          deletedPaths,
+        })
+      )
+    }
+  )
 
   it('links entities with computed Docs states instead of agent claims', async () => {
     mocks.evaluateRunDocs.mockResolvedValue(

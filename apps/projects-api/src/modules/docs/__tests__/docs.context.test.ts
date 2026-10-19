@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   },
   repository: {
     listPagesByEntityIds: vi.fn(),
+    listCoveredPages: vi.fn(),
     listOpenObligationsForRun: vi.fn(),
     listDraftsForRunPages: vi.fn(),
     listBindingsForEntities: vi.fn(),
@@ -38,6 +39,7 @@ function setup() {
   mocks.refreshRunChangeSet.mockResolvedValue({ warning: null })
   mocks.software.findRunForReconcile.mockResolvedValue({ id: 'run_1' })
   mocks.software.listRunChanges.mockResolvedValue([])
+  mocks.repository.listCoveredPages.mockResolvedValue([])
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.projects.resolveProject.mockResolvedValue({
     id: 'prj_1',
@@ -222,6 +224,39 @@ describe('readDocsContext', () => {
       'working-tree.ts',
     ])
   })
+  it('refreshes invalidated branch observations and retains their paths as scope', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_1',
+        baseRevision: 'base',
+        headRevision: 'head-before-push',
+        observedAt: 123n,
+        invalidatedAt: BigInt(Math.floor(Date.now() / 1000)),
+        truncated: false,
+        changedPaths: [{ path: 'known.ts', oldPath: null }],
+      },
+    ])
+    mocks.software.findRunForReconcile.mockResolvedValue({
+      id: 'run_1',
+      headRevision: null,
+    })
+    mocks.refreshRunChangeSet.mockResolvedValue({ warning: 'Provider timeout' })
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      changedPaths: ['hint.ts'],
+    })
+    expect(mocks.refreshRunChangeSet).toHaveBeenCalledOnce()
+    expect(result.data!.changeScope.changedPaths).toEqual([
+      'known.ts',
+      'hint.ts',
+    ])
+    expect(result.data!.changeScope.warnings).toEqual([
+      'Provider timeout',
+      expect.stringContaining('invalidated by a branch update'),
+    ])
+    expect(result.data!.changeScope.headRevision).toBeNull()
+  })
   it('reports a failed refresh without dropping known scope or caller hints', async () => {
     mocks.refreshRunChangeSet.mockResolvedValue({
       warning: 'PR scope refresh timed out',
@@ -234,6 +269,29 @@ describe('readDocsContext', () => {
     expect(result.data!.changeScope.warnings).toContain(
       'PR scope refresh timed out'
     )
+  })
+  it('warns when the trusted observation itself was truncated by the provider', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_1',
+        baseRevision: 'base',
+        headRevision: 'head',
+        observedAt: 123n,
+        truncated: true,
+        changedPaths: [{ path: 'visible.ts', oldPath: null }],
+      },
+    ])
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      repositoryId: 'repo_1',
+      headRevision: 'head',
+      changedPaths: [],
+    })
+    expect(result.data!.changeScope.warnings).toEqual([
+      expect.stringContaining('truncated'),
+    ])
+    expect(result.data!.changeScope.changedPaths).toEqual(['visible.ts'])
   })
   it('unions server paths with caller hints, preserving rename sources and reporting omissions', async () => {
     mocks.software.listRunChanges.mockResolvedValue([
@@ -268,6 +326,50 @@ describe('readDocsContext', () => {
     expect(
       mocks.resolver.resolveDocsImpact.mock.calls[0]![2].changedPaths
     ).toEqual(result.data!.changeScope.changedPaths)
+  })
+
+  it('keeps path scope across repositories without claiming one repository head', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_1',
+        baseRevision: 'base-one',
+        headRevision: 'head-one',
+        observedAt: 123n,
+        invalidatedAt: null,
+        truncated: false,
+        changedPaths: [{ path: 'one.ts', oldPath: null }],
+      },
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_2',
+        baseRevision: 'base-two',
+        headRevision: 'head-two',
+        observedAt: 124n,
+        invalidatedAt: null,
+        truncated: false,
+        changedPaths: [{ path: 'two.ts', oldPath: null }],
+      },
+    ])
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      changedPaths: [],
+    })
+    expect(result.data!.changeScope).toMatchObject({
+      changedPaths: ['one.ts', 'two.ts'],
+      baseRevision: null,
+      headRevision: null,
+      source: 'github-pr',
+      warnings: [
+        expect.stringContaining('Run spans repositories'),
+        expect.stringContaining('cached VCS observation is stale'),
+      ],
+    })
+    expect(mocks.refreshRunChangeSet).toHaveBeenCalledWith(
+      'ten_1',
+      'run_1',
+      undefined
+    )
   })
 
   it('rejects a Run outside the project before reading its change set', async () => {

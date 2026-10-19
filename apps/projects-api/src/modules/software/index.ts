@@ -5,6 +5,7 @@ export {
   findEntityById,
   findEntityByKey,
   findRunForReconcile,
+  invalidateObservedBranchChanges,
   linkBindingToEntity,
   listEntities,
   listRunChanges,

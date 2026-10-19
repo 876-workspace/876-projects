@@ -21,6 +21,7 @@ import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
+import { retargetPathBinding } from './software.binding-repair.repository.js'
 
 export async function projectIdentityKinds(
   tenantId: string,
@@ -107,17 +108,39 @@ export function listRunChanges(tenantId: string, runId: string) {
   return repository.listRunRepositoryChanges(tenantId, runId)
 }
 
+export function invalidateObservedBranchChanges(
+  tenantId: string,
+  repositoryId: string,
+  branch: string
+) {
+  return repository.invalidateObservedBranchChanges(
+    tenantId,
+    repositoryId,
+    branch
+  )
+}
+
 export async function recordObservedRunChange(
   tenantId: string,
   runId: string,
   repositoryId: string,
   observation: {
     headRevision: string
+    headBranch: string
     baseRevision: string
+    baseBranch: string
     paths: Array<{ path: string; oldPath?: string; status: string }>
   }
 ) {
-  const sourceRef = `github-pr:${runId}:${repositoryId}:${observation.headRevision}:${observation.baseRevision}`
+  const sourceRef = [
+    'github-pr',
+    runId,
+    repositoryId,
+    encodeURIComponent(observation.headBranch),
+    observation.headRevision,
+    encodeURIComponent(observation.baseBranch),
+    observation.baseRevision,
+  ].join(':')
   const now = BigInt(nowUnixSeconds())
   await repository.withTransaction(async (tx) => {
     await repository.lockReconcileRun(tx, tenantId, runId)
@@ -258,6 +281,7 @@ export async function list(
   filters: {
     q?: string
     kind?: string
+    reviewState?: string
     parentEntityId?: string | null
     path?: string
     limit?: number
@@ -609,6 +633,39 @@ export async function reviewBinding(
   if (!link)
     return { data: null, error: getError('projects/software-binding-invalid') }
   const now = toDbUnixSeconds(nowUnixSeconds())
+  if (input.action === 'retarget') {
+    let locator: string
+    try {
+      locator = normalizeRepositoryPath(input.locator ?? '')
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    }
+    const updated = await retargetPathBinding({
+      tenantId: scope.tenantId,
+      projectId: scope.projectId,
+      entityId: entity.id,
+      linkId: link.id,
+      locator,
+      now,
+    })
+    if (!updated)
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    return {
+      data: {
+        id: updated.id,
+        freshness: updated.freshness,
+        verifiedAt: null,
+        verifiedByKind: null,
+      },
+      error: null,
+    }
+  }
   const updated = await repository.updateBindingLink(
     link.id,
     input.action === 'mark-current'

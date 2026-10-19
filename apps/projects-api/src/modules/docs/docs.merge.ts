@@ -62,10 +62,26 @@ export async function reconcilePostMerge(
   // recorded ones do.
   const recorded = await software.listRunChanges(tenant.id, run.id)
   const pathsByRepository = new Map<string, string[]>()
+  const deletedByRepository = new Map<string, string[]>()
+  const latestTrusted = new Map<string, (typeof recorded)[number]>()
+  for (const change of recorded)
+    if (change.source === 'github-pr' && change.invalidatedAt === null)
+      latestTrusted.set(change.repositoryId, change)
   for (const change of recorded) {
     const list = pathsByRepository.get(change.repositoryId) ?? []
-    for (const item of change.changedPaths) list.push(item.path)
+    const deletions = deletedByRepository.get(change.repositoryId) ?? []
+    for (const item of change.changedPaths) {
+      list.push(item.path)
+      if (item.oldPath) list.push(item.oldPath)
+      if (
+        latestTrusted.get(change.repositoryId) === change &&
+        item.status === 'deleted'
+      )
+        deletions.push(item.path)
+    }
     pathsByRepository.set(change.repositoryId, list)
+    if (deletions.length > 0)
+      deletedByRepository.set(change.repositoryId, deletions)
   }
   if (observed && observed.changedPaths.length > 0) {
     const list = pathsByRepository.get(observed.repositoryId) ?? []
@@ -89,6 +105,10 @@ export async function reconcilePostMerge(
       baseRevision: input.baseRevision,
       headRevision: input.mergeRevision,
       changedPaths: call.paths,
+      deletedPaths:
+        call.repositoryId === null
+          ? []
+          : (deletedByRepository.get(call.repositoryId) ?? []),
       contracts: input.contracts,
     })
     if (!impact.data) return { data: null, error: impact.error }
@@ -154,9 +174,23 @@ export async function reconcilePostMerge(
       process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA
     const canGenerate =
       observed?.defaultBranch === true && deployedSha === input.mergeRevision
-    const openapiSnapshot = canGenerate
-      ? collectIntegrationOperationsSnapshot()
-      : null
+    // Source availability is explicit per generator: the OpenAPI generator
+    // reads only a fresh snapshot collected from this runtime (never a
+    // stored snapshot relabeled with the merge SHA); the MCP generator
+    // needs the caller's snapshot. Without their source at the verified
+    // SHA the section stays pending on the durable retry path.
+    let openapiSnapshot: unknown = null
+    if (canGenerate) {
+      try {
+        openapiSnapshot = collectIntegrationOperationsSnapshot()
+      } catch {
+        openapiSnapshot = null
+      }
+      if (!openapiSnapshot)
+        warnings.push(
+          'The integration operations snapshot is unavailable at merge time.'
+        )
+    }
     for (const page of pages) {
       for (const section of page.sections) {
         if (section.owner === 'generated-tool-registry') {
@@ -220,14 +254,27 @@ export async function reconcilePostMerge(
       input.repositoryId ?? null
     )
     for (const contract of input.contracts) {
-      const match = bindings.find(
-        (binding) =>
-          binding.kind === 'path' &&
-          (contract.path === binding.locator ||
-            contract.path.startsWith(`${binding.locator}/`)) &&
-          (binding.fingerprintType === null ||
-            binding.fingerprintType === contract.type)
-      )
+      const identityMatch =
+        contract.identity && contract.identity.length > 0
+          ? bindings.find(
+              (binding) =>
+                ((binding.kind !== 'path' &&
+                  binding.locator === contract.identity) ||
+                  binding.symbolName === contract.identity) &&
+                (binding.fingerprintType === null ||
+                  binding.fingerprintType === contract.type)
+            )
+          : undefined
+      const match =
+        identityMatch ??
+        bindings.find(
+          (binding) =>
+            binding.kind === 'path' &&
+            (contract.path === binding.locator ||
+              contract.path.startsWith(`${binding.locator}/`)) &&
+            (binding.fingerprintType === null ||
+              binding.fingerprintType === contract.type)
+        )
       if (!match) continue
       if (match.contractFingerprint === contract.fingerprint) continue
       await mergeRepository.updateBindingFingerprint(match.bindingId, {

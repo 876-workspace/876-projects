@@ -54,6 +54,7 @@ import {
   createSoftwareRouter,
   createReconciliationRouter,
 } from '../modules/software/index.js'
+import { createSoftwareInternalRouter } from '../modules/software/software.internal-routes.js'
 import { createPlansRouter } from '../modules/plans/index.js'
 import { createDocsRouter } from '../modules/docs/index.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
@@ -168,6 +169,7 @@ export function buildRoutes() {
   router.use('/internal', createWebhooksInternalRouter())
   router.use('/internal', createMetricsInternalRouter())
   router.use('/internal', createAgentCaptureInternalRouter())
+  router.use('/internal', createSoftwareInternalRouter())
   router.use('/v1/integration', createIntegrationRouter())
   router.use(
     '/v1/organizations/:organizationId/import-jobs',

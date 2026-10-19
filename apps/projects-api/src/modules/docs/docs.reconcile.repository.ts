@@ -41,6 +41,28 @@ export async function countOpenObligationsByEntity(
   return new Map(rows.map((row) => [row.entityId, row._count._all]))
 }
 
+export function listOpenProjectObligations(
+  tenantId: string,
+  projectId: string,
+  limit = 50
+) {
+  return prisma.docsObligation.findMany({
+    where: { tenantId, projectId, state: { in: ['open', 'blocked'] } },
+    select: {
+      id: true,
+      runId: true,
+      entityId: true,
+      tier: true,
+      impactKind: true,
+      reason: true,
+      state: true,
+      createdAt: true,
+    },
+    orderBy: [{ tier: 'asc' }, { createdAt: 'desc' }],
+    take: Math.min(Math.max(limit, 1), 100),
+  })
+}
+
 export async function listRunRevisions(
   tenantId: string,
   projectId: string,

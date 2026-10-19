@@ -290,7 +290,8 @@ export type SoftwareReviewInput = z.infer<typeof softwareReviewInputSchema>
 
 export const softwareBindingReviewInputSchema = z
   .strictObject({
-    action: z.enum(['mark-current', 'needs-review']),
+    action: z.enum(['mark-current', 'needs-review', 'retarget']),
+    locator: z.string().trim().min(1).max(1024).optional(),
     observedRevision: z
       .string()
       .regex(/^[0-9a-f]{40,64}$/)
@@ -298,6 +299,10 @@ export const softwareBindingReviewInputSchema = z
     reason: z.string().trim().max(500).optional(),
     userId: z.string().min(1).optional(),
   })
+  .refine(
+    (value) => value.action !== 'retarget' || Boolean(value.locator),
+    'A replacement repository path is required to retarget.'
+  )
   .refine(
     (value) =>
       value.action !== 'mark-current' || Boolean(value.observedRevision),
@@ -335,7 +340,13 @@ export const softwareReconcileInputSchema = z.strictObject({
             z.strictObject({
               path: z.string().min(1).max(1024),
               oldPath: z.string().min(1).max(1024).optional(),
-              status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+              status: z.enum([
+                'added',
+                'modified',
+                'deleted',
+                'renamed',
+                'renamed-edited',
+              ]),
             })
           )
           .max(5000),
@@ -450,6 +461,7 @@ export const softwareOverviewSchema = z.object({
   ),
   needsAttention: z.object({
     staleBindings: z.number(),
+    orphanedBindings: z.number(),
     proposedEntities: z.number(),
     pendingRuns: z.number(),
   }),

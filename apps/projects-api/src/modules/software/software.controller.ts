@@ -27,6 +27,7 @@ export async function list(req: Request, res: Response) {
   const result = await service.list(params.organizationId, params.projectId, {
     q: query.q,
     kind: query.kind,
+    reviewState: query.review_state,
     parentEntityId: query.parent,
     path: query.path,
     limit: query.limit,

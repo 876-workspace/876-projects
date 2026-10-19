@@ -182,6 +182,7 @@ async function SoftwareEntityData({
                       entityRef={entity.key}
                       linkId={link.id}
                       observedRevision={link.observedRevision}
+                      bindingKind={link.binding.kind}
                     />
                   ) : null}
                 </li>
