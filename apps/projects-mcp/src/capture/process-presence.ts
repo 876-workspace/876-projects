@@ -224,7 +224,8 @@ export function startProcessPresence(
   warn: (message: string) => void = (message) =>
     process.stderr.write(`${message}\n`),
   onLeaseLost?: (reason: LeaseLossReason) => void,
-  isActive: () => boolean = () => true
+  isActive: () => boolean = () => true,
+  onObserved?: () => void
 ): () => void {
   let stopped = false
   let refreshing = false
@@ -326,6 +327,7 @@ export function startProcessPresence(
       onLeaseLost?.('claim')
       return
     }
+    onObserved?.()
 
     const refresh = async () => {
       if (stopped || lifetime.aborted || refreshing || !isActive()) return

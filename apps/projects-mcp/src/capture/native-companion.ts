@@ -16,7 +16,8 @@ const companions = new Map<string, AbortController>()
 export async function attachNativePresence(
   client: ProjectsOperatorClient,
   config: Config,
-  execution: Execution
+  execution: Execution,
+  options: { waitForObservation?: boolean } = {}
 ): Promise<string | null> {
   const existing = companions.get(execution.id)
   if (execution.status !== 'running') {
@@ -80,6 +81,13 @@ export async function attachNativePresence(
             ) ?? 'missing'
           )
     await stat(path)
+    const credential = await client.runtime.mintObserverCredential(
+      config.organizationId,
+      observer.data.id,
+      { signal: AbortSignal.timeout(5000) }
+    )
+    if (credential.error)
+      return `Native observer credential unavailable: ${credential.error.code}. Repair the actual runtime binding.`
     const lifetime = new AbortController()
     companions.set(execution.id, lifetime)
     const env = {
@@ -89,6 +97,7 @@ export async function attachNativePresence(
       PROJECTS_RUN_ID: execution.runId,
       PROJECTS_PROJECT_ID: session.data.projectId ?? undefined,
       PROJECTS_EXTERNAL_SESSION_ID: nativeId,
+      PROJECTS_OBSERVER_CREDENTIAL: credential.data.token,
     }
     const mirror =
       harness === 'muse'
@@ -111,6 +120,14 @@ export async function attachNativePresence(
             },
           })
         : null
+    let observed: (() => void) | undefined
+    let observationTimer: ReturnType<typeof setTimeout> | undefined
+    const observation = options.waitForObservation
+      ? new Promise<void>((resolve) => {
+          observed = resolve
+          observationTimer = setTimeout(resolve, 5000)
+        })
+      : null
     void runNativePresence(
       client,
       config,
@@ -129,7 +146,8 @@ export async function attachNativePresence(
             ))
               mirror.observe(snapshot.tasks, snapshot.revision)
           }
-        : undefined
+        : undefined,
+      observed
     )
       .catch(async () => {
         console.error(
@@ -149,13 +167,30 @@ export async function attachNativePresence(
           console.error('[876 Projects presence] diagnostic unavailable.')
         }
       })
-      .finally(() => {
+      .finally(async () => {
         mirror?.stop()
         lifetime.abort()
         if (companions.get(execution.id) === lifetime)
           companions.delete(execution.id)
+        try {
+          const revoked = await client.runtime.revokeObserverCredential(
+            config.organizationId,
+            credential.data.id,
+            { signal: AbortSignal.timeout(5000) }
+          )
+          if (revoked.error)
+            console.error(
+              '[876 Projects presence] observer credential revocation unavailable.'
+            )
+        } catch {
+          console.error(
+            '[876 Projects presence] observer credential revocation unavailable.'
+          )
+        }
       })
-    return 'Native presence companion attached; verify observed presence with delivery_live_scopes_list.'
+    if (observation) await observation
+    if (observationTimer) clearTimeout(observationTimer)
+    return 'Native presence companion attached.'
   } catch {
     return 'Native presence adapter unavailable for this session; use the process wrapper or native-session companion and check the live projection.'
   }

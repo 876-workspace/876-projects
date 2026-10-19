@@ -16,6 +16,12 @@ export type RuntimeObserverRegistration = z.infer<
   typeof runtimeObserverRegistrationSchema
 >
 
+export const runtimeObserverCredentialSchema = z.object({
+  id: z.string(),
+  token: z.string(),
+  expiresAt: z.number(),
+})
+
 /**
  * Flight-recorder read contracts (§16–17). These mirror the API
  * serializers byte-for-shape; MCP tools and the web app consume them

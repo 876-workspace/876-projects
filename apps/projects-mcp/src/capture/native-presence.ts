@@ -135,7 +135,8 @@ export async function runNativePresence(
   hostPid: number,
   signal: AbortSignal,
   warn: (message: string) => void,
-  observeChecklist?: (value: unknown) => void
+  observeChecklist?: (value: unknown) => void,
+  onObserved?: () => void
 ) {
   const nativeSessionId = env.PROJECTS_EXTERNAL_SESSION_ID
   if (!nativeSessionId || !Number.isSafeInteger(hostPid) || hostPid <= 1)
@@ -168,6 +169,11 @@ export async function runNativePresence(
   }
   const originalHost = await hostIdentity()
   const observerCredential = env.PROJECTS_OBSERVER_CREDENTIAL?.trim() || null
+  let leaseObserved = false
+  let observerObserved = observerCredential === null
+  const notifyObserved = () => {
+    if (leaseObserved && observerObserved) onObserved?.()
+  }
   let offset = 0
   let skippingOversizedRecord = false
   let started = false
@@ -235,12 +241,24 @@ export async function runNativePresence(
         Date.now() >= retryPresenceAt
       ) {
         started = true
-        stop = startProcessPresence(client, config, env, signal, warn, () => {
-          stop?.()
-          stop = undefined
-          started = false
-          retryPresenceAt = Date.now() + PRESENCE_RETRY_MS
-        })
+        stop = startProcessPresence(
+          client,
+          config,
+          env,
+          signal,
+          warn,
+          () => {
+            stop?.()
+            stop = undefined
+            started = false
+            retryPresenceAt = Date.now() + PRESENCE_RETRY_MS
+          },
+          () => state.activeTasks.size > 0,
+          () => {
+            leaseObserved = true
+            notifyObserved()
+          }
+        )
       }
       // Native idle and canonical completion are separate: do not complete a
       // Run on silence, but stop the companion after finalization even idle.
@@ -267,7 +285,14 @@ export async function runNativePresence(
               body: JSON.stringify(heartbeat),
               signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
             }
-          ).catch(() => {})
+          )
+            .then((response) => {
+              if (response.ok) {
+                observerObserved = true
+                notifyObserved()
+              }
+            })
+            .catch(() => {})
         }
         // Keep observing the native log and host while remote reads wait for
         // credential refresh or transport. One checkpoint may be in flight.

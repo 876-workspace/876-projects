@@ -6,6 +6,7 @@ import {
   executionTimelineSchema,
   executionTurnSchema,
   observerStatusSchema,
+  runtimeObserverCredentialSchema,
   taskRollupListSchema,
   type TimelineQuery,
   type RuntimeObserverRegistration,
@@ -27,6 +28,38 @@ function timelineSuffix(query: TimelineQuery): string {
 
 export function createRuntimeResource(runtime: Runtime) {
   return {
+    mintObserverCredential(
+      organizationId: string,
+      observerId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observers/${encodeURIComponent(observerId)}/credentials`,
+          body: { ttlSeconds: 24 * 3600 },
+          signal: options.signal,
+        },
+        runtimeObserverCredentialSchema
+      )
+    },
+    revokeObserverCredential(
+      organizationId: string,
+      credentialId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observer-credentials/${encodeURIComponent(credentialId)}/revoke`,
+          body: {},
+          signal: options.signal,
+        },
+        z.object({ revoked: z.boolean() })
+      )
+    },
     registerObserver(
       organizationId: string,
       input: RuntimeObserverRegistration,
