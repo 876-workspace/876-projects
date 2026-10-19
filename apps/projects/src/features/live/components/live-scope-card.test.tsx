@@ -258,7 +258,7 @@ describe('task-centric Live card', () => {
     scopes[0]!.lifecycle!.state = 'needs-attention'
     scopes[5]!.lifecycle!.state = 'blocked'
     expect(homeLiveScopes(scopes)).toHaveLength(3)
-    expect(homeLiveScopes(scopes)[0]).toBe(scopes[5])
+    expect(homeLiveScopes(scopes)[0]).toBe(scopes[1])
     expect(
       homeLiveScopes(scopes).some(
         (scope) => scope.lifecycle?.state === 'needs-attention'

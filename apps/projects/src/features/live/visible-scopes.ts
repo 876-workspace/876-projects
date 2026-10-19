@@ -1,8 +1,8 @@
 import type { ActiveDeliveryScope } from '@876/projects/contracts'
 
 export function homeLiveScopes(scopes: ActiveDeliveryScope[]) {
-  const primary = scopes.filter(
-    (scope) => scope.lifecycle?.state !== 'needs-attention'
+  const primary = scopes.filter((scope) =>
+    ['live', 'verifying'].includes(scope.lifecycle?.state ?? '')
   )
   const order: Record<string, number> = {
     blocked: 0,

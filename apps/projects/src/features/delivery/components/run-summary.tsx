@@ -16,7 +16,7 @@ export function VerificationSummary({
 }: {
   checks: readonly Verification[]
 }) {
-  const counts = { passed: 0, failed: 0, pending: 0, skipped: 0 }
+  const counts = { passed: 0, failed: 0, pending: 0, skipped: 0, waived: 0 }
   for (const check of checks) counts[check.status]++
   return (
     <span className="flex min-w-0 flex-col gap-2">
@@ -32,6 +32,9 @@ export function VerificationSummary({
         <StatusDot tone="negative">{counts.failed} failed</StatusDot>
         <StatusDot tone="info">{counts.pending} pending</StatusDot>
         <StatusDot tone="neutral">{counts.skipped} skipped</StatusDot>
+        {counts.waived > 0 && (
+          <StatusDot tone="neutral">{counts.waived} waived</StatusDot>
+        )}
       </span>
     </span>
   )
@@ -74,6 +77,9 @@ export function RunSummary({
       ? null
       : Math.max(0, (run.completedAt ?? now) - run.startedAt)
   const owner = ownerLabel ?? run.createdByUserId
+  const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
+    ? (run.result ?? run.status)
+    : run.status
   const resolvedCriteria = criteria
     ? criteria.filter((c) => c.status === 'passed' || c.status === 'waived')
         .length
@@ -85,8 +91,8 @@ export function RunSummary({
           <h2 className="text-fg min-w-0 text-[17px] font-medium tracking-tight [overflow-wrap:anywhere] break-words">
             Run #{run.number} · {run.title}
           </h2>
-          <StatusDot tone={runStatusTone(run.status)}>
-            <span className="capitalize">{run.status}</span>
+          <StatusDot tone={runStatusTone(displayStatus)}>
+            <span className="capitalize">{displayStatus}</span>
           </StatusDot>
           <StatusDot tone="neutral">
             <span className="capitalize">{run.strategy}</span>

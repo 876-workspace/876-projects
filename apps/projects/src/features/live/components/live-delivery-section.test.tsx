@@ -115,7 +115,7 @@ it('uses the shared cards on Home, attention first, capped at three with See all
     <LiveDeliverySection scopes={scopes()} now={1000} />
   )
   expect(container.querySelectorAll('article')).toHaveLength(3)
-  expect(container.querySelector('article h3')?.textContent).toBe('Work 4')
+  expect(container.querySelector('article h3')?.textContent).toBe('Work 0')
   expect(
     screen.getByRole('link', { name: 'See all' }).getAttribute('href')
   ).toBe('/delivery/live')

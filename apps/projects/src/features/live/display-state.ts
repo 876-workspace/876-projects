@@ -12,6 +12,8 @@ export function displayStateLabel(state: ExecutionDisplayState): string {
       return 'Failed'
     case 'canceled':
       return 'Canceled'
+    case 'interrupted':
+      return 'Interrupted'
     case 'blocked':
       return 'Blocked'
     case 'paused':

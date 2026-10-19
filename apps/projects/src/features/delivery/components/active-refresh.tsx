@@ -200,6 +200,11 @@ export function ActiveRefresh({
                   {item.issue.identifier}
                 </Link>
                 <span className="min-w-0 break-words">{item.issue.title}</span>
+                {item.lifecycleView ? (
+                  <span className="text-fg-muted text-[11.5px]">
+                    {item.lifecycleView.label}
+                  </span>
+                ) : null}
                 {item.blocked ? (
                   <span className="text-bad text-[11.5px] font-medium">
                     Blocked
@@ -305,7 +310,7 @@ export function ActiveRefresh({
                           ? 'Queued'
                           : execution.presence?.state === 'live'
                             ? 'Live'
-                            : `${execution.status === 'running' ? 'Running' : execution.status} · ${execution.presence?.state ?? 'presence unavailable'} presence`}
+                            : `No signal · recorded Execution status: ${execution.status}`}
                       </span>
                     </li>
                   ))}

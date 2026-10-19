@@ -57,23 +57,33 @@ export function LiveScopeCard({
     work?.run?.status === 'failed' ||
     state === 'completed-recently' ||
     state === 'failed-recently'
-  const status = work?.runtimeState
-    ? displayStateLabel(work.runtimeState)
-    : lead?.displayState
-      ? displayStateLabel(lead.displayState.state)
-      : terminal
-        ? work?.run?.status === 'completed' || state === 'completed-recently'
-          ? 'Completed'
-          : 'Failed'
-        : live.length
-          ? 'Live'
-          : freshness !== 'fresh'
-            ? 'Reconnecting…'
-            : state === 'paused'
-              ? 'Paused'
-              : state === 'blocked'
-                ? 'Blocked'
-                : 'Idle'
+  const status =
+    scope.lifecycle?.label ??
+    (state === 'ready-to-finalize'
+      ? 'Ready to finalize'
+      : state === 'needs-attention'
+        ? 'Needs attention'
+        : state === 'interrupted-recently' ||
+            work?.run?.result === 'interrupted'
+          ? 'Interrupted'
+          : work?.runtimeState
+            ? displayStateLabel(work.runtimeState)
+            : lead?.displayState
+              ? displayStateLabel(lead.displayState.state)
+              : terminal
+                ? work?.run?.status === 'completed' ||
+                  state === 'completed-recently'
+                  ? 'Completed'
+                  : 'Failed'
+                : live.length
+                  ? 'Live'
+                  : freshness !== 'fresh'
+                    ? 'Reconnecting…'
+                    : state === 'paused'
+                      ? 'Paused'
+                      : state === 'blocked'
+                        ? 'Blocked'
+                        : 'Idle')
   const fallbackPhase = runPhase(
     !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
   )
@@ -283,12 +293,17 @@ export function LiveScopeCard({
       scope.signal?.state !== 'live' &&
       scope.signal?.lastSeenAt != null ? (
         <p className="text-fg-muted mt-2 text-xs">
-          {lead?.displayState || work?.runtimeState ? 'Signal' : 'No signal'} ·
-          last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
+          No signal · last seen{' '}
+          {formatRelativeTime(scope.signal.lastSeenAt, now)}
         </p>
       ) : null}
       {expanded ? (
         <div id={id} className="border-line mt-3 space-y-3 border-t pt-3">
+          {!live.length && lead ? (
+            <p className="text-fg-muted text-xs">
+              Recorded Execution status: {lead.status}
+            </p>
+          ) : null}
           {scope.summary?.trim() ? (
             <p className="text-fg-muted text-sm">{scope.summary}</p>
           ) : null}

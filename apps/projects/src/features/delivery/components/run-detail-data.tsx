@@ -32,6 +32,7 @@ import {
 } from './run-detail-panels'
 import { RunTranscriptsPanel } from './run-transcripts-panel'
 import { RunRuntimeData } from './run-runtime-data'
+import { RunFinalization, RetryIssueLifecycle } from './run-finalization'
 
 async function RunPanelData({
   orgId,
@@ -244,6 +245,7 @@ async function RunPanelData({
 
 export async function RunDetailData({
   orgId,
+  canFinalize = false,
   params,
   searchParams,
   canViewDocs = false,
@@ -252,6 +254,7 @@ export async function RunDetailData({
   canDownloadArchives = false,
 }: {
   orgId: string
+  canFinalize?: boolean
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
   canViewDocs?: boolean
@@ -275,6 +278,7 @@ export async function RunDetailData({
       />
     )
   const now = nowUnixSeconds()
+  const finalizationTasks = canFinalize ? await sources.tasks : null
   const activeSection = resolveRunSection(query, canViewTranscripts)
   const activeLabel =
     DELIVERY_RUN_SECTIONS.find(
@@ -285,6 +289,31 @@ export async function RunDetailData({
     result.data.docsStatus === 'failing'
   return (
     <>
+      {canFinalize && result.data.finalization?.issueLifecycle === 'blocked' ? (
+        <RetryIssueLifecycle
+          runId={result.data.id}
+          reason={result.data.finalization.issueLifecycleReason}
+        />
+      ) : null}
+      {canFinalize &&
+      !['completed', 'failed', 'canceled'].includes(result.data.status) ? (
+        <RunFinalization
+          runId={result.data.id}
+          tasks={
+            finalizationTasks && !finalizationTasks.error
+              ? finalizationTasks.data.data
+                  .filter(
+                    (task) =>
+                      task.taskClass !== 'system' &&
+                      !['completed', 'canceled'].includes(
+                        task.runAttempt?.status ?? task.status
+                      )
+                  )
+                  .map((task) => ({ id: task.id, title: task.title }))
+              : []
+          }
+        />
+      ) : null}
       {canViewDocs ? (
         <div className="mb-4 flex justify-end">
           <ProjectsButton

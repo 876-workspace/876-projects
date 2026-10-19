@@ -33,6 +33,9 @@ export function currentWorkLabel(scope: ActiveDeliveryScope) {
     if (headline) return headline
   }
   const state = scope.lifecycle?.state
+  if (state === 'ready-to-finalize') return 'Ready to finalize'
+  if (state === 'needs-attention') return 'Needs attention'
+  if (state === 'interrupted-recently') return 'Interrupted'
   if (state === 'verifying') return 'Verifying'
   if (state === 'waiting') return 'Waiting'
   if (state === 'handoff') return 'Handing off'
