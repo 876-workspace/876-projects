@@ -22,6 +22,7 @@ export const runtimeGuidanceItemSchema = z.object({
     'REPORT_PENDING',
     'CHILD_EXECUTIONS_ACTIVE',
     'COMPLETION_NOT_READY',
+    'FINALIZATION_READY',
     'TRACKING_DEGRADED',
     'AUTH_RECOVERY_REQUIRED',
     'TELEMETRY_DEGRADED',
@@ -35,6 +36,12 @@ export const runtimeGuidanceItemSchema = z.object({
 })
 const count = z.number().int().nonnegative().nullable()
 export const runtimeGuidanceSnapshotSchema = z.object({
+  lifecycle: z
+    .object({
+      readiness: z.enum(['not-ready', 'ready', 'blocked', 'terminal']),
+      nextAction: z.literal('runs_complete').optional(),
+    })
+    .optional(),
   generatedAt: z.number(),
   assignment: z.object({
     projectId: z.string().nullable(),

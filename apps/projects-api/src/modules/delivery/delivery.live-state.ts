@@ -25,6 +25,8 @@ export interface LiveStateEvidence {
   completedAt?: number | null
   failedAt?: number | null
   declaredWait?: { reason: string; expectedUntil: number } | null
+  readiness?: 'not-ready' | 'ready' | 'blocked' | 'terminal'
+  interruptedAt?: number | null
 }
 
 /** Read-time classification only. Expired evidence never changes delivery truth. */
@@ -44,7 +46,9 @@ export function classifyLiveDelivery(input: LiveStateEvidence): {
     state,
     reason,
     homeVisible,
-    attentionVisible: state === 'needs-attention' && input.nonterminal,
+    attentionVisible:
+      ['needs-attention', 'ready-to-finalize'].includes(state) &&
+      input.nonterminal,
   })
   if (input.nonterminal && input.liveAgents > 0) {
     if (input.verifying || age(input.verificationAt) <= HANDOFF_GRACE_SECONDS)
@@ -53,27 +57,23 @@ export function classifyLiveDelivery(input: LiveStateEvidence): {
   }
   if (
     input.nonterminal &&
-    input.nextReady &&
-    (input.rootLeaseLive ||
-      age(input.lastChildFinishedAt) <= HANDOFF_GRACE_SECONDS)
-  )
-    return result('handoff', 'Next delivery work is ready')
-  if (
-    input.nonterminal &&
     input.declaredWait &&
     input.declaredWait.expectedUntil > input.now &&
     input.declaredWait.expectedUntil <= input.now + DECLARED_WAIT_MAX_SECONDS
   )
     return result('waiting', input.declaredWait.reason)
-  if (
-    input.nonterminal &&
-    age(input.lastActivityAt) <= HOME_VISIBILITY_HORIZON_SECONDS
-  ) {
-    if (input.blocked)
-      return result('blocked', 'Delivery is explicitly blocked')
-    if (input.paused) return result('paused', 'Delivery is explicitly paused')
-    return result('waiting', 'Recent delivery activity; presence unconfirmed')
-  }
+  if (input.nonterminal)
+    return input.readiness === 'ready'
+      ? result(
+          'ready-to-finalize',
+          'Semantic requirements are satisfied; no fresh runtime is observed'
+        )
+      : result('needs-attention', 'No fresh execution lease is observed')
+  if (age(input.interruptedAt) <= TERMINAL_RECENT_GRACE_SECONDS)
+    return result(
+      'interrupted-recently',
+      'Attempt ended without a trustworthy recorded outcome'
+    )
   if (
     !input.nonterminal &&
     age(input.completedAt) <= COMPLETED_GRACE_SECONDS &&

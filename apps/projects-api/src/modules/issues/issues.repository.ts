@@ -475,55 +475,59 @@ export async function listIssuesDueBetween(
   })
 }
 
+export function createIssueTransaction(
+  txPrisma: Prisma.TransactionClient
+): TransactionRepo {
+  const transactionClient = txPrisma as IssueTransactionClient
+  const txRepo: TransactionRepo = {
+    transactionClient,
+    allocateIssueNumber: async (projectId: string) => {
+      const updated = await txPrisma.project.update({
+        where: { id: projectId },
+        data: { nextIssueNumber: { increment: 1 } },
+        select: { id: true, key: true, nextIssueNumber: true },
+      })
+      return {
+        projectId: updated.id,
+        key: updated.key,
+        number: updated.nextIssueNumber - 1,
+      }
+    },
+    createIssue: async (params: CreateIssueParams) => {
+      const row = await txPrisma.issue.create({
+        data: params,
+        include: { project: { select: { key: true } } },
+      })
+      return row as unknown as IssueRow
+    },
+    createEvent: async (params: CreateEventParams) => {
+      const row = await txPrisma.issueEvent.create({ data: params })
+      return row as unknown as IssueEventRow
+    },
+    setLabels: async (issueId: string, labelIds: string[]) => {
+      await txPrisma.issueLabel.deleteMany({ where: { issueId } })
+      if (labelIds.length > 0) {
+        await txPrisma.issueLabel.createMany({
+          data: labelIds.map((labelId) => ({ issueId, labelId })),
+        })
+      }
+    },
+    updateIssue: async (issueId: string, params: UpdateIssueParams) => {
+      const row = await txPrisma.issue.update({
+        where: { id: issueId },
+        data: params,
+        include: { project: { select: { key: true } } },
+      })
+      return row as unknown as IssueRow
+    },
+  }
+  return txRepo
+}
+
 export async function transaction<T>(
   callback: (tx: TransactionRepo) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction(async (txPrisma) => {
-    const transactionClient = txPrisma as IssueTransactionClient
-    const txRepo: TransactionRepo = {
-      transactionClient,
-      allocateIssueNumber: async (projectId: string) => {
-        const updated = await txPrisma.project.update({
-          where: { id: projectId },
-          data: { nextIssueNumber: { increment: 1 } },
-          select: { id: true, key: true, nextIssueNumber: true },
-        })
-        return {
-          projectId: updated.id,
-          key: updated.key,
-          number: updated.nextIssueNumber - 1,
-        }
-      },
-      createIssue: async (params: CreateIssueParams) => {
-        const row = await txPrisma.issue.create({
-          data: params,
-          include: { project: { select: { key: true } } },
-        })
-        return row as unknown as IssueRow
-      },
-      createEvent: async (params: CreateEventParams) => {
-        const row = await txPrisma.issueEvent.create({ data: params })
-        return row as unknown as IssueEventRow
-      },
-      setLabels: async (issueId: string, labelIds: string[]) => {
-        await txPrisma.issueLabel.deleteMany({ where: { issueId } })
-        if (labelIds.length > 0) {
-          await txPrisma.issueLabel.createMany({
-            data: labelIds.map((labelId) => ({ issueId, labelId })),
-          })
-        }
-      },
-      updateIssue: async (issueId: string, params: UpdateIssueParams) => {
-        const row = await txPrisma.issue.update({
-          where: { id: issueId },
-          data: params,
-          include: { project: { select: { key: true } } },
-        })
-        return row as unknown as IssueRow
-      },
-    }
-    return callback(txRepo)
-  })
+  return prisma.$transaction((tx) => callback(createIssueTransaction(tx)))
 }
 
 export async function setIssueVisibility(
@@ -552,3 +556,4 @@ export async function listVisibleIssues(
   })
   return rows as IssueRow[]
 }
+import type { Prisma } from '../../db/generated/prisma/client.js'

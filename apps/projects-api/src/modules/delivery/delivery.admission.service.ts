@@ -21,6 +21,7 @@ const TERMINAL_EXECUTION_STATUSES = new Set([
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ])
 
 let breakerWarned = false

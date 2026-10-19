@@ -119,6 +119,8 @@ export {
   aiHarnessRouteListSchema,
   resolvedAiAttributionSchema,
   runSchema,
+  finalTaskResolutionSchema,
+  finalizationWaiverSchema,
   trackingPolicySnapshotSchema,
   type TrackingPolicySnapshot,
   runDocumentationEvidenceSchema,
@@ -690,6 +692,7 @@ export type {
   ReasoningEffort,
   CanonicalReasoningEffort,
 } from './delivery-enums'
+export type { CompleteRunInput } from './types'
 export * from './plans'
 export * from './plan-artifacts'
 export * from './record-attachments'

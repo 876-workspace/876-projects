@@ -10,6 +10,7 @@ import {
   reasoningEffortSchema,
   reportResultSchema,
   runStatusSchema,
+  runResultSchema,
   runStrategySchema,
   stepStatusSchema,
   type ExecutionRole,
@@ -165,6 +166,10 @@ export const DELIVERY_EVENT_TYPES = [
   'run.created',
   'run.status-changed',
   'run.completed',
+  'delivery.finalized',
+  'delivery.issue-lifecycle-retried',
+  'delivery.resume-requested',
+  'execution.interrupted',
   'run.failed',
   'step.created',
   'step.status-changed',
@@ -317,7 +322,30 @@ export const liveTaskPreviewSchema = z.strictObject({
   completedAt: z.number().int().nullable(),
 })
 
+export const lifecycleViewSchema = z.object({
+  section: z.enum(['live', 'waiting', 'attention', 'recent']),
+  label: z.string(),
+  readiness: z.enum(['not-ready', 'ready', 'blocked', 'terminal']),
+  runtime: z.enum(['live', 'no-signal', 'stopped', 'none']),
+  reason: z.string().nullable(),
+  actions: z
+    .array(z.enum(['resume', 'finalize', 'finalize-with-gaps', 'interrupt']))
+    .optional(),
+})
+export const lifecycleHealthSchema = z.object({
+  terminalRunWithRunningRoot: z.number().int().nonnegative(),
+  successfulRunWithOpenIssue: z.number().int().nonnegative(),
+  completedIssueWithActiveRun: z.number().int().nonnegative(),
+  successfulRunWithUnresolvedTasks: z.number().int().nonnegative(),
+  successfulRunWithUnresolvedVerification: z.number().int().nonnegative(),
+  terminalRunWithOpenSteps: z.number().int().nonnegative(),
+  nonterminalRunWithoutRuntime: z.number().int().nonnegative(),
+  nonterminalRunBeyondInterruptionTtl: z.number().int().nonnegative(),
+  readyToFinalize: z.number().int().nonnegative(),
+})
+
 export const activeDeliveryWorkSchema = z.object({
+  lifecycleView: lifecycleViewSchema.optional(),
   runtimeState: executionDisplayStateSchema.optional(),
   activity: z
     .object({
@@ -376,8 +404,9 @@ export const activeDeliveryWorkSchema = z.object({
       harnessSessionId: z.string().nullable().default(null),
       executionPattern: z.string().nullable().default(null),
       baseRevision: z.string().nullable().default(null),
-      result: z.string().nullable().default(null),
+      result: runResultSchema.nullable().default(null),
       completionSummary: z.string().nullable().default(null),
+      issueLifecycleBlocked: z.boolean().optional(),
       completedAt: z.number().nullable().default(null),
       declaredWait: z
         .object({ reason: z.string(), expectedUntil: z.number().int() })
@@ -408,6 +437,9 @@ export const activeDeliveryWorkSchema = z.object({
       total: z.number().int().positive(),
     })
     .nullable()
+    .optional(),
+  finalizationReadiness: z
+    .enum(['not-ready', 'ready', 'blocked', 'terminal'])
     .optional(),
   orchestrator: activeExecutionSummarySchema.nullable(),
   activeExecutions: z.array(activeExecutionSummarySchema),
@@ -507,6 +539,7 @@ export type ActiveDeliveryWorkList = z.infer<
 >
 
 export const completionBlockerSchema = z.object({
+  resolve: z.string().optional(),
   kind: z.enum([
     'checks',
     'criteria',
@@ -691,6 +724,7 @@ const compactRunContextInputSchema = z.strictObject({
     pendingChecks: z.array(z.string()).default([]),
   }),
   lifecycle: z.object({
+    readiness: z.enum(['not-ready', 'ready', 'blocked', 'terminal']).optional(),
     canTerminate: z.boolean(),
     hardBlockers: z.array(completionBlockerSchema),
   }),

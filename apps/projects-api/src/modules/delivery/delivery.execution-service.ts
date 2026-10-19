@@ -47,6 +47,7 @@ import { executionStatusSchema } from './delivery.schemas.js'
 import {
   canTransitionExecution,
   executionLifecycleTimestamps,
+  EXECUTION_STATUS_EVENTS,
 } from './delivery.lifecycle.js'
 import {
   serializeExecution,
@@ -146,15 +147,6 @@ function isBoundIdentityChange(
       selection[key] !== previous[key]
   )
 }
-
-const EXECUTION_STATUS_EVENTS = {
-  running: 'execution.started',
-  completed: 'execution.completed',
-  failed: 'execution.failed',
-  canceled: 'execution.canceled',
-  'quota-exhausted': 'execution.quota-exhausted',
-  killed: 'execution.killed',
-} as const
 
 function executionTransitionEvent(
   fromStatus: string,
@@ -536,6 +528,16 @@ export async function updateExecution(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   const status = body.status ?? executionStatusSchema.parse(existing.status)
+  if (
+    immutable &&
+    existing.parentExecutionId === null &&
+    existing.status === 'completed' &&
+    status === 'completed' &&
+    Object.keys(body).every((key) =>
+      ['status', 'expectedUpdatedAt', 'finishedAt'].includes(key)
+    )
+  )
+    return { data: serializeExecution(existing), error: null }
   const isFinalizerCompletion =
     immutable !== null &&
     existing.parentExecutionId === null &&

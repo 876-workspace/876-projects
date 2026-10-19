@@ -18,7 +18,11 @@ const {
     deriveExecutionAdmission: vi.fn(),
   },
   projectsMod: { resolveProject: vi.fn() },
-  issuesMod: { retrieve: vi.fn() },
+  issuesMod: {
+    retrieve: vi.fn(),
+    resolveIssue: vi.fn(),
+    transitionForDelivery: vi.fn(),
+  },
   sessionsMod: { resolveTenantSession: vi.fn() },
   repository: {
     getModuleState: vi.fn(),
@@ -26,6 +30,7 @@ const {
     retrieveRunBySourceRef: vi.fn(),
     createNumberedRun: vi.fn(),
     retrieveRun: vi.fn(),
+    retrieveRunFinalization: vi.fn(),
     updateRun: vi.fn(),
     withRunCompletionWrite: vi.fn(),
     completeLockedRun: vi.fn(),
@@ -278,6 +283,13 @@ beforeEach(() => {
   })
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
+  issuesMod.resolveIssue.mockResolvedValue(issue)
+  issuesMod.transitionForDelivery.mockResolvedValue({
+    data: { ...issue, status: 'done' },
+    error: null,
+  })
+  repository.listChecksByRun.mockResolvedValue([])
+  repository.listCriteriaByIssue.mockResolvedValue([])
   repository.getModuleState.mockResolvedValue(null)
   repository.retrieveRunBySourceRef.mockResolvedValue(null)
   repository.retrieveExecutionBySourceRef.mockResolvedValue(null)
@@ -297,15 +309,18 @@ beforeEach(() => {
       operation({
         run: await repository.retrieveRun(),
         state: async (scope: string) => {
-          expect(scope).toBe('lifecycle')
+          expect(scope).toBe('tracking')
           return {
             run: await repository.retrieveRun(),
-            checks: [],
-            criteria: [],
+            checks: (await repository.listChecksByRun()) ?? [],
+            criteria: (await repository.listCriteriaByIssue()) ?? [],
             executions: [],
             reports: [],
           }
         },
+        issueTransaction: {},
+        hasCompetingRun: async () => false,
+        hasLiveRuntime: async () => false,
         complete: repository.completeLockedRun,
       })
   )
@@ -345,7 +360,12 @@ describe('Runs', () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.listChecksByRun.mockResolvedValue([])
     repository.listCriteriaByIssue.mockResolvedValue([])
-    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      { result: 'completed', completionSummary: 'Work verified.' },
+      'user_1'
+    )
     expect(result.error?.code).toBe('projects/invalid-run-transition')
     expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
@@ -469,6 +489,19 @@ describe('Runs', () => {
     expect(repository.createNumberedRun).not.toHaveBeenCalled()
   })
 
+  it('replays creation after its superseded predecessor became terminal', async () => {
+    repository.retrieveRunBySourceRef.mockResolvedValue(runRow())
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'completed' }))
+    const result = await service.createRun('org_1', 'PROJ-1', {
+      title: 'Continue implementation',
+      sourceRef: 'follow-up-123',
+      supersedesRunId: 'imprun_previous',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.created).toBe(false)
+    expect(repository.createNumberedRun).not.toHaveBeenCalled()
+  })
+
   it('rejects updates to completed runs', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'completed' }))
     const result = await service.updateRun('org_1', 'imprun_1', {
@@ -487,7 +520,7 @@ describe('Runs', () => {
 
   // Tracking v2: pending checks/criteria are tracking gaps, never hard
   // blockers. A verifying Run completes truthfully with attention-required.
-  it('completes with tracking gaps while checks are pending', async () => {
+  it('blocks successful completion while checks are pending', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([
       checkRow({ status: 'pending' }),
@@ -496,9 +529,14 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('completed')
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      { result: 'completed', completionSummary: 'Work verified.' },
+      'user_1'
+    )
+    expect(result.error?.code).toBe('projects/completion-blocked')
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
   it('completes with its active root Execution as the finalizer', async () => {
@@ -512,8 +550,8 @@ describe('Runs', () => {
           run,
           state: async () => ({
             run,
-            checks: [],
-            criteria: [],
+            checks: (await repository.listChecksByRun()) ?? [],
+            criteria: (await repository.listCriteriaByIssue()) ?? [],
             executions: [
               {
                 id: 'root',
@@ -524,6 +562,9 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issueTransaction: {},
+          hasCompetingRun: async () => false,
+          hasLiveRuntime: async () => false,
           complete: repository.completeLockedRun,
         })
     )
@@ -533,6 +574,8 @@ describe('Runs', () => {
     repository.retrieveExecution.mockResolvedValue({
       id: 'root',
       runId: 'imprun_1',
+      parentExecutionId: null,
+      role: 'implementer',
     })
 
     const result = await service.completeRun('org_1', 'imprun_1', {
@@ -550,6 +593,8 @@ describe('Runs', () => {
     repository.retrieveExecution.mockResolvedValue({
       id: 'root',
       runId: 'imprun_1',
+      parentExecutionId: null,
+      role: 'implementer',
     })
     admissionMod.requireExecutionAdmission.mockResolvedValue({
       code: 'projects/admission-required',
@@ -607,8 +652,8 @@ describe('Runs', () => {
           run,
           state: async () => ({
             run,
-            checks: [],
-            criteria: [],
+            checks: (await repository.listChecksByRun()) ?? [],
+            criteria: (await repository.listCriteriaByIssue()) ?? [],
             executions: [
               {
                 id: 'root',
@@ -625,6 +670,9 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issueTransaction: {},
+          hasCompetingRun: async () => false,
+          hasLiveRuntime: async () => false,
           complete: repository.completeLockedRun,
         })
     )
@@ -632,6 +680,8 @@ describe('Runs', () => {
     repository.retrieveExecution.mockResolvedValue({
       id: 'root',
       runId: 'imprun_1',
+      parentExecutionId: null,
+      role: 'implementer',
     })
     const result = await service.completeRun('org_1', 'imprun_1', {
       result: 'completed',
@@ -643,7 +693,7 @@ describe('Runs', () => {
     expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
-  it('completes with tracking gaps while criteria are unverified', async () => {
+  it('blocks successful completion while criteria are unverified', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([checkRow()])
     repository.listCriteriaByIssue.mockResolvedValue([
@@ -652,15 +702,17 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('completed')
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      { result: 'completed', completionSummary: 'Work verified.' },
+      'user_1'
+    )
+    expect(result.error?.code).toBe('projects/completion-blocked')
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
-  // Strict mode makes gaps highly visible but must never trap truthful
-  // termination: a verifying Run under strict policy with no plan and no
-  // final report still completes.
-  it('completes under strict policy with missing plan and reports', async () => {
+  it('allows partial termination under strict policy with missing evidence', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.withRunCompletionWrite.mockImplementationOnce(
       async (_tenant, _run, operation) =>
@@ -678,8 +730,8 @@ describe('Runs', () => {
               developmentLinkPolicy: 'when-known',
               policyVersion: 2,
             },
-            checks: [],
-            criteria: [],
+            checks: (await repository.listChecksByRun()) ?? [],
+            criteria: (await repository.listCriteriaByIssue()) ?? [],
             executions: [
               {
                 id: 'agex_1',
@@ -690,13 +742,21 @@ describe('Runs', () => {
             ],
             reports: [],
           }),
+          issueTransaction: {},
+          hasCompetingRun: async () => false,
+          hasLiveRuntime: async () => false,
           complete: repository.completeLockedRun,
         })
     )
     repository.completeLockedRun.mockResolvedValueOnce(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      { result: 'partial', completionSummary: 'Required evidence remains.' },
+      'user_1'
+    )
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('completed')
   })
@@ -705,7 +765,7 @@ describe('Runs', () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([
       checkRow(),
-      checkRow({ id: 'verchk_2', status: 'skipped' }),
+      checkRow({ id: 'verchk_2', status: 'waived' }),
     ])
     repository.listCriteriaByIssue.mockResolvedValue([
       criterionRow(),
@@ -714,17 +774,23 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      { result: 'completed', completionSummary: 'Work verified.' },
+      'user_1'
+    )
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
-      { result: undefined, completionSummary: undefined }
+      expect.objectContaining({
+        result: 'completed',
+        completionSummary: 'Work verified.',
+      })
     )
     expect(result.data?.status).toBe('completed')
-    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ eventType: 'run.completed' })
-    )
+    // Lifecycle events are persisted by the transaction, not emitted again by the service.
+    expect(eventWrite.emitDeliveryEvent).not.toHaveBeenCalled()
   })
 
   it('records the declared result distinctly from tracking health', async () => {
@@ -757,10 +823,10 @@ describe('Runs', () => {
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
-      {
+      expect.objectContaining({
         result: 'partial',
         completionSummary: 'Shipped behind a flag; docs pending.',
-      }
+      })
     )
   })
 

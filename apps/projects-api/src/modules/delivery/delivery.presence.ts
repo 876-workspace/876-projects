@@ -38,6 +38,7 @@ export function resolveExecutionPresence(
   const ageSeconds = Math.max(0, nowSeconds - lastActivityAt)
   const leaseFresh =
     execution.leaseObservedAt != null &&
+    execution.leaseObservedAt <= nowSeconds &&
     nowSeconds - execution.leaseObservedAt <= LIVE_EXECUTION_TTL_SECONDS
   const basis = leaseFresh ? 'lease' : lastActivityAt > 0 ? 'activity' : 'none'
 

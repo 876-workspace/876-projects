@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { z } from 'zod'
+import { listRunReadiness } from './delivery.readiness-repository.js'
 import {
   manualProjectIdentitySchema,
   projectIdentitySchema,
@@ -56,7 +57,20 @@ export function buildActiveWorkQuery(
   if (query.cycleId) filters.push(Prisma.sql`i.cycle_id = ${query.cycleId}`)
 
   return Prisma.sql`
-    WITH fresh_runs AS (
+    WITH lifecycle_blocks AS (
+      SELECT event.run_id FROM projects_delivery_events event
+      JOIN projects_runs blocked_run ON blocked_run.id = event.run_id AND blocked_run.tenant_id = event.tenant_id
+      JOIN projects_issues blocked_issue ON blocked_issue.id = blocked_run.issue_id AND blocked_issue.tenant_id = event.tenant_id
+      WHERE event.tenant_id = ${tenantId} AND event.event_type = 'delivery.finalized'
+        AND event.metadata->'run'->'finalization'->>'issueLifecycle' = 'blocked'
+        AND blocked_issue.completed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM projects_delivery_events retry WHERE retry.tenant_id = event.tenant_id
+          AND retry.run_id = event.run_id AND retry.event_type = 'delivery.issue-lifecycle-retried')
+        AND NOT EXISTS (SELECT 1 FROM projects_runs newer WHERE newer.tenant_id = event.tenant_id
+          AND newer.issue_id = blocked_run.issue_id AND newer.number > blocked_run.number)
+    ), fresh_runs AS (
+      SELECT run_id FROM lifecycle_blocks
+      UNION
       SELECT id AS run_id FROM projects_runs
         WHERE tenant_id = ${tenantId} AND updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
       UNION
@@ -121,13 +135,13 @@ export function buildActiveWorkQuery(
       ) a ON TRUE
       WHERE ${
         query.liveView
-          ? Prisma.sql`(r.status NOT IN ('completed', 'failed', 'canceled') OR
+          ? Prisma.sql`(r.id IN (SELECT run_id FROM lifecycle_blocks) OR r.status NOT IN ('completed', 'failed', 'canceled') OR
         (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS}))`
-          : Prisma.sql`r.status NOT IN ('completed', 'failed', 'canceled')`
+          : Prisma.sql`(r.status NOT IN ('completed', 'failed', 'canceled') OR r.id IN (SELECT run_id FROM lifecycle_blocks))`
       }
         AND ${
           query.liveView && !query.includeAttention
-            ? Prisma.sql`(GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(e.observed_at, 0), COALESCE(a.occurred_at, 0)) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+            ? Prisma.sql`(r.id IN (SELECT run_id FROM lifecycle_blocks) OR r.status NOT IN ('completed', 'failed', 'canceled') OR GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(e.observed_at, 0), COALESCE(a.occurred_at, 0)) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
           OR r.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS}
           OR (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS}))`
             : Prisma.sql`TRUE`
@@ -251,6 +265,7 @@ export function buildActiveWorkQuery(
         'harnessSessionId', r.harness_session_id,
         'executionPattern', r.execution_pattern, 'baseRevision', r.base_revision,
         'result', r.result, 'completionSummary', r.completion_summary,
+        'issueLifecycleBlocked', r.id IN (SELECT run_id FROM lifecycle_blocks),
         'completedAt', r.completed_at,
         'declaredWait', CASE WHEN r.wait_reason IS NOT NULL AND r.wait_expected_until IS NOT NULL
           THEN jsonb_build_object('reason', r.wait_reason, 'expectedUntil', r.wait_expected_until) ELSE NULL END) END,
@@ -444,7 +459,14 @@ export async function listActiveWork(
   const rows = await prisma.$queryRaw<{ item: unknown }[]>(
     buildActiveWorkQuery(tenantId, query)
   )
-  return rows.map(({ item }) => {
+  const identities = rows.map(({ item }) =>
+    z.object({ run: z.object({ id: z.string() }).nullable() }).parse(item)
+  )
+  const readiness = await listRunReadiness(
+    tenantId,
+    identities.flatMap((item) => (item.run ? [item.run.id] : []))
+  )
+  return rows.map(({ item }, index) => {
     const parsed = z
       .object({
         semanticTasks: z
@@ -492,6 +514,7 @@ export async function listActiveWork(
     return {
       item: {
         ...work,
+        finalizationReadiness: readiness.get(identities[index]!.run?.id ?? ''),
         ...(tasks
           ? {
               taskCounts,

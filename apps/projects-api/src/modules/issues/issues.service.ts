@@ -583,7 +583,8 @@ export async function update(
   organizationId: string,
   issueRef: string,
   body: UpdateIssueBody,
-  context?: IssueMutationContext
+  context?: IssueMutationContext,
+  transaction?: repository.TransactionRepo
 ): Promise<ServiceResult<SerializedIssue>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -757,6 +758,8 @@ export async function update(
     targetStatus
   ) {
     if (targetStatus.category === 'started') {
+      completedAt = null
+      canceledAt = null
       if (existing.startedAt === null || existing.startedAt === undefined)
         startedAt = timestamp
     } else if (targetStatus.category === 'completed') {
@@ -958,7 +961,11 @@ export async function update(
       : []
 
   try {
-    updatedRow = await repository.transaction(async (tx) => {
+    const transact = transaction
+      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
+          callback(transaction)
+      : repository.transaction
+    updatedRow = await transact(async (tx) => {
       const issue = await tx.updateIssue(existing.id, updateParams)
 
       if (resolvedLabelIds !== undefined)
@@ -1078,6 +1085,41 @@ export async function update(
     }),
     error: null,
   }
+}
+
+export async function transitionForDelivery(
+  organizationId: string,
+  issueRef: string,
+  category: 'started' | 'completed',
+  transaction: repository.TransactionRepo,
+  actorUserId?: string | null
+): Promise<ServiceResult<SerializedIssue>> {
+  const states = await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { data: null, error: states.error }
+  const candidates = states.data.filter(
+    (state) => state.category === category && !state.archivedAt
+  )
+  const defaults = candidates.filter((state) => state.isDefault)
+  const target =
+    defaults.length === 1
+      ? defaults[0]
+      : candidates.length === 1
+        ? candidates[0]
+        : null
+  if (!target)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: `Delivery requires an unambiguous ${category} workflow state.`,
+      }),
+    }
+  return update(
+    organizationId,
+    issueRef,
+    { status: target.key, actorUserId },
+    undefined,
+    transaction
+  )
 }
 
 export async function listDueSoon(

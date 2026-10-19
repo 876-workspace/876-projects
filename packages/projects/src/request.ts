@@ -13,6 +13,8 @@ import { completionBlockerSchema } from './delivery-provenance-types'
 const errorSchema = z.object({
   code: z.string(),
   message: z.string(),
+  description: z.string().optional(),
+  nextAction: z.string().optional(),
   blockers: z.array(completionBlockerSchema).optional(),
   details: z.unknown().optional(),
 })

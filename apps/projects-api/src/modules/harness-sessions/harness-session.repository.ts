@@ -34,6 +34,10 @@ export async function claimPresence(
         'presenceMode', 'process-lease', 'leaseTokenHash', ${tokenHash}::text,
         'leaseExecutionId', ${executionId}::text, 'leaseObservedAt', ${timestamp}::bigint)
     WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
+      AND EXISTS (SELECT 1 FROM projects_executions execution
+        JOIN projects_runs run ON run.id = execution.run_id AND run.tenant_id = execution.tenant_id
+        WHERE execution.tenant_id = ${tenantId} AND execution.id = ${executionId}
+          AND execution.status = 'running' AND run.status NOT IN ('completed', 'failed', 'canceled'))
       AND (metadata->>'leaseObservedAt' IS NULL
         OR (metadata->>'leaseObservedAt')::bigint < ${timestamp}::bigint - ${LIVE_EXECUTION_TTL_SECONDS}::bigint
         OR (${endedLeaseHash}::text IS NOT NULL AND metadata->>'leaseTokenHash' = ${endedLeaseHash}))
@@ -66,6 +70,11 @@ export async function renewPresence(
       metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{leaseObservedAt}', to_jsonb(${timestamp}::bigint))
     WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
       AND metadata->>'leaseTokenHash' = ${tokenHash}
+      AND EXISTS (SELECT 1 FROM projects_executions execution
+        JOIN projects_runs run ON run.id = execution.run_id AND run.tenant_id = execution.tenant_id
+        WHERE execution.tenant_id = ${tenantId}
+          AND execution.id = projects_harness_sessions.metadata->>'leaseExecutionId'
+          AND execution.status = 'running' AND run.status NOT IN ('completed', 'failed', 'canceled'))
       AND (metadata->>'leaseObservedAt')::bigint <= ${timestamp} - 20
   `)
 }

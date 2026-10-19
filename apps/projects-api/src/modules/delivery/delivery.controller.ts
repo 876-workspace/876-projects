@@ -71,6 +71,8 @@ import {
   updateDevelopmentPolicyBodySchema,
   adoptTrackingPolicyVersionBodySchema,
   completeRunBodySchema,
+  humanRunFinalizationSchema,
+  operatorActorBodySchema,
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
@@ -298,6 +300,51 @@ export async function completeRun(req: Request, res: Response) {
       body,
       getSessionUserId(res)
     )
+  )
+}
+
+export async function getLifecycleDiagnostics(req: Request, res: Response) {
+  const { getLifecycleDiagnostics: diagnose } =
+    await import('./delivery.recovery-service.js')
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(res, await diagnose(organizationId))
+}
+
+export async function operatorFinalizeRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const { actorUserId, ...body } = humanRunFinalizationSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.completeRun(
+      params.organizationId,
+      params.runId,
+      body,
+      actorUserId
+    )
+  )
+}
+
+export async function retryIssueLifecycle(req: Request, res: Response) {
+  const { actorUserId } = operatorActorBodySchema.parse(req.body)
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retryIssueLifecycle(
+      params.organizationId,
+      params.runId,
+      actorUserId
+    )
+  )
+}
+
+export async function requestRunResume(req: Request, res: Response) {
+  const { actorUserId } = operatorActorBodySchema.parse(req.body)
+  const params = runParamsSchema.parse(req.params)
+  const { requestRunResume: resume } =
+    await import('./delivery.recovery-service.js')
+  return sendProjectsResult(
+    res,
+    await resume(params.organizationId, params.runId, actorUserId)
   )
 }
 

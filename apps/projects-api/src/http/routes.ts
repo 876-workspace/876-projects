@@ -16,6 +16,7 @@ import { createCapturesRouter } from '../modules/captures/captures.routes.js'
 import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
 import {
   createDeliveryRouter,
+  createDeliveryRecoveryInternalRouter,
   createHistoricalReconciliationRouter,
 } from '../modules/delivery/index.js'
 import { createHarnessSessionRouter } from '../modules/harness-sessions/index.js'
@@ -165,6 +166,7 @@ export function buildRoutes() {
     createPortalRouter()
   )
   router.use('/internal', createAutomationInternalRouter())
+  router.use('/internal', createDeliveryRecoveryInternalRouter())
   router.use('/internal', createIntegrationInternalRouter())
   router.use('/internal', createWebhooksInternalRouter())
   router.use('/internal', createMetricsInternalRouter())

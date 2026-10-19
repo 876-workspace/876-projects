@@ -15,6 +15,7 @@ const terminal: ExecutionStatus[] = [
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ]
 
 describe('execution lifecycle', () => {

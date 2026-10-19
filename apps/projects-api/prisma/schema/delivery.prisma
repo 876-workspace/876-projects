@@ -671,6 +671,7 @@ model ProjectDevelopmentPolicy {
   tenantId                  String  @map("tenant_id")
   projectId                 String  @unique @map("project_id")
   policyVersion             Int     @default(2) @map("policy_version")
+  closePolicy               String  @default("on-run-complete") @map("close_policy")
   trackingMode              String  @default("standard") @map("tracking_mode")
   planPolicy                String  @default("on-demand") @map("plan_policy")
   nativeTaskSync            Boolean @default(false) @map("native_task_sync")

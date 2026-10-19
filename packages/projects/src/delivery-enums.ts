@@ -60,6 +60,7 @@ export const RUN_RESULTS = [
   'blocked',
   'failed',
   'canceled',
+  'interrupted',
 ] as const
 export const runResultSchema = z.enum(RUN_RESULTS)
 export const STEP_STATUSES = [
@@ -163,6 +164,7 @@ export const EXECUTION_STATUSES = [
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ] as const
 export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
 export const REPORT_RESULTS = ['completed', 'partial', 'failed'] as const
@@ -187,6 +189,7 @@ export const CHECK_STATUSES = [
   'passed',
   'failed',
   'skipped',
+  'waived',
 ] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
 export const CRITERION_STATUSES = [

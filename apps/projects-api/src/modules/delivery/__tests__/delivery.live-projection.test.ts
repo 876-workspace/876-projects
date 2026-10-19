@@ -117,7 +117,10 @@ it('retains recent server activity below Live without resetting meaningful-work 
     expiresAt: null,
   }
   const { classification } = decorateScope(scope, [work], now)
-  expect(classification).toMatchObject({ state: 'waiting', homeVisible: true })
+  expect(classification).toMatchObject({
+    state: 'needs-attention',
+    homeVisible: true,
+  })
   expect(scope.presence.liveAgentCount).toBe(0)
   expect(scope.clocks?.lastMeaningfulActivityAt).toBe(900)
 })

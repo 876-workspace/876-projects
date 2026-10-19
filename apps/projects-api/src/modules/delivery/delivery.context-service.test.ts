@@ -54,7 +54,10 @@ vi.mock('../development-links/index.js', () => mocks.developmentLinks)
 vi.mock('../docs/index.js', () => mocks.docs)
 vi.mock('../run-tasks/index.js', () => mocks.runTasks)
 vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
-vi.mock('./delivery.completion.js', () => mocks.completion)
+vi.mock('./delivery.completion.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./delivery.completion.js')>()),
+  ...mocks.completion,
+}))
 vi.mock('./delivery.serializers.js', () => mocks.serializers)
 
 const { getCompactRunContext } = await import('./delivery.context-service.js')
@@ -379,6 +382,7 @@ describe('compact run context', () => {
     const result = await getCompactRunContext('org_1', 'imprun_1')
     expect(result.error).toBeNull()
     expect(result.data?.lifecycle).toEqual({
+      readiness: 'not-ready',
       canTerminate: false,
       hardBlockers: [{ kind: 'executions', ids: ['agex_1'] }],
     })

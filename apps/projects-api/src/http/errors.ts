@@ -189,6 +189,11 @@ export const PROJECTS_ERRORS = {
       'The harness session does not exist in this tenant and cannot be linked.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/execution-terminal': {
+    message:
+      'This attempt is terminal. Start a new Run/Execution to continue implementation.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/admission-required': {
     message:
       'This execution is not admitted for managed work-plane mutations. Repair Live admission and retry.',

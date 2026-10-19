@@ -20,9 +20,15 @@ export const liveDeliveryStateSchema = z.enum([
   'completed-recently',
   'failed-recently',
   'needs-attention',
+  'ready-to-finalize',
+  'interrupted-recently',
 ])
 export type LiveDeliveryState = z.infer<typeof liveDeliveryStateSchema>
 export const liveDeliveryLifecycleSchema = z.object({
+  label: z.string().optional(),
+  readiness: z.enum(['not-ready', 'ready', 'blocked', 'terminal']).optional(),
+  runtime: z.enum(['live', 'no-signal', 'stopped', 'none']).optional(),
+  section: z.enum(['live', 'waiting', 'attention', 'recent']).optional(),
   state: liveDeliveryStateSchema,
   reason: z.string().nullable(),
   startedAt: timestamp.nullable(),

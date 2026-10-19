@@ -73,6 +73,12 @@ export function projectRuntimeGuidance(
       ...(actionTool ? { actionTool } : {}),
     })
   const active = execution.status === 'running'
+  if (active && context.lifecycle.readiness === 'ready')
+    add(
+      'FINALIZATION_READY',
+      'Authorized work and required checks are complete. Finalize the current Run before ending the assignment.',
+      'runs_complete'
+    )
   const audit = boundary === 'handoff' || boundary === 'stop'
   // Observer-owned executions never ask the model to maintain leases:
   // the runtime plane owns liveness, and only a degraded observer at a
@@ -223,6 +229,12 @@ export function projectRuntimeGuidance(
     )
   return {
     generatedAt: now,
+    lifecycle: {
+      readiness: context.lifecycle.readiness ?? 'not-ready',
+      ...(context.lifecycle.readiness === 'ready'
+        ? { nextAction: 'runs_complete' as const }
+        : {}),
+    },
     assignment: {
       projectId: context.workIntent?.projectId ?? session?.projectId ?? null,
       issueId: context.issue.id,

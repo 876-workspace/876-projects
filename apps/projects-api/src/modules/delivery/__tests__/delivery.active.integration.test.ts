@@ -233,7 +233,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const result = await listActiveDeliveryScopes(org)
       expect(result.data?.items).toMatchObject([
         {
-          lifecycle: { state: 'waiting' },
+          lifecycle: { state: 'needs-attention' },
           presence: { liveAgentCount: 0 },
           executions: [
             {

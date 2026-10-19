@@ -1,5 +1,15 @@
 import type { ExecutionStatus, RunStatus } from '@876/projects/contracts'
 
+export const EXECUTION_STATUS_EVENTS = {
+  running: 'execution.started',
+  completed: 'execution.completed',
+  failed: 'execution.failed',
+  canceled: 'execution.canceled',
+  'quota-exhausted': 'execution.quota-exhausted',
+  killed: 'execution.killed',
+  interrupted: 'execution.interrupted',
+} as const
+
 const RUN_TRANSITIONS: Partial<Record<RunStatus, ReadonlySet<RunStatus>>> = {
   proposed: new Set(['planning', 'canceled', 'failed']),
   planning: new Set(['ready', 'blocked', 'canceled', 'failed']),
@@ -36,11 +46,22 @@ export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
 
 export function runLifecycleCapabilities(status: RunStatus) {
   return {
-    allowedTransitions: [...(RUN_TRANSITIONS[status] ?? [])],
+    allowedTransitions: [...(RUN_TRANSITIONS[status] ?? [])].filter(
+      (target) => !isTerminalRunStatus(target)
+    ),
     allowedCompletionResults:
       status === 'verifying'
-        ? ['completed', 'partial', 'blocked', 'failed', 'canceled']
-        : [],
+        ? [
+            'completed',
+            'partial',
+            'blocked',
+            'failed',
+            'canceled',
+            'interrupted',
+          ]
+        : isTerminalRunStatus(status)
+          ? []
+          : ['partial', 'blocked', 'failed', 'canceled', 'interrupted'],
     completionBlockers:
       status === 'verifying'
         ? []
@@ -53,13 +74,20 @@ export function runLifecycleCapabilities(status: RunStatus) {
 const EXECUTION_TRANSITIONS: Partial<
   Record<ExecutionStatus, ReadonlySet<ExecutionStatus>>
 > = {
-  queued: new Set(['running', 'canceled', 'quota-exhausted', 'killed']),
+  queued: new Set([
+    'running',
+    'canceled',
+    'quota-exhausted',
+    'killed',
+    'interrupted',
+  ]),
   running: new Set([
     'completed',
     'failed',
     'canceled',
     'quota-exhausted',
     'killed',
+    'interrupted',
   ]),
 }
 
@@ -69,10 +97,53 @@ const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
   'canceled',
   'quota-exhausted',
   'killed',
+  'interrupted',
 ])
 
 export function isTerminalExecutionStatus(status: string): boolean {
   return TERMINAL_EXECUTION_STATUSES.has(status)
+}
+
+export function runtimeRecoveryClock(
+  createdAt: bigint | number,
+  executions: readonly {
+    id: string
+    status: string
+    createdAt: bigint | number
+    startedAt: bigint | number | null
+    harnessSession: { metadata: unknown } | null
+  }[],
+  timestamp: number
+) {
+  let latestEvidenceAt = Number(createdAt)
+  let startupPending = false
+  for (const execution of executions) {
+    const metadata = execution.harnessSession?.metadata
+    const observation =
+      metadata &&
+      typeof metadata === 'object' &&
+      !Array.isArray(metadata) &&
+      'leaseExecutionId' in metadata &&
+      metadata.leaseExecutionId === execution.id &&
+      'leaseObservedAt' in metadata &&
+      typeof metadata.leaseObservedAt === 'number' &&
+      metadata.leaseObservedAt <= timestamp
+        ? metadata.leaseObservedAt
+        : 0
+    latestEvidenceAt = Math.max(
+      latestEvidenceAt,
+      Number(execution.startedAt ?? 0) <= timestamp
+        ? Number(execution.startedAt ?? 0)
+        : 0,
+      observation
+    )
+    if (
+      execution.status === 'queued' &&
+      timestamp - Number(execution.createdAt) < 90
+    )
+      startupPending = true
+  }
+  return { latestEvidenceAt, startupPending }
 }
 
 export function canTransitionExecution(

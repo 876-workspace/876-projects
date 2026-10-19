@@ -36,6 +36,7 @@ import type { SerializedDevelopmentLink } from '../development-links/development
 import type { SerializedIssue } from '../issues/issues.serializers.js'
 import {
   resolveHardCompletionBlockers,
+  resolveFinalizationReadiness,
   resolveTrackingHealth,
 } from './delivery.completion.js'
 import type {
@@ -336,6 +337,7 @@ export async function getCompactRunContext(
         pendingChecks,
       },
       lifecycle: {
+        readiness: resolveFinalizationReadiness(completionState),
         canTerminate,
         hardBlockers: blockers,
       },
