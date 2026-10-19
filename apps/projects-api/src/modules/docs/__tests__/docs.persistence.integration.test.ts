@@ -6,6 +6,7 @@ import * as revisions from '../docs.revisions.repository.js'
 import * as apply from '../docs.apply.repository.js'
 import * as reads from '../docs.reads.repository.js'
 import * as generated from '../docs.generators.repository.js'
+import * as projectConfig from '../docs.project-config.js'
 import * as plans from '../../plans/plans.service.js'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
@@ -69,6 +70,64 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         ...overrides,
       })
     }
+
+    it('stores one project-owned, composable Docs category configuration', async () => {
+      const config = await prisma.docsProjectConfig.create({
+        data: {
+          id: generateId('docsProjectConfig'),
+          tenantId,
+          projectId,
+          archetypes: ['api-first', 'sdk'],
+          categoryGroups: [
+            'Start here',
+            'Guides',
+            'API reference',
+            'Events and webhooks',
+            'Errors',
+            'Changelog',
+            'Install',
+            'Quickstart',
+            'Migration',
+          ],
+          updatedAt: now,
+        },
+      })
+      expect(config.archetypes).toEqual(['api-first', 'sdk'])
+      expect(config.categoryGroups).toHaveLength(9)
+      expect(
+        await prisma.docsProjectConfig.findMany({
+          where: { tenantId, projectId },
+        })
+      ).toHaveLength(1)
+    })
+
+    it('reads the project default and persists selected category archetypes through the Docs service', async () => {
+      const initial = await projectConfig.getProjectConfig(
+        organizationId,
+        projectId
+      )
+      expect(initial.error).toBeNull()
+      expect(initial.data?.archetypes).toEqual([])
+      const saved = await projectConfig.updateProjectConfig(
+        organizationId,
+        projectId,
+        { archetypes: ['api-first', 'sdk'] }
+      )
+      expect(saved.error).toBeNull()
+      expect(saved.data?.categoryGroups).toContain('API reference')
+      expect(saved.data?.categoryGroups).toContain('Migration')
+      const readback = await projectConfig.getProjectConfig(
+        organizationId,
+        projectId
+      )
+      expect(readback.data?.archetypes).toEqual(['api-first', 'sdk'])
+      const invalid = await projectConfig.updateProjectConfig(
+        organizationId,
+        projectId,
+        { archetypes: [] }
+      )
+      expect(invalid.error?.code).toBe('projects/invalid-request')
+    })
 
     it('stores pages, sections, drafts, history, and aliases without Wiki', async () => {
       const created = await page()
@@ -371,6 +430,254 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       ).toBe(2)
     })
 
+    it('requires explicit repair for overlapping paragraph edits instead of merging', async () => {
+      const created = await page()
+      const section = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          key: 'body',
+          title: 'Body',
+          order: 0,
+          owner: 'authored',
+          contentFormat: 'markdown',
+          bodyMarkdown: 'first\n\nsecond\n\nthird',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const [draftA, draftB] = await Promise.all(
+        ['first\n\nsecond-A\n\nthird', 'first\n\nsecond-B\n\nthird'].map(
+          (body, index) =>
+            revisions.createDraft(
+              {
+                id: generateId('docsRevision'),
+                tenantId,
+                projectId,
+                pageId: created.id,
+                runId: `overlap_${index}`,
+                draftedByKind: 'user',
+                createdAt: now,
+              },
+              [
+                {
+                  id: generateId('docsRevisionSection'),
+                  sectionId: section.id,
+                  key: section.key,
+                  title: section.title,
+                  order: 0,
+                  owner: 'authored',
+                  contentFormat: 'markdown',
+                  bodyMarkdown: body,
+                  version: 2,
+                },
+              ]
+            )
+        )
+      )
+      const winner = await revisions.publishRevision(
+        tenantId,
+        projectId,
+        created.id,
+        draftA!.revision.id,
+        { mergeRevision: 'overlap-a', now: now + 1n }
+      )
+      expect(winner).not.toBeNull()
+      // The loser re-runs the three-way merge against a version that moved
+      // since its base: both sides touched the same paragraph, so the
+      // publication refuses and leaves the debt explicit.
+      const loser = await revisions.publishRevision(
+        tenantId,
+        projectId,
+        created.id,
+        draftB!.revision.id,
+        { mergeRevision: 'overlap-b', now: now + 2n }
+      )
+      expect(loser).toBeNull()
+      expect(
+        await prisma.docsSection.findUnique({ where: { id: section.id } })
+      ).toMatchObject({
+        bodyMarkdown: 'first\n\nsecond-A\n\nthird',
+        version: 2,
+      })
+      expect(
+        await prisma.docsPublication.count({ where: { pageId: created.id } })
+      ).toBe(1)
+    })
+
+    it('serializes simultaneous structure reorders so the loser publishes nothing', async () => {
+      const created = await page()
+      const keys = ['alpha', 'beta', 'gamma']
+      const sections = await Promise.all(
+        keys.map((key, order) =>
+          prisma.docsSection.create({
+            data: {
+              id: generateId('docsSection'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              key,
+              title: key,
+              order,
+              owner: 'authored',
+              contentFormat: 'markdown',
+              bodyMarkdown: `${key} prose`,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+        )
+      )
+      const reorderPatch = (
+        section: (typeof sections)[number],
+        order: number
+      ) => ({
+        id: generateId('docsRevisionSection'),
+        sectionId: section.id,
+        key: section.key,
+        title: section.title,
+        order,
+        owner: 'authored',
+        contentFormat: 'markdown',
+        bodyMarkdown: section.bodyMarkdown,
+        version: 2,
+      })
+      const draft = (orders: number[], label: string) =>
+        revisions.createDraft(
+          {
+            id: generateId('docsRevision'),
+            tenantId,
+            projectId,
+            pageId: created.id,
+            runId: `reorder_${label}`,
+            draftedByKind: 'user',
+            createdAt: now,
+          },
+          orders.map((order, index) => reorderPatch(sections[index], order)),
+          1
+        )
+      // reverse: gamma, beta, alpha — rotate: alpha, gamma, beta
+      const [draftReverse, draftRotate] = await Promise.all([
+        draft([2, 1, 0], 'reverse'),
+        draft([0, 2, 1], 'rotate'),
+      ])
+      const results = await Promise.all(
+        [draftReverse, draftRotate].map((candidate, index) =>
+          revisions.publishRevision(
+            tenantId,
+            projectId,
+            created.id,
+            candidate!.revision.id,
+            { mergeRevision: `reorder-${index}`, now: now + 1n }
+          )
+        )
+      )
+      expect(results.filter(Boolean)).toHaveLength(1)
+      const page_ = await prisma.docsPage.findUniqueOrThrow({
+        where: { id: created.id },
+      })
+      expect(page_.structureVersion).toBe(2)
+      const live = await prisma.docsSection.findMany({
+        where: { pageId: created.id },
+        orderBy: { order: 'asc' },
+      })
+      expect(live.map((row) => row.key)).toEqual(
+        results[0] !== null
+          ? ['gamma', 'beta', 'alpha']
+          : ['alpha', 'gamma', 'beta']
+      )
+    })
+
+    it('publishes two independent section edits concurrently without conflicting', async () => {
+      const created = await page()
+      const sections = await Promise.all(
+        [
+          { key: 'alpha', title: 'Alpha', body: 'alpha prose' },
+          { key: 'beta', title: 'Beta', body: 'beta prose' },
+        ].map((spec) =>
+          prisma.docsSection.create({
+            data: {
+              id: generateId('docsSection'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              key: spec.key,
+              title: spec.title,
+              order: spec.key === 'alpha' ? 0 : 1,
+              owner: 'authored',
+              contentFormat: 'markdown',
+              bodyMarkdown: spec.body,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+        )
+      )
+      const [draftA, draftB] = await Promise.all(
+        [
+          {
+            ...sections[0]!,
+            bodyMarkdown: 'alpha prose updated',
+            version: 2,
+          },
+          {
+            ...sections[1]!,
+            bodyMarkdown: 'beta prose updated',
+            version: 2,
+          },
+        ].map((section, index) =>
+          revisions.createDraft(
+            {
+              id: generateId('docsRevision'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              runId: `independent_${index}`,
+              draftedByKind: 'user',
+              createdAt: now,
+            },
+            [
+              {
+                id: generateId('docsRevisionSection'),
+                sectionId: section.id,
+                key: section.key,
+                title: section.title,
+                order: section.order,
+                owner: section.owner,
+                contentFormat: section.contentFormat,
+                bodyMarkdown: section.bodyMarkdown,
+                version: 2,
+              },
+            ]
+          )
+        )
+      )
+      const results = await Promise.all(
+        [draftA, draftB].map((draft, index) =>
+          revisions.publishRevision(
+            tenantId,
+            projectId,
+            created.id,
+            draft!.revision.id,
+            { mergeRevision: `independent-${index}`, now: now + 1n }
+          )
+        )
+      )
+      expect(results.every((result) => result !== null)).toBe(true)
+      const live = await prisma.docsSection.findMany({
+        where: { pageId: created.id },
+        orderBy: { order: 'asc' },
+      })
+      expect(
+        live.map((row) => [row.key, row.version, row.bodyMarkdown] as const)
+      ).toEqual([
+        ['alpha', 2, 'alpha prose updated'],
+        ['beta', 2, 'beta prose updated'],
+      ])
+    })
+
     it('publishes a complete generated snapshot and creates no revision for unchanged source', async () => {
       const created = await page()
       const section = await prisma.docsSection.create({
@@ -443,6 +750,145 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         snapshotJson: input.snapshotJson,
         rendererKey: 'mcp-tool-registry',
       })
+    })
+
+    it('treats a rendererKey-only change as a no-op presentation update', async () => {
+      const created = await page()
+      const section = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          key: 'reference',
+          title: 'Reference',
+          order: 0,
+          owner: 'generated-tool-registry',
+          bodyMarkdown: 'Current reference',
+          version: 2,
+          sourceFingerprint: 'fingerprint',
+          verifiedRevision: 'default-sha',
+          verifiedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.docsGeneratedSource.create({
+        data: {
+          id: generateId('docsGeneratedSource'),
+          tenantId,
+          projectId,
+          sectionId: section.id,
+          generator: 'mcp-tool-registry',
+          generatorVersion: '1',
+          snapshotJson: { tools: [{ name: 'docs_context' }] },
+          rendererKey: 'mcp-tool-registry',
+          sourceFingerprint: 'fingerprint',
+          verifiedSha: 'default-sha',
+          lastRefreshedAt: now,
+        },
+      })
+      // Only the presentation renderer moved: canonical machine truth is
+      // unchanged, so no publication may be created for it.
+      await generated.refreshSection(section.id, {
+        tenantId,
+        projectId,
+        bodyMarkdown: 'Current reference',
+        version: 2,
+        sourceFingerprint: 'fingerprint',
+        verifiedRevision: 'default-sha',
+        verifiedAt: now,
+        updatedAt: now,
+        generator: 'mcp-tool-registry',
+        generatorVersion: '1',
+        generatedSourceId: generateId('docsGeneratedSource'),
+        rendererKey: 'mcp-tool-registry-v2',
+        snapshotJson: { tools: [{ name: 'docs_context' }] },
+      })
+      expect(
+        await prisma.docsRevision.count({ where: { pageId: created.id } })
+      ).toBe(0)
+      expect(
+        await prisma.docsGeneratedSource.findUnique({
+          where: { sectionId: section.id },
+        })
+      ).toMatchObject({ rendererKey: 'mcp-tool-registry' })
+    })
+
+    it('removes stale section search documents when the section is deleted', async () => {
+      const created = await publishedPage('search-deletion')
+      const section = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          key: 'bound',
+          title: 'Bound',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'Plain prose also indexes',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.docsSearchDocument.create({
+        data: {
+          id: generateId('docsSearchDocument'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          sectionId: section.id,
+          title: section.title,
+          body: 'items name unique_structured_token',
+          updatedAt: now,
+        },
+      })
+      expect(
+        (await reads.searchDocs(tenantId, projectId, 'unique_structured_token'))
+          .sections
+      ).toHaveLength(1)
+      const removed = await apply.upsertDraftSections(
+        null,
+        {
+          id: generateId('docsRevision'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          draftedByKind: 'user',
+          createdAt: now,
+        },
+        [
+          {
+            id: generateId('docsRevisionSection'),
+            sectionId: section.id,
+            key: section.key,
+            title: section.title,
+            order: 0,
+            owner: 'authored',
+            bodyMarkdown: section.bodyMarkdown,
+            removed: true,
+            version: 2,
+          },
+        ],
+        1
+      )
+      await revisions.publishRevision(
+        tenantId,
+        projectId,
+        created.id,
+        removed!.revision.id,
+        { mergeRevision: 'index-cleanup', now }
+      )
+      expect(
+        await prisma.docsSearchDocument.count({
+          where: { projectId, sectionId: section.id },
+        })
+      ).toBe(0)
+      expect(
+        (await reads.searchDocs(tenantId, projectId, 'unique_structured_token'))
+          .sections
+      ).toHaveLength(0)
     })
 
     it('renames and removes authored sections through guarded draft publications', async () => {

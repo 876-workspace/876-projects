@@ -148,6 +148,135 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       expect(sectioned.sections).toEqual([])
     })
 
+    it('keeps archived pages out of navigation, direct detail, and search', async () => {
+      const archived = await publishedPage('archived-guide', {
+        title: 'Archived quetzal handbook',
+        lifecycle: 'archived',
+      })
+
+      expect(await reads.listReaderPages(tenantId, projectId)).toEqual([])
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, archived.id)
+      ).toBeNull()
+      expect(
+        await reads.searchDocs(tenantId, projectId, 'quetzal')
+      ).toMatchObject({
+        pages: [],
+        aliasPages: [],
+        entityPages: [],
+        sourcePages: [],
+        sections: [],
+      })
+    })
+
+    it('keeps customer-visible pages and sections out of the internal reader and search', async () => {
+      const customerPage = await publishedPage('customer/guide', {
+        visibility: 'customer',
+        title: 'quartz customer account guide',
+      })
+      const internalPage = await publishedPage('internal/guide', {
+        title: 'Internal account guide',
+      })
+      const customerSection = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: internalPage.id,
+          key: 'customer-details',
+          title: 'Customer details',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'quartz private billing details',
+          visibility: 'customer',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.docsSearchDocument.create({
+        data: {
+          id: generateId('docsSearchDocument'),
+          tenantId,
+          projectId,
+          pageId: internalPage.id,
+          sectionId: customerSection.id,
+          title: customerSection.title,
+          body: 'quartz private billing details',
+          updatedAt: now,
+        },
+      })
+
+      expect(await reads.listReaderPages(tenantId, projectId)).toEqual([
+        expect.objectContaining({ id: internalPage.id }),
+      ])
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, customerPage.id)
+      ).toBeNull()
+      const detail = await reads.getPageWithSections(
+        tenantId,
+        projectId,
+        internalPage.id
+      )
+      expect(detail?.sections).toEqual([])
+      const pageSearch = await reads.searchDocs(
+        tenantId,
+        projectId,
+        'quartz customer account'
+      )
+      expect(pageSearch.pages).toEqual([])
+      expect(pageSearch.sections).toEqual([])
+      const sectionSearch = await reads.searchDocs(
+        tenantId,
+        projectId,
+        'quartz private billing'
+      )
+      expect(sectionSearch.sections).toEqual([])
+    })
+
+    it('does not read a published page through another project scope', async () => {
+      const otherProjectId = generateId('project')
+      await prisma.project.create({
+        data: {
+          id: otherProjectId,
+          tenantId,
+          key: 'OTHER',
+          slug: `other-${randomUUID()}`,
+          name: 'Other project',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const pageId = generateId('docsPage')
+      await prisma.docsPage.create({
+        data: {
+          id: pageId,
+          tenantId,
+          projectId: otherProjectId,
+          key: 'private-needle',
+          title: 'Cross-project private needle',
+          mode: 'reference',
+          audience: 'developer',
+          publishedRevisionId: generateId('docsRevision'),
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      expect(await reads.listReaderPages(tenantId, projectId)).toEqual([])
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, pageId)
+      ).toBeNull()
+      expect(
+        await reads.searchDocs(tenantId, projectId, 'private-needle')
+      ).toMatchObject({
+        pages: [],
+        aliasPages: [],
+        entityPages: [],
+        sourcePages: [],
+        sections: [],
+      })
+    })
+
     it('excludes stub entities from all reader paths while allowing outlines', async () => {
       const entity = await prisma.softwareEntity.create({
         data: {

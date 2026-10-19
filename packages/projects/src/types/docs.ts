@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { DOC_GENERATOR_NAMES } from '../doc-generators'
+import { DOCS_ARCHETYPES, composeCategoryGroups } from '../docs-archetypes'
 import { createListSchema } from '../list-schema'
 
 export const DOCS_PAGE_MODES = [
@@ -32,6 +33,47 @@ export type DocsVisibility = z.infer<typeof docsVisibilitySchema>
 export const DOCS_LIFECYCLES = ['active', 'deprecated', 'archived'] as const
 export const docsLifecycleSchema = z.enum(DOCS_LIFECYCLES)
 export type DocsLifecycle = z.infer<typeof docsLifecycleSchema>
+
+export const docsArchetypeSchema = z.enum(DOCS_ARCHETYPES)
+export const docsProjectConfigSchema = z
+  .strictObject({
+    object: z.literal('projects.docs-project-config'),
+    archetypes: z.array(docsArchetypeSchema),
+    categoryGroups: z.array(z.string().trim().min(1).max(80)),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .superRefine((config, ctx) => {
+    const expected = composeCategoryGroups([...new Set(config.archetypes)])
+    if (
+      expected.length !== config.categoryGroups.length ||
+      expected.some((group, index) => config.categoryGroups[index] !== group)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['categoryGroups'],
+        message: 'Category groups must match the selected archetypes.',
+      })
+  })
+export const docsProjectConfigInputSchema = z.strictObject({
+  archetypes: z.array(docsArchetypeSchema).min(1).max(DOCS_ARCHETYPES.length),
+})
+export type DocsProjectConfig = z.infer<typeof docsProjectConfigSchema>
+export type DocsProjectConfigInput = z.infer<
+  typeof docsProjectConfigInputSchema
+>
+
+export function defaultDocsProjectConfig(
+  archetypes: readonly z.infer<typeof docsArchetypeSchema>[],
+  updatedAt = 0
+): DocsProjectConfig {
+  const unique = [...new Set(archetypes)]
+  return docsProjectConfigSchema.parse({
+    object: 'projects.docs-project-config',
+    archetypes: unique,
+    categoryGroups: composeCategoryGroups(unique),
+    updatedAt,
+  })
+}
 
 export const docsPageSchema = z.object({
   sourceReferences: z.array(z.string()).optional(),
@@ -209,6 +251,8 @@ export const docsContextContractSchema = z.strictObject({
   path: z.string().trim().min(1).max(1024),
   type: z.string().trim().min(1).max(120),
   fingerprint: z.string().trim().min(1).max(300),
+  /** operationId, MCP tool name, config key, or exported symbol. */
+  identity: z.string().trim().min(1).max(300).optional(),
 })
 export type DocsContextContract = z.infer<typeof docsContextContractSchema>
 
@@ -382,13 +426,37 @@ export const docsCoverageCountsSchema = z.strictObject({
 })
 export type DocsCoverageCounts = z.infer<typeof docsCoverageCountsSchema>
 
+export const docsCoverageObligationSchema = z.strictObject({
+  id: z.string(),
+  runId: z.string(),
+  entityId: z.string(),
+  tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  impactKind: z.string(),
+  reason: z.string(),
+  state: z.enum(['open', 'blocked']),
+  createdAt: z.number(),
+})
+export type DocsCoverageObligation = z.infer<
+  typeof docsCoverageObligationSchema
+>
+
 export const docsCoverageSchema = z.strictObject({
   object: z.literal('projects.docs-coverage'),
   counts: docsCoverageCountsSchema,
   entries: z.array(docsCoverageEntrySchema),
   backfillQueue: z.array(docsCoverageEntrySchema),
+  obligations: z.array(docsCoverageObligationSchema),
   truncated: z.boolean(),
   unboundPages: z.number().int().nonnegative().default(0),
+  conceptualAdvisories: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        key: z.string(),
+        title: z.string(),
+      })
+    )
+    .default([]),
 })
 export type DocsCoverage = z.infer<typeof docsCoverageSchema>
 
@@ -568,6 +636,7 @@ export const docsApplyPatchInputSchema = z
     operation: z.literal('patch'),
     expectedStructureVersion: z.number().int().positive().optional(),
     parentPageId: z.string().min(1).nullable().optional(),
+    coveredEntityIds: z.array(z.string().min(1)).max(100).optional(),
     pageRef: z.string().trim().min(1).max(320).nullable().optional(),
     createPage: docsApplyPageCreateSchema.nullable().optional(),
     sections: z.array(docsApplyPatchSectionSchema).max(200),
@@ -586,7 +655,10 @@ export const docsApplyPatchInputSchema = z
     }
   )
   .refine(
-    (value) => value.sections.length > 0 || value.parentPageId !== undefined,
+    (value) =>
+      value.sections.length > 0 ||
+      value.parentPageId !== undefined ||
+      value.coveredEntityIds !== undefined,
     {
       message: 'Provide section changes or an explicit parentPageId.',
       path: ['sections'],
@@ -771,6 +843,8 @@ export const docsMergeContractSchema = z.strictObject({
   type: z.string().trim().min(1).max(120),
   fingerprint: z.string().trim().min(1).max(300),
   source: z.string().trim().min(1).max(300).nullable().optional(),
+  /** operationId, MCP tool name, config key, or exported symbol. */
+  identity: z.string().trim().min(1).max(300).optional(),
 })
 export type DocsMergeContract = z.infer<typeof docsMergeContractSchema>
 

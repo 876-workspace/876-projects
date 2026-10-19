@@ -165,13 +165,16 @@ async function main() {
   let revisionsPublished = 0
   const pageIds = new Map<string, string>()
   for (const definition of LIVE_DOC_PAGES) {
-    const entityId = entityIds.get(definition.entityKey) ?? null
+    const entityId =
+      definition.entityKey === null
+        ? null
+        : (entityIds.get(definition.entityKey) ?? null)
     const sourceReferences = [
       ...new Set(
         definition.sections.flatMap((section) => section.sourceReferences ?? [])
       ),
     ]
-    if (!entityId)
+    if (definition.entityKey !== null && !entityId)
       throw new Error(`Entity "${definition.entityKey}" was not seeded.`)
     const parentPageId =
       definition.parentKey === null
@@ -392,7 +395,33 @@ async function main() {
     pagesCreated += 1
   }
 
+  const docsConfig = await prisma.docsProjectConfig.findFirst({
+    where: { tenantId: tenant.id, projectId: project.id },
+  })
+  if (!docsConfig) {
+    await prisma.docsProjectConfig.create({
+      data: {
+        id: generateId('docsProjectConfig'),
+        tenantId: tenant.id,
+        projectId: project.id,
+        archetypes: ['projects-app'],
+        categoryGroups: [
+          'Start here',
+          'Product',
+          'Workflows',
+          'Developer',
+          'AI execution',
+          'Live',
+          'Operations',
+          'Architecture',
+        ],
+        updatedAt: now,
+      },
+    })
+  }
+
   for (const definition of LIVE_DOC_PAGES) {
+    if (definition.entityKey === null) continue
     await softwareRepository.setDocDepth(
       tenant.id,
       project.id,

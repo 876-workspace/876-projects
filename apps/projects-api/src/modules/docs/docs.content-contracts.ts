@@ -1,5 +1,16 @@
 import type { SoftwareProfile } from '@876/projects/contracts'
 
+export function requiresEntityBinding(mode: string, ancestorTitles: string[]) {
+  return (
+    ['reference', 'architecture', 'runbook'].includes(mode) ||
+    ancestorTitles.some((title) =>
+      /^(?:api reference|reference|product|product features?|features|developer|operations|system architecture)$/i.test(
+        title.trim()
+      )
+    )
+  )
+}
+
 /**
  * Content contracts and deterministic anti-pollution lint for Docs patches.
  *
@@ -29,6 +40,7 @@ export const SOFT_PATTERN_CODES = [
   'change-narration',
   'issue-ref',
   'time-relative',
+  'new-content',
 ] as const
 export type SoftPatternCode = (typeof SOFT_PATTERN_CODES)[number]
 
@@ -41,7 +53,7 @@ type Pattern = {
 }
 
 const HEADING = String.raw`(?:#{1,6}\s*)?(?:\d+[.)]\s+)?(?:\*\*)?`
-const HEADING_END = String.raw`(?:\*\*)?\s*(?:[:—–-].*)?\s*`
+const HEADING_END = String.raw`(?:\*\*)?\s*(?:\([^\n)]*\))?\s*(?:[:—–-].*)?\s*`
 
 /** Work-artifact structures. Matches reject the patch in every mode. */
 const HARD_PATTERNS: Array<Pattern & { code: HardPatternCode }> = [
@@ -102,9 +114,15 @@ const SOFT_PATTERNS: Array<Pattern & { code: SoftPatternCode }> = [
   },
   {
     code: 'time-relative',
-    test: /\b(?:currently|recently|lately|new|follow-up)\b/i,
+    test: /\b(?:currently|recently|lately|follow-up)\b/i,
     message:
       'Time-relative words ("currently", "recently") decay; state what is true without them.',
+  },
+  {
+    code: 'new-content',
+    test: /\bnew\b/i,
+    message:
+      '“New” dates prose outside changelog and migration sections; describe the current state.',
   },
 ]
 
@@ -429,6 +447,14 @@ export function lintPatchSections(sections: LintPatchSection[]): LintResult {
   for (const section of sections) {
     const text = `${section.title}\n${proseOutsideFences(section.bodyMarkdown ?? '')}`
     const contract = contractForSectionKey(section.key)
+    // A changelog, migration guide, or release note legitimately explains
+    // what changed; it is not an implementation report. Delivery-report
+    // headings and the word "new" stay legitimate there, while plan
+    // structures (task lists, phase/acceptance headings) still reject.
+    const historical =
+      /\b(?:changelog|change log|migration|release[- ]notes)\b/i.test(
+        `${section.key} ${section.title}`
+      )
     if (section.bodyMarkdown !== null && section.bodyMarkdown.trim() === '') {
       errors.push({
         key: section.key,
@@ -440,6 +466,7 @@ export function lintPatchSections(sections: LintPatchSection[]): LintResult {
     }
     for (const pattern of HARD_PATTERNS) {
       if (!contract.forbidden.includes(pattern.code)) continue
+      if (pattern.code === 'report-heading' && historical) continue
       if (pattern.test.test(text)) {
         errors.push({
           key: section.key,
@@ -450,6 +477,7 @@ export function lintPatchSections(sections: LintPatchSection[]): LintResult {
     }
     for (const pattern of SOFT_PATTERNS) {
       if (!contract.forbidden.includes(pattern.code)) continue
+      if (pattern.code === 'new-content' && historical) continue
       if (pattern.test.test(text)) {
         warnings.push({
           key: section.key,

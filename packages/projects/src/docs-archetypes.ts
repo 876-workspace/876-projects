@@ -54,6 +54,8 @@ export const DEFAULT_ARCHETYPE_GROUPS: Record<
     'Product',
     'Workflows',
     'Developer',
+    'AI execution',
+    'Live',
     'Operations',
     'Architecture',
   ],

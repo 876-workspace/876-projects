@@ -2,8 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   software: { listEntities: vi.fn() },
-  context: { listPagesByEntityIds: vi.fn(), countUnboundPages: vi.fn() },
-  reconcile: { countOpenObligationsByEntity: vi.fn() },
+  context: {
+    listPagesByEntityIds: vi.fn(),
+    listCoveredPages: vi.fn(),
+    countUnboundPages: vi.fn(),
+  },
+  reconcile: {
+    countOpenObligationsByEntity: vi.fn(),
+    listOpenProjectObligations: vi.fn(),
+  },
   resolver: { listEntityFreshness: vi.fn() },
 }))
 
@@ -37,8 +44,10 @@ function page(overrides: Record<string, unknown> = {}) {
 function setup() {
   mocks.software.listEntities.mockResolvedValue([])
   mocks.context.listPagesByEntityIds.mockResolvedValue([])
+  mocks.context.listCoveredPages.mockResolvedValue([])
   mocks.context.countUnboundPages.mockResolvedValue(0)
   mocks.reconcile.countOpenObligationsByEntity.mockResolvedValue(new Map())
+  mocks.reconcile.listOpenProjectObligations.mockResolvedValue([])
   mocks.resolver.listEntityFreshness.mockResolvedValue(new Map())
 }
 
@@ -53,6 +62,8 @@ describe('getProjectDocsCoverage', () => {
     expect(result).toEqual({
       object: 'projects.docs-coverage',
       unboundPages: 0,
+      obligations: [],
+      conceptualAdvisories: [],
       counts: {
         total: 0,
         'needs-review': 0,
@@ -112,6 +123,38 @@ describe('getProjectDocsCoverage', () => {
     })
     // Freshness overrides stored depth: stale Docs sort as stale.
     expect(byId.get('swent_4')).toMatchObject({ state: 'possibly-stale' })
+  })
+
+  it('includes a bounded, prioritized list of open obligations and Docs debt', async () => {
+    mocks.reconcile.listOpenProjectObligations.mockResolvedValue([
+      {
+        id: 'dobl_1',
+        runId: 'run_1',
+        entityId: 'swent_1',
+        tier: 1,
+        impactKind: 'contract',
+        reason: 'Update the public request contract.',
+        state: 'blocked',
+        createdAt: 1792199000n,
+      },
+    ])
+    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
+    expect(mocks.reconcile.listOpenProjectObligations).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1'
+    )
+    expect(result.obligations).toEqual([
+      {
+        id: 'dobl_1',
+        runId: 'run_1',
+        entityId: 'swent_1',
+        tier: 1,
+        impactKind: 'contract',
+        reason: 'Update the public request contract.',
+        state: 'blocked',
+        createdAt: 1792199000,
+      },
+    ])
   })
 
   it('orders the backfill queue by severity, domain, and pressure', async () => {

@@ -39,6 +39,7 @@ model Project {
   templateInstantiations    ProjectTemplateInstantiation[] @relation("TemplateInstantiationProject")
   discussions               Discussion[]
   docsPages                 DocsPage[]
+  docsConfig                DocsProjectConfig?
   docsSections              DocsSection[]
   docsRevisions             DocsRevision[]
   docsAlias                 DocsAlias[]

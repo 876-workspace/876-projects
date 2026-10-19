@@ -1,5 +1,6 @@
 import { externalWorkItemsClient } from './external-work-items'
 import { softwareClient } from './software'
+import { docsClient } from './docs'
 import { appMemberships } from './app-memberships'
 import { baselinesClient } from './baselines'
 import { cyclesClient } from './cycles'
@@ -53,6 +54,7 @@ export const client = {
   onboarding,
   projects: projectsClient,
   software: softwareClient,
+  docs: docsClient,
   issues: issuesClient,
   milestones: milestonesClient,
   cycles: cyclesClient,

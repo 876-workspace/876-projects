@@ -23,7 +23,7 @@ export type LiveDocPage = {
     | 'runbook'
     | 'architecture'
   audience: 'user' | 'developer' | 'operator' | 'administrator' | 'internal'
-  entityKey: string
+  entityKey: string | null
   parentKey: string | null
   navigationOrder: number
   sections: LiveDocSection[]
@@ -44,7 +44,7 @@ export function liveDocPageMetadataMatches(
     title: string
     summary: string
     sourceReferences: string[]
-    entityId: string
+    entityId: string | null
     mode: string
     audience: string
     parentPageId: string | null
@@ -100,6 +100,39 @@ export function liveDocPageSyncStatus(
 }
 
 export const LIVE_DOC_PAGES: LiveDocPage[] = [
+  {
+    key: 'docs-home',
+    title: '876 Projects',
+    summary:
+      'Start with the product overview, core concepts, project structure, and permissions, then explore product, developer, and operations guides.',
+    mode: 'overview',
+    audience: 'user',
+    entityKey: null,
+    parentKey: null,
+    navigationOrder: 1,
+    sections: [
+      {
+        key: 'start-here',
+        title: 'Start here',
+        bodyMarkdown: [
+          '876 Projects brings product planning, implementation, and delivery evidence into one project workspace. The project Overview shows the current project and its work. This Docs library describes product behavior and software concepts; Activity, Plans, Runs, Reports, and Change Tours record work as it happens.',
+          '',
+          'Begin with the Live overview for a concrete example of how Projects observes active work. Continue through its core concepts, project structure, and permissions before choosing product guides, developer references, or operations procedures for the task at hand.',
+        ].join('\n'),
+      },
+      {
+        key: 'where-to-go',
+        title: 'Where to go next',
+        bodyMarkdown: [
+          '- **Overview:** use the project Overview tab for project status and current work.',
+          '- **Core concepts:** read the Live overview and its explanation of observed presence, Plans, Runs, and execution evidence.',
+          '- **Project structure:** open the Live Architecture page for the module map and event flow.',
+          '- **Permissions:** open the Live Admission page for authority checks and access rules.',
+          '- **Product, developer, and operations topics:** choose a category below; each category groups the published guides available to this project.',
+        ].join('\n'),
+      },
+    ],
+  },
   {
     key: 'live',
     title: 'Live',

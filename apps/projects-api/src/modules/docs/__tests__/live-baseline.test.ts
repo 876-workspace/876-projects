@@ -121,21 +121,22 @@ describe('Live baseline Docs', () => {
     ).toBe(true)
   })
 
-  it('keeps page keys unique under one Live root', () => {
+  it('keeps page keys unique and declares the authored home explicitly', () => {
     const keys = LIVE_DOC_PAGES.map((page) => page.key)
     expect(new Set(keys).size).toBe(keys.length)
     const roots = LIVE_DOC_PAGES.filter((page) => page.parentKey === null)
-    expect(roots.map((page) => page.key)).toEqual(['live'])
+    expect(roots.map((page) => page.key)).toEqual(['docs-home', 'live'])
     for (const page of LIVE_DOC_PAGES) {
       if (page.parentKey !== null)
         expect(keys, `${page.key} parent`).toContain(page.parentKey)
     }
   })
 
-  it('links every page to a durable Live entity', () => {
+  it('leaves the product home unbound and links concept pages to Live entities', () => {
     const entities = new Set(LIVE_ENTITY_SEED.map((entity) => entity.key))
     for (const page of LIVE_DOC_PAGES)
-      expect([...entities], `${page.key} entity`).toContain(page.entityKey)
+      if (page.key === 'docs-home') expect(page.entityKey).toBeNull()
+      else expect([...entities], `${page.key} entity`).toContain(page.entityKey)
   })
   it('keeps source evidence in structured metadata instead of reader prose', () => {
     for (const page of LIVE_DOC_PAGES)
@@ -182,6 +183,21 @@ describe('Live baseline Docs', () => {
       'admission-and-presence',
       'documentation-impact-obligations',
     ])
+  })
+
+  it('introduces Projects and points readers to product, architecture, and permission concepts', () => {
+    const home = LIVE_DOC_PAGES.find((page) => page.key === 'docs-home')
+    expect(home).toMatchObject({
+      title: '876 Projects',
+      entityKey: null,
+      mode: 'overview',
+    })
+    expect(home?.sections.map((section) => section.title)).toEqual([
+      'Start here',
+      'Where to go next',
+    ])
+    expect(home?.sections[1]?.bodyMarkdown).toContain('Live Architecture')
+    expect(home?.sections[1]?.bodyMarkdown).toContain('Live Admission')
   })
 
   it('covers every Live entity with at least one page', () => {

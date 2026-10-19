@@ -37,7 +37,7 @@ export async function DocsRevisionsData({
       {result.data.map((revision) => (
         <li
           key={revision.id}
-          className="flex flex-col gap-0.5 rounded-md border border-fg/10 px-3 py-2"
+          className="border-fg/10 flex flex-col gap-0.5 rounded-md border px-3 py-2"
         >
           <p className="text-fg text-[13.5px] font-medium">
             {revision.state}
@@ -60,6 +60,19 @@ export async function DocsRevisionsData({
                 </a>
               </>
             ) : null}
+          </p>
+          {revision.reason ? (
+            <p className="text-fg-muted mt-0.5 text-[12.5px]">
+              {revision.reason}
+            </p>
+          ) : null}
+          <p className="text-fg-muted text-[11.5px]">
+            drafted by {revision.draftedBy.kind}
+            {revision.draftedBy.kind === 'execution' && revision.draftedBy.id
+              ? ` ${revision.draftedBy.id}`
+              : revision.draftedBy.id
+                ? ` (${revision.draftedBy.id})`
+                : ''}
           </p>
         </li>
       ))}
@@ -120,7 +133,7 @@ function DocsDiffEntry({ entry }: { entry: DocsDraftDiff }) {
         <span className="text-fg-muted font-normal">· {entry.change}</span>
       </p>
       {entry.change !== 'added' && entry.beforeBody ? (
-        <div className="mt-2 border-l-2 border-fg/15 pl-3">
+        <div className="border-fg/15 mt-2 border-l-2 pl-3">
           <p className="text-fg-muted text-[12px] tracking-wide uppercase">
             Before
           </p>
@@ -128,7 +141,7 @@ function DocsDiffEntry({ entry }: { entry: DocsDraftDiff }) {
         </div>
       ) : null}
       {entry.change !== 'removed' && entry.afterBody ? (
-        <div className="mt-2 border-l-2 border-fg/25 pl-3">
+        <div className="border-fg/25 mt-2 border-l-2 pl-3">
           <p className="text-fg-muted text-[12px] tracking-wide uppercase">
             After
           </p>

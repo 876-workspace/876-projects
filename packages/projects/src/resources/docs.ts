@@ -13,12 +13,15 @@ import {
   docsMergeResultSchema,
   docsNavPageSchema,
   docsPageDetailSchema,
+  docsProjectConfigInputSchema,
+  docsProjectConfigSchema,
   docsReviewDraftSchema,
   docsRevisionSchema,
   docsSearchResultListSchema,
   type DocsApplyInput,
   type DocsContextInput,
   type DocsMergeInput,
+  type DocsProjectConfigInput,
 } from '../types/docs'
 
 function root(organizationId: string, projectId: string) {
@@ -27,6 +30,38 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    projectConfig(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/project-config`,
+          signal: options.signal,
+        },
+        docsProjectConfigSchema
+      )
+    },
+    updateProjectConfig(
+      organizationId: string,
+      projectId: string,
+      input: DocsProjectConfigInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId, projectId)}/project-config`,
+          body: docsProjectConfigInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsProjectConfigSchema
+      )
+    },
     context(
       organizationId: string,
       projectId: string,

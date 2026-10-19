@@ -4,6 +4,7 @@ import type { DocsNavPage } from '@876/projects/contracts'
 
 import {
   buildDocsTree,
+  docsKeyByEntity,
   docsPageHref,
   docsPrevNext,
   flattenDocsTree,
@@ -68,6 +69,29 @@ describe('docs tree', () => {
     expect(docsPageHref('/projects/p/docs', 'a b/c')).toBe(
       '/projects/p/docs/a%20b/c'
     )
+  })
+
+  it('links an entity to its published reader overview when one is available', () => {
+    const keys = docsKeyByEntity([
+      page({
+        id: 'api-reference',
+        key: 'api/reference',
+        entityId: 'entity-api',
+        mode: 'reference',
+        navigationOrder: 1,
+      }),
+      page({
+        id: 'api-overview',
+        key: 'api/overview',
+        entityId: 'entity-api',
+        mode: 'overview',
+        navigationOrder: 5,
+      }),
+      page({ id: 'conceptual', entityId: null }),
+    ])
+    expect(keys.get('entity-api')).toBe('api/overview')
+    expect(keys.has('conceptual')).toBe(false)
+    expect(keys.has('missing')).toBe(false)
   })
 
   it('keeps every page reachable when parent links contain a cycle', () => {

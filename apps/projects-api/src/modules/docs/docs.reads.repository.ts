@@ -22,6 +22,10 @@ const NAV_SELECT = {
 const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
 const READER_PAGE = {
+  // The Projects reader is an internal project surface. Customer-visible
+  // content belongs to the separately permissioned customer portal and must
+  // never flow through these project-member reads.
+  visibility: 'internal',
   ...LIVE_PAGE,
   ...PUBLISHED_PAGE,
   AND: [
@@ -58,6 +62,7 @@ export async function getPageWithSections(
     include: {
       entity: { select: { docDepth: true } },
       sections: {
+        where: { visibility: 'internal' },
         orderBy: { order: 'asc' },
         include: { generatedSource: true },
       },
@@ -72,7 +77,15 @@ export async function listPageRevisions(
   limit: number
 ) {
   return prisma.docsRevision.findMany({
-    where: { tenantId, projectId, pageId, state: { not: 'discarded' } },
+    where: {
+      tenantId,
+      projectId,
+      pageId,
+      state: { not: 'discarded' },
+      // Revisions contain draft metadata and bodies in their section snapshots.
+      // Keep history behind the same published/internal page boundary as the reader.
+      page: READER_PAGE,
+    },
     orderBy: { createdAt: 'desc' },
     take: Math.min(Math.max(limit, 1), 100),
   })
@@ -127,6 +140,7 @@ export async function searchDocs(
       tenantId,
       projectId,
       page: READER_PAGE,
+      visibility: 'internal',
       OR: [
         { title: contains },
         { bodyMarkdown: contains },

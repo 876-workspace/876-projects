@@ -65,7 +65,12 @@ export default async function DocsIndexPage({
           }
         >
           <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-            <DocsHomeData orgId={orgId} projectId={projectId} base={base} />
+            <DocsHomeData
+              orgId={orgId}
+              projectId={projectId}
+              base={base}
+              canMaintain={canAccess(access, 'docs.maintain')}
+            />
           </Suspense>
         </DocsShell>
       </div>

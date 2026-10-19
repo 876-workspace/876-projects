@@ -15,12 +15,18 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
+import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
 
 export const metadata = { title: 'Docs Maintain' }
 
 type Props = {
   params: Promise<{ projectId: string }>
-  searchParams: Promise<{ q?: string; kind?: string; starting_after?: string }>
+  searchParams: Promise<{
+    q?: string
+    kind?: string
+    review_state?: string
+    starting_after?: string
+  }>
 }
 
 const linkClass =
@@ -36,6 +42,7 @@ export default async function DocsMaintainPage({
   })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
+  const query = await searchParams
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
   return (
     <div className="projects-page">
@@ -53,12 +60,15 @@ export default async function DocsMaintainPage({
       <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
       </Suspense>
+      <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+        <DocsCategories orgId={orgId} projectId={projectId} />
+      </Suspense>
       <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <DocsCoverage orgId={orgId} projectId={projectId} />
       </Suspense>
       <form
         action={`${base}/maintain`}
-        className="flex max-w-xl gap-2"
+        className="flex max-w-3xl flex-wrap items-end gap-2"
         role="search"
       >
         <label className="sr-only" htmlFor="software-search">
@@ -68,22 +78,51 @@ export default async function DocsMaintainPage({
           id="software-search"
           name="q"
           type="search"
+          defaultValue={query.q ?? ''}
           placeholder="Search features and systems"
           className="flex-1"
         />
+        <label className="flex flex-col gap-1">
+          <span className="text-fg-muted text-[11.5px] font-medium">
+            Review state
+          </span>
+          <select
+            name="review_state"
+            defaultValue={query.review_state ?? ''}
+            className="border-line bg-surface text-fg h-9 rounded-md border px-2 text-[12.5px]"
+          >
+            <option value="">All concepts</option>
+            <option value="proposed">Proposed</option>
+            <option value="accepted">Accepted</option>
+          </select>
+        </label>
         <ProjectsButton type="submit" variant="secondary">
           Search
         </ProjectsButton>
       </form>
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-        <SoftwareList
-          orgId={orgId}
-          projectId={projectId}
-          searchParams={searchParams}
-        />
+        <SoftwareList orgId={orgId} projectId={projectId} query={query} />
       </Suspense>
     </div>
   )
+}
+
+async function DocsCategories({
+  orgId,
+  projectId,
+}: {
+  orgId: string
+  projectId: string
+}) {
+  const result = await projects.docs.projectConfig(orgId, projectId)
+  if (result.error)
+    return (
+      <ProjectsNotice
+        title="Documentation categories could not be loaded"
+        description={result.error.message}
+      />
+    )
+  return <DocsCategorySettings projectId={projectId} initial={result.data} />
 }
 
 async function DocsCoverage({
@@ -157,6 +196,64 @@ async function DocsCoverage({
             </ul>
           </>
         ) : null}
+        {coverage.conceptualAdvisories.length ? (
+          <>
+            <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+              Conceptual pages to review
+            </h3>
+            <p className="text-fg-muted mt-1 text-[12.5px]">
+              Covered software changed. These advisories do not block
+              completion.
+            </p>
+            <ul className="mt-1 text-[12.5px]">
+              {coverage.conceptualAdvisories.map((page) => (
+                <li key={page.id}>
+                  <Link
+                    className={linkClass}
+                    href={`/projects/${encodeURIComponent(projectId)}/docs/pages/${page.key.split('/').map(encodeURIComponent).join('/')}`}
+                  >
+                    {page.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        <h3 className="text-fg mt-5 text-[12.5px] font-medium">
+          Obligations and Docs debt
+        </h3>
+        {coverage.obligations.length ? (
+          <ul className="mt-1 flex flex-col gap-2 text-[12.5px]">
+            {coverage.obligations.map((obligation) => (
+              <li
+                key={obligation.id}
+                className="flex flex-wrap items-center gap-x-2 gap-y-1"
+              >
+                <StatusDot
+                  tone={obligation.state === 'blocked' ? 'warning' : 'neutral'}
+                >
+                  Tier {obligation.tier} · {obligation.state}
+                </StatusDot>
+                <span className="text-fg-muted">{obligation.reason}</span>
+                <Link
+                  className={linkClass}
+                  href={`/delivery/runs/${encodeURIComponent(obligation.runId)}`}
+                >
+                  View Run
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-fg-muted mt-1 text-[12.5px]">
+            No open or blocked Docs obligations.
+          </p>
+        )}
+        {coverage.obligations.length === 50 ? (
+          <p className="text-fg-muted mt-1 text-[11.5px]">
+            Showing the 50 highest-priority open obligations.
+          </p>
+        ) : null}
       </ProjectsCard>
     </section>
   )
@@ -179,6 +276,7 @@ async function SoftwareOverview({
     )
   const overview = result.data
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
+  const maintainBase = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
     <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
       <section aria-labelledby="software-about">
@@ -221,13 +319,25 @@ async function SoftwareOverview({
               stale
             </li>
             <li>
+              {overview.needsAttention.orphanedBindings} bindings resolve to
+              zero files or symbols
+            </li>
+            <li>
               {overview.needsAttention.proposedEntities} proposed concepts need
-              naming review
+              naming or source mapping review
             </li>
             <li>
               {overview.needsAttention.pendingRuns} Runs need Docs attention
             </li>
           </ul>
+          {overview.needsAttention.proposedEntities > 0 ? (
+            <Link
+              href={`${maintainBase}?review_state=proposed`}
+              className={`${linkClass} mt-3 inline-block text-[12.5px]`}
+            >
+              Review proposed names and unmapped sources
+            </Link>
+          ) : null}
           {overview.recent.length ? (
             <>
               <h3 className="text-fg mt-4 text-[12.5px] font-medium">
@@ -256,16 +366,19 @@ async function SoftwareOverview({
 async function SoftwareList({
   orgId,
   projectId,
-  searchParams,
+  query,
 }: {
   orgId: string
   projectId: string
-  searchParams: Props['searchParams']
+  query: Awaited<Props['searchParams']>
 }) {
-  const query = await searchParams
   const result = await projects.software.list(orgId, projectId, {
     q: query.q,
     kind: query.kind,
+    reviewState:
+      query.review_state === 'proposed' || query.review_state === 'accepted'
+        ? query.review_state
+        : undefined,
     startingAfter: query.starting_after,
     limit: 50,
   })

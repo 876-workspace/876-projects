@@ -23,6 +23,7 @@ const PAGE_HIT = {
   summary: null,
 }
 const READER_WHERE = {
+  visibility: 'internal',
   lifecycle: { not: 'archived' },
   publishedRevisionId: { not: null },
   AND: [
@@ -114,7 +115,7 @@ describe('getPageWithSections', () => {
 })
 
 describe('listPageRevisions', () => {
-  it('keeps draft history visible without a published gate', async () => {
+  it('keeps revision history behind the published internal reader gate', async () => {
     prisma.docsRevision.findMany.mockResolvedValue([{ id: 'drv_1' }])
     await repository.listPageRevisions('ten_1', 'prj_1', 'dpg_1', 25)
     const call = prisma.docsRevision.findMany.mock.calls[0]?.[0] as {
@@ -125,8 +126,8 @@ describe('listPageRevisions', () => {
       projectId: 'prj_1',
       pageId: 'dpg_1',
       state: { not: 'discarded' },
+      page: READER_WHERE,
     })
-    expect(call.where).not.toHaveProperty('publishedRevisionId')
   })
 })
 

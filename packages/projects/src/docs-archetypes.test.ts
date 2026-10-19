@@ -68,6 +68,8 @@ describe('docs-archetypes', () => {
       'Product',
       'Workflows',
       'Developer',
+      'AI execution',
+      'Live',
       'Operations',
       'Architecture',
     ])

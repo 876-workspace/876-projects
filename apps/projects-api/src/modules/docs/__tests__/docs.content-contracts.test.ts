@@ -117,6 +117,29 @@ describe('lintPatchSections', () => {
     ])
   })
 
+  it('warns on new outside history sections but allows changelog and migration entries', () => {
+    expect(
+      lintPatchSections([section('The new endpoint returns a stable result.')])
+        .warnings
+    ).toEqual([expect.objectContaining({ code: 'new-content' })])
+    expect(
+      lintPatchSections([
+        {
+          ...section(
+            'New endpoints are listed by release, with their stable behavior and any changed request or response details.'
+          ),
+          key: 'changelog',
+        },
+        {
+          ...section(
+            'The new config flag is introduced in version 2 and controls request validation for installations that opt into strict mode.'
+          ),
+          key: 'migration',
+        },
+      ]).warnings
+    ).toEqual([])
+  })
+
   it('rejects empty bodies but skips metadata-only null bodies', () => {
     const empty = lintPatchSections([section('   ')])
     expect(empty.errors.map((finding) => finding.code)).toEqual([
@@ -163,6 +186,7 @@ describe('lintPatchSections', () => {
       '## 1. Todo',
       '### Phase 2: implement the endpoint',
       '**Tests run** — local verification',
+      'Tests run (required)',
     ])
       expect(
         lintPatchSections([{ key: 'overview', title, bodyMarkdown: null }])

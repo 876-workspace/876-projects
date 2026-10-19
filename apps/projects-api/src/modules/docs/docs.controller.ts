@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { sendProjectsResult } from '../../http/result.js'
 import * as applyService from './docs.apply.js'
 import * as coverageService from './docs.coverage.js'
+import * as projectConfigService from './docs.project-config.js'
 import * as service from './docs.context.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
@@ -18,6 +19,7 @@ import {
   revisionsQuerySchema,
   searchQuerySchema,
 } from './docs.schemas.js'
+import { docsProjectConfigInputSchema } from '@876/projects/contracts'
 
 export async function readContext(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
@@ -46,6 +48,30 @@ export async function coverage(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await coverageService.getCoverage(params.organizationId, params.projectId)
+  )
+}
+
+export async function getProjectConfig(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await projectConfigService.getProjectConfig(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function updateProjectConfig(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = docsProjectConfigInputSchema.parse(req.body ?? {})
+  return sendProjectsResult(
+    res,
+    await projectConfigService.updateProjectConfig(
+      params.organizationId,
+      params.projectId,
+      body
+    )
   )
 }
 

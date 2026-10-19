@@ -13,6 +13,13 @@ export {
 } from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
+export {
+  archetypeForProfile,
+  composeCategoryGroups,
+  DEFAULT_ARCHETYPE_GROUPS,
+  DOCS_ARCHETYPES,
+  type DocsArchetype,
+} from './docs-archetypes'
 export * from './fingerprints'
 export * from './doc-generators'
 export * from './delivery-provenance-types'

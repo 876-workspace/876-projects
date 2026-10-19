@@ -55,6 +55,7 @@ model Tenant {
   discussionPosts                 DiscussionPost[]
   discussionPostEdits             DiscussionPostEdit[]
   docsPages                       DocsPage[]
+  docsProjectConfigs              DocsProjectConfig[]
   docsSections                    DocsSection[]
   docsRevisions                   DocsRevision[]
   docsAlias                       DocsAlias[]

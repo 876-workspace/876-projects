@@ -18,6 +18,8 @@ export function createDocsRouter(): Router {
     controller.apply
   )
   const readDocs = [requireInternalKey, requireModules('documentation')]
+  router.get('/project-config', readDocs, controller.getProjectConfig)
+  router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
   router.get('/pages', readDocs, controller.listNav)
   router.get('/pages/by-key', readDocs, controller.retrieveByKey)

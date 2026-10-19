@@ -19,6 +19,9 @@ import {
   docsPageListSchema,
   docsPageModeSchema,
   docsPageSchema,
+  defaultDocsProjectConfig,
+  docsProjectConfigInputSchema,
+  docsProjectConfigSchema,
   docsPublicationSchema,
   docsRefreshSectionSchema,
   docsRevisionSchema,
@@ -73,6 +76,34 @@ const section = {
 } as const
 
 describe('docs contracts', () => {
+  it('composes validated project category defaults without duplicate groups', () => {
+    const input = docsProjectConfigInputSchema.parse({
+      archetypes: ['api-first', 'sdk', 'api-first'],
+    })
+    const config = defaultDocsProjectConfig(input.archetypes, 123)
+    expect(config.archetypes).toEqual(['api-first', 'sdk'])
+    expect(new Set(config.categoryGroups).size).toBe(
+      config.categoryGroups.length
+    )
+    expect(config.categoryGroups).toContain('API reference')
+    expect(config.categoryGroups).toContain('Migration')
+    expect(docsProjectConfigSchema.parse(config)).toEqual(config)
+    expect(() =>
+      docsProjectConfigInputSchema.parse({ archetypes: [] })
+    ).toThrow()
+  })
+
+  it('rejects persisted category groups that do not match archetypes', () => {
+    expect(() =>
+      docsProjectConfigSchema.parse({
+        object: 'projects.docs-project-config',
+        archetypes: ['api-first'],
+        categoryGroups: ['Start here', 'Unowned category'],
+        updatedAt: 1,
+      })
+    ).toThrow()
+  })
+
   it('parses a page, section, and revision', () => {
     expect(docsPageSchema.parse(page)).toMatchObject({ key: 'live-overview' })
     expect(docsSectionSchema.parse(section)).toMatchObject({ version: 1 })
@@ -197,11 +228,11 @@ describe('docs contracts', () => {
         id: 'docalias_test_1',
         tenantId: 'prjten_test_1',
         projectId: 'prj_test_1',
-        alias: 'wiki/live-overview',
+        alias: 'archive/live-overview',
         pageId: 'docpage_test_1',
         createdAt: 1792199000,
       })
-    ).toMatchObject({ alias: 'wiki/live-overview' })
+    ).toMatchObject({ alias: 'archive/live-overview' })
     expect(
       docsPublicationSchema.parse({
         object: 'projects.docs-publication',

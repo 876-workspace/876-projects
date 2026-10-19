@@ -66,6 +66,7 @@ export const ENTITY_PREFIXES = {
   docsGeneratedSource: 'dgen_',
   docsSearchDocument: 'dsch_',
   docsPageLink: 'dlnk_',
+  docsProjectConfig: 'dcfg_',
   planSupersession: 'psup_',
   plan: 'wpg_',
   planRevision: 'wrv_',

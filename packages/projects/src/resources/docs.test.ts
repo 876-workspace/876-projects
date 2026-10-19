@@ -17,6 +17,31 @@ import {
 import { createDocsResource } from './docs'
 
 describe('docs resource', () => {
+  it('reads and saves project-owned Docs archetypes', async () => {
+    await resource.projectConfig('org_1', 'prj_1')
+    await resource.updateProjectConfig('org_1', 'prj_1', {
+      archetypes: ['api-first', 'sdk'],
+    })
+    expect(requestMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/project-config',
+      }),
+      expect.anything()
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'PUT',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/project-config',
+        body: { archetypes: ['api-first', 'sdk'] },
+      }),
+      expect.anything()
+    )
+  })
   const resource = createDocsResource(
     buildRuntime({ credential: testCredential().credential })
   )

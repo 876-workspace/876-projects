@@ -9,6 +9,7 @@ import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-stat
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree'
 import { DocsReference } from './docs-reference'
+import { SoftwareSeedAction } from './software-seed-action'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -17,12 +18,17 @@ export async function DocsHomeData({
   orgId,
   projectId,
   base,
+  canMaintain,
 }: {
   orgId: string
   projectId: string
   base: string
+  canMaintain: boolean
 }) {
-  const result = await projects.docs.pages(orgId, projectId)
+  const [result, configResult] = await Promise.all([
+    projects.docs.pages(orgId, projectId),
+    projects.docs.projectConfig(orgId, projectId),
+  ])
   if (result.error)
     return (
       <ProjectsNotice
@@ -35,6 +41,9 @@ export async function DocsHomeData({
       <ProjectsEmptyState
         title="No Docs pages yet"
         description="Seed the software map from the repository, then document the first concept."
+        action={
+          canMaintain ? <SoftwareSeedAction projectId={projectId} /> : null
+        }
       />
     )
   // The authored home has an explicit stable identity. Category order never
@@ -46,6 +55,21 @@ export async function DocsHomeData({
   const categories = buildDocsTree(result.data).filter(
     (node) => node.page.id !== home?.id
   )
+  const categoriesByTitle = new Map(
+    categories.map((node) => [node.page.title.trim().toLocaleLowerCase(), node])
+  )
+  const configuredGroups = configResult.error
+    ? []
+    : configResult.data.categoryGroups.map((title) => ({
+        title,
+        node: categoriesByTitle.get(title.trim().toLocaleLowerCase()),
+      }))
+  const configuredTitles = new Set(
+    configuredGroups.map(({ title }) => title.trim().toLocaleLowerCase())
+  )
+  const additionalCategories = categories.filter(
+    (node) => !configuredTitles.has(node.page.title.trim().toLocaleLowerCase())
+  )
   return (
     <div className="flex flex-col gap-8">
       {authored?.data ? (
@@ -54,7 +78,46 @@ export async function DocsHomeData({
         <h2 className="text-fg text-[22px] font-semibold">Documentation</h2>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {categories.map(({ page, children }) => (
+        {configuredGroups.map(({ title, node }) => (
+          <section key={title} className="border-line rounded-lg border p-4">
+            <h3 className="text-fg font-medium">
+              {node ? (
+                <Link
+                  className={linkClass}
+                  href={docsPageHref(base, node.page.key)}
+                >
+                  {title}
+                </Link>
+              ) : (
+                title
+              )}
+            </h3>
+            {node?.page.summary ? (
+              <p className="text-fg-muted mt-2 text-[13px]">
+                {node.page.summary}
+              </p>
+            ) : null}
+            {node?.children.length ? (
+              <ul className="mt-3 flex flex-col gap-2 text-[13px]">
+                {node.children.map((child) => (
+                  <li key={child.page.id}>
+                    <Link
+                      className={linkClass}
+                      href={docsPageHref(base, child.page.key)}
+                    >
+                      {child.page.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-fg-muted mt-2 text-[12px]">
+                No published pages in this category yet.
+              </p>
+            )}
+          </section>
+        ))}
+        {additionalCategories.map(({ page, children }) => (
           <section key={page.id} className="border-line rounded-lg border p-4">
             <h3 className="text-fg font-medium">
               <Link className={linkClass} href={docsPageHref(base, page.key)}>
@@ -111,7 +174,11 @@ export async function DocsNavData({
         description={result.error.message}
       />
     )
-  const tree = buildDocsTree(result.data)
+  // The stable authored home is rendered at /docs, not as a second article
+  // in the navigation tree. Its concept categories remain top-level here.
+  const tree = buildDocsTree(
+    result.data.filter((page) => page.key !== 'docs-home')
+  )
   if (tree.length === 0)
     return (
       <p className="text-fg-muted px-2 py-1 text-[13px]">No Docs pages yet.</p>
@@ -186,15 +253,32 @@ function hasActive(
   return false
 }
 
+function readerStabilityLine(detail: DocsPageDetail): string | null {
+  const lifecycle =
+    detail.page.lifecycle === 'deprecated'
+      ? 'Deprecated'
+      : detail.page.lifecycle === 'archived'
+        ? 'Archived'
+        : null
+  // Audience is reader-visible only when it restricts the page beyond the
+  // default project-member audience; "user" pages carry no extra meaning.
+  const audience = detail.page.audience !== 'user' ? detail.page.audience : null
+  if (!lifecycle && !audience) return null
+  return [audience ? `Audience: ${audience}` : null, lifecycle]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
+  const stability = readerStabilityLine(detail)
   return (
     <article className="min-w-0">
       <header>
         {detail.incomplete ? (
           <p className="text-fg-muted text-[12.5px]">Incomplete</p>
         ) : null}
-        {detail.page.lifecycle === 'deprecated' ? (
-          <p className="text-fg-muted text-[12.5px]">Deprecated</p>
+        {stability ? (
+          <p className="text-fg-muted text-[12.5px]">{stability}</p>
         ) : null}
         <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
           {detail.page.title}
@@ -217,7 +301,10 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
               id={`${section.key}-heading`}
               className="text-fg text-[19px] font-semibold tracking-tight"
             >
-              <a href={`#${section.key}`} className="hover:underline">
+              <a
+                href={`#${section.key}`}
+                className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
                 {section.title}
               </a>
             </h2>
@@ -250,9 +337,19 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
             {detail.sections.map((section) => (
               <li key={section.id}>
                 {section.title}: {generatedLabel(section.owner)}
-                {section.verifiedRevision ? (
+                {section.generated ? (
                   <span className="ml-2 font-mono break-all">
-                    {section.verifiedRevision}
+                    {section.generated.verifiedSha
+                      ? `Reference verified at ${section.generated.verifiedSha}`
+                      : 'Reference verification unavailable'}
+                  </span>
+                ) : null}
+                {section.verifiedRevision &&
+                section.verifiedRevision !== section.generated?.verifiedSha ? (
+                  <span className="ml-2 font-mono break-all">
+                    {section.generated
+                      ? `Authored prose reviewed at ${section.verifiedRevision}`
+                      : `Reviewed at ${section.verifiedRevision}`}
                   </span>
                 ) : null}
                 {section.verifiedAt !== null
@@ -364,7 +461,7 @@ export function DocsToc({ detail }: { detail: DocsPageDetail }) {
           <li key={section.id}>
             <a
               href={`#${section.key}`}
-              className="text-fg-muted hover:text-fg block rounded-md px-2 py-1 text-[13px]"
+              className="focus-visible:outline-info text-fg-muted hover:text-fg block rounded-md px-2 py-1 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {section.title}
             </a>
@@ -388,7 +485,10 @@ export async function DocsPrevNext({
 }) {
   const result = await projects.docs.pages(orgId, projectId)
   if (result.error || result.data.length === 0) return null
-  const { prev, next } = docsPrevNext(result.data, currentId)
+  const { prev, next } = docsPrevNext(
+    result.data.filter((page) => page.key !== 'docs-home'),
+    currentId
+  )
   if (!prev && !next) return null
   return (
     <nav

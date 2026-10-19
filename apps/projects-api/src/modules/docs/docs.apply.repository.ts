@@ -60,7 +60,8 @@ export async function upsertDraftSections(
   draftId: string | null,
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: DraftSectionUpsert[],
-  expectedStructureVersion?: number
+  expectedStructureVersion?: number,
+  coveredEntityIds?: string[]
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>(
@@ -204,6 +205,29 @@ export async function upsertDraftSections(
           version: section.version,
           removed: section.removed ?? false,
         },
+      })
+    }
+    if (coveredEntityIds !== undefined) {
+      await tx.docsPageLink.deleteMany({
+        where: {
+          tenantId: revision.tenantId,
+          projectId: revision.projectId,
+          pageId: revision.pageId,
+          targetType: 'software-entity',
+          relation: 'covers',
+        },
+      })
+      await tx.docsPageLink.createMany({
+        data: [...new Set(coveredEntityIds)].map((targetId) => ({
+          id: generateId('docsPageLink'),
+          tenantId: revision.tenantId,
+          projectId: revision.projectId,
+          pageId: revision.pageId,
+          targetType: 'software-entity',
+          targetId,
+          relation: 'covers',
+          createdAt: revision.createdAt,
+        })),
       })
     }
     const [final, rows] = await Promise.all([

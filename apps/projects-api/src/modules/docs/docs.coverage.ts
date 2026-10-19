@@ -83,13 +83,24 @@ export async function getProjectDocsCoverage(
   const truncated = rows.length > DOCS_COVERAGE_ENTITY_LIMIT
   const entities = truncated ? rows.slice(0, DOCS_COVERAGE_ENTITY_LIMIT) : rows
   const entityIds = entities.map((entity) => entity.id)
-  const [pages, freshness, openCounts, unboundPages] = await Promise.all([
-    contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
-    resolverRepository.listEntityFreshness(tenantId, projectId),
-    reconcileRepository.countOpenObligationsByEntity(tenantId, projectId),
-    contextRepository.countUnboundPages(tenantId, projectId),
-  ])
+  const [pages, freshness, openCounts, unboundPages, obligations] =
+    await Promise.all([
+      contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
+      resolverRepository.listEntityFreshness(tenantId, projectId),
+      reconcileRepository.countOpenObligationsByEntity(tenantId, projectId),
+      contextRepository.countUnboundPages(tenantId, projectId),
+      reconcileRepository.listOpenProjectObligations(tenantId, projectId),
+    ])
   const pagesByEntity = new Map<string, typeof pages>()
+  const conceptualAdvisories = await contextRepository.listCoveredPages(
+    tenantId,
+    projectId,
+    [...freshness]
+      .filter(
+        ([, state]) => state === 'needs-review' || state === 'possibly-stale'
+      )
+      .map(([id]) => id)
+  )
   for (const page of pages) {
     if (page.entityId === null) continue
     const list = pagesByEntity.get(page.entityId) ?? []
@@ -148,6 +159,17 @@ export async function getProjectDocsCoverage(
     backfillQueue,
     truncated,
     unboundPages,
+    conceptualAdvisories,
+    obligations: obligations.map((obligation) => ({
+      id: obligation.id,
+      runId: obligation.runId,
+      entityId: obligation.entityId,
+      tier: obligation.tier as 1 | 2 | 3,
+      impactKind: obligation.impactKind,
+      reason: obligation.reason,
+      state: obligation.state as 'open' | 'blocked',
+      createdAt: Number(obligation.createdAt),
+    })),
   }
 }
 

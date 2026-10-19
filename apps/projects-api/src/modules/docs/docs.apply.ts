@@ -16,7 +16,10 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as applyRepository from './docs.apply.repository.js'
-import { lintPatchSections } from './docs.content-contracts.js'
+import {
+  lintPatchSections,
+  requiresEntityBinding,
+} from './docs.content-contracts.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 
@@ -65,6 +68,17 @@ async function applyPatch(
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
+
+  for (const entityId of new Set(input.coveredEntityIds ?? [])) {
+    if (!(await software.findEntityById(tenant.id, project.id, entityId)))
+      return {
+        data: null,
+        error: invalidRequest(
+          'coveredEntityIds',
+          'Covered entities must belong to this project.'
+        ),
+      }
+  }
 
   const keys = input.sections.map((section) => section.key)
   if (new Set(keys).size !== keys.length)
@@ -168,6 +182,7 @@ async function applyPatch(
     }
     let parentId = spec.parentPageId
     const ancestors = new Set<string>()
+    const ancestorTitles: string[] = []
     while (parentId) {
       if (ancestors.has(parentId) || ancestors.size >= 4)
         return {
@@ -192,7 +207,16 @@ async function applyPatch(
           ),
         }
       parentId = parent.page.parentPageId
+      ancestorTitles.push(parent.page.title)
     }
+    if (!spec.entityId && requiresEntityBinding(spec.mode, ancestorTitles))
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.entityId',
+          'Reference, product, Developer, Operations and system Architecture pages require a Software Entity binding.'
+        ),
+      }
     // Creation is deferred until the lint below passes: a rejected patch
     // leaves no page, no draft, and no entity depth change behind.
     pendingCreate = spec
@@ -366,7 +390,8 @@ async function applyPatch(
         removed: section.remove === true,
       }
     }),
-    pageCreated ? structureVersion : input.expectedStructureVersion
+    pageCreated ? structureVersion : input.expectedStructureVersion,
+    input.coveredEntityIds
   )
   if (!saved)
     return { data: null, error: getError('projects/docs-draft-conflict') }

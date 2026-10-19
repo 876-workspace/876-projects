@@ -42,6 +42,21 @@ model DocsPage {
   @@map("projects_docs_pages")
 }
 
+model DocsProjectConfig {
+  id             String   @id
+  tenantId       String   @map("tenant_id")
+  projectId      String   @unique @map("project_id")
+  archetypes     String[] @default([])
+  categoryGroups String[] @default([]) @map("category_groups")
+  updatedAt      BigInt   @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId])
+  @@map("projects_docs_project_configs")
+}
+
 model DocsSection {
   id                String  @id
   tenantId          String  @map("tenant_id")
