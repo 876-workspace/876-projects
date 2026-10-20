@@ -1,8 +1,8 @@
 # 876 Projects MCP technical reference
 
-Read [the mandatory agent guide](../../.agents/rules/876-projects-mcp.md) before work.
-It is the single policy for intake, Live, documentation, delegation and recovery.
-This reference supplies API mechanics, examples and capability details.
+Archived product reference. Projects development and repository use are paused.
+This document does not govern repository work or require MCP setup, tracking,
+Live presence, or Projects tool calls.
 
 ## What the server is
 

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -18,48 +18,19 @@ function countOccurrences(haystack: string, needle: string): number {
 }
 
 describe('MCP client launch contract', () => {
-  it('boots the Claude Code server entry through the mcp script', () => {
-    const config = JSON.parse(
-      readFileSync(join(repoRoot, '.mcp.json'), 'utf8')
-    ) as {
-      mcpServers: Record<
-        string,
-        { type: string; command: string; args: string[] }
-      >
+  it('does not activate Projects MCP for repository work', () => {
+    const config = JSON.parse(readFileSync(join(repoRoot, '.mcp.json'), 'utf8'))
+    const opencode = JSON.parse(
+      readFileSync(join(repoRoot, 'opencode.json'), 'utf8')
+    )
+    expect(config.mcpServers).not.toHaveProperty('876-projects')
+    expect(opencode.mcp ?? {}).not.toHaveProperty('876-projects')
+    expect(existsSync(join(repoRoot, '.codex', 'config.toml'))).toBe(false)
+    for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+      const instructions = readFileSync(join(repoRoot, file), 'utf8')
+      expect(instructions).not.toContain('876-projects-mcp.md')
+      expect(instructions).not.toContain('development_resume')
     }
-
-    expect(config.mcpServers['876-projects'].type).toBe('stdio')
-    expect(config.mcpServers['876-projects'].command).toBe('pnpm')
-    expect(config.mcpServers['876-projects'].args).toEqual([
-      '--filter',
-      '@876/projects-mcp',
-      '--silent',
-      'mcp',
-    ])
-  })
-
-  it('never maps API_876_SECRET_KEY from PROJECTS_INTERNAL_KEY', () => {
-    const config = JSON.parse(
-      readFileSync(join(repoRoot, '.mcp.json'), 'utf8')
-    ) as {
-      mcpServers: Record<string, { env?: Record<string, string> }>
-    }
-
-    // An 876_projects_internal_... value fails startup validation (only
-    // 876_sk_... platform keys can mint service tokens), and a host-set
-    // variable shadows the correct key in apps/projects-mcp/.env. The entry
-    // must omit the mapping so the package .env supplies the secret.
-    const secretMapping =
-      config.mcpServers['876-projects'].env?.['API_876_SECRET_KEY'] ?? ''
-    expect(secretMapping).not.toContain('PROJECTS_INTERNAL_KEY')
-  })
-
-  it('boots the Codex server entry through the mcp script', () => {
-    const toml = readFileSync(join(repoRoot, '.codex', 'config.toml'), 'utf8')
-    const argsLine = toml.match(/^args = \[.*\]$/m)?.[0] ?? ''
-
-    expect(argsLine).toContain('"mcp"')
-    expect(argsLine).not.toContain('"dev"')
   })
 
   it('shows the mcp script in every README client example', () => {
