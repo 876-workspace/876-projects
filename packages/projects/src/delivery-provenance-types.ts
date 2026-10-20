@@ -343,6 +343,7 @@ export const lifecycleHealthSchema = z.object({
   nonterminalRunWithoutRuntime: z.number().int().nonnegative(),
   nonterminalRunBeyondInterruptionTtl: z.number().int().nonnegative(),
   readyToFinalize: z.number().int().nonnegative(),
+  finalizationSnapshotDecodeFailures: z.number().int().nonnegative(),
 })
 
 export const activeDeliveryWorkSchema = z.object({
