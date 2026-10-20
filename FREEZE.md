@@ -103,4 +103,4 @@ Removed from the active monorepo through [PR #886](https://github.com/876-worksp
 
 ## Supplemental preservation
 
-`archive/console-integration` preserves Console Projects integration history. Main also preserves the shared host registry, credential inventory and ESLint outcome policy snapshots, plus the Projects vocabulary generator. These are recovery material, not active shared packages.
+`archive/console-integration` preserves Console Projects integration history. `archive/mobile-handoff` preserves the root Expo handoff and obsolete QR artifact with their two relevant commits; these point to the already separate mobile repository and must not be used to start current development. Main also preserves the shared host registry, credential inventory and ESLint outcome policy snapshots, plus the Projects vocabulary generator. These are recovery material, not active shared packages.
