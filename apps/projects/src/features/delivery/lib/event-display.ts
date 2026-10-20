@@ -18,6 +18,7 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'brief.created': 'Brief created',
   'brief.dispatched': 'Brief dispatched',
   'execution.created': 'Execution created',
+  'execution.continued': 'Execution continued',
   'execution.delegated': 'Worker delegated',
   'execution.runtime-attribution-changed': 'Runtime attribution changed',
   'execution.started': 'Execution started',
