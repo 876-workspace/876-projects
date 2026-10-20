@@ -1,6 +1,6 @@
 # Product Freeze
 
-Status: Frozen source; active-monorepo removal pending
+Status: Frozen
 Frozen: 2026-10-20
 
 Source repository: 876-workspace/876
@@ -96,3 +96,11 @@ Disposition: KEEP RUNNING pending live infrastructure inventory. Code freeze doe
 ## Reactivation
 
 Begin from this repository and reconcile shared dependencies against the then-current 876 platform. Do not assume `workspace:*` dependencies are still compatible. Recover omitted historical files from the immutable source tag. Do not restore live automation without reviewing its credentials, databases and deployment targets.
+
+## Active source removal
+
+Removed from the active monorepo through [PR #886](https://github.com/876-workspace/876/pull/886). Existing deployed versions remain online where present; no deployment or customer data was deleted.
+
+## Supplemental preservation
+
+`archive/console-integration` preserves Console Projects integration history. Main also preserves the shared host registry, credential inventory and ESLint outcome policy snapshots, plus the Projects vocabulary generator. These are recovery material, not active shared packages.
