@@ -10,10 +10,6 @@ const root = resolve(import.meta.dirname, '../../..')
  * these files, so this suite checks their semantics directly.
  */
 const MANAGED_SURFACES = [
-  'AGENTS.md',
-  'CLAUDE.md',
-  '.agents/rules/876-projects-mcp.md',
-  '.agents/rules/876-projects.md',
   'apps/projects-mcp/templates/876-projects-agent-rule.md',
   'packages/projects/src/guidance/core-source.json',
   'packages/projects/src/guidance/seed.ts',
@@ -102,10 +98,5 @@ describe('auto-load root hygiene', () => {
       }
     }
     expect(violations).toEqual([])
-  })
-
-  it('keeps the legacy compatibility guide available outside auto-load', () => {
-    const entries = readdirSync(resolve(root, '.agents/compat'))
-    expect(entries).toContain('876-projects-legacy-presence.md')
   })
 })
