@@ -130,6 +130,9 @@ describe('receiveOtlp', () => {
       'tool.completed',
     ])
     expect(ingested.events[0]?.externalSessionId).toBe('thread_1')
+    expect(ingested.events[0]).toMatchObject({
+      safeAttributes: { harnessIdentitySource: 'resource' },
+    })
     expect(mocks.refreshProjectionCoverage).toHaveBeenCalledWith(
       tenantId,
       'agex_1',
@@ -276,6 +279,28 @@ describe('receiveOtlp', () => {
       input({ harnessKey: 'claude-code' })
     )
     expect(mismatch.error?.code).toBe('projects/runtime-cross-session-denied')
+  })
+
+  it('rejects mixed harness resources even when an explicit header is present', async () => {
+    const body = encodeTracesRequest(
+      ['codex-cli', 'claude-code'].map((name) => ({
+        resourceAttributes: [
+          ['service.name', name],
+          ['service.version', '0.162.1'],
+          ['session.id', 'thread_1'],
+        ] as [string, string][],
+        spans: [
+          { name: 'codex.tool.call', startSeconds: 1000, endSeconds: 1001 },
+        ],
+      }))
+    )
+    const result = await service.receiveOtlp(
+      'org_1',
+      'pjrt_x',
+      input({ body, harnessKey: 'codex-cli' })
+    )
+    expect(result.error?.code).toBe('projects/runtime-cross-session-denied')
+    expect(mocks.ingestRuntimeEvents).not.toHaveBeenCalled()
   })
 
   it('prefers explicit headers and signals over sniffing', async () => {

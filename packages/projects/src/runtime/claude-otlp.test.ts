@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isSupportedClaudeVersion,
-  mapClaudeScope,
-} from './claude-otlp.js'
+import { isSupportedClaudeVersion, mapClaudeScope } from './claude-otlp.js'
 import type { OtlpScopeRecords, OtlpSpan } from './otlp-records.js'
 import type { OtlpMapperContext } from './otlp-shared.js'
 
@@ -128,7 +125,10 @@ describe('mapClaudeScope', () => {
       'model.failed',
       'quota.exhausted',
     ])
-    expect(result.events[0]?.safeAttributes).toEqual({ model: 'opus' })
+    expect(result.events[0]?.safeAttributes).toEqual({
+      model: 'opus',
+      requestedModel: 'opus',
+    })
   })
 
   it('counts hook and execution spans without fabricating work', () => {

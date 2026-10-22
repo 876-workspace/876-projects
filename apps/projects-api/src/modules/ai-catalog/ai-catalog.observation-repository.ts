@@ -1,4 +1,5 @@
 import type { CatalogListFilters } from './ai-catalog.repository.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import {
   db,
   withCatalogTransaction,
@@ -6,6 +7,28 @@ import {
 
 export async function findObservationForTenant(tenantId: string, id: string) {
   return db().aiModelObservation.findFirst({ where: { tenantId, id } })
+}
+
+export async function saveObservationEnrichment(input: {
+  id: string
+  updatedAt: bigint
+  metadata: unknown
+  enrichment: Prisma.InputJsonValue
+}) {
+  const metadata =
+    input.metadata &&
+    typeof input.metadata === 'object' &&
+    !Array.isArray(input.metadata)
+      ? (input.metadata as Prisma.InputJsonObject)
+      : {}
+  return db().aiModelObservation.updateMany({
+    where: {
+      id: input.id,
+      updatedAt: input.updatedAt,
+      resolutionStatus: { in: ['unresolved', 'pending'] },
+    },
+    data: { metadata: { ...metadata, enrichment: input.enrichment } },
+  })
 }
 
 export async function listReconciliationCandidates(
@@ -26,17 +49,20 @@ export async function listReconciliationCandidates(
 export async function findResolvedObservation(input: {
   tenantId: string
   normalizedIdentifier: string
+  reportedProviderKey?: string | null
   harnessKey: string | null
   routeKey: string | null
 }) {
   return db().aiModelObservation.findUnique({
     where: {
-      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity: {
-        tenantIdentity: input.tenantId,
-        normalizedIdentifier: input.normalizedIdentifier,
-        harnessIdentity: input.harnessKey ?? '',
-        routeIdentity: input.routeKey ?? '',
-      },
+      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity_providerIdentity:
+        {
+          tenantIdentity: input.tenantId,
+          normalizedIdentifier: input.normalizedIdentifier,
+          harnessIdentity: input.harnessKey ?? '',
+          routeIdentity: input.routeKey ?? '',
+          providerIdentity: input.reportedProviderKey ?? '',
+        },
     },
   })
 }
@@ -78,10 +104,11 @@ export async function reconcileObservation(input: {
         updatedAt: input.now,
       },
     })
-    if (model) {
+    if (model && !observation.reportedProviderKey) {
       await db().execution.updateMany({
         where: {
           tenantId: input.tenantId,
+          canonicalModelKey: null,
           harnessKey: observation.harnessKey,
           routeKey: observation.routeKey,
           OR: [
@@ -139,10 +166,17 @@ export async function findObservationRecord(
   tenantId: string | null,
   normalizedIdentifier: string,
   harnessKey: string | null,
-  routeKey: string | null
+  routeKey: string | null,
+  reportedProviderKey: string | null = null
 ) {
   return db().aiModelObservation.findFirst({
-    where: { tenantId, normalizedIdentifier, harnessKey, routeKey },
+    where: {
+      tenantId,
+      normalizedIdentifier,
+      harnessKey,
+      routeKey,
+      reportedProviderKey,
+    },
   })
 }
 
@@ -165,19 +199,17 @@ export async function upsertObservationRecord(data: {
     normalizedIdentifier: data.normalizedIdentifier,
     harnessIdentity: data.harnessKey ?? '',
     routeIdentity: data.routeKey ?? '',
+    providerIdentity: data.reportedProviderKey ?? '',
   }
   return db().aiModelObservation.upsert({
     where: {
-      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity:
+      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity_providerIdentity:
         identity,
     },
     create: { ...data, ...identity, metadata: data.metadata ?? undefined },
     update: {
       lastSeenAt: data.lastSeenAt,
       occurrenceCount: { increment: 1 },
-      ...(data.reportedProviderKey !== null
-        ? { reportedProviderKey: data.reportedProviderKey }
-        : {}),
       updatedAt: data.updatedAt,
     },
   })

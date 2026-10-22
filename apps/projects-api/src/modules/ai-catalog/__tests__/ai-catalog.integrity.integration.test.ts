@@ -129,6 +129,144 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     }
 
+    it('never resolves a harness binding from a different route', async () => {
+      await prisma.aiHarnessModel.createMany({
+        data: [
+          {
+            id: randomUUID(),
+            harnessKey,
+            modelKey: modelA,
+            routeKey: 'route-a',
+            routeIdentity: 'route-a',
+            rawModelIdentifier: 'prod',
+            optionDescriptors: [],
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+          {
+            id: randomUUID(),
+            harnessKey,
+            modelKey: modelB,
+            routeKey: 'route-b',
+            routeIdentity: 'route-b',
+            rawModelIdentifier: 'prod',
+            optionDescriptors: [],
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+      })
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            harnessKey,
+            routeKey: 'route-a',
+            rawModelIdentifier: 'prod',
+          })
+        ).canonicalModelKey
+      ).toBe(modelA)
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            harnessKey,
+            routeKey: 'route-b',
+            rawModelIdentifier: 'prod',
+          })
+        ).canonicalModelKey
+      ).toBe(modelB)
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            harnessKey,
+            routeKey: 'route-c',
+            rawModelIdentifier: 'prod',
+          })
+        ).canonicalModelKey
+      ).toBeNull()
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            harnessKey,
+            rawModelIdentifier: 'prod',
+          })
+        ).canonicalModelKey
+      ).toBeNull()
+    })
+
+    it('isolates identical unknown model IDs by serving provider under concurrent writes', async () => {
+      const data = {
+        tenantId: tenantA,
+        rawModelIdentifier: 'prod',
+        normalizedIdentifier: 'prod',
+        harnessKey,
+        routeKey: null,
+        firstSeenAt: stamp,
+        lastSeenAt: stamp,
+        metadata: null,
+        createdAt: stamp,
+        updatedAt: stamp,
+      }
+      const [a, b, again] = await Promise.all([
+        repository.upsertObservationRecord({
+          ...data,
+          id: randomUUID(),
+          reportedProviderKey: 'acme',
+        }),
+        repository.upsertObservationRecord({
+          ...data,
+          id: randomUUID(),
+          reportedProviderKey: 'other',
+        }),
+        repository.upsertObservationRecord({
+          ...data,
+          id: randomUUID(),
+          reportedProviderKey: 'acme',
+        }),
+      ])
+      expect(a.id).toBe(again.id)
+      expect(a.id).not.toBe(b.id)
+      await repository.reconcileObservation({
+        tenantId: tenantA,
+        id: a.id,
+        action: 'resolve',
+        modelKey: modelA,
+        now: stamp,
+      })
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            rawModelIdentifier: 'prod',
+            harnessKey,
+            reportedProviderKey: 'acme',
+          })
+        ).canonicalModelKey
+      ).toBe(modelA)
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            rawModelIdentifier: 'prod',
+            harnessKey,
+            reportedProviderKey: 'other',
+          })
+        ).canonicalModelKey
+      ).toBeNull()
+      expect(
+        (
+          await resolveCatalogModel({
+            tenantId: tenantA,
+            rawModelIdentifier: 'prod',
+            harnessKey,
+          })
+        ).canonicalModelKey
+      ).toBeNull()
+    })
+
     it('exposes only server-resolved tenant observations, excluding global records', async () => {
       const [a] = await Promise.all([
         observation(tenantA),
@@ -765,13 +903,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // Completion is a managed claim under the admission gate: attach a
       // live session lease to the execution before terminalizing, mirroring
       // runtime observation.
-      const admittedSessionResult = await sessions.createOrResumeSession(
-        orgA,
-        {
-          projectId,
-          harnessKey: 'codex',
-        }
-      )
+      const admittedSessionResult = await sessions.createOrResumeSession(orgA, {
+        projectId,
+        harnessKey: 'codex',
+      })
       if (!admittedSessionResult.data) throw new Error('Session missing')
       const admittedSession = admittedSessionResult.data.session
       await prisma.execution.update({

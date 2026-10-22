@@ -20,6 +20,7 @@ export async function reconcileExactObservations(
       rawModelIdentifier: observation.rawModelIdentifier,
       harnessKey: observation.harnessKey,
       routeKey: observation.routeKey,
+      reportedProviderKey: observation.reportedProviderKey,
       recordObservation: false,
     })
     if (!match.canonicalModelKey) continue

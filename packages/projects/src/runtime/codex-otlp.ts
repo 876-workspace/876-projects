@@ -1,12 +1,9 @@
-import {
-  firstStringAttribute,
-  type OtlpScopeRecords,
-} from './otlp-records'
+import { firstStringAttribute, type OtlpScopeRecords } from './otlp-records'
 import {
   cappedString,
   classifySpanOutcome,
   emptyMapperResult,
-  modelNameFrom,
+  modelIdentityFrom,
   quotaExhaustedEvent,
   spanBoundaries,
   tokenCountsFrom,
@@ -50,10 +47,7 @@ export function mapCodexScope(
   }
 
   for (const span of scope.spans) {
-    const turnId = firstStringAttribute(span.attributes, [
-      'turn.id',
-      'call_id',
-    ])
+    const turnId = firstStringAttribute(span.attributes, ['turn.id', 'call_id'])
     switch (span.name) {
       case 'codex.tool.call': {
         result.events.push(
@@ -92,8 +86,7 @@ export function mapCodexScope(
           },
           (current) => {
             const attributes: Record<string, unknown> = {}
-            const model = modelNameFrom(current.attributes)
-            if (model !== null) attributes.model = model
+            Object.assign(attributes, modelIdentityFrom(current.attributes))
             Object.assign(attributes, tokenCountsFrom(current.attributes))
             return attributes
           },

@@ -19,6 +19,7 @@ import {
   type ResolvedAiAttribution,
 } from '@876/projects/contracts'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import { aiModelEnrichmentSchema } from '@876/projects/ai-runtime'
 
 type DbTime = bigint | number
 
@@ -151,6 +152,7 @@ export type AiModelObservationRow = {
   harnessKey: string | null
   routeKey: string | null
   reportedProviderKey: string | null
+  metadata?: unknown
   firstSeenAt: DbTime
   lastSeenAt: DbTime
   occurrenceCount: number
@@ -271,6 +273,8 @@ export function serializeAiHarnessModel(
 export function serializeAiModelObservation(
   row: AiModelObservationRow
 ): AiModelObservation {
+  const metadata = row.metadata as { enrichment?: unknown } | null | undefined
+  const enrichment = aiModelEnrichmentSchema.safeParse(metadata?.enrichment)
   return aiModelObservationSchema.parse({
     id: row.id,
     tenantId: row.tenantId,
@@ -279,6 +283,7 @@ export function serializeAiModelObservation(
     harnessKey: row.harnessKey,
     routeKey: row.routeKey,
     reportedProviderKey: row.reportedProviderKey,
+    ...(enrichment.success ? { enrichment: enrichment.data } : {}),
     occurrenceCount: row.occurrenceCount,
     resolvedModelKey: row.resolvedModelKey,
     resolutionStatus: row.resolutionStatus,

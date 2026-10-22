@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { repository } = vi.hoisted(() => ({
   repository: {
     findModelRow: vi.fn(),
+    findProviderModelRecord: vi.fn(),
+    findHarnessModelRecord: vi.fn(),
     findAliasRecord: vi.fn(),
     findExternalRefRecord: vi.fn(),
     findHarness: vi.fn(),
@@ -20,6 +22,8 @@ import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  repository.findProviderModelRecord.mockResolvedValue(null)
+  repository.findHarnessModelRecord.mockResolvedValue(null)
   repository.findModelRow.mockResolvedValue(null)
   repository.findAliasRecord.mockResolvedValue(null)
   repository.findExternalRefRecord.mockResolvedValue(null)
@@ -138,5 +142,115 @@ describe('attributeExecutionRuntime', () => {
     expect(result.reasoningEffort).toBe('high')
     expect(result.reasoningCanonical).toBe('high')
     expect(result.canonicalModelKey).toBeNull()
+  })
+})
+
+describe('identity collision regressions', () => {
+  const canonical = { key: 'gpt-6-sol', providerKey: 'openai' }
+
+  it('uses a private scoped alias before a colliding canonical name', async () => {
+    repository.findAliasRecord.mockResolvedValue({
+      scope: 'tenant',
+      modelKey: 'private-model',
+    })
+    repository.findModelRow.mockImplementation(async (key: string) => ({
+      key,
+      providerKey: 'openai',
+    }))
+    const result = await resolveCatalogModel({
+      tenantId: 'tenant',
+      rawModelIdentifier: 'gpt-6-sol',
+    })
+    expect(result.canonicalModelKey).toBe('private-model')
+  })
+
+  it('does not replace a precise new runtime ID with an older legacy key', async () => {
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === canonical.key ? canonical : null
+    )
+    const result = await resolveCatalogModel({
+      tenantId: 'tenant',
+      modelKey: canonical.key,
+      rawModelIdentifier: 'gpt-7-new',
+    })
+    expect(result.canonicalModelKey).toBeNull()
+    expect(repository.upsertObservationRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ rawModelIdentifier: 'gpt-7-new' })
+    )
+  })
+
+  it('does not recognize a private deployment by its public-looking name', async () => {
+    repository.findModelRow.mockResolvedValue(canonical)
+    const result = await resolveCatalogModel({
+      tenantId: 'tenant',
+      rawModelIdentifier: canonical.key,
+      reportedProviderKey: 'private-server',
+    })
+    expect(result.canonicalModelKey).toBeNull()
+    expect(repository.findResolvedObservation).toHaveBeenCalledWith(
+      expect.objectContaining({ reportedProviderKey: 'private-server' })
+    )
+  })
+
+  it('resolves a serving-provider binding without confusing provider and creator', async () => {
+    repository.findProviderModelRecord.mockResolvedValue({
+      modelKey: canonical.key,
+    })
+    repository.findModelRow.mockResolvedValue(canonical)
+    const result = await resolveCatalogModel({
+      rawModelIdentifier: 'prod',
+      reportedProviderKey: 'azure',
+      routeKey: 'tenant-endpoint',
+    })
+    expect(repository.findProviderModelRecord).toHaveBeenCalledWith(
+      'azure',
+      'tenant-endpoint',
+      'prod'
+    )
+    expect(result.canonicalModelKey).toBe(canonical.key)
+    expect(result.nativeModelProviderKey).toBe('openai')
+  })
+
+  it('requires a source namespace before using an external reference', async () => {
+    repository.findExternalRefRecord.mockResolvedValue({
+      entityType: 'model',
+      entityKey: canonical.key,
+    })
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === canonical.key ? canonical : null
+    )
+    expect(
+      (await resolveCatalogModel({ rawModelIdentifier: 'external-id' }))
+        .canonicalModelKey
+    ).toBeNull()
+    expect(repository.findExternalRefRecord).not.toHaveBeenCalled()
+    expect(
+      (
+        await resolveCatalogModel({
+          rawModelIdentifier: 'external-id',
+          catalogSourceKey: 'vercel',
+        })
+      ).canonicalModelKey
+    ).toBe(canonical.key)
+  })
+
+  it('keeps unknown harness and model identities independent', async () => {
+    const result = await attributeExecutionRuntime('tenant', {
+      harnessKey: 'new-harness',
+      rawModelIdentifier: 'claude-private-9',
+    })
+    expect(result.harnessKey).toBe('new-harness')
+    expect(result.rawModelIdentifier).toBe('claude-private-9')
+    expect(result.canonicalModelKey).toBeNull()
+  })
+
+  it('does not infer a provider from a stale legacy key when the observed model is new', async () => {
+    const result = await attributeExecutionRuntime('tenant', {
+      harnessKey: 'new-harness',
+      modelKey: 'gpt-6-sol',
+      rawModelIdentifier: 'private/new-model',
+    })
+    expect(result.canonicalModelKey).toBeNull()
+    expect(result.modelProviderKey).toBeNull()
   })
 })
