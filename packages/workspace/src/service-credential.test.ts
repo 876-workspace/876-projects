@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('server-only', () => ({}))
+
+import { create876WorkspaceOperatorClient } from './operator'
+import { failingCredential, testCredential } from './test-credential'
+
+const BASE = 'https://core.example'
+
+function orgsPayload() {
+  return {
+    object: 'list',
+    data: [],
+    hasMore: false,
+    url: '/organizations',
+    totalCount: 0,
+  }
+}
+
+function successFetch() {
+  return vi.fn<typeof fetch>().mockResolvedValue(Response.json(orgsPayload()))
+}
+
+describe('workspace operator service credential', () => {
+  it('sends exactly the credential headers for the core audience', async () => {
+    const { credential, headersFor } = testCredential({
+      'x-876-api-key': 'key_exact',
+    })
+    const fetchMock = successFetch()
+    const workspace = create876WorkspaceOperatorClient({
+      baseUrl: BASE,
+      credential,
+      fetch: fetchMock,
+    })
+
+    const result = await workspace.organizations.list()
+
+    expect(result.error).toBeNull()
+    expect(headersFor).toHaveBeenCalledWith('core')
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers
+    expect(headers).toMatchObject({ 'x-876-api-key': 'key_exact' })
+  })
+
+  it('never sends a legacy static header', async () => {
+    const fetchMock = successFetch()
+    const workspace = create876WorkspaceOperatorClient({
+      baseUrl: BASE,
+      credential: testCredential().credential,
+      fetch: fetchMock,
+    })
+
+    await workspace.organizations.list()
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
+    expect(headers).not.toHaveProperty('x-internal-key')
+    expect(headers).not.toHaveProperty('x-876-service-key')
+    expect(headers).not.toHaveProperty('x-876-service-app')
+  })
+
+  it('passes a credential failure through without fetching', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+    const workspace = create876WorkspaceOperatorClient({
+      baseUrl: BASE,
+      credential: failingCredential().credential,
+      fetch: fetchMock,
+    })
+
+    const result = await workspace.organizations.list()
+
+    expect(result).toEqual({
+      data: null,
+      error: {
+        code: 'service-auth/not-configured',
+        message: 'Service authentication is not configured.',
+      },
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('requests headers for the core audience on every request', async () => {
+    const { credential, headersFor } = testCredential()
+    const fetchMock = successFetch()
+    const workspace = create876WorkspaceOperatorClient({
+      baseUrl: BASE,
+      credential,
+      fetch: fetchMock,
+    })
+
+    await workspace.organizations.list()
+    await workspace.organizations.list()
+
+    expect(headersFor).toHaveBeenCalledTimes(2)
+    expect(headersFor).toHaveBeenCalledWith('core')
+  })
+})
