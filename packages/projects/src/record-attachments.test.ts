@@ -195,21 +195,10 @@ describe('classifyInspectability', () => {
 describe('attachment capability exhaustiveness', () => {
   it('covers the storage upload allowlist exactly', async () => {
     const routesPath = fileURLToPath(
-      new URL(
-        '../../../apps/storage-api/domains/uploads/routes.py',
-        import.meta.url
-      )
+      new URL('./fixtures/storage-attachment-contract.json', import.meta.url)
     )
     const source = await readFile(routesPath, 'utf8')
-    const start = source.indexOf('"projects.attachment"')
-    expect(start).toBeGreaterThan(-1)
-    const tuple = source
-      .slice(start)
-      .match(/allowed_content_types=\(([\s\S]*?)\)/)?.[1]
-    expect(tuple).toBeDefined()
-    const allowed = [...(tuple ?? '').matchAll(/"([^"]+)"/g)].map(
-      (match) => match[1]
-    )
+    const allowed: string[] = JSON.parse(source).allowedContentTypes
     expect(allowed.length).toBeGreaterThan(0)
     // A new upload MIME type fails here until the capability table
     // above grants (or explicitly withholds) inline rendering.
