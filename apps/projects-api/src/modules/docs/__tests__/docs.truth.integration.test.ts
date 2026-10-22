@@ -638,7 +638,33 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           lastObservedAt: BigInt(now()),
         },
       })
-      for (const sourceId of [foreignSource.id, 'missing-source'])
+      const siblingProject = await prisma.project.create({
+        data: {
+          id: generateId('project'),
+          tenantId,
+          key: 'SIBLING',
+          slug: randomUUID(),
+          name: 'Sibling Project',
+          createdAt: BigInt(now()),
+          updatedAt: BigInt(now()),
+        },
+      })
+      const siblingSource = await prisma.projectSource.create({
+        data: {
+          id: generateId('projectSource'),
+          tenantId,
+          projectId: siblingProject.id,
+          key: 'sibling',
+          kind: 'workspace',
+          observation: {},
+          lastObservedAt: BigInt(now()),
+        },
+      })
+      for (const sourceId of [
+        foreignSource.id,
+        siblingSource.id,
+        'missing-source',
+      ])
         expect(
           (
             await annotateError(org, projectId, 'billing/invoice-paid', {
