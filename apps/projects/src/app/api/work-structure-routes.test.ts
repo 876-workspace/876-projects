@@ -106,7 +106,7 @@ describe('work-structure host routes', () => {
       expect(response.status).toBe(201)
       if (_name === 'milestone') {
         expect(mocks.requireAccess).toHaveBeenCalledWith({
-          module: 'projects',
+          module: 'milestones',
           permission: 'projects.create',
         })
         expect(service).toHaveBeenCalledWith('org_1', {
