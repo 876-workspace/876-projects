@@ -351,3 +351,10 @@ export function listUnaddressedTier1(
 ) {
   return repository.listUnaddressedTier1(tx, tenantId, projectId, runId)
 }
+
+export function listUnaddressedTier1ForRuns(
+  tenantId: string,
+  runIds: string[]
+) {
+  return repository.listUnaddressedTier1ForRuns(tenantId, runIds)
+}

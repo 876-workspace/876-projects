@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type {
   SoftwareEntityKind,
   SoftwareProfile,
@@ -18,6 +17,7 @@ import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
+import { bindingIdentityKey } from './software.binding-identity.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -93,18 +93,18 @@ export async function seedStructuralMap(
   if (!enabled)
     return { data: null, error: getError('projects/software-disabled') }
 
-  const linked = await delivery.listProjectRepositories(
-    organizationId,
-    project.id
-  )
-  if (
-    linked.error ||
-    !linked.data.some((item) => item.repositoryId === input.repositoryId)
-  )
-    return {
-      data: null,
-      error: getError('projects/project-repository-not-found'),
-    }
+  if (input.repositoryId) {
+    const linked = await delivery.listProjectRepositories(
+      organizationId,
+      project.id
+    )
+    if (linked.error) return { data: null, error: linked.error }
+    if (!linked.data.some((item) => item.repositoryId === input.repositoryId))
+      return {
+        data: null,
+        error: getError('projects/project-repository-not-found'),
+      }
+  }
 
   const prepared: Array<{
     root: SoftwareSeedRoot
@@ -255,13 +255,16 @@ export async function seedStructuralMap(
     if (found) existing.push(serializeEntity(entity))
     else created.push(serializeEntity(entity))
 
-    const identityKey = createHash('sha256')
-      .update(JSON.stringify([input.repositoryId, 'path', locator, null]))
-      .digest('hex')
+    const identityKey = bindingIdentityKey(
+      project.id,
+      input.repositoryId ?? null,
+      'path',
+      locator
+    )
     const binding = await repository.upsertBinding({
       id: generateId('softwareBinding'),
       tenantId: tenant.id,
-      repositoryId: input.repositoryId,
+      repositoryId: input.repositoryId ?? null,
       kind: 'path',
       locator,
       identityKey,

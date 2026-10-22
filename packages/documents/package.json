@@ -1,0 +1,69 @@
+{
+  "name": "@876/documents",
+  "description": "Domain-free document rendering for web and PDF. ",
+  "version": "0.1.0",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    "./templated-document": {
+      "types": "./src/templated-document.tsx",
+      "default": "./src/templated-document.tsx"
+    },
+    "./background-patterns": {
+      "types": "./src/background-patterns.ts",
+      "default": "./src/background-patterns.ts"
+    },
+    "./types": {
+      "types": "./src/types.ts",
+      "default": "./src/types.ts"
+    },
+    "./styles": {
+      "types": "./src/styles.tsx",
+      "default": "./src/styles.tsx"
+    },
+    "./html": {
+      "types": "./src/html.tsx",
+      "default": "./src/html.tsx"
+    },
+    "./render-payload": {
+      "types": "./src/render-payload.ts",
+      "default": "./src/render-payload.ts"
+    },
+    "./client": {
+      "types": "./src/client.ts",
+      "default": "./src/client.ts"
+    },
+    "./sample-document": {
+      "types": "./src/sample-document.ts",
+      "default": "./src/sample-document.ts"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .turbo"
+  },
+  "dependencies": {
+    "@876/core": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.2",
+    "@testing-library/user-event": "14.6.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "jsdom": "30.0.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  }
+}

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { guidanceResolveResultSchema } from '@876/projects/guidance'
+import { docsAreaContextSchema } from '@876/projects/contracts'
+import { relevantDocsForWork } from './docs-reflex-context'
 import { lintIssue, lintMilestone } from '@876/projects/contracts'
 import { resolveAssignmentGuidance } from './guidance-tools'
 import { withFirstUseCards } from './work-structure-cards'
@@ -139,6 +141,8 @@ const preparedMilestoneSchema = z.strictObject({
   created: z.boolean(),
 })
 export const developmentWorkPrepareOutputSchema = z.strictObject({
+  docs: docsAreaContextSchema.optional(),
+  docsNotice: z.string().optional(),
   guidance: guidanceResolveResultSchema.optional(),
   guidanceMode: z.enum(['shadow', 'canary']).optional(),
   intent: workIntentSchema,
@@ -956,6 +960,12 @@ export function registerDevelopmentWorkTools(
         ),
         {
           ...output,
+          ...(await relevantDocsForWork(
+            client,
+            config.organizationId,
+            project.id,
+            input.intent.summary
+          )),
           guidanceMode: config.guidanceMode ?? 'shadow',
           guidance: await resolveAssignmentGuidance(client, config, {
             workIntent:

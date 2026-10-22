@@ -101,6 +101,31 @@ beforeEach(() => {
 })
 
 describe('seedStructuralMap', () => {
+  it('seeds local roots without a repository or provider lookup', async () => {
+    const local = { ...seedInput, repositoryId: undefined }
+    const result = await seed.seedStructuralMap('org_1', 'prj_1', local)
+    expect(result.error).toBeNull()
+    expect(result.data?.bindingsEnsured).toBe(2)
+    expect(mocks.delivery.listProjectRepositories).not.toHaveBeenCalled()
+    expect(mocks.repository.upsertBinding.mock.calls[0]?.[0]).toMatchObject({
+      repositoryId: null,
+      kind: 'path',
+      locator: 'apps/console',
+    })
+  })
+
+  it('does not share local path bindings between Projects in one tenant', async () => {
+    const local = { ...seedInput, repositoryId: null }
+    await seed.seedStructuralMap('org_1', 'prj_1', local)
+    const first = mocks.repository.upsertBinding.mock.calls[0]?.[0].identityKey
+    mocks.repository.upsertBinding.mockClear()
+    mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_2' })
+    await seed.seedStructuralMap('org_1', 'prj_2', local)
+    expect(
+      mocks.repository.upsertBinding.mock.calls[0]?.[0].identityKey
+    ).not.toBe(first)
+  })
+
   it('creates the application anchor, proposed stubs, and root bindings', async () => {
     const result = await seed.seedStructuralMap('org_1', 'prj_1', seedInput)
 

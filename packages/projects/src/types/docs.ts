@@ -1,4 +1,12 @@
 import { z } from 'zod'
+import {
+  docsPublicationEvidenceSchema,
+  docsSourceEvidenceSchema,
+} from './docs-publication'
+import {
+  docsProvenanceSchema,
+  docsPublicationBoundarySchema,
+} from './docs-progressive'
 
 import { DOC_GENERATOR_NAMES } from '../doc-generator-contracts'
 import { DOCS_ARCHETYPES, composeCategoryGroups } from '../docs-archetypes'
@@ -115,6 +123,8 @@ export const docsSectionOwnerSchema = z.enum(DOCS_SECTION_OWNERS)
 export type DocsSectionOwner = z.infer<typeof docsSectionOwnerSchema>
 
 export const docsSectionSchema = z.object({
+  possiblyStale: z.boolean().optional(),
+  provenance: docsProvenanceSchema.nullable().optional(),
   generated: z
     .strictObject({
       rendererKey: z.enum(DOC_GENERATOR_NAMES),
@@ -161,6 +171,9 @@ export const docsDraftedBySchema = z.strictObject({
 export type DocsDraftedBy = z.infer<typeof docsDraftedBySchema>
 
 export const docsRevisionSchema = z.object({
+  publicationEvidence: docsPublicationEvidenceSchema.nullable().optional(),
+  publicationBoundary: docsPublicationBoundarySchema.nullable().optional(),
+  publicationRevision: z.string().nullable().optional(),
   object: z.literal('projects.docs-revision'),
   id: z.string(),
   tenantId: z.string(),
@@ -619,6 +632,7 @@ export const docsApplyPageCreateSchema = z.strictObject({
 export type DocsApplyPageCreate = z.infer<typeof docsApplyPageCreateSchema>
 
 export const docsApplyPatchSectionSchema = z.strictObject({
+  provenance: docsProvenanceSchema.nullable().optional(),
   remove: z.boolean().optional(),
   sectionId: z.string().min(1).nullable().optional(),
   key: docsSectionKeySchema,
@@ -641,7 +655,7 @@ export const docsApplyPatchInputSchema = z
     createPage: docsApplyPageCreateSchema.nullable().optional(),
     sections: z.array(docsApplyPatchSectionSchema).max(200),
     reason: z.string().trim().min(1).max(2000).nullable().optional(),
-    runId: z.string().min(1),
+    runId: z.string().min(1).nullable().default(null),
     executionId: z.string().min(1).nullable().optional(),
     branch: z.string().trim().min(1).max(300).nullable().optional(),
     pullRequestUrl: z.string().url().max(2000).nullable().optional(),
@@ -791,6 +805,13 @@ export const docsNavPageSchema = z.strictObject({
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
 export const docsPageDetailSchema = z.strictObject({
+  publication: z
+    .strictObject({
+      boundary: docsPublicationBoundarySchema.nullable(),
+      revision: z.string().nullable(),
+      evidence: docsPublicationEvidenceSchema.nullable().optional(),
+    })
+    .optional(),
   incomplete: z.boolean().optional(),
   object: z.literal('projects.docs-page-detail'),
   page: docsPageSchema,
@@ -835,6 +856,11 @@ export type DocsRefreshSection = z.infer<typeof docsRefreshSectionSchema>
 export const docsRefreshInputSchema = z.strictObject({
   sections: z.array(docsRefreshSectionSchema).min(1).max(200),
   verifiedSha: z.string().trim().min(1).max(300).nullable(),
+  publicationBoundary: docsPublicationBoundarySchema.optional(),
+  publicationEvidence: docsPublicationEvidenceSchema.optional(),
+  publicationRunId: z.string().optional(),
+  publicationSource: docsSourceEvidenceSchema.optional(),
+  publicationSourceId: z.string().optional(),
 })
 export type DocsRefreshInput = z.infer<typeof docsRefreshInputSchema>
 

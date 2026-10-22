@@ -1,4 +1,30 @@
 import { z } from 'zod'
+import {
+  errorAnnotationInputSchema,
+  errorAnnotationResultSchema,
+  type ErrorAnnotationInput,
+} from '../doc-generator-contracts'
+import {
+  docsAreaPrepareInputSchema,
+  docsAreaPrepareResultSchema,
+  docsAreaBatchInputSchema,
+  docsAreaBatchResultSchema,
+} from '../types/docs-area'
+import {
+  docsCollectInputSchema,
+  docsCollectResultSchema,
+  type DocsCollectInput,
+} from '../types/docs-collectors'
+import {
+  docsAreaInputSchema,
+  docsAreaContextSchema,
+  type DocsAreaInput,
+} from '../types/docs-area'
+import {
+  docsPublishInputSchema,
+  type DocsPublishInput,
+} from '../types/docs-progressive'
+import { docsPendingObservationSchema } from '../types/docs-progressive'
 
 import { request } from '../request'
 import type { Runtime } from '../runtime'
@@ -30,6 +56,126 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    areaPrepare(
+      organizationId: string,
+      projectId: string,
+      input: z.input<typeof docsAreaPrepareInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area/prepare`,
+          body: docsAreaPrepareInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaPrepareResultSchema
+      )
+    },
+    areaPublish(
+      organizationId: string,
+      projectId: string,
+      input: z.input<typeof docsAreaBatchInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area/publish`,
+          body: docsAreaBatchInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaBatchResultSchema
+      )
+    },
+    pendingObservation(
+      organizationId: string,
+      projectId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/runs/${encodeURIComponent(runId)}/observation`,
+          signal: options.signal,
+        },
+        docsPendingObservationSchema
+      )
+    },
+    collect(
+      organizationId: string,
+      projectId: string,
+      input: DocsCollectInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/references/collect`,
+          body: docsCollectInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsCollectResultSchema
+      )
+    },
+    annotateError(
+      organizationId: string,
+      projectId: string,
+      code: string,
+      annotation: ErrorAnnotationInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId, projectId)}/errors/${encodeURIComponent(code)}`,
+          body: errorAnnotationInputSchema.parse(annotation),
+          signal: options.signal,
+        },
+        errorAnnotationResultSchema
+      )
+    },
+    areaContext(
+      organizationId: string,
+      projectId: string,
+      input: DocsAreaInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area-context`,
+          body: docsAreaInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaContextSchema
+      )
+    },
+    publish(
+      organizationId: string,
+      projectId: string,
+      revisionId: string,
+      input: DocsPublishInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/revisions/${encodeURIComponent(revisionId)}/publish`,
+          body: docsPublishInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsRevisionSchema
+      )
+    },
     projectConfig(
       organizationId: string,
       projectId: string,

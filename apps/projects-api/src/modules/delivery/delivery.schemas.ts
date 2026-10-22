@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { docsCheckpointInputSchema } from '@876/projects/contracts'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
 import {
@@ -512,6 +513,9 @@ export type AdoptTrackingPolicyVersionBody = z.infer<
 
 // The service requires a truthful result and summary for every finalization.
 export const completeRunBodySchema = z.strictObject({
+  docs: docsCheckpointInputSchema
+    .omit({ runId: true, checkpoint: true })
+    .optional(),
   cancelChildren: z.boolean().optional(),
   supersededByRunId: z.string().trim().min(1).optional(),
   result: runResultSchema.nullable().optional(),

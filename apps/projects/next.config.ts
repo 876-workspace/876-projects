@@ -58,6 +58,8 @@ const nextConfig: NextConfig = {
     '@876/workspace',
   ]),
   experimental: {
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
     optimizePackageImports: ['zod'],
     serverActions: {
       allowedOrigins: [

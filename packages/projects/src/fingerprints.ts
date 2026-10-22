@@ -9,6 +9,11 @@ import { createHash } from 'node:crypto'
 export const FINGERPRINT_VERSION = 1
 
 export const FINGERPRINT_TYPES = [
+  'error-catalog',
+  'collector-snapshot',
+  'docs-source-observation',
+  'docs-area-batch',
+  'error-annotation',
   'openapi-operation',
   'mcp-tool',
   'sdk-signature',

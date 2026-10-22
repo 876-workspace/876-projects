@@ -75,6 +75,43 @@ beforeEach(() => {
 })
 
 describe('software service ownership', () => {
+  it('creates a basic concept without repository or source setup', async () => {
+    const result = await service.upsert('org_1', 'prj_1', input)
+    expect(result.error).toBeNull()
+    expect(mocks.repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'ten_1',
+        projectId: 'prj_1',
+        key: input.key,
+      })
+    )
+    expect(mocks.delivery.listProjectRepositories).not.toHaveBeenCalled()
+  })
+
+  it('accepts bounded local paths without a linked repository', async () => {
+    mocks.repository.upsertBinding.mockResolvedValue({ id: 'binding_local' })
+    mocks.repository.createBindingLink.mockResolvedValue({
+      createdAt: 1n,
+      updatedAt: 1n,
+    })
+    const result = await service.addBinding('org_1', 'prj_1', row.id, {
+      kind: 'path',
+      locator: 'src/late-fees.ts',
+      role: 'implementation',
+      evidenceSource: 'repository',
+      confidence: 'high',
+      verificationState: 'observed',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.repository.upsertBinding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repositoryId: null,
+        locator: 'src/late-fees.ts',
+      })
+    )
+    expect(mocks.delivery.listProjectRepositories).not.toHaveBeenCalled()
+  })
+
   it('passes the proposed review-state filter into project-scoped listing', async () => {
     const result = await service.list('org_1', 'prj_1', {
       reviewState: 'proposed',

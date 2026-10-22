@@ -12,6 +12,8 @@ import { registerRuntimeStateTools } from './runtime-state-tools'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
 import { registerSoftwareTools } from './software-tools'
 import { registerDocsTools } from './docs-tools'
+import { registerDocsAreaTools } from './docs-area-tools'
+import { registerDocsCollectorTools } from './docs-collector-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -361,6 +363,8 @@ export function registerProjectTools(
   registerRuntimeTimelineTools(server, client, config)
   registerSoftwareTools(server, client, config)
   registerDocsTools(server, client, config)
+  registerDocsAreaTools(server, client, config)
+  registerDocsCollectorTools(server, client, config)
 
   // 1. workspace_get
   server.registerTool(

@@ -1,6 +1,13 @@
 export * from './software.routes.js'
+export {
+  findProjectSource,
+  projectCapabilities,
+  observeProjectSource,
+} from './software.sources.js'
 export { createReconciliationRouter } from './software.obligation-routes.js'
 export {
+  list as searchSoftwareEntities,
+  upsert as upsertSoftwareEntity,
   createEntity,
   findEntityById,
   findEntityByKey,

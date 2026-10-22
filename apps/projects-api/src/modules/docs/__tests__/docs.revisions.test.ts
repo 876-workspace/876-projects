@@ -199,7 +199,7 @@ describe('publishDraft', () => {
     )
   })
 
-  it('refuses to promote non-drafts and missing revisions', async () => {
+  it('delegates compatible publication replay and rejects missing revisions', async () => {
     mocks.revisions.getRevisionWithSections.mockResolvedValueOnce({
       revision: revisionRow({ state: 'published' }),
       sections: [],
@@ -207,7 +207,7 @@ describe('publishDraft', () => {
     const published = await service.publishDraft('org_1', 'prj_1', 'drv_0', {
       mergeRevision: 'sha',
     })
-    expect(published.error?.code).toBe('projects/invalid-request')
+    expect(published.error).toBeNull()
 
     mocks.revisions.getRevisionWithSections.mockResolvedValueOnce(null)
     const missing = await service.publishDraft('org_1', 'prj_1', 'drv_x', {

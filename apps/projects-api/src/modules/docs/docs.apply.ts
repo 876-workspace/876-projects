@@ -22,6 +22,7 @@ import {
 } from './docs.content-contracts.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 
 /**
  * M13 docs_apply: the one normal Docs mutation surface. Patch writes draft
@@ -60,17 +61,32 @@ const DEBT_RETRY_HINT: Record<DocsBlockReason, string> = {
   'migration-required': 'Retry after the blocking migration lands.',
 }
 
-async function applyPatch(
+export async function applyPatch(
   organizationId: string,
   projectRef: string,
-  input: DocsApplyPatchInput
+  input: DocsApplyPatchInput,
+  context?: {
+    tenant: { id: string }
+    project: { id: string }
+    transaction: Prisma.TransactionClient
+  }
 ): Promise<ServiceResult<DocsApplyResult>> {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = context
+    ? { data: context, error: null }
+    : await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
+  const transaction = context?.transaction
 
   for (const entityId of new Set(input.coveredEntityIds ?? [])) {
-    if (!(await software.findEntityById(tenant.id, project.id, entityId)))
+    if (
+      !(await software.findEntityById(
+        tenant.id,
+        project.id,
+        entityId,
+        transaction
+      ))
+    )
       return {
         data: null,
         error: invalidRequest(
@@ -90,6 +106,32 @@ async function applyPatch(
       ),
     }
   for (const section of input.sections) {
+    for (const source of section.provenance?.sources ?? []) {
+      if (
+        source.sourceId &&
+        !(await software.findProjectSource(
+          tenant.id,
+          project.id,
+          source.sourceId,
+          transaction
+        ))
+      )
+        return {
+          data: null,
+          error: invalidRequest(
+            'sections.provenance.sources.sourceId',
+            'Provenance sources must belong to this Project.'
+          ),
+        }
+    }
+    if (section.provenance?.trust === 'provider-verified')
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.provenance.trust',
+          'Provider verification is recorded by provider reconciliation, not supplied by an authored patch.'
+        ),
+      }
     if (
       section.remove &&
       (!section.sectionId || section.expectedVersion == null)
@@ -155,7 +197,8 @@ async function applyPatch(
     const duplicate = await applyRepository.findPageByKey(
       tenant.id,
       project.id,
-      spec.key
+      spec.key,
+      transaction
     )
     if (duplicate)
       return {
@@ -169,7 +212,8 @@ async function applyPatch(
       const entity = await software.findEntityById(
         tenant.id,
         project.id,
-        spec.entityId
+        spec.entityId,
+        transaction
       )
       if (!entity)
         return {
@@ -196,7 +240,8 @@ async function applyPatch(
       const parent = await repository.resolvePageRef(
         tenant.id,
         project.id,
-        parentId
+        parentId,
+        transaction
       )
       if (!parent)
         return {
@@ -226,7 +271,8 @@ async function applyPatch(
     const resolved = await repository.resolvePageRef(
       tenant.id,
       project.id,
-      input.pageRef as string
+      input.pageRef as string,
+      transaction
     )
     if (!resolved)
       return { data: null, error: getError('projects/docs-page-not-found') }
@@ -259,24 +305,27 @@ async function applyPatch(
   if (pendingCreate) {
     const spec = pendingCreate
     const now = BigInt(nowUnixSeconds())
-    const created = await applyRepository.createPage({
-      id: generateId('docsPage'),
-      tenantId: tenant.id,
-      projectId: project.id,
-      key: spec.key,
-      title: spec.title,
-      summary: spec.summary ?? null,
-      entityId: spec.entityId ?? null,
-      mode: spec.mode,
-      audience: spec.audience,
-      visibility: spec.visibility,
-      lifecycle: 'active',
-      parentPageId: spec.parentPageId ?? null,
-      navigationOrder: spec.navigationOrder ?? null,
-      publishedRevisionId: null,
-      createdAt: now,
-      updatedAt: now,
-    })
+    const created = await applyRepository.createPage(
+      {
+        id: generateId('docsPage'),
+        tenantId: tenant.id,
+        projectId: project.id,
+        key: spec.key,
+        title: spec.title,
+        summary: spec.summary ?? null,
+        entityId: spec.entityId ?? null,
+        mode: spec.mode,
+        audience: spec.audience,
+        visibility: spec.visibility,
+        lifecycle: 'active',
+        parentPageId: spec.parentPageId ?? null,
+        navigationOrder: spec.navigationOrder ?? null,
+        publishedRevisionId: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      transaction
+    )
     if (!created)
       return {
         data: null,
@@ -295,11 +344,16 @@ async function applyPatch(
         project.id,
         spec.entityId,
         'outline',
-        created.id
+        created.id,
+        transaction
       )
   }
 
-  const current = await revisions.getPageSections(tenant.id, pageId)
+  const current = await revisions.getPageSections(
+    tenant.id,
+    pageId,
+    transaction
+  )
   const byId = new Map(current.map((section) => [section.id, section]))
   const byKey = new Map(current.map((section) => [section.key, section]))
   for (const section of input.sections) {
@@ -314,7 +368,11 @@ async function applyPatch(
     const match =
       (section.sectionId ? byId.get(section.sectionId) : undefined) ??
       byKey.get(section.key)
-    if (match && match.owner.startsWith(GENERATED_OWNER_PREFIX))
+    if (
+      match &&
+      (match.owner.startsWith(GENERATED_OWNER_PREFIX) ||
+        match.generatedSource?.generator === 'error-catalog')
+    )
       return {
         data: null,
         error: invalidRequest(
@@ -342,12 +400,15 @@ async function applyPatch(
     }
   }
 
-  const open = await revisions.getDraftForRun(
-    tenant.id,
-    project.id,
-    pageId,
-    input.runId
-  )
+  const open = input.runId
+    ? await revisions.getDraftForRun(
+        tenant.id,
+        project.id,
+        pageId,
+        input.runId,
+        transaction
+      )
+    : null
   const now = BigInt(nowUnixSeconds())
   const saved = await applyRepository.upsertDraftSections(
     open ? open.revision.id : null,
@@ -386,12 +447,14 @@ async function applyPatch(
         bodyMarkdown: section.bodyMarkdown,
         contentFormat: section.contentFormat,
         contentJson: undefined,
+        ...(section.provenance ? { provenance: section.provenance } : {}),
         version: (match?.version ?? 0) + 1,
         removed: section.remove === true,
       }
     }),
     pageCreated ? structureVersion : input.expectedStructureVersion,
-    input.coveredEntityIds
+    input.coveredEntityIds,
+    transaction
   )
   if (!saved)
     return { data: null, error: getError('projects/docs-draft-conflict') }

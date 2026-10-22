@@ -1,7 +1,15 @@
 # Product Freeze
 
-Status: Frozen
+Status: Reactivated for standalone personal development on 2026-10-22
 Frozen: 2026-10-20
+
+## Current development
+
+`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [reactivation audit](docs/projects/progressive-docs-reactivation.md) for verified source findings and outstanding execution prerequisites.
+
+The October 2026 freeze and extraction record below remains historical evidence. Reactivation does not restore production automation, apply migrations, or change deployed services. The original monorepo remains focused on Invoice.
+
+## October 2026 freeze record
 
 Source repository: 876-workspace/876
 Source commit: eba9ad6f69c6e3e2484984567236feed07653169
@@ -9,7 +17,7 @@ Source tag: portfolio-split-2026-10-20
 
 Reason: portfolio consolidation around 876 Invoice.
 
-This repository is preserved for historical reference, recovery, and possible future reactivation. There is no active roadmap. No feature work should be performed here unless the product is explicitly reactivated.
+At extraction this repository was preserved for historical reference, recovery, and possible future reactivation, with no active roadmap. That development freeze ended with the explicit reactivation above.
 
 ## Former architecture
 

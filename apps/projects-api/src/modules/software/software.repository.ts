@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { bindingIdentityKey } from './software.binding-identity.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -87,8 +87,13 @@ export async function list(
   })
 }
 
-export function getById(tenantId: string, projectId: string, id: string) {
-  return prisma.softwareEntity.findFirst({
+export function getById(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  transaction: Prisma.TransactionClient = prisma
+) {
+  return transaction.softwareEntity.findFirst({
     where: { id, tenantId, projectId, archivedAt: null },
   })
 }
@@ -112,14 +117,20 @@ export async function setDocDepth(
   projectId: string,
   entityId: string,
   docDepth: 'stub' | 'outline' | 'documented',
-  docPageId?: string | null
+  docPageId?: string | null,
+  transaction: Prisma.TransactionClient = prisma
 ) {
-  const current = await getById(tenantId, projectId, entityId)
+  const current = await getById(tenantId, projectId, entityId, transaction)
   if (!current) return null
+  if (
+    current.docDepth === docDepth &&
+    (docPageId === undefined || current.docPageId === docPageId)
+  )
+    return current
   const currentRank =
     DOC_DEPTH_RANK[current.docDepth as keyof typeof DOC_DEPTH_RANK] ?? 0
   if (DOC_DEPTH_RANK[docDepth] < currentRank) return current
-  return prisma.softwareEntity.update({
+  return transaction.softwareEntity.update({
     where: { id: current.id },
     data: {
       docDepth,
@@ -830,9 +841,20 @@ export async function movePathBinding(
     },
   })
   if (!binding || binding.kind !== 'path') return false
-  const identityKey = createHash('sha256')
-    .update(JSON.stringify([binding.repositoryId, 'path', newPath, null]))
-    .digest('hex')
+  const owner =
+    binding.repositoryId === null
+      ? await tx.softwareBindingLink.findFirst({
+          where: { id: linkId, bindingId, tenantId: binding.tenantId },
+          select: { projectId: true },
+        })
+      : null
+  if (binding.repositoryId === null && !owner) return false
+  const identityKey = bindingIdentityKey(
+    owner?.projectId ?? '',
+    binding.repositoryId,
+    'path',
+    newPath
+  )
   await tx.$queryRaw<Array<{ acquired: number }>>(
     Prisma.sql`WITH binding_lock AS (
       SELECT pg_advisory_xact_lock(hashtext(${binding.tenantId}), hashtext(${identityKey}))
@@ -844,6 +866,9 @@ export async function movePathBinding(
       repositoryId: binding.repositoryId,
       kind: 'path',
       locator: newPath,
+      ...(binding.repositoryId === null
+        ? { links: { some: { projectId: owner!.projectId } } }
+        : {}),
       id: { not: binding.id },
     },
     select: { id: true },

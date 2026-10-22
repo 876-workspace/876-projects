@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { withDocsTransaction } from './docs.transaction.repository.js'
 
 import type { RevisionWithSections } from './docs.revisions.repository.js'
 import {
@@ -11,16 +12,20 @@ import {
 export async function findPageByKey(
   tenantId: string,
   projectId: string,
-  key: string
+  key: string,
+  transaction: Prisma.TransactionClient = prisma
 ) {
-  return prisma.docsPage.findFirst({
+  return transaction.docsPage.findFirst({
     where: { tenantId, projectId, key },
   })
 }
 
-export async function createPage(data: Prisma.DocsPageUncheckedCreateInput) {
-  return prisma.$transaction(async (tx) => {
-    await lockDocsHierarchy(tx, data.tenantId, data.projectId)
+export async function createPage(
+  data: Prisma.DocsPageUncheckedCreateInput,
+  transaction?: Prisma.TransactionClient
+) {
+  return withDocsTransaction(transaction, async (tx) => {
+    if (!transaction) await lockDocsHierarchy(tx, data.tenantId, data.projectId)
     if (
       !(await canReparentPage(
         tx,
@@ -61,9 +66,12 @@ export async function upsertDraftSections(
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: DraftSectionUpsert[],
   expectedStructureVersion?: number,
-  coveredEntityIds?: string[]
+  coveredEntityIds?: string[],
+  transaction?: Prisma.TransactionClient
 ): Promise<RevisionWithSections | null> {
-  return prisma.$transaction(async (tx) => {
+  return withDocsTransaction(transaction, async (tx) => {
+    if (!transaction)
+      await lockDocsHierarchy(tx, revision.tenantId, revision.projectId)
     const locked = await tx.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
     )
@@ -117,15 +125,17 @@ export async function upsertDraftSections(
       return null
     let id = draftId
     if (id === null) {
-      const existing = await tx.docsRevision.findFirst({
-        where: {
-          tenantId: revision.tenantId,
-          projectId: revision.projectId,
-          pageId: revision.pageId,
-          runId: revision.runId ?? null,
-          state: 'draft',
-        },
-      })
+      const existing = revision.runId
+        ? await tx.docsRevision.findFirst({
+            where: {
+              tenantId: revision.tenantId,
+              projectId: revision.projectId,
+              pageId: revision.pageId,
+              runId: revision.runId ?? null,
+              state: 'draft',
+            },
+          })
+        : null
       id =
         existing?.id ??
         (
@@ -171,6 +181,7 @@ export async function upsertDraftSections(
             bodyMarkdown: live.bodyMarkdown,
             contentFormat: live.contentFormat,
             contentJson: live.contentJson ?? Prisma.JsonNull,
+            provenance: live.provenance ?? Prisma.JsonNull,
             version: live.version,
             baseVersion: live.version,
             baseBodyMarkdown: live.bodyMarkdown,
@@ -190,6 +201,7 @@ export async function upsertDraftSections(
         where: { revisionId_key: { revisionId: id, key: section.key } },
         create: {
           ...section,
+          provenance: section.provenance ?? live?.provenance ?? Prisma.JsonNull,
           revisionId: id,
           baseVersion: live?.version ?? 0,
           baseBodyMarkdown: live?.bodyMarkdown ?? null,
@@ -202,6 +214,7 @@ export async function upsertDraftSections(
           bodyMarkdown: section.bodyMarkdown,
           contentFormat: section.contentFormat,
           contentJson: section.contentJson ?? undefined,
+          provenance: section.provenance ?? undefined,
           version: section.version,
           removed: section.removed ?? false,
         },

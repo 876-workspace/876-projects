@@ -65,6 +65,7 @@ export type ProjectIdentity = z.infer<typeof projectIdentitySchema>
 export type ManualProjectIdentity = z.infer<typeof manualProjectIdentitySchema>
 
 export const projectIdentityObservationSchema = z.strictObject({
+  packageIdentity: z.string().max(300).optional(),
   rootPath: repositoryRootPathSchema.default(''),
   observedRevision: z.string().min(1).max(200).nullable(),
   manifests: z
@@ -73,6 +74,8 @@ export const projectIdentityObservationSchema = z.strictObject({
         path: repositoryRootPathSchema.refine((path) => path.length > 0),
         dependencies: z.array(z.string().min(1).max(100)).max(200),
         language: z.string().max(80).nullable(),
+        publicExports: z.array(z.string().max(200)).max(50).optional(),
+        binNames: z.array(z.string().max(200)).max(30).optional(),
       })
     )
     .max(30),

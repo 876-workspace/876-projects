@@ -1,4 +1,6 @@
 import { externalTrackingReferenceSchema } from './types/external-work-item'
+import type { DocsCheckpointInput } from './types/docs-progressive'
+import { docsCheckpointResultSchema } from './types/docs-progressive'
 import {
   projectIdentitySchema,
   type ManualProjectIdentity,
@@ -3504,6 +3506,7 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
+  docsReflex: docsCheckpointResultSchema.optional(),
   issueLifecycleResolution: z
     .object({
       state: z.literal('completed'),
@@ -3647,6 +3650,7 @@ export const finalizationWaiverSchema = z.object({
   reason: z.string().trim().min(1).max(5000),
 })
 export type CompleteRunInput = {
+  docs?: Omit<DocsCheckpointInput, 'runId' | 'checkpoint'>
   cancelChildren?: boolean
   supersededByRunId?: string
   result: NonNullable<UpdateRunInput['result']>

@@ -225,6 +225,9 @@ export type IntegrationOpenApiDocument = {
   openapi: string
   info: { title: string; version: string }
   paths: Record<string, Record<string, unknown>>
+  components: {
+    securitySchemes: Record<string, { type: string; scheme: string }>
+  }
 }
 
 export function buildIntegrationOpenApi(): IntegrationOpenApiDocument {
@@ -234,16 +237,32 @@ export function buildIntegrationOpenApi(): IntegrationOpenApiDocument {
     const entry: Record<string, unknown> = {
       operationId: operation.operationId,
       summary: operation.summary,
-      security: [{ integrationBearer: operation.scopes }],
-    }
-    if (operation.query)
-      entry.parameters = [
-        {
-          name: 'query',
-          in: 'query',
-          schema: z.toJSONSchema(operation.query, { unrepresentable: 'any' }),
+      security: [{ integrationBearer: [] }],
+      'x-required-scopes': operation.scopes,
+      responses: {
+        default: {
+          description:
+            'The response schema is not declared in this operation registry.',
         },
-      ]
+      },
+    }
+    const parameters: unknown[] = []
+    for (const [location, contract] of [
+      ['path', operation.params],
+      ['query', operation.query],
+    ] as const) {
+      if (!contract) continue
+      const schema = z.toJSONSchema(contract, { unrepresentable: 'any' })
+      for (const [name, property] of Object.entries(schema.properties ?? {}))
+        parameters.push({
+          name,
+          in: location,
+          required:
+            location === 'path' || schema.required?.includes(name) === true,
+          schema: property,
+        })
+    }
+    if (parameters.length) entry.parameters = parameters
     if (operation.body)
       entry.requestBody = {
         required: true,
@@ -261,6 +280,11 @@ export function buildIntegrationOpenApi(): IntegrationOpenApiDocument {
   return {
     openapi: '3.1.0',
     info: { title: '876 Projects Integration API', version: '1.0.0' },
+    components: {
+      securitySchemes: {
+        integrationBearer: { type: 'http', scheme: 'bearer' },
+      },
+    },
     paths,
   }
 }

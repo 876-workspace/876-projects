@@ -62,6 +62,21 @@ export async function listEntityFreshness(
     if (current === undefined || rank(link.freshness) < rank(current))
       worst.set(link.ownerId, link.freshness)
   }
+  const staleSections = await prisma.docsSection.findMany({
+    where: {
+      tenantId,
+      projectId,
+      possiblyStale: true,
+      page: { entityId: { not: null } },
+    },
+    select: { page: { select: { entityId: true } } },
+    take: 500,
+  })
+  for (const section of staleSections) {
+    const entityId = section.page.entityId!
+    if (worst.get(entityId) !== 'needs-review')
+      worst.set(entityId, 'possibly-stale')
+  }
   return worst
 }
 

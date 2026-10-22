@@ -62,8 +62,8 @@ vi.mock('@/features/projects/components/board-data', () => ({
 import BoardPage from './page'
 
 const STATES = [
-  { key: 'todo', name: 'To do' },
-  { key: 'done', name: 'Done' },
+  { key: 'todo', name: 'To do', category: 'unstarted' },
+  { key: 'done', name: 'Done', category: 'completed' },
 ]
 
 beforeEach(() => {
@@ -121,7 +121,9 @@ describe('BoardPage', () => {
   })
 
   it('omits the status filter from the board query for status=all', async () => {
-    render(await BoardPage({ searchParams: Promise.resolve({}) }))
+    render(
+      await BoardPage({ searchParams: Promise.resolve({ status: 'all' }) })
+    )
 
     expect(
       screen.getByRole('combobox', { name: 'Filter by workflow state' })
@@ -130,15 +132,15 @@ describe('BoardPage', () => {
     expect(mocks.boardDataCalls[0].query.status).toBeUndefined()
   })
 
-  it('falls back to the unfiltered heading for an unknown status value', async () => {
+  it('falls back to active work for an unknown status value', async () => {
     render(
       await BoardPage({ searchParams: Promise.resolve({ status: 'bogus' }) })
     )
 
     expect(
       screen.getByRole('combobox', { name: 'Filter by workflow state' })
-    ).toHaveValue('all')
+    ).toHaveValue('active')
     expect(mocks.boardDataCalls).toHaveLength(1)
-    expect(mocks.boardDataCalls[0].query.status).toBeUndefined()
+    expect(mocks.boardDataCalls[0].query.status).toEqual(['todo'])
   })
 })

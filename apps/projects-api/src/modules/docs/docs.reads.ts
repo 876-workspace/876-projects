@@ -6,6 +6,11 @@ import type {
   DocsSearchResult,
   DocsSection,
 } from '@876/projects/contracts'
+import {
+  docsProvenanceSchema,
+  docsPublicationBoundarySchema,
+  docsPublicationEvidenceSchema,
+} from '@876/projects/contracts'
 import { referenceSnapshotSchema } from '@876/projects/contracts'
 import type {
   DocsPage as DocsPageRow,
@@ -100,6 +105,7 @@ function toSection(
         }
       : {}),
     object: 'projects.docs-section',
+    possiblyStale: row.possiblyStale,
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,
@@ -110,6 +116,9 @@ function toSection(
     owner: row.owner as DocsSection['owner'],
     bodyMarkdown: row.bodyMarkdown,
     sourceFingerprint: row.sourceFingerprint,
+    ...(row.provenance
+      ? { provenance: docsProvenanceSchema.parse(row.provenance) }
+      : {}),
     verifiedRevision: row.verifiedRevision,
     verifiedAt: row.verifiedAt === null ? null : Number(row.verifiedAt),
     visibility: row.visibility as DocsSection['visibility'],
@@ -134,6 +143,12 @@ function toRevision(row: DocsRevisionRow): DocsRevision {
     baseRevision: row.baseRevision,
     headRevision: row.headRevision,
     mergeRevision: row.mergeRevision,
+    publicationBoundary:
+      row.publicationBoundary as DocsRevision['publicationBoundary'],
+    publicationRevision: row.publicationRevision,
+    publicationEvidence: row.publicationEvidence
+      ? docsPublicationEvidenceSchema.parse(row.publicationEvidence)
+      : null,
     draftedBy: {
       kind: row.draftedByKind as DocsRevision['draftedBy']['kind'],
       id: row.draftedById,
@@ -237,9 +252,26 @@ export async function retrieveDetail(
     )
     parentId = parent.parentPageId
   }
+  const published = full.publishedRevisionId
+    ? await repository.publishedRevision(
+        tenant.id,
+        project.id,
+        full.publishedRevisionId
+      )
+    : null
   return {
     data: {
       object: 'projects.docs-page-detail',
+      publication: {
+        boundary: published?.publicationBoundary
+          ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
+          : null,
+        revision:
+          published?.publicationRevision ?? published?.mergeRevision ?? null,
+        evidence: published?.publicationEvidence
+          ? docsPublicationEvidenceSchema.parse(published.publicationEvidence)
+          : null,
+      },
       incomplete: full.entity?.docDepth === 'outline',
       page: toPage(full),
       sections: full.sections.map(toSection),

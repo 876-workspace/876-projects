@@ -780,14 +780,15 @@ describe('calendar events', () => {
     expect(response.body.error.code).toBe('projects/event-not-found')
   })
 
-  it('isolates tenants on every event route', async () => {
+  it('fails closed before event access when tenant capability resolution is unavailable', async () => {
     tenantsRepo.retrieveByOrganization.mockResolvedValue(null)
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_unknown/events'
     )
-    expect(response.status).toBe(404)
-    expect(response.body.error.code).toBe('projects/tenant-not-found')
+    expect(response.status).toBe(503)
+    expect(response.body.error.code).toBe('projects/identity-unavailable')
+    expect(calendarRepo.listEventLinks).not.toHaveBeenCalled()
   })
 })
 

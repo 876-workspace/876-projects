@@ -120,6 +120,18 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   software_entity_get: read('software.read'),
   software_context: read('software.read'),
   docs_context: read('documentation.read'),
+  docs_document_area: orchestratorWrite(
+    'documentation.manage',
+    'authorize args.projectId against the project grant'
+  ),
+  docs_collect_reference: orchestratorWrite(
+    'documentation.manage',
+    'authorize args.projectId against the project grant'
+  ),
+  docs_annotate_error: orchestratorWrite(
+    'documentation.manage',
+    'authorize args.projectId against the project grant'
+  ),
   docs_apply: workerWrite(
     'documentation.propose',
     'authorize args.runId against the run grant',

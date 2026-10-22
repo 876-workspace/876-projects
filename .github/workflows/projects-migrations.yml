@@ -21,6 +21,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
     env:
+      PROJECTS_MIGRATION_BASE: ${{ github.event.pull_request.base.sha }}
       PROJECTS_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
       PROJECTS_DIRECT_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
     steps:

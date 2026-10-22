@@ -504,6 +504,10 @@ describe('worker resource scoping', () => {
     })
     const upsert = vi.spyOn(client.software, 'upsert')
     const seed = vi.spyOn(client.software, 'seed')
+    const observe = vi.spyOn(client.software, 'observeSource')
+    const docsContext = vi.spyOn(client.docs, 'context')
+    const docsApply = vi.spyOn(client.docs, 'apply')
+    const docsCollect = vi.spyOn(client.docs, 'collect')
 
     const reconcileHandler = handlers.get('development_reconcile')
     expect(reconcileHandler).toBeDefined()
@@ -513,6 +517,10 @@ describe('worker resource scoping', () => {
     } as never)
     expect(errorCode(allowed)).not.toContain('auth/')
     expect(reconcile).toHaveBeenCalledTimes(1)
+    expect(observe).not.toHaveBeenCalled()
+    expect(docsContext).not.toHaveBeenCalled()
+    expect(docsApply).not.toHaveBeenCalled()
+    expect(docsCollect).not.toHaveBeenCalled()
 
     const denied = await reconcileHandler?.({
       projectId: 'prj_own',

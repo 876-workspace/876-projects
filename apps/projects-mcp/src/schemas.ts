@@ -1,4 +1,5 @@
 import {
+  docsCheckpointInputSchema,
   developmentLinkSchema,
   finalTaskResolutionSchema,
   finalizationWaiverSchema,
@@ -2227,6 +2228,12 @@ export const runsUpdateSchema = z
   )
 export const runsCompleteSchema = z
   .object({
+    docs: docsCheckpointInputSchema
+      .omit({ runId: true, checkpoint: true })
+      .optional()
+      .describe(
+        'Bounded final Docs observations, durable changes and accepted local commit, if affected.'
+      ),
     cancelChildren: z
       .boolean()
       .optional()

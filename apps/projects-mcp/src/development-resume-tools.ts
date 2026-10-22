@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { docsAreaContextSchema } from '@876/projects/contracts'
+import { relevantDocsForWork } from './docs-reflex-context'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -18,7 +20,33 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 export const developmentResumeToolSchema = developmentResumeInputSchema
   .omit({ executionId: true })
   .extend({
-    nativeSession: developmentResumeInputSchema.shape.nativeSession.optional(),
+    ref: developmentResumeInputSchema.shape.ref.describe(
+      'Issue, Run or assignment reference to resume.'
+    ),
+    runId: developmentResumeInputSchema.shape.runId.describe(
+      'Existing Run to resume when known.'
+    ),
+    sourceRef: developmentResumeInputSchema.shape.sourceRef.describe(
+      'Stable caller identity for this resume request.'
+    ),
+    repositoryId: developmentResumeInputSchema.shape.repositoryId.describe(
+      'Optional linked repository identity.'
+    ),
+    workingBranch: developmentResumeInputSchema.shape.workingBranch.describe(
+      'Observed local branch when Git is available.'
+    ),
+    runtime: developmentResumeInputSchema.shape.runtime.describe(
+      'Optional selected runtime and model.'
+    ),
+    knownContextVersion:
+      developmentResumeInputSchema.shape.knownContextVersion.describe(
+        'Previously received context version for bounded resume updates.'
+      ),
+    nativeSession: developmentResumeInputSchema.shape.nativeSession
+      .optional()
+      .describe(
+        'Actual native harness and session identity supplied by the host.'
+      ),
   })
 
 export async function handleDevelopmentResume(
@@ -99,7 +127,18 @@ export async function handleDevelopmentResume(
     result.status === 'ready'
       ? 'RESUME READY. Existing assignment and authoritative context restored. Inspect git status, git diff and modified files, then continue implementation. Do not repeat intake or returned context reads.'
       : `${result.code}: ${result.nextAction}. Blocking=${result.blocking}; retryable=${result.retryable}.`,
-    result
+    {
+      ...result,
+      ...(result.assignment
+        ? await relevantDocsForWork(
+            client,
+            config.organizationId,
+            result.assignment.project.id,
+            result.implementationContext.issue?.data?.title ??
+              result.assignment.project.name
+          )
+        : {}),
+    }
   )
 }
 
@@ -114,7 +153,10 @@ export function registerDevelopmentResumeTools(
       description:
         'Resume known unfinished work in one call. Resolves the existing assignment, restores bounded authoritative context and binds the actual native runtime. After ready, inspect the worktree immediately; do not repeat intake, discovery or presence verification.',
       inputSchema: developmentResumeToolSchema,
-      outputSchema: developmentResumeResultSchema,
+      outputSchema: developmentResumeResultSchema.extend({
+        docs: docsAreaContextSchema.optional(),
+        docsNotice: z.string().optional(),
+      }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

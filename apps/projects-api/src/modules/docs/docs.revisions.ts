@@ -3,12 +3,19 @@ import type {
   DocsDraftDiff,
   DocsRevision,
 } from '@876/projects/contracts'
+import {
+  docsPublicationEvidenceSchema,
+  type DocsPublicationBoundary,
+  type DocsSourceEvidence,
+} from '@876/projects/contracts'
+import { PublicationEvidenceError } from './docs.publication.repository.js'
 import type { DocsRevision as DocsRevisionRow } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import * as software from '../software/index.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 
@@ -48,6 +55,12 @@ function serializeRevision(row: DocsRevisionRow): DocsRevision {
     baseRevision: row.baseRevision,
     headRevision: row.headRevision,
     mergeRevision: row.mergeRevision,
+    publicationBoundary:
+      row.publicationBoundary as DocsRevision['publicationBoundary'],
+    publicationRevision: row.publicationRevision,
+    publicationEvidence: row.publicationEvidence
+      ? docsPublicationEvidenceSchema.parse(row.publicationEvidence)
+      : null,
     draftedBy: {
       kind: row.draftedByKind as 'execution' | 'user',
       id: row.draftedById,
@@ -203,7 +216,14 @@ export async function publishDraft(
   organizationId: string,
   projectRef: string,
   revisionId: string,
-  input: { mergeRevision: string; headRevision?: string | null }
+  input: {
+    mergeRevision: string | null
+    headRevision?: string | null
+    publicationBoundary?: DocsPublicationBoundary
+    publicationRevision?: string | null
+    source?: DocsSourceEvidence
+    sourceId?: string
+  }
 ) {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
@@ -218,30 +238,56 @@ export async function publishDraft(
       data: null,
       error: getError('projects/docs-revision-not-found'),
     }
-  if (found.revision.state !== 'draft')
+  let published: Awaited<ReturnType<typeof revisions.publishRevision>>
+  try {
+    published = await revisions.publishRevision(
+      tenant.id,
+      project.id,
+      found.revision.pageId,
+      revisionId,
+      {
+        mergeRevision: input.mergeRevision,
+        headRevision: input.headRevision ?? null,
+        source: input.source,
+        sourceId: input.sourceId,
+        ...(input.publicationBoundary
+          ? {
+              publicationBoundary: input.publicationBoundary,
+              publicationRevision: input.publicationRevision ?? null,
+            }
+          : {}),
+        now: BigInt(nowUnixSeconds()),
+      }
+    )
+  } catch (error) {
+    if (!(error instanceof PublicationEvidenceError)) throw error
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        param: 'state',
-        description: `Only draft revisions promote; ${revisionId} is ${found.revision.state}.`,
+        description: error.message,
       }),
     }
-  const published = await revisions.publishRevision(
-    tenant.id,
-    project.id,
-    found.revision.pageId,
-    revisionId,
-    {
-      mergeRevision: input.mergeRevision,
-      headRevision: input.headRevision ?? null,
-      now: BigInt(nowUnixSeconds()),
-    }
-  )
+  }
   if (!published)
     return {
       data: null,
       error: getError('projects/docs-draft-conflict'),
     }
+  if (input.publicationBoundary) {
+    const page = await repository.resolvePageRef(
+      tenant.id,
+      project.id,
+      found.revision.pageId
+    )
+    if (page?.page.entityId)
+      await software.setEntityDocDepth(
+        tenant.id,
+        project.id,
+        page.page.entityId,
+        'documented',
+        page.page.id
+      )
+  }
   return { data: serializeRevision(published.revision), error: null }
 }
 

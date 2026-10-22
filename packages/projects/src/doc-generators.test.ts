@@ -522,6 +522,19 @@ describe('generator registry', () => {
   it('exposes every family through generateReference with contract fingerprints', () => {
     const snapshots: Record<(typeof DOC_GENERATOR_NAMES)[number], unknown> = {
       'mcp-tool-registry': { tools: [{ name: 'docs_context' }] },
+      'error-catalog': {
+        errors: [
+          {
+            code: 'billing/unpaid',
+            domain: 'billing',
+            message: 'Unpaid',
+            status: 409,
+            retryable: false,
+            owner: 'billing',
+            state: 'active',
+          },
+        ],
+      },
       openapi: {
         title: 'API',
         operations: [{ operationId: 'a.b', method: 'get', path: '/a' }],

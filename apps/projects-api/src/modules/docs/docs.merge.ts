@@ -17,6 +17,7 @@ import { refreshGeneratedSections } from './docs.generators.js'
 import * as revisions from './docs.revisions.repository.js'
 import { resolveDocsImpact } from './docs.resolver.js'
 import * as resolverRepository from './docs.resolver.repository.js'
+import { finalizeRunDocs } from './docs.reflex.js'
 
 /**
  * M18 post-merge reconciliation. Runs without an active AI when code
@@ -51,6 +52,14 @@ export async function reconcilePostMerge(
     input.runId
   )
   if (!run) return { data: null, error: getError('projects/run-not-found') }
+  if (!observed)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'Provider merge publication requires server-observed provider evidence.',
+      }),
+    }
 
   const warnings: string[] = []
 
@@ -214,6 +223,13 @@ export async function reconcilePostMerge(
             snapshot: input.mcpSnapshot,
           })
         } else if (section.owner === 'generated-openapi') {
+          if (page.key === 'api/reference') {
+            pendingGeneratedSections.push(section.id)
+            warnings.push(
+              `Section ${section.id} uses a locally collected canonical contract; the hosted integration registry cannot replace it.`
+            )
+            continue
+          }
           if (!openapiSnapshot) {
             pendingGeneratedSections.push(section.id)
             warnings.push(
@@ -286,6 +302,21 @@ export async function reconcilePostMerge(
     }
   }
 
+  if (observed) {
+    try {
+      const reflex = await finalizeRunDocs(
+        organizationId,
+        project.id,
+        run.id,
+        input.mergeRevision
+      )
+      if (reflex) warnings.push(...reflex.warnings)
+    } catch {
+      warnings.push(
+        'Docs reference reconciliation needs attention; saved observations can retry.'
+      )
+    }
+  }
   const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id, {
     publishedOnly: true,
   })

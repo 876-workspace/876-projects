@@ -194,14 +194,16 @@ describe('applyDocsOperation patch', () => {
         key: 'live-admission',
         entityId: 'swent_1',
         lifecycle: 'active',
-      })
+      }),
+      undefined
     )
     expect(mocks.software.setEntityDocDepth).toHaveBeenCalledWith(
       'ten_1',
       'prj_1',
       'swent_1',
       'outline',
-      'dpg_2'
+      'dpg_2',
+      undefined
     )
   })
 
@@ -237,7 +239,7 @@ describe('applyDocsOperation patch', () => {
         mode: 'overview',
         audience: 'developer',
         visibility: 'internal',
-      } as any,
+      } as unknown as DocsApplyPatchInput['createPage'],
     })
     expect(missing.error?.code).toBe('projects/invalid-request')
     expect(mocks.apply.createPage).not.toHaveBeenCalled()
@@ -251,7 +253,7 @@ describe('applyDocsOperation patch', () => {
         mode: 'overview',
         audience: 'developer',
         visibility: 'internal',
-      } as any,
+      },
     })
     expect(whitespaceOnly.error?.code).toBe('projects/invalid-request')
     expect(mocks.apply.createPage).not.toHaveBeenCalled()

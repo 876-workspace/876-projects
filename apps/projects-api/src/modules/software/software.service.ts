@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto'
+import { bindingIdentityKey } from './software.binding-identity.js'
+import { getLogger } from '../../platform/logger.js'
 import type {
   SoftwareBindingInput,
   SoftwareEntityInput,
@@ -43,9 +44,10 @@ export async function projectIdentityKinds(
 export function findEntityById(
   tenantId: string,
   projectId: string,
-  entityId: string
+  entityId: string,
+  transaction?: Prisma.TransactionClient
 ) {
-  return repository.getById(tenantId, projectId, entityId)
+  return repository.getById(tenantId, projectId, entityId, transaction)
 }
 
 export function findEntityByKey(
@@ -73,14 +75,16 @@ export function setEntityDocDepth(
   projectId: string,
   entityId: string,
   docDepth: 'stub' | 'outline' | 'documented',
-  docPageId?: string | null
+  docPageId?: string | null,
+  transaction?: Prisma.TransactionClient
 ) {
   return repository.setDocDepth(
     tenantId,
     projectId,
     entityId,
     docDepth,
-    docPageId
+    docPageId,
+    transaction
   )
 }
 
@@ -461,7 +465,10 @@ export async function upsert(
       summary: input.summary ?? null,
       lifecycle: input.lifecycle,
       docDepth: input.docDepth,
-      reviewState: input.reviewState ?? 'proposed',
+      reviewState:
+        input.confidence === 'low' && input.evidenceSource !== 'human'
+          ? 'proposed'
+          : (input.reviewState ?? 'proposed'),
       origin: 'agent',
       evidenceSource: input.evidenceSource,
       confidence: input.confidence,
@@ -474,6 +481,16 @@ export async function upsert(
       createdAt: now,
       updatedAt: now,
     })
+    getLogger('software').info(
+      {
+        projectId: scope.projectId,
+        entityId: created.id,
+        confidence: created.confidence,
+        reviewState: created.reviewState,
+        lowConfidenceEntitiesCreated: created.confidence === 'low' ? 1 : 0,
+      },
+      'software.entity-created'
+    )
     return { data: serializeEntity(created), error: null }
   } catch (error) {
     if (
@@ -759,11 +776,6 @@ export async function addBinding(
     return { data: null, error: getError('projects/software-entity-not-found') }
   let locator = input.locator
   if (input.kind === 'path' || input.kind === 'symbol') {
-    if (!input.repositoryId)
-      return {
-        data: null,
-        error: getError('projects/software-binding-invalid'),
-      }
     try {
       locator = normalizeRepositoryPath(locator)
     } catch {
@@ -788,16 +800,13 @@ export async function addBinding(
       }
   }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const identityKey = createHash('sha256')
-    .update(
-      JSON.stringify([
-        input.repositoryId ?? null,
-        input.kind,
-        locator,
-        input.symbolName ?? null,
-      ])
-    )
-    .digest('hex')
+  const identityKey = bindingIdentityKey(
+    scope.projectId,
+    input.repositoryId ?? null,
+    input.kind,
+    locator,
+    input.symbolName ?? null
+  )
   const binding = await repository.upsertBinding({
     id: generateId('softwareBinding'),
     tenantId: scope.tenantId,

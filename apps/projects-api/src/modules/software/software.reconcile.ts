@@ -1,10 +1,12 @@
 import type {
   DocsHealth,
   SoftwareReconcileInput,
+  SoftwareReconcileResult,
 } from '@876/projects/contracts'
 import { normalizeRepositoryPath } from '@876/projects/contracts'
 
 import { getError } from '../../http/errors.js'
+import type { ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { evaluateRunDocs } from '../docs/docs.reconcile.js'
@@ -26,7 +28,10 @@ export async function reconcile(
   organizationId: string,
   projectRef: string,
   input: SoftwareReconcileInput
-) {
+): Promise<
+  | { data: SoftwareReconcileResult; error: null }
+  | { data: null; error: ProjectsError }
+> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
