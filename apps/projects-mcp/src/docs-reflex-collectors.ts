@@ -82,6 +82,7 @@ export async function prepareCompletionReferences(
           sourceId: reference.sourceId,
           revision: local.observation.vcs?.revision ?? null,
           owner: reference.owner ?? undefined,
+          sourceEvidence: local.observation,
           removed: reference.collectorKey === '876-error-registry',
         })
         bytes += Buffer.byteLength(JSON.stringify(fresh))
@@ -107,6 +108,14 @@ export async function prepareCompletionReferences(
     } else if (local.committed && final.committed)
       docs.acceptedLocalCommit = final.observation.vcs?.revision ?? undefined
     docs.source = final.observation
+    for (const reference of docs.references ?? [])
+      reference.sourceEvidence = {
+        ...local.observation,
+        worktree: {
+          clean: Boolean(local.committed && final.committed),
+          scope: local.observation.rootPath || null,
+        },
+      }
   } catch {
     docs.referenceFailures = ['*']
     warnings.push(
@@ -188,6 +197,7 @@ export async function prepareWorkReferences(
           sourceId: source.data.id,
           revision: local.observation.vcs?.revision ?? null,
           removed,
+          sourceEvidence: local.observation,
         })
         references.push(snapshot)
       } catch {

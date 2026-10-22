@@ -128,6 +128,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'documentation.manage',
     'authorize args.projectId against the project grant'
   ),
+  docs_annotate_error: orchestratorWrite(
+    'documentation.manage',
+    'authorize args.projectId against the project grant'
+  ),
   docs_apply: workerWrite(
     'documentation.propose',
     'authorize args.runId against the run grant',

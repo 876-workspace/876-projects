@@ -3,6 +3,7 @@ import { open, realpath } from 'node:fs/promises'
 import { resolve, relative, basename } from 'node:path'
 import ts from 'typescript'
 import { parse as parseYaml } from 'yaml'
+import { HttpStatus } from '@876/core/types/errors'
 import {
   docsCollectorSnapshotSchema,
   errorCatalogSnapshotSchema,
@@ -72,7 +73,23 @@ export function collectErrorRegistry(text: string, owner: string | null) {
     true
   )
   const errors: ErrorCatalogSnapshot['errors'] = []
+  const knownStatusImport = source.statements.some(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      /(?:^@876\/core(?:\/types\/errors)?$|(?:^|\/)types\/errors$)/.test(
+        statement.moduleSpecifier.text
+      ) &&
+      statement.importClause?.namedBindings &&
+      ts.isNamedImports(statement.importClause.namedBindings) &&
+      statement.importClause.namedBindings.elements.some(
+        (element) =>
+          element.name.text === 'HttpStatus' &&
+          (!element.propertyName || element.propertyName.text === 'HttpStatus')
+      )
+  )
   let staticRegistry = false
+  let unresolvedRegistry = false
   function visit(node: ts.Node) {
     if (
       ts.isVariableDeclaration(node) &&
@@ -84,7 +101,13 @@ export function collectErrorRegistry(text: string, owner: string | null) {
       let value = node.initializer
       while (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))
         value = value.expression
-      if (ts.isObjectLiteralExpression(value)) staticRegistry = true
+      if (ts.isObjectLiteralExpression(value)) {
+        staticRegistry = true
+        if (
+          value.properties.some((property) => ts.isSpreadAssignment(property))
+        )
+          unresolvedRegistry = true
+      }
     }
     if (
       ts.isPropertyAssignment(node) &&
@@ -98,7 +121,15 @@ export function collectErrorRegistry(text: string, owner: string | null) {
             ? [
                 [
                   property.name.getText(source).replace(/^['"]|['"]$/g, ''),
-                  literal(property.initializer),
+                  knownStatusImport &&
+                  ts.isPropertyAccessExpression(property.initializer) &&
+                  property.initializer.expression.getText(source) ===
+                    'HttpStatus'
+                    ? (HttpStatus[
+                        property.initializer.name
+                          .text as keyof typeof HttpStatus
+                      ] ?? null)
+                    : literal(property.initializer),
                 ] as const,
               ]
             : []
@@ -129,6 +160,10 @@ export function collectErrorRegistry(text: string, owner: string | null) {
     } else ts.forEachChild(node, visit)
   }
   visit(source)
+  if (unresolvedRegistry)
+    throw new Error(
+      'Composed registries require their bounded static fragments; unresolved entries cannot be treated as removals.'
+    )
   if (!errors.length && !staticRegistry)
     throw new Error('No static namespaced error registry entries were found.')
   return errorCatalogSnapshotSchema.parse({
@@ -281,7 +316,7 @@ export function collectOpenApi(text: string, yaml = false) {
 export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
   {
     key: '876-error-registry',
-    version: '1',
+    version: '2',
     collect: (text, context) => collectErrorRegistry(text, context.owner),
   },
   {
@@ -301,6 +336,7 @@ export async function collectDocsSnapshot(
     revision: string | null
     owner?: string
     removed?: boolean
+    sourceEvidence?: import('@876/projects/contracts').DocsSourceEvidence
   },
   collectors: readonly DocsCollector[] = DEFAULT_DOCS_COLLECTORS
 ): Promise<DocsCollectorSnapshot> {
@@ -349,6 +385,7 @@ export async function collectDocsSnapshot(
     collectorLatencyMs: performance.now() - started,
     fingerprint: fingerprintJsonContract('collector-snapshot', payload)
       .fingerprint,
+    sourceEvidence: input.sourceEvidence,
     payload,
   })
   if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_DOCS_SNAPSHOT_BYTES)

@@ -3,7 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   docsCollectResultSchema,
-  errorAnnotationPatchSchema,
+  errorAnnotationInputSchema,
+  errorAnnotationResultSchema,
 } from '@876/projects/contracts'
 import { requireWriteCapability } from './authorization'
 import type { Config } from './config'
@@ -16,6 +17,52 @@ export function registerDocsCollectorTools(
   client: ProjectsOperatorClient,
   config: Config
 ) {
+  server.registerTool(
+    'docs_annotate_error',
+    {
+      description:
+        'Update one error explanation with explicit origin evidence and an optimistic version. Identical semantic retries succeed; a reference refresh failure reports the committed annotation separately.',
+      inputSchema: z.strictObject({
+        projectId: z
+          .string()
+          .min(1)
+          .describe('Project owning the error catalog.'),
+        code: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe('Stable namespaced error code.'),
+        input: errorAnnotationInputSchema.describe(
+          'Annotation patch, observed version and explicit authored origin evidence.'
+        ),
+      }),
+      outputSchema: errorAnnotationResultSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      const denied = requireWriteCapability(config, 'documentation.manage', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
+      const result = await client.docs.annotateError(
+        config.organizationId,
+        args.projectId,
+        args.code,
+        args.input
+      )
+      return result.error
+        ? toolError(result.error)
+        : toolSuccess(
+            `Annotation ${result.data.status}; reference ${result.data.reference}.`,
+            result.data
+          )
+    })
+  )
   server.registerTool(
     'docs_collect_reference',
     {
@@ -52,18 +99,6 @@ export function registerDocsCollectorTools(
           .describe(
             'Existing semantic entity to receive the reference, when known.'
           ),
-        annotations: z
-          .array(
-            z.strictObject({
-              code: z.string().min(1).max(300),
-              annotation: errorAnnotationPatchSchema,
-            })
-          )
-          .max(5)
-          .default([])
-          .describe(
-            'Optional error meaning, trigger and recovery patches. Editing an existing explanation requires its observed annotationVersion as expectedVersion.'
-          ),
       }),
       outputSchema: docsCollectResultSchema,
       annotations: {
@@ -78,11 +113,6 @@ export function registerDocsCollectorTools(
         projectId: args.projectId,
       })
       if (denial) return denial
-      if (args.annotations.length && args.collector !== '876-error-registry')
-        return toolError(
-          'projects/invalid-request',
-          'Annotations apply to an error catalog.'
-        )
       const directory = args.directory ?? process.env.INIT_CWD ?? process.cwd()
       const local = await observeLocalProjectSource(directory)
       const source = await client.software.observeSource(
@@ -112,21 +142,19 @@ export function registerDocsCollectorTools(
         local.committed && final.committed
           ? (final.observation.vcs?.revision ?? undefined)
           : undefined
-      let result = await client.docs.collect(
+      snapshot.sourceEvidence = {
+        ...local.observation,
+        worktree: {
+          clean: Boolean(local.committed && final.committed),
+          scope: local.observation.rootPath,
+        },
+      }
+      const result = await client.docs.collect(
         config.organizationId,
         args.projectId,
         { entityId: args.entityId, snapshot, acceptedLocalCommit }
       )
       if (result.error) return toolError(result.error)
-      for (const annotation of args.annotations) {
-        result = await client.docs.annotateError(
-          config.organizationId,
-          args.projectId,
-          annotation.code,
-          annotation.annotation
-        )
-        if (result.error) return toolError(result.error)
-      }
       return toolSuccess(
         'Reference checked against its authoritative local source.',
         result.data

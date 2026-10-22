@@ -7,10 +7,37 @@ import {
   collectOpenApi,
   readCollectorEntry,
   redactContract,
+  collectDocsSnapshot,
 } from './docs-collectors'
 import { referenceCollectorForPath } from './docs-reflex-collectors'
+import { readFileSync } from 'node:fs'
+import billingFixture from './__fixtures__/docs/billing-reference.json'
 
 describe('bounded authoritative collectors', () => {
+  it('collects representative shared Billing registry enum statuses without executing its source', () => {
+    const registry = readFileSync(
+      new URL('./__fixtures__/docs/billing-errors.fixture.ts', import.meta.url),
+      'utf8'
+    )
+    expect(collectErrorRegistry(registry, 'Billing').errors).toEqual(
+      billingFixture.errors
+    )
+    expect(billingFixture.originalErrorCount).toBe(171)
+  })
+  it('preserves real Billing security, path parameters, request schemas and error refs', () => {
+    const collected = collectOpenApi(JSON.stringify(billingFixture.openapi))
+    expect(billingFixture.originalOperationCount).toBe(624)
+    expect(collected.operations).toHaveLength(2)
+    expect(
+      collected.operations.find((operation) => operation.method === 'POST')
+        ?.requestBody
+    ).toMatchObject({ required: true })
+    expect(
+      collected.operations.find((operation) => operation.method === 'GET')
+        ?.parameters
+    ).toContainEqual(expect.objectContaining({ name: 'roleId', in: 'path' }))
+    expect(collected.document).toEqual(billingFixture.openapi)
+  })
   it('extracts static 876 errors without evaluating code', () => {
     expect(
       collectErrorRegistry(
@@ -121,10 +148,65 @@ describe('bounded authoritative collectors', () => {
         'under 1 MB'
       )
       await expect(readCollectorEntry(root, 'link.json')).rejects.toThrow()
+      await expect(
+        readCollectorEntry(root, join(root, 'openapi.json'))
+      ).rejects.toThrow()
       expect(await readCollectorEntry(root, 'openapi.json')).toBe('{}')
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  it('redacts private keys, bearer/JWT values and secret schema defaults before upload', () => {
+    const sample = {
+      headers: { Authorization: 'Bearer test_value_that_is_not_a_real_secret' },
+      privateKey: '-----BEGIN PRIVATE KEY-----fixture-----END PRIVATE KEY-----',
+      jwtExample: 'eyJmaXh0dXJl.eyJmaXh0dXJl.signature',
+      properties: {
+        password: { type: 'string', default: 'sensitive-default' },
+        apiToken: { type: 'string', example: 'sensitive-token' },
+      },
+      server:
+        'https://user:pass@example.test/api?api_key=sensitive-query&version=1',
+    }
+    const redacted = JSON.stringify(redactContract(sample))
+    expect(redacted).not.toMatch(
+      /sensitive-default|sensitive-token|sensitive-query|user:pass|BEGIN PRIVATE|eyJmaXh0dXJl/
+    )
+    expect(redacted).toContain('version=1')
+  })
+  it('bounds the normalized snapshot separately from the collector input size', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'docs-large-snapshot-'))
+    try {
+      await writeFile(
+        join(root, 'openapi.json'),
+        JSON.stringify({
+          openapi: '3.1.0',
+          info: { title: 'Large', version: '1' },
+          paths: {},
+          components: { description: 'x'.repeat(3 * 1024 * 1024) },
+        })
+      )
+      await expect(
+        collectDocsSnapshot({
+          key: 'openapi',
+          directory: root,
+          path: 'openapi.json',
+          sourceId: 'source',
+          revision: null,
+        })
+      ).rejects.toThrow('snapshot exceeds')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+  it('rejects composed registries instead of interpreting unresolved imports as removed errors', () => {
+    expect(() =>
+      collectErrorRegistry(
+        'export const ERRORS = { ...BILLING_ERRORS }',
+        'Billing'
+      )
+    ).toThrow('Composed registries')
   })
 
   it('selects only bounded supported reference entry points', () => {

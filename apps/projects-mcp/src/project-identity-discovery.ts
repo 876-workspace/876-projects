@@ -107,7 +107,9 @@ export async function discoverProjectIdentity(
             ? 'Rust'
             : 'Go'
       dependencies = ['fastapi', 'django', 'flask'].filter((dependency) =>
-        new RegExp(`(?:^|[\\s"'])${dependency}(?:[\\s="'])`, 'im').test(text)
+        new RegExp(`(?:^|[\\s"'])${dependency}(?:[\\s="'<>!~])`, 'im').test(
+          text
+        )
       )
     }
     manifests.push({

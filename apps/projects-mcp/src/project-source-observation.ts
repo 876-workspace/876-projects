@@ -85,6 +85,9 @@ export async function observeLocalProjectSource(directory: string): Promise<{
     if (inspected++ === 80) break
     if (
       entry.name === 'node_modules' ||
+      /^(?:credentials?(?:\.|$)|secret(?:[-_.]|$))|\.(?:pem|key|p12|pfx)$/i.test(
+        entry.name
+      ) ||
       (entry.name.startsWith('.') && entry.name !== '.github')
     )
       continue
@@ -99,6 +102,12 @@ export async function observeLocalProjectSource(directory: string): Promise<{
         .digest('hex'),
       kind: repository ? 'git' : 'workspace',
       rootPath,
+      worktree: {
+        clean: Boolean(
+          revision && acceptedRevision === revision && status === ''
+        ),
+        scope: rootPath || null,
+      },
       vcs: repository
         ? {
             provider:

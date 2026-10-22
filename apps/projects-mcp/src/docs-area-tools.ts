@@ -3,9 +3,9 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   docsAreaContextSchema,
+  docsAreaSessionSchema,
+  docsAreaBatchResultSchema,
   docsApplyPatchInputSchema,
-  docsPublishInputSchema,
-  projectSourceSchema,
 } from '@876/projects/contracts'
 import { requireWriteCapability } from './authorization'
 import type { Config } from './config'
@@ -21,60 +21,66 @@ export function registerDocsAreaTools(
     'docs_document_area',
     {
       description:
-        'Document this area: prepare bounded local evidence and existing semantic Docs, or complete evidence-supported patches and publish at the strongest available local boundary. No GitHub or Git required. Read implementation before supplying prose; preserve unaffected sections and cite provenance.',
+        'Document this area: prepare a bounded investigation session, then atomically publish up to eight evidence-supported patches. Completion requires the prepare session and a stable batchId; retries return the original batch result. No GitHub or Git required.',
       inputSchema: z.strictObject({
         projectId: z
           .string()
           .min(1)
-          .describe('Project owning this software and its Docs.'),
+          .describe('Project owning the documentation.'),
         topic: z
           .string()
           .trim()
           .min(1)
           .max(300)
-          .describe('Bounded semantic area to learn and document.'),
+          .describe('Bounded semantic area to investigate.'),
         directory: z
           .string()
           .min(1)
           .max(2000)
           .optional()
           .describe(
-            'Local source directory; defaults to the host working directory.'
+            'Local source directory, defaulting to the host working directory.'
           ),
         scopeHints: z
           .array(z.string().min(1).max(1024))
           .max(20)
           .default([])
-          .describe(
-            'Optional project-relative paths already known to belong to the area.'
-          ),
+          .describe('Known project-relative investigation paths.'),
         stage: z
           .enum(['prepare', 'complete'])
           .default('prepare')
-          .describe(
-            'Prepare learning context or publish investigated patches.'
-          ),
+          .describe('Prepare a learning session or atomically complete it.'),
         orientation: z
           .boolean()
           .default(false)
+          .describe('Prepare a bounded, unreviewed Start here orientation.'),
+        areaSessionId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Server-issued learning session returned by prepare.'),
+        batchId: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
           .describe(
-            'Create the optional one-time bounded Start here orientation.'
+            'Stable completion idempotency key; retain it for retries.'
           ),
         patches: z
           .array(docsApplyPatchInputSchema)
           .max(8)
           .default([])
-          .describe(
-            'Minimal evidence-supported Docs patches for the completion stage.'
-          ),
+          .describe('Minimal evidence-supported patches to publish together.'),
       }),
       outputSchema: z.object({
         context: docsAreaContextSchema.optional(),
-        source: projectSourceSchema,
+        session: docsAreaSessionSchema.optional(),
+        batch: docsAreaBatchResultSchema.optional(),
         workflow: z.array(z.string()),
         published: z.array(z.string()),
-        boundary: docsPublishInputSchema.optional(),
       }),
+      // Prepare creates a session; only completion has durable batch replay.
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -90,19 +96,35 @@ export function registerDocsAreaTools(
       const local = await observeLocalProjectSource(
         args.directory ?? process.env.INIT_CWD ?? process.cwd()
       )
+      if (args.stage === 'complete') {
+        if (!args.areaSessionId || !args.batchId || !args.patches.length)
+          return toolError(
+            'projects/invalid-request',
+            'Completion requires areaSessionId, stable batchId and evidence-supported patches.'
+          )
+        const result = await client.docs.areaPublish(
+          config.organizationId,
+          args.projectId,
+          {
+            areaSessionId: args.areaSessionId,
+            batchId: args.batchId,
+            source: local.observation,
+            patches: args.patches,
+          }
+        )
+        if (result.error) return toolError(result.error)
+        return toolSuccess(
+          'Area batch published atomically with immutable examination evidence.',
+          { batch: result.data, workflow: [], published: result.data.published }
+        )
+      }
       const source = await client.software.observeSource(
         config.organizationId,
         args.projectId,
         local.observation
       )
       if (source.error) return toolError(source.error)
-      const context = await client.docs.areaContext(
-        config.organizationId,
-        args.projectId,
-        { topic: args.topic, scopeHints: args.scopeHints }
-      )
-      if (context.error) return toolError(context.error)
-      if (args.orientation && args.stage === 'prepare') {
+      if (args.orientation) {
         const existing = await client.docs.areaContext(
           config.organizationId,
           args.projectId,
@@ -110,91 +132,40 @@ export function registerDocsAreaTools(
         )
         if (existing.error) return toolError(existing.error)
         if (existing.data.pages.some((page) => page.page.key === 'start-here'))
-          return toolSuccess(
-            'Project orientation already exists. Deepen individual areas through bounded learning.',
-            {
-              context: existing.data,
-              source: source.data,
-              workflow: [],
-              published: [],
-            }
-          )
-      }
-      if (args.stage === 'prepare')
-        return toolSuccess(
-          'Bounded learning context ready. Investigate only this area, then complete evidence-supported patches.',
-          {
-            context: context.data,
-            source: source.data,
+          return toolSuccess('Project orientation already exists.', {
+            context: existing.data,
+            workflow: [],
             published: [],
-            workflow: [
-              ...(args.orientation
-                ? [
-                    'Create one start-here overview from the returned manifests and bounded top-level layout only. Explain purpose, major areas, high-level architecture, terminology and where to learn more. Do not scan the full repository. Set section provenance scope=orientation and reviewState=unreviewed. Do not establish inferred entity navigation.',
-                  ]
-                : []),
-              'Search existing concepts, aliases and Docs before creating anything; extend an existing page when possible.',
-              'Inspect the bounded source scope and its relevant tests/settings/contracts. Do not recursively document the repository.',
-              'Prefer semantic names; generic folder or file names are suggestions, not established navigation.',
-              'Populate only supported sections. Cite sourceId, paths, revision and origin in section provenance; mark invented examples agent-created.',
-              'Use docs_apply for drafts, or complete this action with minimal patches. Speculation does not change Docs; accepted decisions remain rationale until implemented.',
-            ],
-          }
-        )
-      if (!args.patches.length)
-        return toolError(
-          'projects/invalid-request',
-          'Completion requires evidence-supported patches.'
-        )
-      const boundary = docsPublishInputSchema.parse({
-        boundary: local.committed ? 'local-commit' : 'run-completion',
-        revision: local.committed ? local.observation.vcs?.revision : null,
-      })
-      const published: string[] = []
-      for (const patch of args.patches) {
-        if (
-          args.orientation &&
-          (patch.createPage?.key !== 'start-here' ||
-            patch.sections.some(
-              (section) =>
-                section.provenance?.scope !== 'orientation' ||
-                section.provenance.reviewState !== 'unreviewed'
-            ))
-        )
-          return toolError(
-            'projects/invalid-request',
-            'Orientation creates one start-here page with orientation/unreviewed provenance.'
-          )
-        if (
-          patch.sections.some(
-            (section) =>
-              !section.provenance || !section.provenance.sources.length
-          )
-        )
-          return toolError(
-            'projects/invalid-request',
-            'Learning patches require section evidence and provenance.'
-          )
-        const applied = await client.docs.apply(
-          config.organizationId,
-          args.projectId,
-          patch
-        )
-        if (applied.error) return toolError(applied.error)
-        if (applied.data.operation !== 'patch')
-          throw new Error('Unexpected Docs operation.')
-        const result = await client.docs.publish(
-          config.organizationId,
-          args.projectId,
-          applied.data.revisionId,
-          boundary
-        )
-        if (result.error) return toolError(result.error)
-        published.push(applied.data.pageKey)
+          })
       }
+      const result = await client.docs.areaPrepare(
+        config.organizationId,
+        args.projectId,
+        {
+          topic: args.topic,
+          scopeHints: args.scopeHints,
+          sourceId: source.data.id,
+          source: local.observation,
+          orientation: args.orientation,
+        }
+      )
+      if (result.error) return toolError(result.error)
       return toolSuccess(
-        'Area documentation published with recorded evidence.',
-        { source: source.data, workflow: [], published, boundary }
+        'Bounded learning session ready. Complete using its areaSessionId and a stable batchId.',
+        {
+          ...result.data,
+          published: [],
+          workflow: [
+            ...(args.orientation
+              ? [
+                  'Inspect only returned manifests and top-level layout. Create one start-here overview with scope=orientation and reviewState=unreviewed.',
+                ]
+              : []),
+            'Search concepts, aliases and existing Docs first. Investigate only the named area and its necessary implementation, tests, settings and contracts.',
+            'Use semantic concepts. Extend existing sections, preserve unaffected prose and cite the source paths/revision actually examined. Mark invented examples agent-created.',
+            'Keep speculation out of behavioral Docs. Complete with minimal patches in one atomic batch; a changed workspace downgrades publication strength without rewriting investigation provenance.',
+          ],
+        }
       )
     })
   )

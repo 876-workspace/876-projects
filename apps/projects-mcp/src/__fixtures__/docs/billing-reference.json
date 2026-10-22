@@ -1,0 +1,290 @@
+{
+  "source": "876 shared Billing registry (packages/core/src/lib/errors/billing.ts) and Billing OpenAPI (apps/billing-api/contracts/v1/openapi.json), inspected 2026-10-22; bounded sanitized representatives",
+  "originalErrorCount": 171,
+  "originalOperationCount": 624,
+  "errors": [
+    {
+      "code": "accounting/already-posted",
+      "domain": "accounting",
+      "message": "This journal entry is already posted.",
+      "status": 409,
+      "retryable": null,
+      "owner": "Billing",
+      "state": "active"
+    },
+    {
+      "code": "accounting/already-reversed",
+      "domain": "accounting",
+      "message": "This journal entry has already been reversed.",
+      "status": 409,
+      "retryable": null,
+      "owner": "Billing",
+      "state": "active"
+    },
+    {
+      "code": "accounting/default-account-invalid",
+      "domain": "accounting",
+      "message": "The account is not valid for this purpose.",
+      "status": 422,
+      "retryable": null,
+      "owner": "Billing",
+      "state": "active"
+    },
+    {
+      "code": "accounting/default-account-missing",
+      "domain": "accounting",
+      "message": "No account is configured for this purpose.",
+      "status": 422,
+      "retryable": null,
+      "owner": "Billing",
+      "state": "active"
+    }
+  ],
+  "openapi": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "876 Billing API",
+      "version": "0.1.0",
+      "description": "Owns Billing database access, financial business rules, provider integrations, and versioned HTTP contracts."
+    },
+    "paths": {
+      "/roles": {
+        "post": {
+          "security": [
+            {
+              "tenantOAuth": []
+            }
+          ],
+          "summary": "Create a custom Billing role",
+          "tags": ["Access"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleCreateParams"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "billing_role created",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "data": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "object": {
+                            "const": "billing_role"
+                          }
+                        },
+                        "required": ["object", "id"],
+                        "type": "object"
+                      },
+                      "error": {
+                        "type": "null"
+                      }
+                    },
+                    "required": ["data", "error"],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "4XX": {
+              "description": "Client-safe error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "data": {
+                        "type": "null"
+                      },
+                      "error": {
+                        "$ref": "#/components/schemas/AppError"
+                      }
+                    },
+                    "required": ["data", "error"],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/roles/{roleId}": {
+        "get": {
+          "security": [
+            {
+              "tenantOAuth": []
+            }
+          ],
+          "summary": "Retrieve a Billing role",
+          "tags": ["Access"],
+          "parameters": [
+            {
+              "in": "path",
+              "name": "roleId",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "billing_role returned",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "data": {
+                        "additionalProperties": true,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "object": {
+                            "const": "billing_role"
+                          }
+                        },
+                        "required": ["object", "id"],
+                        "type": "object"
+                      },
+                      "error": {
+                        "type": "null"
+                      }
+                    },
+                    "required": ["data", "error"],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "4XX": {
+              "description": "Client-safe error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "data": {
+                        "type": "null"
+                      },
+                      "error": {
+                        "$ref": "#/components/schemas/AppError"
+                      }
+                    },
+                    "required": ["data", "error"],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "tenantOAuth": {
+          "type": "oauth2",
+          "description": "Delegated 876 access token for an active Billing organization member.",
+          "flows": {
+            "authorizationCode": {
+              "authorizationUrl": "http://127.0.0.1:4000/api/v1/oauth/authorize",
+              "tokenUrl": "http://127.0.0.1:4000/api/v1/oauth/token",
+              "scopes": {}
+            }
+          }
+        }
+      },
+      "schemas": {
+        "RoleCreateParams": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "description": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 80,
+              "minLength": 2,
+              "type": "string"
+            },
+            "permissions": {
+              "items": {
+                "enum": [
+                  "billing:access",
+                  "dashboard:read",
+                  "customers:read",
+                  "customers:write",
+                  "catalog:read",
+                  "catalog:write",
+                  "sales:read",
+                  "sales:write",
+                  "subscriptions:read",
+                  "subscriptions:write",
+                  "reports:read",
+                  "settings:read",
+                  "currencies:read",
+                  "currencies:write",
+                  "taxes:read",
+                  "taxes:write",
+                  "members:read",
+                  "members:write",
+                  "roles:read",
+                  "roles:write",
+                  "vendors:read",
+                  "vendors:write",
+                  "purchases:read",
+                  "purchases:write",
+                  "banking:read",
+                  "banking:write",
+                  "payments:read",
+                  "payments:write"
+                ],
+                "type": "string"
+              },
+              "maxItems": 28,
+              "type": "array"
+            },
+            "slug": {
+              "pattern": "^[a-z0-9_]{2,50}$",
+              "type": "string"
+            }
+          },
+          "required": ["slug", "name", "permissions"],
+          "type": "object"
+        },
+        "AppError": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "param": {
+              "type": "string"
+            }
+          },
+          "required": ["code", "message"],
+          "type": "object"
+        }
+      }
+    }
+  }
+}

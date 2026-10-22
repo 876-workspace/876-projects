@@ -18,6 +18,23 @@ async function fixture() {
   return path
 }
 
+it('observes FastAPI from a bounded pyproject manifest', async () => {
+  const directory = await fixture()
+  await writeFile(
+    join(directory, 'pyproject.toml'),
+    '[project]\nname = "sample"\ndependencies = ["fastapi>=0.100", "uvicorn"]\n'
+  )
+  expect(
+    (await discoverProjectIdentity(directory, '', null)).manifests
+  ).toContainEqual(
+    expect.objectContaining({
+      path: 'pyproject.toml',
+      dependencies: ['fastapi'],
+      language: 'Python',
+    })
+  )
+})
+
 it('reads only project-root metadata and emits dependency names without scripts or secrets', async () => {
   const directory = await fixture()
   await mkdir(join(directory, 'apps', 'example'), { recursive: true })
