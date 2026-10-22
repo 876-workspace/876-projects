@@ -124,6 +124,23 @@ function* candidateStarts(rule: RecurrenceRule): Generator<number> {
   }
 }
 
+export function nextOccurrence(
+  rule: RecurrenceRule,
+  at: number
+): RecurrenceOccurrence | null {
+  let produced = 0
+  for (const start of candidateStarts(rule)) {
+    if (rule.until !== null && start > rule.until) break
+    if (rule.count !== null && produced >= rule.count) break
+    if (produced >= MAX_RECURRENCE_OCCURRENCES) break
+    produced += 1
+    const end =
+      rule.durationSeconds === null ? null : start + rule.durationSeconds
+    if ((end ?? start) >= at) return { start, end }
+  }
+  return null
+}
+
 /**
  * Expands a stored recurrence rule into occurrences overlapping
  * `[windowStart, windowEnd]` (both inclusive, Unix seconds).

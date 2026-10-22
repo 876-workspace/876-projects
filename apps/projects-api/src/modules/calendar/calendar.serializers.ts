@@ -4,6 +4,7 @@ import type {
   WorkRecurrenceRule,
   WorkReminder,
 } from '@876/work'
+import type { MyWork } from '@876/projects/contracts'
 
 import {
   fromDbUnixSeconds,
@@ -212,6 +213,7 @@ export type SerializedMyWork = {
   assignedIssues: SerializedMyWorkIssue[]
   upcomingEvents: SerializedEvent[]
   dueReminders: SerializedDueReminder[]
+  sectionErrors?: MyWork['sectionErrors']
 }
 
 export type SerializedEventTombstone = {

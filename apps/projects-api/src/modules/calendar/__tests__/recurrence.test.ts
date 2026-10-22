@@ -2,11 +2,36 @@ import { describe, expect, it } from 'vitest'
 
 import {
   expandOccurrences,
+  nextOccurrence,
   MAX_RECURRENCE_OCCURRENCES,
   type RecurrenceRule,
 } from '../recurrence.js'
 
 const DAY = 86400
+
+describe('nextOccurrence', () => {
+  it('retains an ongoing occurrence and advances after it ends', () => {
+    const recurring = rule('daily', utc(2026, 10, 20))
+    expect(nextOccurrence(recurring, recurring.startsAt + DAY + 1800)).toEqual({
+      start: recurring.startsAt + DAY,
+      end: recurring.startsAt + DAY + 3600,
+    })
+    expect(nextOccurrence(recurring, recurring.startsAt + DAY + 3601)).toEqual({
+      start: recurring.startsAt + 2 * DAY,
+      end: recurring.startsAt + 2 * DAY + 3600,
+    })
+  })
+
+  it('does not revive a series exhausted by count or until', () => {
+    const start = utc(2026, 10, 20)
+    expect(
+      nextOccurrence(rule('daily', start, { count: 1 }), start + DAY)
+    ).toBeNull()
+    expect(
+      nextOccurrence(rule('daily', start, { until: start }), start + DAY)
+    ).toBeNull()
+  })
+})
 
 function utc(
   year: number,
@@ -104,9 +129,7 @@ describe('recurrence expansion', () => {
     expect(occurrences).toHaveLength(3)
     const gaps = occurrences
       .slice(1)
-      .map(
-        (occurrence, index) => occurrence.start - occurrences[index].start
-      )
+      .map((occurrence, index) => occurrence.start - occurrences[index].start)
     expect(gaps).toEqual([14 * DAY, 14 * DAY])
   })
 

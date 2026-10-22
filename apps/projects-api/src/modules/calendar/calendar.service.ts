@@ -6,6 +6,7 @@ import type {
 } from '@876/work'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { toClientError } from '../../http/result.js'
 import {
   PROJECTS_SYSTEM_ACTOR,
   projectsEventWorkContext,
@@ -28,7 +29,11 @@ import type {
   CalendarIssueRow,
   UpdateEventLinkParams,
 } from './calendar.repository.js'
-import { expandOccurrences, type RecurrenceRule } from './recurrence.js'
+import {
+  expandOccurrences,
+  nextOccurrence,
+  type RecurrenceRule,
+} from './recurrence.js'
 import {
   serializeDueReminder,
   serializeReminder,
@@ -356,6 +361,7 @@ export async function listEvents(
 
   const data: SerializedEvent[] = []
   for (const event of events) {
+    if (event.status === 'CANCELLED') continue
     const link = linksByEventId.get(event.id)
     if (!link || !belongsToProjectEvent(event, link)) continue
     const serialized = await serializeProjectWorkEvent(
@@ -1213,70 +1219,41 @@ export async function getMyWork(
     .map(toMyWorkIssue)
 
   const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
+  const sectionErrors: NonNullable<SerializedMyWork['sectionErrors']> = {}
   if (calendarEnabled) {
     const events = await listEvents(organizationId, {})
-    if (events.error) return { data: null, error: events.error }
-    upcomingEvents.push(
-      ...events.data.filter(
-        (event) =>
-          event.attendees.some((attendee) => attendee.userId === userId) &&
-          (event.endsAt ?? event.startsAt) >= moment
-      )
-    )
+    if (events.error) {
+      sectionErrors.upcomingEvents = toClientError(events.error)
+    } else
+      for (const event of events.data) {
+        const attendee = event.attendees.find(
+          (attendee) => attendee.userId === userId
+        )
+        if (attendee?.response === 'declined') continue
+        if (!attendee && event.createdBy !== userId) continue
+
+        const rule = eventRecurrenceRule(event)
+        if (rule) {
+          const occurrence = nextOccurrence(rule, moment)
+          if (occurrence)
+            upcomingEvents.push({
+              ...event,
+              startsAt: occurrence.start,
+              endsAt: occurrence.end,
+            })
+        } else if ((event.endsAt ?? event.startsAt) >= moment) {
+          upcomingEvents.push(event)
+        }
+      }
     upcomingEvents.sort((a, b) => a.startsAt - b.startsAt)
   }
 
-  const dueReminders: SerializedDueReminder[] = []
-  if (!calendarEnabled) {
-    return {
-      data: {
-        object: 'my-work',
-        userId,
-        assignedIssues,
-        upcomingEvents,
-        dueReminders,
-      },
-      error: null,
-    }
+  let dueReminders: SerializedDueReminder[] = []
+  if (calendarEnabled) {
+    const due = await listDueReminders(organizationId, moment, userId)
+    if (due.error) sectionErrors.dueReminders = toClientError(due.error)
+    else dueReminders = due.data
   }
-  const active = await listProjectReminders(organizationId, {
-    status: 'SCHEDULED',
-    userId,
-  })
-  if (active.error) return { data: null, error: active.error }
-  for (const reminder of active.reminders) {
-    if (reminder.createdBy !== userId) continue
-    const baseResult = await effectiveWorkReminderBase(
-      organizationId,
-      tenantId,
-      reminder
-    )
-    if (baseResult.error) return { data: null, error: baseResult.error }
-    if (baseResult.base === null) continue
-    const base = baseResult.base
-    const rule = await retrieveWorkRule(organizationId, reminder.id)
-    if (rule.error) return { data: null, error: rule.error }
-    if (!rule.rule) {
-      if (base <= moment)
-        dueReminders.push(serializeDueReminder(reminder, tenantId, null, base))
-      continue
-    }
-    const occurrences = expandOccurrences(
-      workRuleToRecurrenceRule(rule.rule, base),
-      base,
-      moment
-    )
-    if (occurrences.length === 0) continue
-    dueReminders.push(
-      serializeDueReminder(
-        reminder,
-        tenantId,
-        rule.rule,
-        occurrences[occurrences.length - 1].start
-      )
-    )
-  }
-  dueReminders.sort((a, b) => a.dueAt - b.dueAt)
 
   return {
     data: {
@@ -1285,6 +1262,7 @@ export async function getMyWork(
       assignedIssues,
       upcomingEvents,
       dueReminders,
+      sectionErrors,
     },
     error: null,
   }

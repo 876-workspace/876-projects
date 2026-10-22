@@ -77,6 +77,27 @@ describe('MyWorkIssues', () => {
 })
 
 describe('MyWorkEvents', () => {
+  it('shows an event failure without claiming there are no events', async () => {
+    render(
+      await MyWorkEvents({
+        myWork: loaded(
+          myWork({
+            sectionErrors: {
+              upcomingEvents: {
+                code: 'projects/internal-error',
+                message: 'Unavailable.',
+              },
+            },
+          })
+        ),
+      })
+    )
+    expect(
+      screen.getByText('This section could not be loaded')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('No upcoming events')).not.toBeInTheDocument()
+  })
+
   it('states that nothing is upcoming', async () => {
     render(await MyWorkEvents({ myWork: loaded(myWork()) }))
 
@@ -122,6 +143,27 @@ describe('MyWorkEvents', () => {
 })
 
 describe('MyWorkReminders', () => {
+  it('shows a reminder failure without claiming nothing is due', async () => {
+    render(
+      await MyWorkReminders({
+        myWork: loaded(
+          myWork({
+            sectionErrors: {
+              dueReminders: {
+                code: 'projects/internal-error',
+                message: 'Unavailable.',
+              },
+            },
+          })
+        ),
+      })
+    )
+    expect(
+      screen.getByText('This section could not be loaded')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('No reminders due')).not.toBeInTheDocument()
+  })
+
   it('states that nothing is due', async () => {
     render(await MyWorkReminders({ myWork: loaded(myWork()) }))
 

@@ -19,6 +19,13 @@ export function workClient() {
   return create876WorkServiceClient({
     baseUrl: process.env.WORK_API_URL,
     credential: serviceCredential(),
+    fetch: (url, options) =>
+      fetch(url, {
+        ...options,
+        signal: options?.signal
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(10_000)])
+          : AbortSignal.timeout(10_000),
+      }),
   })
 }
 

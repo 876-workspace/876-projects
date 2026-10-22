@@ -9,7 +9,9 @@ import {
 } from './service-credential.js'
 
 function fakeCredential(headers: Record<string, string>) {
-  const headersFor = vi.fn(async () => ({ data: headers, error: null }) as const)
+  const headersFor = vi.fn(
+    async () => ({ data: headers, error: null }) as const
+  )
   return {
     credential: { headersFor } as unknown as ServiceCredential,
     headersFor,
@@ -82,6 +84,25 @@ describe('projects service credential', () => {
       error: { code: 'work/not-configured', message: expect.any(String) },
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('bounds Work reads with a ten-second deadline', async () => {
+    const { credential } = fakeCredential({ 'x-876-service-token': 'tok_work' })
+    resetServiceCredentialForTest(credential)
+    const deadline = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal)
+    try {
+      await workClient().calendars.list('org_1', { limit: 1 })
+      const signal = fetchMock.mock.calls[0]?.[1]?.signal
+      expect(timeout).toHaveBeenCalledWith(10_000)
+      expect(signal?.aborted).toBe(false)
+      deadline.abort()
+      expect(signal?.aborted).toBe(true)
+    } finally {
+      timeout.mockRestore()
+    }
   })
 
   it('sends exactly the credential headers on a Billing request with no legacy key', async () => {
