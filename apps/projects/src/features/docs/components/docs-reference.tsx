@@ -398,6 +398,12 @@ export function DocsReference({
                         {entry.annotation?.meaning ? (
                           <p className="mt-2">{entry.annotation.meaning}</p>
                         ) : null}
+                        {entry.annotationProvenance?.origin ===
+                          'agent-inferred' &&
+                        entry.annotationProvenance.reviewState !==
+                          'reviewed' ? (
+                          <p className="text-fg-muted text-[12px]">Inferred</p>
+                        ) : null}
                         {entry.annotation?.trigger ? (
                           <p className="mt-2">
                             Trigger: {entry.annotation.trigger}

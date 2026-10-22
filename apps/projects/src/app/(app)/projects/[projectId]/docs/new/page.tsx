@@ -77,7 +77,7 @@ export default async function NewDocsPage({
       orgId,
       projectId,
       result.data.revisionId,
-      { boundary: 'run-completion', revision: null }
+      { boundary: 'workspace-observation', revision: null }
     )
     if (published.error)
       redirect(
