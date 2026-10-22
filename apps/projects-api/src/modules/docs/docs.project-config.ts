@@ -12,6 +12,7 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './docs.project-config.repository.js'
+import { archetypesForCapabilities } from '@876/projects/software-detection'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -36,11 +37,18 @@ export async function getProjectConfig(
     scope.data.tenant.id,
     scope.data.project.id
   )
+  const capabilities = row
+    ? []
+    : await software.projectCapabilities(
+        scope.data.tenant.id,
+        scope.data.project.id
+      )
   const inferredArchetypes = row
     ? null
     : [
-        ...new Set(
-          (
+        ...new Set([
+          ...archetypesForCapabilities(capabilities),
+          ...(
             await software.listEntities(
               scope.data.tenant.id,
               scope.data.project.id,
@@ -48,8 +56,8 @@ export async function getProjectConfig(
             )
           ).map((entity) =>
             archetypeForProfile(softwareProfileSchema.parse(entity.profile))
-          )
-        ),
+          ),
+        ]),
       ]
   const config = row
     ? docsProjectConfigSchema.parse({

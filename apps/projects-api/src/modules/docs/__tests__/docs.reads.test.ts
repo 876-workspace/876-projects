@@ -5,6 +5,11 @@ const mocks = vi.hoisted(() => ({
   projects: { resolveProject: vi.fn() },
   pages: { resolvePageRef: vi.fn() },
   repository: {
+    publishedRevision: vi.fn().mockResolvedValue({
+      publicationBoundary: 'run-completion',
+      publicationRevision: null,
+      mergeRevision: null,
+    }),
     listReaderPages: vi.fn(),
     getPageWithSections: vi.fn(),
     listPageRevisions: vi.fn(),

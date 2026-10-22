@@ -5,7 +5,7 @@ export * from './issues.serializers.js'
 export {
   createIssueTransaction,
   type TransactionRepo as IssueTransaction,
-} from './issues.repository.js'
+} from './issues.service.js'
 export * from './issue-links.schemas.js'
 export * from './issue-links.serializers.js'
 export {

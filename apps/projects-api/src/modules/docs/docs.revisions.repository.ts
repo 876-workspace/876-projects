@@ -40,6 +40,7 @@ export async function getRevisionWithSections(
 export async function getPageSections(tenantId: string, pageId: string) {
   return prisma.docsSection.findMany({
     where: { tenantId, pageId },
+    include: { generatedSource: true },
     orderBy: { order: 'asc' },
   })
 }
@@ -48,7 +49,7 @@ export async function getDraftForRun(
   tenantId: string,
   projectId: string,
   pageId: string,
-  runId: string
+  runId: string | null
 ): Promise<RevisionWithSections | null> {
   const revision = await prisma.docsRevision.findFirst({
     where: { tenantId, projectId, pageId, runId, state: 'draft' },
@@ -147,7 +148,13 @@ export async function publishRevision(
   projectId: string,
   pageId: string,
   revisionId: string,
-  options: { mergeRevision: string; headRevision?: string | null; now: bigint }
+  options: {
+    mergeRevision: string | null
+    headRevision?: string | null
+    publicationBoundary?: 'provider-merge' | 'local-commit' | 'run-completion'
+    publicationRevision?: string | null
+    now: bigint
+  }
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
     await lockDocsHierarchy(tx, tenantId, projectId)
@@ -203,6 +210,7 @@ export async function publishRevision(
           bodyMarkdown: live.bodyMarkdown,
           contentFormat: live.contentFormat,
           contentJson: live.contentJson,
+          provenance: live.provenance,
           version: live.version,
           baseVersion: live.version,
           baseBodyMarkdown: live.bodyMarkdown,
@@ -286,6 +294,9 @@ export async function publishRevision(
       data: {
         state: 'published',
         mergeRevision: options.mergeRevision,
+        publicationBoundary: options.publicationBoundary ?? 'provider-merge',
+        publicationRevision:
+          options.publicationRevision ?? options.mergeRevision,
         headRevision: options.headRevision ?? revision.headRevision,
         publishedAt: options.now,
       },
@@ -332,6 +343,7 @@ export async function publishRevision(
       data: finalSections.map((section) => ({
         ...section,
         contentJson: section.contentJson ?? PrismaRuntime.JsonNull,
+        provenance: section.provenance ?? PrismaRuntime.JsonNull,
       })),
     })
     const removedIds = sections
@@ -356,10 +368,13 @@ export async function publishRevision(
             order: snapshot.order,
             owner: snapshot.owner,
             bodyMarkdown: snapshot.bodyMarkdown,
+            possiblyStale: false,
             contentFormat: snapshot.contentFormat,
             contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
+            provenance: snapshot.provenance ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision: options.mergeRevision,
+            verifiedRevision:
+              options.publicationRevision ?? options.mergeRevision,
             verifiedAt: options.now,
             updatedAt: options.now,
           },
@@ -380,8 +395,10 @@ export async function publishRevision(
             bodyMarkdown: snapshot.bodyMarkdown,
             contentFormat: snapshot.contentFormat,
             contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
+            provenance: snapshot.provenance ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision: options.mergeRevision,
+            verifiedRevision:
+              options.publicationRevision ?? options.mergeRevision,
             verifiedAt: options.now,
             createdAt: options.now,
             updatedAt: options.now,

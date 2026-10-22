@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express'
+import { projectSourceObservationSchema } from '@876/projects/contracts'
+import { observeProjectSource, listProjectSources } from './software.sources.js'
 import { reconcileDurably } from './software.obligation-service.js'
 
 import { sendProjectsResult } from '../../http/result.js'
@@ -34,6 +36,26 @@ export async function list(req: Request, res: Response) {
     after: query.starting_after,
   })
   return sendProjectsResult(res, result)
+}
+
+export async function observeSource(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await observeProjectSource(
+      params.organizationId,
+      params.projectId,
+      projectSourceObservationSchema.parse(req.body)
+    )
+  )
+}
+
+export async function listSources(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await listProjectSources(params.organizationId, params.projectId)
+  )
 }
 
 export async function upsert(req: Request, res: Response) {

@@ -105,6 +105,9 @@ export async function refreshGeneratedSections(
       version: section.version + 1,
       sourceFingerprint: generated.fingerprint,
       verifiedRevision: input.verifiedSha,
+      publicationBoundary:
+        input.publicationBoundary ??
+        (input.verifiedSha ? 'provider-merge' : 'run-completion'),
       verifiedAt: now,
       updatedAt: now,
       generator: generated.generator,

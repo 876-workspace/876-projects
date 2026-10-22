@@ -402,6 +402,7 @@ describe('readDocsContext', () => {
     expect(data.computedObligations).toHaveLength(1)
     expect(data.fingerprints).toHaveLength(1)
     expect(data.generatorsAvailable).toEqual([
+      'error-catalog',
       'mcp-tool-registry',
       'openapi',
       'typedoc',

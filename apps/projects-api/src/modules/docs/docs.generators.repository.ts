@@ -22,6 +22,7 @@ export async function refreshSection(
     version: number
     sourceFingerprint: string
     verifiedRevision: string | null
+    publicationBoundary?: 'provider-merge' | 'local-commit' | 'run-completion'
     verifiedAt: bigint
     updatedAt: bigint
     generator: string
@@ -60,6 +61,7 @@ export async function refreshSection(
       where: { id: sectionId },
       data: {
         bodyMarkdown: input.bodyMarkdown,
+        possiblyStale: false,
         version: { increment: 1 },
         sourceFingerprint: input.sourceFingerprint,
         verifiedRevision: input.verifiedRevision,
@@ -128,7 +130,14 @@ export async function refreshSection(
         state: 'published',
         baseRevision: page.publishedRevisionId,
         baseStructureVersion: page.structureVersion,
-        mergeRevision: input.verifiedRevision,
+        mergeRevision:
+          (input.publicationBoundary ?? 'provider-merge') === 'provider-merge'
+            ? input.verifiedRevision
+            : null,
+        publicationBoundary:
+          input.publicationBoundary ??
+          (input.verifiedRevision ? 'provider-merge' : 'run-completion'),
+        publicationRevision: input.verifiedRevision,
         draftedByKind: 'generator',
         draftedById: null,
         reason: `Refresh ${input.generator} reference from its canonical source.`,
@@ -145,6 +154,7 @@ export async function refreshSection(
             bodyMarkdown: row.bodyMarkdown,
             contentFormat: row.contentFormat,
             contentJson: row.contentJson ?? Prisma.JsonNull,
+            provenance: row.provenance ?? Prisma.JsonNull,
             version: row.version,
             baseVersion: row.id === sectionId ? row.version - 1 : row.version,
             baseBodyMarkdown:

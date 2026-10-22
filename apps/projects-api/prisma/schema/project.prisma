@@ -1,4 +1,7 @@
 model Project {
+  docsErrorAnnotations DocsErrorAnnotation[]
+  sources               ProjectSource[]
+  docsReflexStates       DocsReflexState[]
   id                    String  @id
   tenantId              String  @map("tenant_id")
   name                  String

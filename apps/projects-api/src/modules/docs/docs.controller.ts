@@ -1,4 +1,13 @@
 import type { Request, Response } from 'express'
+import { z } from 'zod'
+import { docsAreaInputSchema } from '@876/projects/contracts'
+import {
+  docsCollectInputSchema,
+  errorAnnotationPatchSchema,
+} from '@876/projects/contracts'
+import { collectReference, annotateError } from './docs.collectors.js'
+import { readDocsArea } from './docs.area.js'
+import { pendingObservation } from './docs.reflex.js'
 
 import { sendProjectsResult } from '../../http/result.js'
 import * as applyService from './docs.apply.js'
@@ -19,7 +28,10 @@ import {
   revisionsQuerySchema,
   searchQuerySchema,
 } from './docs.schemas.js'
-import { docsProjectConfigInputSchema } from '@876/projects/contracts'
+import {
+  docsProjectConfigInputSchema,
+  docsPublishInputSchema,
+} from '@876/projects/contracts'
 
 export async function readContext(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
@@ -27,6 +39,80 @@ export async function readContext(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.readDocsContext(params.organizationId, params.projectId, body)
+  )
+}
+
+export async function pending(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ runId: z.string().min(1) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await pendingObservation(
+      params.organizationId,
+      params.projectId,
+      params.runId
+    )
+  )
+}
+
+export async function publish(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ revisionId: z.string().min(1) })
+    .parse(req.params)
+  const input = docsPublishInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await revisions.publishDraft(
+      params.organizationId,
+      params.projectId,
+      params.revisionId,
+      {
+        mergeRevision: null,
+        publicationBoundary: input.boundary,
+        publicationRevision: input.revision,
+        headRevision: input.revision,
+      }
+    )
+  )
+}
+
+export async function areaContext(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await readDocsArea(
+      params.organizationId,
+      params.projectId,
+      docsAreaInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function collect(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await collectReference(
+      params.organizationId,
+      params.projectId,
+      docsCollectInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function annotate(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ code: z.string().min(1).max(300) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await annotateError(
+      params.organizationId,
+      params.projectId,
+      params.code,
+      errorAnnotationPatchSchema.parse(req.body)
+    )
   )
 }
 

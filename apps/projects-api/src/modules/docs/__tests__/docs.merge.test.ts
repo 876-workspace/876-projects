@@ -34,6 +34,7 @@ vi.mock('../docs.reconcile.repository.js', () => mocks.obligations)
 vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.generators.js', () => mocks.generators)
 vi.mock('../docs.reconcile.js', () => mocks.reconcile)
+vi.mock('../docs.reflex.js', () => ({ finalizeRunDocs: vi.fn() }))
 vi.mock('../docs.resolver.repository.js', () => mocks.bindings)
 vi.mock('../../integration/integration.snapshot.js', () => mocks.snapshot)
 
@@ -144,6 +145,27 @@ const INPUT = {
 }
 
 describe('reconcilePostMerge', () => {
+  it('does not replace a locally collected API contract with the hosted integration registry', async () => {
+    mocks.context.listPagesByEntityIds.mockResolvedValue([
+      {
+        id: 'dpg_1',
+        key: 'api/reference',
+        entityId: 'swent_1',
+        sections: [
+          { id: 'dsec_g', key: 'openapi', owner: 'generated-openapi' },
+        ],
+      },
+    ])
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.generators.refreshGeneratedSections).not.toHaveBeenCalled()
+    expect(result.data?.pendingGeneratedSections).toContain('dsec_g')
+  })
+
   it('resolves, promotes, refreshes, verifies, and records health', async () => {
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
       repositoryId: 'repo_1',

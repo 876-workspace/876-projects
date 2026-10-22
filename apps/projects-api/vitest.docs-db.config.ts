@@ -19,6 +19,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/docs/__tests__/progressive-docs.integration.test.ts',
       'src/modules/docs/__tests__/docs.persistence.integration.test.ts',
       'src/modules/docs/__tests__/docs.reader-policy.integration.test.ts',
       'src/modules/software/software-binding-moves.integration.test.ts',

@@ -30,7 +30,12 @@ const READER_WHERE = {
     {
       OR: [
         { entityId: null },
-        { entity: { docDepth: { in: ['outline', 'documented'] } } },
+        {
+          entity: {
+            docDepth: { in: ['outline', 'documented'] },
+            reviewState: 'accepted',
+          },
+        },
       ],
     },
   ],

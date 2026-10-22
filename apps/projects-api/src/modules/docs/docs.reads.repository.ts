@@ -32,11 +32,46 @@ const READER_PAGE = {
     {
       OR: [
         { entityId: null },
-        { entity: { docDepth: { in: ['outline', 'documented'] } } },
+        {
+          entity: {
+            docDepth: { in: ['outline', 'documented'] },
+            reviewState: 'accepted',
+          },
+        },
       ],
     },
   ],
 } satisfies Prisma.DocsPageWhereInput
+
+export function relevantPageIds(
+  tenantId: string,
+  projectId: string,
+  terms: string[],
+  entityIds: string[]
+) {
+  return prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      ...READER_PAGE,
+      OR: [
+        ...(entityIds.length ? [{ entityId: { in: entityIds } }] : []),
+        ...terms.flatMap((term) => [
+          { title: { contains: term, mode: 'insensitive' as const } },
+          { summary: { contains: term, mode: 'insensitive' as const } },
+          {
+            aliases: {
+              some: { alias: { contains: term, mode: 'insensitive' as const } },
+            },
+          },
+        ]),
+      ],
+    },
+    select: { id: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 8,
+  })
+}
 
 export async function listReaderPages(
   tenantId: string,
@@ -88,6 +123,21 @@ export async function listPageRevisions(
     },
     orderBy: { createdAt: 'desc' },
     take: Math.min(Math.max(limit, 1), 100),
+  })
+}
+
+export function publishedRevision(
+  tenantId: string,
+  projectId: string,
+  revisionId: string
+) {
+  return prisma.docsRevision.findFirst({
+    where: { id: revisionId, tenantId, projectId, state: 'published' },
+    select: {
+      publicationBoundary: true,
+      publicationRevision: true,
+      mergeRevision: true,
+    },
   })
 }
 

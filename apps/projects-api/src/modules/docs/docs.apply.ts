@@ -90,6 +90,31 @@ async function applyPatch(
       ),
     }
   for (const section of input.sections) {
+    for (const source of section.provenance?.sources ?? []) {
+      if (
+        source.sourceId &&
+        !(await software.findProjectSource(
+          tenant.id,
+          project.id,
+          source.sourceId
+        ))
+      )
+        return {
+          data: null,
+          error: invalidRequest(
+            'sections.provenance.sources.sourceId',
+            'Provenance sources must belong to this Project.'
+          ),
+        }
+    }
+    if (section.provenance?.trust === 'provider-verified')
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.provenance.trust',
+          'Provider verification is recorded by provider reconciliation, not supplied by an authored patch.'
+        ),
+      }
     if (
       section.remove &&
       (!section.sectionId || section.expectedVersion == null)
@@ -314,7 +339,11 @@ async function applyPatch(
     const match =
       (section.sectionId ? byId.get(section.sectionId) : undefined) ??
       byKey.get(section.key)
-    if (match && match.owner.startsWith(GENERATED_OWNER_PREFIX))
+    if (
+      match &&
+      (match.owner.startsWith(GENERATED_OWNER_PREFIX) ||
+        match.generatedSource?.generator === 'error-catalog')
+    )
       return {
         data: null,
         error: invalidRequest(
@@ -342,12 +371,9 @@ async function applyPatch(
     }
   }
 
-  const open = await revisions.getDraftForRun(
-    tenant.id,
-    project.id,
-    pageId,
-    input.runId
-  )
+  const open = input.runId
+    ? await revisions.getDraftForRun(tenant.id, project.id, pageId, input.runId)
+    : null
   const now = BigInt(nowUnixSeconds())
   const saved = await applyRepository.upsertDraftSections(
     open ? open.revision.id : null,
@@ -386,6 +412,7 @@ async function applyPatch(
         bodyMarkdown: section.bodyMarkdown,
         contentFormat: section.contentFormat,
         contentJson: undefined,
+        ...(section.provenance ? { provenance: section.provenance } : {}),
         version: (match?.version ?? 0) + 1,
         removed: section.remove === true,
       }

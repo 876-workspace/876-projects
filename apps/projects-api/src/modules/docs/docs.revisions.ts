@@ -9,6 +9,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import * as software from '../software/index.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 
@@ -48,6 +49,9 @@ function serializeRevision(row: DocsRevisionRow): DocsRevision {
     baseRevision: row.baseRevision,
     headRevision: row.headRevision,
     mergeRevision: row.mergeRevision,
+    publicationBoundary:
+      row.publicationBoundary as DocsRevision['publicationBoundary'],
+    publicationRevision: row.publicationRevision,
     draftedBy: {
       kind: row.draftedByKind as 'execution' | 'user',
       id: row.draftedById,
@@ -203,7 +207,12 @@ export async function publishDraft(
   organizationId: string,
   projectRef: string,
   revisionId: string,
-  input: { mergeRevision: string; headRevision?: string | null }
+  input: {
+    mergeRevision: string | null
+    headRevision?: string | null
+    publicationBoundary?: 'provider-merge' | 'local-commit' | 'run-completion'
+    publicationRevision?: string | null
+  }
 ) {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
@@ -226,6 +235,21 @@ export async function publishDraft(
         description: `Only draft revisions promote; ${revisionId} is ${found.revision.state}.`,
       }),
     }
+  if (input.publicationBoundary === 'run-completion' && found.revision.runId) {
+    const run = await software.findRunForReconcile(
+      tenant.id,
+      project.id,
+      found.revision.runId
+    )
+    if (!run || run.result !== 'completed')
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description:
+            'Run completion publication requires a successfully completed Run.',
+        }),
+      }
+  }
   const published = await revisions.publishRevision(
     tenant.id,
     project.id,
@@ -234,6 +258,12 @@ export async function publishDraft(
     {
       mergeRevision: input.mergeRevision,
       headRevision: input.headRevision ?? null,
+      ...(input.publicationBoundary
+        ? {
+            publicationBoundary: input.publicationBoundary,
+            publicationRevision: input.publicationRevision ?? null,
+          }
+        : {}),
       now: BigInt(nowUnixSeconds()),
     }
   )
@@ -242,6 +272,21 @@ export async function publishDraft(
       data: null,
       error: getError('projects/docs-draft-conflict'),
     }
+  if (input.publicationBoundary) {
+    const page = await repository.resolvePageRef(
+      tenant.id,
+      project.id,
+      found.revision.pageId
+    )
+    if (page?.page.entityId)
+      await software.setEntityDocDepth(
+        tenant.id,
+        project.id,
+        page.page.entityId,
+        'documented',
+        page.page.id
+      )
+  }
   return { data: serializeRevision(published.revision), error: null }
 }
 

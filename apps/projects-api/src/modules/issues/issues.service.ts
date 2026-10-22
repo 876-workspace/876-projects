@@ -16,6 +16,14 @@ import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { summarizeLinks } from './issue-links.service.js'
 import * as repository from './issues.repository.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+
+export type TransactionRepo = repository.TransactionRepo
+export function createIssueTransaction(
+  tx: Prisma.TransactionClient
+): TransactionRepo {
+  return repository.createIssueTransaction(tx)
+}
 import type {
   CreateIssueBody,
   ListIssuesQuery,

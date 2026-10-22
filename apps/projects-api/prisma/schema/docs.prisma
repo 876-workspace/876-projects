@@ -42,6 +42,62 @@ model DocsPage {
   @@map("projects_docs_pages")
 }
 
+model DocsReflexState {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  projectId   String @map("project_id")
+  runId       String @map("run_id")
+  dirty       Boolean @default(false)
+  status      String @default("pending")
+  observation Json
+  metrics     Json
+  updatedAt   BigInt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, runId])
+  @@index([tenantId, projectId, status])
+  @@map("projects_docs_reflex_states")
+}
+
+model DocsCollectorSnapshot {
+  id               String @id
+  tenantId         String @map("tenant_id")
+  projectId        String @map("project_id")
+  sourceId         String @map("source_id")
+  collectorKey     String @map("collector_key")
+  collectorVersion String @map("collector_version")
+  sourcePath       String @map("source_path")
+  trust            String
+  observedRevision String? @map("observed_revision")
+  fingerprint      String
+  payload          Json
+  history          Json @default("[]")
+  collectedAt      BigInt @map("collected_at")
+
+  source ProjectSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, projectId, sourceId, collectorKey, sourcePath], map: "projects_docs_collector_snapshots_scope_key")
+  @@index([tenantId, projectId, collectorKey], map: "docs_collector_project_kind_idx")
+  @@map("projects_docs_collector_snapshots")
+}
+
+model DocsErrorAnnotation {
+  version    Int @default(1)
+  id         String @id
+  tenantId   String @map("tenant_id")
+  projectId  String @map("project_id")
+  code       String
+  annotation Json
+  provenance Json?
+  updatedAt  BigInt @map("updated_at")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, code])
+  @@map("projects_docs_error_annotations")
+}
+
 model DocsProjectConfig {
   id             String   @id
   tenantId       String   @map("tenant_id")
@@ -58,6 +114,8 @@ model DocsProjectConfig {
 }
 
 model DocsSection {
+  possiblyStale Boolean @default(false) @map("possibly_stale")
+  provenance        Json?
   id                String  @id
   tenantId          String  @map("tenant_id")
   projectId         String  @map("project_id")
@@ -89,6 +147,8 @@ model DocsSection {
 }
 
 model DocsRevision {
+  publicationBoundary String? @map("publication_boundary")
+  publicationRevision String? @map("publication_revision")
   id             String  @id
   tenantId       String  @map("tenant_id")
   projectId      String  @map("project_id")
@@ -124,6 +184,7 @@ model DocsRevision {
 }
 
 model DocsRevisionSection {
+  provenance    Json?
   id            String  @id
   revisionId    String  @map("revision_id")
   sectionId     String? @map("section_id")

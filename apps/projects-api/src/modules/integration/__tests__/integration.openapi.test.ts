@@ -68,9 +68,10 @@ describe('integration openapi registry', () => {
     const entry = (
       document.paths['/v1/integration/time-entries'] as Record<
         string,
-        { security?: unknown }
+        { security?: unknown; 'x-required-scopes'?: unknown }
       >
     ).get
-    expect(entry.security).toEqual([{ integrationBearer: ['time:read'] }])
+    expect(entry.security).toEqual([{ integrationBearer: [] }])
+    expect(entry['x-required-scopes']).toEqual(['time:read'])
   })
 })

@@ -13,8 +13,28 @@ export async function enqueue(
   input: SoftwareReconcileInput
 ) {
   const now = BigInt(Math.floor(Date.now() / 1000))
+  const stableInput = input.docs
+    ? {
+        ...input,
+        docs: {
+          ...input.docs,
+          ...(input.docs.source
+            ? { source: { ...input.docs.source, observedAt: 0 } }
+            : {}),
+          ...(input.docs.references
+            ? {
+                references: input.docs.references.map((reference) => ({
+                  ...reference,
+                  collectedAt: 0,
+                  collectorLatencyMs: 0,
+                })),
+              }
+            : {}),
+        },
+      }
+    : input
   const fingerprint = createHash('sha256')
-    .update(JSON.stringify(input))
+    .update(JSON.stringify(stableInput))
     .digest('hex')
   const row = await prisma.reconciliationObligation.upsert({
     where: {
@@ -32,7 +52,7 @@ export async function enqueue(
       runId: input.runId,
       sourceRef: input.sourceRef,
       fingerprint,
-      payload: input,
+      payload: JSON.parse(JSON.stringify(input)) as Prisma.InputJsonValue,
       createdAt: now,
       updatedAt: now,
       nextAttemptAt: now,

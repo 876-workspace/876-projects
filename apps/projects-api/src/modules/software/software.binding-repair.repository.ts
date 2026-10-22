@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { bindingIdentityKey } from './software.binding-identity.js'
 import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
@@ -25,11 +25,12 @@ export function retargetPathBinding(input: {
       include: { binding: true },
     })
     if (link.binding.kind !== 'path') return null
-    const identityKey = createHash('sha256')
-      .update(
-        JSON.stringify([link.binding.repositoryId, 'path', input.locator, null])
-      )
-      .digest('hex')
+    const identityKey = bindingIdentityKey(
+      input.projectId,
+      link.binding.repositoryId,
+      'path',
+      input.locator
+    )
     const binding = await tx.softwareBinding.upsert({
       where: {
         tenantId_identityKey: { tenantId: input.tenantId, identityKey },

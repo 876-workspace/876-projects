@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { bindingIdentityKey } from './software.binding-identity.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -830,9 +830,20 @@ export async function movePathBinding(
     },
   })
   if (!binding || binding.kind !== 'path') return false
-  const identityKey = createHash('sha256')
-    .update(JSON.stringify([binding.repositoryId, 'path', newPath, null]))
-    .digest('hex')
+  const owner =
+    binding.repositoryId === null
+      ? await tx.softwareBindingLink.findFirst({
+          where: { id: linkId, bindingId, tenantId: binding.tenantId },
+          select: { projectId: true },
+        })
+      : null
+  if (binding.repositoryId === null && !owner) return false
+  const identityKey = bindingIdentityKey(
+    owner?.projectId ?? '',
+    binding.repositoryId,
+    'path',
+    newPath
+  )
   await tx.$queryRaw<Array<{ acquired: number }>>(
     Prisma.sql`WITH binding_lock AS (
       SELECT pg_advisory_xact_lock(hashtext(${binding.tenantId}), hashtext(${identityKey}))
@@ -844,6 +855,9 @@ export async function movePathBinding(
       repositoryId: binding.repositoryId,
       kind: 'path',
       locator: newPath,
+      ...(binding.repositoryId === null
+        ? { links: { some: { projectId: owner!.projectId } } }
+        : {}),
       id: { not: binding.id },
     },
     select: { id: true },

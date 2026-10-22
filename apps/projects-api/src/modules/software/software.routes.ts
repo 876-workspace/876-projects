@@ -7,6 +7,16 @@ import * as controller from './software.controller.js'
 export function createSoftwareRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
+    '/sources',
+    [requireInternalKey, requireModules('documentation')],
+    controller.listSources
+  )
+  router.post(
+    '/sources/observe',
+    [requireInternalKey, requireModules('documentation')],
+    controller.observeSource
+  )
+  router.get(
     '/',
     [requireInternalKey, requireModules('documentation')],
     controller.list

@@ -156,6 +156,66 @@ function contract(
  * baseline uses bespoke keys) fall back to DEFAULT_SECTION_CONTRACT.
  */
 export const SECTION_CONTENT_CONTRACTS = {
+  authentication: contract(
+    'How callers authenticate and which scopes are required.',
+    'Credential mechanism and scopes; never credential values.'
+  ),
+  pagination: contract(
+    'How clients traverse result sets.',
+    'Cursor or page parameters, limits and continuation behavior.'
+  ),
+  'rate-limits': contract(
+    'Documented request limits and backoff behavior.',
+    'Limits, response metadata and retry policy supported by evidence.'
+  ),
+  idempotency: contract(
+    'How repeated requests are handled.',
+    'Idempotency key scope, retention and replay semantics.'
+  ),
+  webhooks: contract(
+    'Event delivery contracts and verification.',
+    'Events, signature verification, retries and deduplication.'
+  ),
+  'error-handling': contract(
+    'How API clients interpret and recover from failures.',
+    'Error envelope, stable codes and recovery links.'
+  ),
+  'common-workflows': contract(
+    'Evidence-supported sequences of API operations.',
+    'Prerequisites, ordered calls and observable outcome.'
+  ),
+  rules: contract(
+    'Durable business rules and their precedence.',
+    'Rules, priorities and exceptions.'
+  ),
+  calculation: contract(
+    'Calculation inputs, units, rounding and formulas.',
+    'Formula with units, rounding and worked result.'
+  ),
+  conditions: contract(
+    'When the rule applies, including exclusions.',
+    'Preconditions, exclusions and eligibility.'
+  ),
+  configuration: contract(
+    'Settings that control behavior, with safe defaults.',
+    'Setting name, type, default and effect; never secret values.'
+  ),
+  'edge-cases': contract(
+    'Boundary behavior supported by implementation evidence.',
+    'Boundary inputs, resulting behavior and recovery.'
+  ),
+  invariants: contract(
+    'Conditions the software always preserves.',
+    'Invariant and enforcement boundary.'
+  ),
+  inputs: contract(
+    'Inputs to the business rule and their meanings.',
+    'Input, type, units and valid range.'
+  ),
+  'related-concepts': contract(
+    'Related concepts a reader can explore.',
+    'Concept links and how they relate.'
+  ),
   purpose: contract(
     'User-facing problem and durable behavior in scope.',
     'What it does, for whom, and what is out of scope.',
@@ -324,6 +384,22 @@ export const DOCS_PROFILE_MAP: Record<
     sectionKeys: Array<keyof typeof SECTION_CONTENT_CONTRACTS>
   }
 > = {
+  'business-rule': {
+    modes: ['explanation', 'how-to'],
+    audiences: ['user', 'administrator', 'developer'],
+    sectionKeys: [
+      'purpose',
+      'conditions',
+      'inputs',
+      'rules',
+      'calculation',
+      'configuration',
+      'examples',
+      'edge-cases',
+      'permissions',
+      'related-concepts',
+    ],
+  },
   'product-feature': {
     modes: ['overview', 'how-to'],
     audiences: ['user', 'administrator', 'developer'],

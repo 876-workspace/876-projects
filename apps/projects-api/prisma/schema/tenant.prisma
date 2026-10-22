@@ -1,4 +1,7 @@
 model Tenant {
+  docsErrorAnnotations DocsErrorAnnotation[]
+  projectSources      ProjectSource[]
+  docsReflexStates    DocsReflexState[]
   aiModelObservations AiModelObservation[]
   aiModelAliases      AiModelAlias[]
   id                  String               @id
