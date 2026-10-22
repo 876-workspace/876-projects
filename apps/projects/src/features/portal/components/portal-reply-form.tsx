@@ -3,7 +3,7 @@
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 
 /**
  * Portal reply form. Posts to the portal route family, which resolves the
@@ -18,12 +18,14 @@ export function PortalReplyForm({
 }) {
   const router = useRouter()
   const [body, setBody] = useState('')
+  const requestId = useRef<string | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (pending || !body.trim()) return
+    requestId.current ??= crypto.randomUUID()
     setPending(true)
     setError(null)
     let response: Response | null = null
@@ -31,7 +33,12 @@ export function PortalReplyForm({
       response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ body: body.trim() }),
+        body: JSON.stringify({
+          body: body.trim(),
+          ...(endpoint.includes('/discussions/')
+            ? { requestId: requestId.current }
+            : {}),
+        }),
       })
     } catch {
       setError('The reply could not be posted.')
@@ -48,6 +55,7 @@ export function PortalReplyForm({
       return
     }
     setBody('')
+    requestId.current = null
     router.refresh()
   }
 
@@ -69,7 +77,10 @@ export function PortalReplyForm({
         disabled={pending}
         rows={4}
         required
-        onChange={(event) => setBody(event.target.value)}
+        onChange={(event) => {
+          setBody(event.target.value)
+          requestId.current = null
+        }}
         placeholder="Write a reply…"
       />
       {error ? (

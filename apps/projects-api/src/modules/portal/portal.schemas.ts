@@ -45,6 +45,7 @@ export type PortalCreateCommentBody = z.infer<
 >
 
 export const portalCreateDiscussionPostBodySchema = z.strictObject({
+  requestId: z.string().uuid().optional(),
   body: z.string().trim().min(1).max(20000),
 })
 

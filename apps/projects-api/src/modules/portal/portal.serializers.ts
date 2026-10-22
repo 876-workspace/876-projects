@@ -1,3 +1,4 @@
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -61,6 +62,10 @@ export type PortalDiscussion = {
   object: 'portal.discussion'
   id: string
   projectId: string
+  legacyTitle?: string | null
+  locked?: boolean
+  authorUserId?: string | null
+  actor?: SerializedDiscussion['actor']
   title: string
   body: string
   pinned: boolean
@@ -69,6 +74,7 @@ export type PortalDiscussion = {
 }
 
 export type PortalDiscussionPost = {
+  actor?: SerializedDiscussionPost['actor']
   object: 'portal.discussion-post'
   id: string
   discussionId: string
@@ -197,9 +203,13 @@ export function serializePortalDiscussion(
 ): PortalDiscussion {
   return {
     object: 'portal.discussion',
+    legacyTitle: row.title,
+    locked: row.locked,
+    authorUserId: row.authorUserId,
+    ...(row.actor ? { actor: row.actor } : {}),
     id: row.id,
     projectId: row.projectId,
-    title: row.title,
+    title: getPostDisplayTitle(row),
     body: row.body,
     pinned: row.pinned,
     createdAt: row.createdAt,
@@ -212,6 +222,7 @@ export function serializePortalDiscussionPost(
 ): PortalDiscussionPost {
   return {
     object: 'portal.discussion-post',
+    ...(row.actor ? { actor: row.actor } : {}),
     id: row.id,
     discussionId: row.discussionId,
     authorUserId: row.authorUserId,

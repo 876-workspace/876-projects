@@ -1,3 +1,5 @@
+import { loadMemberLabels } from '@/features/projects/member-labels'
+import { portalReplyRows } from '@/features/portal/post-pages'
 import 'server-only'
 
 import { apiJson } from '@876/core/api'
@@ -11,6 +13,7 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ projectId: string; discussionId: string }> }
 
 const replySchema = z.strictObject({
+  requestId: z.string().uuid().optional(),
   body: z.string().trim().min(1).max(20000),
 })
 
@@ -27,9 +30,7 @@ export async function POST(request: Request, { params }: Context) {
   const gate = await resolvePortalApiAccess(decodedProjectId)
   if (gate.response) return gate.response
 
-  const parsed = replySchema.safeParse(
-    await request.json().catch(() => null)
-  )
+  const parsed = replySchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success)
     return apiJson({ error: 'Enter a reply.' }, { status: 422 })
 
@@ -38,13 +39,16 @@ export async function POST(request: Request, { params }: Context) {
     gate.access.orgId,
     decodedProjectId,
     decodedDiscussionId,
-    { body: parsed.data.body }
+    parsed.data
   )
   if (result.error || !result.data) {
     const code = result.error?.code ?? ''
     if (code === 'projects/discussion-locked')
       return apiJson(
-        { error: result.error?.message ?? 'This discussion is locked.' },
+        {
+          error:
+            result.error?.message ?? 'Replies are turned off for this post.',
+        },
         { status: 409 }
       )
     if (code === 'projects/portal-forbidden')
@@ -66,4 +70,33 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   return apiJson({ data: result.data }, { status: 201 })
+}
+
+export async function GET(request: Request, { params }: Context) {
+  const { projectId, discussionId } = await params
+  const gate = await resolvePortalApiAccess(projectId)
+  if (gate.response) return gate.response
+  const query = z
+    .object({ startingAfter: z.string().trim().min(1).optional() })
+    .safeParse(Object.fromEntries(new URL(request.url).searchParams))
+  if (!query.success)
+    return apiJson({ error: 'Enter a valid cursor.' }, { status: 422 })
+  const result = await getPortalClient(gate.access.userId).retrieveDiscussion(
+    gate.access.orgId,
+    projectId,
+    discussionId,
+    query.data
+  )
+  if (result.error || !result.data)
+    return apiJson(
+      { error: 'Replies could not be loaded.' },
+      { status: result.error?.code === 'projects/portal-forbidden' ? 403 : 404 }
+    )
+  const members = await loadMemberLabels(gate.access.orgId)
+  return apiJson({
+    data: {
+      items: portalReplyRows(result.data.posts, members.labels),
+      hasMore: result.data.repliesHasMore ?? false,
+    },
+  })
 }

@@ -40,11 +40,9 @@ export function ProjectsNotificationList({
   return (
     <ul data-slot="notification-list" className="flex flex-col">
       {notifications.map((notification) => {
-        const href = subjectHref(
-          hrefFor,
-          notification.subjectType,
-          notification.subjectId
-        )
+        const href =
+          notification.href ??
+          subjectHref(hrefFor, notification.subjectType, notification.subjectId)
         return (
           <li
             key={notification.id}

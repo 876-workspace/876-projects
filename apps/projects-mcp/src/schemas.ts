@@ -912,27 +912,25 @@ export const discussionsListSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Return only Discussions explicitly linked to this Issue.'),
+      .describe('Return only Posts explicitly linked to this Issue.'),
     project: z
       .string()
       .trim()
       .min(1)
-      .describe(
-        'Project ID or key (such as CONSOLE) whose discussions to list.'
-      ),
+      .describe('Project ID or key (such as CONSOLE) whose Posts to list.'),
     limit: z
       .number()
       .int()
       .min(1)
       .max(100)
       .optional()
-      .describe('Maximum discussions per page (1 to 100).'),
+      .describe('Maximum Posts per page (1 to 100).'),
     startingAfter: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Discussion ID to page after.'),
+      .describe('Post ID to page after.'),
   })
   .strict()
 
@@ -942,8 +940,8 @@ export const discussionGetSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('Project ID or key (such as CONSOLE) owning the discussion.'),
-    discussion: z.string().trim().min(1).describe('Discussion ID to retrieve.'),
+      .describe('Project ID or key (such as CONSOLE) owning the Post.'),
+    discussion: z.string().trim().min(1).describe('Post ID to retrieve.'),
     includePosts: z
       .boolean()
       .optional()
@@ -966,12 +964,12 @@ export const discussionPostsListSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('Project ID or key (such as CONSOLE) owning the discussion.'),
+      .describe('Project ID or key (such as CONSOLE) owning the Post.'),
     discussion: z
       .string()
       .trim()
       .min(1)
-      .describe('Discussion ID whose replies to list.'),
+      .describe('Post ID whose replies to list.'),
     limit: z
       .number()
       .int()
@@ -1631,18 +1629,25 @@ export const milestoneGetOutputSchema = z.object({
 })
 
 export const discussionsListOutputSchema = z.object({
-  discussions: z.array(discussionSchema),
+  discussions: z
+    .array(discussionSchema)
+    .describe('Project Posts; legacy field name.'),
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
   nextStartingAfter: z
     .string()
     .nullable()
-    .describe('Resume cursor for the remaining discussions.'),
+    .describe('Resume cursor for the remaining Posts.'),
 })
 
 export const discussionGetOutputSchema = z.object({
-  discussion: discussionSchema,
-  posts: z.array(discussionPostSchema).optional(),
+  discussion: discussionSchema.describe(
+    'The root project Post; legacy field name.'
+  ),
+  posts: z
+    .array(discussionPostSchema)
+    .optional()
+    .describe('Replies to this Post; legacy field name.'),
   postTotalCount: z.number().int().nullable().optional(),
   hasMore: z
     .boolean()
@@ -1658,7 +1663,9 @@ export const discussionGetOutputSchema = z.object({
 })
 
 export const discussionPostsListOutputSchema = z.object({
-  posts: z.array(discussionPostSchema),
+  posts: z
+    .array(discussionPostSchema)
+    .describe('Replies to this Post; legacy field name.'),
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
   nextStartingAfter: z

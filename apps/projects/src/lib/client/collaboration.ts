@@ -1,10 +1,6 @@
 'use client'
 
-import type {
-  ClientGrant,
-  Discussion,
-  DiscussionPost,
-} from '@876/projects'
+import type { ClientGrant, Discussion, DiscussionPost } from '@876/projects'
 
 import { request } from './request'
 
@@ -33,7 +29,10 @@ export const followsClient = {
 }
 
 export const discussionsClient = {
-  create(projectId: string, params: { title: string; body: string }) {
+  create(
+    projectId: string,
+    params: { title?: string; body: string; requestId?: string }
+  ) {
     return request<Discussion>(
       `/api/projects/${encodeURIComponent(projectId)}/discussions`,
       {
@@ -67,6 +66,7 @@ export const discussionsClient = {
     projectId: string,
     discussionId: string,
     params: {
+      requestId?: string
       body?: string
       contentFormat?: 'markdown' | 'richdoc'
       content?: unknown

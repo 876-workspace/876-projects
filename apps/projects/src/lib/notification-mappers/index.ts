@@ -7,6 +7,7 @@ export function serviceNotificationToUi(
 ): UiProjectNotification {
   return {
     object: 'projects.notification',
+    ...(notification.href ? { href: notification.href } : {}),
     id: notification.id,
     subjectType: notification.subjectType ?? 'work-item',
     subjectId: notification.subjectId ?? notification.id,

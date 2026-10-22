@@ -13,6 +13,8 @@ const { tenantsMod, projectsMod, collaborationMocks, repository } = vi.hoisted(
       createDiscussion: vi.fn(),
       retrieveDiscussion: vi.fn(),
       countPosts: vi.fn(),
+      replyMetadata: vi.fn(),
+      postEditCounts: vi.fn(),
       updateDiscussion: vi.fn(),
       createPost: vi.fn(),
       retrievePost: vi.fn(),
@@ -83,6 +85,8 @@ beforeEach(() => {
   projectsMod.resolveProject.mockResolvedValue(project)
   repository.discussionWriter.mockReturnValue({})
   repository.countPosts.mockResolvedValue(0)
+  repository.replyMetadata.mockResolvedValue(new Map())
+  repository.postEditCounts.mockResolvedValue(new Map())
   repository.countPostEdits.mockResolvedValue(0)
 })
 

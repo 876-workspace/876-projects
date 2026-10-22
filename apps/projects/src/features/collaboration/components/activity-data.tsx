@@ -52,7 +52,7 @@ export async function ProjectActivityData({
         'work-item': '/issues',
         timesheet: '/time',
         'automation-run': '/settings/automation',
-        discussion: `/projects/${encodeURIComponent(projectId)}/discussions`,
+        discussion: `/projects/${encodeURIComponent(projectId)}/posts`,
       }}
       nextHref={nextHref}
     />

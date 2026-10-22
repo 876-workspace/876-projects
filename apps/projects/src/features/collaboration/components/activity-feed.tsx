@@ -8,6 +8,7 @@ function subjectHref(
   hrefBases: Record<UiActivityItem['subjectType'], string>,
   item: UiActivityItem
 ): string {
+  if (item.href) return item.href
   return `${hrefBases[item.subjectType].replace(/\/+$/, '')}/${encodeURIComponent(item.subjectId)}`
 }
 

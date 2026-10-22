@@ -306,6 +306,7 @@ export {
   followerListSchema,
   activityItemSchema,
   activityFeedSchema,
+  postActorSchema,
   discussionSchema,
   discussionListSchema,
   discussionPostSchema,

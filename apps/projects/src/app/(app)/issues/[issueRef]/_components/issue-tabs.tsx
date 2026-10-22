@@ -32,7 +32,7 @@ export function IssueTabs({
     {
       label: (
         <span className="inline-flex items-center gap-1.5">
-          Discussion
+          Comments
           {commentCount > 0 ? (
             <span className="bg-surface-2 text-fg-muted rounded-full px-1.5 py-0.5 text-[10.5px] tabular-nums">
               {commentCount}

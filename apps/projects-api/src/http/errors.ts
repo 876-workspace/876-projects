@@ -991,19 +991,19 @@ export const PROJECTS_ERRORS = {
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/discussion-not-found': {
-    message: 'The discussion could not be found.',
+    message: 'The post could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/discussion-post-not-found': {
-    message: 'The discussion post could not be found.',
+    message: 'The reply could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/discussion-locked': {
-    message: 'This discussion is locked and no longer accepts posts.',
+    message: 'Replies are turned off for this post.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/discussion-post-forbidden': {
-    message: 'Only the post author can change this post.',
+    message: 'Only the reply author can change this reply.',
     httpStatus: 403 as HttpStatusCode,
   },
   'projects/plan-revision-not-found': {

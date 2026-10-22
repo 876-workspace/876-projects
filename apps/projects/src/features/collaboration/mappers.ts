@@ -1,3 +1,4 @@
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type {
   MentionMember,
   UiActivityItem,
@@ -36,7 +37,14 @@ function humanizeActivityType(type: string): string {
 }
 
 function summarizeActivity(item: ServiceActivityItem): string {
+  if (item.subjectType === 'discussion') {
+    if (/repl|post-created/.test(item.type) && item.type !== 'posted')
+      return 'Replied to a post'
+    if (/creat|start|posted/.test(item.type)) return 'Posted'
+  }
   const action = humanizeActivityType(item.type)
+    .replace(/Discussions/g, 'Posts')
+    .replace(/Discussion/g, 'Post')
   if (item.fromValue !== null && item.toValue !== null)
     return `${action}: ${item.fromValue} → ${item.toValue}`
   if (item.toValue !== null) return `${action}: ${item.toValue}`
@@ -53,11 +61,14 @@ export function mapActivityItem(
     kind: item.kind,
     subjectType: toSubjectType(item.subjectType),
     subjectId: item.subjectId,
-    subjectLabel: item.subjectId,
+    subjectLabel: item.subjectLabel ?? item.subjectId,
+    ...(item.href ? { href: item.href } : {}),
     actorLabel:
-      item.actorUserId === null
-        ? null
-        : (labels[item.actorUserId] ?? item.actorUserId),
+      item.actor?.kind === 'agent'
+        ? `${item.actor.label ?? 'AI agent'} · Owner: ${labels[item.actor.ownerUserId ?? ''] ?? item.actor.ownerUserId ?? 'Unknown'}`
+        : item.actorUserId === null
+          ? null
+          : (labels[item.actorUserId] ?? item.actorUserId),
     summary: summarizeActivity(item),
     createdAt: item.createdAt,
   }
@@ -68,12 +79,12 @@ export function mapDiscussion(discussion: ServiceDiscussion): UiDiscussion {
     object: 'projects.discussion',
     id: discussion.id,
     projectId: discussion.projectId,
-    title: discussion.title,
+    title: getPostDisplayTitle(discussion),
     pinned: discussion.pinned,
     locked: discussion.locked,
     clientVisible: discussion.clientVisible,
     postCount: discussion.postCount,
-    lastPostAt: null,
+    lastPostAt: discussion.lastReplyAt ?? null,
     createdAt: discussion.createdAt,
   }
 }

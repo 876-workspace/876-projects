@@ -1,3 +1,11 @@
+import {
+  AI_HARNESSES,
+  resolveHarnessBrand,
+  resolveModelBrand,
+} from '@876/ai-branding'
+import { createHash } from 'node:crypto'
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -60,7 +68,7 @@ export async function listIssueDiscussions(
   return {
     data: rows.map((row) => ({
       id: row.id,
-      title: row.title,
+      title: getPostDisplayTitle(row),
       summary: row.body.slice(0, 1200),
       updatedAt: Number(row.updatedAt),
     })),
@@ -144,7 +152,8 @@ async function resolveDiscussion(
 export async function listDiscussions(
   organizationId: string,
   projectIdOrKey: string,
-  query: ListDiscussionsQuery
+  query: ListDiscussionsQuery,
+  clientVisibleOnly = false
 ): Promise<ServiceResult<PaginatedDiscussions>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -172,14 +181,19 @@ export async function listDiscussions(
       startingAfter: query.starting_after,
       includeDeleted: query.include_deleted === 'true',
       issueId: linkedIssue?.data?.id,
+      clientVisibleOnly,
     }
   )
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
-  const items: SerializedDiscussion[] = []
-  for (const row of paged) {
-    items.push(serializeDiscussion(row, await repository.countPosts(row.id)))
-  }
+  const metadata = await repository.replyMetadata(paged.map((row) => row.id))
+  const items = paged.map((row) =>
+    serializeDiscussion(
+      row,
+      metadata.get(row.id)?.count ?? 0,
+      metadata.get(row.id)?.lastReplyAt ?? null
+    )
+  )
   return { data: { items, hasMore, totalCount: null }, error: null }
 }
 
@@ -196,12 +210,23 @@ export async function createDiscussion(
     return { data: null, error: projectResolution.error }
   const project = projectResolution.project
 
+  if (body.authorExecutionId && !body.agentRootAuthorized)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Agent root posts require explicit authorization.',
+      }),
+    }
+  const actor = await resolveActor(organizationId, project.id, body)
+  if (actor.error) return { data: null, error: actor.error }
   const timestamp = now()
   const created = await repository.createDiscussion({
     id: generateId('discussion'),
+    requestKey: requestKey(tenant.id, project.id, 'root', body),
+    actor: actor.data as Prisma.InputJsonValue,
     tenantId: tenant.id,
     projectId: project.id,
-    title: body.title,
+    title: body.title ?? null,
     body: body.body,
     pinned: body.pinned ?? false,
     authorUserId: body.authorUserId ?? null,
@@ -209,8 +234,17 @@ export async function createDiscussion(
     updatedAt: timestamp,
   })
 
+  if (created.replayed)
+    return {
+      data: serializeDiscussion(
+        created,
+        await repository.countPosts(created.id)
+      ),
+      error: null,
+    }
+
   const mentioned = collaboration.mentionedUserIds(
-    `${body.title}\n${body.body}`,
+    `${body.title ?? ''}\n${body.body}`,
     body.authorUserId ?? null
   )
   const follows: Array<{
@@ -236,7 +270,7 @@ export async function createDiscussion(
     userIds: mentioned,
     subjectType: 'discussion',
     subjectId: created.id,
-    title: `You were mentioned in ${body.title}`,
+    title: `You were mentioned in ${getPostDisplayTitle(body)}`,
   })
 
   return { data: serializeDiscussion(created, 0), error: null }
@@ -260,10 +294,14 @@ export async function retrieveDiscussion(
     discussionId
   )
   if (resolution.error) return { data: null, error: resolution.error }
+  const metadata = (await repository.replyMetadata([discussionId])).get(
+    discussionId
+  )
   return {
     data: serializeDiscussion(
       resolution.discussion,
-      await repository.countPosts(resolution.discussion.id)
+      metadata?.count ?? 0,
+      metadata?.lastReplyAt ?? null
     ),
     error: null,
   }
@@ -314,7 +352,7 @@ export async function updateDiscussion(
       userIds: mentioned,
       subjectType: 'discussion',
       subjectId: updated.id,
-      title: `You were mentioned in ${updated.title}`,
+      title: `You were mentioned in ${getPostDisplayTitle(updated)}`,
     })
   }
 
@@ -419,12 +457,10 @@ export async function listPosts(
   })
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
-  const items: SerializedDiscussionPost[] = []
-  for (const row of paged) {
-    items.push(
-      serializeDiscussionPost(row, await repository.countPostEdits(row.id))
-    )
-  }
+  const edits = await repository.postEditCounts(paged.map((row) => row.id))
+  const items = paged.map((row) =>
+    serializeDiscussionPost(row, edits.get(row.id) ?? 0)
+  )
   return { data: { items, hasMore, totalCount: null }, error: null }
 }
 
@@ -447,6 +483,23 @@ export async function createPost(
     discussionId
   )
   if (resolution.error) return { data: null, error: resolution.error }
+  const retryKey = requestKey(
+    tenant.id,
+    projectResolution.project.id,
+    `reply:${discussionId}`,
+    body
+  )
+  if (retryKey) {
+    const accepted = await repository.acceptedReply(retryKey)
+    if (accepted)
+      return {
+        data: serializeDiscussionPost(
+          accepted,
+          await repository.countPostEdits(accepted.id)
+        ),
+        error: null,
+      }
+  }
   if (resolution.discussion.locked)
     return { data: null, error: getError('projects/discussion-locked') }
 
@@ -467,9 +520,22 @@ export async function createPost(
     }
   }
 
+  const actor = await resolveActor(
+    organizationId,
+    projectResolution.project.id,
+    body
+  )
+  if (actor.error) return { data: null, error: actor.error }
   const timestamp = now()
   const created = await repository.createPost({
     id: generateId('discussionPost'),
+    requestKey: requestKey(
+      tenant.id,
+      projectResolution.project.id,
+      `reply:${discussionId}`,
+      body
+    ),
+    actor: actor.data as Prisma.InputJsonValue,
     tenantId: tenant.id,
     discussionId: resolution.discussion.id,
     authorUserId: body.authorUserId ?? null,
@@ -481,6 +547,15 @@ export async function createPost(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+
+  if (created.replayed)
+    return {
+      data: serializeDiscussionPost(
+        created,
+        await repository.countPostEdits(created.id)
+      ),
+      error: null,
+    }
 
   const mentioned = collaboration.commentMentionedUserIds(
     content.data,
@@ -513,7 +588,7 @@ export async function createPost(
     userIds: mentioned,
     subjectType: 'discussion',
     subjectId: resolution.discussion.id,
-    title: `You were mentioned in ${resolution.discussion.title}`,
+    title: `You were mentioned in ${getPostDisplayTitle(resolution.discussion)}`,
   })
 
   return { data: serializeDiscussionPost(created, 0), error: null }
@@ -628,7 +703,7 @@ export async function updatePost(
       userIds: mentioned,
       subjectType: 'discussion',
       subjectId: resolution.discussion.id,
-      title: `You were mentioned in ${resolution.discussion.title}`,
+      title: `You were mentioned in ${getPostDisplayTitle(resolution.discussion)}`,
     })
   }
 
@@ -680,6 +755,94 @@ export async function removePost(
       object: 'projects.discussion',
       id: postId,
       deleted: true,
+    },
+    error: null,
+  }
+}
+
+function requestKey(
+  tenantId: string,
+  projectId: string,
+  operation: string,
+  body: {
+    requestId?: string
+    authorUserId?: string
+    authorExecutionId?: string
+  }
+) {
+  return body.requestId
+    ? createHash('sha256')
+        .update(
+          JSON.stringify([
+            tenantId,
+            projectId,
+            operation,
+            body.authorUserId ?? null,
+            body.authorExecutionId ?? null,
+            body.requestId,
+          ])
+        )
+        .digest('hex')
+    : undefined
+}
+
+async function resolveActor(
+  organizationId: string,
+  projectId: string,
+  body: { authorUserId?: string; authorExecutionId?: string }
+) {
+  if (!body.authorExecutionId)
+    return {
+      data: { kind: 'human', userId: body.authorUserId ?? null },
+      error: null,
+    }
+  const invalid = await collaboration.validateExecutionAuthor(
+    organizationId,
+    projectId,
+    null,
+    body.authorExecutionId
+  )
+  if (invalid) return { data: null, error: invalid }
+  const delivery = await import('../delivery/index.js')
+  const execution = await delivery.retrieveExecution(
+    organizationId,
+    body.authorExecutionId
+  )
+  if (execution.error) return execution
+  const run = await delivery.retrieveRun(organizationId, execution.data.runId)
+  if (run.error) return run
+  const owner = run.data.createdByUserId ?? body.authorUserId
+  if (!owner)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Agent posts require a human owner.',
+      }),
+    }
+  const label =
+    AI_HARNESSES.find((item) => item.key === execution.data.harnessKey)?.name ??
+    execution.data.harnessKey ??
+    execution.data.modelKey ??
+    'AI agent'
+  const brand = execution.data.harnessKey
+    ? resolveHarnessBrand({
+        harnessKey: execution.data.harnessKey,
+        name: label,
+      })
+    : resolveModelBrand({
+        modelKey: execution.data.modelKey,
+        providerKey: execution.data.modelProviderKey,
+        name: label,
+      })
+  return {
+    data: {
+      kind: 'agent',
+      userId: null,
+      ownerUserId: owner,
+      executionId: body.authorExecutionId,
+      agentIdentityId: execution.data.harnessKey ?? execution.data.modelKey,
+      label,
+      avatarUrl: brand.kind === 'asset' ? brand.url : null,
     },
     error: null,
   }

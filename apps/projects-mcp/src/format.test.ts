@@ -354,13 +354,13 @@ describe('intake evidence formatters', () => {
   it('renders a discussion with flags, author, and body', () => {
     const output = formatDiscussion(sampleDiscussion)
     expect(output).toContain('dsc_1 — Launch readiness')
-    expect(output).toContain('Posts: 3 (pinned)')
+    expect(output).toContain('Replies: 3 (pinned)')
     expect(output).toContain('@usr_author')
     expect(output).toContain('Are we ready?')
   })
 
   it('renders an empty discussion list as zero found', () => {
-    expect(formatDiscussionList([])).toBe('0 discussions found.')
+    expect(formatDiscussionList([])).toBe('0 posts found.')
   })
 
   it('renders discussion list rows with post counts and flags', () => {
@@ -368,15 +368,15 @@ describe('intake evidence formatters', () => {
       sampleDiscussion,
       { ...sampleDiscussion, id: 'dsc_2', pinned: false },
     ])
-    expect(output).toContain('2 discussions:')
-    expect(output).toContain('dsc_1 — Launch readiness (3 posts) [pinned]')
-    expect(output).toContain('dsc_2 — Launch readiness (3 posts)')
+    expect(output).toContain('2 posts:')
+    expect(output).toContain('dsc_1 — Launch readiness (3 replies) [pinned]')
+    expect(output).toContain('dsc_2 — Launch readiness (3 replies)')
   })
 
   it('renders discussion posts oldest-first style', () => {
     const output = formatDiscussionPosts([samplePost])
-    expect(output).toContain('Posts:')
-    expect(output).toContain('Post on dsc_1')
+    expect(output).toContain('Replies:')
+    expect(output).toContain('Reply on dsc_1')
     expect(output).toContain('Ready.')
   })
 

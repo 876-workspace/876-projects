@@ -1087,6 +1087,7 @@ export const automationTestSchema = z.object({
 export type AutomationTest = z.infer<typeof automationTestSchema>
 
 export const notificationSchema = z.object({
+  href: z.string().optional(),
   object: z.literal('projects.notification'),
   id: z.string(),
   userId: z.string(),
@@ -2610,6 +2611,15 @@ export const followerListSchema = createListSchema(followerSchema)
 export type FollowerList = z.infer<typeof followerListSchema>
 
 export const activityItemSchema = z.object({
+  href: z.string().optional(),
+  subjectLabel: z.string().optional(),
+  actor: z
+    .object({
+      kind: z.enum(['human', 'agent']),
+      label: z.string().optional(),
+      ownerUserId: z.string().nullable().optional(),
+    })
+    .optional(),
   object: z.literal('projects.activity-item'),
   id: z.string(),
   kind: z.string(),
@@ -2638,18 +2648,29 @@ export const discussionIssueLinkSchema = z.object({
   linked: z.boolean(),
 })
 
+export const postActorSchema = z.object({
+  kind: z.enum(['human', 'agent']),
+  userId: z.string().nullable(),
+  ownerUserId: z.string().nullable().optional(),
+  executionId: z.string().nullable().optional(),
+  agentIdentityId: z.string().nullable().optional(),
+  label: z.string().optional(),
+  avatarUrl: z.string().nullable().optional(),
+})
 export const discussionSchema = z.object({
   object: z.literal('projects.discussion'),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
-  title: z.string(),
+  title: z.string().nullable(),
   body: z.string(),
   pinned: z.boolean(),
   locked: z.boolean(),
   clientVisible: z.boolean(),
   authorUserId: z.string().nullable(),
+  actor: postActorSchema.optional(),
   postCount: z.number(),
+  lastReplyAt: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -2663,6 +2684,7 @@ export const discussionPostSchema = z.object({
   tenantId: z.string(),
   discussionId: z.string(),
   authorUserId: z.string().nullable(),
+  actor: postActorSchema.optional(),
   body: z.string(),
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
@@ -2746,7 +2768,10 @@ export interface ListDiscussionsQuery {
 }
 
 export interface CreateDiscussionInput {
-  title: string
+  requestId?: string
+  authorExecutionId?: string
+  agentRootAuthorized?: boolean
+  title?: string | null
   body: string
   authorUserId?: string
   pinned?: boolean
@@ -2760,6 +2785,8 @@ export interface UpdateDiscussionInput {
 }
 
 export interface CreateDiscussionPostInput {
+  requestId?: string
+  authorExecutionId?: string
   body?: string
   contentFormat?: 'markdown' | 'richdoc'
   content?: unknown
@@ -2872,6 +2899,10 @@ export type PortalMilestoneCommentList = z.infer<
 >
 
 export const portalDiscussionSchema = z.object({
+  legacyTitle: z.string().nullable().optional(),
+  locked: z.boolean().optional(),
+  authorUserId: z.string().nullable().optional(),
+  actor: postActorSchema.optional(),
   object: z.literal('portal.discussion'),
   id: z.string(),
   projectId: z.string(),
@@ -2888,10 +2919,12 @@ export const portalDiscussionListSchema = createListSchema(
 export type PortalDiscussionList = z.infer<typeof portalDiscussionListSchema>
 
 export const portalDiscussionDetailSchema = z.object({
+  repliesHasMore: z.boolean().optional(),
   discussion: portalDiscussionSchema,
   posts: z.array(
     z.object({
       object: z.literal('portal.discussion-post'),
+      actor: postActorSchema.optional(),
       id: z.string(),
       discussionId: z.string(),
       authorUserId: z.string().nullable(),

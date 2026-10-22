@@ -1,6 +1,8 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 
 export const ACTIVITY_KINDS = [
+  'post',
+  'reply',
   'issue-event',
   'milestone-event',
   'timesheet-event',
@@ -10,6 +12,9 @@ export const ACTIVITY_KINDS = [
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 
 export type ActivitySourceRow = {
+  href?: string
+  subjectLabel?: string
+  actor?: unknown
   id: string
   kind: ActivityKind
   subjectType: string
@@ -23,6 +28,9 @@ export type ActivitySourceRow = {
 
 export type SerializedActivityItem = {
   object: 'projects.activity-item'
+  href?: string
+  subjectLabel?: string
+  actor?: unknown
   id: string
   kind: ActivityKind
   subjectType: string
@@ -39,6 +47,9 @@ export function serializeActivityItem(
 ): SerializedActivityItem {
   return {
     object: 'projects.activity-item',
+    ...(row.href ? { href: row.href } : {}),
+    ...(row.subjectLabel ? { subjectLabel: row.subjectLabel } : {}),
+    ...(row.actor ? { actor: row.actor } : {}),
     id: row.id,
     kind: row.kind,
     subjectType: row.subjectType,

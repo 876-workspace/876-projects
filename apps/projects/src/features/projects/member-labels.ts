@@ -5,6 +5,7 @@ import { cache } from 'react'
 import { getWorkspace } from '@/lib/clients/workspace'
 
 type MemberLabelResult = {
+  avatars?: Readonly<Record<string, string | null>>
   labels: Readonly<Record<string, string>>
   error: { code: string; message: string } | null
 }
@@ -26,6 +27,14 @@ export const loadMemberLabels = cache(
       })
     )
 
-    return { labels, error: null }
+    const avatars = Object.fromEntries(
+      (result.data?.data ?? []).map((member) => [
+        member.user_id,
+        'avatar' in member && typeof member.avatar === 'string'
+          ? member.avatar
+          : null,
+      ])
+    )
+    return { labels, avatars, error: null }
   }
 )

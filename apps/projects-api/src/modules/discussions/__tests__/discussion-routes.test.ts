@@ -22,6 +22,8 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
       softDeleteDiscussion: vi.fn(),
       hardDeleteDiscussion: vi.fn(),
       countPosts: vi.fn(),
+      replyMetadata: vi.fn(),
+      postEditCounts: vi.fn(),
       createPost: vi.fn(),
       retrievePost: vi.fn(),
       listPosts: vi.fn(),
@@ -127,6 +129,8 @@ beforeEach(() => {
   repository.listDiscussions.mockResolvedValue([])
   repository.retrieveDiscussion.mockResolvedValue(discussionRow())
   repository.countPosts.mockResolvedValue(0)
+  repository.replyMetadata.mockResolvedValue(new Map())
+  repository.postEditCounts.mockResolvedValue(new Map())
   repository.countPostEdits.mockResolvedValue(0)
 })
 
@@ -183,11 +187,18 @@ describe('discussion collection routes', () => {
     expect(repository.createDiscussion).not.toHaveBeenCalled()
   })
 
-  it('rejects discussion creates missing the title with 400', async () => {
-    const { status } = await requestJson('POST', BASE, { body: 'No title' })
-
-    expect(status).toBe(400)
-    expect(repository.createDiscussion).not.toHaveBeenCalled()
+  it('accepts body-only post creation', async () => {
+    repository.createDiscussion.mockResolvedValue(
+      discussionRow({ title: null, body: 'No title' })
+    )
+    const { status, body } = await requestJson('POST', BASE, {
+      body: 'No title',
+    })
+    expect(status).toBe(201)
+    expect(body.data.title).toBeNull()
+    expect(repository.createDiscussion).toHaveBeenCalledWith(
+      expect.objectContaining({ title: null, body: 'No title' })
+    )
   })
 
   it('creates a discussion over HTTP with a 201 envelope', async () => {
@@ -494,4 +505,27 @@ describe('discussion post routes', () => {
     expect(status).toBe(200)
     expect(body.data).toMatchObject({ id: 'dpt_1', deleted: true })
   })
+})
+
+it('projects batched reply metadata for a complete feed page without per-root counts', async () => {
+  repository.listDiscussions.mockResolvedValue([
+    discussionRow(),
+    discussionRow({ id: 'dsc_2' }),
+  ])
+  repository.replyMetadata.mockResolvedValue(
+    new Map([
+      ['dsc_1', { count: 4, lastReplyAt: 1234 }],
+      ['dsc_2', { count: 0, lastReplyAt: null }],
+    ])
+  )
+  const result = await requestJson('GET', BASE)
+  expect(result.status).toBe(200)
+  expect(result.body.data.data[0]).toMatchObject({
+    body: 'Hello world',
+    authorUserId: 'usr_author',
+    postCount: 4,
+    lastReplyAt: 1234,
+  })
+  expect(repository.replyMetadata).toHaveBeenCalledOnce()
+  expect(repository.countPosts).not.toHaveBeenCalled()
 })

@@ -1,3 +1,4 @@
+import { PostDraftScope } from '@/features/collaboration/components/post-draft-scope'
 import type { ReactNode } from 'react'
 import { redirect } from 'next/navigation'
 
@@ -109,6 +110,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         access.status === 'ok' ? resolveCreateActions(access.context) : []
       }
     >
+      <PostDraftScope orgId={orgId} userId={userId} />
       {access.status === 'unavailable' ? (
         <ProjectsNotice
           title="Access could not be verified"

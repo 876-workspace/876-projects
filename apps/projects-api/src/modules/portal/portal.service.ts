@@ -168,7 +168,8 @@ export async function listDiscussions(
   const result = await discussions.listDiscussions(
     scope.organizationId,
     scope.projectId,
-    query
+    query,
+    true
   )
   if (result.error) return { data: null, error: result.error }
   return {
@@ -184,9 +185,14 @@ export async function listDiscussions(
 
 export async function retrieveDiscussion(
   scope: PortalScope,
-  discussionId: string
+  discussionId: string,
+  query: PortalListQuery = {}
 ): Promise<
-  ServiceResult<{ discussion: PortalDiscussion; posts: PortalDiscussionPost[] }>
+  ServiceResult<{
+    discussion: PortalDiscussion
+    posts: PortalDiscussionPost[]
+    repliesHasMore: boolean
+  }>
 > {
   const denied = flagError(scope.grant.allowDiscussions)
   if (denied) return { data: null, error: denied }
@@ -202,12 +208,13 @@ export async function retrieveDiscussion(
     scope.organizationId,
     scope.projectId,
     result.data.id,
-    {}
+    query
   )
   if (posts.error) return { data: null, error: posts.error }
   return {
     data: {
       discussion: serializePortalDiscussion(result.data),
+      repliesHasMore: posts.data.hasMore,
       posts: posts.data.items.map(serializePortalDiscussionPost),
     },
     error: null,
@@ -491,7 +498,7 @@ export async function createMilestoneComment(
 export async function createDiscussionPost(
   scope: PortalScope,
   discussionId: string,
-  body: { body: string }
+  body: { body: string; requestId?: string }
 ): Promise<ServiceResult<PortalDiscussionPost>> {
   const revoked = revokedGrantError(scope)
   if (revoked) return { data: null, error: revoked }
@@ -505,13 +512,17 @@ export async function createDiscussionPost(
   if (existing.error) return { data: null, error: existing.error }
   if (!existing.data.clientVisible)
     return { data: null, error: getError('projects/discussion-not-found') }
-  if (existing.data.locked)
+  if (existing.data.locked && !body.requestId)
     return { data: null, error: getError('projects/discussion-locked') }
   const created = await discussions.createPost(
     scope.organizationId,
     scope.projectId,
     existing.data.id,
-    { body: body.body, authorUserId: scope.portalUserId }
+    {
+      body: body.body,
+      ...(body.requestId ? { requestId: body.requestId } : {}),
+      authorUserId: scope.portalUserId,
+    }
   )
   if (created.error) return { data: null, error: created.error }
   return { data: serializePortalDiscussionPost(created.data), error: null }

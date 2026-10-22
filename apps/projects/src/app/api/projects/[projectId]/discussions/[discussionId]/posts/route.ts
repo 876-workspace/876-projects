@@ -17,7 +17,10 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ projectId: string; discussionId: string }> }
 
 const replySchema = z
-  .strictObject({ ...commentContentShape(20000) })
+  .strictObject({
+    ...commentContentShape(20000),
+    requestId: z.string().uuid().optional(),
+  })
   .refine(isCommentContent)
 
 function errorStatus(code: string): 400 | 403 | 404 {
@@ -51,4 +54,24 @@ export async function POST(request: Request, { params }: Context) {
     )
 
   return apiJson({ data: result.data }, { status: 201 })
+}
+
+export async function GET(request: Request, { params }: Context) {
+  const auth = await requireApiAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  if (auth.response) return auth.response
+  const { projectId, discussionId } = await params
+  const cursor =
+    new URL(request.url).searchParams.get('startingAfter') ?? undefined
+  const result = await projects.discussions.listPosts(
+    auth.orgId,
+    projectId,
+    discussionId,
+    { limit: 25, startingAfter: cursor }
+  )
+  if (result.error)
+    return apiJson({ error: 'Replies could not be loaded.' }, { status: 400 })
+  return apiJson({ data: result.data })
 }

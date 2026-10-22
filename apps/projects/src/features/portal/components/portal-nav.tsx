@@ -8,7 +8,7 @@ const SECTIONS = [
   { key: 'milestones', label: 'Milestones', suffix: '/milestones' },
   { key: 'work', label: 'Work', suffix: '/work' },
   { key: 'files', label: 'Files', suffix: '/files' },
-  { key: 'discussions', label: 'Discussions', suffix: '/discussions' },
+  { key: 'discussions', label: 'Posts', suffix: '/posts' },
   { key: 'time', label: 'Time', suffix: '/time' },
   { key: 'invoices', label: 'Invoices', suffix: '/invoices' },
 ] as const

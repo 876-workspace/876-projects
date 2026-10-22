@@ -18,7 +18,7 @@ const updateDiscussionSchema = z
     locked: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one discussion field is required.',
+    message: 'At least one post field is required.',
   })
 
 function errorStatus(code: string): 400 | 404 {
@@ -44,10 +44,7 @@ export async function PATCH(request: Request, context: Context) {
     await request.json().catch(() => null)
   )
   if (!parsed.success)
-    return apiJson(
-      { error: 'Enter a valid discussion update.' },
-      { status: 422 }
-    )
+    return apiJson({ error: 'Enter a valid post update.' }, { status: 422 })
 
   const { projectId, discussionId } = await ids(context)
   const result = await projects.discussions.update(
@@ -59,7 +56,7 @@ export async function PATCH(request: Request, context: Context) {
   if (result.error || !result.data)
     return apiJson(
       {
-        error: result.error?.message ?? 'The discussion could not be updated.',
+        error: result.error?.message ?? 'The post could not be updated.',
       },
       { status: errorStatus(result.error?.code ?? '') }
     )
