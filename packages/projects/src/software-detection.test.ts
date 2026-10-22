@@ -6,6 +6,23 @@ import {
 } from './software-detection'
 import { composeCategoryGroups } from './docs-archetypes'
 
+it('treats Next API inference as a low-confidence hint rather than proof of routes', () => {
+  const result = detectSoftware({
+    manifests: [
+      { path: 'package.json', dependencies: ['next'], language: 'TypeScript' },
+    ],
+    encounteredPaths: [],
+  })
+  expect(
+    result.capabilities.find((item) => item.capability === 'http-api')
+      ?.confidence
+  ).toBe('low')
+  expect(
+    result.capabilities.find((item) => item.capability === 'web-ui')?.confidence
+  ).toBe('high')
+  expect(result.entitySuggestions).toEqual([])
+})
+
 describe('composable software detection', () => {
   it('composes a Next/Express/worker/Prisma hybrid without one dominant project type', () => {
     const result = detectSoftware({
@@ -38,7 +55,7 @@ describe('composable software detection', () => {
       result.capabilities.every(
         (item) =>
           item.trust === 'client-observed' &&
-          item.detectorVersion === '1' &&
+          item.detectorVersion === '2' &&
           item.evidence.length
       )
     ).toBe(true)

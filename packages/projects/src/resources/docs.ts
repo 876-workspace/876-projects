@@ -1,13 +1,20 @@
 import { z } from 'zod'
 import {
+  errorAnnotationInputSchema,
+  errorAnnotationResultSchema,
+  type ErrorAnnotationInput,
+} from '../doc-generator-contracts'
+import {
+  docsAreaPrepareInputSchema,
+  docsAreaPrepareResultSchema,
+  docsAreaBatchInputSchema,
+  docsAreaBatchResultSchema,
+} from '../types/docs-area'
+import {
   docsCollectInputSchema,
   docsCollectResultSchema,
   type DocsCollectInput,
 } from '../types/docs-collectors'
-import {
-  errorAnnotationPatchSchema,
-  type ErrorAnnotationPatch,
-} from '../doc-generator-contracts'
 import {
   docsAreaInputSchema,
   docsAreaContextSchema,
@@ -49,6 +56,40 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    areaPrepare(
+      organizationId: string,
+      projectId: string,
+      input: z.input<typeof docsAreaPrepareInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area/prepare`,
+          body: docsAreaPrepareInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaPrepareResultSchema
+      )
+    },
+    areaPublish(
+      organizationId: string,
+      projectId: string,
+      input: z.input<typeof docsAreaBatchInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area/publish`,
+          body: docsAreaBatchInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaBatchResultSchema
+      )
+    },
     pendingObservation(
       organizationId: string,
       projectId: string,
@@ -86,7 +127,7 @@ export function createDocsResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       code: string,
-      annotation: ErrorAnnotationPatch,
+      annotation: ErrorAnnotationInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -94,10 +135,10 @@ export function createDocsResource(runtime: Runtime) {
         {
           method: 'PUT',
           path: `${root(organizationId, projectId)}/errors/${encodeURIComponent(code)}`,
-          body: errorAnnotationPatchSchema.parse(annotation),
+          body: errorAnnotationInputSchema.parse(annotation),
           signal: options.signal,
         },
-        docsCollectResultSchema
+        errorAnnotationResultSchema
       )
     },
     areaContext(

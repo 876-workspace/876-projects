@@ -77,6 +77,46 @@ export const errorAnnotationPatchSchema = z
   )
 export type ErrorAnnotationPatch = z.infer<typeof errorAnnotationPatchSchema>
 
+export const errorAnnotationEvidenceSchema = z
+  .strictObject({
+    origin: z.enum(['code-derived', 'user-stated', 'agent-inferred']),
+    sources: docsProvenanceSchema.shape.sources.default([]),
+    decision: z.string().trim().min(1).max(2000).optional(),
+    reviewState: z.enum(['unreviewed', 'reviewed']).default('unreviewed'),
+  })
+  .superRefine((input, ctx) => {
+    if (
+      input.origin === 'code-derived' &&
+      !input.sources.some((source) => source.path)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Code-derived annotations require a source path.',
+      })
+    if (input.origin === 'user-stated' && !input.decision)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'User-stated annotations require decision text.',
+      })
+  })
+export const errorAnnotationInputSchema = z.strictObject({
+  annotation: errorAnnotationPatchSchema,
+  evidence: errorAnnotationEvidenceSchema,
+})
+export type ErrorAnnotationInput = z.input<typeof errorAnnotationInputSchema>
+export const errorAnnotationResultSchema = z.object({
+  object: z.literal('projects.error-annotation'),
+  status: z.enum(['updated', 'unchanged', 'needs-attention']),
+  annotation: z.object({
+    code: z.string(),
+    version: z.number(),
+    content: errorAnnotationSchema,
+    provenance: docsProvenanceSchema,
+  }),
+  reference: z.enum(['refreshed', 'unchanged', 'refresh-failed']),
+  retryable: z.boolean(),
+})
+
 const mcpToolSnapshotSchema = z.strictObject({
   name: z.string().min(1),
   description: z.string().nullable().optional(),

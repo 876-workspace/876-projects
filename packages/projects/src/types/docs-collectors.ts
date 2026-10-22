@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { docsSourceEvidenceSchema } from './docs-publication'
 import {
   errorCatalogEntrySchema,
   openApiSnapshotSchema,
@@ -14,6 +15,7 @@ const metadata = z.strictObject({
   fingerprint: z.string().min(1).max(200),
   collectedAt: z.number().int().nonnegative(),
   collectorLatencyMs: z.number().nonnegative().max(60000).optional(),
+  sourceEvidence: docsSourceEvidenceSchema.optional(),
 })
 export const docsCollectorSnapshotSchema = z.discriminatedUnion(
   'collectorKey',

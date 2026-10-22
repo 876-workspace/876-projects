@@ -28,7 +28,7 @@ const dependencies: Record<string, readonly SoftwareCapability[]> = {
 
 export const manifestDetector: SoftwareDetector = {
   key: 'package-manifests',
-  version: '1',
+  version: '2',
   detect(context) {
     return {
       capabilities: context.manifests.flatMap((manifest) => [
@@ -36,7 +36,14 @@ export const manifestDetector: SoftwareDetector = {
           (dependencies[dependency] ?? []).map((capability) => ({
             capability,
             source: manifest.path,
-            confidence: 'high' as const,
+            confidence:
+              dependency === 'next' && capability === 'http-api'
+                ? ('low' as const)
+                : dependency === 'next' && capability === 'server'
+                  ? ('medium' as const)
+                  : dependency === 'express' && capability === 'http-api'
+                    ? ('medium' as const)
+                    : ('high' as const),
             trust: 'client-observed' as const,
             evidence: [`dependency:${dependency}`],
             detector: this.key,
@@ -77,7 +84,7 @@ export const manifestDetector: SoftwareDetector = {
 
 export const contractEntryDetector: SoftwareDetector = {
   key: 'encountered-contracts',
-  version: '1',
+  version: '2',
   detect(context) {
     const referenceSources = context.encounteredPaths
       .flatMap((path) => {
@@ -86,7 +93,10 @@ export const contractEntryDetector: SoftwareDetector = {
             path
           )
             ? ('openapi' as const)
-            : /(?:^|\/)(?:errors|error-registry)\.ts$/.test(path)
+            : /(?:^|\/)(?:errors|error-registry)\.ts$/.test(path) ||
+                /(?:^|\/)packages\/core\/src\/lib\/errors\/(?!index\.ts$|helpers\.ts$)[a-z-]+\.ts$/.test(
+                  path
+                )
               ? ('876-error-registry' as const)
               : null
         return collector

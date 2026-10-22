@@ -4,15 +4,18 @@ import { projectIdentityObservationSchema } from '../project-identity'
 
 export * from './docs-provenance'
 
-export const docsPublicationBoundarySchema = z.enum([
-  'provider-merge',
-  'local-commit',
-  'run-completion',
-])
+import { docsSourceEvidenceSchema } from './docs-publication'
+export * from './docs-publication'
 export const docsPublishInputSchema = z
   .strictObject({
-    boundary: z.enum(['local-commit', 'run-completion']),
+    boundary: z.enum([
+      'local-commit',
+      'run-completion',
+      'workspace-observation',
+    ]),
     revision: z.string().trim().min(1).max(200).nullable(),
+    sourceId: z.string().min(1).optional(),
+    source: docsSourceEvidenceSchema.optional(),
   })
   .refine(
     (value) => value.boundary !== 'local-commit' || value.revision !== null,
@@ -50,6 +53,7 @@ export const projectSourceObservationSchema = z.strictObject({
     'other',
   ]),
   rootPath: z.string().max(1024).nullable(),
+  worktree: docsSourceEvidenceSchema.shape.worktree,
   vcs: z
     .strictObject({
       provider: z.enum(['github', 'gitlab', 'bitbucket', 'other']).nullable(),

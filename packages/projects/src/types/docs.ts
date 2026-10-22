@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import {
+  docsPublicationEvidenceSchema,
+  docsSourceEvidenceSchema,
+} from './docs-publication'
+import {
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
 } from './docs-progressive'
@@ -167,6 +171,7 @@ export const docsDraftedBySchema = z.strictObject({
 export type DocsDraftedBy = z.infer<typeof docsDraftedBySchema>
 
 export const docsRevisionSchema = z.object({
+  publicationEvidence: docsPublicationEvidenceSchema.nullable().optional(),
   publicationBoundary: docsPublicationBoundarySchema.nullable().optional(),
   publicationRevision: z.string().nullable().optional(),
   object: z.literal('projects.docs-revision'),
@@ -804,6 +809,7 @@ export const docsPageDetailSchema = z.strictObject({
     .strictObject({
       boundary: docsPublicationBoundarySchema.nullable(),
       revision: z.string().nullable(),
+      evidence: docsPublicationEvidenceSchema.nullable().optional(),
     })
     .optional(),
   incomplete: z.boolean().optional(),
@@ -851,6 +857,10 @@ export const docsRefreshInputSchema = z.strictObject({
   sections: z.array(docsRefreshSectionSchema).min(1).max(200),
   verifiedSha: z.string().trim().min(1).max(300).nullable(),
   publicationBoundary: docsPublicationBoundarySchema.optional(),
+  publicationEvidence: docsPublicationEvidenceSchema.optional(),
+  publicationRunId: z.string().optional(),
+  publicationSource: docsSourceEvidenceSchema.optional(),
+  publicationSourceId: z.string().optional(),
 })
 export type DocsRefreshInput = z.infer<typeof docsRefreshInputSchema>
 
