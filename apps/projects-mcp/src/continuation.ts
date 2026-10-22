@@ -50,11 +50,13 @@ export function formatContinuation(
   const next = input.continuation.next
   const unit =
     input.shown === 1 ? (input.nounSingular ?? input.noun) : input.noun
+  const totalUnit =
+    input.totalCount === 1 ? (input.nounSingular ?? input.noun) : input.noun
   const first =
     input.startedAfter === null
       ? input.totalCount === null
         ? `Showing ${input.shown} ${unit}.`
-        : `Showing ${input.shown} of ${input.totalCount} ${unit}.`
+        : `Showing ${input.shown} of ${input.totalCount} ${totalUnit}.`
       : input.totalCount === null
         ? `Showing ${input.shown} ${unit} after ${input.startedAfter}.`
         : `Showing ${input.shown} ${unit} after ${input.startedAfter}. Collection total: ${input.totalCount}.`

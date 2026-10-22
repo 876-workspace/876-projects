@@ -324,3 +324,5 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
 export type ProjectsPortalClient = ReturnType<
   typeof create876ProjectsPortalClient
 >
+
+export type { PortalDiscussionList, PortalDiscussionDetail } from './types'

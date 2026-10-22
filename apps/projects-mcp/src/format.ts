@@ -314,7 +314,7 @@ export function formatDiscussionPost(post: DiscussionPost): string {
 export function formatDiscussionPosts(
   posts: readonly DiscussionPost[]
 ): string {
-  if (posts.length === 0) return '0 posts recorded.'
+  if (posts.length === 0) return '0 replies recorded.'
   return ['Replies:', ...posts.map(formatDiscussionPost)].join('\n\n')
 }
 

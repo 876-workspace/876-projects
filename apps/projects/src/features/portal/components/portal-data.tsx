@@ -1,3 +1,5 @@
+import { PortalPosts, PortalPostReplies } from './portal-post-pages'
+import { portalReplyRows } from '../post-pages'
 import { Markdown } from '@876/ui/markdown'
 import { stripMentionTokens } from '@/features/collaboration/mentions'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -367,76 +369,39 @@ export async function PortalFilesData({
 export async function PortalDiscussionsData({
   access,
   projectId,
-  cursor,
 }: {
   access: PortalAccess
   projectId: string
-  cursor?: string
 }) {
   const portal = getPortalClient(access.userId)
   const result = await portal.listDiscussions(access.orgId, projectId, {
     limit: 25,
-    startingAfter: cursor,
   })
   if (result.error || !result.data)
     return fail('Posts could not be loaded', 'The portal data was unavailable.')
-  if (result.data.data.length === 0)
-    return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
-        No shared posts yet
-      </p>
-    )
   return (
-    <>
-      <ul data-slot="portal-discussions" className="flex flex-col gap-2">
-        {result.data.data.map((discussion) => (
-          <li key={discussion.id} className="border-line border-b py-4">
-            {discussion.legacyTitle ? (
-              <p className="text-fg-muted mb-1 text-xs">
-                {discussion.legacyTitle}
-              </p>
-            ) : null}
-            <Link
-              href={`${portalBase(projectId)}/posts/${encodeURIComponent(discussion.id)}`}
-              className="text-fg line-clamp-6 text-sm leading-6 hover:underline"
-            >
-              {discussion.body}
-            </Link>
-            {discussion.pinned ? (
-              <span className="text-fg-muted ml-2 text-[11.5px]">Pinned</span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {result.data.has_more ? (
-        <Link
-          href={`${portalBase(projectId)}/posts?cursor=${encodeURIComponent(result.data.data.at(-1)!.id)}`}
-          className="min-h-11 text-sm"
-        >
-          Load more
-        </Link>
-      ) : null}
-    </>
+    <PortalPosts
+      key={`${access.orgId}:${access.userId}:${projectId}`}
+      projectId={projectId}
+      initial={result.data}
+    />
   )
 }
 
 export async function PortalDiscussionDetailData({
   access,
   projectId,
-  cursor,
   discussionId,
 }: {
   access: PortalAccess
   projectId: string
-  cursor?: string
   discussionId: string
 }) {
   const portal = getPortalClient(access.userId)
   const result = await portal.retrieveDiscussion(
     access.orgId,
     projectId,
-    discussionId,
-    { startingAfter: cursor }
+    discussionId
   )
   if (result.error || !result.data)
     return fail('Post could not be loaded', 'The portal data was unavailable.')
@@ -459,35 +424,15 @@ export async function PortalDiscussionDetailData({
           className="text-fg mt-2 text-sm leading-6"
         />
       </div>
-      <section aria-label="Post replies" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Replies</h2>
-        {posts.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No replies yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {posts.map((post) => (
-              <li key={post.id} className="border-line border-b py-4">
-                <PortalPostAuthor
-                  actor={post.actor}
-                  userId={post.authorUserId}
-                  labels={members.labels}
-                />
-                <Markdown
-                  content={stripMentionTokens(post.body)}
-                  className="text-fg mt-2 text-sm leading-6"
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {result.data.repliesHasMore ? (
-        <Link
-          href={`${portalBase(projectId)}/posts/${encodeURIComponent(discussionId)}?cursor=${encodeURIComponent(posts.at(-1)!.id)}`}
-        >
-          Load more replies
-        </Link>
-      ) : null}
+      <PortalPostReplies
+        key={`${access.orgId}:${access.userId}:${projectId}:${discussionId}`}
+        projectId={projectId}
+        postId={discussionId}
+        initial={{
+          items: portalReplyRows(posts, members.labels),
+          hasMore: result.data.repliesHasMore ?? false,
+        }}
+      />
       {discussion.locked ? (
         <p role="status">Replies are turned off for this post.</p>
       ) : (

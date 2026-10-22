@@ -3,18 +3,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolveAccess: vi.fn(),
   createDiscussionPost: vi.fn(),
+  retrieveDiscussion: vi.fn(),
+  members: vi.fn(),
 }))
 
+vi.mock('@/features/projects/member-labels', () => ({
+  loadMemberLabels: mocks.members,
+}))
 vi.mock('@/lib/portal-access', () => ({
   resolvePortalApiAccess: mocks.resolveAccess,
 }))
 vi.mock('@/lib/clients/portal', () => ({
   getPortalClient: () => ({
     createDiscussionPost: mocks.createDiscussionPost,
+    retrieveDiscussion: mocks.retrieveDiscussion,
   }),
 }))
 
-const { POST } = await import('./route')
+const { POST, GET } = await import('./route')
 
 function request(body: unknown) {
   return new Request('http://localhost/api/portal/prj_1/discussions/dis_1', {
@@ -107,5 +113,66 @@ describe('POST /api/portal/[projectId]/discussions/[discussionId]/posts', () => 
     const response = await POST(request({ body: 'Hello' }), context)
 
     expect(response.status).toBe(409)
+  })
+})
+
+describe('portal reply page reads', () => {
+  it('checks the active grant before reading another reply page', async () => {
+    mocks.resolveAccess.mockResolvedValue({
+      response: new Response(null, { status: 404 }),
+    })
+    const response = await GET(
+      new Request(
+        'http://localhost/api/portal/prj_1/discussions/dis_1/posts?startingAfter=reply_25'
+      ),
+      context
+    )
+    expect(response.status).toBe(404)
+    expect(mocks.retrieveDiscussion).not.toHaveBeenCalled()
+  })
+  it('pages through the portal service and projects only reply attribution labels', async () => {
+    mocks.retrieveDiscussion.mockResolvedValue({
+      data: {
+        posts: [
+          {
+            id: 'reply_26',
+            body: 'A reply',
+            authorUserId: null,
+            actor: { kind: 'agent', label: 'Codex', ownerUserId: 'usr_owner' },
+          },
+        ],
+        repliesHasMore: true,
+      },
+      error: null,
+    })
+    mocks.members.mockResolvedValue({
+      labels: { usr_owner: 'Raheem', usr_private: 'Unrelated member' },
+    })
+    const response = await GET(
+      new Request(
+        'http://localhost/api/portal/prj_1/discussions/dis_1/posts?startingAfter=reply_25'
+      ),
+      context
+    )
+    expect(mocks.retrieveDiscussion).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      'dis_1',
+      { startingAfter: 'reply_25' }
+    )
+    expect(await response.json()).toEqual({
+      error: null,
+      data: {
+        items: [
+          {
+            id: 'reply_26',
+            body: 'A reply',
+            authorLabel: 'Codex',
+            ownerLabel: 'Raheem',
+          },
+        ],
+        hasMore: true,
+      },
+    })
   })
 })
