@@ -5,7 +5,7 @@ import {
   MAX_DOCS_SNAPSHOT_BYTES,
   type DocsCheckpointInput,
 } from '@876/projects/contracts'
-import { localDocsPublicationBoundary } from '@876/projects/docs-reflex'
+import { resolveDocsPublicationBoundary } from '@876/projects/docs-reflex'
 import { hasDurableDocsImpact } from '@876/projects/docs-reflex'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
@@ -86,6 +86,18 @@ export async function recordDocsCheckpoint(
     input.runId
   )
   if (!run) return { data: null, error: getError('projects/run-not-found') }
+  if (
+    input.acceptedLocalCommit &&
+    (!input.source?.worktree?.clean ||
+      input.source.vcs?.revision !== input.acceptedLocalCommit)
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'Accepted local commit must match a clean observation in this checkpoint.',
+      }),
+    }
   if (input.source) {
     const observed = await software.observeProjectSource(
       organizationId,
@@ -167,12 +179,11 @@ export async function finalizeRunDocs(
       additionalMcpCalls: 0,
     })
   }
-  const boundary = providerMergeRevision
-    ? { boundary: 'provider-merge' as const, revision: providerMergeRevision }
-    : localDocsPublicationBoundary(
-        observation?.acceptedLocalCommit ?? null,
-        Boolean(observation?.acceptedLocalCommit)
-      )
+  const boundary = resolveDocsPublicationBoundary({
+    source: observation?.source,
+    completedRun: true,
+    providerMergeRevision,
+  })
   const published: string[] = [],
     warnings: string[] = []
   let sectionsModified = 0,
@@ -202,7 +213,8 @@ export async function finalizeRunDocs(
       continue
     if (
       providerMergeRevision &&
-      snapshot.observedRevision !== providerMergeRevision
+      (snapshot.observedRevision !== providerMergeRevision ||
+        !snapshot.sourceEvidence?.worktree?.clean)
     ) {
       warnings.push(
         `Reference ${snapshot.sourcePath} awaits local observation at the merged revision.`
@@ -214,7 +226,7 @@ export async function finalizeRunDocs(
         organizationId,
         projectId,
         { snapshot },
-        boundary
+        { ...boundary, runId, source: snapshot.sourceEvidence }
       )
       if (result.error)
         warnings.push(`Reference needs attention (${result.error.code}).`)
@@ -240,6 +252,7 @@ export async function finalizeRunDocs(
       headRevision: boundary.revision,
       publicationBoundary: boundary.boundary,
       publicationRevision: boundary.revision,
+      source: observation?.source,
     })
     if (result.error) {
       warnings.push(result.error.code)

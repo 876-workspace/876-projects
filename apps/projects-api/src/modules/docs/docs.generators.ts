@@ -29,7 +29,8 @@ export type RefreshResult = {
 export async function refreshGeneratedSections(
   organizationId: string,
   projectRef: string,
-  input: DocsRefreshInput
+  input: DocsRefreshInput,
+  transaction?: Prisma.TransactionClient
 ): Promise<ServiceResult<RefreshResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -49,7 +50,8 @@ export async function refreshGeneratedSections(
     const section = await repository.getGeneratedSection(
       tenant.id,
       project.id,
-      item.sectionId
+      item.sectionId,
+      transaction
     )
     if (!section) {
       result.failed.push(item.sectionId)
@@ -100,28 +102,35 @@ export async function refreshGeneratedSections(
       result.skipped.push(item.sectionId)
       continue
     }
-    const updated = await repository.refreshSection(item.sectionId, {
-      bodyMarkdown: generated.bodyMarkdown,
-      version: section.version + 1,
-      sourceFingerprint: generated.fingerprint,
-      verifiedRevision: input.verifiedSha,
-      publicationBoundary:
-        input.publicationBoundary ??
-        (input.verifiedSha ? 'provider-merge' : 'run-completion'),
-      verifiedAt: now,
-      updatedAt: now,
-      generator: generated.generator,
-      generatorVersion: generated.generatorVersion,
-      // The generator validates this external JSON contract; store the same
-      // canonical structured source for typed renderers and Markdown exports.
-      snapshotJson: JSON.parse(
-        canonicalizeJsonContract(item.snapshot)
-      ) as Prisma.InputJsonValue,
-      rendererKey: generated.generator,
-      generatedSourceId: generateId('docsGeneratedSource'),
-      tenantId: tenant.id,
-      projectId: project.id,
-    })
+    const updated = await repository.refreshSection(
+      item.sectionId,
+      {
+        bodyMarkdown: generated.bodyMarkdown,
+        version: section.version + 1,
+        sourceFingerprint: generated.fingerprint,
+        verifiedRevision: input.verifiedSha,
+        publicationBoundary:
+          input.publicationBoundary ??
+          (input.verifiedSha ? 'provider-merge' : 'workspace-observation'),
+        publicationSource: input.publicationSource,
+        publicationSourceId: input.publicationSourceId,
+        publicationRunId: input.publicationRunId,
+        verifiedAt: now,
+        updatedAt: now,
+        generator: generated.generator,
+        generatorVersion: generated.generatorVersion,
+        // The generator validates this external JSON contract; store the same
+        // canonical structured source for typed renderers and Markdown exports.
+        snapshotJson: JSON.parse(
+          canonicalizeJsonContract(item.snapshot)
+        ) as Prisma.InputJsonValue,
+        rendererKey: generated.generator,
+        generatedSourceId: generateId('docsGeneratedSource'),
+        tenantId: tenant.id,
+        projectId: project.id,
+      },
+      transaction
+    )
     result.refreshed.push({ sectionId: updated.id, version: updated.version })
   }
   return { data: result, error: null }

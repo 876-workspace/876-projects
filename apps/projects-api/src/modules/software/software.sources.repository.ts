@@ -3,8 +3,15 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
-export function findSource(tenantId: string, projectId: string, id: string) {
-  return prisma.projectSource.findFirst({ where: { tenantId, projectId, id } })
+export function findSource(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  transaction: Prisma.TransactionClient = prisma
+) {
+  return transaction.projectSource.findFirst({
+    where: { tenantId, projectId, id },
+  })
 }
 
 export function listSources(tenantId: string, projectId: string) {

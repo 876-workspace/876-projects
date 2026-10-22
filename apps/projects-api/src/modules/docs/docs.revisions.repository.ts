@@ -7,6 +7,12 @@ import { Prisma as PrismaRuntime } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { mergeMarkdownLines } from '@876/projects/richdoc'
+import type {
+  DocsPublicationBoundary,
+  DocsSourceEvidence,
+} from '@876/projects/contracts'
+import { resolvePublicationTx } from './docs.publication.repository.js'
+import { withDocsTransaction } from './docs.transaction.repository.js'
 import {
   canReparentPage,
   lockDocsHierarchy,
@@ -24,21 +30,26 @@ export type RevisionWithSections = {
 export async function getRevisionWithSections(
   tenantId: string,
   projectId: string,
-  revisionId: string
+  revisionId: string,
+  transaction: Prisma.TransactionClient = prisma
 ): Promise<RevisionWithSections | null> {
-  const revision = await prisma.docsRevision.findFirst({
+  const revision = await transaction.docsRevision.findFirst({
     where: { id: revisionId, tenantId, projectId },
   })
   if (!revision) return null
-  const sections = await prisma.docsRevisionSection.findMany({
+  const sections = await transaction.docsRevisionSection.findMany({
     where: { revisionId: revision.id },
     orderBy: { order: 'asc' },
   })
   return { revision, sections }
 }
 
-export async function getPageSections(tenantId: string, pageId: string) {
-  return prisma.docsSection.findMany({
+export async function getPageSections(
+  tenantId: string,
+  pageId: string,
+  transaction: Prisma.TransactionClient = prisma
+) {
+  return transaction.docsSection.findMany({
     where: { tenantId, pageId },
     include: { generatedSource: true },
     orderBy: { order: 'asc' },
@@ -49,14 +60,15 @@ export async function getDraftForRun(
   tenantId: string,
   projectId: string,
   pageId: string,
-  runId: string | null
+  runId: string | null,
+  transaction: Prisma.TransactionClient = prisma
 ): Promise<RevisionWithSections | null> {
-  const revision = await prisma.docsRevision.findFirst({
+  const revision = await transaction.docsRevision.findFirst({
     where: { tenantId, projectId, pageId, runId, state: 'draft' },
     orderBy: { createdAt: 'desc' },
   })
   if (!revision) return null
-  const sections = await prisma.docsRevisionSection.findMany({
+  const sections = await transaction.docsRevisionSection.findMany({
     where: { revisionId: revision.id },
     orderBy: { order: 'asc' },
   })
@@ -71,6 +83,7 @@ export async function createDraft(
   expectedStructureVersion?: number
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
+    await lockDocsHierarchy(tx, revision.tenantId, revision.projectId)
     const page = await tx.$queryRaw<{ id: string }[]>(
       PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
     )
@@ -151,13 +164,18 @@ export async function publishRevision(
   options: {
     mergeRevision: string | null
     headRevision?: string | null
-    publicationBoundary?: 'provider-merge' | 'local-commit' | 'run-completion'
+    publicationBoundary?: DocsPublicationBoundary
     publicationRevision?: string | null
+    source?: DocsSourceEvidence
+    sourceId?: string
+    areaSessionId?: string
+    completionSource?: DocsSourceEvidence
     now: bigint
-  }
+  },
+  transaction?: Prisma.TransactionClient
 ): Promise<RevisionWithSections | null> {
-  return prisma.$transaction(async (tx) => {
-    await lockDocsHierarchy(tx, tenantId, projectId)
+  return withDocsTransaction(transaction, async (tx) => {
+    if (!transaction) await lockDocsHierarchy(tx, tenantId, projectId)
     const page = await tx.$queryRaw<{ id: string }[]>(
       PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${pageId} AND tenant_id = ${tenantId} AND project_id = ${projectId} FOR UPDATE`
     )
@@ -168,7 +186,37 @@ export async function publishRevision(
     const revision = await tx.docsRevision.findFirst({
       where: { id: revisionId, tenantId, projectId, pageId },
     })
-    if (!revision || revision.state !== 'draft') return null
+    if (!revision) return null
+    if (revision.state !== 'draft') {
+      const expected =
+        options.publicationBoundary ??
+        (options.mergeRevision ? 'provider-merge' : undefined)
+      if (
+        ['published', 'superseded'].includes(revision.state) &&
+        (!expected || expected === revision.publicationBoundary) &&
+        (options.publicationRevision ?? options.mergeRevision ?? null) ===
+          revision.publicationRevision
+      )
+        return {
+          revision,
+          sections: await tx.docsRevisionSection.findMany({
+            where: { revisionId },
+          }),
+        }
+      return null
+    }
+    const publication = await resolvePublicationTx(tx, tenantId, projectId, {
+      requested:
+        options.publicationBoundary ??
+        (options.mergeRevision ? 'provider-merge' : undefined),
+      revision: options.publicationRevision ?? options.mergeRevision,
+      source: options.source,
+      sourceId: options.sourceId,
+      runId: revision.runId,
+      providerMergeRevision: options.mergeRevision,
+      areaSessionId: options.areaSessionId,
+      completionSource: options.completionSource,
+    })
     const sections = await tx.docsRevisionSection.findMany({
       where: { revisionId: revision.id },
       orderBy: { order: 'asc' },
@@ -294,9 +342,9 @@ export async function publishRevision(
       data: {
         state: 'published',
         mergeRevision: options.mergeRevision,
-        publicationBoundary: options.publicationBoundary ?? 'provider-merge',
-        publicationRevision:
-          options.publicationRevision ?? options.mergeRevision,
+        publicationBoundary: publication.boundary,
+        publicationRevision: publication.revision,
+        publicationEvidence: publication.evidence,
         headRevision: options.headRevision ?? revision.headRevision,
         publishedAt: options.now,
       },
@@ -373,8 +421,7 @@ export async function publishRevision(
             contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
             provenance: snapshot.provenance ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision:
-              options.publicationRevision ?? options.mergeRevision,
+            verifiedRevision: publication.revision,
             verifiedAt: options.now,
             updatedAt: options.now,
           },
@@ -397,8 +444,7 @@ export async function publishRevision(
             contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
             provenance: snapshot.provenance ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision:
-              options.publicationRevision ?? options.mergeRevision,
+            verifiedRevision: publication.revision,
             verifiedAt: options.now,
             createdAt: options.now,
             updatedAt: options.now,

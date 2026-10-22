@@ -5,11 +5,45 @@ import {
   type ErrorAnnotationPatch,
   type DocsProvenance,
 } from '@876/projects/contracts'
-import { canonicalizeJsonContract } from '@876/projects/fingerprints'
+import {
+  canonicalizeJsonContract,
+  fingerprintJsonContract,
+} from '@876/projects/fingerprints'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import {
+  resolvePublicationTx,
+  type PublicationInput,
+} from './docs.publication.repository.js'
+
+export function resolveCollectorPublication(
+  tenantId: string,
+  projectId: string,
+  input: PublicationInput
+) {
+  return prisma.$transaction((tx) =>
+    resolvePublicationTx(tx, tenantId, projectId, input)
+  )
+}
+export function withCatalogRefresh<T>(
+  tenantId: string,
+  projectId: string,
+  key: string,
+  work: (tx: Prisma.TransactionClient) => Promise<T>
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      await lockDocsHierarchy(tx, tenantId, projectId)
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${projectId + ':catalog:' + key}))`
+      )
+      return work(tx)
+    },
+    { timeout: 30000 }
+  )
+}
 
 export async function storeSnapshot(
   tenantId: string,
@@ -30,7 +64,13 @@ export async function storeSnapshot(
       },
     }
     const previous = await tx.docsCollectorSnapshot.findUnique({ where })
-    if (previous && previous.collectedAt > BigInt(input.collectedAt))
+    if (
+      previous &&
+      (previous.collectedAt > BigInt(input.collectedAt) ||
+        (previous.collectedAt === BigInt(input.collectedAt) &&
+          (previous.fingerprint !== input.fingerprint ||
+            previous.observedRevision !== input.observedRevision)))
+    )
       return previous
     let history: Prisma.InputJsonValue = []
     if (input.collectorKey === '876-error-registry' && previous) {
@@ -50,7 +90,7 @@ export async function storeSnapshot(
               { ...error, state: error.renamedTo ? 'renamed' : 'removed' },
             ])
         ).values(),
-      ]
+      ].slice(-2000)
     }
     const data = {
       collectorVersion: input.collectorVersion,
@@ -80,16 +120,21 @@ export async function storeSnapshot(
 export function snapshotsForProject(
   tenantId: string,
   projectId: string,
-  collectorKey: string
+  collectorKey: string,
+  transaction: Prisma.TransactionClient = prisma
 ) {
-  return prisma.docsCollectorSnapshot.findMany({
+  return transaction.docsCollectorSnapshot.findMany({
     where: { tenantId, projectId, collectorKey },
     orderBy: { collectedAt: 'desc' },
     take: 51,
   })
 }
-export function annotationsForProject(tenantId: string, projectId: string) {
-  return prisma.docsErrorAnnotation.findMany({
+export function annotationsForProject(
+  tenantId: string,
+  projectId: string,
+  transaction: Prisma.TransactionClient = prisma
+) {
+  return transaction.docsErrorAnnotation.findMany({
     where: { tenantId, projectId },
     take: 2000,
   })
@@ -112,19 +157,24 @@ export function annotateError(
       ...(previous ? errorAnnotationSchema.parse(previous.annotation) : {}),
       ...patch,
     })
-    if (
-      previous &&
-      canonicalizeJsonContract(previous.annotation) ===
-        canonicalizeJsonContract(annotation)
+    const { verifiedAt: _verifiedAt, ...semanticEvidence } = provenance
+    void _verifiedAt
+    semanticEvidence.sources = [...semanticEvidence.sources].sort((a, b) =>
+      canonicalizeJsonContract(a).localeCompare(canonicalizeJsonContract(b))
     )
-      return previous
+    const requestFingerprint = fingerprintJsonContract('error-annotation', {
+      annotation,
+      evidence: semanticEvidence,
+    }).fingerprint
+    if (previous?.requestFingerprint === requestFingerprint)
+      return { row: previous, changed: false }
     if (
       previous
         ? expectedVersion !== previous.version
         : expectedVersion !== undefined && expectedVersion !== 0
     )
       return null
-    return tx.docsErrorAnnotation.upsert({
+    const row = await tx.docsErrorAnnotation.upsert({
       where,
       create: {
         id: generateId('docsErrorAnnotation'),
@@ -133,16 +183,19 @@ export function annotateError(
         code,
         annotation,
         provenance,
+        requestFingerprint,
         version: 1,
         updatedAt: BigInt(Math.floor(Date.now() / 1000)),
       },
       update: {
         annotation,
         provenance,
+        requestFingerprint,
         version: { increment: 1 },
         updatedAt: BigInt(Math.floor(Date.now() / 1000)),
       },
     })
+    return { row, changed: true }
   })
 }
 
@@ -235,6 +288,7 @@ export async function publishReferenceCategory(
   pageId: string
 ) {
   return prisma.$transaction(async (tx) => {
+    await lockDocsHierarchy(tx, tenantId, projectId)
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM projects_docs_pages WHERE id=${pageId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`
     )
@@ -252,7 +306,9 @@ export async function publishReferenceCategory(
         pageId,
         state: 'published',
         draftedByKind: 'generator',
-        publicationBoundary: 'run-completion',
+        publicationBoundary: null,
+        publicationRevision: null,
+        publicationEvidence: Prisma.JsonNull,
         reason: 'Reference category containing published reference material.',
         createdAt: now,
         publishedAt: now,

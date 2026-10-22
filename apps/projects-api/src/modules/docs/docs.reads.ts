@@ -9,6 +9,7 @@ import type {
 import {
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
+  docsPublicationEvidenceSchema,
 } from '@876/projects/contracts'
 import { referenceSnapshotSchema } from '@876/projects/contracts'
 import type {
@@ -145,6 +146,9 @@ function toRevision(row: DocsRevisionRow): DocsRevision {
     publicationBoundary:
       row.publicationBoundary as DocsRevision['publicationBoundary'],
     publicationRevision: row.publicationRevision,
+    publicationEvidence: row.publicationEvidence
+      ? docsPublicationEvidenceSchema.parse(row.publicationEvidence)
+      : null,
     draftedBy: {
       kind: row.draftedByKind as DocsRevision['draftedBy']['kind'],
       id: row.draftedById,
@@ -261,11 +265,12 @@ export async function retrieveDetail(
       publication: {
         boundary: published?.publicationBoundary
           ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
-          : published?.mergeRevision
-            ? 'provider-merge'
-            : null,
+          : null,
         revision:
           published?.publicationRevision ?? published?.mergeRevision ?? null,
+        evidence: published?.publicationEvidence
+          ? docsPublicationEvidenceSchema.parse(published.publicationEvidence)
+          : null,
       },
       incomplete: full.entity?.docDepth === 'outline',
       page: toPage(full),

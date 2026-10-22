@@ -1,13 +1,16 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { docsAreaInputSchema } from '@876/projects/contracts'
-import {
-  docsCollectInputSchema,
-  errorAnnotationPatchSchema,
-} from '@876/projects/contracts'
+import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { readDocsArea } from './docs.area.js'
 import { pendingObservation } from './docs.reflex.js'
+import { prepareArea, publishArea } from './docs.area-publication.js'
+import {
+  docsAreaPrepareInputSchema,
+  docsAreaBatchInputSchema,
+} from '@876/projects/contracts'
+import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { sendProjectsResult } from '../../http/result.js'
 import * as applyService from './docs.apply.js'
@@ -72,6 +75,8 @@ export async function publish(req: Request, res: Response) {
         publicationBoundary: input.boundary,
         publicationRevision: input.revision,
         headRevision: input.revision,
+        source: input.source,
+        sourceId: input.sourceId,
       }
     )
   )
@@ -85,6 +90,29 @@ export async function areaContext(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       docsAreaInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function areaPrepare(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await prepareArea(
+      params.organizationId,
+      params.projectId,
+      docsAreaPrepareInputSchema.parse(req.body)
+    )
+  )
+}
+export async function areaPublish(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await publishArea(
+      params.organizationId,
+      params.projectId,
+      docsAreaBatchInputSchema.parse(req.body)
     )
   )
 }
@@ -111,7 +139,7 @@ export async function annotate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.code,
-      errorAnnotationPatchSchema.parse(req.body)
+      errorAnnotationInputSchema.parse(req.body)
     )
   )
 }

@@ -1,4 +1,6 @@
 model Tenant {
+  docsAreaSessions DocsAreaSession[]
+  docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
   projectSources      ProjectSource[]
   docsReflexStates    DocsReflexState[]

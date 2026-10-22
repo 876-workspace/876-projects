@@ -12,13 +12,15 @@ import { getLogger } from '../../platform/logger.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import * as repository from './software.sources.repository.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 
 export function findProjectSource(
   tenantId: string,
   projectId: string,
-  id: string
+  id: string,
+  transaction?: Prisma.TransactionClient
 ) {
-  return repository.findSource(tenantId, projectId, id)
+  return repository.findSource(tenantId, projectId, id, transaction)
 }
 
 export async function projectCapabilities(tenantId: string, projectId: string) {
@@ -32,7 +34,9 @@ export async function projectCapabilities(tenantId: string, projectId: string) {
         return detectSoftware({
           manifests: observation.manifests,
           encounteredPaths: [],
-        }).capabilities.map((item) => item.capability)
+        })
+          .capabilities.filter((item) => item.confidence !== 'low')
+          .map((item) => item.capability)
       })
     ),
   ]
@@ -79,6 +83,15 @@ export async function observeProjectSource(
   projectRef: string,
   input: ProjectSourceObservation
 ) {
+  const parsed = projectSourceObservationSchema.safeParse(input)
+  if (!parsed.success)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Invalid bounded Project Source observation.',
+      }),
+    }
+  input = parsed.data
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }

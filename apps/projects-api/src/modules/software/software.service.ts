@@ -44,9 +44,10 @@ export async function projectIdentityKinds(
 export function findEntityById(
   tenantId: string,
   projectId: string,
-  entityId: string
+  entityId: string,
+  transaction?: Prisma.TransactionClient
 ) {
-  return repository.getById(tenantId, projectId, entityId)
+  return repository.getById(tenantId, projectId, entityId, transaction)
 }
 
 export function findEntityByKey(
@@ -74,14 +75,16 @@ export function setEntityDocDepth(
   projectId: string,
   entityId: string,
   docDepth: 'stub' | 'outline' | 'documented',
-  docPageId?: string | null
+  docPageId?: string | null,
+  transaction?: Prisma.TransactionClient
 ) {
   return repository.setDocDepth(
     tenantId,
     projectId,
     entityId,
     docDepth,
-    docPageId
+    docPageId,
+    transaction
   )
 }
 

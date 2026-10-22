@@ -145,6 +145,11 @@ const INPUT = {
 }
 
 describe('reconcilePostMerge', () => {
+  it('rejects a caller-only merge assertion without provider observation', async () => {
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
+  })
   it('does not replace a locally collected API contract with the hosted integration registry', async () => {
     mocks.context.listPagesByEntityIds.mockResolvedValue([
       {
@@ -238,7 +243,11 @@ describe('reconcilePostMerge', () => {
         },
       },
     ])
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
     expect(result.error).toBeNull()
     expect(mocks.revisions.publishRevision).toHaveBeenCalledOnce()
     expect(result.data!.promotedRevisions).toEqual([])
@@ -256,7 +265,11 @@ describe('reconcilePostMerge', () => {
         ],
       },
     ])
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
     expect(result.error).toBeNull()
     expect(mocks.generators.refreshGeneratedSections).not.toHaveBeenCalled()
     expect(result.data!.warnings.join(' ')).toContain('MCP snapshot')
@@ -268,7 +281,11 @@ describe('reconcilePostMerge', () => {
       data: null,
       error: { code: 'projects/run-not-found', message: 'no run' },
     })
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
     expect(result.data).toBeNull()
     expect(result.error).toMatchObject({ code: 'projects/run-not-found' })
     expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()

@@ -135,6 +135,7 @@ export function publishedRevision(
     where: { id: revisionId, tenantId, projectId, state: 'published' },
     select: {
       publicationBoundary: true,
+      publicationEvidence: true,
       publicationRevision: true,
       mergeRevision: true,
     },

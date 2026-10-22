@@ -3,10 +3,14 @@ import {
   errorCatalogSnapshotSchema,
   errorAnnotationSchema,
   docsProvenanceSchema,
-  MAX_DOCS_SNAPSHOT_BYTES,
+  errorAnnotationInputSchema,
+  errorAnnotationResultSchema,
   normalizeRepositoryPath,
+  MAX_DOCS_SNAPSHOT_BYTES,
   type DocsCollectInput,
-  type ErrorAnnotationPatch,
+  type ErrorAnnotationInput,
+  type DocsPublicationBoundary,
+  type DocsSourceEvidence,
 } from '@876/projects/contracts'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
 import { getError } from '../../http/errors.js'
@@ -15,79 +19,111 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as repository from './docs.collectors.repository.js'
 import { refreshGeneratedSections } from './docs.generators.js'
+import { PublicationEvidenceError } from './docs.publication.repository.js'
 
-export async function collectReference(
-  organizationId: string,
-  projectRef: string,
-  input: DocsCollectInput,
-  publication: {
-    boundary: 'provider-merge' | 'local-commit' | 'run-completion'
-    revision: string | null
-  } = input.acceptedLocalCommit
-    ? { boundary: 'local-commit', revision: input.acceptedLocalCommit }
-    : { boundary: 'run-completion', revision: null }
-) {
+type PublicationContext = {
+  boundary: DocsPublicationBoundary
+  revision: string | null
+  runId?: string
+  source?: DocsSourceEvidence
+}
+
+async function scope(organizationId: string, projectRef: string) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  return { data: { tenant, project }, error: null }
+}
+function invalid(description: string) {
+  return {
+    data: null,
+    error: getError('projects/invalid-request', { description }),
+  }
+}
+
+export async function collectReference(
+  organizationId: string,
+  projectRef: string,
+  input: DocsCollectInput,
+  context?: PublicationContext
+) {
+  const resolved = await scope(organizationId, projectRef)
+  if (!resolved.data) return resolved
+  const { tenant, project } = resolved.data
   const snapshot = input.snapshot
-  if (
-    input.acceptedLocalCommit &&
-    input.acceptedLocalCommit !== snapshot.observedRevision
-  )
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: 'Accepted local commit must match the collected revision.',
-      }),
-    }
   if (
     Buffer.byteLength(JSON.stringify(snapshot)) > MAX_DOCS_SNAPSHOT_BYTES ||
     snapshot.collectedAt > Math.floor(Date.now() / 1000) + 300
   )
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: 'Collector snapshot exceeds its bounds.',
-      }),
-    }
+    return invalid('Collector snapshot exceeds its bounds.')
   try {
     normalizeRepositoryPath(snapshot.sourcePath)
   } catch {
-    return {
-      data: null,
-      error: getError('projects/invalid-request', { param: 'sourcePath' }),
-    }
+    return invalid('Collector paths must remain relative to their source.')
   }
-  const fingerprint = fingerprintJsonContract(
-    'collector-snapshot',
-    snapshot.payload
-  ).fingerprint
-  if (fingerprint !== snapshot.fingerprint)
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'fingerprint',
-        description:
-          'Collector fingerprint does not match the structured snapshot.',
-      }),
-    }
+  if (
+    fingerprintJsonContract('collector-snapshot', snapshot.payload)
+      .fingerprint !== snapshot.fingerprint
+  )
+    return invalid(
+      'Collector fingerprint does not match the structured snapshot.'
+    )
   const source = await software.findProjectSource(
     tenant.id,
     project.id,
     snapshot.sourceId
   )
-  if (!source)
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'sourceId',
-        description: 'Source must belong to this Project.',
-      }),
-    }
+  if (!source) return invalid('Source must belong to this Project.')
+  const observation = snapshot.sourceEvidence ?? context?.source
+  if (observation && observation.observedAt > snapshot.collectedAt)
+    return invalid('Source observation must precede snapshot collection.')
+  if (
+    observation &&
+    (observation.key !== source.key ||
+      (observation.vcs?.revision ?? null) !== snapshot.observedRevision)
+  )
+    return invalid('Snapshot revision and source observation must match.')
+  if (
+    input.acceptedLocalCommit &&
+    (!observation?.worktree?.clean ||
+      observation.vcs?.revision !== input.acceptedLocalCommit)
+  )
+    return invalid(
+      'Accepted local commit requires matching clean source evidence.'
+    )
+  let publication: Awaited<
+    ReturnType<typeof repository.resolveCollectorPublication>
+  >
+  try {
+    publication = await repository.resolveCollectorPublication(
+      tenant.id,
+      project.id,
+      {
+        source: observation,
+        sourceId: observation ? snapshot.sourceId : undefined,
+        runId: context?.runId,
+        ...(input.acceptedLocalCommit
+          ? {
+              requested: 'local-commit' as const,
+              revision: input.acceptedLocalCommit,
+            }
+          : {}),
+        ...(context?.boundary === 'provider-merge'
+          ? {
+              requested: 'provider-merge' as const,
+              revision: context.revision,
+              providerMergeRevision: context.revision,
+            }
+          : {}),
+      }
+    )
+  } catch (error) {
+    if (error instanceof PublicationEvidenceError) return invalid(error.message)
+    throw error
+  }
   let entity = input.entityId
     ? await software.findEntityById(tenant.id, project.id, input.entityId)
     : null
@@ -97,7 +133,7 @@ export async function collectReference(
     snapshot.collectorKey === 'openapi' ? 'openapi' : 'error-catalog'
   if (
     snapshot.collectorKey === '876-error-registry' &&
-    snapshot.payload.errors.length === 0 &&
+    !snapshot.payload.errors.length &&
     !(
       await repository.snapshotsForProject(
         tenant.id,
@@ -154,58 +190,13 @@ export async function collectReference(
     }
   }
   const stored = await repository.storeSnapshot(tenant.id, project.id, snapshot)
-  let payload: unknown = stored.payload
-  if (generator === 'error-catalog') {
-    const snapshots = await repository.snapshotsForProject(
-      tenant.id,
-      project.id,
-      '876-error-registry'
+  if (
+    stored.fingerprint !== snapshot.fingerprint ||
+    stored.observedRevision !== snapshot.observedRevision
+  )
+    return invalid(
+      'A newer or simultaneous differing snapshot is already canonical; observe again before refreshing.'
     )
-    if (snapshots.length > 50)
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          description: 'Error catalog source limit exceeded.',
-        }),
-      }
-    const entries = new Map<
-      string,
-      ReturnType<typeof errorCatalogSnapshotSchema.parse>['errors'][number]
-    >()
-    for (const row of snapshots) {
-      for (const entry of errorCatalogSnapshotSchema.parse({
-        errors: row.history,
-      }).errors)
-        if (!entries.has(entry.code)) entries.set(entry.code, entry)
-      for (const entry of errorCatalogSnapshotSchema.parse(row.payload)
-        .errors) {
-        if (
-          !entries.has(entry.code) ||
-          entries.get(entry.code)?.state === 'removed'
-        )
-          entries.set(entry.code, entry)
-      }
-    }
-    for (const row of await repository.annotationsForProject(
-      tenant.id,
-      project.id
-    )) {
-      const entry = entries.get(row.code)
-      if (entry) {
-        entry.annotation = errorAnnotationSchema.parse(row.annotation)
-        entry.annotationVersion = row.version
-        if (row.provenance)
-          entry.annotationProvenance = docsProvenanceSchema.parse(
-            row.provenance
-          )
-      }
-    }
-    payload = errorCatalogSnapshotSchema.parse({
-      errors: [...entries.values()].sort((a, b) =>
-        a.code.localeCompare(b.code)
-      ),
-    })
-  }
   const target = await repository.ensureReferenceSection(
     tenant.id,
     project.id,
@@ -214,11 +205,123 @@ export async function collectReference(
   )
   if (!target)
     return { data: null, error: getError('projects/docs-section-conflict') }
-  const refreshed = await refreshGeneratedSections(organizationId, project.id, {
-    sections: [{ sectionId: target.section.id, generator, snapshot: payload }],
-    verifiedSha: publication.revision,
-    publicationBoundary: publication.boundary,
-  })
+  const refreshed = await repository.withCatalogRefresh(
+    tenant.id,
+    project.id,
+    generator,
+    async (tx) => {
+      let payload: unknown = stored.payload
+      let refreshBoundary = publication.boundary,
+        refreshRevision = publication.revision
+      if (generator === 'error-catalog') {
+        const snapshots = await repository.snapshotsForProject(
+          tenant.id,
+          project.id,
+          '876-error-registry',
+          tx
+        )
+        if (snapshots.length > 50)
+          throw new Error('Error catalog source limit exceeded.')
+        const current = snapshots.find(
+          (row) =>
+            row.sourceId === snapshot.sourceId &&
+            row.sourcePath === snapshot.sourcePath
+        )
+        if (
+          !current ||
+          current.fingerprint !== snapshot.fingerprint ||
+          current.observedRevision !== snapshot.observedRevision
+        )
+          throw new Error(
+            'Canonical registry advanced during refresh; retry the current observation.'
+          )
+        // One clean commit observation cannot establish a common revision for a
+        // catalog composed from other sources. Keep that aggregate conservative.
+        if (snapshots.length > 1) {
+          refreshBoundary = context?.runId
+            ? 'run-completion'
+            : 'workspace-observation'
+          refreshRevision = null
+        }
+        const entries = new Map<
+          string,
+          ReturnType<typeof errorCatalogSnapshotSchema.parse>['errors'][number]
+        >()
+        for (const row of snapshots) {
+          for (const entry of errorCatalogSnapshotSchema.parse({
+            errors: row.history,
+          }).errors)
+            if (!entries.has(entry.code)) entries.set(entry.code, entry)
+          for (const entry of errorCatalogSnapshotSchema.parse(row.payload)
+            .errors)
+            if (
+              !entries.has(entry.code) ||
+              entries.get(entry.code)?.state === 'removed'
+            )
+              entries.set(entry.code, entry)
+        }
+        for (const row of await repository.annotationsForProject(
+          tenant.id,
+          project.id,
+          tx
+        )) {
+          const entry = entries.get(row.code)
+          if (entry) {
+            entry.annotation = errorAnnotationSchema.parse(row.annotation)
+            entry.annotationVersion = row.version
+            if (row.provenance)
+              entry.annotationProvenance = docsProvenanceSchema.parse(
+                row.provenance
+              )
+          }
+        }
+        payload = errorCatalogSnapshotSchema.parse({
+          errors: [...entries.values()].sort((a, b) =>
+            a.code.localeCompare(b.code)
+          ),
+        })
+      } else {
+        // Re-read after taking the catalog lock; an older request cannot render
+        // over a newer canonical snapshot which committed while it was waiting.
+        const latest = (
+          await repository.snapshotsForProject(
+            tenant.id,
+            project.id,
+            'openapi',
+            tx
+          )
+        ).find(
+          (row) =>
+            row.sourceId === snapshot.sourceId &&
+            row.sourcePath === snapshot.sourcePath
+        )
+        if (
+          !latest ||
+          latest.fingerprint !== snapshot.fingerprint ||
+          latest.observedRevision !== snapshot.observedRevision
+        )
+          throw new Error(
+            'Canonical snapshot advanced during refresh; retry from current observation.'
+          )
+        payload = latest.payload
+      }
+      return refreshGeneratedSections(
+        organizationId,
+        project.id,
+        {
+          sections: [
+            { sectionId: target.section.id, generator, snapshot: payload },
+          ],
+          verifiedSha: refreshRevision,
+          publicationBoundary: refreshBoundary,
+          publicationSource: observation,
+          publicationSourceId: observation ? snapshot.sourceId : undefined,
+          publicationRunId: context?.runId,
+        },
+        tx
+      )
+    }
+  )
   if (refreshed.error) return refreshed
   if (refreshed.data.failed.length)
     return {
@@ -260,14 +363,35 @@ export async function annotateError(
   organizationId: string,
   projectRef: string,
   code: string,
-  annotation: ErrorAnnotationPatch
+  input: ErrorAnnotationInput
 ) {
-  const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant)
-    return { data: null, error: getError('projects/tenant-not-found') }
-  const project = await projects.resolveProject(tenant.id, projectRef)
-  if (!project)
-    return { data: null, error: getError('projects/project-not-found') }
+  const parsed = errorAnnotationInputSchema.safeParse(input)
+  if (!parsed.success) return invalid(parsed.error.message)
+  const resolved = await scope(organizationId, projectRef)
+  if (!resolved.data) return resolved
+  const { tenant, project } = resolved.data
+  const evidence = parsed.data.evidence
+  for (const source of evidence.sources) {
+    if (source.path)
+      try {
+        normalizeRepositoryPath(source.path)
+      } catch {
+        return invalid('Annotation source paths must be relative.')
+      }
+    if (source.sourceId) {
+      const owned = await software.findProjectSource(
+        tenant.id,
+        project.id,
+        source.sourceId
+      )
+      if (!owned)
+        return invalid('Annotation sources must belong to this Project.')
+      if (evidence.origin === 'code-derived' && owned.vcs && !source.revision)
+        return invalid(
+          'Code-derived evidence from Git requires the examined revision.'
+        )
+    }
+  }
   const snapshots = await repository.snapshotsForProject(
     tenant.id,
     project.id,
@@ -283,50 +407,73 @@ export async function annotateError(
         .errors.some((entry) => entry.code === code)
   )
   if (!found)
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'code',
-        description: 'Collect this error registry before annotating the code.',
-      }),
-    }
+    return invalid('Collect this error registry before annotating the code.')
+  if (
+    evidence.origin === 'code-derived' &&
+    found.observedRevision &&
+    evidence.sources.some((source) => source.path && !source.revision)
+  )
+    return invalid(
+      'Code-derived annotation requires the examined Git revision.'
+    )
+  const provenance = {
+    ...evidence,
+    trust: 'agent-attested' as const,
+    verifiedAt: Math.floor(Date.now() / 1000),
+  }
   const updated = await repository.annotateError(
     tenant.id,
     project.id,
     code,
-    annotation,
-    {
-      origin: 'agent-inferred',
-      trust: 'agent-attested',
-      verifiedAt: Math.floor(Date.now() / 1000),
-      sources: [
-        {
-          sourceId: found.sourceId,
-          path: found.sourcePath,
-          revision: found.observedRevision,
-        },
-      ],
-    }
+    parsed.data.annotation,
+    provenance
   )
   if (!updated)
     return {
       data: null,
       error: getError('projects/docs-section-conflict', {
         description:
-          'Read the current error annotation version before changing its explanation.',
+          'Read the current annotation version before changing its content or evidence.',
       }),
     }
-  return collectReference(organizationId, project.id, {
-    snapshot: {
-      collectorKey: '876-error-registry',
-      sourceId: found.sourceId,
-      sourcePath: found.sourcePath,
-      collectorVersion: found.collectorVersion,
-      trust: 'client-observed',
-      observedRevision: found.observedRevision,
-      collectedAt: Number(found.collectedAt),
-      fingerprint: found.fingerprint,
-      payload: errorCatalogSnapshotSchema.parse(found.payload),
-    },
-  })
+  let reference: 'refreshed' | 'unchanged' | 'refresh-failed' = 'refresh-failed'
+  try {
+    const refreshed = await collectReference(organizationId, project.id, {
+      snapshot: {
+        collectorKey: '876-error-registry',
+        sourceId: found.sourceId,
+        sourcePath: found.sourcePath,
+        collectorVersion: found.collectorVersion,
+        trust: 'client-observed',
+        observedRevision: found.observedRevision,
+        collectedAt: Number(found.collectedAt),
+        fingerprint: found.fingerprint,
+        payload: errorCatalogSnapshotSchema.parse(found.payload),
+      },
+    })
+    if (!refreshed.error)
+      reference = refreshed.data.refreshed ? 'refreshed' : 'unchanged'
+  } catch {
+    /* Annotation is committed. A later refresh converges from storage. */
+  }
+  return {
+    data: errorAnnotationResultSchema.parse({
+      object: 'projects.error-annotation',
+      status:
+        reference === 'refresh-failed'
+          ? 'needs-attention'
+          : updated.changed
+            ? 'updated'
+            : 'unchanged',
+      annotation: {
+        code,
+        version: updated.row.version,
+        content: updated.row.annotation,
+        provenance: updated.row.provenance,
+      },
+      reference,
+      retryable: reference === 'refresh-failed',
+    }),
+    error: null,
+  }
 }

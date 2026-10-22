@@ -11,7 +11,21 @@ import { applyDocsOperation } from '../docs.apply.js'
 import { publishDraft } from '../docs.revisions.js'
 import { retrieveDetail, listNav } from '../docs.reads.js'
 import { readDocsArea } from '../docs.area.js'
-import { collectReference, annotateError } from '../docs.collectors.js'
+import {
+  collectReference,
+  annotateError as annotateErrorWithEvidence,
+} from '../docs.collectors.js'
+import type { ErrorAnnotationPatch } from '@876/projects/contracts'
+const annotateError = (
+  org: string,
+  project: string,
+  code: string,
+  annotation: ErrorAnnotationPatch
+) =>
+  annotateErrorWithEvidence(org, project, code, {
+    annotation,
+    evidence: { origin: 'agent-inferred' },
+  })
 import { observeProjectSource } from '../../software/software.sources.js'
 import {
   recordDocsCheckpoint,
@@ -199,7 +213,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         await retrieveDetail(organizationId, projectId, 'api/reference')
       ).data!
       expect(page.sections[0]?.generated?.snapshot).toMatchObject({ document })
-      expect(page.publication).toEqual({
+      expect(page.publication).toMatchObject({
         boundary: 'run-completion',
         revision: null,
       })
@@ -356,7 +370,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
               categoryDraft.data.revisionId,
               {
                 mergeRevision: null,
-                publicationBoundary: 'run-completion',
+                publicationBoundary: 'workspace-observation',
                 publicationRevision: null,
               }
             )
@@ -468,13 +482,13 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         result.data.revisionId,
         {
           mergeRevision: null,
-          publicationBoundary: 'run-completion',
+          publicationBoundary: 'workspace-observation',
           publicationRevision: null,
         }
       )
       expect(published.error).toBeNull()
       expect(published.data).toMatchObject({
-        publicationBoundary: 'run-completion',
+        publicationBoundary: 'workspace-observation',
         publicationRevision: null,
         mergeRevision: null,
       })
@@ -556,6 +570,24 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
               mergeRevision: null,
               publicationBoundary: 'local-commit',
               publicationRevision: 'a'.repeat(40),
+              source: (
+                await observeProjectSource(organizationId, projectId, {
+                  key: 'clean-local',
+                  kind: 'git',
+                  rootPath: '',
+                  vcs: {
+                    provider: null,
+                    remoteUrl: null,
+                    branch: 'main',
+                    revision: 'a'.repeat(40),
+                  },
+                  worktree: { clean: true, scope: null },
+                  packageIdentity: null,
+                  manifests: [],
+                  trust: 'client-observed',
+                  observedAt: Number(now),
+                })
+              ).data!,
             }
           )
         ).error
@@ -763,7 +795,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         (
           await publishDraft(organizationId, projectId, first.data.revisionId, {
             mergeRevision: null,
-            publicationBoundary: 'run-completion',
+            publicationBoundary: 'workspace-observation',
             publicationRevision: null,
           })
         ).error
@@ -776,7 +808,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
             second.data.revisionId,
             {
               mergeRevision: null,
-              publicationBoundary: 'run-completion',
+              publicationBoundary: 'workspace-observation',
               publicationRevision: null,
             }
           )
@@ -918,7 +950,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       const after = (
         await retrieveDetail(organizationId, projectId, created.pageKey)
       ).data!
-      expect(after.publication).toEqual({
+      expect(after.publication).toMatchObject({
         boundary: 'run-completion',
         revision: null,
       })

@@ -3,6 +3,12 @@ import type {
   DocsDraftDiff,
   DocsRevision,
 } from '@876/projects/contracts'
+import {
+  docsPublicationEvidenceSchema,
+  type DocsPublicationBoundary,
+  type DocsSourceEvidence,
+} from '@876/projects/contracts'
+import { PublicationEvidenceError } from './docs.publication.repository.js'
 import type { DocsRevision as DocsRevisionRow } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -52,6 +58,9 @@ function serializeRevision(row: DocsRevisionRow): DocsRevision {
     publicationBoundary:
       row.publicationBoundary as DocsRevision['publicationBoundary'],
     publicationRevision: row.publicationRevision,
+    publicationEvidence: row.publicationEvidence
+      ? docsPublicationEvidenceSchema.parse(row.publicationEvidence)
+      : null,
     draftedBy: {
       kind: row.draftedByKind as 'execution' | 'user',
       id: row.draftedById,
@@ -210,8 +219,10 @@ export async function publishDraft(
   input: {
     mergeRevision: string | null
     headRevision?: string | null
-    publicationBoundary?: 'provider-merge' | 'local-commit' | 'run-completion'
+    publicationBoundary?: DocsPublicationBoundary
     publicationRevision?: string | null
+    source?: DocsSourceEvidence
+    sourceId?: string
   }
 ) {
   const scope = await resolveScope(organizationId, projectRef)
@@ -227,46 +238,36 @@ export async function publishDraft(
       data: null,
       error: getError('projects/docs-revision-not-found'),
     }
-  if (found.revision.state !== 'draft')
+  let published: Awaited<ReturnType<typeof revisions.publishRevision>>
+  try {
+    published = await revisions.publishRevision(
+      tenant.id,
+      project.id,
+      found.revision.pageId,
+      revisionId,
+      {
+        mergeRevision: input.mergeRevision,
+        headRevision: input.headRevision ?? null,
+        source: input.source,
+        sourceId: input.sourceId,
+        ...(input.publicationBoundary
+          ? {
+              publicationBoundary: input.publicationBoundary,
+              publicationRevision: input.publicationRevision ?? null,
+            }
+          : {}),
+        now: BigInt(nowUnixSeconds()),
+      }
+    )
+  } catch (error) {
+    if (!(error instanceof PublicationEvidenceError)) throw error
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        param: 'state',
-        description: `Only draft revisions promote; ${revisionId} is ${found.revision.state}.`,
+        description: error.message,
       }),
     }
-  if (input.publicationBoundary === 'run-completion' && found.revision.runId) {
-    const run = await software.findRunForReconcile(
-      tenant.id,
-      project.id,
-      found.revision.runId
-    )
-    if (!run || run.result !== 'completed')
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          description:
-            'Run completion publication requires a successfully completed Run.',
-        }),
-      }
   }
-  const published = await revisions.publishRevision(
-    tenant.id,
-    project.id,
-    found.revision.pageId,
-    revisionId,
-    {
-      mergeRevision: input.mergeRevision,
-      headRevision: input.headRevision ?? null,
-      ...(input.publicationBoundary
-        ? {
-            publicationBoundary: input.publicationBoundary,
-            publicationRevision: input.publicationRevision ?? null,
-          }
-        : {}),
-      now: BigInt(nowUnixSeconds()),
-    }
-  )
   if (!published)
     return {
       data: null,

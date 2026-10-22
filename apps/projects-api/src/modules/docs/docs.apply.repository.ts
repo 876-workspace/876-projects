@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { withDocsTransaction } from './docs.transaction.repository.js'
 
 import type { RevisionWithSections } from './docs.revisions.repository.js'
 import {
@@ -11,16 +12,20 @@ import {
 export async function findPageByKey(
   tenantId: string,
   projectId: string,
-  key: string
+  key: string,
+  transaction: Prisma.TransactionClient = prisma
 ) {
-  return prisma.docsPage.findFirst({
+  return transaction.docsPage.findFirst({
     where: { tenantId, projectId, key },
   })
 }
 
-export async function createPage(data: Prisma.DocsPageUncheckedCreateInput) {
-  return prisma.$transaction(async (tx) => {
-    await lockDocsHierarchy(tx, data.tenantId, data.projectId)
+export async function createPage(
+  data: Prisma.DocsPageUncheckedCreateInput,
+  transaction?: Prisma.TransactionClient
+) {
+  return withDocsTransaction(transaction, async (tx) => {
+    if (!transaction) await lockDocsHierarchy(tx, data.tenantId, data.projectId)
     if (
       !(await canReparentPage(
         tx,
@@ -61,9 +66,12 @@ export async function upsertDraftSections(
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: DraftSectionUpsert[],
   expectedStructureVersion?: number,
-  coveredEntityIds?: string[]
+  coveredEntityIds?: string[],
+  transaction?: Prisma.TransactionClient
 ): Promise<RevisionWithSections | null> {
-  return prisma.$transaction(async (tx) => {
+  return withDocsTransaction(transaction, async (tx) => {
+    if (!transaction)
+      await lockDocsHierarchy(tx, revision.tenantId, revision.projectId)
     const locked = await tx.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
     )

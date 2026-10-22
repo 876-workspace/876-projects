@@ -6,6 +6,16 @@ import * as controller from './docs.controller.js'
 
 export function createDocsRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/area/prepare',
+    [requireInternalKey, requireModules('documentation')],
+    controller.areaPrepare
+  )
+  router.post(
+    '/area/publish',
+    [requireInternalKey, requireModules('documentation')],
+    controller.areaPublish
+  )
   router.get(
     '/runs/:runId/observation',
     [requireInternalKey, requireModules('documentation')],

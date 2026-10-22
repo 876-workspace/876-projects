@@ -1,4 +1,6 @@
 model Project {
+  docsAreaSessions DocsAreaSession[]
+  docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
   sources               ProjectSource[]
   docsReflexStates       DocsReflexState[]

@@ -87,8 +87,13 @@ export async function list(
   })
 }
 
-export function getById(tenantId: string, projectId: string, id: string) {
-  return prisma.softwareEntity.findFirst({
+export function getById(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  transaction: Prisma.TransactionClient = prisma
+) {
+  return transaction.softwareEntity.findFirst({
     where: { id, tenantId, projectId, archivedAt: null },
   })
 }
@@ -112,14 +117,20 @@ export async function setDocDepth(
   projectId: string,
   entityId: string,
   docDepth: 'stub' | 'outline' | 'documented',
-  docPageId?: string | null
+  docPageId?: string | null,
+  transaction: Prisma.TransactionClient = prisma
 ) {
-  const current = await getById(tenantId, projectId, entityId)
+  const current = await getById(tenantId, projectId, entityId, transaction)
   if (!current) return null
+  if (
+    current.docDepth === docDepth &&
+    (docPageId === undefined || current.docPageId === docPageId)
+  )
+    return current
   const currentRank =
     DOC_DEPTH_RANK[current.docDepth as keyof typeof DOC_DEPTH_RANK] ?? 0
   if (DOC_DEPTH_RANK[docDepth] < currentRank) return current
-  return prisma.softwareEntity.update({
+  return transaction.softwareEntity.update({
     where: { id: current.id },
     data: {
       docDepth,

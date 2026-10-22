@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
 export const ENTITY_PREFIXES = {
+  docsAreaSession: 'dars_',
+  docsPublicationBatch: 'dpbt_',
   projectSource: 'psrc_',
   docsReflex: 'drfx_',
   docsCollectorSnapshot: 'dcol_',

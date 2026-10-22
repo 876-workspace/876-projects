@@ -52,6 +52,14 @@ export async function reconcilePostMerge(
     input.runId
   )
   if (!run) return { data: null, error: getError('projects/run-not-found') }
+  if (!observed)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'Provider merge publication requires server-observed provider evidence.',
+      }),
+    }
 
   const warnings: string[] = []
 

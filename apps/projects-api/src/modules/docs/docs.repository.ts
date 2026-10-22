@@ -1,4 +1,4 @@
-import type { DocsPage } from '../../db/generated/prisma/client.js'
+import type { DocsPage, Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
 /**
@@ -16,9 +16,10 @@ const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 export async function resolvePageRef(
   tenantId: string,
   projectId: string,
-  ref: string
+  ref: string,
+  transaction: Prisma.TransactionClient = prisma
 ): Promise<ResolvedDocsPage | null> {
-  const direct = await prisma.docsPage.findFirst({
+  const direct = await transaction.docsPage.findFirst({
     where: {
       tenantId,
       projectId,
@@ -27,7 +28,7 @@ export async function resolvePageRef(
     },
   })
   if (direct) return { page: direct }
-  const alias = await prisma.docsAlias.findFirst({
+  const alias = await transaction.docsAlias.findFirst({
     where: { tenantId, projectId, alias: ref },
     include: { page: true },
   })
