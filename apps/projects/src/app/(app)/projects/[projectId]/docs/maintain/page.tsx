@@ -16,6 +16,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
+import { DocsSources } from '@/features/docs/components/docs-sources'
 
 export const metadata = { title: 'Docs Maintain' }
 
@@ -59,6 +60,9 @@ export default async function DocsMaintainPage({
       />
       <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
+      </Suspense>
+      <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+        <DocsSources orgId={orgId} projectId={projectId} />
       </Suspense>
       <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
         <DocsCategories orgId={orgId} projectId={projectId} />

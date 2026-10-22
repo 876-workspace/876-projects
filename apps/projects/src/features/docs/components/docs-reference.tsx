@@ -4,6 +4,7 @@ import {
   type DocsSection,
 } from '@876/projects/contracts'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { DocsApiExplorer } from './docs-api-explorer'
 
 export const DOCS_REFERENCE_RENDERER_VERSION = '1'
 
@@ -19,6 +20,25 @@ function valueText(value: unknown): string {
     0,
     1000
   )
+}
+
+function resolveReference(
+  input: unknown,
+  document: unknown,
+  depth = 0
+): Record<string, unknown> | null {
+  const value = record(input)
+  if (
+    !value ||
+    typeof value.$ref !== 'string' ||
+    !value.$ref.startsWith('#/') ||
+    depth === 8
+  )
+    return value
+  let resolved: unknown = document
+  for (const key of value.$ref.slice(2).split('/'))
+    resolved = record(resolved)?.[key.replace(/~1/g, '/').replace(/~0/g, '~')]
+  return { ...resolveReference(resolved, document, depth + 1), ...value }
 }
 
 function schemaType(schema: Record<string, unknown>, depth = 0): string {
@@ -80,7 +100,13 @@ function ReferenceTable({
   )
 }
 
-export function PropertyTable({ schema }: { schema: unknown }) {
+export function PropertyTable({
+  schema,
+  document,
+}: {
+  schema: unknown
+  document?: unknown
+}) {
   const rows: ReactNode[][] = []
   let truncated = false
   function visit(
@@ -93,15 +119,8 @@ export function PropertyTable({ schema }: { schema: unknown }) {
       truncated = true
       return
     }
-    let value = record(input)
+    const value = resolveReference(input, document ?? schema)
     if (!value) return
-    if (typeof value.$ref === 'string' && value.$ref.startsWith('#/')) {
-      let resolved: unknown = schema
-      for (const key of value.$ref.slice(2).split('/'))
-        resolved =
-          record(resolved)?.[key.replace(/~1/g, '/').replace(/~0/g, '~')]
-      if (record(resolved)) value = { ...record(resolved), ...value }
-    }
     const properties = record(value.properties)
     if (prefix || !properties)
       rows.push([
@@ -210,7 +229,13 @@ function SampleBlock({ label, value }: { label: string; value: unknown }) {
   )
 }
 
-function SchemaContent({ content }: { content: unknown }) {
+function SchemaContent({
+  content,
+  document,
+}: {
+  content: unknown
+  document?: unknown
+}) {
   const body = record(content)
   if (!body)
     return (
@@ -224,7 +249,7 @@ function SchemaContent({ content }: { content: unknown }) {
         return (
           <div key={mediaType}>
             <h5 className="mt-3 font-mono text-[12px]">{mediaType}</h5>
-            <PropertyTable schema={mediaBody.schema} />
+            <PropertyTable schema={mediaBody.schema} document={document} />
             <SampleBlock label="Example" value={mediaBody.example} />
             {mediaBody.example === undefined &&
             Array.isArray(mediaBody.examples) &&
@@ -282,8 +307,10 @@ function storybookBaseUrl(): string | null {
 
 export function DocsReference({
   generated,
+  errorsHref,
 }: {
   generated: NonNullable<DocsSection['generated']>
+  errorsHref?: string
 }) {
   let content: ReactNode
   let parsed: ReturnType<typeof referenceSnapshotSchema.parse> | null = null
@@ -309,6 +336,91 @@ export function DocsReference({
   if (parsed) {
     const reference = parsed
     switch (reference.rendererKey) {
+      case 'error-catalog': {
+        const entries = reference.snapshot.errors
+        const documented = entries.filter(
+          (entry) =>
+            entry.annotation?.meaning &&
+            entry.annotation.trigger &&
+            entry.annotation.recovery
+        ).length
+        content = (
+          <div>
+            <p className="text-fg-muted text-[12px]">
+              {entries.length} errors · {documented} documented ·{' '}
+              {entries.length - documented} need descriptions
+            </p>
+            {[...new Set(entries.map((entry) => entry.domain))]
+              .sort()
+              .map((domain) => (
+                <section key={domain} className="mt-6">
+                  <h3 className="text-fg font-medium">{domain}</h3>
+                  {entries
+                    .filter((entry) => entry.domain === domain)
+                    .map((entry) => (
+                      <section
+                        key={entry.code}
+                        id={`error-${encodeURIComponent(entry.code)}`}
+                        className="border-line mt-4 border-t pt-4"
+                      >
+                        <h4 className="font-mono text-[13px]">
+                          <a href={`#error-${encodeURIComponent(entry.code)}`}>
+                            {entry.code}
+                          </a>
+                        </h4>
+                        <p>{entry.message}</p>
+                        {entry.renamedTo ? (
+                          <p>
+                            Replaced by{' '}
+                            {entries.some(
+                              (candidate) => candidate.code === entry.renamedTo
+                            ) ? (
+                              <a
+                                className="underline"
+                                href={`#error-${encodeURIComponent(entry.renamedTo)}`}
+                              >
+                                {entry.renamedTo}
+                              </a>
+                            ) : (
+                              <code>{entry.renamedTo}</code>
+                            )}
+                            .
+                          </p>
+                        ) : null}
+                        <p className="text-fg-muted text-[12px]">
+                          {entry.status ?? 'No HTTP status'} · {entry.state}
+                          {entry.retryable === null
+                            ? ''
+                            : entry.retryable
+                              ? ' · Retryable'
+                              : ' · Not retryable'}
+                        </p>
+                        {entry.annotation?.meaning ? (
+                          <p className="mt-2">{entry.annotation.meaning}</p>
+                        ) : null}
+                        {entry.annotation?.trigger ? (
+                          <p className="mt-2">
+                            Trigger: {entry.annotation.trigger}
+                          </p>
+                        ) : null}
+                        <p className="mt-2">
+                          {entry.annotation?.recovery
+                            ? `Recovery: ${entry.annotation.recovery}`
+                            : 'Needs a recovery description.'}
+                        </p>
+                        {entry.annotation?.notes ? (
+                          <p className="text-fg-muted mt-2">
+                            {entry.annotation.notes}
+                          </p>
+                        ) : null}
+                      </section>
+                    ))}
+                </section>
+              ))}
+          </div>
+        )
+        break
+      }
       case 'mcp-tool-registry':
         content = reference.snapshot.tools.map((tool) => (
           <section key={tool.name} className="mt-5">
@@ -333,138 +445,189 @@ export function DocsReference({
         break
       case 'openapi': {
         const operations = reference.snapshot.operations
-        content = operations.map((operation) => {
-          const responses = Object.entries(record(operation.responses) ?? {})
-          const successResponses = responses.filter(([status]) =>
-            /^2/.test(status)
-          )
-          const errorResponses = responses.filter(([status]) =>
-            /^[45]/.test(status)
-          )
-          const otherResponses = responses.filter(
-            ([status]) => !/^2/.test(status) && !/^[45]/.test(status)
-          )
-          const renderResponse = ([
-            status,
-            response,
-          ]: (typeof responses)[number]) => (
-            <details
-              key={status}
-              className="border-line mt-2 rounded border p-3"
-              open={/^2/.test(status)}
-            >
-              <summary className="cursor-pointer text-[13px] font-medium">
-                <span
-                  className={`mr-2 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] ${
-                    /^2/.test(status)
-                      ? 'bg-fg/[0.08]'
-                      : /^[45]/.test(status)
-                        ? 'bg-bad-soft'
-                        : 'bg-fg/[0.05]'
-                  }`}
+        content = (
+          <>
+            {reference.snapshot.document ? (
+              <DocsApiExplorer document={reference.snapshot.document} />
+            ) : null}
+            {operations.map((operation) => {
+              const responses = Object.entries(
+                record(operation.responses) ?? {}
+              ).map(
+                ([status, response]) =>
+                  [
+                    status,
+                    resolveReference(response, reference.snapshot.document),
+                  ] as const
+              )
+              const successResponses = responses.filter(([status]) =>
+                /^2/.test(status)
+              )
+              const errorResponses = responses.filter(([status]) =>
+                /^[45]/.test(status)
+              )
+              const otherResponses = responses.filter(
+                ([status]) => !/^2/.test(status) && !/^[45]/.test(status)
+              )
+              const renderResponse = ([
+                status,
+                response,
+              ]: (typeof responses)[number]) => (
+                <details
+                  key={status}
+                  className="border-line mt-2 rounded border p-3"
+                  open={/^2/.test(status)}
                 >
-                  {status}
-                </span>
-                {record(response)?.description
-                  ? valueText(record(response)!.description)
-                  : ''}
-              </summary>
-              <SchemaContent content={record(response)?.content} />
-            </details>
-          )
-          return (
-            <section key={operation.operationId} className="mt-5">
-              <h3 className="flex flex-wrap items-center gap-2 font-mono text-[15px] font-semibold">
-                <span className="bg-fg/[0.08] rounded px-2 py-1 text-[12px]">
-                  {operation.method.toUpperCase()}
-                </span>
-                {operation.path}
-              </h3>
-              {operation.summary ? (
-                <p className="mt-2 text-[13px]">{operation.summary}</p>
-              ) : null}
-              {operation.scopes?.length ? (
-                <p className="mt-2 text-[12px]">
-                  Required scopes: {operation.scopes.join(', ')}
-                </p>
-              ) : null}
-              {Array.isArray(operation.parameters) &&
-              operation.parameters.length ? (
-                <>
-                  <h4 className="mt-4 text-[13px] font-medium">Parameters</h4>
-                  <ReferenceTable
-                    headings={[
-                      'Name',
-                      'Location',
-                      'Type',
-                      'Requirement',
-                      'Description',
-                    ]}
-                    rows={operation.parameters.map((parameter) => {
-                      const item = record(parameter) ?? {}
-                      return [
-                        valueText(item.name),
-                        valueText(item.in),
-                        schemaType(record(item.schema) ?? {}),
-                        item.required ? 'Required' : 'Optional',
-                        valueText(item.description),
-                      ]
-                    })}
-                  />
-                </>
-              ) : null}
-              {operation.requestBody ? (
-                <>
-                  <h4 className="mt-4 text-[13px] font-medium">Request</h4>
-                  <SchemaContent
-                    content={record(operation.requestBody)?.content}
-                  />
-                </>
-              ) : null}
-              {successResponses.length + errorResponses.length > 0 ? (
-                <>
-                  <h4 className="mt-4 text-[13px] font-medium">Responses</h4>
-                  <p className="text-fg-muted mt-1 text-[12px]">
-                    {successResponses.length} success
-                    {errorResponses.length
-                      ? ` · ${errorResponses.length} error cases`
+                  <summary className="cursor-pointer text-[13px] font-medium">
+                    <span
+                      className={`mr-2 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] ${
+                        /^2/.test(status)
+                          ? 'bg-fg/[0.08]'
+                          : /^[45]/.test(status)
+                            ? 'bg-bad-soft'
+                            : 'bg-fg/[0.05]'
+                      }`}
+                    >
+                      {status}
+                    </span>
+                    {record(response)?.description
+                      ? valueText(record(response)!.description)
                       : ''}
-                  </p>
-                  {successResponses.map(renderResponse)}
-                  {otherResponses.map(renderResponse)}
-                  {errorResponses.length ? (
+                  </summary>
+                  <SchemaContent
+                    content={record(response)?.content}
+                    document={reference.snapshot.document}
+                  />
+                  {errorsHref &&
+                  Array.isArray(record(response)?.['x-error-codes']) ? (
+                    <ul>
+                      {(record(response)!['x-error-codes'] as unknown[])
+                        .filter(
+                          (code): code is string => typeof code === 'string'
+                        )
+                        .map((code) => (
+                          <li key={code}>
+                            <a
+                              className="underline"
+                              href={`${errorsHref}#error-${encodeURIComponent(code)}`}
+                            >
+                              {code}
+                            </a>
+                          </li>
+                        ))}
+                    </ul>
+                  ) : null}
+                </details>
+              )
+              return (
+                <section key={operation.operationId} className="mt-5">
+                  <h3 className="flex flex-wrap items-center gap-2 font-mono text-[15px] font-semibold">
+                    <span className="bg-fg/[0.08] rounded px-2 py-1 text-[12px]">
+                      {operation.method.toUpperCase()}
+                    </span>
+                    {operation.path}
+                  </h3>
+                  {operation.summary ? (
+                    <p className="mt-2 text-[13px]">{operation.summary}</p>
+                  ) : null}
+                  {operation.scopes?.length ? (
+                    <p className="mt-2 text-[12px]">
+                      Required scopes: {operation.scopes.join(', ')}
+                    </p>
+                  ) : null}
+                  {Array.isArray(operation.parameters) &&
+                  operation.parameters.length ? (
                     <>
-                      <h5 className="text-fg-muted mt-3 text-[12px] font-medium tracking-wide uppercase">
-                        Errors
-                      </h5>
-                      {errorResponses.map(renderResponse)}
+                      <h4 className="mt-4 text-[13px] font-medium">
+                        Parameters
+                      </h4>
+                      <ReferenceTable
+                        headings={[
+                          'Name',
+                          'Location',
+                          'Type',
+                          'Requirement',
+                          'Description',
+                        ]}
+                        rows={operation.parameters.map((parameter) => {
+                          const item =
+                            resolveReference(
+                              parameter,
+                              reference.snapshot.document
+                            ) ?? {}
+                          return [
+                            valueText(item.name),
+                            valueText(item.in),
+                            schemaType(record(item.schema) ?? {}),
+                            item.required ? 'Required' : 'Optional',
+                            valueText(item.description),
+                          ]
+                        })}
+                      />
                     </>
                   ) : null}
-                </>
-              ) : null}
-              {Array.isArray(operation.security) &&
-              operation.security.length ? (
-                <>
-                  <h4 className="mt-4 text-[13px] font-medium">
-                    Authentication
-                  </h4>
-                  <ul className="mt-2 text-[13px]">
-                    {operation.security.map((security, index) => (
-                      <li key={index}>
-                        {Object.entries(record(security) ?? {})
-                          .map(
-                            ([scheme, scopes]) =>
-                              `${scheme}${Array.isArray(scopes) && scopes.length ? ` (scopes: ${scopes.join(', ')})` : ''}`
-                          )
-                          .join(' + ') || 'Anonymous access'}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </section>
-          )
-        })
+                  {operation.requestBody ? (
+                    <>
+                      <h4 className="mt-4 text-[13px] font-medium">Request</h4>
+                      <SchemaContent
+                        content={
+                          resolveReference(
+                            operation.requestBody,
+                            reference.snapshot.document
+                          )?.content
+                        }
+                        document={reference.snapshot.document}
+                      />
+                    </>
+                  ) : null}
+                  {successResponses.length + errorResponses.length > 0 ? (
+                    <>
+                      <h4 className="mt-4 text-[13px] font-medium">
+                        Responses
+                      </h4>
+                      <p className="text-fg-muted mt-1 text-[12px]">
+                        {successResponses.length} success
+                        {errorResponses.length
+                          ? ` · ${errorResponses.length} error cases`
+                          : ''}
+                      </p>
+                      {successResponses.map(renderResponse)}
+                      {otherResponses.map(renderResponse)}
+                      {errorResponses.length ? (
+                        <>
+                          <h5 className="text-fg-muted mt-3 text-[12px] font-medium tracking-wide uppercase">
+                            Errors
+                          </h5>
+                          {errorResponses.map(renderResponse)}
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {Array.isArray(operation.security) &&
+                  operation.security.length ? (
+                    <>
+                      <h4 className="mt-4 text-[13px] font-medium">
+                        Authentication
+                      </h4>
+                      <ul className="mt-2 text-[13px]">
+                        {operation.security.map((security, index) => (
+                          <li key={index}>
+                            {Object.entries(record(security) ?? {})
+                              .map(
+                                ([scheme, scopes]) =>
+                                  `${scheme}${Array.isArray(scopes) && scopes.length ? ` (scopes: ${scopes.join(', ')})` : ''}`
+                              )
+                              .join(' + ') || 'Anonymous access'}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : null}
+                </section>
+              )
+            })}
+          </>
+        )
         break
       }
       case 'config':

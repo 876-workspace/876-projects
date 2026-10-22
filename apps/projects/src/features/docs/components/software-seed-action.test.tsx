@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('Docs empty-state software seed action', () => {
   it('seeds the selected structural root and refreshes the reader', async () => {
     render(<SoftwareSeedAction projectId="project_1" />)
-    fireEvent.change(screen.getByLabelText('Linked repository ID'), {
+    fireEvent.change(screen.getByLabelText('Linked repository ID (optional)'), {
       target: { value: 'repo_1' },
     })
     fireEvent.change(screen.getByLabelText('Application key'), {

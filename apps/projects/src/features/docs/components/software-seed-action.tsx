@@ -21,7 +21,7 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
     setError(null)
     setMessage(null)
     const result = await client.software.seed(projectId, {
-      repositoryId: String(formData.get('repositoryId') ?? '').trim(),
+      repositoryId: String(formData.get('repositoryId') ?? '').trim() || null,
       application: {
         key: String(formData.get('applicationKey') ?? '').trim(),
         name: String(formData.get('applicationName') ?? '').trim(),
@@ -53,14 +53,14 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
       className="border-line mt-4 grid max-w-2xl gap-3 rounded-lg border p-4 text-left sm:grid-cols-2"
     >
       <p className="text-fg-muted text-[12.5px] sm:col-span-2">
-        Seed one structural root from a repository already linked to this
-        project. The seed creates concepts and source bindings, not Docs pages.
+        Add a proposed software root from local source observations. A linked
+        repository is optional.
       </p>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-[11.5px] font-medium">
-          Linked repository ID
+          Linked repository ID (optional)
         </span>
-        <ProjectsInput name="repositoryId" required maxLength={200} />
+        <ProjectsInput name="repositoryId" maxLength={200} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-[11.5px] font-medium">

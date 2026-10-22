@@ -9,7 +9,7 @@ import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-stat
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree'
 import { DocsReference } from './docs-reference'
-import { SoftwareSeedAction } from './software-seed-action'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -39,10 +39,14 @@ export async function DocsHomeData({
   if (result.data.length === 0)
     return (
       <ProjectsEmptyState
-        title="No Docs pages yet"
-        description="Seed the software map from the repository, then document the first concept."
+        title="No documentation yet"
+        description="Docs build up as work is done on this project."
         action={
-          canMaintain ? <SoftwareSeedAction projectId={projectId} /> : null
+          canMaintain ? (
+            <ProjectsButton href={`${base}/new`} variant="secondary">
+              Create page
+            </ProjectsButton>
+          ) : null
         }
       />
     )
@@ -60,10 +64,12 @@ export async function DocsHomeData({
   )
   const configuredGroups = configResult.error
     ? []
-    : configResult.data.categoryGroups.map((title) => ({
-        title,
-        node: categoriesByTitle.get(title.trim().toLocaleLowerCase()),
-      }))
+    : configResult.data.categoryGroups
+        .map((title) => ({
+          title,
+          node: categoriesByTitle.get(title.trim().toLocaleLowerCase()),
+        }))
+        .filter((group) => group.node !== undefined)
   const configuredTitles = new Set(
     configuredGroups.map(({ title }) => title.trim().toLocaleLowerCase())
   )
@@ -146,13 +152,6 @@ export async function DocsHomeData({
       </div>
     </div>
   )
-}
-
-function generatedLabel(owner: string): string {
-  if (owner === 'hybrid') return 'Hybrid'
-  if (owner === 'authored') return 'Authored'
-  const source = owner.slice('generated-'.length)
-  return `Generated ${source}`
 }
 
 export async function DocsNavData({
@@ -271,9 +270,25 @@ function readerStabilityLine(detail: DocsPageDetail): string | null {
 
 export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
   const stability = readerStabilityLine(detail)
+  const verifiedAt = Math.max(
+    0,
+    ...detail.sections.map(
+      (section) => section.provenance?.verifiedAt ?? section.verifiedAt ?? 0
+    )
+  )
+  const inferred = detail.sections.some(
+    (section) => section.provenance?.origin === 'agent-inferred'
+  )
+  const possiblyStale = detail.sections.some((section) => section.possiblyStale)
   return (
     <article className="min-w-0">
       <header>
+        {possiblyStale ? (
+          <ProjectsNotice
+            title="Needs attention"
+            description="The software has changed since this documentation was verified."
+          />
+        ) : null}
         {detail.incomplete ? (
           <p className="text-fg-muted text-[12.5px]">Incomplete</p>
         ) : null}
@@ -309,7 +324,13 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
               </a>
             </h2>
             {section.generated ? (
-              <DocsReference generated={section.generated} />
+              <DocsReference
+                generated={section.generated}
+                errorsHref={docsPageHref(
+                  `/projects/${encodeURIComponent(detail.page.projectId)}/docs`,
+                  'api/errors'
+                )}
+              />
             ) : section.bodyMarkdown ? (
               <div className="mt-3">
                 <Markdown
@@ -321,44 +342,23 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
         ))}
       </div>
       <footer className="text-fg-muted border-line mt-10 border-t pt-4 text-[12.5px]">
-        <p>Updated {formatDateTime(detail.page.updatedAt)}</p>
-        <details className="mt-2">
-          <summary className="cursor-pointer">Source and freshness</summary>
-          {detail.page.sourceReferences?.length ? (
-            <ul className="mt-3 flex flex-col gap-1">
-              {detail.page.sourceReferences.map((source) => (
-                <li key={source}>
-                  <code className="break-all">{source}</code>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <ul className="mt-2 flex flex-col gap-2">
-            {detail.sections.map((section) => (
-              <li key={section.id}>
-                {section.title}: {generatedLabel(section.owner)}
-                {section.generated ? (
-                  <span className="ml-2 font-mono break-all">
-                    {section.generated.verifiedSha
-                      ? `Reference verified at ${section.generated.verifiedSha}`
-                      : 'Reference verification unavailable'}
-                  </span>
-                ) : null}
-                {section.verifiedRevision &&
-                section.verifiedRevision !== section.generated?.verifiedSha ? (
-                  <span className="ml-2 font-mono break-all">
-                    {section.generated
-                      ? `Authored prose reviewed at ${section.verifiedRevision}`
-                      : `Reviewed at ${section.verifiedRevision}`}
-                  </span>
-                ) : null}
-                {section.verifiedAt !== null
-                  ? ` · verified ${formatDateTime(section.verifiedAt)}`
-                  : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <p>
+          {verifiedAt
+            ? `Last verified ${formatDateTime(verifiedAt)}`
+            : `Updated ${formatDateTime(detail.page.updatedAt)}`}
+          {inferred ? ' · Inferred' : ''}
+          {detail.publication?.boundary === 'run-completion' &&
+          !detail.publication.revision
+            ? ' · Not committed'
+            : ''}
+          {detail.sections.some(
+            (section) =>
+              section.provenance?.scope === 'orientation' &&
+              section.provenance.reviewState === 'unreviewed'
+          )
+            ? ' · Orientation — unreviewed'
+            : ''}
+        </p>
       </footer>
     </article>
   )

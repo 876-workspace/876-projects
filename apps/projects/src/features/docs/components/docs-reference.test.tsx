@@ -15,6 +15,79 @@ const generated = (
 })
 
 describe('typed Docs reference', () => {
+  it('renders hybrid error coverage, recovery annotations and stable code anchors', () => {
+    render(
+      <DocsReference
+        generated={generated('error-catalog', {
+          errors: [
+            {
+              code: 'billing/late-fee-not-applicable',
+              domain: 'billing',
+              message: 'Invoice is not eligible.',
+              status: 409,
+              retryable: false,
+              owner: 'billing',
+              state: 'active',
+              annotation: {
+                meaning: 'No eligible overdue balance.',
+                trigger: 'An exempt or paid invoice is assessed.',
+                recovery: 'Inspect invoice status and exemption.',
+                notes: '',
+              },
+            },
+            {
+              code: 'billing/old-fee',
+              domain: 'billing',
+              message: 'Historical fee error.',
+              status: 400,
+              retryable: null,
+              owner: 'billing',
+              state: 'removed',
+            },
+          ],
+        })}
+      />
+    )
+    expect(
+      screen.getByText('2 errors · 1 documented · 1 need descriptions')
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'billing/late-fee-not-applicable' })
+        .getAttribute('href')
+    ).toBe('#error-billing%2Flate-fee-not-applicable')
+    expect(
+      screen.getByText('Recovery: Inspect invoice status and exemption.')
+    ).toBeTruthy()
+    expect(screen.getByText(/400 · removed/)).toBeTruthy()
+  })
+
+  it('resolves canonical OpenAPI components in native schema references', () => {
+    render(
+      <PropertyTable
+        schema={{ $ref: '#/components/schemas/Assessment' }}
+        document={{
+          components: {
+            schemas: {
+              Assessment: {
+                type: 'object',
+                required: ['created'],
+                properties: {
+                  created: {
+                    type: 'integer',
+                    description: 'Number of fee invoices assessed.',
+                  },
+                },
+              },
+            },
+          },
+        }}
+      />
+    )
+    expect(screen.getByText('created')).toBeTruthy()
+    expect(screen.getByText('Required')).toBeTruthy()
+    expect(screen.getByText('Number of fee invoices assessed.')).toBeTruthy()
+  })
   it('resolves local definitions, nullable unions and schema constraints', () => {
     render(
       <PropertyTable
