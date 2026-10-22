@@ -19,6 +19,7 @@ import {
  */
 import {
   mcpRegistrySnapshotSchema,
+  errorCatalogSnapshotSchema,
   openApiSnapshotSchema,
   typeDocSnapshotSchema,
   cliSnapshotSchema,
@@ -38,14 +39,13 @@ import {
   type DataModelSnapshot,
   type JobRegistrySnapshot,
   type StorybookSnapshot,
-  type StorybookStorySnapshot,
   type StorybookComponentSnapshot,
 } from './doc-generator-contracts'
 
 export * from './doc-generator-contracts'
 
 export const MCP_TOOL_REGISTRY_GENERATOR_VERSION = '1'
-export const OPENAPI_GENERATOR_VERSION = '2'
+export const OPENAPI_GENERATOR_VERSION = '3'
 export const TYPEDOC_GENERATOR_VERSION = '1'
 export const CLI_GENERATOR_VERSION = '1'
 export const CONFIG_GENERATOR_VERSION = '1'
@@ -195,7 +195,12 @@ export function generateOpenApiReference(
   return {
     generator: 'openapi',
     generatorVersion: OPENAPI_GENERATOR_VERSION,
-    fingerprint: registry.fingerprint,
+    fingerprint: parsed.document
+      ? fingerprintJsonContract('openapi-operation', {
+          operations: parsed.operations,
+          document: parsed.document,
+        }).fingerprint
+      : registry.fingerprint,
     fingerprintType: 'openapi-operations',
     bodyMarkdown: body,
   }
@@ -565,6 +570,42 @@ export function generateReference(
   snapshot: unknown
 ): GeneratedReference {
   switch (generator) {
+    case 'error-catalog': {
+      const parsed = errorCatalogSnapshotSchema.parse(snapshot)
+      const errors = [...parsed.errors].sort((a, b) =>
+        a.code.localeCompare(b.code)
+      )
+      return {
+        generator,
+        generatorVersion: '1',
+        fingerprintType: 'error-catalog',
+        fingerprint: fingerprintJsonContract('error-catalog', errors)
+          .fingerprint,
+        bodyMarkdown:
+          '> Generated error catalog. Do not edit by hand.\n\n' +
+          errors
+            .map((error) =>
+              [
+                `### ${error.code}`,
+                '',
+                error.message ?? '',
+                `Status: ${error.status ?? 'unspecified'} · ${error.state}`,
+                error.annotation?.meaning
+                  ? `Meaning: ${error.annotation.meaning}`
+                  : '',
+                error.annotation?.trigger
+                  ? `Trigger: ${error.annotation.trigger}`
+                  : '',
+                error.annotation?.recovery
+                  ? `Recovery: ${error.annotation.recovery}`
+                  : 'Needs a recovery description.',
+              ]
+                .filter(Boolean)
+                .join('\n\n')
+            )
+            .join('\n\n'),
+      }
+    }
     case 'mcp-tool-registry':
       return generateMcpToolRegistry(mcpRegistrySnapshotSchema.parse(snapshot))
     case 'openapi':

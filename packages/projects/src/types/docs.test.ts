@@ -330,7 +330,7 @@ describe('docs contracts', () => {
   })
 
   it('accepts every registered generator in refresh sections', () => {
-    expect(DOC_GENERATOR_NAMES).toHaveLength(8)
+    expect(DOC_GENERATOR_NAMES).toHaveLength(9)
     for (const generator of DOC_GENERATOR_NAMES)
       expect(
         docsRefreshSectionSchema.parse({

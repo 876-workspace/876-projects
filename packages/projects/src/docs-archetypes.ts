@@ -70,6 +70,7 @@ export function archetypeForProfile(profile: SoftwareProfile): DocsArchetype {
       return 'api-first'
     case 'ui-surface':
     case 'product-feature':
+    case 'business-rule':
       return 'ui-first'
     case 'service-runtime':
     case 'worker-job':

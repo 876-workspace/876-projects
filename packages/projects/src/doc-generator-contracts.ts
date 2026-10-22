@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import { docsProvenanceSchema } from './types/docs-provenance'
 
 export const DOC_GENERATOR_NAMES = [
+  'error-catalog',
   'mcp-tool-registry',
   'openapi',
   'typedoc',
@@ -13,6 +15,7 @@ export const DOC_GENERATOR_NAMES = [
 export type DocGeneratorName = (typeof DOC_GENERATOR_NAMES)[number]
 
 export const GENERATOR_OWNER: Record<DocGeneratorName, string> = {
+  'error-catalog': 'hybrid',
   'mcp-tool-registry': 'generated-tool-registry',
   openapi: 'generated-openapi',
   typedoc: 'generated-typedoc',
@@ -30,6 +33,49 @@ export type GeneratedReference = {
   fingerprintType: string
   bodyMarkdown: string
 }
+
+export const errorAnnotationSchema = z.strictObject({
+  meaning: z.string().trim().max(4000).default(''),
+  trigger: z.string().trim().max(4000).default(''),
+  recovery: z.string().trim().max(4000).default(''),
+  notes: z.string().trim().max(4000).default(''),
+})
+export const errorCatalogEntrySchema = z.strictObject({
+  annotationVersion: z.number().int().positive().optional(),
+  code: z.string().min(1).max(300),
+  domain: z.string().min(1).max(100),
+  message: z.string().max(5000).nullable(),
+  status: z.number().int().min(100).max(599).nullable(),
+  retryable: z.boolean().nullable(),
+  owner: z.string().max(300).nullable(),
+  state: z
+    .enum(['active', 'deprecated', 'renamed', 'removed'])
+    .default('active'),
+  renamedTo: z.string().max(300).nullable().optional(),
+  annotation: errorAnnotationSchema.optional(),
+  annotationProvenance: docsProvenanceSchema.optional(),
+})
+export const errorCatalogSnapshotSchema = z.strictObject({
+  errors: z.array(errorCatalogEntrySchema).max(2000),
+})
+export type ErrorCatalogSnapshot = z.infer<typeof errorCatalogSnapshotSchema>
+export type ErrorAnnotation = z.infer<typeof errorAnnotationSchema>
+export const errorAnnotationPatchSchema = z
+  .strictObject({
+    meaning: errorAnnotationSchema.shape.meaning.unwrap().optional(),
+    trigger: errorAnnotationSchema.shape.trigger.unwrap().optional(),
+    recovery: errorAnnotationSchema.shape.recovery.unwrap().optional(),
+    notes: errorAnnotationSchema.shape.notes.unwrap().optional(),
+    expectedVersion: z.number().int().nonnegative().optional(),
+  })
+  .refine(
+    (input) =>
+      ['meaning', 'trigger', 'recovery', 'notes'].some((key) =>
+        Object.hasOwn(input, key)
+      ),
+    'Provide annotation fields to update.'
+  )
+export type ErrorAnnotationPatch = z.infer<typeof errorAnnotationPatchSchema>
 
 const mcpToolSnapshotSchema = z.strictObject({
   name: z.string().min(1),
@@ -60,6 +106,7 @@ export type OpenApiOperationSnapshot = z.infer<
 >
 
 export const openApiSnapshotSchema = z.strictObject({
+  document: z.record(z.string(), z.unknown()).optional(),
   title: z.string().min(1),
   operations: z.array(openApiOperationSnapshotSchema),
 })
@@ -185,6 +232,10 @@ export const storybookSnapshotSchema = z.strictObject({
 export type StorybookSnapshot = z.infer<typeof storybookSnapshotSchema>
 
 export const referenceSnapshotSchema = z.discriminatedUnion('rendererKey', [
+  z.strictObject({
+    rendererKey: z.literal('error-catalog'),
+    snapshot: errorCatalogSnapshotSchema,
+  }),
   z.strictObject({
     rendererKey: z.literal('mcp-tool-registry'),
     snapshot: mcpRegistrySnapshotSchema,

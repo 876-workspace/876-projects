@@ -1,4 +1,23 @@
 import { z } from 'zod'
+import {
+  docsCollectInputSchema,
+  docsCollectResultSchema,
+  type DocsCollectInput,
+} from '../types/docs-collectors'
+import {
+  errorAnnotationPatchSchema,
+  type ErrorAnnotationPatch,
+} from '../doc-generator-contracts'
+import {
+  docsAreaInputSchema,
+  docsAreaContextSchema,
+  type DocsAreaInput,
+} from '../types/docs-area'
+import {
+  docsPublishInputSchema,
+  type DocsPublishInput,
+} from '../types/docs-progressive'
+import { docsPendingObservationSchema } from '../types/docs-progressive'
 
 import { request } from '../request'
 import type { Runtime } from '../runtime'
@@ -30,6 +49,92 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    pendingObservation(
+      organizationId: string,
+      projectId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/runs/${encodeURIComponent(runId)}/observation`,
+          signal: options.signal,
+        },
+        docsPendingObservationSchema
+      )
+    },
+    collect(
+      organizationId: string,
+      projectId: string,
+      input: DocsCollectInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/references/collect`,
+          body: docsCollectInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsCollectResultSchema
+      )
+    },
+    annotateError(
+      organizationId: string,
+      projectId: string,
+      code: string,
+      annotation: ErrorAnnotationPatch,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId, projectId)}/errors/${encodeURIComponent(code)}`,
+          body: errorAnnotationPatchSchema.parse(annotation),
+          signal: options.signal,
+        },
+        docsCollectResultSchema
+      )
+    },
+    areaContext(
+      organizationId: string,
+      projectId: string,
+      input: DocsAreaInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/area-context`,
+          body: docsAreaInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsAreaContextSchema
+      )
+    },
+    publish(
+      organizationId: string,
+      projectId: string,
+      revisionId: string,
+      input: DocsPublishInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/revisions/${encodeURIComponent(revisionId)}/publish`,
+          body: docsPublishInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsRevisionSchema
+      )
+    },
     projectConfig(
       organizationId: string,
       projectId: string,

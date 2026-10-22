@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  docsCheckpointInputSchema,
+  docsCheckpointResultSchema,
+} from './docs-progressive'
 
 import { docsContextContractSchema, docsContextHintSchema } from './docs'
 
@@ -45,6 +49,7 @@ export const SOFTWARE_BINDING_KINDS = [
 ] as const
 
 export const SOFTWARE_PROFILES = [
+  'business-rule',
   'product-feature',
   'ui-surface',
   'http-api',
@@ -313,6 +318,7 @@ export type SoftwareBindingReviewInput = z.infer<
 >
 
 export const softwareReconcileInputSchema = z.strictObject({
+  docs: docsCheckpointInputSchema.omit({ runId: true }).optional(),
   runId: z.string().min(1),
   sourceRef: z.string().min(1).max(200),
   executionId: z.string().min(1).optional(),
@@ -364,6 +370,7 @@ export const docsHealthSchema = z.enum(['clean', 'needs-attention', 'failing'])
 export type DocsHealth = z.infer<typeof docsHealthSchema>
 
 export const softwareReconcileResultSchema = z.object({
+  docsReflex: docsCheckpointResultSchema.optional(),
   object: z.literal('projects.software-reconciliation'),
   runId: z.string(),
   docsStatus: z.string(),
@@ -493,7 +500,7 @@ export const softwareSeedRootSchema = z.strictObject({
 export type SoftwareSeedRoot = z.infer<typeof softwareSeedRootSchema>
 
 export const softwareSeedInputSchema = z.strictObject({
-  repositoryId: z.string().min(1),
+  repositoryId: z.string().trim().min(1).nullable().optional(),
   application: z.strictObject({
     key: softwareEntityKeySchema,
     name: z.string().trim().min(1).max(160),

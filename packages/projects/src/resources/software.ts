@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  projectSourceObservationSchema,
+  projectSourceSchema,
+  type ProjectSourceObservation,
+} from '../types/docs-progressive'
+import { projectSourceDetectionListSchema } from '../types/project-source-detection'
 
 import { request } from '../request'
 import type { Runtime } from '../runtime'
@@ -56,6 +62,38 @@ const workLinkSchema = z.object({
 
 export function createSoftwareResource(runtime: Runtime) {
   return {
+    sources(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/sources`,
+          signal: options.signal,
+        },
+        projectSourceDetectionListSchema
+      )
+    },
+    observeSource(
+      organizationId: string,
+      projectId: string,
+      input: ProjectSourceObservation,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/sources/observe`,
+          body: projectSourceObservationSchema.parse(input),
+          signal: options.signal,
+        },
+        projectSourceSchema
+      )
+    },
     list(
       organizationId: string,
       projectId: string,
