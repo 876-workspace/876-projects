@@ -1796,4 +1796,162 @@ describe('my work', () => {
     )
     expect(response.status).toBe(400)
   })
+
+  it('preserves assignments and reminders when events fail', async () => {
+    seedMyWork()
+    workEvents.list.mockResolvedValue({
+      data: null,
+      error: { code: 'work/unavailable' },
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(
+      response.body.data.assignedIssues.map((issue: { id: string }) => issue.id)
+    ).toEqual(['iss_cal_a'])
+    expect(
+      response.body.data.dueReminders.map(
+        (reminder: { id: string }) => reminder.id
+      )
+    ).toEqual(['prjrem_mine'])
+    expect(response.body.data.upcomingEvents).toEqual([])
+    expect(response.body.data.sectionErrors).toEqual({
+      upcomingEvents: {
+        code: 'projects/internal-error',
+        message: 'Something went wrong. Please try again.',
+      },
+    })
+  })
+
+  it('loads assignments without contacting Work when calendar is disabled', async () => {
+    seedMyWork()
+    disableModules('calendar')
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(calendarRepo.listAssignedIssues).toHaveBeenCalledWith(
+      'prjten_cal_1',
+      'usr_1'
+    )
+    expect(response.body.data.assignedIssues).toHaveLength(1)
+    expect(response.body.data.upcomingEvents).toEqual([])
+    expect(response.body.data.dueReminders).toEqual([])
+    expect(workEvents.list).not.toHaveBeenCalled()
+    expect(workReminders.list).not.toHaveBeenCalled()
+  })
+
+  it('preserves assignments and events when reminders fail', async () => {
+    seedMyWork()
+    workReminders.list.mockResolvedValue({
+      data: null,
+      error: { code: 'work/unavailable' },
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.assignedIssues).toHaveLength(1)
+    expect(
+      response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
+    ).toEqual(['prjev_future'])
+    expect(response.body.data.sectionErrors.dueReminders.code).toBe(
+      'projects/internal-error'
+    )
+    expect(response.body.data.sectionErrors.dueReminders).not.toHaveProperty(
+      'httpStatus'
+    )
+  })
+
+  it('includes events the user created without requiring self-invitation', async () => {
+    seedMyWork()
+    workEvents.list.mockResolvedValue(
+      workListEnvelope([
+        workEvent({
+          id: 'prjev_future',
+          startAt: 2000000000,
+          endAt: 2000003600,
+        }),
+        workEvent({
+          id: 'prjev_past',
+          createdBy: 'usr_other',
+          startAt: 2000000000,
+          endAt: 2000003600,
+        }),
+      ])
+    )
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(
+      response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
+    ).toEqual(['prjev_future'])
+  })
+
+  it('excludes declined invitations and canceled events', async () => {
+    seedMyWork()
+    workEvents.list.mockResolvedValue(
+      workListEnvelope([
+        workEvent({
+          id: 'prjev_future',
+          startAt: 2000000000,
+          endAt: 2000003600,
+          status: 'CANCELLED',
+        }),
+        workEvent({
+          id: 'prjev_past',
+          startAt: 2000000000,
+          endAt: 2000003600,
+          participants: [
+            {
+              ...attendeeRow(),
+              kind: 'USER',
+              participantId: 'usr_1',
+              status: 'DECLINED',
+            },
+          ],
+        }),
+      ])
+    )
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.upcomingEvents).toEqual([])
+  })
+
+  it('shows the next recurring occurrence after the original event is past', async () => {
+    seedMyWork()
+    const start = Math.floor(Date.now() / 1000) - DAY
+    workEvents.list.mockResolvedValue(
+      workListEnvelope([
+        workEvent({ id: 'prjev_future', startAt: start, endAt: start + 3600 }),
+      ])
+    )
+    workEvents.recurrenceRetrieve.mockResolvedValue({
+      data: workRuleRow({ frequency: 'DAILY' }),
+      error: null,
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.upcomingEvents).toHaveLength(1)
+    expect(response.body.data.upcomingEvents[0]).toMatchObject({
+      id: 'prjev_future',
+      startsAt: start + DAY,
+      endsAt: start + DAY + 3600,
+    })
+  })
 })

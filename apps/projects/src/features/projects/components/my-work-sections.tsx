@@ -13,10 +13,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import type { MyWorkResult } from '@/types/issues'
 
-/**
- * One request, three boundaries: the page starts this promise and hands the same
- * one to each section, so every section streams on its own without three calls.
- */
+/** The page shares one aggregate request across its three section boundaries. */
 export function loadMyWork(
   orgId: string,
   userId: string
@@ -94,6 +91,8 @@ export async function MyWorkEvents({
   if (result.error) return <SectionError error={result.error} />
 
   const events: ProjectEvent[] = result.data.upcomingEvents
+  if (result.data.sectionErrors?.upcomingEvents)
+    return <SectionError error={result.data.sectionErrors.upcomingEvents} />
   if (events.length === 0) return <EmptySection title="No upcoming events" />
 
   return (
@@ -129,6 +128,8 @@ export async function MyWorkReminders({
   if (result.error) return <SectionError error={result.error} />
 
   const reminders: DueReminder[] = result.data.dueReminders
+  if (result.data.sectionErrors?.dueReminders)
+    return <SectionError error={result.data.sectionErrors.dueReminders} />
   if (reminders.length === 0) return <EmptySection title="No reminders due" />
 
   return (

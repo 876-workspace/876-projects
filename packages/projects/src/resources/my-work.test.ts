@@ -11,7 +11,9 @@ import { createMyWorkResource } from './my-work'
 import { testCredential } from '../test-credential'
 
 describe('my-work resource', () => {
-  const resource = createMyWorkResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createMyWorkResource(
+    buildRuntime({ credential: testCredential().credential })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -38,5 +40,30 @@ describe('my-work resource', () => {
       }),
       myWorkSchema
     )
+  })
+
+  it('preserves section errors while accepting responses from older servers', () => {
+    const data = {
+      object: 'my-work',
+      userId: 'usr_1',
+      assignedIssues: [],
+      upcomingEvents: [],
+      dueReminders: [],
+    }
+    expect(myWorkSchema.parse(data)).toEqual(data)
+    const partial = {
+      ...data,
+      sectionErrors: {
+        dueReminders: {
+          code: 'projects/internal-error',
+          message: 'Unavailable.',
+        },
+      },
+    }
+    expect(myWorkSchema.parse(partial)).toEqual(partial)
+    expect(
+      myWorkSchema.safeParse({ ...data, sectionErrors: { dueReminders: {} } })
+        .success
+    ).toBe(false)
   })
 })

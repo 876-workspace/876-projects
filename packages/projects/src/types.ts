@@ -1712,6 +1712,16 @@ export const myWorkSchema = z.object({
   assignedIssues: z.array(myWorkIssueSchema),
   upcomingEvents: z.array(projectEventSchema),
   dueReminders: z.array(dueReminderSchema),
+  sectionErrors: z
+    .object({
+      upcomingEvents: z
+        .object({ code: z.string(), message: z.string() })
+        .optional(),
+      dueReminders: z
+        .object({ code: z.string(), message: z.string() })
+        .optional(),
+    })
+    .optional(),
 })
 export type MyWork = z.infer<typeof myWorkSchema>
 
