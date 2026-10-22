@@ -98,7 +98,8 @@ export async function retrieveDiscussion(req: Request, res: Response) {
     res,
     await service.retrieveDiscussion(
       portalScope(portalContext(res)),
-      params.discussionId
+      params.discussionId,
+      portalListQuerySchema.parse(req.query)
     )
   )
 }

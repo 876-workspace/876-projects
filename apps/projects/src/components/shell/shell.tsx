@@ -101,9 +101,10 @@ export async function Shell({
               }
             />
           </div>
-          {uiFeatures.globalAdd ? (
-            <FloatingGlobalAdd actions={createActions} />
-          ) : null}
+          <FloatingGlobalAdd
+            actions={createActions}
+            enabled={uiFeatures.globalAdd}
+          />
         </>
       }
     >

@@ -21,7 +21,7 @@ describe('IssueTabs', () => {
       screen.getAllByRole('link', { name: 'Delivery' })[0]
     ).toHaveAttribute('href', '/issues/PROJ-388/delivery')
     expect(
-      screen.getAllByRole('link', { name: /Discussion.*3/ })[0]
+      screen.getAllByRole('link', { name: /Comments.*3/ })[0]
     ).toHaveAttribute('href', '/issues/PROJ-388/discussion')
     expect(
       screen.getAllByRole('link', { name: 'Overview' })[0]

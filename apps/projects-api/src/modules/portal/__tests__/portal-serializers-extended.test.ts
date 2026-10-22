@@ -187,7 +187,7 @@ describe('portal comment serializer hardening', () => {
 })
 
 describe('portal discussion serializer hardening', () => {
-  it('drops lock state, author, tenant, and counts from discussions', () => {
+  it('exposes post attribution and lock state while omitting tenant and counts', () => {
     const serialized = serializePortalDiscussion({
       object: 'projects.discussion',
       id: 'dsc_1',
@@ -205,6 +205,9 @@ describe('portal discussion serializer hardening', () => {
     })
 
     expect(serialized).toEqual({
+      authorUserId: 'usr_owner',
+      legacyTitle: 'Kickoff <script>alert(1)</script>',
+      locked: true,
       object: 'portal.discussion',
       id: 'dsc_1',
       projectId: 'prj_alpha',

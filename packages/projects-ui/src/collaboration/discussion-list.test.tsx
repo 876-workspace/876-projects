@@ -103,7 +103,7 @@ describe('DiscussionList', () => {
       />
     )
 
-    expect(screen.getByText('1 post')).toBeInTheDocument()
+    expect(screen.getByText('1 reply')).toBeInTheDocument()
   })
 
   it('renders plural posts above one', () => {
@@ -114,7 +114,7 @@ describe('DiscussionList', () => {
       />
     )
 
-    expect(screen.getByText('3 posts')).toBeInTheDocument()
+    expect(screen.getByText('3 replies')).toBeInTheDocument()
   })
 
   it('renders created and last post dates', () => {
@@ -126,7 +126,7 @@ describe('DiscussionList', () => {
     )
 
     expect(screen.getByText('Created Mar 4, 2026')).toBeInTheDocument()
-    expect(screen.getByText('Last post Mar 6, 2026')).toBeInTheDocument()
+    expect(screen.getByText('Last reply Mar 6, 2026')).toBeInTheDocument()
   })
 
   it('omits the last post date when there are no posts', () => {
@@ -143,7 +143,7 @@ describe('DiscussionList', () => {
   it('renders the empty state', () => {
     render(<DiscussionList discussions={[]} hrefBase="/discussions" />)
 
-    expect(screen.getByText('No discussions yet')).toBeInTheDocument()
+    expect(screen.getByText('No posts yet')).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 })

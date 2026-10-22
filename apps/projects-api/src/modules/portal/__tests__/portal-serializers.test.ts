@@ -153,7 +153,7 @@ describe('portal serializers', () => {
     expect(Object.keys(serialized)).not.toContain('tenantId')
   })
 
-  it('strips discussion internals like lock state and author', () => {
+  it('exposes post authorship and lock state while stripping tenant and internal counts', () => {
     const serialized = serializePortalDiscussion({
       object: 'projects.discussion',
       id: 'dsc_1',
@@ -172,6 +172,9 @@ describe('portal serializers', () => {
 
     expect(Object.keys(serialized).sort()).toEqual(
       [
+        'authorUserId',
+        'legacyTitle',
+        'locked',
         'body',
         'createdAt',
         'id',
@@ -182,13 +185,7 @@ describe('portal serializers', () => {
         'updatedAt',
       ].sort()
     )
-    for (const internal of [
-      'locked',
-      'authorUserId',
-      'tenantId',
-      'clientVisible',
-      'postCount',
-    ])
+    for (const internal of ['tenantId', 'clientVisible', 'postCount'])
       expect(serialized).not.toHaveProperty(internal)
   })
 

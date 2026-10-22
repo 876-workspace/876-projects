@@ -24,7 +24,7 @@ export function buildProjectTabs(
     { label: 'Activity', href: `${base}/activity` },
     { label: 'Plans', href: `${base}/plans` },
     { label: 'Docs', href: `${base}/docs` },
-    { label: 'Discussions', href: `${base}/discussions` },
+    { label: 'Posts', href: `${base}/posts` },
     { label: 'Clients', href: `${base}/clients` },
     { label: 'Gantt', href: `${base}/gantt` },
     { label: 'Time', href: `${base}/time` },

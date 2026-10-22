@@ -14,7 +14,7 @@ export function DiscussionList({ discussions, hrefBase }: DiscussionListProps) {
   if (discussions.length === 0) {
     return (
       <p className="text-muted-foreground py-12 text-center text-sm">
-        No discussions yet
+        No posts yet
       </p>
     )
   }
@@ -36,11 +36,12 @@ export function DiscussionList({ discussions, hrefBase }: DiscussionListProps) {
           </div>
           <div className="text-muted-foreground mt-2 flex flex-wrap gap-3 text-xs">
             <span>
-              {discussion.postCount} {discussion.postCount === 1 ? 'post' : 'posts'}
+              {discussion.postCount}{' '}
+              {discussion.postCount === 1 ? 'reply' : 'replies'}
             </span>
             <span>Created {formatDay(discussion.createdAt)}</span>
             {discussion.lastPostAt !== null ? (
-              <span>Last post {formatDay(discussion.lastPostAt)}</span>
+              <span>Last reply {formatDay(discussion.lastPostAt)}</span>
             ) : null}
           </div>
         </li>

@@ -1,3 +1,6 @@
+import type { z } from 'zod'
+import type { postActorSchema } from '@876/projects'
+type PostActor = z.infer<typeof postActorSchema>
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -7,11 +10,14 @@ export type DiscussionRow = {
   id: string
   tenantId: string
   projectId: string
-  title: string
+  title: string | null
   body: string
   pinned: boolean
   locked: boolean
   clientVisible: boolean
+  actor?: PostActor | null
+  requestKey?: string | null
+  replayed?: boolean
   authorUserId: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
@@ -22,6 +28,9 @@ export type DiscussionPostRow = {
   id: string
   tenantId: string
   discussionId: string
+  actor?: PostActor | null
+  requestKey?: string | null
+  replayed?: boolean
   authorUserId: string | null
   body: string
   contentFormat: string
@@ -49,12 +58,14 @@ export type SerializedDiscussion = {
   id: string
   tenantId: string
   projectId: string
-  title: string
+  title: string | null
   body: string
   pinned: boolean
   locked: boolean
   clientVisible: boolean
+  actor?: PostActor | null
   authorUserId: string | null
+  lastReplyAt?: number | null
   postCount: number
   createdAt: number
   updatedAt: number
@@ -65,6 +76,7 @@ export type SerializedDiscussionPost = {
   id: string
   tenantId: string
   discussionId: string
+  actor?: PostActor | null
   authorUserId: string | null
   body: string
   contentFormat: string
@@ -101,7 +113,8 @@ export type SerializedVisibility = {
 
 export function serializeDiscussion(
   row: DiscussionRow,
-  postCount = 0
+  postCount = 0,
+  lastReplyAt: number | null = null
 ): SerializedDiscussion {
   return {
     object: 'projects.discussion',
@@ -114,7 +127,9 @@ export function serializeDiscussion(
     locked: row.locked,
     clientVisible: row.clientVisible,
     authorUserId: row.authorUserId,
+    actor: row.actor ?? { kind: 'human', userId: row.authorUserId },
     postCount,
+    lastReplyAt,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -130,6 +145,7 @@ export function serializeDiscussionPost(
     tenantId: row.tenantId,
     discussionId: row.discussionId,
     authorUserId: row.authorUserId,
+    actor: row.actor ?? { kind: 'human', userId: row.authorUserId },
     body: row.body,
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,

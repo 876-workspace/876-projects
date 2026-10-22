@@ -11,6 +11,7 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ projectId: string; discussionId: string }> }
 
 const replySchema = z.strictObject({
+  requestId: z.string().uuid().optional(),
   body: z.string().trim().min(1).max(20000),
 })
 
@@ -27,9 +28,7 @@ export async function POST(request: Request, { params }: Context) {
   const gate = await resolvePortalApiAccess(decodedProjectId)
   if (gate.response) return gate.response
 
-  const parsed = replySchema.safeParse(
-    await request.json().catch(() => null)
-  )
+  const parsed = replySchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success)
     return apiJson({ error: 'Enter a reply.' }, { status: 422 })
 
@@ -38,13 +37,16 @@ export async function POST(request: Request, { params }: Context) {
     gate.access.orgId,
     decodedProjectId,
     decodedDiscussionId,
-    { body: parsed.data.body }
+    parsed.data
   )
   if (result.error || !result.data) {
     const code = result.error?.code ?? ''
     if (code === 'projects/discussion-locked')
       return apiJson(
-        { error: result.error?.message ?? 'This discussion is locked.' },
+        {
+          error:
+            result.error?.message ?? 'Replies are turned off for this post.',
+        },
         { status: 409 }
       )
     if (code === 'projects/portal-forbidden')

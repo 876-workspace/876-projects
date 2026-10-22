@@ -95,6 +95,7 @@ export type SerializedAutomationRun = {
 }
 
 export type SerializedNotification = {
+  href?: string
   object: 'projects.notification'
   id: string
   userId: string
@@ -168,7 +169,9 @@ export function serializeNotification(
   }
 }
 
-export function readRuleSecret(row: { webhookSecret: unknown }): SealedValue | null {
+export function readRuleSecret(row: {
+  webhookSecret: unknown
+}): SealedValue | null {
   return parseSealedSecret(row.webhookSecret)
 }
 

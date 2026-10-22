@@ -14,9 +14,10 @@ vi.mock('@/lib/client/collaboration', () => ({
   discussionsClient: { reply: mocks.reply },
 }))
 
-import type { UiDiscussion, UiDiscussionPost } from '@/types/collaboration'
+import type { UiDiscussionPost } from '@/types/collaboration'
 
-import { DiscussionReplyForm, DiscussionThreadView } from './discussion-forms'
+import { PostReplyBody } from './post-body'
+import { PostComposer } from './post-composer'
 
 beforeAll(async () => {
   // Keep reply submission assertions independent of the editor's cold import.
@@ -25,23 +26,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   mocks.reply.mockResolvedValue({ data: { id: 'post_new' }, error: null })
 })
-
-function discussion(): UiDiscussion {
-  return {
-    object: 'projects.discussion',
-    id: 'dsc_1',
-    projectId: 'prj_1',
-    title: 'Kickoff',
-    pinned: false,
-    locked: false,
-    clientVisible: false,
-    postCount: 2,
-    lastPostAt: null,
-    createdAt: 10,
-  }
-}
 
 function markdownPost(): UiDiscussionPost {
   return {
@@ -78,13 +65,13 @@ function richPost(): UiDiscussionPost {
   }
 }
 
-describe('DiscussionThreadView', () => {
+describe('PostReplyBody', () => {
   it('renders markdown posts as plain text and rich posts via the reader', () => {
     render(
-      <DiscussionThreadView
-        discussion={discussion()}
-        posts={[markdownPost(), richPost()]}
-      />
+      <>
+        <PostReplyBody post={markdownPost()} resolve={async () => null} />
+        <PostReplyBody post={richPost()} resolve={async () => null} />
+      </>
     )
 
     expect(screen.getByText('Plain reply')).toBeInTheDocument()
@@ -94,15 +81,13 @@ describe('DiscussionThreadView', () => {
 
   it('falls back to the body when stored rich JSON is corrupt', () => {
     render(
-      <DiscussionThreadView
-        discussion={discussion()}
-        posts={[
-          {
-            ...markdownPost(),
-            contentFormat: 'richdoc',
-            content: { bogus: true },
-          },
-        ]}
+      <PostReplyBody
+        post={{
+          ...markdownPost(),
+          contentFormat: 'richdoc',
+          content: { bogus: true },
+        }}
+        resolve={async () => null}
       />
     )
 
@@ -111,14 +96,17 @@ describe('DiscussionThreadView', () => {
   })
 })
 
-describe('DiscussionReplyForm', () => {
+describe('PostComposer rich replies', () => {
   it('posts markdown replies with mentions by default', async () => {
     const user = userEvent.setup()
     render(
-      <DiscussionReplyForm
+      <PostComposer
+        orgId="org_1"
+        userId="usr_1"
         projectId="prj_1"
-        discussionId="dsc_1"
-        locked={false}
+        parent={{ id: 'dsc_1', author: 'Ada', body: 'Parent' }}
+        onClose={() => {}}
+        onSuccess={async () => {}}
         members={[{ userId: 'usr_2', label: 'Bee' }]}
       />
     )
@@ -129,6 +117,7 @@ describe('DiscussionReplyForm', () => {
     await waitFor(() =>
       expect(mocks.reply).toHaveBeenCalledWith('prj_1', 'dsc_1', {
         body: 'Hello',
+        requestId: expect.any(String),
       })
     )
   })
@@ -136,10 +125,13 @@ describe('DiscussionReplyForm', () => {
   it('posts rich replies through the comment-profile field', async () => {
     const user = userEvent.setup()
     render(
-      <DiscussionReplyForm
+      <PostComposer
+        orgId="org_1"
+        userId="usr_1"
         projectId="prj_1"
-        discussionId="dsc_1"
-        locked={false}
+        parent={{ id: 'dsc_1', author: 'Ada', body: 'Parent' }}
+        onClose={() => {}}
+        onSuccess={async () => {}}
         members={[{ userId: 'usr_2', label: 'Bee' }]}
       />
     )

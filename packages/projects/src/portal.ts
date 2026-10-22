@@ -226,13 +226,13 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
       organizationId: string,
       projectId: string,
       discussionId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { startingAfter?: string } = {}
     ) {
       return portalRequest(
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/discussions/${encodeURIComponent(discussionId)}`,
+          path: `${base(organizationId, projectId)}/discussions/${encodeURIComponent(discussionId)}${toListQueryString({ startingAfter: options.startingAfter })}`,
           signal: options.signal,
         },
         portalDiscussionDetailSchema
@@ -242,7 +242,7 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
       organizationId: string,
       projectId: string,
       discussionId: string,
-      input: { body: string },
+      input: { body: string; requestId?: string },
       options: RequestOptions = {}
     ) {
       return portalRequest(

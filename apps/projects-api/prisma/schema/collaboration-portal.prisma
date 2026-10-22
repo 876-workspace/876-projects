@@ -17,11 +17,13 @@ model Discussion {
   id            String  @id
   tenantId      String  @map("tenant_id")
   projectId     String  @map("project_id")
-  title         String
+  title         String?
   body          String
   pinned        Boolean @default(false)
   locked        Boolean @default(false)
   clientVisible Boolean @default(false) @map("client_visible")
+  requestKey String? @unique @map("request_key")
+  actor Json?
   authorUserId  String? @map("author_user_id")
   deletedAt     BigInt? @map("deleted_at")
   createdAt     BigInt  @map("created_at")
@@ -33,6 +35,7 @@ model Discussion {
   issueLinks DiscussionIssueLink[]
 
   @@index([tenantId, projectId])
+  @@index([tenantId, projectId, pinned(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "projects_discussions_feed_idx")
   @@map("projects_discussions")
 }
 
@@ -53,6 +56,8 @@ model DiscussionPost {
   id                   String  @id
   tenantId             String  @map("tenant_id")
   discussionId         String  @map("discussion_id")
+  requestKey String? @unique @map("request_key")
+  actor Json?
   authorUserId         String? @map("author_user_id")
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")
@@ -67,6 +72,7 @@ model DiscussionPost {
   edits      DiscussionPostEdit[]
 
   @@index([discussionId, createdAt])
+  @@index([discussionId, createdAt, id], map: "projects_discussion_posts_cursor_idx")
   @@map("projects_discussion_posts")
 }
 

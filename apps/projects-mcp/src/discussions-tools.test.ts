@@ -67,7 +67,7 @@ describe('discussion tools', () => {
       limit: 10,
     })
 
-    expect(textOf(result)).toContain('dsc_1 — Launch readiness (1 posts)')
+    expect(textOf(result)).toContain('dsc_1 — Launch readiness (1 reply)')
     expect(textOf(result)).toContain(
       'Showing 1 of 12 discussion. More discussions remain.'
     )

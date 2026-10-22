@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePrimaryAction } from './primary-action'
 import { useEffect, useState } from 'react'
 
 import { ExclamationCircleIcon, Folder, PlusIcon } from '@876/ui/icons'
@@ -87,7 +88,14 @@ export function GlobalAdd({ actions }: { actions: CreateAction[] }) {
   )
 }
 
-export function FloatingGlobalAdd({ actions }: { actions: CreateAction[] }) {
+export function FloatingGlobalAdd({
+  actions,
+  enabled = true,
+}: {
+  actions: CreateAction[]
+  enabled?: boolean
+}) {
+  const contextual = usePrimaryAction()
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
     let previous = window.scrollY
@@ -100,6 +108,20 @@ export function FloatingGlobalAdd({ actions }: { actions: CreateAction[] }) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+  if (contextual) {
+    if (!contextual.action) return null
+    return (
+      <button
+        type="button"
+        aria-label={contextual.action.label}
+        onClick={contextual.action.onPress}
+        className="bg-primary text-primary-fg fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40 flex size-14 items-center justify-center rounded-full shadow-lg sm:hidden"
+      >
+        <PlusIcon aria-hidden="true" className="size-7" />
+      </button>
+    )
+  }
+  if (!enabled) return null
   if (actions.length === 0) return null
   return (
     <CreateMenuTrigger

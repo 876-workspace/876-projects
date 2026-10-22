@@ -1,4 +1,5 @@
 export interface ServiceNotification {
+  href?: string
   object: string
   id: string
   userId: string
@@ -11,6 +12,7 @@ export interface ServiceNotification {
 }
 
 export interface NotificationDto {
+  href?: string
   object: string
   id: string
   userId: string

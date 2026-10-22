@@ -11,8 +11,11 @@ export const MAX_EVENT_ATTEMPTS = 5
 export const RETRY_BASE_DELAY_SECONDS = 30
 export const RETRY_MAX_DELAY_SECONDS = 3600
 
-export function computeRetryDelaySeconds(attemptsAfterIncrement: number): number {
-  const delay = RETRY_BASE_DELAY_SECONDS * 2 ** Math.max(0, attemptsAfterIncrement - 1)
+export function computeRetryDelaySeconds(
+  attemptsAfterIncrement: number
+): number {
+  const delay =
+    RETRY_BASE_DELAY_SECONDS * 2 ** Math.max(0, attemptsAfterIncrement - 1)
   return Math.min(RETRY_MAX_DELAY_SECONDS, delay)
 }
 
@@ -101,13 +104,21 @@ export async function existsEventSince(
   since: bigint
 ): Promise<boolean> {
   const row = await prisma.automationEvent.findFirst({
-    where: { tenantId, type, subjectType, subjectId, createdAt: { gte: since } },
+    where: {
+      tenantId,
+      type,
+      subjectType,
+      subjectId,
+      createdAt: { gte: since },
+    },
     select: { id: true },
   })
   return row !== null
 }
 
-export async function listRules(tenantId: string): Promise<AutomationRuleRow[]> {
+export async function listRules(
+  tenantId: string
+): Promise<AutomationRuleRow[]> {
   const rows = await prisma.automationRule.findMany({
     where: { tenantId, deletedAt: null },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -280,5 +291,15 @@ export async function listTenantIdentities(): Promise<
 > {
   return prisma.tenant.findMany({
     select: { id: true, organizationId: true },
+  })
+}
+
+export async function notificationPostSubjects(
+  tenantId: string,
+  ids: string[]
+) {
+  return prisma.discussion.findMany({
+    where: { tenantId, id: { in: ids }, deletedAt: null },
+    select: { id: true, projectId: true, title: true, body: true },
   })
 }

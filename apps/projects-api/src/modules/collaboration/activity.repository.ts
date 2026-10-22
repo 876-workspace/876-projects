@@ -1,3 +1,4 @@
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import { prisma } from '../../db/index.js'
 import { decodeActivityCursor } from './activity.serializers.js'
 import type { ActivitySourceRow } from './activity.serializers.js'
@@ -97,7 +98,81 @@ export async function listActivity(
     take,
   })
 
+  function postBound(prefix: string) {
+    if (!bound) return {}
+    const comparison = prefix.localeCompare(bound.id.split(':')[0] + ':')
+    return {
+      OR: [
+        { createdAt: { lt: bound.createdAt } },
+        ...(bound.id.startsWith(prefix)
+          ? [
+              {
+                createdAt: bound.createdAt,
+                id: { lt: bound.id.slice(prefix.length) },
+              },
+            ]
+          : comparison < 0
+            ? [{ createdAt: bound.createdAt }]
+            : []),
+      ],
+    }
+  }
+  const [postRoots, postReplies] = await Promise.all([
+    prisma.discussion.findMany({
+      where: {
+        tenantId,
+        ...(projectId ? { projectId } : {}),
+        deletedAt: null,
+        ...postBound('post:'),
+      },
+      orderBy: [...pageOrder],
+      take,
+    }),
+    prisma.discussionPost.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        discussion: { deletedAt: null, ...(projectId ? { projectId } : {}) },
+        ...postBound('reply:'),
+      },
+      include: {
+        discussion: {
+          select: { id: true, projectId: true, title: true, body: true },
+        },
+      },
+      orderBy: [...pageOrder],
+      take,
+    }),
+  ])
   const rows: ActivitySourceRow[] = [
+    ...postRoots.map((post): ActivitySourceRow => ({
+      id: `post:${post.id}`,
+      kind: 'post',
+      subjectType: 'discussion',
+      subjectId: post.id,
+      actorUserId: post.authorUserId,
+      actor: post.actor,
+      type: 'posted',
+      fromValue: null,
+      toValue: null,
+      createdAt: post.createdAt,
+      subjectLabel: getPostDisplayTitle(post),
+      href: `/projects/${encodeURIComponent(post.projectId)}/posts/${encodeURIComponent(post.id)}`,
+    })),
+    ...postReplies.map((reply): ActivitySourceRow => ({
+      id: `reply:${reply.id}`,
+      kind: 'reply',
+      subjectType: 'discussion',
+      subjectId: reply.discussionId,
+      actorUserId: reply.authorUserId,
+      actor: reply.actor,
+      type: 'replied-to-post',
+      fromValue: null,
+      toValue: null,
+      createdAt: reply.createdAt,
+      subjectLabel: getPostDisplayTitle(reply.discussion),
+      href: `/projects/${encodeURIComponent(reply.discussion.projectId)}/posts/${encodeURIComponent(reply.discussionId)}`,
+    })),
     ...issueEvents.map((event): ActivitySourceRow => ({
       id: `issue-event:${event.id}`,
       kind: 'issue-event',

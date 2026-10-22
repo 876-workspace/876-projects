@@ -1,142 +1,56 @@
 import { notFound } from 'next/navigation'
-import { Markdown } from '@876/ui/markdown'
-
-import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { PostFeed, PostThread } from './post-feed'
 
-import { mapDiscussion, mapDiscussionPost } from '../mappers'
-import { stripMentionTokens } from '../mentions'
-import {
-  DiscussionControls,
-  DiscussionReplyForm,
-  DiscussionThreadView,
-  NewDiscussionForm,
-} from './discussion-forms'
-import { DiscussionList } from './discussion-list'
-import type { MentionMember } from '@/types/collaboration'
-
-async function loadMembers(orgId: string): Promise<readonly MentionMember[]> {
-  const members = await loadMemberLabels(orgId)
-  return Object.entries(members.labels).map(([userId, label]) => ({
-    userId,
-    label,
-  }))
-}
-
-export async function ProjectDiscussionsData({
-  orgId,
-  projectId,
-}: {
+type Props = {
   orgId: string
+  userId: string
   projectId: string
-}) {
-  const [discussionsResult, members] = await Promise.all([
-    projects.discussions.list(orgId, projectId, { limit: 100 }),
-    loadMembers(orgId),
+  canEdit: boolean
+}
+export async function ProjectPostsData({ orgId, ...props }: Props) {
+  const [result, members] = await Promise.all([
+    projects.discussions.list(orgId, props.projectId, { limit: 25 }),
+    loadMemberLabels(orgId),
   ])
-  if (discussionsResult.error || !discussionsResult.data)
-    return (
-      <ProjectsNotice
-        title="Discussions could not be loaded"
-        description={
-          discussionsResult.error?.message ?? 'Discussions could not be loaded.'
-        }
-      />
-    )
-
-  const sorted = [...discussionsResult.data.data].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-    return b.createdAt - a.createdAt
-  })
-
+  if (result.error || !result.data)
+    return <ProjectsNotice title="Posts could not be loaded." />
   return (
-    <div className="flex min-w-0 flex-col gap-7">
-      <NewDiscussionForm projectId={projectId} members={members} />
-      <ProjectsSection
-        aria-labelledby="recent-discussions-title"
-        className="min-w-0"
-      >
-        <ProjectsSectionHeader
-          id="recent-discussions-title"
-          title="Recent discussions"
-        />
-        <ProjectsCard>
-          <DiscussionList
-            discussions={sorted.map(mapDiscussion)}
-            hrefBase={`/projects/${encodeURIComponent(projectId)}/discussions`}
-          />
-        </ProjectsCard>
-      </ProjectsSection>
-    </div>
+    <PostFeed
+      {...props}
+      orgId={orgId}
+      initial={result.data}
+      labels={members.labels}
+      avatars={members.avatars}
+    />
   )
 }
 
-export async function DiscussionThreadData({
+export async function PostThreadData({
   orgId,
-  projectId,
-  discussionId,
-  canEdit,
-}: {
-  orgId: string
-  projectId: string
-  discussionId: string
-  canEdit: boolean
-}) {
-  const [discussionResult, postsResult, membersResult] = await Promise.all([
-    projects.discussions.retrieve(orgId, projectId, discussionId),
-    projects.discussions.listPosts(orgId, projectId, discussionId, {
-      limit: 100,
+  postId,
+  ...props
+}: Props & { postId: string }) {
+  const [root, replies, members] = await Promise.all([
+    projects.discussions.retrieve(orgId, props.projectId, postId),
+    projects.discussions.listPosts(orgId, props.projectId, postId, {
+      limit: 25,
     }),
     loadMemberLabels(orgId),
   ])
-  if (discussionResult.error?.code === 'projects/discussion-not-found')
-    notFound()
-  if (discussionResult.error || !discussionResult.data)
-    return (
-      <ProjectsNotice
-        title="The discussion could not be loaded"
-        description={
-          discussionResult.error?.message ??
-          'The discussion could not be loaded.'
-        }
-      />
-    )
-
-  const discussion = mapDiscussion(discussionResult.data)
-  const members: MentionMember[] = Object.entries(membersResult.labels).map(
-    ([userId, label]) => ({ userId, label })
-  )
-  const posts = (postsResult.data?.data ?? []).map((post) =>
-    mapDiscussionPost(post, membersResult.labels)
-  )
-
+  if (root.error?.code === 'projects/discussion-not-found') notFound()
+  if (root.error || !root.data || replies.error || !replies.data)
+    return <ProjectsNotice title="The post could not be loaded." />
   return (
-    <div className="flex min-w-0 flex-col gap-7">
-      <div>
-        <h1 className="projects-page-title">{discussion.title}</h1>
-        {discussionResult.data.body ? (
-          <Markdown
-            content={stripMentionTokens(discussionResult.data.body)}
-            className="text-fg-muted mt-2 text-[13px] leading-6 [&_p]:my-2"
-          />
-        ) : null}
-      </div>
-      {canEdit ? (
-        <DiscussionControls projectId={projectId} discussion={discussion} />
-      ) : null}
-      <DiscussionThreadView discussion={discussion} posts={posts} />
-      <DiscussionReplyForm
-        projectId={projectId}
-        discussionId={discussion.id}
-        locked={discussion.locked}
-        members={members}
-      />
-    </div>
+    <PostThread
+      {...props}
+      orgId={orgId}
+      root={root.data}
+      initialReplies={replies.data}
+      labels={members.labels}
+      avatars={members.avatars}
+    />
   )
 }

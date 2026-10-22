@@ -1,3 +1,6 @@
+import { Markdown } from '@876/ui/markdown'
+import { stripMentionTokens } from '@/features/collaboration/mentions'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import Link from 'next/link'
 
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -364,105 +367,135 @@ export async function PortalFilesData({
 export async function PortalDiscussionsData({
   access,
   projectId,
+  cursor,
 }: {
   access: PortalAccess
   projectId: string
+  cursor?: string
 }) {
   const portal = getPortalClient(access.userId)
   const result = await portal.listDiscussions(access.orgId, projectId, {
-    limit: 100,
+    limit: 25,
+    startingAfter: cursor,
   })
   if (result.error || !result.data)
-    return fail(
-      'Discussions could not be loaded',
-      'The portal data was unavailable.'
-    )
+    return fail('Posts could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
       <p className="text-fg-muted py-12 text-center text-[12.5px]">
-        No shared discussions yet
+        No shared posts yet
       </p>
     )
   return (
-    <ul data-slot="portal-discussions" className="flex flex-col gap-2">
-      {result.data.data
-        .slice()
-        .sort((a, b) => {
-          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-          return 0
-        })
-        .map((discussion) => (
-          <li
-            key={discussion.id}
-            className="border-line rounded-[14px] border px-4 py-3"
-          >
+    <>
+      <ul data-slot="portal-discussions" className="flex flex-col gap-2">
+        {result.data.data.map((discussion) => (
+          <li key={discussion.id} className="border-line border-b py-4">
+            {discussion.legacyTitle ? (
+              <p className="text-fg-muted mb-1 text-xs">
+                {discussion.legacyTitle}
+              </p>
+            ) : null}
             <Link
-              href={`${portalBase(projectId)}/discussions/${encodeURIComponent(discussion.id)}`}
-              className="text-fg text-[12.5px] font-medium hover:underline"
+              href={`${portalBase(projectId)}/posts/${encodeURIComponent(discussion.id)}`}
+              className="text-fg line-clamp-6 text-sm leading-6 hover:underline"
             >
-              {discussion.title}
+              {discussion.body}
             </Link>
             {discussion.pinned ? (
               <span className="text-fg-muted ml-2 text-[11.5px]">Pinned</span>
             ) : null}
           </li>
         ))}
-    </ul>
+      </ul>
+      {result.data.has_more ? (
+        <Link
+          href={`${portalBase(projectId)}/posts?cursor=${encodeURIComponent(result.data.data.at(-1)!.id)}`}
+          className="min-h-11 text-sm"
+        >
+          Load more
+        </Link>
+      ) : null}
+    </>
   )
 }
 
 export async function PortalDiscussionDetailData({
   access,
   projectId,
+  cursor,
   discussionId,
 }: {
   access: PortalAccess
   projectId: string
+  cursor?: string
   discussionId: string
 }) {
   const portal = getPortalClient(access.userId)
   const result = await portal.retrieveDiscussion(
     access.orgId,
     projectId,
-    discussionId
+    discussionId,
+    { startingAfter: cursor }
   )
   if (result.error || !result.data)
-    return fail(
-      'Discussion could not be loaded',
-      'The portal data was unavailable.'
-    )
+    return fail('Post could not be loaded', 'The portal data was unavailable.')
   const { discussion, posts } = result.data
+  const members = await loadMemberLabels(access.orgId)
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="projects-page-title">{discussion.title}</h1>
-        <p className="text-fg mt-2 text-[12.5px] whitespace-pre-wrap">
-          {discussion.body}
-        </p>
+        <h1 className="sr-only">Post</h1>
+        <PortalPostAuthor
+          actor={discussion.actor}
+          userId={discussion.authorUserId}
+          labels={members.labels}
+        />
+        {discussion.legacyTitle ? (
+          <p className="text-fg-muted text-sm">{discussion.legacyTitle}</p>
+        ) : null}
+        <Markdown
+          content={stripMentionTokens(discussion.body)}
+          className="text-fg mt-2 text-sm leading-6"
+        />
       </div>
-      <section aria-label="Discussion replies" className="flex flex-col gap-2">
+      <section aria-label="Post replies" className="flex flex-col gap-2">
         <h2 className="text-fg text-[13px] font-medium">Replies</h2>
         {posts.length === 0 ? (
           <p className="text-fg-muted text-[12.5px]">No replies yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {posts.map((post) => (
-              <li
-                key={post.id}
-                className="border-line rounded-[14px] border px-4 py-3"
-              >
-                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
-                  {post.body}
-                </p>
+              <li key={post.id} className="border-line border-b py-4">
+                <PortalPostAuthor
+                  actor={post.actor}
+                  userId={post.authorUserId}
+                  labels={members.labels}
+                />
+                <Markdown
+                  content={stripMentionTokens(post.body)}
+                  className="text-fg mt-2 text-sm leading-6"
+                />
               </li>
             ))}
           </ul>
         )}
       </section>
-      <PortalReplyForm
-        endpoint={`/api/portal/${encodeURIComponent(projectId)}/discussions/${encodeURIComponent(discussion.id)}/posts`}
-        label="Reply to this discussion"
-      />
+      {result.data.repliesHasMore ? (
+        <Link
+          href={`${portalBase(projectId)}/posts/${encodeURIComponent(discussionId)}?cursor=${encodeURIComponent(posts.at(-1)!.id)}`}
+        >
+          Load more replies
+        </Link>
+      ) : null}
+      {discussion.locked ? (
+        <p role="status">Replies are turned off for this post.</p>
+      ) : (
+        <PortalReplyForm
+          endpoint={`/api/portal/${encodeURIComponent(projectId)}/discussions/${encodeURIComponent(discussion.id)}/posts`}
+          label="Reply to this post"
+        />
+      )}
     </div>
   )
 }
@@ -547,5 +580,30 @@ export async function PortalInvoicesData({
         </li>
       ))}
     </ul>
+  )
+}
+
+function PortalPostAuthor({
+  actor,
+  userId,
+  labels,
+}: {
+  actor?: { kind: string; label?: string; ownerUserId?: string | null } | null
+  userId?: string | null
+  labels: Readonly<Record<string, string>>
+}) {
+  return (
+    <div className="text-sm">
+      <span className="font-medium">
+        {actor?.kind === 'agent'
+          ? (actor.label ?? 'AI agent')
+          : (labels[userId ?? ''] ?? 'Team member')}
+      </span>
+      {actor?.kind === 'agent' ? (
+        <p className="text-fg-muted text-xs">
+          Owner: {labels[actor.ownerUserId ?? ''] ?? 'Project owner'}
+        </p>
+      ) : null}
+    </div>
   )
 }

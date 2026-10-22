@@ -1,4 +1,5 @@
 export type UiActivityItem = {
+  href?: string
   object: 'projects.activity'
   id: string
   kind: string

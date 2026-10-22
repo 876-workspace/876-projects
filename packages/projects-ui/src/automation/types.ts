@@ -74,6 +74,7 @@ type AutomationRun = {
 }
 
 type ProjectNotification = {
+  href?: string
   object: 'projects.notification'
   id: string
   subjectType: string

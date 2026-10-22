@@ -1,3 +1,4 @@
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -337,7 +338,32 @@ export async function listNotifications(
     resolved.tenant.id,
     userId
   )
-  return { data: rows.map(serializeNotification), error: null }
+  const ids = rows
+    .filter((row) => row.subjectType === 'discussion' && row.subjectId)
+    .map((row) => row.subjectId!)
+  const subjects = ids.length
+    ? await repository.notificationPostSubjects(resolved.tenant.id, ids)
+    : []
+  const byId = new Map(subjects.map((row) => [row.id, row]))
+  return {
+    data: rows.map((row) => {
+      const notification = serializeNotification(row)
+      const post = row.subjectId ? byId.get(row.subjectId) : undefined
+      return post
+        ? {
+            ...notification,
+            title:
+              row.kind === 'mention'
+                ? `You were mentioned in a post: ${getPostDisplayTitle(post)}`
+                : notification.title
+                    .replace(/discussions/gi, 'posts')
+                    .replace(/discussion/gi, 'post'),
+            href: `/projects/${encodeURIComponent(post.projectId)}/posts/${encodeURIComponent(post.id)}`,
+          }
+        : notification
+    }),
+    error: null,
+  }
 }
 
 export async function readNotification(

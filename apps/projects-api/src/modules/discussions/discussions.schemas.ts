@@ -38,7 +38,10 @@ export const listPostsQuerySchema = z.strictObject({
 })
 
 export const createDiscussionBodySchema = z.strictObject({
-  title: z.string().trim().min(1).max(300),
+  title: z.string().trim().min(1).max(300).nullable().optional(),
+  requestId: z.string().uuid().optional(),
+  authorExecutionId: z.string().trim().min(1).optional(),
+  agentRootAuthorized: z.boolean().optional(),
   body: z.string().trim().min(1).max(20000),
   authorUserId: z.string().trim().min(1).optional(),
   pinned: z.boolean().optional(),
@@ -63,6 +66,8 @@ const postContentFields = {
 
 export const createPostBodySchema = z.strictObject({
   ...postContentFields,
+  requestId: z.string().uuid().optional(),
+  authorExecutionId: z.string().trim().min(1).optional(),
   authorUserId: z.string().trim().min(1).optional(),
 })
 

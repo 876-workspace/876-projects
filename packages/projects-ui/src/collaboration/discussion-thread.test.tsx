@@ -132,7 +132,7 @@ describe('DiscussionThread', () => {
       />
     )
 
-    expect(screen.getByText('No posts yet')).toBeInTheDocument()
+    expect(screen.getByText('No replies yet')).toBeInTheDocument()
   })
 
   it('renders the reply form posting to replyAction', () => {
@@ -198,9 +198,7 @@ describe('DiscussionThread', () => {
     )
 
     expect(screen.getByLabelText('Reply')).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: 'Reply' })
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled()
   })
 
   it('keeps the reply form enabled when not locked', () => {

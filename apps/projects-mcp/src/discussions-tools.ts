@@ -289,7 +289,7 @@ export function registerDiscussionTools(
     'discussions_list',
     {
       description:
-        'List project discussions oldest first with pagination state. Discussions carry decisions and context that issues alone miss; read them at intake when the project has any.',
+        'List project Posts pinned first, then newest root first, with pagination. Posts carry decisions and context that issues alone miss.',
       inputSchema: discussionsListSchema,
       outputSchema: discussionsListOutputSchema,
       annotations: readOnly,
@@ -300,7 +300,7 @@ export function registerDiscussionTools(
     'discussion_get',
     {
       description:
-        'Retrieve one discussion with its replies oldest first up to the intake cap. When replies remain, the response names the exact discussion_posts_list call and cursor to continue.',
+        'Retrieve one Post with its replies oldest first up to the intake cap. When replies remain, the response names the exact discussion_posts_list call and cursor to continue.',
       inputSchema: discussionGetSchema,
       outputSchema: discussionGetOutputSchema,
       annotations: readOnly,
@@ -311,7 +311,7 @@ export function registerDiscussionTools(
     'discussion_posts_list',
     {
       description:
-        'List one discussion’s replies oldest first with pagination state. Use it to continue a thread that discussion_get truncated.',
+        'List one Post’s replies oldest first with pagination state. Use it to continue a thread that discussion_get truncated.',
       inputSchema: discussionPostsListSchema,
       outputSchema: discussionPostsListOutputSchema,
       annotations: readOnly,

@@ -18,7 +18,7 @@ export async function listIssueDiscussions(
       issueLinks: { some: { tenantId, issueId } },
     },
     select: { id: true, title: true, body: true, updatedAt: true },
-    orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+    orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     take: 51,
   })
 }
@@ -57,6 +57,7 @@ export async function listDiscussions(
     startingAfter?: string
     includeDeleted: boolean
     issueId?: string
+    clientVisibleOnly?: boolean
   }
 ): Promise<DiscussionRow[]> {
   const rows = await prisma.discussion.findMany({
@@ -64,6 +65,7 @@ export async function listDiscussions(
       tenantId,
       projectId,
       ...(options.includeDeleted ? {} : { deletedAt: null }),
+      ...(options.clientVisibleOnly ? { clientVisible: true } : {}),
       ...(options.issueId
         ? { issueLinks: { some: { tenantId, issueId: options.issueId } } }
         : {}),
@@ -71,7 +73,7 @@ export async function listDiscussions(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+    orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
   })
   return rows as DiscussionRow[]
 }
@@ -91,15 +93,32 @@ export async function createDiscussion(params: {
   id: string
   tenantId: string
   projectId: string
-  title: string
+  title: string | null
+  requestKey?: string
+  actor?: Prisma.InputJsonValue
   body: string
   pinned: boolean
   authorUserId: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DiscussionRow> {
-  const row = await prisma.discussion.create({ data: params })
-  return row as DiscussionRow
+  try {
+    return (await prisma.discussion.create({
+      data: params,
+    })) as unknown as DiscussionRow
+  } catch (error) {
+    if (
+      !params.requestKey ||
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== 'P2002'
+    )
+      throw error
+    const existing = await prisma.discussion.findUnique({
+      where: { requestKey: params.requestKey },
+    })
+    if (!existing) throw error
+    return { ...existing, replayed: true } as unknown as DiscussionRow
+  }
 }
 
 export async function updateDiscussion(
@@ -157,7 +176,7 @@ export async function listPosts(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as DiscussionPostRow[]
 }
@@ -172,7 +191,7 @@ export async function listVisiblePosts(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as DiscussionPostRow[]
 }
@@ -192,6 +211,8 @@ export async function createPost(params: {
   tenantId: string
   discussionId: string
   authorUserId: string | null
+  requestKey?: string
+  actor?: Prisma.InputJsonValue
   body: string
   contentFormat: string
   contentJson?: unknown
@@ -199,21 +220,24 @@ export async function createPost(params: {
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DiscussionPostRow> {
-  const row = await prisma.discussionPost.create({
-    data: {
-      id: params.id,
-      tenantId: params.tenantId,
-      discussionId: params.discussionId,
-      authorUserId: params.authorUserId,
-      body: params.body,
-      contentFormat: params.contentFormat,
-      contentJson: jsonValue(params.contentJson),
-      contentSchemaVersion: params.contentSchemaVersion,
-      createdAt: params.createdAt,
-      updatedAt: params.updatedAt,
-    },
-  })
-  return row as DiscussionPostRow
+  try {
+    const row = await prisma.discussionPost.create({
+      data: { ...params, contentJson: jsonValue(params.contentJson) },
+    })
+    return row as unknown as DiscussionPostRow
+  } catch (error) {
+    if (
+      !params.requestKey ||
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== 'P2002'
+    )
+      throw error
+    const existing = await prisma.discussionPost.findUnique({
+      where: { requestKey: params.requestKey },
+    })
+    if (!existing) throw error
+    return { ...existing, replayed: true } as unknown as DiscussionPostRow
+  }
 }
 
 export async function updatePost(
@@ -284,7 +308,7 @@ export async function listPostEdits(postId: string): Promise<
 > {
   return prisma.discussionPostEdit.findMany({
     where: { postId },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
 }
 
@@ -310,4 +334,41 @@ export async function hardDeletePost(id: string): Promise<void> {
  */
 export function discussionWriter(): Pick<typeof prisma, 'follower'> {
   return prisma
+}
+
+/** One grouped query for the entire page; deleted replies never count. */
+export async function replyMetadata(ids: string[]) {
+  const rows = await prisma.discussionPost.groupBy({
+    by: ['discussionId'],
+    where: { discussionId: { in: ids }, deletedAt: null },
+    _count: { id: true },
+    _max: { createdAt: true },
+  })
+  return new Map(
+    rows.map((row) => [
+      row.discussionId,
+      {
+        count: row._count.id,
+        lastReplyAt:
+          row._max.createdAt === null ? null : Number(row._max.createdAt),
+      },
+    ])
+  )
+}
+
+export async function postEditCounts(ids: string[]) {
+  const rows = await prisma.discussionPostEdit.groupBy({
+    by: ['postId'],
+    where: { postId: { in: ids } },
+    _count: { id: true },
+  })
+  return new Map(rows.map((row) => [row.postId, row._count.id]))
+}
+
+export async function acceptedReply(
+  requestKey: string
+): Promise<DiscussionPostRow | null> {
+  return (await prisma.discussionPost.findUnique({
+    where: { requestKey },
+  })) as unknown as DiscussionPostRow | null
 }

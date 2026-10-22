@@ -1,3 +1,4 @@
+import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { CompletionBlocker } from '@876/projects/contracts'
 import { z } from 'zod'
@@ -268,10 +269,15 @@ export function formatDiscussion(discussion: Discussion): string {
     discussion.locked ? 'locked' : null,
   ].filter((flag): flag is string => flag !== null)
   const lines = [
-    `${discussion.id} — ${discussion.title}`,
-    `Posts: ${discussion.postCount}${flags.length > 0 ? ` (${flags.join(', ')})` : ''}`,
+    `${discussion.id} — ${getPostDisplayTitle(discussion)}`,
+    `Replies: ${discussion.postCount}${flags.length > 0 ? ` (${flags.join(', ')})` : ''}`,
   ]
-  if (discussion.authorUserId) lines.push(`Author: @${discussion.authorUserId}`)
+  if (discussion.actor?.kind === 'agent')
+    lines.push(
+      `Author: ${discussion.actor.label ?? discussion.actor.agentIdentityId ?? 'AI agent'} (Owner: @${discussion.actor.ownerUserId ?? 'unknown'})`
+    )
+  else if (discussion.authorUserId)
+    lines.push(`Author: @${discussion.authorUserId}`)
   const createdDate = formatDate(discussion.createdAt)
   if (createdDate) lines.push(`Created: ${createdDate}`)
   lines.push(`\n${discussion.body}`)
@@ -281,30 +287,35 @@ export function formatDiscussion(discussion: Discussion): string {
 export function formatDiscussionList(
   discussions: readonly Discussion[]
 ): string {
-  if (discussions.length === 0) return '0 discussions found.'
-  const header = `${discussions.length} discussion${discussions.length === 1 ? '' : 's'}:`
+  if (discussions.length === 0) return '0 posts found.'
+  const header = `${discussions.length} post${discussions.length === 1 ? '' : 's'}:`
   const lines = discussions.map((discussion) => {
     const flags = [
       discussion.pinned ? 'pinned' : null,
       discussion.locked ? 'locked' : null,
     ].filter((flag): flag is string => flag !== null)
     const suffix = flags.length > 0 ? ` [${flags.join(', ')}]` : ''
-    return `${discussion.id} — ${discussion.title} (${discussion.postCount} posts)${suffix}`
+    return `${discussion.id} — ${getPostDisplayTitle(discussion)} (${discussion.postCount} ${discussion.postCount === 1 ? 'reply' : 'replies'})${suffix}`
   })
   return [header, ...lines].join('\n')
 }
 
 export function formatDiscussionPost(post: DiscussionPost): string {
   const dateStr = formatDate(post.createdAt)
-  const authorStr = post.authorUserId ? ` by @${post.authorUserId}` : ''
-  return `Post on ${post.discussionId} (${dateStr}${authorStr}):\n${post.body}`
+  const authorStr =
+    post.actor?.kind === 'agent'
+      ? ` by ${post.actor.label ?? 'AI agent'} (Owner: @${post.actor.ownerUserId ?? 'unknown'})`
+      : post.authorUserId
+        ? ` by @${post.authorUserId}`
+        : ''
+  return `Reply on ${post.discussionId} (${dateStr}${authorStr}):\n${post.body}`
 }
 
 export function formatDiscussionPosts(
   posts: readonly DiscussionPost[]
 ): string {
   if (posts.length === 0) return '0 posts recorded.'
-  return ['Posts:', ...posts.map(formatDiscussionPost)].join('\n\n')
+  return ['Replies:', ...posts.map(formatDiscussionPost)].join('\n\n')
 }
 
 export function formatRecordAttachment(attachment: RecordAttachment): string {

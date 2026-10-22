@@ -12,8 +12,8 @@ import { ProjectsSectionHeading } from '@/design-system/primitives/projects-sect
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const GRANT_FLAGS = [
-  { key: 'allowComments', label: 'Comments' },
-  { key: 'allowDiscussions', label: 'Discussions' },
+  { key: 'allowComments', label: 'Item comments' },
+  { key: 'allowDiscussions', label: 'Project posts' },
   { key: 'allowFiles', label: 'Files' },
   { key: 'allowTime', label: 'Time' },
   { key: 'allowInvoices', label: 'Invoices' },

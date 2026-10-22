@@ -33,7 +33,7 @@ export function DiscussionThread({
       </header>
       {posts.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center text-sm">
-          No posts yet
+          No replies yet
         </p>
       ) : (
         posts.map((post) => (
@@ -62,7 +62,7 @@ export function DiscussionThread({
         />
         {discussion.locked ? (
           <p className="text-muted-foreground text-sm">
-            This discussion is locked.
+            Replies are turned off for this post.
           </p>
         ) : null}
         <Button type="submit" disabled={discussion.locked}>
