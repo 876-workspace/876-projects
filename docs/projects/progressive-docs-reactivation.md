@@ -99,7 +99,9 @@ The guarded isolated database suite passes 64 tests, including publication truth
 
 Read-only real-source collection covered the shared 876 Billing registry (171 codes, including imported HTTP status constants) and Billing OpenAPI (624 operations). Sanitized representative fixtures preserve real codes, security, path parameters and request/response schema references. The service wrapper registry delegates to shared definitions and is not claimed as a supported static collector input.
 
-GitHub Actions is enabled. The Progressive Docs workflow reproduces API/SDK/MCP/frontend typechecks and Docs tests, Prisma validation and guarded Postgres publication, concurrency, annotation, snapshot and populated migration tests on the PR head. CI status must be checked on that head before merge; local evidence alone does not establish a green PR.
+Current local review checks pass: all four product typechecks, API Docs 167 tests, MCP 652, SDK 1,260, frontend Docs 35 and isolated database 64. Prisma validation, migration diagnostic checks and the empty/upgrade runtime smoke pass. Runtime smoke uses the standalone PR base, because its extracted default monorepo commit does not exist here. Frontend CI generates route types before checking them.
+
+GitHub Actions is enabled. The Progressive Docs workflow reproduces API/SDK/MCP/frontend typechecks and Docs tests, Prisma validation and guarded Postgres publication, concurrency, annotation, snapshot and populated migration tests on the PR head. GitHub refused to start the first verification job because recent account payments failed or the Actions spending limit needs increasing. This is an external merge-readiness blocker: account billing/limits must be corrected and checks rerun on the latest head. Local evidence does not establish a green PR.
 
 Production acceptance remains separate: real area learning evaluated using Docs alone by a second AI, a real provider-free implementation Run, a refactor-only Run with zero authored changes/extra calls, real error refresh and canonical API reference/Explorer/download acceptance. No production feature-complete claim is made.
 

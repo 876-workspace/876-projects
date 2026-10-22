@@ -1,8 +1,9 @@
 name: Progressive Docs
 on:
   pull_request:
-  push:
-    branches: [feature/progressive-docs]
+concurrency:
+  group: progressive-docs-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -53,5 +54,6 @@ jobs:
           pnpm --filter @876/projects-mcp test --maxWorkers=2
       - name: Frontend Docs
         run: |
+          pnpm --filter @876/projects-app exec next typegen
           pnpm --filter @876/projects-app typecheck
           pnpm --filter @876/projects-app exec vitest run src/features/docs --maxWorkers=2
