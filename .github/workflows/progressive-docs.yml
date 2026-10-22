@@ -1,0 +1,57 @@
+name: Progressive Docs
+on:
+  pull_request:
+  push:
+    branches: [feature/progressive-docs]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: docs_test
+        ports: ['55438:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PROJECTS_DATABASE_URL: postgresql://postgres@127.0.0.1:55438/docs_test
+      PROJECTS_DIRECT_DATABASE_URL: postgresql://postgres@127.0.0.1:55438/docs_test
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Validate and apply schema to isolated Postgres
+        run: |
+          pnpm --filter @876/projects-api exec prisma validate
+          pnpm --filter @876/projects-api db:deploy
+          pnpm --filter @876/projects-api generate
+      - name: API types and Docs tests
+        run: |
+          pnpm --filter @876/projects-api typecheck
+          pnpm --filter @876/projects-api exec vitest run src/modules/docs --maxWorkers=2
+          pnpm --filter @876/projects-api test:docs-db
+      - name: SDK contracts
+        run: |
+          pnpm --filter @876/projects typecheck
+          pnpm --filter @876/projects test --maxWorkers=2
+      - name: MCP learning, reflex and collectors
+        run: |
+          pnpm --filter @876/projects-mcp typecheck
+          pnpm --filter @876/projects-mcp test --maxWorkers=2
+      - name: Frontend Docs
+        run: |
+          pnpm --filter @876/projects-app typecheck
+          pnpm --filter @876/projects-app exec vitest run src/features/docs --maxWorkers=2

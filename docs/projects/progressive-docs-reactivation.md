@@ -56,7 +56,20 @@ The supplied Supabase credential was rotated in Vercel Production and Preview fo
 - Reader metadata is lightweight; Maintain exposes sources, detector output and provenance. Code-grounded observations can mark sections possibly stale without rewriting historical provenance.
 - Existing provider merge, rename and webhook reconciliation remains. Provider publication requires a collector observation at the merged revision; an older local snapshot cannot be relabeled with the merge SHA. The hosted integration registry cannot replace a Project's locally collected canonical API contract. A PR URL alone does not gate provider-free publication.
 
-## Verification
+## External review corrections
+
+PR #1's review identified publication truth and retry defects. The architecture is retained; the following corrections are tracked in 876-13:
+
+- Publication has four boundaries: provider merge, clean local commit, actual completed Run and workspace observation. Run validation occurs in the publication transaction. Local commits require matching client-observed revision and clean scoped worktree evidence. Immutable evidence is copied into each revision; later source observations cannot rewrite it.
+- Area prepare creates a scoped immutable session. Completion uses one bounded transaction for preflight, all drafts, all publications, entity depth and durable batch result. Identical batch retries return the original result; key reuse with changed content is rejected. Source drift downgrades publication and retains both observations.
+- Reference collection and single-code annotation are separate operations. Annotation fingerprints exclude server timestamps, enabling identical stale retries. Explicit origin evidence is validated; trust and verification time are server-owned. Maintain supports marking annotations reviewed without changing their trust class. Committed annotations with failed reference refresh return structured needs-attention results.
+- Catalog refresh locks and rereads current snapshots and annotations. Writers lock Project hierarchy before pages. Publication is compare-and-set and compatible duplicate publishers converge. Older snapshots cannot replace newer observations; removal history and checkpoint dedupe keys are bounded.
+- Structural navigation carries no boundary or evidence. Reader labels use explicit validated evidence; incomplete legacy records show Unknown verification state. Migration audits clear unsupported historical boundary labels without deleting content.
+- Source entry privacy, Python dependency observation, real imported HTTP status constants and conservative dependency capability confidence are covered by regression tests.
+
+The extensible detector/collector architecture is implemented with initial manifest, contract-entry, OpenAPI and 876 error-registry support. It is not the complete framework-aware roadmap. Follow-ups 876-14 through 876-20 cover Next.js, Express, Fastify, Prisma, TypeScript public exports, jobs/queues/events and framework/route-registry OpenAPI adapters. The workspace restoration remains a separate prerequisite commit, allowing feature review without recovered-package noise.
+
+## Verification before external review
 
 Local evidence includes the existing Docs database regression suite, repository/source-free learning, canonical Late Fees hierarchy, section-preserving updates, concurrent learning conflicts, optimistic partial error annotations, error removal history, OpenAPI publication, no-impact completion, failed final collector verification, stale provenance, collector privacy and capability composition. Four additive migrations were applied to isolated loopback Postgres only. The isolated suite passes 44 tests.
 
@@ -78,13 +91,23 @@ On this constrained host, a monolithic Next build exhausted memory. Compilation 
 
 ## Production boundary
 
-The Vercel credential update and successful redeployment used the previously hosted API snapshot. Progressive Docs feature source and all four new migrations remain local. Production feature rollout and live learning verification against those features have not been performed; they are tracked in [876-12](https://linear.app/efesto/issue/876-12/progressive-docs-production-rollout-and-live-learning-verification). Implementation issues 876-1 through 876-9 are complete locally. No existing seeded entities or documentation were deleted.
+The Vercel credential update and successful redeployment used the previously hosted API snapshot. Progressive Docs feature source and all seven feature migrations are not deployed to production. Production feature rollout and live learning verification against those features have not been performed; they are tracked in [876-12](https://linear.app/efesto/issue/876-12/progressive-docs-production-rollout-and-live-learning-verification). The original slice issues record the initial implementation, not completion of all future adapters or production acceptance. No existing seeded entities or documentation were deleted.
+
+## Review verification
+
+The guarded isolated database suite passes 64 tests, including publication truth, atomic rollback/replay, concurrent publishers, annotation convergence, snapshot ordering and a populated migration upgrade. The upgrade builds legacy repository-linked entities, authored/generated sections and revisions in a separate loopback database, applies feature migrations, verifies content preservation and clears an invalid legacy verification claim. This is a production-shaped fixture, not a copy of production data.
+
+Read-only real-source collection covered the shared 876 Billing registry (171 codes, including imported HTTP status constants) and Billing OpenAPI (624 operations). Sanitized representative fixtures preserve real codes, security, path parameters and request/response schema references. The service wrapper registry delegates to shared definitions and is not claimed as a supported static collector input.
+
+GitHub Actions is enabled. The Progressive Docs workflow reproduces API/SDK/MCP/frontend typechecks and Docs tests, Prisma validation and guarded Postgres publication, concurrency, annotation, snapshot and populated migration tests on the PR head. CI status must be checked on that head before merge; local evidence alone does not establish a green PR.
+
+Production acceptance remains separate: real area learning evaluated using Docs alone by a second AI, a real provider-free implementation Run, a refactor-only Run with zero authored changes/extra calls, real error refresh and canonical API reference/Explorer/download acceptance. No production feature-complete claim is made.
 
 ## Acceptance and delivery order
 
 1. Reactivate and verify (876-1): preserve freeze history, restore execution prerequisites, audit the existing data.
 2. Unblock Docs (876-2): repository/source-free empty state and entity/page workflows, optional seed association, regression coverage including legacy linked repositories.
-3. Document this area (876-3): bounded local observation, topic/entity/alias/Docs search, minimal evidence-supported sections, provenance, business rules and run-completion publication. Late Fees is the canonical fixture; the learning test uses only resulting Docs.
+3. Document this area (876-3): bounded local observation, topic/entity/alias/Docs search, minimal evidence-supported sections, provenance, business rules and truthful session-bound publication. Late Fees is the canonical fixture; production learning acceptance must use only resulting Docs.
 4. Documentation Reflex (876-4): automatic relevant context in prepare/resume, bounded durable-change detection and checkpoints, local-commit publication. No-impact Runs add zero dedicated Docs round trips and zero authored modifications.
 5. Error catalog (876-5): registry collector, hybrid catalog/annotations, stable code anchors, lifecycle history and coverage.
 6. API documentation (876-6): canonical normalized OpenAPI snapshot, native reference, download, Explorer and cross-links; interactive calls require explicit configuration and runtime credentials.
