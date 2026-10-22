@@ -8,6 +8,13 @@ import {
 } from '@876/projects/project-identity'
 
 const packageSchema = z.object({
+  name: z
+    .string()
+    .regex(/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i)
+    .max(300)
+    .optional(),
+  exports: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  bin: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
   dependencies: z.record(z.string(), z.unknown()).optional(),
   devDependencies: z.record(z.string(), z.unknown()).optional(),
 })
@@ -46,6 +53,7 @@ export async function discoverProjectIdentity(
   if (rel.startsWith('..') || rel.startsWith('/'))
     throw new Error('Project root must stay inside its repository.')
   const manifests: ProjectIdentityObservation['manifests'] = []
+  let packageIdentity: string | undefined
   for (const name of [
     'package.json',
     'pyproject.toml',
@@ -56,6 +64,7 @@ export async function discoverProjectIdentity(
     if (text === null) continue
     let dependencies: string[] = []
     let language: string | null = null
+    let publicExports: string[] | undefined, binNames: string[] | undefined
     if (name === 'package.json') {
       let json: unknown
       try {
@@ -66,6 +75,19 @@ export async function discoverProjectIdentity(
       const parsed = packageSchema.safeParse(json)
       if (!parsed.success)
         throw new Error('Invalid package manifest dependency metadata.')
+      packageIdentity = parsed.data.name
+      if (parsed.data.exports)
+        publicExports =
+          typeof parsed.data.exports === 'string'
+            ? ['.']
+            : Object.keys(parsed.data.exports)
+                .filter((key) => key.startsWith('.'))
+                .slice(0, 50)
+      if (parsed.data.bin)
+        binNames =
+          typeof parsed.data.bin === 'string'
+            ? [parsed.data.name ?? 'command']
+            : Object.keys(parsed.data.bin).slice(0, 30)
       dependencies = [
         ...new Set([
           ...Object.keys(parsed.data.dependencies ?? {}),
@@ -92,7 +114,15 @@ export async function discoverProjectIdentity(
       path: rootPath ? `${rootPath}/${name}` : name,
       dependencies,
       language,
+      ...(publicExports ? { publicExports } : {}),
+      ...(binNames ? { binNames } : {}),
     })
   }
-  return { rootPath, observedRevision, manifests, entityKinds: [] }
+  return {
+    rootPath,
+    observedRevision,
+    manifests,
+    entityKinds: [],
+    ...(packageIdentity ? { packageIdentity } : {}),
+  }
 }

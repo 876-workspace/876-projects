@@ -1,0 +1,136 @@
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import {
+  docsCollectResultSchema,
+  errorAnnotationPatchSchema,
+} from '@876/projects/contracts'
+import { requireWriteCapability } from './authorization'
+import type { Config } from './config'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+import { collectDocsSnapshot } from './docs-collectors'
+import { observeLocalProjectSource } from './project-source-observation'
+
+export function registerDocsCollectorTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  server.registerTool(
+    'docs_collect_reference',
+    {
+      description:
+        'Collect a bounded authoritative OpenAPI document or static 876 error registry locally, redact sensitive examples, and refresh the Project reference only when its fingerprint changes. No provider required.',
+      inputSchema: z.strictObject({
+        projectId: z
+          .string()
+          .min(1)
+          .describe('Project owning the canonical reference.'),
+        directory: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Local source directory; defaults to the host working directory.'
+          ),
+        path: z
+          .string()
+          .min(1)
+          .max(1024)
+          .describe('Project-relative authoritative collector entry file.'),
+        collector: z
+          .enum(['openapi', '876-error-registry'])
+          .describe('Versioned deterministic collector to execute locally.'),
+        owner: z
+          .string()
+          .max(300)
+          .optional()
+          .describe('Owning application or service for this registry.'),
+        entityId: z
+          .string()
+          .optional()
+          .describe(
+            'Existing semantic entity to receive the reference, when known.'
+          ),
+        annotations: z
+          .array(
+            z.strictObject({
+              code: z.string().min(1).max(300),
+              annotation: errorAnnotationPatchSchema,
+            })
+          )
+          .max(5)
+          .default([])
+          .describe(
+            'Optional error meaning, trigger and recovery patches. Editing an existing explanation requires its observed annotationVersion as expectedVersion.'
+          ),
+      }),
+      outputSchema: docsCollectResultSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      const denial = requireWriteCapability(config, 'documentation.manage', {
+        projectId: args.projectId,
+      })
+      if (denial) return denial
+      if (args.annotations.length && args.collector !== '876-error-registry')
+        return toolError(
+          'projects/invalid-request',
+          'Annotations apply to an error catalog.'
+        )
+      const directory = args.directory ?? process.env.INIT_CWD ?? process.cwd()
+      const local = await observeLocalProjectSource(directory)
+      const source = await client.software.observeSource(
+        config.organizationId,
+        args.projectId,
+        local.observation
+      )
+      if (source.error) return toolError(source.error)
+      const snapshot = await collectDocsSnapshot({
+        key: args.collector,
+        directory,
+        path: args.path,
+        sourceId: source.data.id,
+        revision: local.observation.vcs?.revision ?? null,
+        owner: args.owner,
+      })
+      const final = await observeLocalProjectSource(directory)
+      if (
+        final.observation.key !== local.observation.key ||
+        final.observation.vcs?.revision !== local.observation.vcs?.revision
+      )
+        return toolError(
+          'projects/invalid-request',
+          'Workspace revision changed during collection; collect again.'
+        )
+      const acceptedLocalCommit =
+        local.committed && final.committed
+          ? (final.observation.vcs?.revision ?? undefined)
+          : undefined
+      let result = await client.docs.collect(
+        config.organizationId,
+        args.projectId,
+        { entityId: args.entityId, snapshot, acceptedLocalCommit }
+      )
+      if (result.error) return toolError(result.error)
+      for (const annotation of args.annotations) {
+        result = await client.docs.annotateError(
+          config.organizationId,
+          args.projectId,
+          annotation.code,
+          annotation.annotation
+        )
+        if (result.error) return toolError(result.error)
+      }
+      return toolSuccess(
+        'Reference checked against its authoritative local source.',
+        result.data
+      )
+    })
+  )
+}

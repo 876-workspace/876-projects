@@ -466,6 +466,14 @@ describe('delivery handlers', () => {
 
   it('runs_complete finishes the run', async () => {
     vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValueOnce({
+      data: mockRun,
+      error: null,
+    })
+    vi.spyOn(client.docs, 'pendingObservation').mockResolvedValueOnce({
+      data: { dirty: false, source: null, references: [] },
+      error: null,
+    })
     const completeSpy = vi
       .spyOn(client.delivery.runs, 'complete')
       .mockResolvedValueOnce({
@@ -482,11 +490,16 @@ describe('delivery handlers', () => {
       'org_test_123',
       'imprun_1',
       {},
-      {
+      expect.objectContaining({
         result: 'completed',
         completionSummary: 'Implementation finished.',
         finalizingExecutionId: 'agex_root',
-      }
+        docs: expect.objectContaining({
+          changes: [],
+          intent: 'implementation',
+          source: expect.objectContaining({ trust: 'client-observed' }),
+        }),
+      })
     )
     expect(textOf(result)).toContain('[completed]')
   })

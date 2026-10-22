@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 158 tools', async () => {
+  it('builds server with instructions and registers all 161 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(158)
+    expect(toolsRes.tools.length).toBe(161)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -81,9 +81,12 @@ describe('server', () => {
         'development_work_prepare',
         'delivery_live_scopes_list',
         'development_reconciliation_candidates',
+        'development_resume',
         'development_session_start',
         'discussion_get',
         'docs_apply',
+        'docs_document_area',
+        'docs_collect_reference',
         'docs_context',
         'discussion_posts_list',
         'discussions_list',
@@ -210,7 +213,7 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(45)
+    expect(names.length).toBeLessThanOrEqual(46)
     expect(names).toContain('brief_context')
     expect(names).toContain('development_reconcile')
     expect(names).toContain('execution_runtime_state_get')
@@ -397,8 +400,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(158)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(158)
+    expect(toolsRes.tools.length).toBe(161)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(161)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -512,7 +515,8 @@ describe('server', () => {
     expect(milestones?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')
-    expect(issueComments?.inputSchema.required).toEqual(['issue'])
+    expect(issueComments?.inputSchema.properties).toHaveProperty('issue')
+    expect(issueComments?.inputSchema.properties).toHaveProperty('ref')
     expect(issueComments?.description).toContain('oldest first')
 
     const issueGet = toolMap.get('issue_get')
@@ -520,7 +524,8 @@ describe('server', () => {
       string,
       Record<string, unknown>
     >
-    expect(issueGet?.inputSchema.required).toEqual(['issue'])
+    expect(issueGet?.inputSchema.properties).toHaveProperty('issue')
+    expect(issueGet?.inputSchema.properties).toHaveProperty('ref')
     expect(issueGetProps.includeComments?.type).toBe('boolean')
     expect(issueGet?.description).toContain('configured workflow state')
     expect(issueGet?.description).toContain('custom-field values')

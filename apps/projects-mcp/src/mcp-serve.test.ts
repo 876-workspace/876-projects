@@ -19,14 +19,17 @@ function countOccurrences(haystack: string, needle: string): number {
 
 describe('MCP client launch contract', () => {
   it('does not activate Projects MCP for repository work', () => {
-    const config = JSON.parse(readFileSync(join(repoRoot, '.mcp.json'), 'utf8'))
-    const opencode = JSON.parse(
-      readFileSync(join(repoRoot, 'opencode.json'), 'utf8')
-    )
-    expect(config.mcpServers).not.toHaveProperty('876-projects')
-    expect(opencode.mcp ?? {}).not.toHaveProperty('876-projects')
+    for (const [file, key] of [
+      ['.mcp.json', 'mcpServers'],
+      ['opencode.json', 'mcp'],
+    ] as const) {
+      if (!existsSync(join(repoRoot, file))) continue
+      const config = JSON.parse(readFileSync(join(repoRoot, file), 'utf8'))
+      expect(config[key] ?? {}).not.toHaveProperty('876-projects')
+    }
     expect(existsSync(join(repoRoot, '.codex', 'config.toml'))).toBe(false)
     for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+      if (!existsSync(join(repoRoot, file))) continue
       const instructions = readFileSync(join(repoRoot, file), 'utf8')
       expect(instructions).not.toContain('876-projects-mcp.md')
       expect(instructions).not.toContain('development_resume')
