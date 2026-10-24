@@ -198,29 +198,6 @@ export async function handleExecutionRollupGet(
   return toolSuccess(JSON.stringify(result.data), result.data)
 }
 
-export async function handleObserverStatusGet(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = executionInputSchema.safeParse(args ?? {})
-  if (!parsed.success)
-    return toolError({
-      code: 'validation/invalid-arguments',
-      message: parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join(', '),
-    })
-  const scope = resolveSelfScope(config, parsed.data.executionId)
-  if ('error' in scope) return scope.error
-  const result = await client.runtime.observer(
-    config.organizationId,
-    scope.target
-  )
-  if (result.error) return toolError(result.error)
-  return toolSuccess(JSON.stringify(result.data), result.data)
-}
-
 export function registerRuntimeTimelineTools(
   server: McpServer,
   client: ProjectsOperatorClient,

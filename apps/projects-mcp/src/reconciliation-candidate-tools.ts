@@ -2,7 +2,6 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config'
-import { activeDeliveryScopeListSchema } from '@876/projects/contracts'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 
 const read = {
@@ -12,7 +11,7 @@ const read = {
   openWorldHint: false,
 }
 
-export function registerLiveDeliveryTools(
+export function registerReconciliationCandidateTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config
@@ -68,11 +67,6 @@ export function registerLiveDeliveryTools(
             milestone: z
               .object({ id: z.string(), name: z.string() })
               .nullable(),
-            presence: z.object({
-              state: z.string(),
-              basis: z.string(),
-              lastObservedAt: z.number().nullable(),
-            }),
             matchingEvidence: z.array(
               z.object({ kind: z.string(), value: z.string() })
             ),
@@ -93,57 +87,48 @@ export function registerLiveDeliveryTools(
         input.project
       )
       if (project.error) return toolError(project.error)
-      const result = await client.delivery.active.list(config.organizationId, {
-        projectId: project.data.id,
-        issue: input.issue,
-        milestoneId: input.milestone,
-        limit: input.limit,
-      })
-      if (result.error) return toolError(result.error)
-      const candidates = result.data.data
-        .filter((work) =>
-          input.issue
-            ? work.issue.id === input.issue ||
-              work.issue.identifier === input.issue
-            : work.milestone?.id === input.milestone
-        )
-        .slice(0, input.limit)
-        .map((work) => ({
+      const issues = input.issue
+        ? await client.issues
+            .retrieve(config.organizationId, input.issue)
+            .then((result) => ({
+              data: result.data ? { data: [result.data] } : null,
+              error: result.error,
+            }))
+        : await client.issues.list(config.organizationId, {
+            project: project.data.id,
+            milestoneId: input.milestone,
+            limit: input.limit,
+          })
+      if (issues.error) return toolError(issues.error)
+      const candidates = []
+      for (const issue of issues.data?.data ?? []) {
+        if (issue.projectId !== project.data.id) continue
+        const [runs, links] = await Promise.all([
+          client.delivery.runs.list(config.organizationId, issue.id),
+          client.developmentLinks.list(config.organizationId, issue.id),
+        ])
+        if (runs.error) return toolError(runs.error)
+        if (links.error) return toolError(links.error)
+        const run = runs.data.data[0]
+        candidates.push({
           issue: {
-            id: work.issue.id,
-            identifier: work.issue.identifier,
-            title: work.issue.title,
+            id: issue.id,
+            identifier: issue.identifier,
+            title: issue.title,
           },
-          run: work.run
-            ? {
-                id: work.run.id,
-                number: work.run.number,
-                status: work.run.status,
-              }
+          run: run
+            ? { id: run.id, number: run.number, status: run.status }
             : null,
-          milestone: work.milestone
-            ? { id: work.milestone.id, name: work.milestone.name }
+          milestone: issue.milestone?.id
+            ? { id: issue.milestone?.id, name: issue.milestone!.name }
             : null,
-          presence: {
-            state: work.presence?.state ?? 'offline',
-            basis: work.presence?.basis ?? 'none',
-            lastObservedAt: work.presence?.lastActivityAt ?? null,
-          },
           matchingEvidence: [
-            ...(work.branch ? [{ kind: 'branch', value: work.branch }] : []),
-            ...work.developmentLinks
-              .filter((link) =>
-                ['pull-request', 'commit', 'branch'].includes(link.kind)
-              )
-              .map((link) => ({ kind: link.kind, value: link.url })),
-            ...work.softwareEntities.map((entity) => ({
-              kind: 'software-entity',
-              value: entity.id,
-            })),
+            ...(run?.workingBranch ? [{ kind: 'branch', value: run.workingBranch }] : []),
+            ...links.data.data.filter(link => ['pull-request', 'commit', 'branch'].includes(link.kind)).slice(0, 10).map(link => ({ kind: link.kind, value: link.url })),
           ],
-          // Completion requires report/verification evidence not present in this compact read.
-          suggestedAction: work.presence?.state === 'live' ? 'none' : 'inspect',
-        }))
+          suggestedAction: 'inspect' as const,
+        })
+      }
       return toolSuccess(JSON.stringify({ candidates }), { candidates })
     })
   )

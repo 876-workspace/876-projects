@@ -1,5 +1,4 @@
 import {
-  docsCheckpointInputSchema,
   developmentLinkSchema,
   finalTaskResolutionSchema,
   finalizationWaiverSchema,
@@ -560,7 +559,7 @@ export const issueCreateSchema = z
       .min(1)
       .optional()
       .describe(
-        'Optional Milestone ID belonging to the target project. Use milestones_list to discover valid IDs.'
+        'Optional Milestone ID belonging to the target project. Use goals_list to discover valid IDs.'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -896,7 +895,7 @@ export const milestoneGetSchema = z
       .min(1)
       .optional()
       .describe(
-        'Resume cursor from a previous milestone_get response that reported more member issues.'
+        'Resume cursor from a previous goal_get response that reported more member issues.'
       ),
   })
   .strict()
@@ -2231,12 +2230,6 @@ export const runsUpdateSchema = z
   )
 export const runsCompleteSchema = z
   .object({
-    docs: docsCheckpointInputSchema
-      .omit({ runId: true, checkpoint: true })
-      .optional()
-      .describe(
-        'Bounded final Docs observations, durable changes and accepted local commit, if affected.'
-      ),
     cancelChildren: z
       .boolean()
       .optional()

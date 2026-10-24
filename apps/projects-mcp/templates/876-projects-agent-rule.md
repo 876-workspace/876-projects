@@ -3,7 +3,7 @@
 The MCP server supplies concise instructions for its active profile. The default
 `agent` profile tracks implementation with session_start, session_update and
 session_end. Select `worker` for a pre-created worker session, or `full` for
-legacy workflows.
+all available tools.
 
 Reference `876://rules/orchestrator` or `876://rules/worker` from your harness
 instructions to read the same guidance. `eight76 setup` installs the shared

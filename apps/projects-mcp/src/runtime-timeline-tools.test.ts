@@ -8,7 +8,6 @@ import {
   handleExecutionRollupGet,
   handleExecutionTimelineGet,
   handleExecutionTurnsList,
-  handleObserverStatusGet,
 } from './runtime-timeline-tools'
 
 const config: Config = {
