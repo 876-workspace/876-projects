@@ -370,10 +370,14 @@ function IssueForm({
       taskListId: layoutTextOrNull(formValues.taskList),
     }
 
+    if (issue && (projectId || null) !== issue.projectId) {
+      if (!milestones.some(m => m.id === system.milestoneId && m.projectId === projectId)) system.milestoneId = null
+      if (!taskLists.some(list => list.id === system.taskListId && list.projectId === projectId)) system.taskListId = null
+    }
     const result = issue
       ? await issuesClient.update(issue.identifier, {
           ...system,
-          projectId: projectId || issue.projectId,
+          projectId: projectId || null,
           description: system.description,
           typeKey: typeKey || issue.typeKey,
           status: system.status ?? issue.status,
@@ -456,7 +460,7 @@ function IssueForm({
       ? await issuesClient.update(issue.identifier, {
           title: title.trim(),
           summary: summary.trim() || null,
-          projectId: projectId || issue.projectId,
+          projectId: projectId || null,
           description: description.trim() || null,
           typeKey: typeKey || issue.typeKey,
           workKind: workKind || null,
@@ -555,7 +559,7 @@ function IssueForm({
             }}
             className="w-full"
           >
-            {!editing ? <option value="">Triage</option> : null}
+            <option value="">No project</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
@@ -711,7 +715,7 @@ function IssueForm({
           }}
           className="w-full"
         >
-          {!editing ? <option value="">Triage</option> : null}
+          <option value="">No project</option>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}

@@ -12,9 +12,11 @@ export type IssuePageSection =
 export async function IssueRoutePage({
   params,
   section,
+  searchParams,
 }: {
   params: Promise<{ issueRef: string }>
   section: IssuePageSection
+  searchParams?: Promise<{ cursor?: string }>
 }) {
   const access = await requireAppAccess({
     module: 'issues',
@@ -36,6 +38,7 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
+      activityCursor={(await searchParams)?.cursor}
     />
   )
 }

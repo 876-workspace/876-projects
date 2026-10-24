@@ -1,3 +1,4 @@
+import type { IssueActor } from '@876/projects/contracts'
 import 'server-only'
 
 import { getServiceCredential } from '@/lib/clients/credential'
@@ -79,7 +80,8 @@ function toError(code: string, message: string): VisibilityError {
 export async function setRecordVisibility(
   orgId: string,
   subject: VisibilitySubject,
-  clientVisible: boolean
+  clientVisible: boolean,
+  actor?: IssueActor
 ): Promise<VisibilityResult> {
   const authorization = await authorizationHeaders()
   if (authorization.error)
@@ -100,7 +102,10 @@ export async function setRecordVisibility(
         'content-type': 'application/json',
         ...authorization.data,
       },
-      body: JSON.stringify({ clientVisible }),
+      body: JSON.stringify({
+        clientVisible,
+        ...(subject.kind === 'issue' && actor ? { actor } : {}),
+      }),
     })
   } catch {
     return {

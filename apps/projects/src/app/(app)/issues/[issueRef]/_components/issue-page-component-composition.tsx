@@ -26,6 +26,7 @@ export function IssuePageComponentComposition({
   canViewDocs = false,
   issueRef,
   section,
+  activityCursor,
 }: {
   orgId: string
   userId: string
@@ -35,6 +36,7 @@ export function IssuePageComponentComposition({
   canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
+  activityCursor?: string
 }) {
   return (
     <IssueSheetRoot>
@@ -49,6 +51,7 @@ export function IssuePageComponentComposition({
             canViewDocs={canViewDocs}
             issueRef={issueRef}
             section={section}
+            activityCursor={activityCursor}
           />
         </Suspense>
       </div>

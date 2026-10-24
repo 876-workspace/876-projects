@@ -1,3 +1,5 @@
+import Link from 'next/link'
+import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { formatAgentBrief } from '@876/projects/agent-brief'
@@ -46,6 +48,7 @@ export async function IssueDetailData({
   canViewDocs = false,
   issueRef,
   section,
+  activityCursor,
 }: {
   orgId: string
   userId: string
@@ -55,6 +58,7 @@ export async function IssueDetailData({
   canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
+  activityCursor?: string
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
@@ -79,7 +83,8 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
-  if (section === 'delivery' && !canViewDelivery)
+  const canUseDelivery = canViewDelivery && issue.projectId !== null
+  if (section === 'delivery' && !canUseDelivery)
     redirect(`/issues/${encodeURIComponent(issue.identifier)}`)
 
   const subIssuesPromise = projects.issues.list(orgId, {
@@ -150,6 +155,18 @@ export async function IssueDetailData({
 
   return (
     <div className="w-full" data-issue-view>
+      {issue.archivedAt != null ? (
+        <ProjectsNotice
+          title="This issue is archived"
+          description="Its status and history are preserved. Restore it to return it to issue lists."
+        />
+      ) : null}
+      {canEdit ? (
+        <IssueArchiveAction
+          identifier={issue.identifier}
+          archived={issue.archivedAt != null}
+        />
+      ) : null}
       <DropdownMenu>
         <IssueHeader
           issue={issue}
@@ -257,7 +274,7 @@ export async function IssueDetailData({
       <IssueTabs
         issueRef={issue.identifier}
         commentCount={issue.commentCount}
-        canViewDelivery={canViewDelivery}
+        canViewDelivery={canUseDelivery}
       />
       {enrichmentError ? (
         <div className="pt-3">
@@ -370,7 +387,11 @@ export async function IssueDetailData({
                 </div>
               }
             >
-              <IssueActivityData orgId={orgId} issueRef={issue.identifier} />
+              <IssueActivityData
+                orgId={orgId}
+                issueRef={issue.identifier}
+                cursor={activityCursor}
+              />
             </Suspense>
           ) : null}
           {section === 'files' ? (
@@ -407,14 +428,16 @@ export async function IssueDetailData({
                     </span>
                   }
                 >
-                  {issue.projectId ? <ExternalTrackingData
-                    orgId={orgId}
-                    issueRef={issue.identifier}
-                    projectId={issue.projectId}
-                    title={issue.title}
-                    canEdit={canEdit}
-                    internalTypeKey={issue.typeKey}
-                  /> : null}
+                  {issue.projectId ? (
+                    <ExternalTrackingData
+                      orgId={orgId}
+                      issueRef={issue.identifier}
+                      projectId={issue.projectId}
+                      title={issue.title}
+                      canEdit={canEdit}
+                      internalTypeKey={issue.typeKey}
+                    />
+                  ) : null}
                 </Suspense>
               }
             />
@@ -482,12 +505,17 @@ export async function IssueDetailData({
 async function IssueActivityData({
   orgId,
   issueRef,
+  cursor,
 }: {
   orgId: string
   issueRef: string
+  cursor?: string
 }) {
   const [events, members] = await Promise.all([
-    projects.issues.events.list(orgId, issueRef),
+    projects.issues.events.list(orgId, issueRef, {
+      limit: 50,
+      startingAfter: cursor,
+    }),
     loadMemberLabels(orgId),
   ])
   if (events.error)
@@ -499,9 +527,27 @@ async function IssueActivityData({
     )
 
   return (
-    <IssueActivityTimeline
-      events={events.data?.data ?? []}
-      userLabels={members.labels}
-    />
+    <div className="space-y-4">
+      <IssueActivityTimeline
+        events={events.data?.data ?? []}
+        userLabels={members.labels}
+      />
+      {events.data?.has_more ? (
+        <Link
+          className="text-info text-sm hover:underline"
+          href={`/issues/${encodeURIComponent(issueRef)}/activity?cursor=${encodeURIComponent(events.data.data.at(-1)!.id)}`}
+        >
+          More activity
+        </Link>
+      ) : null}
+      {cursor ? (
+        <Link
+          className="text-info text-sm hover:underline"
+          href={`/issues/${encodeURIComponent(issueRef)}/activity`}
+        >
+          First activity page
+        </Link>
+      ) : null}
+    </div>
   )
 }

@@ -39,14 +39,19 @@ export function IssueActivityTimeline({
                 <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                 <p className="text-fg min-w-0 text-[12.5px]">
                   <span className="font-medium">
-                    {event.actorUserId
-                      ? (userLabels[event.actorUserId] ?? 'Unknown member')
-                      : 'System'}
+                    {event.actorType === 'agent'
+                      ? `${event.actorId ?? 'Agent'} (AI)`
+                      : event.actorType === 'system'
+                        ? (event.actorId ?? 'System')
+                        : event.actorUserId
+                          ? (userLabels[event.actorUserId] ?? event.actorUserId)
+                          : 'System'}
                   </span>{' '}
                   {event.type === 'created' ||
                   event.type === 'issue_created' ? (
                     'created this issue'
-                  ) : event.type === 'status_changed' &&
+                  ) : (event.type === 'status_changed' ||
+                      event.type === 'status-changed') &&
                     event.fromValue &&
                     event.toValue ? (
                     <>
@@ -57,6 +62,14 @@ export function IssueActivityTimeline({
                   ) : (
                     formatEventType(event.type).toLowerCase()
                   )}
+                  {event.type !== 'status-changed' &&
+                  event.type !== 'status_changed' &&
+                  event.type !== 'created' &&
+                  (event.fromValue || event.toValue) ? (
+                    <span className="text-fg-muted">
+                      : {event.fromValue ?? 'None'} → {event.toValue ?? 'None'}
+                    </span>
+                  ) : null}
                 </p>
                 <time
                   className="text-fg-muted text-[11.5px] sm:text-right"
