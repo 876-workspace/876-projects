@@ -19,12 +19,14 @@ export function createPlatformUsersResource(runtime: PlatformRuntime) {
       params:
         { id: string; workosId?: never } | { workosId: string; id?: never }
     ) {
-      if ('workosId' in params) {
+      if (typeof params.workosId === 'string') {
         return platformRequest<PlatformUser>(runtime, {
           method: 'GET',
           path: `/users/by-workos-id/${encodeURIComponent(params.workosId)}`,
         })
       }
+      if (typeof params.id !== 'string')
+        throw new TypeError('A User ID or WorkOS ID is required.')
       return platformRequest<PlatformUser>(runtime, {
         method: 'GET',
         path: `/users/${encodeURIComponent(params.id)}`,

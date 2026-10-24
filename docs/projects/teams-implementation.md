@@ -105,6 +105,16 @@ ownership remain authoritative. No production migration or deployment was run.
 
 ## Verification result
 
+The PR branch was isolated from `main` and independently passed 106 focused
+SDK/API/Core/Workspace tests, the Team database/concurrency check, all 120
+migrations on a fresh isolated database, and the empty-database/upgrade/runtime
+retention smoke checks. Hosted GitHub Actions could not start because of an
+account billing/spending-limit restriction.
+
+The broader-suite results below were collected on the pre-Teams working branch
+at `727a643e`; they are historical validation evidence, not a claim that hosted
+checks passed on this PR.
+
 The full Projects SDK suite passed 1,311 tests. Final focused runs passed 57 SDK
 tests, 40 API/policy/module-boundary tests and four Core contract tests. All five
 Workspace tests passed. API, SDK, Workspace and migration-script TypeScript
