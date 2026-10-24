@@ -240,6 +240,13 @@ export function IssueFilterBar({
           role="search"
           className="min-w-0 flex-1"
         >
+          {values.view && values.view !== 'all' ? (
+            <input type="hidden" name="view" value={values.view} />
+          ) : null}
+          {values.archived ? (
+            <input type="hidden" name="archived" value={values.archived} />
+          ) : null}
+
           <ProjectsInput
             name="q"
             value={search}

@@ -21,6 +21,7 @@ export function buildProjectTabs(
   const base = `/projects/${encodeURIComponent(projectId)}`
   return [
     { label: 'Overview', href: base, exact: true },
+    { label: 'Issues', href: `${base}/issues` },
     { label: 'Activity', href: `${base}/activity` },
     { label: 'Plans', href: `${base}/plans` },
     { label: 'Docs', href: `${base}/docs` },

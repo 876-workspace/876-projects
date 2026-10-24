@@ -116,7 +116,7 @@ describe('POST /api/issues', () => {
       request({ title: 'Wire the API', cycleId: 'cyc_missing' })
     )
 
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(404)
     expect(mocks.assignIssues).not.toHaveBeenCalled()
     expect(mocks.retrieve).not.toHaveBeenCalled()
   })

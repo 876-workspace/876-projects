@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { ListIssuesQuery } from '@876/projects/contracts'
 import { createIssueGroups } from '@876/projects-ui/issue-grouping'
 
@@ -12,9 +13,11 @@ import type { IssueGroupBy } from '@/types/issues'
 export async function IssuesData({
   query,
   groupBy,
+  paginationHref = '/issues',
 }: {
   query: ListIssuesQuery
   groupBy: IssueGroupBy
+  paginationHref?: string
 }) {
   const { orgId } = await requireProjectsContext()
   const [result, members] = await Promise.all([
@@ -23,6 +26,20 @@ export async function IssuesData({
   ])
   const rows = result.data?.data ?? []
   const loadError = result.error ?? members.error
+  if (result.error)
+    return (
+      <ProjectsNotice
+        title={
+          result.error.code === 'projects/forbidden'
+            ? 'You do not have access to these issues'
+            : 'Issues could not be loaded'
+        }
+        description={result.error.message}
+      />
+    )
+  const filtered = Boolean(
+    query.q || query.status || query.priority || query.assignee || query.creator
+  )
   const groups =
     groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
 
@@ -40,8 +57,13 @@ export async function IssuesData({
             issues={groupBy === 'none' ? rows : []}
             issuesHref="/issues"
             showProject
-            emptyTitle="No issues found"
-            emptyDescription="Try adjusting the filters, or create a new issue."
+            userLabels={members.labels}
+            emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
+            emptyDescription={
+              filtered
+                ? 'Try adjusting the filters.'
+                : 'Create an issue to track a problem, request, or investigation.'
+            }
           />
           <p className="text-fg-muted border-line mt-2 border-t pt-2.5 text-[12px]">
             {groupBy === 'none'
@@ -61,11 +83,28 @@ export async function IssuesData({
                 issues={group.issues}
                 issuesHref="/issues"
                 showProject
+                userLabels={members.labels}
               />
             </section>
           ))}
         </div>
       )}
+      {query.startingAfter ? (
+        <Link
+          className="text-info text-sm hover:underline"
+          href={paginationHref}
+        >
+          First page
+        </Link>
+      ) : null}
+      {result.data?.has_more && rows.length ? (
+        <Link
+          className="text-info text-sm hover:underline"
+          href={`${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`}
+        >
+          Next page
+        </Link>
+      ) : null}
     </div>
   )
 }
