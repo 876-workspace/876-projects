@@ -47,6 +47,7 @@ export const listProjectsQuerySchema = z
 
 export const createProjectBodySchema = z.strictObject({
   identity: manualProjectIdentitySchema.nullable().optional(),
+  leadTeamId: z.string().trim().min(1).optional(),
   name: z.string().trim().min(1).max(120),
   key: z.string().trim().optional(),
   description: z.string().trim().nullable().optional(),

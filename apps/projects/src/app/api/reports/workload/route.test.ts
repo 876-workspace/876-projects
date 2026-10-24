@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('server-only', () => ({}))
+
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
   workload: vi.fn(),
+  actor: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
+}))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { workload: mocks.workload } },
@@ -43,6 +49,7 @@ beforeEach(() => {
     orgId: 'org_1',
     userId: 'usr_1',
   })
+  mocks.actor.mockResolvedValue('mem_1')
   mocks.workload.mockResolvedValue({ data: REPORT, error: null })
 })
 
@@ -63,6 +70,7 @@ describe('GET /api/reports/workload', () => {
       from: 1788220800,
       to: 1790812800,
       projectId: undefined,
+      actorMembershipId: 'mem_1',
     })
     expect(await response.json()).toEqual({ data: REPORT, error: null })
   })
@@ -83,6 +91,7 @@ describe('GET /api/reports/workload', () => {
       from: 1788220800,
       to: 1790812800,
       projectId: undefined,
+      actorMembershipId: 'mem_1',
       format: 'csv',
     })
     expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8')

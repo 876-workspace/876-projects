@@ -6,6 +6,7 @@ import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 export type ListIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  team?: string
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
@@ -24,11 +25,13 @@ export type ListIssuesOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  readableTeamIds?: readonly string[]
 }
 
 export type CountIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  team?: string
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
@@ -43,12 +46,14 @@ export type CountIssuesOptions = {
   includeDeleted: boolean
   includeArchived?: boolean
   creator?: string
+  readableTeamIds?: readonly string[]
 }
 
 export type CreateIssueParams = {
   id: string
   tenantId: string
   projectId: string | null
+  teamId?: string | null
   number: number
   identifier: string
   title: string
@@ -91,12 +96,14 @@ export type CreateEventParams = {
   type: string
   fromValue?: string | null
   toValue?: string | null
+  metadata?: Prisma.InputJsonValue
   createdAt: bigint
 }
 
 export type UpdateIssueParams = {
   projectId?: string | null
   clientVisible?: boolean
+  teamId?: string
   title?: string
   summary?: string | null
   description?: string | null
@@ -129,6 +136,7 @@ export type UpdateIssueParams = {
 
 export type IssueNumberAllocation = {
   projectId: string | null
+  teamId?: string
   key: string
   number: number
 }
@@ -144,7 +152,10 @@ export type TransactionRepo = {
     tenantId: string,
     issueRef: string
   ) => Promise<IssueRow | null>
-  allocateIssueNumber: (projectId: string) => Promise<IssueNumberAllocation>
+  allocateIssueNumber: (
+    projectId: string,
+    teamId?: string
+  ) => Promise<IssueNumberAllocation | null>
   allocateWorkspaceIssueNumber: (
     tenantId: string
   ) => Promise<IssueNumberAllocation>
@@ -152,6 +163,7 @@ export type TransactionRepo = {
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
   updateIssue: (issueId: string, params: UpdateIssueParams) => Promise<IssueRow>
+  teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
 export function buildWhereClause(
@@ -159,6 +171,7 @@ export function buildWhereClause(
   options: {
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
+    team?: string
     milestoneId?: string
     typeKey?: string
     workKind?: string[]
@@ -173,6 +186,7 @@ export function buildWhereClause(
     includeDeleted?: boolean
     includeArchived?: boolean
     creator?: string
+    readableTeamIds?: readonly string[]
   }
 ) {
   const where: Record<string, unknown> = { tenantId }
@@ -204,6 +218,7 @@ export function buildWhereClause(
       }
     }
   }
+  if (options.team) where.teamId = options.team
 
   if (options.statusIds?.length)
     where.workflowStateId = { in: options.statusIds }
@@ -250,6 +265,9 @@ export function buildWhereClause(
     })
   }
 
+  if (options.readableTeamIds !== undefined) {
+    andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
+  }
   if (andConditions.length > 0) where.AND = andConditions
   return where
 }
@@ -357,6 +375,7 @@ export async function retrieve(
         include: { label: true },
         orderBy: { label: { name: 'asc' } },
       },
+      _count: { select: { children: true } },
     },
   })
   return row as unknown as IssueRow | null
@@ -366,7 +385,7 @@ export async function retrieveByIdentifier(
   tenantId: string,
   identifier: string
 ): Promise<IssueRow | null> {
-  const row = await prisma.issue.findUnique({
+  const canonical = await prisma.issue.findUnique({
     where: { tenantId_identifier: { tenantId, identifier } },
     include: {
       externalWorkItems: {
@@ -384,9 +403,15 @@ export async function retrieveByIdentifier(
         include: { label: true },
         orderBy: { label: { name: 'asc' } },
       },
+      _count: { select: { children: true } },
     },
   })
-  return row as unknown as IssueRow | null
+  if (canonical) return canonical as unknown as IssueRow
+  const alias = await prisma.issueIdentifierAlias.findUnique({
+    where: { tenantId_identifier: { tenantId, identifier } },
+    select: { issueId: true },
+  })
+  return alias ? retrieve(tenantId, alias.issueId) : null
 }
 
 export async function retrieveByRef(
@@ -561,11 +586,41 @@ export function createIssueTransaction(
         },
       })) as IssueRow | null
     },
-    allocateIssueNumber: async (projectId: string) => {
-      const project = await txPrisma.project.findUniqueOrThrow({
+    allocateIssueNumber: async (
+      projectId: string,
+      requestedTeamId?: string
+    ) => {
+      const project = await txPrisma.project.findUnique({
         where: { id: projectId },
         select: { id: true, tenantId: true, key: true },
       })
+      if (!project) return null
+      const association = await txPrisma.projectTeam.findFirst({
+        where: {
+          tenantId: project.tenantId,
+          projectId,
+          ...(requestedTeamId ? { teamId: requestedTeamId } : { role: 'lead' }),
+        },
+        select: { teamId: true },
+      })
+      if (requestedTeamId && !association) return null
+      if (association) {
+        // Team-owned Issues draw from the Team key's prefix sequence.
+        const team = await txPrisma.team.findFirst({
+          where: {
+            tenantId: project.tenantId,
+            id: association.teamId,
+            status: 'active',
+          },
+          select: { id: true, key: true },
+        })
+        if (!team) return null
+        return {
+          ...(await allocatePrefix(txPrisma, project.tenantId, team.key)),
+          projectId: project.id,
+          teamId: team.id,
+        }
+      }
       const allocation = await allocatePrefix(
         txPrisma,
         project.tenantId,
@@ -590,6 +645,18 @@ export function createIssueTransaction(
       const row = await txPrisma.issue.create({
         data: params,
         include: { project: { select: { key: true } } },
+      })
+      // Canonical identifiers and future aliases share one lookup path. Keep
+      // the canonical name in the alias table for every new Issue, including
+      // legacy Project-owned Issues during the migration bridge.
+      await txPrisma.issueIdentifierAlias.create({
+        data: {
+          id: generateId('issueIdentifierAlias'),
+          tenantId: params.tenantId,
+          issueId: params.id,
+          identifier: params.identifier,
+          createdAt: params.createdAt,
+        },
       })
       return row as unknown as IssueRow
     },
@@ -637,6 +704,32 @@ export function createIssueTransaction(
         include: { project: { select: { key: true } } },
       })
       return row as unknown as IssueRow
+    },
+    teamIsActiveOnProject: async (projectId: string, teamId: string) => {
+      await txPrisma.$queryRaw`SELECT id FROM projects_projects WHERE id = ${projectId} FOR UPDATE`
+      const project = await txPrisma.project.findUnique({
+        where: { id: projectId },
+        select: { tenantId: true },
+      })
+      if (!project) return false
+      await txPrisma.$queryRaw`SELECT id FROM projects_teams WHERE tenant_id = ${project.tenantId} AND id = ${teamId} FOR UPDATE`
+      const [team, association] = await Promise.all([
+        txPrisma.team.findFirst({
+          where: {
+            tenantId: project.tenantId,
+            id: teamId,
+            status: 'active',
+            accessMode: 'open',
+            parentTeamId: null,
+          },
+          select: { id: true },
+        }),
+        txPrisma.projectTeam.findUnique({
+          where: { projectId_teamId: { projectId, teamId } },
+          select: { id: true },
+        }),
+      ])
+      return Boolean(team && association)
     },
   }
   return txRepo

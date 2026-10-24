@@ -90,7 +90,7 @@ describe('resolveSettingsNav', () => {
   it('keeps planned entries and unguarded destinations regardless of access', () => {
     const groups = resolveSettingsNav(context([]))
 
-    expect(labels(groups)).toContain('Teams')
+    expect(labels(groups)).toContain('Categories')
     expect(labels(groups)).toContain('Users')
   })
 

@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ health: vi.fn() }))
+const mocks = vi.hoisted(() => ({ health: vi.fn(), actor: vi.fn() }))
+
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { health: mocks.health } },
@@ -27,20 +31,31 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.health.mockResolvedValue({ data: REPORT, error: null })
+  mocks.actor.mockResolvedValue('mem_1')
 })
 
 describe('HealthReportData', () => {
   it('reads the health report for the organization', async () => {
     render(
-      await HealthReportData({ orgId: 'org_1', projectHrefBase: '/projects' })
+      await HealthReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        projectHrefBase: '/projects',
+      })
     )
 
-    expect(mocks.health).toHaveBeenCalledWith('org_1')
+    expect(mocks.health).toHaveBeenCalledWith('org_1', {
+      actorMembershipId: 'mem_1',
+    })
   })
 
   it('links each project to its detail page', async () => {
     render(
-      await HealthReportData({ orgId: 'org_1', projectHrefBase: '/projects' })
+      await HealthReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        projectHrefBase: '/projects',
+      })
     )
 
     expect(screen.getByRole('link', { name: 'Apollo' })).toHaveAttribute(
@@ -59,7 +74,11 @@ describe('HealthReportData', () => {
     })
 
     render(
-      await HealthReportData({ orgId: 'org_1', projectHrefBase: '/projects' })
+      await HealthReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        projectHrefBase: '/projects',
+      })
     )
 
     expect(

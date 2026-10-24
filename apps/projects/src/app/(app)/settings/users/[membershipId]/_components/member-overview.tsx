@@ -11,7 +11,16 @@ import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import type { SerializedTeam } from '@876/projects/teams'
+import { PersonTeamMemberships } from '@/features/projects/components/person-team-memberships'
 
+type PersonTeam = {
+  id: string
+  name: string
+  key: string
+  role: 'owner' | 'member'
+  sources: { sourceType: string; sourceId: string }[]
+}
 type EmployeeProfileView = {
   employee_number: string | null
   job_title: string | null
@@ -45,6 +54,11 @@ export function MemberOverview({
   accessError,
   members,
   accessEntries,
+  teamMemberships = [],
+  manageableTeams = [],
+  teamManagementError = null,
+  membershipId = member.id,
+  showTeams = false,
 }: {
   member: OrgMember
   profile: EmployeeProfileView | null
@@ -52,6 +66,11 @@ export function MemberOverview({
   accessError: { code: string; message: string } | null
   members: OrgMember[]
   accessEntries: AccessAppEntry[]
+  teamMemberships?: PersonTeam[]
+  manageableTeams?: SerializedTeam[]
+  teamManagementError?: { code: string; message: string } | null
+  membershipId?: string
+  showTeams?: boolean
 }) {
   const manager = profile?.manager_membership_id
     ? members.find(
@@ -123,6 +142,23 @@ export function MemberOverview({
               </FactRow>
             ) : null}
           </FactRail>
+        </Section>
+      ) : null}
+      {showTeams ? (
+        <Section title="Projects access">
+          {teamManagementError ? (
+            <ProjectsNotice
+              title="Team membership could not be loaded"
+              description={teamManagementError.message}
+            />
+          ) : (
+            <PersonTeamMemberships
+              membershipId={membershipId}
+              teams={teamMemberships}
+              manageableTeams={manageableTeams}
+              canEdit={true}
+            />
+          )}
         </Section>
       ) : null}
       <Section title="App access">

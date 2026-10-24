@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ work: vi.fn() }))
+const mocks = vi.hoisted(() => ({ work: vi.fn(), actor: vi.fn() }))
+
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { work: mocks.work } },
@@ -24,20 +28,26 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.work.mockResolvedValue({ data: REPORT, error: null })
+  mocks.actor.mockResolvedValue('mem_1')
 })
 
 describe('WorkReportData', () => {
   it('reads the report over the period the page asked for', async () => {
-    render(await WorkReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkReportData({ orgId: 'org_1', userId: 'usr_1', period: PERIOD })
+    )
 
     expect(mocks.work).toHaveBeenCalledWith('org_1', {
       from: PERIOD.from,
       to: PERIOD.to,
+      actorMembershipId: 'mem_1',
     })
   })
 
   it('renders the totals and the breakdowns', async () => {
-    render(await WorkReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkReportData({ orgId: 'org_1', userId: 'usr_1', period: PERIOD })
+    )
 
     expect(screen.getByText('By state')).toBeInTheDocument()
     expect(screen.getByText('Todo')).toBeInTheDocument()
@@ -53,7 +63,9 @@ describe('WorkReportData', () => {
       },
     })
 
-    render(await WorkReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkReportData({ orgId: 'org_1', userId: 'usr_1', period: PERIOD })
+    )
 
     expect(
       screen.getByText('The work report could not be loaded')

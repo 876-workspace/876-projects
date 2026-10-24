@@ -1,5 +1,6 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { IssueCoreForm } from './issue-core-form'
@@ -23,6 +24,9 @@ export async function NewIssueData({
     loadMemberLabels(orgId),
     projectId
       ? projects.projects.retrieve(orgId, projectId)
+      : Promise.resolve({ data: null, error: null }),
+    teamActorId
+      ? projects.teams.list(orgId, {}, { actorMembershipId: teamActorId })
       : Promise.resolve({ data: null, error: null }),
   ])
   const error =

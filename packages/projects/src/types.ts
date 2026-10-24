@@ -519,6 +519,7 @@ export const projectSchema = z.object({
   slug: z.string(),
   description: z.string().nullable(),
   leadUserId: z.string().nullable(),
+  leadMembershipId: z.string().nullable(),
   status: projectStatusSchema,
   health: projectHealthSchema,
   startDate: z.number().nullable(),
@@ -541,6 +542,7 @@ export const issueSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string().nullable(),
+  teamId: z.string().optional(),
   projectKey: z.string(),
   number: z.number(),
   identifier: z.string(),
@@ -651,6 +653,7 @@ export const issueEventSchema = z.object({
   type: z.string(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.number(),
 })
 export type IssueEvent = z.infer<typeof issueEventSchema>
@@ -1131,6 +1134,7 @@ export interface ListProjectsQuery {
 
 export interface CreateProjectInput {
   identity?: ManualProjectIdentity | null
+  leadTeamId?: string
   name: string
   key?: string
   description?: string | null
@@ -1170,6 +1174,7 @@ export interface ListIssuesQuery {
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  teamId?: string
   milestoneId?: string
   workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
@@ -1191,6 +1196,7 @@ export interface ListIssuesQuery {
 export interface CreateIssueInput {
   actor?: IssueActor
   projectId?: string | null
+  teamId?: string
   title: string
   summary?: string | null
   description?: string | null
@@ -1217,6 +1223,7 @@ export interface CreateIssueInput {
 export interface UpdateIssueInput {
   actor?: IssueActor
   projectId?: string | null
+  teamId?: string
   title?: string
   summary?: string | null
   description?: string | null

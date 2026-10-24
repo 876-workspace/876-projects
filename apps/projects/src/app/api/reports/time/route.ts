@@ -14,8 +14,8 @@ import {
   unixSecondsSchema,
 } from '@/types/reporting'
 import { requireApiAccess } from '@/lib/auth/api-permission'
-import { getAuthSession } from '@/lib/auth/session'
-import { createTimeSessionClient, unixSecondsToDateOnly } from '@/lib/clients/time'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -30,36 +30,51 @@ const timeQuerySchema = z.strictObject({
 
 export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'time-tracking',
+    module: 'reports',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
+
+  const actorMembershipId = await resolveTeamActorMembershipId(
+    auth.orgId,
+    auth.userId
+  )
+  if (!actorMembershipId)
+    return apiJson(
+      { error: 'Your organization Membership could not be verified.' },
+      { status: 503 }
+    )
 
   const parsed = timeQuerySchema.safeParse(searchParamsOf(request))
   if (!parsed.success || parsed.data.to <= parsed.data.from)
     return apiJson({ error: 'Enter a valid report period.' }, { status: 422 })
 
   const { from, to, projectId, format } = parsed.data
-  const session = await getAuthSession()
-  const accessToken =
-    session.user !== null ? (session.accessToken ?? undefined) : undefined
-  const time = createTimeSessionClient(accessToken)
-  void projectId
-  const summary = await time.summaries.retrieve(auth.orgId, {
-    from: unixSecondsToDateOnly(from),
-    to: unixSecondsToDateOnly(to),
-    contextService: 'projects',
-  })
-  if (summary.error || !summary.data)
-    return serviceFailure(summary.error, 'The time report could not be loaded.')
-
   if (format === 'csv') {
-    const rows = [
-      'group,minutes',
-      ...summary.data.byContext.map((group) => `${group.key},${group.minutes}`),
-    ]
-    return csvDownload(rows.join('\n'), 'time-report.csv')
+    const result = await projects.reports.time(auth.orgId, {
+      groupBy: parsed.data.groupBy,
+      from,
+      to,
+      projectId,
+      actorMembershipId,
+      format: 'csv',
+    })
+    if (result.error || result.data === null)
+      return serviceFailure(
+        result.error,
+        'The time report could not be exported.'
+      )
+    return csvDownload(result.data, 'time-report.csv')
   }
 
-  return apiJson({ data: summary.data })
+  const result = await projects.reports.time(auth.orgId, {
+    groupBy: parsed.data.groupBy,
+    from,
+    to,
+    projectId,
+    actorMembershipId,
+  })
+  if (result.error || !result.data)
+    return serviceFailure(result.error, 'The time report could not be loaded.')
+  return apiJson({ data: result.data })
 }

@@ -18,11 +18,12 @@ them or modify identifiers. Existing prefix/key collisions must be reviewed
 before enabling numbering. In particular, newly created independent Teams must
 not adopt an existing identifier namespace with a reset counter.
 
-The current `(projectId, number)` Issue uniqueness constraint remains during
-expansion. It must be replaced in the allocator deployment: multiple Teams can
-legitimately allocate the same numeric suffix within one Project. Adding a
-`(teamId, number)` constraint is also incorrect for immutable identifiers moved
-between Teams. Tenant-wide identifier/alias uniqueness is authoritative.
+The Team allocator migration replaces the `(projectId, number)` Issue unique
+constraint with a lookup index: multiple Teams can legitimately allocate the
+same numeric suffix within one Project. A `(teamId, number)` constraint would
+also be incorrect for immutable identifiers moved between Teams. Tenant-wide
+identifier/alias uniqueness is authoritative, while atomic Team counters
+prevent collisions for new allocation within each Team namespace.
 
 The alias table is currently expansion scaffolding. Canonical alias backfill,
 alias-capable API lookup and allocator cutover must ship together with namespace

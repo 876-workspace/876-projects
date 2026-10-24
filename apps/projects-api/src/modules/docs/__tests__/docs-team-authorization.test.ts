@@ -1,0 +1,126 @@
+import express from 'express'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  prisma,
+  resolveIdentity,
+  canReadTeamIssue,
+  canEditTeamIssue,
+  resolveProject,
+} = vi.hoisted(() => ({
+  prisma: { projectTeam: { findMany: vi.fn() } },
+  resolveIdentity: vi.fn(),
+  canReadTeamIssue: vi.fn(),
+  canEditTeamIssue: vi.fn(),
+  resolveProject: vi.fn(),
+}))
+
+vi.mock('../../../db/index.js', () => ({ prisma }))
+vi.mock('../../issues/issue-team-authorization.js', () => ({
+  resolveIssueTeamIdentity: resolveIdentity,
+}))
+vi.mock('../../teams/index.js', () => ({
+  canReadTeamIssue,
+  canEditTeamIssue,
+  TeamOperationError: class extends Error {},
+}))
+vi.mock('../../projects/index.js', () => ({ resolveProject }))
+
+const { docsTeamAuthorization } = await import('../docs-team-authorization.js')
+
+const identity = {
+  tenantId: 'tenant_1',
+  principal: { kind: 'human', tenantId: 'tenant_1', membershipId: 'mem_1' },
+  flags: new Set<string>(),
+}
+
+function app() {
+  const application = express()
+  application.get(
+    '/:organizationId/projects/:projectId/docs/pages',
+    docsTeamAuthorization(),
+    (_req, res) => res.json({ ok: true })
+  )
+  application.post(
+    '/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish',
+    docsTeamAuthorization(),
+    (_req, res) => res.json({ ok: true })
+  )
+  return application
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  resolveIdentity.mockResolvedValue(identity)
+  resolveProject.mockResolvedValue({ id: 'prj_1' })
+  prisma.projectTeam.findMany.mockResolvedValue([
+    { teamId: 'team_a' },
+    { teamId: 'team_b' },
+  ])
+  canReadTeamIssue.mockResolvedValue(true)
+  canEditTeamIssue.mockResolvedValue(true)
+})
+
+describe('Docs Team authorization', () => {
+  it('allows Project Docs only when every attached Team is readable', async () => {
+    const response = await request('/org_1/projects/alpha/docs/pages')
+
+    expect(response.status).toBe(200)
+    expect(canReadTeamIssue).toHaveBeenNthCalledWith(
+      1,
+      identity.principal,
+      'team_a'
+    )
+    expect(canReadTeamIssue).toHaveBeenNthCalledWith(
+      2,
+      identity.principal,
+      'team_b'
+    )
+  })
+
+  it('hides the Docs container when any attached Team is unreadable', async () => {
+    canReadTeamIssue.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const response = await request('/org_1/projects/alpha/docs/pages')
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'projects/docs-page-not-found' },
+    })
+  })
+
+  it('denies unscoped legacy Projects after Team ownership is required', async () => {
+    resolveIdentity.mockResolvedValue({
+      ...identity,
+      flags: new Set(['projects_issue_team_required']),
+    })
+    prisma.projectTeam.findMany.mockResolvedValue([])
+    const response = await request('/org_1/projects/alpha/docs/pages')
+
+    expect(response.status).toBe(404)
+    expect(canReadTeamIssue).not.toHaveBeenCalled()
+  })
+
+  it('requires edit access to every attached Team for Docs writes', async () => {
+    canEditTeamIssue.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const response = await request(
+      '/org_1/projects/alpha/docs/revisions/rev_1/publish',
+      'POST'
+    )
+
+    expect(response.status).toBe(404)
+    expect(canEditTeamIssue).toHaveBeenCalledTimes(2)
+    expect(canReadTeamIssue).not.toHaveBeenCalled()
+  })
+})
+
+async function request(path: string, method = 'GET') {
+  const server = app().listen(0)
+  await new Promise<void>((resolve) => server.once('listening', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No port')
+  try {
+    return await fetch(`http://127.0.0.1:${address.port}${path}`, { method })
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}

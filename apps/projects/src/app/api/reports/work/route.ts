@@ -10,6 +10,7 @@ import {
 } from '@/app/api/_lib/reporting-api'
 import { reportFormatSchema, unixSecondsSchema } from '@/types/reporting'
 import { requireApiAccess } from '@/lib/auth/api-permission'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
@@ -29,6 +30,16 @@ export async function GET(request: Request) {
   })
   if (auth.response) return auth.response
 
+  const actorMembershipId = await resolveTeamActorMembershipId(
+    auth.orgId,
+    auth.userId
+  )
+  if (!actorMembershipId)
+    return apiJson(
+      { error: 'Your organization Membership could not be verified.' },
+      { status: 503 }
+    )
+
   const parsed = workQuerySchema.safeParse(searchParamsOf(request))
   if (!parsed.success || parsed.data.to <= parsed.data.from)
     return apiJson({ error: 'Enter a valid report period.' }, { status: 422 })
@@ -40,6 +51,7 @@ export async function GET(request: Request) {
       from,
       to,
       projectId,
+      actorMembershipId,
       format: 'csv',
     })
     if (csv.error || csv.data === null)
@@ -51,6 +63,7 @@ export async function GET(request: Request) {
     from,
     to,
     projectId,
+    actorMembershipId,
   })
   if (result.error || !result.data)
     return serviceFailure(result.error, 'The work report could not be loaded.')

@@ -9,17 +9,28 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 export const metadata: Metadata = { title: 'New project' }
 
 export default async function NewProjectPage() {
   await requireAppAccess({ module: 'projects', permission: 'projects.create' })
-  const { orgId } = await requireProjectsContext()
-  const [layoutResult, fieldResult] = await Promise.all([
+  const { orgId, userId } = await requireProjectsContext()
+  const membershipId = await resolveTeamActorMembershipId(orgId, userId)
+  const [layoutResult, fieldResult, teamResult] = await Promise.all([
     projects.layouts.resolve(orgId, { entity: 'project' }),
     projects.projectCustomFields.list(orgId),
+    membershipId
+      ? projects.teams.list(orgId, {}, { actorMembershipId: membershipId })
+      : Promise.resolve(null),
   ])
-  const loadError = layoutResult.error ?? fieldResult.error
+  // Teams answer not-found while the organization's Teams schema flag is off.
+  const teamError =
+    teamResult?.error?.code === 'projects/not-found' ? null : teamResult?.error
+  const loadError = layoutResult.error ?? fieldResult.error ?? teamError
+  const leadTeams = (teamResult?.data?.data ?? []).filter(
+    (team) => team.status === 'active'
+  )
 
   return (
     <div className="projects-page">
@@ -38,6 +49,7 @@ export default async function NewProjectPage() {
       <NewProjectForm
         layout={layoutResult.data ?? null}
         customFields={fieldResult.data?.data ?? []}
+        leadTeams={leadTeams}
       />
     </div>
   )

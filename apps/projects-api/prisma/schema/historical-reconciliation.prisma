@@ -4,9 +4,10 @@ model HistoricalRunReconciliation {
   runId               String @unique @map("run_id")
   reconciliationBasis String @map("reconciliation_basis")
   actorId             String @map("actor_id")
-  sourceEvidence      Json @map("source_evidence")
-  missingEvidence     Json @map("missing_evidence")
+  sourceEvidence      Json   @map("source_evidence")
+  missingEvidence     Json   @map("missing_evidence")
   originalStatus      String @map("original_status")
   createdAt           BigInt @map("created_at")
+
   @@map("historical_run_reconciliations")
 }

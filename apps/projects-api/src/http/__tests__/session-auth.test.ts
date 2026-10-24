@@ -70,7 +70,10 @@ function okList(items: unknown[] = []) {
 function buildApp() {
   const app = express()
   app.use(express.json())
-  app.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  app.use(
+    '/v1/organizations/:organizationId/issues',
+    createIssuesRouter((_req, _res, next) => next())
+  )
   app.use('/v1/organizations/:organizationId', createCalendarRouter())
   app.use('/v1/organizations/:organizationId', createAutomationRouter())
   app.use(errorHandler)

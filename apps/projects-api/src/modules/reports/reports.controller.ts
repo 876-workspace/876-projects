@@ -29,6 +29,12 @@ function wantsCsv(query: { format?: string }): boolean {
   return query.format === 'csv'
 }
 
+function readableTeamIds(res: Response): string[] | undefined {
+  const context = (res.locals as Record<string, unknown>).issueTeamAccess as
+    { readableTeamIds?: string[] } | undefined
+  return context?.readableTeamIds
+}
+
 export async function getAiResults(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
@@ -152,7 +158,11 @@ export async function getAiRetries(req: Request, res: Response) {
 export async function getWorkReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = workReportQuerySchema.parse(req.query)
-  const result = await service.getWorkReport(params.organizationId, query)
+  const result = await service.getWorkReport(
+    params.organizationId,
+    query,
+    readableTeamIds(res)
+  )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
     return res.status(200).type('text/csv').send(workReportToCsv(result.data))
@@ -163,7 +173,10 @@ export async function getWorkReport(req: Request, res: Response) {
 export async function getHealthReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = healthReportQuerySchema.parse(req.query)
-  const result = await service.getHealthReport(params.organizationId)
+  const result = await service.getHealthReport(
+    params.organizationId,
+    readableTeamIds(res)
+  )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
     return res.status(200).type('text/csv').send(healthReportToCsv(result.data))
@@ -174,7 +187,11 @@ export async function getHealthReport(req: Request, res: Response) {
 export async function getTimeReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = timeReportQuerySchema.parse(req.query)
-  const result = await service.getTimeReport(params.organizationId, query)
+  const result = await service.getTimeReport(
+    params.organizationId,
+    query,
+    readableTeamIds(res)
+  )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
     return res.status(200).type('text/csv').send(timeReportToCsv(result.data))
@@ -187,7 +204,8 @@ export async function getBudgetVarianceReport(req: Request, res: Response) {
   const query = budgetVarianceQuerySchema.parse(req.query)
   const result = await service.getBudgetVarianceReport(
     params.organizationId,
-    query
+    query,
+    readableTeamIds(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -202,7 +220,11 @@ export async function getBudgetVarianceReport(req: Request, res: Response) {
 export async function getWorkloadReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = workloadQuerySchema.parse(req.query)
-  const result = await service.getWorkloadReport(params.organizationId, query)
+  const result = await service.getWorkloadReport(
+    params.organizationId,
+    query,
+    readableTeamIds(res)
+  )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
     return res

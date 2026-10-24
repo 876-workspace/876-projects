@@ -16,8 +16,8 @@ assignment may substitute for this value.
 Core is responsible for its data migration and the default for existing
 memberships. Projects does not write or duplicate this attribute.
 
-Core must also register `projects.team.create` and
-`projects.team.claim_ownership` in the Projects permission catalog. The recovery
+Core must also register `teams.create` and
+`teams.claim-ownership` in the Projects permission catalog. The recovery
 permission is explicitly granted by Core; an organization-admin label alone is
 not a recovery grant.
 

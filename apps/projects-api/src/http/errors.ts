@@ -56,6 +56,70 @@ export const PROJECTS_ERRORS = {
     message: 'The Team key or slug is already in use.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/team-group-binding-exists': {
+    message: 'This Core Group is already bound to the Team.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-group-binding-not-found': {
+    message: 'Team Group binding not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/team-group-sync-not-entitled': {
+    message: 'Core Group synchronization is not included in this entitlement.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/team-not-in-project': {
+    message: 'The selected Team is not active and attached to this Project.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/project-lead-team-required': {
+    message:
+      'Every Project with Team associations must have one lead Team. Set the lead before adding contributors.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-forbidden': {
+    message: 'Organization permission is required to change Team hierarchy.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-cycle': {
+    message: 'A Team cannot be placed under itself or one of its descendants.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-depth-exceeded': {
+    message: 'This change would exceed the organization Team hierarchy depth.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-entitlements-unavailable': {
+    message: 'Core hierarchy entitlements are unavailable.',
+    httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-preview-stale': {
+    message:
+      'The Team changed after the preview. Refresh the preview and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-hierarchy-private-parent': {
+    message:
+      'A private parent requires an explicit restrictive child visibility policy.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/docs-teamspace-not-found': {
+    message: 'Docs Teamspace not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/docs-teamspace-private-not-entitled': {
+    message:
+      'Private Docs Teamspaces are not included in this organization entitlement.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/docs-teamspace-guest-ineligible': {
+    message: 'This Docs Teamspace does not allow guest navigation access.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/docs-teamspace-entitlements-unavailable': {
+    message: 'Core Docs Teamspace entitlements are unavailable.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/team-limit-reached': {
     message: 'The organization has reached its Team entitlement limit.',
     httpStatus: 403 as HttpStatusCode,
@@ -63,6 +127,14 @@ export const PROJECTS_ERRORS = {
   'projects/team-entitlements-unavailable': {
     message: 'Core Team entitlements are unavailable.',
     httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/team-private-not-entitled': {
+    message: 'Private Teams are not included in this organization entitlement.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/team-required': {
+    message: 'Select a Team for this Issue.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/resume-assignment-not-found': {
     message: 'No eligible existing assignment matches this continuation.',
@@ -782,6 +854,14 @@ export const PROJECTS_ERRORS = {
   },
   'projects/member-exists': {
     message: 'That person is already a member of this project.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-collaborator-not-found': {
+    message: 'The Project collaborator could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/project-lead-collaborator-required': {
+    message: 'The current Project lead must remain a lead collaborator.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/invalid-request': {

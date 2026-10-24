@@ -145,7 +145,7 @@ describe('Team authorization foundation', () => {
     ).toBe(true)
   })
   it('administrative recovery metadata does not grant content', () => {
-    const admin = { ...human, permissions: ['projects.team.claim_ownership'] }
+    const admin = { ...human, permissions: ['teams.claim-ownership'] }
     const privateTeam = { ...team, accessMode: 'private' as const }
     expect(canDiscoverOwnerlessTeam(admin, privateTeam, true)).toBe(true)
     expect(canDiscoverOwnerlessTeam(admin, privateTeam, false)).toBe(false)
@@ -246,7 +246,9 @@ describe('Team authorization foundation', () => {
     expect(projection.teamIds).toEqual(['a'])
     expect(projection.issues).toHaveLength(1)
   })
-  it('keeps non-open creation gated', () => {
+  it('leaves non-open creation gating to the flag-aware API', () => {
+    // The contract accepts every access mode; the API rejects closed/private
+    // Teams unless the organization's rollout flags and entitlements allow them.
     expect(
       createTeamSchema.safeParse({
         name: 'Secret',
@@ -254,7 +256,7 @@ describe('Team authorization foundation', () => {
         slug: 'secret',
         accessMode: 'private',
       }).success
-    ).toBe(false)
+    ).toBe(true)
   })
   it('partial updates preserve omitted access settings and reject empty updates', () => {
     expect(updateTeamSchema.parse({ name: 'Renamed' })).toEqual({

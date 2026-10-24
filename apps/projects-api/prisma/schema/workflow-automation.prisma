@@ -18,18 +18,18 @@ model WorkflowTransition {
 }
 
 model AutomationRule {
-  id            String   @id
-  tenantId      String   @map("tenant_id")
-  projectId     String?  @map("project_id")
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String? @map("project_id")
   name          String
-  enabled       Boolean  @default(true)
+  enabled       Boolean @default(true)
   trigger       String
-  conditions    Json     @default("[]")
-  actions       Json     @default("[]")
-  webhookSecret Json?    @map("webhook_secret")
-  deletedAt     BigInt?  @map("deleted_at")
-  createdAt     BigInt   @map("created_at")
-  updatedAt     BigInt   @map("updated_at")
+  conditions    Json    @default("[]")
+  actions       Json    @default("[]")
+  webhookSecret Json?   @map("webhook_secret")
+  deletedAt     BigInt? @map("deleted_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
 
   tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   runs   AutomationRun[]

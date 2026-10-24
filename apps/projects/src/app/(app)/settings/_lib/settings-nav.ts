@@ -108,7 +108,16 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
       {
         label: 'Teams',
         icon: 'teams',
-        availability: 'planned',
+        availability: 'available',
+        href: '/settings/teams',
+        requires: { permission: 'projects.view' },
+      },
+      {
+        label: 'Docs Teamspaces',
+        icon: 'documents',
+        availability: 'available',
+        href: '/settings/docs-teamspaces',
+        requires: { permission: 'projects.view' },
       },
       {
         label: 'Categories',

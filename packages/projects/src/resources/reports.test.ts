@@ -69,6 +69,24 @@ describe('reports resource', () => {
     )
   })
 
+  it('attests the acting Membership on scoped work report requests', async () => {
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
+    await resource.work('org 1', {
+      from: 1000,
+      to: 2000,
+      actorMembershipId: 'mem_1',
+    })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        headers: { 'x-actor-membership-id': 'mem_1' },
+      }),
+      workReportSchema
+    )
+  })
+
   it('fetches the work report as CSV text through fetch', async () => {
     const fetchMock = vi.fn(
       async () => new Response('section,key,label,count\r\n', { status: 200 })

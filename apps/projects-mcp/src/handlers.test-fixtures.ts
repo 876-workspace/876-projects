@@ -99,6 +99,7 @@ export const mockProject: Project = {
   slug: 'console',
   description: 'Console product',
   leadUserId: 'usr_lead',
+  leadMembershipId: null,
   status: 'active',
   health: 'on-track',
   startDate: 1788400000,

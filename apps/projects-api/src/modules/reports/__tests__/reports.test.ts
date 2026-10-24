@@ -541,11 +541,14 @@ describe('work report', () => {
     expect(result.error).toBeNull()
     expect(repository.retrieveReportProject).toHaveBeenCalledWith(
       tenant.id,
-      'ALPHA'
+      'ALPHA',
+      undefined
     )
-    expect(repository.listReportIssues).toHaveBeenCalledWith(tenant.id, {
-      projectId: 'prj_alpha',
-    })
+    expect(repository.listReportIssues).toHaveBeenCalledWith(
+      tenant.id,
+      { projectId: 'prj_alpha' },
+      undefined
+    )
   })
 
   it('returns project-not-found for an unknown project', async () => {
@@ -602,9 +605,11 @@ describe('work report', () => {
       from: 1787800000,
       to: 1788100000,
     })
-    expect(repository.listReportIssues).toHaveBeenCalledWith('prjten_other', {
-      projectId: undefined,
-    })
+    expect(repository.listReportIssues).toHaveBeenCalledWith(
+      'prjten_other',
+      { projectId: undefined },
+      undefined
+    )
   })
 })
 

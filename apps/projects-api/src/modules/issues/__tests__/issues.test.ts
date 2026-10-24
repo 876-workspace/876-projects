@@ -32,6 +32,7 @@ const {
     createEvent: vi.fn(),
     setLabels: vi.fn(),
     updateIssue: vi.fn(),
+    teamIsActiveOnProject: vi.fn(),
   }
   return {
     layoutsRepo: {
@@ -358,7 +359,10 @@ async function requestJson(
 ) {
   const app = express()
   app.use(express.json())
-  app.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  app.use(
+    '/v1/organizations/:organizationId/issues',
+    createIssuesRouter((_req, _res, next) => next())
+  )
   app.use(errorHandler)
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
@@ -476,7 +480,7 @@ beforeEach(() => {
   txMock.allocateIssueNumber.mockResolvedValue({
     projectId: mockProjectRow.id,
     key: mockProjectRow.key,
-    number: mockProjectRow.nextIssueNumber,
+    number: 1,
   })
   txMock.createIssue.mockImplementation(
     async (params: typeof mockIssueRow) => ({ ...mockIssueRow, ...params })
@@ -489,10 +493,11 @@ beforeEach(() => {
       ...params,
     })
   )
+  txMock.teamIsActiveOnProject.mockResolvedValue(true)
 })
 
 describe('issues module', () => {
-  it('create allocates identifier as KEY-N from the projects nextIssueNumber', async () => {
+  it('create allocates identifier as KEY-N from the prefix sequence', async () => {
     const result = await service.create('org_test_1', {
       projectId: mockProjectRow.id,
       title: 'First issue identifier test',
@@ -504,7 +509,7 @@ describe('issues module', () => {
     expect(result.data?.projectKey).toBe('CONSOLE')
   })
 
-  it('create increments nextIssueNumber and does both inside one transaction (assert the transaction callback was used, not two loose calls)', async () => {
+  it('create allocates a prefix sequence number and creates the issue inside one transaction', async () => {
     const result = await service.create('org_test_1', {
       projectId: mockProjectRow.id,
       title: 'Transaction callback test',
@@ -513,7 +518,10 @@ describe('issues module', () => {
     expect(result.error).toBeNull()
     expect(repository.transaction).toHaveBeenCalledWith(expect.any(Function))
     expect(repository.transaction).toHaveBeenCalledTimes(1)
-    expect(txMock.allocateIssueNumber).toHaveBeenCalledWith(mockProjectRow.id)
+    expect(txMock.allocateIssueNumber).toHaveBeenCalledWith(
+      mockProjectRow.id,
+      undefined
+    )
     expect(txMock.allocateIssueNumber).toHaveBeenCalledTimes(1)
     expect(txMock.createIssue).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -577,6 +585,47 @@ describe('issues module', () => {
         identifier: 'CONSOLE-1',
       })
     )
+  })
+
+  it('allocates Team identifiers inside the issue transaction when a Project Team is selected', async () => {
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: mockProjectRow.id,
+      teamId: 'team_platform',
+      key: 'PLAT',
+      number: 23,
+    })
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      teamId: 'team_platform',
+      title: 'Team allocated issue',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      teamId: 'team_platform',
+      identifier: 'PLAT-23',
+      number: 23,
+    })
+    expect(txMock.allocateIssueNumber).toHaveBeenCalledWith(
+      mockProjectRow.id,
+      'team_platform'
+    )
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        teamId: 'team_platform',
+        identifier: 'PLAT-23',
+      })
+    )
+  })
+
+  it('rejects a Team that is not attached to the selected Project', async () => {
+    txMock.allocateIssueNumber.mockResolvedValueOnce(null)
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      teamId: 'team_elsewhere',
+      title: 'Must not allocate',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
   })
 
   it('create writes a created IssueEvent', async () => {
@@ -934,7 +983,25 @@ describe('issues module', () => {
       limit: 25,
       startingAfter: undefined,
       endingBefore: undefined,
+      readableTeamIds: undefined,
     })
+  })
+
+  it('passes Team read scope into both list pagination and count queries', async () => {
+    repository.list.mockResolvedValue([])
+    repository.count.mockResolvedValue(0)
+    const readableTeamIds = ['team-readable']
+
+    await service.list('org_test_1', {}, readableTeamIds)
+
+    expect(repository.list).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ readableTeamIds })
+    )
+    expect(repository.count).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ readableTeamIds })
+    )
   })
 
   it('update to in-progress sets startedAt only when it was null', async () => {
@@ -1032,6 +1099,58 @@ describe('issues module', () => {
 
     expect(resultNoChanges.error).toBeNull()
     expect(txMock.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('moves an Issue between attached Teams without changing its identifier', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      teamId: 'team_source',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      teamId: 'team_destination',
+      identifier: mockIssueRow.identifier,
+    })
+    expect(txMock.teamIsActiveOnProject).toHaveBeenCalledWith(
+      mockIssueRow.projectId,
+      'team_destination'
+    )
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({ teamId: 'team_destination' })
+    )
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'issue.team_changed',
+        fromValue: 'team_source',
+        toValue: 'team_destination',
+        metadata: expect.objectContaining({
+          fromTeamId: 'team_source',
+          toTeamId: 'team_destination',
+          statusBefore: mockIssueRow.status,
+          statusAfter: mockIssueRow.status,
+          projectBefore: mockIssueRow.projectId,
+          projectAfter: mockIssueRow.projectId,
+          removedLabels: [],
+        }),
+      })
+    )
+  })
+
+  it('rejects a move when the destination Team is not attached to the Project', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      teamId: 'team_source',
+    })
+    txMock.teamIsActiveOnProject.mockResolvedValue(false)
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('update persists custom field values through the same transaction', async () => {

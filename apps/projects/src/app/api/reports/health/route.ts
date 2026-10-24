@@ -10,6 +10,7 @@ import {
 } from '@/app/api/_lib/reporting-api'
 import { reportFormatSchema } from '@/types/reporting'
 import { requireApiAccess } from '@/lib/auth/api-permission'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
@@ -26,12 +27,25 @@ export async function GET(request: Request) {
   })
   if (auth.response) return auth.response
 
+  const actorMembershipId = await resolveTeamActorMembershipId(
+    auth.orgId,
+    auth.userId
+  )
+  if (!actorMembershipId)
+    return apiJson(
+      { error: 'Your organization Membership could not be verified.' },
+      { status: 503 }
+    )
+
   const parsed = healthQuerySchema.safeParse(searchParamsOf(request))
   if (!parsed.success)
     return apiJson({ error: 'Enter a valid report.' }, { status: 422 })
 
   if (parsed.data.format === 'csv') {
-    const csv = await projects.reports.health(auth.orgId, { format: 'csv' })
+    const csv = await projects.reports.health(auth.orgId, {
+      actorMembershipId,
+      format: 'csv',
+    })
     if (csv.error || csv.data === null)
       return serviceFailure(
         csv.error,
@@ -40,7 +54,9 @@ export async function GET(request: Request) {
     return csvDownload(csv.data, 'health-report.csv')
   }
 
-  const result = await projects.reports.health(auth.orgId)
+  const result = await projects.reports.health(auth.orgId, {
+    actorMembershipId,
+  })
   if (result.error || !result.data)
     return serviceFailure(
       result.error,

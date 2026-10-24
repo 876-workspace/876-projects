@@ -26,7 +26,7 @@ export default async function WorkReportPage({ searchParams }: Props) {
     module: ['reports', 'issues'],
     permission: 'projects.view',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const period = resolvePeriod(await searchParams)
 
   return (
@@ -57,7 +57,7 @@ export default async function WorkReportPage({ searchParams }: Props) {
             </ProjectsCard>
           }
         >
-          <WorkReportData orgId={orgId} period={period} />
+          <WorkReportData orgId={orgId} userId={userId} period={period} />
         </Suspense>
       </div>
     </div>

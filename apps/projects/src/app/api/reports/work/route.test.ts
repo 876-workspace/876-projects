@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('server-only', () => ({}))
+
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
   work: vi.fn(),
+  actor: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
+}))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { work: mocks.work } },
@@ -37,6 +43,7 @@ beforeEach(() => {
     orgId: 'org_1',
     userId: 'usr_1',
   })
+  mocks.actor.mockResolvedValue('mem_1')
   mocks.work.mockResolvedValue({ data: WORK_REPORT, error: null })
 })
 
@@ -57,6 +64,7 @@ describe('GET /api/reports/work', () => {
       from: 1788220800,
       to: 1790812800,
       projectId: undefined,
+      actorMembershipId: 'mem_1',
     })
     expect(await response.json()).toEqual({ data: WORK_REPORT, error: null })
   })
@@ -68,6 +76,7 @@ describe('GET /api/reports/work', () => {
       from: 1788220800,
       to: 1790812800,
       projectId: 'prj_1',
+      actorMembershipId: 'mem_1',
     })
   })
 
@@ -75,6 +84,15 @@ describe('GET /api/reports/work', () => {
     const response = await GET(request('?from=1790812800&to=1788220800'))
 
     expect(response.status).toBe(422)
+    expect(mocks.work).not.toHaveBeenCalled()
+  })
+
+  it('fails closed when Core cannot resolve the acting Membership', async () => {
+    mocks.actor.mockResolvedValue(null)
+
+    const response = await GET(request(PERIOD_QUERY))
+
+    expect(response.status).toBe(503)
     expect(mocks.work).not.toHaveBeenCalled()
   })
 
@@ -101,6 +119,7 @@ describe('GET /api/reports/work', () => {
       from: 1788220800,
       to: 1790812800,
       projectId: undefined,
+      actorMembershipId: 'mem_1',
       format: 'csv',
     })
     expect(response.status).toBe(200)

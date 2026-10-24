@@ -32,6 +32,26 @@ describe('Core Team entitlement adoption', () => {
     retrieve.mockResolvedValue(response({ 'teams.max': max }))
     expect(await resolveCoreTeamEntitlements('org1')).toEqual({ maxTeams: max })
   })
+  it('preserves explicit advanced entitlements while leaving missing keys unavailable', async () => {
+    retrieve.mockResolvedValue(
+      response({
+        'teams.max': 10,
+        'teams.groupSync': false,
+        'teams.private': true,
+        'teams.hierarchyDepth': null,
+        'teams.perTeamPolicy': true,
+        'teamspaces.private': false,
+      })
+    )
+    expect(await resolveCoreTeamEntitlements('org1')).toEqual({
+      maxTeams: 10,
+      groupSync: false,
+      privateTeams: true,
+      maxHierarchyDepth: null,
+      perTeamPolicy: true,
+      privateTeamspaces: false,
+    })
+  })
   it.each([
     {},
     { 'teams.max': false },

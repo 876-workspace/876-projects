@@ -24,7 +24,7 @@ type Props = {
 
 export default async function ReportsPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'reports', permission: 'projects.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const period = resolvePeriod(await searchParams)
 
   return (
@@ -52,7 +52,11 @@ export default async function ReportsPage({ searchParams }: Props) {
           }
         >
           <Suspense fallback={<ProjectsTableSkeleton rows={5} columns={5} />}>
-            <HealthReportData orgId={orgId} projectHrefBase="/projects" />
+            <HealthReportData
+              orgId={orgId}
+              userId={userId}
+              projectHrefBase="/projects"
+            />
           </Suspense>
         </ProjectsTableCard>
 
@@ -73,7 +77,7 @@ export default async function ReportsPage({ searchParams }: Props) {
               </div>
             }
           >
-            <WorkReportData orgId={orgId} period={period} />
+            <WorkReportData orgId={orgId} userId={userId} period={period} />
           </Suspense>
         </section>
       </div>

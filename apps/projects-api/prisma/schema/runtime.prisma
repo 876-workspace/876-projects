@@ -18,16 +18,16 @@ model RuntimeAdmissionEvidence {
 }
 
 model RuntimeAdmissionSegment {
-  id                  String @id
-  tenantId            String @map("tenant_id")
-  executionId         String @map("execution_id")
-  observerIncarnation String @map("observer_incarnation")
-  guardGeneration     String @map("guard_generation")
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  executionId         String  @map("execution_id")
+  observerIncarnation String  @map("observer_incarnation")
+  guardGeneration     String  @map("guard_generation")
   state               String
   level               String
   reasonCode          String? @map("reason_code")
-  startedAt           BigInt @map("started_at")
-  coveredUntil        BigInt @map("covered_until")
+  startedAt           BigInt  @map("started_at")
+  coveredUntil        BigInt  @map("covered_until")
   endedAt             BigInt? @map("ended_at")
   bypassDetected      Boolean @default(false) @map("bypass_detected")
 
@@ -48,13 +48,13 @@ model RuntimeHarnessCertification {
 }
 
 model RuntimeCommitAttestation {
-  id          String @id
-  tenantId    String @map("tenant_id")
-  projectId   String @map("project_id")
-  commitSha   String @map("commit_sha")
-  userId      String @map("user_id")
-  reason      String
-  createdAt   BigInt @map("created_at")
+  id        String @id
+  tenantId  String @map("tenant_id")
+  projectId String @map("project_id")
+  commitSha String @map("commit_sha")
+  userId    String @map("user_id")
+  reason    String
+  createdAt BigInt @map("created_at")
 
   @@unique([tenantId, projectId, commitSha])
   @@map("projects_runtime_commit_attestations")
@@ -75,27 +75,27 @@ model RuntimeCommitProvenance {
 }
 
 model RuntimeObserverInstance {
-  id                     String  @id
-  tenantId               String  @map("tenant_id")
-  projectId              String? @map("project_id")
-  externalSessionId      String  @map("external_session_id")
-  harnessKey             String  @map("harness_key")
-  harnessVersion         String? @map("harness_version")
-  adapterInstanceId      String  @map("adapter_instance_id")
-  capabilitiesJson       Json?   @map("capabilities_json")
-  health                 String  @default("starting")
-  lastHeartbeatAt        BigInt? @map("last_heartbeat_at")
-  lastRecognizedEventAt  BigInt? @map("last_recognized_event_at")
-  recognizedEventCount   Int     @default(0) @map("recognized_event_count")
-  recognizedClassCounts  Json?   @map("recognized_class_counts")
-  observerReportedStats  Json?   @map("observer_reported_stats")
-  malformedEventCount    Int     @default(0) @map("malformed_event_count")
-  startedAt              BigInt  @map("started_at")
-  stoppedAt              BigInt? @map("stopped_at")
-  createdAt              BigInt  @map("created_at")
-  updatedAt              BigInt  @map("updated_at")
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  projectId             String? @map("project_id")
+  externalSessionId     String  @map("external_session_id")
+  harnessKey            String  @map("harness_key")
+  harnessVersion        String? @map("harness_version")
+  adapterInstanceId     String  @map("adapter_instance_id")
+  capabilitiesJson      Json?   @map("capabilities_json")
+  health                String  @default("starting")
+  lastHeartbeatAt       BigInt? @map("last_heartbeat_at")
+  lastRecognizedEventAt BigInt? @map("last_recognized_event_at")
+  recognizedEventCount  Int     @default(0) @map("recognized_event_count")
+  recognizedClassCounts Json?   @map("recognized_class_counts")
+  observerReportedStats Json?   @map("observer_reported_stats")
+  malformedEventCount   Int     @default(0) @map("malformed_event_count")
+  startedAt             BigInt  @map("started_at")
+  stoppedAt             BigInt? @map("stopped_at")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
 
-  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant      Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   credentials RuntimeObserverCredential[]
   bindings    RuntimeSessionBinding[]
   events      RuntimeEvent[]
@@ -106,14 +106,14 @@ model RuntimeObserverInstance {
 }
 
 model RuntimeObserverCredential {
-  id                String  @id
-  tenantId          String  @map("tenant_id")
-  observerInstanceId String @map("observer_instance_id")
-  tokenHash         String  @map("token_hash")
-  scopes            Json?   @map("scopes")
-  expiresAt         BigInt  @map("expires_at")
-  revokedAt         BigInt? @map("revoked_at")
-  createdAt         BigInt  @map("created_at")
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  observerInstanceId String  @map("observer_instance_id")
+  tokenHash          String  @map("token_hash")
+  scopes             Json?   @map("scopes")
+  expiresAt          BigInt  @map("expires_at")
+  revokedAt          BigInt? @map("revoked_at")
+  createdAt          BigInt  @map("created_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
@@ -146,27 +146,27 @@ model RuntimeSessionBinding {
 }
 
 model RuntimeEvent {
-  id                 String  @id
-  tenantId           String  @map("tenant_id")
-  projectId          String? @map("project_id")
-  sourceEventId      String  @map("source_event_id")
-  executionId        String? @map("execution_id")
-  externalSessionId  String  @map("external_session_id")
-  bindingGeneration  Int     @map("binding_generation")
-  observerInstanceId String  @map("observer_instance_id")
-  kind               String
-  occurredAt         BigInt  @map("occurred_at")
-  receivedAt         BigInt  @map("received_at")
-  source             String
-  sourceEventName    String? @map("source_event_name")
-  turnId             String? @map("turn_id")
-  parentEventId      String? @map("parent_event_id")
-  nativeItemId       String? @map("native_item_id")
-  safeAttributesJson Json?   @map("safe_attributes_json")
-  omittedAttributes  Json?   @map("omitted_attributes")
-  credentialId       String  @map("credential_id")
-  sessionBindingId   String  @map("session_binding_id")
-  transportAuthVersion Int   @map("transport_auth_version")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String? @map("project_id")
+  sourceEventId        String  @map("source_event_id")
+  executionId          String? @map("execution_id")
+  externalSessionId    String  @map("external_session_id")
+  bindingGeneration    Int     @map("binding_generation")
+  observerInstanceId   String  @map("observer_instance_id")
+  kind                 String
+  occurredAt           BigInt  @map("occurred_at")
+  receivedAt           BigInt  @map("received_at")
+  source               String
+  sourceEventName      String? @map("source_event_name")
+  turnId               String? @map("turn_id")
+  parentEventId        String? @map("parent_event_id")
+  nativeItemId         String? @map("native_item_id")
+  safeAttributesJson   Json?   @map("safe_attributes_json")
+  omittedAttributes    Json?   @map("omitted_attributes")
+  credentialId         String  @map("credential_id")
+  sessionBindingId     String  @map("session_binding_id")
+  transportAuthVersion Int     @map("transport_auth_version")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
@@ -198,23 +198,23 @@ model ExecutionTurn {
 }
 
 model ExecutionItem {
-  id                String  @id
-  tenantId          String  @map("tenant_id")
-  executionId       String? @map("execution_id")
-  externalSessionId String  @map("external_session_id")
-  bindingGeneration Int     @map("binding_generation")
-  nativeItemId      String? @map("native_item_id")
-  turnId            String? @map("turn_id")
-  parentItemId      String? @map("parent_item_id")
-  kind              String
-  title             String
-  status            String
-  startedAt         BigInt  @map("started_at")
-  endedAt           BigInt? @map("ended_at")
-  durationMs        Int?    @map("duration_ms")
-  safeAttributesJson Json?  @map("safe_attributes_json")
-  contentRef        String? @map("content_ref")
-  provenance        String
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  executionId        String? @map("execution_id")
+  externalSessionId  String  @map("external_session_id")
+  bindingGeneration  Int     @map("binding_generation")
+  nativeItemId       String? @map("native_item_id")
+  turnId             String? @map("turn_id")
+  parentItemId       String? @map("parent_item_id")
+  kind               String
+  title              String
+  status             String
+  startedAt          BigInt  @map("started_at")
+  endedAt            BigInt? @map("ended_at")
+  durationMs         Int?    @map("duration_ms")
+  safeAttributesJson Json?   @map("safe_attributes_json")
+  contentRef         String? @map("content_ref")
+  provenance         String
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   modelCall ModelCall?
@@ -226,15 +226,15 @@ model ExecutionItem {
 }
 
 model ModelCall {
-  itemId        String   @id @map("item_id")
-  model         String?
-  tokensIn      Int?     @map("tokens_in")
-  tokensOut     Int?     @map("tokens_out")
-  tokensCached  Int?     @map("tokens_cached")
-  latencyMs     Int?     @map("latency_ms")
-  costUsd       Decimal? @db.Decimal(18, 8) @map("cost_usd")
-  statusCode    String?  @map("status_code")
-  retryOf       String?  @map("retry_of")
+  itemId       String   @id @map("item_id")
+  model        String?
+  tokensIn     Int?     @map("tokens_in")
+  tokensOut    Int?     @map("tokens_out")
+  tokensCached Int?     @map("tokens_cached")
+  latencyMs    Int?     @map("latency_ms")
+  costUsd      Decimal? @map("cost_usd") @db.Decimal(18, 8)
+  statusCode   String?  @map("status_code")
+  retryOf      String?  @map("retry_of")
 
   item ExecutionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
@@ -242,23 +242,23 @@ model ModelCall {
 }
 
 model ExecutionRuntimeProjection {
-  executionId          String  @id @map("execution_id")
-  tenantId             String  @map("tenant_id")
-  observerHealth       String? @map("observer_health")
-  nativeSessionState   String? @map("native_session_state")
-  runtimeActivity      String  @map("runtime_activity")
-  currentActivity      String? @map("current_activity")
-  currentActivityAt    BigInt? @map("current_activity_at")
-  coverageJson         Json?   @map("coverage_json")
-  lastRuntimeEventAt   BigInt? @map("last_runtime_event_at")
-  lastMcpActivityAt    BigInt? @map("last_mcp_activity_at")
-  quotaStateJson       Json?   @map("quota_state_json")
-  openTurnId           String? @map("open_turn_id")
-  openTurnStartedAt    BigInt? @map("open_turn_started_at")
-  approvalRequestedAt  BigInt? @map("approval_requested_at")
-  approvalDecidedAt    BigInt? @map("approval_decided_at")
-  quotaExhaustedAt     BigInt? @map("quota_exhausted_at")
-  updatedAt            BigInt  @map("updated_at")
+  executionId         String  @id @map("execution_id")
+  tenantId            String  @map("tenant_id")
+  observerHealth      String? @map("observer_health")
+  nativeSessionState  String? @map("native_session_state")
+  runtimeActivity     String  @map("runtime_activity")
+  currentActivity     String? @map("current_activity")
+  currentActivityAt   BigInt? @map("current_activity_at")
+  coverageJson        Json?   @map("coverage_json")
+  lastRuntimeEventAt  BigInt? @map("last_runtime_event_at")
+  lastMcpActivityAt   BigInt? @map("last_mcp_activity_at")
+  quotaStateJson      Json?   @map("quota_state_json")
+  openTurnId          String? @map("open_turn_id")
+  openTurnStartedAt   BigInt? @map("open_turn_started_at")
+  approvalRequestedAt BigInt? @map("approval_requested_at")
+  approvalDecidedAt   BigInt? @map("approval_decided_at")
+  quotaExhaustedAt    BigInt? @map("quota_exhausted_at")
+  updatedAt           BigInt  @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -266,27 +266,27 @@ model ExecutionRuntimeProjection {
 }
 
 model TaskRuntimeRollup {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  runId        String  @map("run_id")
-  taskId       String  @map("task_id")
-  executionId  String? @map("execution_id")
-  computedAt   BigInt  @map("computed_at")
-  windowStart  BigInt? @map("window_start")
-  windowEnd    BigInt? @map("window_end")
-  elapsedMs    BigInt  @default(0) @map("elapsed_ms")
-  modelMs      BigInt  @default(0) @map("model_ms")
-  toolMs       BigInt  @default(0) @map("tool_ms")
-  humanWaitMs  BigInt  @default(0) @map("human_wait_ms")
-  quietMs      BigInt  @default(0) @map("quiet_ms")
-  toolCount    Int     @default(0) @map("tool_count")
-  failedTools  Int     @default(0) @map("failed_tools")
-  editCount    Int     @default(0) @map("edit_count")
-  filesTouched Int     @default(0) @map("files_touched")
-  tokensIn     Int?    @map("tokens_in")
-  tokensOut    Int?    @map("tokens_out")
-  costUsd      Decimal? @db.Decimal(18, 8) @map("cost_usd")
-  derived      Boolean @default(true)
+  id           String   @id
+  tenantId     String   @map("tenant_id")
+  runId        String   @map("run_id")
+  taskId       String   @map("task_id")
+  executionId  String?  @map("execution_id")
+  computedAt   BigInt   @map("computed_at")
+  windowStart  BigInt?  @map("window_start")
+  windowEnd    BigInt?  @map("window_end")
+  elapsedMs    BigInt   @default(0) @map("elapsed_ms")
+  modelMs      BigInt   @default(0) @map("model_ms")
+  toolMs       BigInt   @default(0) @map("tool_ms")
+  humanWaitMs  BigInt   @default(0) @map("human_wait_ms")
+  quietMs      BigInt   @default(0) @map("quiet_ms")
+  toolCount    Int      @default(0) @map("tool_count")
+  failedTools  Int      @default(0) @map("failed_tools")
+  editCount    Int      @default(0) @map("edit_count")
+  filesTouched Int      @default(0) @map("files_touched")
+  tokensIn     Int?     @map("tokens_in")
+  tokensOut    Int?     @map("tokens_out")
+  costUsd      Decimal? @map("cost_usd") @db.Decimal(18, 8)
+  derived      Boolean  @default(true)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

@@ -89,10 +89,25 @@ export async function softDeleteCapacity(
 }
 
 export async function listReportProjects(
-  tenantId: string
+  tenantId: string,
+  readableTeamIds?: string[]
 ): Promise<ReportProjectRow[]> {
   const rows = await prisma.project.findMany({
-    where: { tenantId, archivedAt: null },
+    where: {
+      tenantId,
+      archivedAt: null,
+      ...(readableTeamIds !== undefined
+        ? {
+            issues: {
+              some: {
+                tenantId,
+                deletedAt: null,
+                teamId: { in: readableTeamIds },
+              },
+            },
+          }
+        : {}),
+    },
     select: {
       id: true,
       tenantId: true,
@@ -107,11 +122,29 @@ export async function listReportProjects(
 
 export async function retrieveReportProject(
   tenantId: string,
-  projectIdOrKey: string
+  projectIdOrKey: string,
+  readableTeamIds?: string[]
 ): Promise<ReportProjectRow | null> {
+  const readableIssueScope =
+    readableTeamIds === undefined
+      ? {}
+      : {
+          issues: {
+            some: {
+              tenantId,
+              deletedAt: null,
+              teamId: { in: readableTeamIds },
+            },
+          },
+        }
   if (projectIdOrKey.startsWith('prj_')) {
     const row = await prisma.project.findFirst({
-      where: { tenantId, id: projectIdOrKey, archivedAt: null },
+      where: {
+        tenantId,
+        id: projectIdOrKey,
+        archivedAt: null,
+        ...readableIssueScope,
+      },
       select: {
         id: true,
         tenantId: true,
@@ -127,6 +160,7 @@ export async function retrieveReportProject(
       tenantId,
       key: projectIdOrKey.toUpperCase(),
       archivedAt: null,
+      ...readableIssueScope,
     },
     select: {
       id: true,
@@ -141,12 +175,14 @@ export async function retrieveReportProject(
 
 export async function listReportIssues(
   tenantId: string,
-  filter: { projectId?: string }
+  filter: { projectId?: string },
+  readableTeamIds?: string[]
 ): Promise<ReportIssueRow[]> {
   const rows = await prisma.issue.findMany({
     where: {
       tenantId,
       deletedAt: null,
+      ...(readableTeamIds ? { teamId: { in: readableTeamIds } } : {}),
       ...(filter.projectId ? { projectId: filter.projectId } : {}),
     },
     select: {
@@ -169,12 +205,16 @@ export async function listReportIssues(
 
 export async function listReportTimeEntries(
   tenantId: string,
-  filter: { projectId?: string; from?: number; to?: number }
+  filter: { projectId?: string; from?: number; to?: number },
+  readableTeamIds?: string[]
 ): Promise<ReportTimeEntryRow[]> {
   const rows = await prisma.timeEntry.findMany({
     where: {
       tenantId,
       deletedAt: null,
+      ...(readableTeamIds
+        ? { issue: { is: { teamId: { in: readableTeamIds } } } }
+        : {}),
       ...(filter.projectId ? { projectId: filter.projectId } : {}),
       ...(filter.from !== undefined || filter.to !== undefined
         ? {

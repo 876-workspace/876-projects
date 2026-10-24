@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import {
   listProjectMilestones,
@@ -13,6 +14,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function EditIssueData({ issueRef }: { issueRef: string }) {
   const { orgId, userId } = await requireProjectsContext()
+  const teamActorId = await resolveTeamActorMembershipId(orgId, userId)
   const decodedIssueRef = decodeURIComponent(issueRef)
   const [
     issueResult,
@@ -24,6 +26,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
     issueList,
     members,
     cycles,
+    teams,
   ] = await Promise.all([
     projects.issues.retrieve(orgId, decodedIssueRef),
     projects.workItemTypes.list(orgId),
@@ -34,6 +37,9 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
     projects.issues.list(orgId, { limit: 100, order: 'updated' }),
     loadMemberLabels(orgId),
     projects.cycles.list(orgId),
+    teamActorId
+      ? projects.teams.list(orgId, {}, { actorMembershipId: teamActorId })
+      : Promise.resolve({ data: null, error: null }),
   ])
 
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
@@ -107,6 +113,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       labels={labels.data?.data ?? []}
       issues={issueList.data?.data ?? []}
       members={memberOptions}
+      teams={teams.data?.data ?? []}
     />
   )
 }
