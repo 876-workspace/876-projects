@@ -426,4 +426,75 @@ describe('resources — issues', () => {
     })
     expect(result.error).toBeNull()
   })
+  it('queries creator, status IDs and archived records through the canonical list', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      })
+    )
+    await client.issues.list('org_1', {
+      creator: 'user_1',
+      statusIds: ['wfs_1', 'wfs_2'],
+      includeArchived: true,
+    })
+    const params = new URL(String(fetch.mock.calls[0][0])).searchParams
+    expect(params.get('creator')).toBe('user_1')
+    expect(params.get('status_ids')).toBe('wfs_1,wfs_2')
+    expect(params.get('include_archived')).toBe('true')
+  })
+
+  it('archives/restores a workspace Issue with explicit nonhuman attribution', async () => {
+    fetch.mockResolvedValue(
+      jsonResponse({
+        ...sampleIssue,
+        projectId: null,
+        archivedAt: 1700000000,
+        creatorActorType: 'agent',
+        creatorActorId: 'codex',
+      })
+    )
+    const actor = { type: 'agent' as const, id: 'codex' }
+    const archived = await client.issues.archive('org_1', 'ISS-12', { actor })
+    expect(archived.data?.projectId).toBeNull()
+    expect(archived.data?.creatorActorType).toBe('agent')
+    expect(fetch.mock.calls[0][0]).toBe(
+      'http://projects.test/v1/organizations/org_1/issues/ISS-12/archive'
+    )
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ actor })
+    await client.issues.restore('org_1', 'ISS-12', { actor })
+    expect(fetch.mock.calls[1][0]).toBe(
+      'http://projects.test/v1/organizations/org_1/issues/ISS-12/restore'
+    )
+  })
+
+  it('paginates activity independently of Issue pagination', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [
+          {
+            ...sampleEvent,
+            actorUserId: null,
+            actorType: 'agent',
+            actorId: 'codex',
+          },
+        ],
+        has_more: true,
+        total_count: null,
+        url: '/events',
+      })
+    )
+    const result = await client.issues.events.list('org_1', 'ISS-12', {
+      limit: 5,
+      startingAfter: 'event_previous',
+    })
+    expect(result.data?.data[0].actorType).toBe('agent')
+    const params = new URL(String(fetch.mock.calls[0][0])).searchParams
+    expect(params.get('limit')).toBe('5')
+    expect(params.get('starting_after')).toBe('event_previous')
+  })
 })
