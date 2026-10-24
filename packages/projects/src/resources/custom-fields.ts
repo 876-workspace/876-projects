@@ -18,7 +18,7 @@ export function createCustomFieldsResource(runtime: Runtime) {
     list(organizationId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: root(organizationId), agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: root(organizationId), signal: options.signal },
         customFieldListSchema
       )
     },
@@ -33,7 +33,6 @@ export function createCustomFieldsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customFieldSchema
@@ -45,7 +44,6 @@ export function createCustomFieldsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customFieldSchema
@@ -63,7 +61,6 @@ export function createCustomFieldsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customFieldSchema
@@ -75,7 +72,6 @@ export function createCustomFieldsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

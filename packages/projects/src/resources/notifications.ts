@@ -20,7 +20,6 @@ export function createNotificationsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}?${search.toString()}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         notificationListSchema
@@ -32,7 +31,6 @@ export function createNotificationsResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/read`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         notificationSchema

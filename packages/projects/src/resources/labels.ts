@@ -21,7 +21,6 @@ export function createLabelsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         labelListSchema
@@ -38,7 +37,6 @@ export function createLabelsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         labelSchema
@@ -54,7 +52,6 @@ export function createLabelsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(labelId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         labelSchema
@@ -72,7 +69,6 @@ export function createLabelsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(labelId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         labelSchema
@@ -88,7 +84,6 @@ export function createLabelsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(labelId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

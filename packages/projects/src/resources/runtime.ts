@@ -39,7 +39,6 @@ export function createRuntimeResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/observers/${encodeURIComponent(observerId)}/credentials`,
           body: { ttlSeconds: 24 * 3600 },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runtimeObserverCredentialSchema
@@ -56,7 +55,6 @@ export function createRuntimeResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/observer-credentials/${encodeURIComponent(credentialId)}/revoke`,
           body: {},
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.object({ revoked: z.boolean() })
@@ -73,7 +71,6 @@ export function createRuntimeResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/observers`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         observerStatusSchema.shape.observer.unwrap()
@@ -90,7 +87,6 @@ export function createRuntimeResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/timeline${timelineSuffix(query)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionTimelineSchema
@@ -106,7 +102,6 @@ export function createRuntimeResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/turns`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.array(executionTurnSchema)
@@ -123,7 +118,6 @@ export function createRuntimeResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/items${timelineSuffix(query)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionItemsPageSchema
@@ -139,7 +133,6 @@ export function createRuntimeResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/observer`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         observerStatusSchema
@@ -155,7 +148,6 @@ export function createRuntimeResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/task-rollups`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskRollupListSchema

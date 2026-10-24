@@ -233,7 +233,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/repositories`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         repositoryListSchema
@@ -250,7 +249,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/repositories`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         repositorySchema
@@ -266,7 +264,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/repositories/${encodeURIComponent(repositoryId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         repositorySchema
@@ -284,7 +281,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/repositories/${encodeURIComponent(repositoryId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         repositorySchema
@@ -307,7 +303,6 @@ export function createDeliveryResource(runtime: Runtime) {
               ? { rootPath: options.rootPath }
               : {}),
           },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectRepositorySchema
@@ -324,7 +319,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${base(organizationId)}/repositories/${encodeURIComponent(repositoryId)}/projects/${encodeURIComponent(projectId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -340,7 +334,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/repositories`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectRepositoryListSchema
@@ -359,7 +352,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/runs`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runListSchema
@@ -377,7 +369,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/runs`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runSchema
@@ -393,7 +384,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runSchema
@@ -409,7 +399,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan-adoptions`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runPlanAdoptionListSchema
@@ -427,7 +416,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runSchema
@@ -445,7 +433,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/complete`,
           body: input ?? {},
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runSchema
@@ -463,7 +450,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/operator-finalize`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runSchema
@@ -481,7 +467,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/retry-issue-lifecycle`,
           body: { actorUserId },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.object({ issueId: z.string(), status: z.string() })
@@ -499,7 +484,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/resume`,
           body: { actorUserId },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.object({ runId: z.string(), issueId: z.string() })
@@ -515,7 +499,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/context`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runContextSchema
@@ -531,7 +514,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/context/compact`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         compactRunContextSchema
@@ -547,7 +529,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/handoff`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runHandoffSchema
@@ -563,7 +544,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/activity${toReportHistoryQueryString(query)}`,
-          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         deliveryEventListSchema
@@ -578,7 +558,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/steps`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runStepListSchema
@@ -596,7 +575,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/steps`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runStepSchema
@@ -612,7 +590,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/steps/${encodeURIComponent(stepId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runStepSchema
@@ -630,7 +607,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/steps/${encodeURIComponent(stepId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runStepSchema
@@ -646,7 +622,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${base(organizationId)}/steps/${encodeURIComponent(stepId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -661,7 +636,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/briefs`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         briefListSchema
@@ -679,7 +653,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/briefs`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         briefSchema
@@ -695,7 +668,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         briefSchema
@@ -713,7 +685,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         briefSchema
@@ -729,7 +700,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -745,7 +715,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         briefContextSchema
@@ -760,7 +729,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dependencies`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runDependencyListSchema
@@ -778,7 +746,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dependencies`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         runDependencySchema
@@ -794,7 +761,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${base(organizationId)}/dependencies/${encodeURIComponent(dependencyId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -809,7 +775,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/decisions`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         decisionListSchema
@@ -827,7 +792,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/decisions`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         decisionSchema
@@ -843,7 +807,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         decisionSchema
@@ -861,7 +824,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         decisionSchema
@@ -876,7 +838,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/executions`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionListSchema
@@ -894,7 +855,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/executions`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionSchema
@@ -910,7 +870,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionSchema
@@ -928,7 +887,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionSchema
@@ -946,7 +904,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/report`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionSchema
@@ -963,7 +920,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/reports${toReportHistoryQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           executionReportListSchema
@@ -981,7 +937,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/reports`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           executionReportSchema
@@ -998,7 +953,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionSchema
@@ -1014,7 +968,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/admission`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         executionAdmissionSchema
@@ -1029,7 +982,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         verificationListSchema
@@ -1047,7 +999,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         verificationSchema
@@ -1063,7 +1014,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         verificationSchema
@@ -1081,7 +1031,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         verificationSchema
@@ -1100,7 +1049,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/acceptance-criteria`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         acceptanceCriterionListSchema
@@ -1118,7 +1066,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/acceptance-criteria`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         acceptanceCriterionSchema
@@ -1134,7 +1081,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/acceptance-criteria/${encodeURIComponent(criterionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         acceptanceCriterionSchema
@@ -1152,7 +1098,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${base(organizationId)}/acceptance-criteria/${encodeURIComponent(criterionId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         acceptanceCriterionSchema
@@ -1168,7 +1113,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${base(organizationId)}/acceptance-criteria/${encodeURIComponent(criterionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -1188,7 +1132,6 @@ export function createDeliveryResource(runtime: Runtime) {
           method: 'POST',
           path: `${base(organizationId)}/resume`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         developmentResumeResultSchema
@@ -1217,7 +1160,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/active${suffix}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           activeDeliveryWorkListSchema
@@ -1240,7 +1182,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'GET',
             path: `${base(organizationId)}/active-scopes${suffix}`,
             headers: { 'x-projects-projection-clock': 'true' },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           activeDeliveryScopeListSchema
@@ -1254,7 +1195,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/module-state`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           deliveryModuleStateSchema
@@ -1271,7 +1211,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${base(organizationId)}/module-state`,
             body: { isEnabled },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           deliveryModuleStateSchema
@@ -1289,7 +1228,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           developmentTrackingPolicySchema
@@ -1307,7 +1245,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           developmentTrackingPolicySchema
@@ -1324,7 +1261,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy/adopt-version`,
             body: { policyVersion: 2 },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           developmentTrackingPolicySchema
@@ -1343,7 +1279,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/agent-artifacts/captures`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentArtifactCaptureInitResultSchema
@@ -1361,7 +1296,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/agent-artifacts/captures/${encodeURIComponent(captureId)}/finalize`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentArtifactCaptureFinalizeResultSchema
@@ -1379,7 +1313,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/agent-artifacts/captures/${encodeURIComponent(captureId)}/fail`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentArtifactCaptureFinalizeResultSchema
@@ -1395,7 +1328,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/transcripts`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentTranscriptMetadataListSchema
@@ -1411,7 +1343,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/traces`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentTraceArtifactMetadataListSchema
@@ -1435,7 +1366,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(input.runId)}/agent-artifacts/${input.kind}/${encodeURIComponent(input.artifactId)}/read-url?${query.toString()}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentArtifactReadUrlSchema
@@ -1459,7 +1389,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/transcripts/${encodeURIComponent(transcriptId)}/search?${search}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentTranscriptSearchResponseSchema
@@ -1496,7 +1425,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/traces/${encodeURIComponent(traceId)}/events${queryString ? `?${queryString}` : ''}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           agentTraceEventsResponseSchema
@@ -1510,7 +1438,6 @@ export function createDeliveryResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${base(organizationId)}/lifecycle-health`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         lifecycleHealthSchema
@@ -1535,7 +1462,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/delegation-tokens`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           delegationTokenSchema
@@ -1552,7 +1478,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/delegation-tokens/verify`,
             body: { token },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           delegationTokenClaimsSchema
@@ -1568,7 +1493,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'POST',
             path: `${base(organizationId)}/delegation-tokens/${encodeURIComponent(tokenId)}/revoke`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           z.object({ revoked: z.boolean() })
@@ -1585,7 +1509,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/reports${toReportListQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           executionReportSummaryListSchema
@@ -1601,7 +1524,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/reports${toReportHistoryQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           executionReportSummaryListSchema
@@ -1617,7 +1539,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           executionReportSchema
@@ -1635,7 +1556,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}/finalize`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           executionReportSchema
@@ -1655,7 +1575,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/delivery-projection`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           issueDeliveryProjectionSchema
@@ -1675,7 +1594,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/authorization`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           sessionAuthorizationSchema
@@ -1693,7 +1611,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'GET',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/authorization`,
             query: { issueId },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           sessionAuthorizationSchema
@@ -1711,7 +1628,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/failure`,
             body: { code },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           z.object({ recorded: z.boolean() })
@@ -1729,7 +1645,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/start`,
             body: { executionId },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           z.object({ token: z.string() })
@@ -1747,7 +1662,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence`,
             body: { token },
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           z.object({ observedAt: z.number() })
@@ -1764,7 +1678,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           harnessSessionSchema
@@ -1780,7 +1693,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           harnessSessionSchema
@@ -1796,7 +1708,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'POST',
             path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/complete`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           harnessSessionSchema
@@ -1815,7 +1726,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/agent-artifacts/sessions`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           harnessSessionSchema
@@ -1831,7 +1741,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'POST',
             path: `${base(organizationId)}/agent-artifacts/sessions/${encodeURIComponent(sessionId)}/complete`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           harnessSessionSchema
@@ -1847,7 +1756,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/agent-artifacts/projects/${encodeURIComponent(projectId)}/policy`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           developmentTrackingPolicySchema
@@ -1866,7 +1774,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/usage/${kind}/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiCatalogUsageSummarySchema
@@ -1881,7 +1788,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/provider-models${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiProviderModelListSchema
@@ -1899,7 +1805,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/ai-catalog/observations/${encodeURIComponent(id)}/reconcile`,
             body,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiModelObservationSchema
@@ -1917,7 +1822,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/runtime-options${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiRuntimeOptionsResolutionSchema
@@ -1932,7 +1836,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/providers${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiProviderListSchema
@@ -1948,7 +1851,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/providers/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiProviderSchema
@@ -1963,7 +1865,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/harnesses${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiHarnessListSchema
@@ -1979,7 +1880,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/harnesses/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiHarnessSchema
@@ -1994,7 +1894,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/models${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiModelListSchema
@@ -2006,7 +1905,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/models/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiModelSchema
@@ -2021,7 +1919,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/routes${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiRouteListSchema
@@ -2033,7 +1930,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/routes/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiRouteSchema
@@ -2048,7 +1944,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/organizations${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiOrganizationListSchema
@@ -2064,7 +1959,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/organizations/${encodeURIComponent(key)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiOrganizationSchema
@@ -2079,7 +1973,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/harness-models${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiHarnessModelListSchema
@@ -2095,7 +1988,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/harness-models/${encodeURIComponent(id)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiHarnessModelSchema
@@ -2110,7 +2002,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/observations${toAiCatalogQueryString(query)}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           aiModelObservationListSchema
@@ -2122,7 +2013,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/ai-catalog/harness-routes`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           aiHarnessRouteListSchema
@@ -2139,7 +2029,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/ai-catalog/resolve`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           resolvedAiAttributionSchema
@@ -2161,7 +2050,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan${search}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           issuePlanSchema
@@ -2179,7 +2067,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           issuePlanSchema
@@ -2196,7 +2083,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan/history${search}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           issuePlanRevisionListSchema
@@ -2216,7 +2102,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan${search}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           issuePlanSchema
@@ -2234,7 +2119,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           issuePlanSchema
@@ -2251,7 +2135,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan/history${search}`,
-            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           issuePlanRevisionListSchema
@@ -2271,7 +2154,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSyncResultSchema
@@ -2287,7 +2169,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           z.array(nativeChecklistSnapshotSchema)
@@ -2303,7 +2184,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/tasks`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskListSchema
@@ -2321,7 +2201,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/tasks`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSchema
@@ -2337,7 +2216,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskListSchema
@@ -2355,7 +2233,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSchema
@@ -2373,7 +2250,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'POST',
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks/sync`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSyncResultSchema
@@ -2389,7 +2265,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSchema
@@ -2405,7 +2280,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}/attempts`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskAttemptListSchema
@@ -2423,7 +2297,6 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
             body: input,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskSchema
@@ -2439,7 +2312,6 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'DELETE',
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           runTaskDeletedSchema

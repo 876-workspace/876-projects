@@ -26,7 +26,6 @@ export function createIssueDependenciesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId, issueRef),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueDependencyViewSchema
@@ -44,7 +43,6 @@ export function createIssueDependenciesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, issueRef),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueDependencySchema
@@ -63,7 +61,6 @@ export function createIssueDependenciesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(id)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueDependencySchema
@@ -80,7 +77,6 @@ export function createIssueDependenciesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -97,7 +93,6 @@ export function createIssueDependenciesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, issueRef)}/schedule-suggestion`,
           body: {},
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         scheduleSuggestionSchema

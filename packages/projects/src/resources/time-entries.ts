@@ -43,13 +43,12 @@ export function createTimeEntriesResource(runtime: Runtime) {
       organizationId: string,
       query: ListTimeEntriesQuery & RequestOptions = {}
     ) {
-      const { agentSessionId, signal, ...filters } = query
+      const { signal, ...filters } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toListQuery(filters)}`,
-          agentSessionId,
           signal,
         },
         timeEntryListSchema
@@ -66,7 +65,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timeEntrySchema
@@ -82,7 +80,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(timeEntryId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timeEntrySchema
@@ -101,7 +98,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(timeEntryId)}`,
           body: { ...input, userId },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timeEntrySchema
@@ -120,7 +116,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(timeEntryId)}?${search.toString()}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -137,7 +132,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/timer/start`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timerStartResultSchema
@@ -154,7 +148,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/timer/stop`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timeEntrySchema
@@ -172,7 +165,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/timer/current?${search.toString()}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timeEntrySchema.nullable()
@@ -182,7 +174,7 @@ export function createTimeEntriesResource(runtime: Runtime) {
       organizationId: string,
       query: GetTimeSummaryQuery & RequestOptions
     ) {
-      const { groupBy, from, to, userId, projectId, issueId, agentSessionId, signal } = query
+      const { groupBy, from, to, userId, projectId, issueId, signal } = query
       const search = new URLSearchParams()
       search.set('groupBy', groupBy)
       search.set('from', String(from))
@@ -195,7 +187,6 @@ export function createTimeEntriesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${summaryRoot(organizationId)}?${search.toString()}`,
-          agentSessionId,
           signal,
         },
         timeSummarySchema

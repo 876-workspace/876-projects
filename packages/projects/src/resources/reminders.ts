@@ -29,7 +29,6 @@ export function createRemindersResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}?${search.toString()}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         reminderListSchema
@@ -46,7 +45,6 @@ export function createRemindersResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         reminderSchema
@@ -67,7 +65,6 @@ export function createRemindersResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(reminderId)}?${search.toString()}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         reminderSchema
@@ -86,7 +83,6 @@ export function createRemindersResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(reminderId)}?${search.toString()}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -96,7 +92,7 @@ export function createRemindersResource(runtime: Runtime) {
       organizationId: string,
       query: ListDueRemindersQuery & RequestOptions = {}
     ) {
-      const { at, createdBy, agentSessionId, signal } = query
+      const { at, createdBy, signal } = query
       const search = new URLSearchParams()
       if (at !== undefined) search.set('at', String(at))
       if (createdBy !== undefined) search.set('createdBy', createdBy)
@@ -106,7 +102,6 @@ export function createRemindersResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/due${suffix ? `?${suffix}` : ''}`,
-          agentSessionId,
           signal,
         },
         dueReminderListSchema

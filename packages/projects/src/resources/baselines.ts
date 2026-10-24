@@ -29,7 +29,6 @@ export function createBaselinesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: projectRoot(organizationId, projectId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         baselineListSchema
@@ -47,7 +46,6 @@ export function createBaselinesResource(runtime: Runtime) {
           method: 'POST',
           path: projectRoot(organizationId, projectId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         baselineDetailSchema
@@ -63,7 +61,6 @@ export function createBaselinesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(baselineId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         baselineDetailSchema
@@ -79,7 +76,6 @@ export function createBaselinesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(baselineId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -96,7 +92,6 @@ export function createBaselinesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${projectRoot(organizationId, projectId)}/${encodeURIComponent(baselineId)}/comparison`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         baselineComparisonSchema

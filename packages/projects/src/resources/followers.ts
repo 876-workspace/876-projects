@@ -37,13 +37,12 @@ export function createFollowersResource(runtime: Runtime) {
       organizationId: string,
       query: ListFollowersQuery & RequestOptions
     ) {
-      const { agentSessionId, signal, ...params } = query
+      const { signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(params)}`,
-          agentSessionId,
           signal,
         },
         followerListSchema
@@ -60,7 +59,6 @@ export function createFollowersResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         followerSchema
@@ -70,13 +68,12 @@ export function createFollowersResource(runtime: Runtime) {
       organizationId: string,
       input: UnfollowInput & RequestOptions
     ) {
-      const { agentSessionId, signal, ...params } = input
+      const { signal, ...params } = input
       return request(
         runtime,
         {
           method: 'DELETE',
           path: `${root(organizationId)}${toUnfollowQueryString(params)}`,
-          agentSessionId,
           signal,
         },
         unfollowResultSchema

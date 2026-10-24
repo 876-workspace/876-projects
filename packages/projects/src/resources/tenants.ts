@@ -14,7 +14,6 @@ export function createTenantsResource(runtime: Runtime) {
           method: 'POST',
           path: '/v1/tenants/ensure',
           body: { organizationId },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         tenantSchema
@@ -26,7 +25,6 @@ export function createTenantsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `/v1/tenants/${encodeURIComponent(organizationId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         tenantSchema

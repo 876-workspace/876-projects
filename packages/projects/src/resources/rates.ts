@@ -33,7 +33,6 @@ export function createRatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: collectionRoot(organizationId, projectId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         rateListSchema
@@ -51,7 +50,6 @@ export function createRatesResource(runtime: Runtime) {
           method: 'POST',
           path: collectionRoot(organizationId, projectId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         rateSchema
@@ -68,7 +66,6 @@ export function createRatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: resourcePath(organizationId, projectId, rateId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         rateSchema
@@ -87,7 +84,6 @@ export function createRatesResource(runtime: Runtime) {
           method: 'PATCH',
           path: resourcePath(organizationId, projectId, rateId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         rateSchema
@@ -104,7 +100,6 @@ export function createRatesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: resourcePath(organizationId, projectId, rateId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

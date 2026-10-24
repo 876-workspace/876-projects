@@ -25,7 +25,6 @@ export function createGuidanceResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(org)}/guidance/resolve`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         guidanceResolveResultSchema
@@ -43,7 +42,6 @@ export function createGuidanceResource(runtime: Runtime) {
           method: 'GET',
           path: `${root(org)}/guidance/${encodeURIComponent(slug)}`,
           query: { revision },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.object({

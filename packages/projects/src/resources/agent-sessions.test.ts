@@ -68,13 +68,19 @@ describe('agent session resource', () => {
       })
     )
   })
-  it('lists with filters and per-request identity overriding the default', async () => {
+  it('lists with filters and reads a getter session on every request', async () => {
+    let current: string | undefined = 'worker'
+    const switching = create876ProjectsClient({
+      baseUrl: 'http://projects.test',
+      credential: testCredential().credential,
+      fetch,
+      agentSessionId: () => current,
+    })
     fetch.mockResolvedValue(response({ sessions: [session] }))
-    const result = await client.agentSessions.list(
-      'org',
-      { state: 'all', limit: 20 },
-      { agentSessionId: 'worker' }
-    )
+    const result = await switching.agentSessions.list('org', {
+      state: 'all',
+      limit: 20,
+    })
     expect(result.data?.sessions).toHaveLength(1)
     expect(fetch).toHaveBeenCalledWith(
       'http://projects.test/v1/organizations/org/delivery/agent-sessions?state=all&limit=20',

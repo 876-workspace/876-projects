@@ -38,7 +38,6 @@ export function createCommentsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, issueRef)}${toQueryString(query)}`,
-          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         commentListSchema
@@ -55,7 +54,6 @@ export function createCommentsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(commentId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         commentSchema
@@ -73,7 +71,6 @@ export function createCommentsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, issueRef),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         commentSchema
@@ -92,7 +89,6 @@ export function createCommentsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(commentId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         commentSchema
@@ -109,7 +105,6 @@ export function createCommentsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(commentId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

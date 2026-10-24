@@ -35,7 +35,6 @@ export function createWorkflowsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId, workItemTypeId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowBlueprintSchema
@@ -53,7 +52,6 @@ export function createWorkflowsResource(runtime: Runtime) {
           method: 'PUT',
           path: root(organizationId, workItemTypeId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowBlueprintSchema

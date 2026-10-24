@@ -32,7 +32,6 @@ export function createCyclesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(query)}`,
-          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         cycleListSchema
@@ -49,7 +48,6 @@ export function createCyclesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         cycleSchema
@@ -61,7 +59,6 @@ export function createCyclesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         cycleSchema
@@ -79,7 +76,6 @@ export function createCyclesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         cycleSchema
@@ -91,7 +87,6 @@ export function createCyclesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -109,7 +104,6 @@ export function createCyclesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/issues`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         cycleSchema
@@ -126,7 +120,6 @@ export function createCyclesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/issues/${encodeURIComponent(issueId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         cycleSchema

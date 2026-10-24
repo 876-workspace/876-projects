@@ -78,7 +78,6 @@ export function createIssuesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(query)}`,
-          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         issueListSchema
@@ -95,7 +94,6 @@ export function createIssuesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -111,7 +109,6 @@ export function createIssuesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(issueRef)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -129,7 +126,6 @@ export function createIssuesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(issueRef)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -147,7 +143,6 @@ export function createIssuesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/archive`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -165,7 +160,6 @@ export function createIssuesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/restore`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -181,7 +175,6 @@ export function createIssuesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(issueRef)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -205,7 +198,6 @@ export function createIssuesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/events${query.size ? `?${query}` : ''}`,
-            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           issueEventListSchema

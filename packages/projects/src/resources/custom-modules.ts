@@ -50,8 +50,7 @@ function widgetsRoot(organizationId: string) {
 async function requestText(
   runtime: Runtime,
   path: string,
-  signal?: AbortSignal,
-  agentSessionId?: string
+  signal?: AbortSignal
 ): Promise<Result<string>> {
   const credential = await credentialHeaders(runtime)
   if (!credential || credential.error)
@@ -66,7 +65,6 @@ async function requestText(
     method: 'GET',
     headers: {
       ...credential.data,
-      ...((agentSessionId ?? runtime.agentSessionId) ? { 'x-876-agent-session': agentSessionId ?? runtime.agentSessionId! } : {}),
       ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
     },
     signal,
@@ -147,15 +145,14 @@ export function createCustomModulesResource(runtime: Runtime) {
     moduleId: string,
     query: GetCustomModuleReportQuery & RequestOptions = {}
   ): Promise<Result<CustomModuleStatusReport | string>> {
-    const { agentSessionId, signal, ...params } = query
+    const { signal, ...params } = query
     const path = `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/reports/by-status${toReportQuery(params)}`
-    if (params.format === 'csv') return requestText(runtime, path, signal, agentSessionId)
+    if (params.format === 'csv') return requestText(runtime, path, signal)
     return request(
       runtime,
       {
         method: 'GET',
         path,
-        agentSessionId,
         signal,
       },
       customModuleStatusReportSchema
@@ -176,15 +173,14 @@ export function createCustomModulesResource(runtime: Runtime) {
     moduleId: string,
     query: GetCustomModuleReportQuery & RequestOptions = {}
   ): Promise<Result<CustomModuleFieldReport | string>> {
-    const { agentSessionId, signal, ...params } = query
+    const { signal, ...params } = query
     const path = `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/reports/by-field${toReportQuery(params)}`
-    if (params.format === 'csv') return requestText(runtime, path, signal, agentSessionId)
+    if (params.format === 'csv') return requestText(runtime, path, signal)
     return request(
       runtime,
       {
         method: 'GET',
         path,
-        agentSessionId,
         signal,
       },
       customModuleFieldReportSchema
@@ -205,15 +201,14 @@ export function createCustomModulesResource(runtime: Runtime) {
     moduleId: string,
     query: GetCustomModuleReportQuery & RequestOptions = {}
   ): Promise<Result<CustomModuleCreatedReport | string>> {
-    const { agentSessionId, signal, ...params } = query
+    const { signal, ...params } = query
     const path = `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/reports/created${toReportQuery(params)}`
-    if (params.format === 'csv') return requestText(runtime, path, signal, agentSessionId)
+    if (params.format === 'csv') return requestText(runtime, path, signal)
     return request(
       runtime,
       {
         method: 'GET',
         path,
-        agentSessionId,
         signal,
       },
       customModuleCreatedReportSchema
@@ -221,43 +216,43 @@ export function createCustomModulesResource(runtime: Runtime) {
   }
   return {
     listModules(organizationId: string, options: RequestOptions = {}) {
-      return request(runtime, { method: 'GET', path: modulesRoot(organizationId), agentSessionId: options.agentSessionId, signal: options.signal }, customModuleListSchema)
+      return request(runtime, { method: 'GET', path: modulesRoot(organizationId), signal: options.signal }, customModuleListSchema)
     },
     createModule(organizationId: string, input: CreateCustomModuleInput, options: RequestOptions = {}) {
-      return request(runtime, { method: 'POST', path: modulesRoot(organizationId), body: input, agentSessionId: options.agentSessionId, signal: options.signal }, customModuleSchema)
+      return request(runtime, { method: 'POST', path: modulesRoot(organizationId), body: input, signal: options.signal }, customModuleSchema)
     },
     retrieveModule(organizationId: string, moduleId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, signal: options.signal },
         customModuleSchema
       )
     },
     updateModule(organizationId: string, moduleId: string, input: UpdateCustomModuleInput, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'PATCH', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, body: input, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'PATCH', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, body: input, signal: options.signal },
         customModuleSchema
       )
     },
     deleteModule(organizationId: string, moduleId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'DELETE', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'DELETE', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}`, signal: options.signal },
         deletedSchema
       )
     },
     listFields(organizationId: string, moduleId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields`, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields`, signal: options.signal },
         customModuleFieldListSchema
       )
     },
     createField(organizationId: string, moduleId: string, input: CreateCustomModuleFieldInput, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields`, body: input, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields`, body: input, signal: options.signal },
         customModuleFieldSchema
       )
     },
@@ -274,7 +269,6 @@ export function createCustomModulesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields/${encodeURIComponent(fieldId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customModuleFieldSchema
@@ -286,7 +280,6 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/fields/${encodeURIComponent(fieldId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -295,14 +288,14 @@ export function createCustomModulesResource(runtime: Runtime) {
     listStatuses(organizationId: string, moduleId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses`, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses`, signal: options.signal },
         customModuleStatusListSchema
       )
     },
     createStatus(organizationId: string, moduleId: string, input: CreateCustomModuleStatusInput, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses`, body: input, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses`, body: input, signal: options.signal },
         customModuleStatusSchema
       )
     },
@@ -319,7 +312,6 @@ export function createCustomModulesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses/${encodeURIComponent(statusId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customModuleStatusSchema
@@ -332,7 +324,6 @@ export function createCustomModulesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses/reorder`,
           body: { orderedIds },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customModuleStatusListSchema
@@ -344,24 +335,23 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/statuses/${encodeURIComponent(statusId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
       )
     },
     listRecords(organizationId: string, moduleId: string, query: ListCustomRecordsQuery & RequestOptions = {}) {
-      const { agentSessionId, signal, ...params } = query
+      const { signal, ...params } = query
       return request(
         runtime,
-        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records${toRecordsQuery(params)}`, agentSessionId, signal },
+        { method: 'GET', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records${toRecordsQuery(params)}`, signal },
         customRecordListSchema
       )
     },
     createRecord(organizationId: string, moduleId: string, input: CreateCustomRecordInput, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records`, body: input, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'POST', path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records`, body: input, signal: options.signal },
         customRecordSchema
       )
     },
@@ -371,7 +361,6 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customRecordSchema
@@ -390,7 +379,6 @@ export function createCustomModulesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customRecordSchema
@@ -402,7 +390,6 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -414,7 +401,6 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/links`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customModuleLinkListSchema
@@ -433,7 +419,6 @@ export function createCustomModulesResource(runtime: Runtime) {
           method: 'POST',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/links`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customModuleLinkSchema
@@ -445,7 +430,6 @@ export function createCustomModulesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/links/${encodeURIComponent(linkId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -455,23 +439,23 @@ export function createCustomModulesResource(runtime: Runtime) {
     fieldReport,
     createdReport,
     listWidgets(organizationId: string, query: ListDashboardWidgetsQuery & RequestOptions = {}) {
-      const { agentSessionId, signal, ...params } = query
-      return request(runtime, { method: 'GET', path: `${widgetsRoot(organizationId)}${toWidgetsQuery(params)}`, agentSessionId, signal }, dashboardWidgetListSchema)
+      const { signal, ...params } = query
+      return request(runtime, { method: 'GET', path: `${widgetsRoot(organizationId)}${toWidgetsQuery(params)}`, signal }, dashboardWidgetListSchema)
     },
     createWidget(organizationId: string, input: CreateDashboardWidgetInput, options: RequestOptions = {}) {
-      return request(runtime, { method: 'POST', path: widgetsRoot(organizationId), body: input, agentSessionId: options.agentSessionId, signal: options.signal }, dashboardWidgetSchema)
+      return request(runtime, { method: 'POST', path: widgetsRoot(organizationId), body: input, signal: options.signal }, dashboardWidgetSchema)
     },
     updateWidget(organizationId: string, widgetId: string, input: UpdateDashboardWidgetInput, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'PATCH', path: `${widgetsRoot(organizationId)}/${encodeURIComponent(widgetId)}`, body: input, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'PATCH', path: `${widgetsRoot(organizationId)}/${encodeURIComponent(widgetId)}`, body: input, signal: options.signal },
         dashboardWidgetSchema
       )
     },
     deleteWidget(organizationId: string, widgetId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'DELETE', path: `${widgetsRoot(organizationId)}/${encodeURIComponent(widgetId)}`, agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'DELETE', path: `${widgetsRoot(organizationId)}/${encodeURIComponent(widgetId)}`, signal: options.signal },
         deletedSchema
       )
     },

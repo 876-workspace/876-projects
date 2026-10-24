@@ -37,7 +37,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
           method: 'POST',
           path: root(org, project),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactSchema
@@ -57,7 +56,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(org, project)}?${search}`,
-          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         planArtifactListSchema
@@ -74,7 +72,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: item(org, project, ref),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactDetailSchema
@@ -95,7 +92,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
           path: `${item(org, project, ref)}/uploads`,
           body: input,
           headers: actorHeaders(actorUserId),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactUploadSessionSchema
@@ -114,7 +110,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(org, project, ref)}/versions`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactVersionSchema
@@ -132,7 +127,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${item(org, project, ref)}/versions/${version}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactResolveSchema
@@ -149,7 +143,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${item(org, project, ref)}/revoke`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactSchema
@@ -166,7 +159,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: item(org, project, ref),
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planArtifactSchema
@@ -207,7 +199,6 @@ export function createPlanArtifactsResource(runtime: Runtime) {
           headers: {
             ...actorHeaders(actorUserId),
             ...credential.data,
-            ...((options.agentSessionId ?? runtime.agentSessionId) ? { 'x-876-agent-session': options.agentSessionId ?? runtime.agentSessionId! } : {}),
             ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
           },
           signal: options.signal,

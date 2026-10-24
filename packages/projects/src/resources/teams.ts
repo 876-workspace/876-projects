@@ -21,7 +21,6 @@ function root(organizationId: string) {
 }
 function context(options: TeamRequestOptions) {
   return {
-    agentSessionId: options.agentSessionId,
     signal: options.signal,
     headers: options.actorMembershipId
       ? { 'x-actor-membership-id': options.actorMembershipId }

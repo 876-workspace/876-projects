@@ -34,7 +34,6 @@ export function createCapturesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(captureId)}/plan`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -53,7 +52,6 @@ export function createCapturesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${query}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         captureListSchema
@@ -70,7 +68,6 @@ export function createCapturesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         captureSchema
@@ -88,7 +85,6 @@ export function createCapturesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(captureId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         captureSchema
@@ -106,7 +102,6 @@ export function createCapturesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(captureId)}/promote`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueSchema
@@ -122,7 +117,6 @@ export function createCapturesResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(captureId)}/discard`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         captureSchema
@@ -138,7 +132,6 @@ export function createCapturesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(captureId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

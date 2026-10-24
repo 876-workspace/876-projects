@@ -17,7 +17,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
     list(organizationId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: root(organizationId), agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: root(organizationId), signal: options.signal },
         workflowStateListSchema
       )
     },
@@ -32,7 +32,6 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowStateSchema
@@ -44,7 +43,6 @@ export function createWorkflowStatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowStateSchema
@@ -62,7 +60,6 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowStateSchema
@@ -74,7 +71,6 @@ export function createWorkflowStatesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workflowStateSchema

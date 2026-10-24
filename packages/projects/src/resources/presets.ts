@@ -16,7 +16,7 @@ export function createPresetsResource(runtime: Runtime) {
     list(organizationId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: root(organizationId), agentSessionId: options.agentSessionId, signal: options.signal },
+        { method: 'GET', path: root(organizationId), signal: options.signal },
         presetListSchema
       )
     },
@@ -31,7 +31,6 @@ export function createPresetsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/apply`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.null()

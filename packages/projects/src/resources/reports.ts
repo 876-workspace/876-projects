@@ -40,8 +40,7 @@ function formatSuffix(format: string | undefined): string {
 async function requestText(
   runtime: Runtime,
   path: string,
-  signal?: AbortSignal,
-  agentSessionId?: string
+  signal?: AbortSignal
 ): Promise<Result<string>> {
   const credential = await credentialHeaders(runtime)
   if (!credential || credential.error)
@@ -56,7 +55,6 @@ async function requestText(
     method: 'GET',
     headers: {
       ...credential.data,
-      ...((agentSessionId ?? runtime.agentSessionId) ? { 'x-876-agent-session': agentSessionId ?? runtime.agentSessionId! } : {}),
       ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
     },
     signal,
@@ -103,14 +101,14 @@ export function createReportsResource(runtime: Runtime) {
     organizationId: string,
     query: GetWorkReportQuery & RequestOptions
   ): Promise<Result<WorkReport | string>> {
-    const { projectId, from, to, format, agentSessionId, signal } = query
+    const { projectId, from, to, format, signal } = query
     const search = new URLSearchParams()
     if (projectId !== undefined) search.set('projectId', projectId)
     search.set('from', String(from))
     search.set('to', String(to))
     const path = `${root(organizationId)}/reports/work?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv') return requestText(runtime, path, signal, agentSessionId)
-    return request(runtime, { method: 'GET', path, agentSessionId, signal }, workReportSchema)
+    if (format === 'csv') return requestText(runtime, path, signal)
+    return request(runtime, { method: 'GET', path, signal }, workReportSchema)
   }
 
   async function health(
@@ -125,10 +123,10 @@ export function createReportsResource(runtime: Runtime) {
     organizationId: string,
     query: GetHealthReportQuery & RequestOptions = {}
   ): Promise<Result<HealthReport | string>> {
-    const { format, agentSessionId, signal } = query
+    const { format, signal } = query
     const path = `${root(organizationId)}/reports/health${format === 'csv' ? '?format=csv' : ''}`
-    if (format === 'csv') return requestText(runtime, path, signal, agentSessionId)
-    return request(runtime, { method: 'GET', path, agentSessionId, signal }, healthReportSchema)
+    if (format === 'csv') return requestText(runtime, path, signal)
+    return request(runtime, { method: 'GET', path, signal }, healthReportSchema)
   }
 
   async function time(
@@ -143,15 +141,15 @@ export function createReportsResource(runtime: Runtime) {
     organizationId: string,
     query: GetTimeReportQuery & RequestOptions
   ): Promise<Result<TimeReport | string>> {
-    const { groupBy, from, to, projectId, format, agentSessionId, signal } = query
+    const { groupBy, from, to, projectId, format, signal } = query
     const search = new URLSearchParams()
     search.set('groupBy', groupBy)
     search.set('from', String(from))
     search.set('to', String(to))
     if (projectId !== undefined) search.set('projectId', projectId)
     const path = `${root(organizationId)}/reports/time?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv') return requestText(runtime, path, signal, agentSessionId)
-    return request(runtime, { method: 'GET', path, agentSessionId, signal }, timeReportSchema)
+    if (format === 'csv') return requestText(runtime, path, signal)
+    return request(runtime, { method: 'GET', path, signal }, timeReportSchema)
   }
 
   async function budgetVariance(
@@ -166,15 +164,15 @@ export function createReportsResource(runtime: Runtime) {
     organizationId: string,
     query: GetBudgetVarianceReportQuery & RequestOptions
   ): Promise<Result<BudgetVarianceReport | string>> {
-    const { from, to, format, agentSessionId, signal } = query
+    const { from, to, format, signal } = query
     const search = new URLSearchParams()
     search.set('from', String(from))
     search.set('to', String(to))
     const path = `${root(organizationId)}/reports/budget-variance?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv') return requestText(runtime, path, signal, agentSessionId)
+    if (format === 'csv') return requestText(runtime, path, signal)
     return request(
       runtime,
-      { method: 'GET', path, agentSessionId, signal },
+      { method: 'GET', path, signal },
       budgetVarianceReportSchema
     )
   }
@@ -191,16 +189,16 @@ export function createReportsResource(runtime: Runtime) {
     organizationId: string,
     query: GetWorkloadReportQuery & RequestOptions
   ): Promise<Result<WorkloadReport | string>> {
-    const { from, to, projectId, format, agentSessionId, signal } = query
+    const { from, to, projectId, format, signal } = query
     const search = new URLSearchParams()
     search.set('from', String(from))
     search.set('to', String(to))
     if (projectId !== undefined) search.set('projectId', projectId)
     const path = `${root(organizationId)}/reports/workload?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv') return requestText(runtime, path, signal, agentSessionId)
+    if (format === 'csv') return requestText(runtime, path, signal)
     return request(
       runtime,
-      { method: 'GET', path, agentSessionId, signal },
+      { method: 'GET', path, signal },
       workloadReportSchema
     )
   }
@@ -225,10 +223,10 @@ export function createReportsResource(runtime: Runtime) {
       if (query.projectId) search.set('projectId', query.projectId)
       const path = `${root(orgId)}/reports/ai-delivery/${name}?${search}${formatSuffix(query.format)}`
       if (query.format === 'csv')
-        return requestText(runtime, path, query.signal, query.agentSessionId)
+        return requestText(runtime, path, query.signal)
       return request(
         runtime,
-        { method: 'GET', path, agentSessionId: query.agentSessionId, signal: query.signal },
+        { method: 'GET', path, signal: query.signal },
         schema
       )
     }

@@ -45,7 +45,6 @@ export function createDiscussionsResource(runtime: Runtime) {
         {
           method: linked ? 'PUT' : 'DELETE',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/issues/${encodeURIComponent(ref)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionIssueLinkSchema
@@ -56,13 +55,12 @@ export function createDiscussionsResource(runtime: Runtime) {
       projectId: string,
       query: ListDiscussionsQuery & RequestOptions = {}
     ) {
-      const { agentSessionId, signal, ...params } = query
+      const { signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}${toQueryString(params)}`,
-          agentSessionId,
           signal,
         },
         discussionListSchema
@@ -80,7 +78,6 @@ export function createDiscussionsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, projectId),
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionSchema
@@ -97,7 +94,6 @@ export function createDiscussionsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionSchema
@@ -116,7 +112,6 @@ export function createDiscussionsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionSchema
@@ -133,7 +128,6 @@ export function createDiscussionsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -152,7 +146,6 @@ export function createDiscussionsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/client-visibility`,
           body: { clientVisible },
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         visibilityResultSchema
@@ -164,13 +157,12 @@ export function createDiscussionsResource(runtime: Runtime) {
       discussionId: string,
       query: ListDiscussionsQuery & RequestOptions = {}
     ) {
-      const { agentSessionId, signal, ...params } = query
+      const { signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/posts${toQueryString(params)}`,
-          agentSessionId,
           signal,
         },
         discussionPostListSchema
@@ -189,7 +181,6 @@ export function createDiscussionsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/posts`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionPostSchema
@@ -209,7 +200,6 @@ export function createDiscussionsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/posts/${encodeURIComponent(postId)}`,
           body: input,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         discussionPostSchema
@@ -227,7 +217,6 @@ export function createDiscussionsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/posts/${encodeURIComponent(postId)}`,
-          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
