@@ -156,6 +156,82 @@ describe('agent sessions', () => {
     )
     expect(tx.issue.findFirst).not.toHaveBeenCalled()
   })
+  it('returns the root brief template and defaults standalone role to null', async () => {
+    const result = await service.start('org', {
+      title: 'Root',
+      projectKey: 'PRJ',
+    })
+    const id = result.data!.session.id
+    expect(result.data!.session.identity.role).toBeNull()
+    expect(result.data!.workerBrief).toContain(
+      `your session: {sessionId} (parent ${id}).`
+    )
+    expect(result.data!.workerBrief).toContain(
+      'session_end(session="{sessionId}", outcome, summary, changedPaths)'
+    )
+    expect(result.data!.workerBrief.length).toBeLessThanOrEqual(600)
+  })
+  it.each([undefined, 'lead'])(
+    'defaults root role on child start while preserving explicit role %s',
+    async (role) => {
+      const root = await service.start('org', {
+        title: 'Root',
+        projectKey: 'PRJ',
+        identity: role ? { role } : undefined,
+      })
+      const id = root.data!.session.id
+      const child = await service.start('org', {
+        title: 'Worker',
+        parentSessionId: id,
+      })
+      expect(child.data!.session.identity.role).toBe('worker')
+      expect((await service.retrieve('org', id)).data!.identity.role).toBe(
+        role ?? 'orchestrator'
+      )
+      const childId = child.data!.session.id
+      expect(child.data!.workerBrief)
+        .toBe(`876 tracking — your session: ${childId} (parent ${id}).
+If you have the 876-projects MCP: session_update(session="${childId}", tasks=[…]) as your steps start/finish; session_end(session="${childId}", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
+If you don't: end your final reply with
+876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`)
+      expect(child.data!.workerBrief.length).toBeLessThanOrEqual(600)
+    }
+  )
+  it('merges deduplicated changed paths into runtime configuration and returns them on retrieve', async () => {
+    rows.push(
+      row('root', {
+        runtimeConfiguration: {
+          other: { enabled: true },
+          changedPaths: ['old'],
+        },
+      })
+    )
+    await service.end('org', 'root', {
+      outcome: 'completed',
+      summary: 'Done',
+      changedPaths: ['a', 'a', 'b'],
+    })
+    expect(rows[0]!.runtimeConfiguration).toEqual({
+      other: { enabled: true },
+      changedPaths: ['a', 'b'],
+    })
+    expect((await service.retrieve('org', 'root')).data!.changedPaths).toEqual([
+      'a',
+      'b',
+    ])
+  })
+  it('preserves runtime configuration when changed paths are omitted', async () => {
+    rows.push(
+      row('root', {
+        runtimeConfiguration: { other: true, changedPaths: ['old'] },
+      })
+    )
+    await service.end('org', 'root', { outcome: 'completed', summary: 'Done' })
+    expect(rows[0]!.runtimeConfiguration).toEqual({
+      other: true,
+      changedPaths: ['old'],
+    })
+  })
   it('starts a fresh run on an explicitly named issue without creating an issue', async () => {
     await service.start('org', {
       projectId: 'project',

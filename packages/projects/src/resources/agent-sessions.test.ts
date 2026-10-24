@@ -31,6 +31,7 @@ const session = {
   startedAt: '2026-10-24T00:00:00Z',
   lastActivityAt: null,
   endedAt: null,
+  changedPaths: ['a.ts'],
 }
 const response = (data: unknown) =>
   new Response(JSON.stringify({ data, error: null }), {
@@ -47,7 +48,7 @@ describe('agent session resource', () => {
   beforeEach(() => fetch.mockReset())
   it('starts with the body and client activity header', async () => {
     fetch.mockResolvedValue(
-      response({ session, url: '/agents', workerHint: 'Workers' })
+      response({ session, url: '/agents', workerBrief: 'Workers' })
     )
     expect(
       (
@@ -103,8 +104,16 @@ describe('agent session resource', () => {
             : await client.agentSessions.end('org', 'a/b', {
                 outcome: 'completed',
                 summary: 'Done',
+                changedPaths: ['a.ts'],
               })
       expect(result.error).toBeNull()
+      expect(result.data?.changedPaths).toEqual(['a.ts'])
+      if (method === 'end')
+        expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+          outcome: 'completed',
+          summary: 'Done',
+          changedPaths: ['a.ts'],
+        })
       expect(fetch).toHaveBeenCalledWith(
         `http://projects.test/v1/organizations/org/delivery/agent-sessions/a%2Fb${method === 'retrieve' ? '' : '/' + method}`,
         expect.objectContaining({

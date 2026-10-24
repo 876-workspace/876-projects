@@ -16,7 +16,11 @@ export function createAgentSessionActivity(
   clock = Date.now
 ) {
   const touched = new Map<string, number>()
-  return (req: Request, _res: Response | undefined, next: NextFunction) => {
+  return async (
+    req: Request,
+    _res: Response | undefined,
+    next: NextFunction
+  ) => {
     try {
       const id = req.header('x-876-agent-session')
       const organizationId = req.params.organizationId
@@ -30,12 +34,20 @@ export function createAgentSessionActivity(
               if (timestamp - at >= 15_000) touched.delete(entry)
           if (touched.size >= 10_000 && !touched.has(key)) return next()
           touched.set(key, timestamp)
-          void Promise.resolve()
-            .then(async () => {
-              const tenant = await dependencies.resolveTenant(organizationId)
-              if (tenant) await dependencies.touch(tenant.id, id)
-            })
-            .catch(() => {})
+          let timer: ReturnType<typeof setTimeout> | undefined
+          try {
+            await Promise.race([
+              Promise.resolve().then(async () => {
+                const tenant = await dependencies.resolveTenant(organizationId)
+                if (tenant) await dependencies.touch(tenant.id, id)
+              }),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, 300)
+              }),
+            ])
+          } finally {
+            clearTimeout(timer)
+          }
         }
       }
     } catch {

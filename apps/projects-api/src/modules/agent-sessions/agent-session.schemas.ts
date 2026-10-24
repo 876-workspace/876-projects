@@ -4,19 +4,46 @@ import {
   AGENT_SESSION_OUTCOMES,
 } from '@876/projects/contracts'
 
+// Canonical keys win when both spellings are supplied.
+const aliases = (value: unknown) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const result = { ...value } as Record<string, unknown>
+  for (const key of Object.keys(result)) {
+    const camel = key.replace(/_([a-z])/g, (_, letter: string) =>
+      letter.toUpperCase()
+    )
+    if (camel !== key) {
+      if (!(camel in result)) result[camel] = result[key]
+      delete result[key]
+    }
+  }
+  return result
+}
+const object = <T extends z.ZodRawShape>(shape: T) =>
+  z.preprocess(aliases, z.strictObject(shape))
+const enumValue = <const T extends readonly [string, ...string[]]>(
+  field: string,
+  values: T
+) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' ? value.toLowerCase() : value),
+    z.enum(values, { error: `${field}: accepted values: ${values.join(', ')}` })
+  )
+const singleArray = (value: unknown) =>
+  typeof value === 'string' ? [value] : value
 const title = z.string().trim().min(1).max(300)
-const identity = z.strictObject({
+const identity = object({
   harness: z.string().min(1).optional(),
   harnessVersion: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   reasoningEffort: z.string().min(1).optional(),
   role: z.string().min(1).optional(),
-  source: z.enum(['observed', 'reported']).optional(),
+  source: enumValue('source', ['observed', 'reported']).optional(),
 })
-export const startSchema = z.strictObject({
+export const startSchema = object({
   title: title.max(200),
-  plan: z.array(title).max(50).optional(),
-  stage: z.enum(['planning', 'implementing']).optional(),
+  plan: z.preprocess(singleArray, z.array(title).max(50)).optional(),
+  stage: enumValue('stage', ['planning', 'implementing']).optional(),
   projectId: z.string().min(1).optional(),
   projectKey: z.string().min(1).optional(),
   issueKey: z.string().min(1).optional(),
@@ -25,28 +52,42 @@ export const startSchema = z.strictObject({
   summary: z.string().optional(),
   identity: identity.optional(),
 })
-export const updateSchema = z.strictObject({
-  stage: z.enum(AGENT_SESSION_STAGES).optional(),
+export const updateSchema = object({
+  stage: enumValue('stage', AGENT_SESSION_STAGES).optional(),
   note: z.string().max(1000).optional(),
   tasks: z
     .array(
-      z.strictObject({
+      object({
         title,
-        status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
+        status: enumValue('status', [
+          'pending',
+          'in_progress',
+          'done',
+          'skipped',
+        ]),
       })
     )
     .max(50)
     .optional(),
   identity: identity.optional(),
 })
-export const endSchema = z.strictObject({
-  outcome: z.enum(AGENT_SESSION_OUTCOMES),
+export const endSchema = object({
+  outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
   summary: z.string().max(2000),
+  changedPaths: z
+    .preprocess(
+      singleArray,
+      z
+        .array(z.string().max(500))
+        .max(500)
+        .transform((paths) => [...new Set(paths)])
+    )
+    .optional(),
 })
-export const listSchema = z.strictObject({
+export const listSchema = object({
   rootId: z.string().min(1).optional(),
   projectId: z.string().min(1).optional(),
-  state: z.enum(['live', 'ended', 'all']).optional(),
+  state: enumValue('state', ['live', 'ended', 'all']).optional(),
   harness: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).optional(),
 })

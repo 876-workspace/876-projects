@@ -57,6 +57,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     startedAt: z.string(),
     lastActivityAt: z.string().nullable(),
     endedAt: z.string().nullable(),
+    changedPaths: z.array(z.string()).optional(),
     children: z.array(sessionSchema).optional(),
   })
 )
@@ -77,7 +78,7 @@ export function createAgentSessionsResource(runtime: Runtime) {
         z.object({
           session: sessionSchema,
           url: z.string(),
-          workerHint: z.string(),
+          workerBrief: z.string().max(600),
         })
       )
     },

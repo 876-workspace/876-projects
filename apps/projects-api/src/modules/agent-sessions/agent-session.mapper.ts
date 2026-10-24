@@ -73,8 +73,16 @@ export function mapSession(
         'reasoningEffort',
         row.rawReasoningEffort ?? row.reasoningEffort
       ),
-      role: row.role,
+      role: row.role || null,
     },
+    ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)
+      ?.changedPaths instanceof Array
+      ? {
+          changedPaths: (
+            row.runtimeConfiguration as { changedPaths: string[] }
+          ).changedPaths.filter((path) => typeof path === 'string'),
+        }
+      : {}),
     tasks,
     taskCounts: {
       total: tasks.length,

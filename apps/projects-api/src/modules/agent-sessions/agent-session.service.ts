@@ -216,6 +216,12 @@ async function mapped(
   )
   return result ?? fail('agent-sessions/not-found')
 }
+function workerBrief(id: string, rootId: string): string {
+  return `876 tracking — your session: ${id} (parent ${rootId}).
+If you have the 876-projects MCP: session_update(session="${id}", tasks=[…]) as your steps start/finish; session_end(session="${id}", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
+If you don't: end your final reply with
+876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
+}
 export function start(
   organizationId: string,
   input: StartAgentSessionInput
@@ -319,6 +325,16 @@ export function start(
         data: { status: 'implementing', startedAt: timestamp },
       })
     }
+    if (parent) {
+      const roots = sessionTree(await repository.list(tx, tenantId))
+      const rootId = findSession(roots, parent.id)!.rootId
+      const root = findSession(roots, rootId)!
+      if (root.identity.role === null)
+        await tx.execution.update({
+          where: { id: rootId },
+          data: { role: 'orchestrator' },
+        })
+    }
     const id = generateId('execution')
     const execution = await createExecutionInTransaction(
       {
@@ -331,7 +347,8 @@ export function start(
         briefId: null,
         sourceRef: null,
         harnessSessionId: null,
-        role: input.identity?.role ?? 'implementer',
+        // Execution.role is non-nullable; an empty role maps to null in the API.
+        role: input.identity?.role ?? (parent ? 'worker' : ''),
         harnessKey: null,
         harnessVersion: null,
         routeKey: null,
@@ -372,7 +389,7 @@ export function start(
     return {
       session,
       url: `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`,
-      workerHint: `Workers: call session_start with parentSessionId=${id}`,
+      workerBrief: workerBrief(parent ? id : '{sessionId}', session.rootId),
     }
   })
 }
@@ -416,6 +433,18 @@ export function end(
         finishedAt: timestamp,
         sessionOutcome: input.outcome,
         reportSummary: input.summary,
+        ...(input.changedPaths !== undefined
+          ? {
+              runtimeConfiguration: {
+                ...(row.runtimeConfiguration &&
+                typeof row.runtimeConfiguration === 'object' &&
+                !Array.isArray(row.runtimeConfiguration)
+                  ? row.runtimeConfiguration
+                  : {}),
+                changedPaths: [...new Set(input.changedPaths)],
+              },
+            }
+          : {}),
         updatedAt: timestamp,
       },
     })

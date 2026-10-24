@@ -61,6 +61,7 @@ export interface AgentSession {
   startedAt: string // ISO
   lastActivityAt: string | null // ISO
   endedAt: string | null // ISO
+  changedPaths?: string[]
   children?: AgentSession[]
 }
 
@@ -107,6 +108,7 @@ export interface UpdateAgentSessionInput {
 export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome
   summary: string /* ≤ 2000 */
+  changedPaths?: string[] // ≤ 500 paths, each ≤ 500 chars
 }
 export interface ListAgentSessionsQuery {
   rootId?: string
@@ -118,5 +120,5 @@ export interface ListAgentSessionsQuery {
 export interface AgentSessionStartResult {
   session: AgentSession
   url: string // app link to the Agents page focused on this session
-  workerHint: string // e.g. "Workers: call session_start with parentSessionId=<id>"
+  workerBrief: string // ≤ 600 chars; reusable template for roots
 }
