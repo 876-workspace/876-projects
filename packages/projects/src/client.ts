@@ -1,5 +1,6 @@
 import 'server-only'
 import { createModulesResource } from './resources/modules'
+import { createTeamsResource } from './resources/teams'
 import { createGuidanceResource } from './resources/guidance'
 import { createExternalWorkItemsResource } from './resources/external-work-items'
 import { createSoftwareResource } from './resources/software'
@@ -58,6 +59,7 @@ import type { ClientOptions } from './types'
 export function create876ProjectsClient(options: ClientOptions) {
   const runtime = buildRuntime(options)
   return {
+    teams: createTeamsResource(runtime),
     modules: createModulesResource(runtime),
     guidance: createGuidanceResource(runtime),
     tenants: createTenantsResource(runtime),

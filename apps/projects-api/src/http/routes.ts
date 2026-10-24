@@ -66,9 +66,19 @@ import {
 } from '../modules/portal/index.js'
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
+import {
+  createTeamsRouter,
+  type TeamEntitlementResolver,
+} from '../modules/teams/index.js'
 
-export function buildRoutes() {
+export function buildRoutes(
+  options: { teamEntitlements?: TeamEntitlementResolver } = {}
+) {
   const router = Router()
+  router.use(
+    '/v1/organizations/:organizationId/teams',
+    createTeamsRouter(options.teamEntitlements)
+  )
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())

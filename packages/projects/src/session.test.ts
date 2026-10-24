@@ -53,7 +53,7 @@ describe('session client', () => {
   it('exposes the session-opened resources', () => {
     const client = create876ProjectsSessionClient({ accessToken: 'token' })
     expect(Object.keys(client).sort()).toEqual(
-      ['comments', 'issues', 'myWork', 'notifications', 'projects'].sort()
+      ['comments', 'issues', 'myWork', 'notifications', 'projects', 'teams'].sort()
     )
   })
 })
