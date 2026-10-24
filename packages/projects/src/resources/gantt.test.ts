@@ -107,7 +107,7 @@ describe('gantt resource', () => {
         {
           object: 'gantt-row',
           id: 'x',
-          kind: 'goal',
+          kind: 'unknown-kind',
           parentRowId: null,
           issueId: null,
           name: 'X',

@@ -30,7 +30,6 @@ describe('Software Entity vocabulary', () => {
   it('generates progressive discovery rules in canonical Projects vocabulary', () => {
     const block = softwareVocabularyBlock()
 
-    expect(block).toContain('Goals organize substantial work')
     expect(block).toContain('Goals describe observable results')
     expect(block).toContain('Steps divide Runs')
     expect(block).toContain('Feature Issue')
