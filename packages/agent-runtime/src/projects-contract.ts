@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto'
 import { readFile, mkdir, writeFile, lstat } from 'node:fs/promises'
 import { resolve, dirname } from 'node:path'
-import source from '@876/projects/guidance/core-source'
-import bootstrap from '@876/projects/guidance/bootstrap'
+import { AGENT_INSTRUCTIONS } from '@876/projects/guidance/agent-instructions'
 
 const digest = (value: string) =>
   `sha256:${createHash('sha256').update(value).digest('hex')}`
 const end = '<!-- 876-projects:end -->'
-export const projectsManagedBlock = bootstrap.managedBlock
-export const projectsCoreFile = bootstrap.coreFile
+export const projectsManagedBlock = `<!-- 876-projects:start contract=7 digest=${digest(AGENT_INSTRUCTIONS)} -->\n${AGENT_INSTRUCTIONS}\n${end}`
+export const projectsCoreFile = `<!-- 876-projects:contract version=7 digest=${digest(AGENT_INSTRUCTIONS)} -->\n${AGENT_INSTRUCTIONS}\n`
 
 async function optionalRead(path: string) {
   try {
@@ -57,7 +56,7 @@ export async function inspectProjectsContract(root: string) {
       )
       state =
         header &&
-        Number(header[1]) < source.version &&
+        Number(header[1]) < 7 &&
         digest(core.slice(header[0].length)) === header[2]
           ? 'stale'
           : 'edited-by-hand'
@@ -85,7 +84,7 @@ export async function inspectProjectsContract(root: string) {
           )
           state =
             header &&
-            Number(header[1]) < source.version &&
+            Number(header[1]) < 7 &&
             digest(block.slice(header[0].length, -end.length - 1)) ===
               header[2] &&
             state !== 'edited-by-hand'
@@ -99,12 +98,12 @@ export async function inspectProjectsContract(root: string) {
   }
   return {
     state,
-    coreVersion: source.version,
+    coreVersion: 7,
     guidanceMode: state === 'missing' ? 'mcp-only-degraded' : 'repository',
     remediation:
       state === 'current'
         ? null
-        : 'Run 876 projects init after reviewing local edits.',
+        : 'Run eight76 setup after reviewing local edits.',
   }
 }
 

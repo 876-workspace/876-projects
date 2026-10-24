@@ -18,6 +18,7 @@ import type { ServiceCredential } from '@876/core/service-auth/client'
 import type { Config } from './config'
 
 export const config: Config = {
+  profile: 'full',
   apiUrl: 'http://localhost:4030',
   secretKey: 'test-secret-key',
   organizationId: 'org_test_123',

@@ -195,7 +195,8 @@
       "default": "./src/vocabulary-analytics.ts"
     },
     "./docs-templates": "./src/docs-templates.ts",
-    "./docs-classify": "./src/docs-classify.ts"
+    "./docs-classify": "./src/docs-classify.ts",
+    "./guidance/agent-instructions": "./src/guidance/agent-instructions.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -13,12 +13,7 @@
     "876-projects-tracking-defer": "./dist/defer-cli.js"
   },
   "scripts": {
-    "guidance:baseline": "node scripts/guidance-baseline.mjs",
-    "guidance:check": "node scripts/sync-guidance-contract.mjs --check",
-    "guidance:write": "node scripts/sync-guidance-contract.mjs --write",
     "identity:backfill": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/identity-backfill-cli.js",
-    "instructions:check": "node scripts/sync-instructions.mjs --check",
-    "instructions:write": "node scripts/sync-instructions.mjs --write",
     "dev": "tsx -C react-server --env-file-if-exists=.env src/index.ts",
     "start": "node --env-file-if-exists=.env --conditions=react-server dist/index.js",
     "mcp": "pnpm build && pnpm start",

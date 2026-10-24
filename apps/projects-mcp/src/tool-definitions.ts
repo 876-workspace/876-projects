@@ -1006,7 +1006,7 @@ export function registerProjectTools(
     'development_session_start',
     {
       description:
-        'Start or resume a development session. Resolves projectId from the Project ID/key or workIntent.projectId; returns canonical projectId and trackingWarnings. Missing Project binding is an explicit presence degradation. Registration is not live: use a root/worker harness adapter and verify delivery_live_scopes_list after execution registration. Pass workIntent and trackingWarnings from development_work_prepare and trusted harness-native identity. Never copy prompts or private reasoning. Requires projects:write.',
+        'Start or resume a development session. Resolves projectId from the Project ID/key or workIntent.projectId; returns canonical projectId and trackingWarnings. Missing Project binding is an explicit presence degradation. Pass workIntent and trackingWarnings from development_work_prepare and trusted harness-native identity. Never copy prompts or private reasoning. Requires projects:write.',
       inputSchema: developmentSessionStartSchema,
       outputSchema: developmentSessionStartOutputSchema,
       annotations: CREATE_ANNOTATIONS,

@@ -1,3 +1,4 @@
+import { getCurrentSession } from './agent-session-tools'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { z } from 'zod'
@@ -13,7 +14,7 @@ import {
   invalidateRuntimeGuidance,
   readRuntimeGuidance,
 } from './runtime-guidance'
-import { trackingReminders } from './tracking-reminders'
+import { trackingReminders, agentTrackingResult } from './tracking-reminders'
 import { observeResumeTool, observeResumeRead } from './resume-telemetry'
 import { issueTargetDefinition, normalizeIssueTarget } from './issue-targets'
 import { callerExecutionId } from './authorization'
@@ -137,6 +138,9 @@ export function withToolAuthorization(
                     boundExecutionId &&
                     policy?.access === 'write' &&
                     !STARTUP_OR_REPLAY_TOOLS.has(name) &&
+                    !name.startsWith('session_') &&
+                    (config.profile ?? 'agent') !== 'agent' &&
+                    config.profile !== 'worker' &&
                     !legacyCompletion
                   ) {
                     const execution = await client.delivery.executions.retrieve(
@@ -161,6 +165,23 @@ export function withToolAuthorization(
                   )
                   if (workDenied) return workDenied
                   let result = await handler(...args)
+                  if (
+                    (config.profile ?? 'agent') === 'agent' ||
+                    config.profile === 'worker' ||
+                    name.startsWith('session_') ||
+                    name === 'sessions_list'
+                  ) {
+                    const write =
+                      (
+                        definition as {
+                          annotations?: { readOnlyHint?: boolean }
+                        }
+                      ).annotations?.readOnlyHint !== true
+                    return agentTrackingResult(
+                      result,
+                      write && !getCurrentSession() && name !== 'session_end'
+                    )
+                  }
                   if (!result.isError && policy?.access === 'read')
                     observeResumeRead(name, args[0])
                   if (name === 'development_resume' && !result.isError) {

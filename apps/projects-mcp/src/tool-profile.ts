@@ -1,22 +1,17 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import {
+  agentPolicyTools,
   minimalPolicyTools,
   orchestratorPolicyExtras,
   workerPolicyTools,
 } from './tool-policy'
 
 export type ProjectsMcpProfile =
-  'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
+  'agent' | 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
 
-/**
- * Profile tool sets, derived from the canonical MCP_TOOL_POLICY registry so
- * presentation, capability mapping, and authorization tests cannot drift.
- * The worker surface excludes arbitrary execution creation and canonical
- * shared knowledge mutations; workers delegate children of their own
- * execution instead. The minimal surface is the context-constrained worker
- * subset: bootstrap, act, verify, and minimal re-reads.
- */
+/** Reduced surfaces derive from the authorization registry. */
+export const AGENT_TOOLS = new Set(agentPolicyTools())
 export const WORKER_TOOLS = new Set(workerPolicyTools())
 
 export const ORCHESTRATOR_EXTRAS = new Set(orchestratorPolicyExtras())
@@ -28,7 +23,6 @@ export function forToolProfile(
   server: McpServer,
   profile: ProjectsMcpProfile
 ): McpServer {
-  if (profile === 'full') return server
   return new Proxy(server, {
     get(target, property, receiver) {
       if (property !== 'registerTool')
@@ -41,13 +35,38 @@ export function forToolProfile(
         definition: { annotations?: { readOnlyHint?: boolean } },
         ...rest: unknown[]
       ) => {
+        if (
+          (name === 'milestone_get' || name === 'milestones_list') &&
+          profile !== 'worker' &&
+          profile !== 'minimal'
+        ) {
+          register(
+            name === 'milestone_get' ? 'goal_get' : 'goals_list',
+            {
+              ...definition,
+              description:
+                name === 'milestone_get'
+                  ? 'Get a Goal with its current details and progress.'
+                  : 'List Goals for a project with their current progress.',
+            },
+            ...rest
+          )
+          if (profile === 'agent') return
+        }
         const allowed =
-          profile === 'reader'
-            ? definition.annotations?.readOnlyHint === true
-            : profile === 'minimal'
-              ? MINIMAL_WORKER_TOOLS.has(name)
-              : WORKER_TOOLS.has(name) ||
-                (profile === 'orchestrator' && ORCHESTRATOR_EXTRAS.has(name))
+          profile === 'full'
+            ? true
+            : profile === 'agent'
+              ? AGENT_TOOLS.has(name)
+              : profile === 'worker'
+                ? WORKER_TOOLS.has(name)
+                : profile === 'reader'
+                  ? definition.annotations?.readOnlyHint === true
+                  : profile === 'minimal'
+                    ? MINIMAL_WORKER_TOOLS.has(name)
+                    : WORKER_TOOLS.has(name) ||
+                      (profile === 'orchestrator' &&
+                        ORCHESTRATOR_EXTRAS.has(name))
         if (allowed) return register(name, definition, ...rest)
       }
     },

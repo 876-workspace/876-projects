@@ -17,6 +17,7 @@ import { readCollectorEntry } from './docs-collectors'
 import { requireWriteCapability } from './authorization'
 import type { Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+import { lenientSchema } from './lenient'
 
 export function docsContentHash(content: string): string {
   return createHash('sha256').update(content).digest('hex').slice(0, 16)
@@ -118,15 +119,17 @@ export function registerDocsUnitTools(
       outputSchema: docsCheckUnitsResultSchema,
       description:
         'Check documentation coverage and freshness for local paths. Returns missing unit templates; classifies manifests once.',
-      inputSchema: z.strictObject({
-        paths: z
-          .array(z.string().min(1).max(1024))
-          .max(200)
-          .describe(
-            'Workspace-relative paths to check; only local hashes leave the host.'
-          ),
-        project,
-      }),
+      inputSchema: lenientSchema(
+        z.strictObject({
+          paths: z
+            .array(z.string().min(1).max(1024))
+            .max(200)
+            .describe(
+              'Workspace-relative paths to check; only local hashes leave the host.'
+            ),
+          project,
+        })
+      ),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -141,7 +144,7 @@ export function registerDocsUnitTools(
           'projects/invalid-request',
           'Supply project or set PROJECTS_PROJECT_ID.'
         )
-      const denial = requireWriteCapability(config, 'documentation.manage', {
+      const denial = requireWriteCapability(config, 'documentation.read', {
         projectId: ref,
       })
       if (denial) return denial
@@ -190,16 +193,18 @@ export function registerDocsUnitTools(
       outputSchema: docsWriteUnitsResultSchema,
       description:
         'Atomically publish up to eight documentation units with source anchors. Identical payloads replay safely.',
-      inputSchema: z.strictObject({
-        units: z
-          .array(docsUnitInputSchema)
-          .min(1)
-          .max(8)
-          .describe(
-            'Documentation units with structured fields, sections and source anchors.'
-          ),
-        project,
-      }),
+      inputSchema: lenientSchema(
+        z.strictObject({
+          units: z
+            .array(docsUnitInputSchema)
+            .min(1)
+            .max(8)
+            .describe(
+              'Documentation units with structured fields, sections and source anchors.'
+            ),
+          project,
+        })
+      ),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

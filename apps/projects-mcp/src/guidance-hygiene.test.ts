@@ -18,7 +18,6 @@ const MANAGED_SURFACES = [
   'apps/projects-mcp/src/guidance-cli.ts',
   'apps/projects-mcp/src/runtime-guidance-hook.ts',
   'apps/projects-mcp/src/capture/native-companion.ts',
-  'apps/projects-mcp/src/instructions.ts',
   'apps/projects-mcp/src/guidance-instructions.ts',
 ]
 

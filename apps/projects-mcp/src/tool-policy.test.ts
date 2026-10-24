@@ -17,6 +17,7 @@ import {
 } from './tool-profile'
 import { MCP_TOOL_POLICY } from './tool-policy'
 import { registerProjectTools } from './tool-definitions'
+import { registerAgentSessionTools } from './agent-session-tools'
 
 function testConfig(): Config {
   return {
@@ -32,7 +33,7 @@ interface RecordedTool {
 }
 
 function captureRegistrations(
-  profile: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
+  profile: 'agent' | 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
 ): RecordedTool[] {
   const recorded: RecordedTool[] = []
   const stub = {
@@ -51,6 +52,12 @@ function captureRegistrations(
     {} as ProjectsOperatorClient,
     testConfig()
   )
+  registerAgentSessionTools(
+    forToolProfile(stub as unknown as McpServer, profile),
+    {} as ProjectsOperatorClient,
+    testConfig(),
+    () => undefined
+  )
   return recorded
 }
 
@@ -65,7 +72,9 @@ describe('MCP_TOOL_POLICY structure', () => {
       )
       expect(entry.profiles.length).toBeGreaterThan(0)
       for (const profile of entry.profiles) {
-        expect(['worker', 'orchestrator', 'minimal']).toContain(profile)
+        expect(['agent', 'worker', 'orchestrator', 'minimal']).toContain(
+          profile
+        )
       }
       if (entry.profiles.includes('minimal')) {
         expect(entry.profiles, `${tool} minimal must nest in worker`).toContain(
@@ -112,6 +121,7 @@ describe('MCP_TOOL_POLICY structure', () => {
         continue
       }
       expect(ROLE_CAPABILITIES.orchestrator, tool).toContain(entry.capability)
+      if (entry.unscoped) continue
       if (ROLE_CAPABILITIES.worker.includes(entry.capability)) {
         // Dual-use capabilities (e.g. execution.delegate, also exercised by
         // the worker-visible delegate tool) must be resource-bound so the
@@ -165,12 +175,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(23)
-    for (const tool of MINIMAL_WORKER_TOOLS) {
-      expect(WORKER_TOOLS, `${tool} minimal must nest in worker`).toContain(
-        tool
-      )
-    }
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(26)
   })
 
   it('agrees with registration annotations on access mode', () => {

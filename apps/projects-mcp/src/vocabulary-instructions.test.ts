@@ -1,15 +1,11 @@
 import { agentVocabularyBlock } from '@876/projects/vocabulary'
 import { describe, expect, it } from 'vitest'
-import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
-import {
-  VOCABULARY_VERSION,
-  buildServerInstructions,
-} from './vocabulary-instructions'
+import { AGENT_INSTRUCTIONS } from './agent-instructions'
+import { VOCABULARY_VERSION, vocabularyResourceText } from './vocabulary-instructions'
 
-describe('vocabulary server instructions (v2 §7.3, Milestone 4)', () => {
-  it('appends the manifest-generated vocabulary block unconditionally', () => {
-    const composed = buildServerInstructions()
-    expect(composed.startsWith(PROJECTS_SERVER_INSTRUCTIONS)).toBe(true)
+describe('vocabulary resource (agents-docs v2)', () => {
+  it('serves the manifest-generated vocabulary block on demand, not in server instructions', () => {
+    const composed = vocabularyResourceText()
     expect(composed).toContain(agentVocabularyBlock())
     expect(composed).toContain(`(v${VOCABULARY_VERSION})`)
     expect(composed).toContain('**Goal:**')
@@ -20,5 +16,9 @@ describe('vocabulary server instructions (v2 §7.3, Milestone 4)', () => {
     expect(composed).not.toContain('projectPhase')
     expect(composed).not.toContain('PhaseSoftwareEntity')
     expect(composed).not.toContain('projectMilestone')
+    expect(composed).toContain('## Progressive software documentation')
+    // Server instructions stay lean; blocks only surface through the resource.
+    expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
+    expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())
   })
 })

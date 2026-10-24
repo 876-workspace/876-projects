@@ -17,7 +17,7 @@ export interface Config {
   organizationId: string
   defaultUserId?: string
   scopes?: string[]
-  profile?: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
+  profile?: 'agent' | 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
   /**
    * Server-verified delegation principal, refreshed before every tool call.
    * Caps authority at worker and supersedes
@@ -96,13 +96,13 @@ export function validateConfig(
   const rawProfile = env.PROJECTS_MCP_PROFILE?.trim()
   if (
     rawProfile &&
-    !['full', 'worker', 'orchestrator', 'minimal', 'reader'].includes(
+    !['agent', 'full', 'worker', 'orchestrator', 'minimal', 'reader'].includes(
       rawProfile
     )
   )
     throw new ConfigError(
       'PROJECTS_MCP_PROFILE',
-      'Use full, worker, orchestrator, minimal, or reader.'
+      'Use agent, full, worker, orchestrator, minimal, or reader.'
     )
 
   return {

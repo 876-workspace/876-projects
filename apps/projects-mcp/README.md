@@ -31,6 +31,21 @@ Model Context Protocol (MCP) server providing stdio tool interfaces for the 876 
 
 For AI agent protocols, reading/writing guidelines, and system prompt snippets, see [MCP Agent Guide](../../docs/projects/mcp-agent-guide.md).
 
+## Agent sessions and profiles
+
+With `PROJECTS_MCP_PROFILE` unset, `agent` exposes 13 tools: four session tools,
+`docs_check`/`docs_write`, issue basics, and `goal_get`/`goals_list`. Start work with
+`session_start`, keep native todos and session plan progress current, and finish
+with `session_end`. Pre-create workers with `parent` and paste their `workerBrief`
+into their prompts. The `worker` profile exposes `session_update`, `session_end`,
+`sessions_list`, and `docs_check`; it lists only the worker’s bound subtree.
+`full` exposes legacy tools as well. `orchestrator`, `minimal`, and `reader`
+remain available for existing integrations.
+
+The server supplies the active profile’s instructions. Identical guidance is
+available through `876://rules/orchestrator` and `876://rules/worker` resources.
+The remaining legacy workflow reference applies when selecting `full`.
+
 ## Scripts
 
 | Script           | Command                                                             | Purpose                                                                                        |
@@ -163,7 +178,7 @@ Automatic discovery checks the registration day's native log directory; resumed
 sessions stored on earlier dates use the explicit path command above.
 
 All AI harnesses share the intake and cleanup contract in
-[876 Projects guide](../../.agents/rules/876-projects-mcp.md#intake-and-work-model).
+[agent instruction source](../../packages/projects/src/guidance/agent-instructions.ts).
 For interactive/IDE/remote roots without a supported native adapter or an
 actual command to wrap, the documented session-bounded fallback requires
 runtime-guaranteed session cleanup and explicit termination at task end.
@@ -476,8 +491,7 @@ bodies and digests. Neither transport fetches guidance during initialize.
 
 The default `PROJECTS_GUIDANCE_MODE=shadow` retains the existing initialize
 contract. Explicit `canary` mode uses the small bundled candidate; it does not
-publish server revisions or authorize broad cutover. Run `guidance:check` for
-generated drift and `guidance:baseline` for labeled estimates. Seed import is
+publish server revisions or authorize broad cutover. Seed import is
 `pnpm --filter @876/projects-api guidance:seed`; it creates drafts only.
 
 Delegated workers can supply `PROJECTS_DELEGATION_TOKEN` without a platform key;

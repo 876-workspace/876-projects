@@ -32,3 +32,34 @@ describe('recurring tracking reminders', () => {
     )
   })
 })
+
+describe('agent result hints', () => {
+  it('adds one line for untracked writes and keeps at most one next hint', async () => {
+    const { agentTrackingResult } = await import('./tracking-reminders')
+    const result = agentTrackingResult(
+      {
+        content: [
+          { type: 'text', text: 'Saved.\nnext: first\nnext: second' },
+          { type: 'text', text: 'next: third' },
+        ],
+      },
+      true
+    )
+    const text = result.content
+      .filter((c) => c.type === 'text')
+      .map((c) => c.text)
+      .join('\n')
+    expect(text.match(/next:/g)).toHaveLength(1)
+    expect(text.split('\n').at(-1)).toBe(
+      'No 876 session yet — call session_start when you begin implementation.'
+    )
+    expect(
+      JSON.stringify(
+        agentTrackingResult(
+          { content: [{ type: 'text', text: 'Read.' }] },
+          false
+        )
+      )
+    ).not.toContain('No 876 session')
+  })
+})
