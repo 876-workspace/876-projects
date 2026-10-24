@@ -1,8 +1,4 @@
 model DocsPage {
-  unitKind String? @map("unit_kind")
-  unitKey String? @map("unit_key")
-  sourceAnchors Json? @map("source_anchors")
-  unitStatus String? @map("unit_status")
   id                  String  @id
   tenantId            String  @map("tenant_id")
   projectId           String  @map("project_id")
@@ -19,6 +15,10 @@ model DocsPage {
   navigationOrder     Int?    @map("navigation_order")
   publishedRevisionId String? @map("published_revision_id")
   structureVersion    Int     @default(1) @map("structure_version")
+  unitKind            String? @map("unit_kind")
+  unitKey             String? @map("unit_key")
+  sourceAnchors       Json?   @map("source_anchors")
+  unitStatus          String? @map("unit_status")
   // Plans live in projects_plans (modules/plans). DocsPage carries no
   // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
   // restricts rows to documentation modes only. Issue/run ownership comes
@@ -136,13 +136,13 @@ model DocsErrorAnnotation {
 }
 
 model DocsProjectConfig {
-  profile Json?
-  repoWrites Boolean @default(false) @map("repo_writes")
   id             String   @id
   tenantId       String   @map("tenant_id")
   projectId      String   @unique @map("project_id")
   archetypes     String[] @default([])
   categoryGroups String[] @default([]) @map("category_groups")
+  profile        Json?
+  repoWrites     Boolean  @default(false) @map("repo_writes")
   updatedAt      BigInt   @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
