@@ -48,7 +48,7 @@ export async function ProjectActivityData({
       items={items}
       hrefBases={{
         project: '/projects',
-        milestone: '/milestones',
+        goal: '/goals',
         'work-item': '/issues',
         timesheet: '/time',
         'automation-run': '/settings/automation',
@@ -91,7 +91,7 @@ export async function GlobalActivityData({
       items={items}
       hrefBases={{
         project: '/projects',
-        milestone: '/milestones',
+        goal: '/goals',
         'work-item': '/issues',
         timesheet: '/time',
         'automation-run': '/settings/automation',

@@ -31,7 +31,7 @@ function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
     typeKey: 'task',
     type: { name: 'Task', hierarchyLevel: 1 },
     state: { name: 'In Progress', category: 'started' },
-    milestone: null,
+    goal: null,
     taskListId: null,
     cycleId: null,
     customFields: [],
@@ -127,7 +127,7 @@ describe('IssueOverview', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue({
-          type: { name: 'Goal', hierarchyLevel: 2 },
+          type: { name: 'Epic', hierarchyLevel: 2 },
         })}
 
         subIssues={[
@@ -142,11 +142,11 @@ describe('IssueOverview', () => {
     expect(markup).toContain('role="progressbar"')
   })
 
-  it('groups child work by milestone', () => {
+  it('groups child work by goal', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue({
-          type: { name: 'Goal', hierarchyLevel: 2 },
+          type: { name: 'Epic', hierarchyLevel: 2 },
         })}
 
         subIssues={[makeIssue({ id: 's1' })]}

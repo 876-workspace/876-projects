@@ -85,10 +85,10 @@ describe('AutomationRuleEditor', () => {
     const { rule } = renderEditor()
 
     fireEvent.change(screen.getByLabelText('Trigger'), {
-      target: { value: 'milestone.completed' },
+      target: { value: 'goal.completed' },
     })
 
-    expect(rule().trigger).toBe('milestone.completed')
+    expect(rule().trigger).toBe('goal.completed')
   })
 
   it('adds a condition row', () => {

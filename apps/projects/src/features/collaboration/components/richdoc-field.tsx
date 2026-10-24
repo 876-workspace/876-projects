@@ -20,7 +20,7 @@ import { createArtifactSource } from './artifact-source'
 import { issuesClient } from '@/lib/client/projects'
 import type { IssueSearchMatch } from '@/types/issues'
 
-type PickerTarget = 'issue' | 'milestone' | 'run' | 'software-entity'
+type PickerTarget = 'issue' | 'goal' | 'run' | 'software-entity'
 
 /** App-internal target picker; exported for tests. Hosts use RichDocFieldHost. */
 export function ReferencePicker({
@@ -143,7 +143,7 @@ export function ReferencePicker({
             className="w-full"
           >
             <option value="issue">Issue</option>
-            <option value="milestone">Goal</option>
+            <option value="goal">Goal</option>
             <option value="run">Run</option>
             <option value="software-entity">Software entity</option>
           </ProjectsNativeSelect>

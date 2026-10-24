@@ -119,7 +119,7 @@ function renderForm() {
       workItemTypes={[bugType]}
       workflowStates={[triageState]}
       projects={[]}
-      milestones={[]}
+      goals={[]}
       customFields={[environmentField]}
       layout={layout}
     />

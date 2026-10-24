@@ -42,9 +42,9 @@ describe('calendarEntryHref', () => {
     )
   })
 
-  it('links a milestone to its milestone route', () => {
-    expect(calendarEntryHref(entry({ kind: 'milestone', id: 'phs_1' }))).toBe(
-      '/milestones/phs_1'
+  it('links a goal to its goal route', () => {
+    expect(calendarEntryHref(entry({ kind: 'goal', id: 'phs_1' }))).toBe(
+      '/goals/phs_1'
     )
   })
 

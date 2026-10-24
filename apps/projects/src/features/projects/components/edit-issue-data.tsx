@@ -5,7 +5,7 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import {
-  listProjectMilestones,
+  listProjectGoals,
   listProjectTaskLists,
 } from '@/lib/work-structure-data'
 
@@ -61,7 +61,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
     entity: 'work-item',
     ...(editingTypeId ? { workItemTypeId: editingTypeId } : {}),
   })
-  const milestoneResults = await listProjectMilestones(orgId, projectItems)
+  const goalResults = await listProjectGoals(orgId, projectItems)
   const taskListResults = await listProjectTaskLists(orgId, projectItems)
   const loadError = [
     types.error,
@@ -72,7 +72,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
     issueList.error,
     members.error,
     cycles.error,
-    ...milestoneResults.map((result) => result.error),
+    ...goalResults.map((result) => result.error),
     ...taskListResults.map((result) => result.error),
   ].find(Boolean)
 
@@ -106,7 +106,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       workItemTypes={types.data?.data ?? []}
       workflowStates={states.data?.data ?? []}
       projects={projectItems}
-      milestones={milestoneResults.flatMap((result) => result.data?.data ?? [])}
+      goals={goalResults.flatMap((result) => result.data?.data ?? [])}
       taskLists={taskListResults.flatMap((result) => result.data?.data ?? [])}
       cycles={cycles.data?.data ?? []}
       customFields={fields.data?.data ?? []}

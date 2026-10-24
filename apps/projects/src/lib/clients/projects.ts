@@ -148,8 +148,8 @@ export const projects = {
   get clientGrants() {
     return getServiceClient().clientGrants
   },
-  get milestones() {
-    return getServiceClient().milestones
+  get goals() {
+    return getServiceClient().goals
   },
   get cycles() {
     return getServiceClient().cycles

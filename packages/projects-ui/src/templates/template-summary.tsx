@@ -60,7 +60,7 @@ export function TemplateSummary({ template }: TemplateSummaryProps) {
       </dl>
 
       <dl className="grid gap-4 px-5 py-4 sm:grid-cols-4">
-        <Count label="Milestones" value={template.counts.milestones} />
+        <Count label="Goals" value={template.counts.goals} />
         <Count label="Task lists" value={template.counts.taskLists} />
         <Count label="Work items" value={template.counts.workItems} />
         <Count label="Dependencies" value={template.counts.dependencies} />

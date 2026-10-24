@@ -12,8 +12,8 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ projectId: string }> }
 
 const createBudgetSchema = z.strictObject({
-  scope: z.enum(['project', 'milestone', 'user']),
-  milestoneId: z.string().trim().min(1).max(200).nullable().optional(),
+  scope: z.enum(['project', 'goal', 'user']),
+  goalId: z.string().trim().min(1).max(200).nullable().optional(),
   userId: z.string().trim().min(1).max(200).nullable().optional(),
   amountMinor: z.number().int().min(0).nullable().optional(),
   hours: z.number().min(0).nullable().optional(),

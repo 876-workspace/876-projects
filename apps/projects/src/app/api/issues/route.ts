@@ -24,7 +24,7 @@ const createIssueSchema = z.strictObject({
     .optional(),
   typeKey: z.string().trim().min(1).max(100).optional(),
   workKind: workKindSchema.nullable().optional(),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   taskListId: z.string().trim().min(1).nullable().optional(),
   cycleId: z.string().trim().min(1).nullable().optional(),
   priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),

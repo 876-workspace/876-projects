@@ -103,7 +103,7 @@ describe('PATCH /api/issues/:issueRef', () => {
       request({
         title: 'Updated issue',
         status: 'ready-for-qa',
-        milestoneId: null,
+        goalId: null,
         assigneeUserId: 'user_2',
         estimate: 5,
         labelIds: ['label_1'],
@@ -119,7 +119,7 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
       title: 'Updated issue',
       status: 'ready-for-qa',
-      milestoneId: null,
+      goalId: null,
       assigneeUserId: 'user_2',
       estimate: 5,
       labelIds: ['label_1'],

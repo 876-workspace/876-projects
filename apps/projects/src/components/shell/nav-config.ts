@@ -45,12 +45,12 @@ export const navConfig = defineNavigation([
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
-        key: 'milestones',
+        key: 'goals',
         title: 'Goals',
-        href: '/milestones',
-        icon: 'milestones',
+        href: '/goals',
+        icon: 'goals',
         colorClassName: 'text-cyan-500 dark:text-cyan-400',
-        requires: { module: 'milestones', permission: 'projects.view' },
+        requires: { module: 'goals', permission: 'projects.view' },
       },
       {
         key: 'cycles',

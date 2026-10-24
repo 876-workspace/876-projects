@@ -6,7 +6,7 @@ import { AttachmentsData } from '@/features/projects/components/attachments-data
 import { TaskListForm } from '@/features/projects/components/task-list-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { listProjectMilestones } from '@/lib/work-structure-data'
+import { listProjectGoals } from '@/lib/work-structure-data'
 
 export async function EditTaskListData({
   orgId,
@@ -37,11 +37,11 @@ export async function EditTaskListData({
     )
 
   const projectItems = projectList.data?.data ?? []
-  const milestoneResults = await listProjectMilestones(orgId, projectItems)
+  const goalResults = await listProjectGoals(orgId, projectItems)
   const loadError = [
     projectList.error,
     members.error,
-    ...milestoneResults.map((result) => result.error),
+    ...goalResults.map((result) => result.error),
   ].find(Boolean)
 
   return (
@@ -56,7 +56,7 @@ export async function EditTaskListData({
         mode="edit"
         taskList={taskListResult.data}
         projects={projectItems}
-        milestones={milestoneResults.flatMap(
+        goals={goalResults.flatMap(
           (result) => result.data?.data ?? []
         )}
         members={Object.entries(members.labels).map(([userId, label]) => ({

@@ -208,7 +208,7 @@ describe('inline node views', () => {
         {...props({
           attrs: {
             kind: 'relates-to',
-            targetType: 'milestone',
+            targetType: 'goal',
             targetId: 'ms_1',
             fallbackTitle: 'Auth',
           },

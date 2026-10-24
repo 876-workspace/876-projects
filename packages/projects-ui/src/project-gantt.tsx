@@ -545,7 +545,7 @@ export function ProjectGantt({
                     title={row.name}
                     className={cn(
                       'min-w-0 flex-1 truncate text-[0.8125rem]',
-                      row.kind === 'milestone' && 'font-semibold'
+                      row.kind === 'goal' && 'font-semibold'
                     )}
                   >
                     {row.name}

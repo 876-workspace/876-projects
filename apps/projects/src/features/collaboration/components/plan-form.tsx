@@ -313,7 +313,7 @@ export function PlanForm({
         >
           <option value="exploration">Exploration</option>
           <option value="project">Project</option>
-          <option value="milestone-plan">Goal Plan</option>
+          <option value="goal-plan">Goal Plan</option>
         </ProjectsNativeSelect>
       </div>
       <div className="flex flex-col gap-1">

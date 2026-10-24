@@ -24,7 +24,7 @@ export function PlanSupersedeForm({
       title: 'This project',
     },
     ...plan.associations.filter((link) =>
-      ['issue', 'milestone'].includes(link.targetType)
+      ['issue', 'goal'].includes(link.targetType)
     ),
   ]
   if (!targets.length || !candidates.length) return null
@@ -39,14 +39,14 @@ export function PlanSupersedeForm({
           const target = targets[Number(data.get('target'))]
           if (
             !target ||
-            !['project', 'issue', 'milestone'].includes(target.targetType)
+            !['project', 'issue', 'goal'].includes(target.targetType)
           )
             return
           const targetType = target.targetType
           if (
             targetType !== 'project' &&
             targetType !== 'issue' &&
-            targetType !== 'milestone'
+            targetType !== 'goal'
           )
             return
           setPending(true)

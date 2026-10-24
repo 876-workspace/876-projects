@@ -18,7 +18,7 @@ import type { ApiContext } from '@/types/access'
 /**
  * Authorizes the actor to change the record an attachment hangs off.
  *
- * New work-item records answer to `issues.edit`; milestones, task lists, projects
+ * New work-item records answer to `issues.edit`; goals, task lists, projects
  * and comments sit behind the project-level permission. The routes parse the
  * body before calling this, because which permission applies is decided by the
  * `resourceType` the caller sent — not by the URL.

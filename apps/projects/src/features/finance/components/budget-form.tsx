@@ -17,7 +17,7 @@ import {
   parseWholeHours,
 } from '../money-input'
 
-const SCOPES: BudgetScope[] = ['project', 'milestone', 'user']
+const SCOPES: BudgetScope[] = ['project', 'goal', 'user']
 
 function dateInput(timestamp: number | null | undefined) {
   if (!timestamp) return ''
@@ -38,7 +38,7 @@ export function BudgetForm(props: Props) {
   const editing = props.mode === 'edit'
   const budget = editing ? props.budget : null
   const [scope, setScope] = useState<BudgetScope>(budget?.scope ?? 'project')
-  const [milestoneId, setMilestoneId] = useState(budget?.milestoneId ?? '')
+  const [goalId, setGoalId] = useState(budget?.goalId ?? '')
   const [userId, setUserId] = useState(budget?.userId ?? '')
   const [kind, setKind] = useState<'amount' | 'hours'>(
     budget?.hours !== null && budget?.hours !== undefined ? 'hours' : 'amount'
@@ -130,14 +130,14 @@ export function BudgetForm(props: Props) {
       editing && budget
         ? await financeClient.updateBudget(props.projectId, budget.id, {
             ...payload,
-            milestoneId:
-              scope === 'milestone' ? milestoneId.trim() || null : null,
+            goalId:
+              scope === 'goal' ? goalId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
           })
         : await financeClient.createBudget(props.projectId, {
             scope,
-            milestoneId:
-              scope === 'milestone' ? milestoneId.trim() || null : null,
+            goalId:
+              scope === 'goal' ? goalId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
             ...payload,
           })
@@ -187,12 +187,12 @@ export function BudgetForm(props: Props) {
         </ProjectsNativeSelect>
       </ProjectsFormRow>
 
-      {scope === 'milestone' ? (
-        <ProjectsFormRow label="Goal" htmlFor="budget-milestone" required>
+      {scope === 'goal' ? (
+        <ProjectsFormRow label="Goal" htmlFor="budget-goal" required>
           <ProjectsInput
-            id="budget-milestone"
-            value={milestoneId}
-            onChange={(event) => setMilestoneId(event.target.value)}
+            id="budget-goal"
+            value={goalId}
+            onChange={(event) => setGoalId(event.target.value)}
             placeholder="Goal id"
           />
         </ProjectsFormRow>

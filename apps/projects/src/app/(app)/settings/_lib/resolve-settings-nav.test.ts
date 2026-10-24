@@ -8,7 +8,7 @@ const ALL_MODULES = [
   'issues',
   'delivery',
   'integrations',
-  'milestones',
+  'goals',
   'automation',
   'custom-data',
 ]
@@ -73,7 +73,7 @@ describe('resolveSettingsNav', () => {
 
     expect(labels(groups)).not.toContain('Automation rules')
     expect(labels(groups)).not.toContain('Custom modules')
-    expect(labels(groups)).not.toContain('Milestone fields')
+    expect(labels(groups)).not.toContain('Goal fields')
     expect(labels(groups)).toContain('Project fields')
     expect(labels(groups)).toContain('Custom fields')
   })

@@ -17,7 +17,7 @@ const putBillingSchema = z.strictObject({
     'fixed-fee',
     'time-and-materials',
     'hourly',
-    'milestone-based',
+    'goal-based',
   ]),
   currency: z.string().trim().min(1).max(3).optional(),
   billingCustomerId: z.string().trim().min(1).max(200).nullable().optional(),

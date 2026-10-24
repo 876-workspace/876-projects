@@ -64,13 +64,13 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
       </p>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Milestones</h3>
+        <h3 className="text-sm font-semibold">Goals</h3>
         <div className="876-card w-full overflow-hidden">
           <Table>
             <TableHeader className="876-header-row">
               <TableRow>
                 <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Milestone
+                  Goal
                 </TableHead>
                 <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
                   Start
@@ -81,23 +81,23 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {preview.milestones.length === 0 ? (
+              {preview.goals.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={3}
                     className="text-muted-foreground px-5 py-8 text-center"
                   >
-                    No milestones
+                    No goals
                   </TableCell>
                 </TableRow>
               ) : (
-                preview.milestones.map((milestone) => (
-                  <TableRow key={milestone.ref} className="transition-colors">
+                preview.goals.map((goal) => (
+                  <TableRow key={goal.ref} className="transition-colors">
                     <TableCell className="px-5 py-4 font-medium">
-                      {milestone.name}
+                      {goal.name}
                     </TableCell>
-                    <DateCell value={milestone.start} />
-                    <DateCell value={milestone.end} />
+                    <DateCell value={goal.start} />
+                    <DateCell value={goal.end} />
                   </TableRow>
                 ))
               )}

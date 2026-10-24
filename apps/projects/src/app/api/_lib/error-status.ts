@@ -61,7 +61,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/template-missing-references': 422,
   'projects/template-dependency-cycle': 422,
   'projects/task-list-not-found': 404,
-  'projects/milestone-not-found': 404,
+  'projects/goal-not-found': 404,
   'projects/issue-not-found': 404,
   'projects/issue-relation-exists': 409,
   'projects/issue-relation-not-found': 404,

@@ -28,7 +28,7 @@ function reminder(overrides: Partial<Reminder> = {}): Reminder {
     id: 'rem_1',
     tenantId: 'tnt_1',
     issueId: 'iss_1',
-    milestoneId: null,
+    goalId: null,
     eventId: null,
     remindAt: null,
     offsetMinutesBeforeDue: 120,

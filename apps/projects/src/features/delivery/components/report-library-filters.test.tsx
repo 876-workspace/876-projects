@@ -58,5 +58,5 @@ it('labels the result filter as Result', async () => {
     })
   )
   expect(screen.getByLabelText('Result')).toHaveValue('failed')
-  expect(screen.queryByLabelText('Milestone')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Goal')).not.toBeInTheDocument()
 })

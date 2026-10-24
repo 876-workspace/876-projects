@@ -14,7 +14,7 @@ function reminder(overrides: Partial<Reminder> = {}): Reminder {
     id: 'rem_1',
     tenantId: 'tnt_1',
     issueId: 'iss_1',
-    milestoneId: null,
+    goalId: null,
     eventId: null,
     remindAt: null,
     offsetMinutesBeforeDue: 120,
@@ -104,7 +104,7 @@ describe('reminder targets', () => {
     const event = reminder({ issueId: null, eventId: 'evt_1' })
 
     expect(reminderTargetMatches(event, { eventId: 'evt_1' })).toBe(true)
-    expect(reminderTargetMatches(event, { milestoneId: 'evt_1' })).toBe(false)
+    expect(reminderTargetMatches(event, { goalId: 'evt_1' })).toBe(false)
   })
 
   it('keeps only the reminders for the target record', () => {
@@ -125,8 +125,8 @@ describe('reminder targets', () => {
     expect(reminderTargetInput({ eventId: 'evt_1' })).toEqual({
       eventId: 'evt_1',
     })
-    expect(reminderTargetInput({ milestoneId: 'mst_1' })).toEqual({
-      milestoneId: 'mst_1',
+    expect(reminderTargetInput({ goalId: 'mst_1' })).toEqual({
+      goalId: 'mst_1',
     })
   })
 })

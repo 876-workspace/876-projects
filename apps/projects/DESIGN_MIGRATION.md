@@ -164,7 +164,7 @@ visual review has not been repeated for the new markup.
 - [V] `(app)/settings/delivery/page.tsx`, `(app)/settings/health/page.tsx` (desktop + mobile screenshot review 2026-10-11; no overflow)
 - [V] `(app)/settings/github/page.tsx`, `(app)/settings/integrations/*` (desktop + mobile screenshot review 2026-10-11; no overflow)
 - [V] `(app)/settings/imports/*`, `(app)/settings/webhooks/*` (desktop + mobile screenshot review 2026-10-11; import detail + webhook detail/edit compact notices verified — integration client unconfigured in dev; fixed webhook-edit-form broken relative imports)
-- [V] `(app)/settings/layouts/*`, `(app)/settings/milestones/page.tsx` (desktop + mobile screenshot review 2026-10-11; layout edit not-found review — clean 404; milestones is an intentional redirect stub to /phases)
+- [V] `(app)/settings/layouts/*`, `(app)/settings/goals/page.tsx` (desktop + mobile screenshot review 2026-10-11; layout edit not-found review — clean 404; goals is an intentional redirect stub to /phases)
 - [V] `(app)/settings/phase-fields/page.tsx` (desktop + mobile screenshot review 2026-10-11; no overflow)
 - [V] `(app)/settings/project-fields/page.tsx` (desktop + mobile screenshot review 2026-10-11; no overflow)
 - [V] `(app)/settings/templates/*` (desktop + mobile screenshot review 2026-10-11; template detail/edit not-found review — clean 404, no dev rows)

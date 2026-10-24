@@ -72,7 +72,7 @@ describe('ReferencePicker', () => {
     })
   })
 
-  it('verifies milestone ids and keeps manual titles on unavailable targets', async () => {
+  it('verifies goal ids and keeps manual titles on unavailable targets', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValue(
       jsonResponse({ data: null, error: { code: 'gone', message: 'Gone' } })
@@ -80,17 +80,17 @@ describe('ReferencePicker', () => {
     const onResolve = vi.fn()
     render(<ReferencePicker projectId="prj_1" onResolve={onResolve} />)
     fireEvent.change(screen.getByLabelText('Target type'), {
-      target: { value: 'milestone' },
+      target: { value: 'goal' },
     })
     await user.type(screen.getByLabelText('Target ID'), 'ms_gone')
     await user.click(screen.getByRole('button', { name: 'Verify' }))
     await screen.findByText(/missing, deleted, or inaccessible/)
-    await user.type(screen.getByLabelText('Fallback title'), 'Old milestone')
+    await user.type(screen.getByLabelText('Fallback title'), 'Old goal')
     await user.click(screen.getByRole('button', { name: 'Insert reference' }))
     expect(onResolve).toHaveBeenCalledWith({
-      targetType: 'milestone',
+      targetType: 'goal',
       targetId: 'ms_gone',
-      title: 'Old milestone',
+      title: 'Old goal',
     })
   })
 

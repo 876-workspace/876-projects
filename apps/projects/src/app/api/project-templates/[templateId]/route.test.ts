@@ -25,7 +25,7 @@ const TEMPLATE = {
   description: null,
   currentVersion: 1,
   sourceProjectId: null,
-  counts: { milestones: 1, taskLists: 1, workItems: 2, dependencies: 0 },
+  counts: { goals: 1, taskLists: 1, workItems: 2, dependencies: 0 },
   createdAt: 1788220800,
   updatedAt: 1788220800,
 }

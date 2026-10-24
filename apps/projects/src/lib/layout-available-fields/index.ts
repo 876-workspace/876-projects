@@ -1,6 +1,6 @@
 import type {
   CustomField,
-  MilestoneCustomField,
+  GoalCustomField,
   ProjectCustomField,
 } from '@876/projects/contracts'
 
@@ -16,13 +16,13 @@ const SYSTEM_LABELS: Record<string, string> = {
   startDate: 'Start date',
   estimate: 'Estimate',
   labels: 'Labels',
-  milestone: 'Goal',
+  goal: 'Goal',
   taskList: 'Task list',
 }
 
 const ENTITY_SYSTEM_KEYS: Record<string, readonly string[]> = {
   project: ['title', 'description'],
-  milestone: [
+  goal: [
     'title',
     'description',
     'state',
@@ -40,7 +40,7 @@ const ENTITY_SYSTEM_KEYS: Record<string, readonly string[]> = {
     'startDate',
     'estimate',
     'labels',
-    'milestone',
+    'goal',
     'taskList',
   ],
 }
@@ -63,14 +63,14 @@ function customFields(
 
 export function availableLayoutFields(args: {
   projectFields: readonly ProjectCustomField[]
-  milestoneFields: readonly MilestoneCustomField[]
+  goalFields: readonly GoalCustomField[]
   workItemFields: readonly CustomField[]
 }): Record<string, readonly AvailableLayoutField[]> {
   return {
     project: [...systemFields('project'), ...customFields(args.projectFields)],
-    milestone: [
-      ...systemFields('milestone'),
-      ...customFields(args.milestoneFields),
+    goal: [
+      ...systemFields('goal'),
+      ...customFields(args.goalFields),
     ],
     'work-item': [
       ...systemFields('work-item'),

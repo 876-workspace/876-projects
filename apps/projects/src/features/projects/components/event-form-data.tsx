@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { listProjectMilestones } from '@/lib/work-structure-data'
+import { listProjectGoals } from '@/lib/work-structure-data'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { EventForm } from './event-form'
 import type { EventFormOptions } from '@/types/events'
@@ -17,20 +17,20 @@ async function loadEventFormOptions(orgId: string): Promise<{
     loadMemberLabels(orgId),
   ])
   const projectItems = projectList.data?.data ?? []
-  const milestoneResults = await listProjectMilestones(orgId, projectItems)
+  const goalResults = await listProjectGoals(orgId, projectItems)
   const error =
     [
       projectList.error,
       issueList.error,
       members.error,
-      ...milestoneResults.map((result) => result.error),
+      ...goalResults.map((result) => result.error),
     ].find(Boolean) ?? null
 
   return {
     error,
     options: {
       projects: projectItems,
-      milestones: milestoneResults.flatMap((result) => result.data?.data ?? []),
+      goals: goalResults.flatMap((result) => result.data?.data ?? []),
       workItems: (issueList.data?.data ?? []).map((issue) => ({
         id: issue.id,
         identifier: issue.identifier,

@@ -13,20 +13,20 @@ import type { StatusFilterOption } from '@876/ui/status-filter-heading'
  */
 export type ProjectFilterStatus = ProjectStatus | 'all'
 export type IssueFilterStatus = IssueStatus | 'active' | 'all'
-export type MilestoneStatus = 'open' | 'completed' | 'canceled'
-export type MilestoneFilterStatus = MilestoneStatus | 'active' | 'all'
+export type GoalStatus = 'open' | 'completed' | 'canceled'
+export type GoalFilterStatus = GoalStatus | 'active' | 'all'
 
-export function resolveMilestoneStatusFilter(
+export function resolveGoalStatusFilter(
   value: string | null | undefined
-): MilestoneFilterStatus {
+): GoalFilterStatus {
   if (value === 'all' || value === 'completed' || value === 'canceled')
     return value
   return 'active'
 }
 
-export function milestoneQueryStatus(
-  status: MilestoneFilterStatus
-): MilestoneStatus | undefined {
+export function goalQueryStatus(
+  status: GoalFilterStatus
+): GoalStatus | undefined {
   if (status === 'all') return undefined
   return status === 'active' ? 'open' : status
 }

@@ -10,7 +10,7 @@ import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-const ENTITY_ORDER = ['project', 'milestone', 'work-item'] as const
+const ENTITY_ORDER = ['project', 'goal', 'work-item'] as const
 
 function entityTitle(entity: string) {
   if (entity === 'work-item') return 'Work items'

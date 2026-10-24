@@ -15,7 +15,7 @@ function makeTemplate(overrides?: Partial<ProjectTemplate>): ProjectTemplate {
     description: 'Two-week delivery cadence',
     currentVersion: 3,
     sourceProjectId: 'prj_apollo',
-    counts: { milestones: 4, taskLists: 2, workItems: 12, dependencies: 3 },
+    counts: { goals: 4, taskLists: 2, workItems: 12, dependencies: 3 },
     createdAt: Date.UTC(2026, 0, 5) / 1000,
     updatedAt: Date.UTC(2026, 2, 4) / 1000,
     ...overrides,
@@ -88,7 +88,7 @@ describe('TemplateSummary', () => {
   it('renders all four counts', () => {
     render(<TemplateSummary template={makeTemplate()} />)
 
-    expect(screen.getByText('Milestones')).toBeInTheDocument()
+    expect(screen.getByText('Goals')).toBeInTheDocument()
     expect(screen.getByText('Task lists')).toBeInTheDocument()
     expect(screen.getByText('Work items')).toBeInTheDocument()
     expect(screen.getByText('Dependencies')).toBeInTheDocument()
@@ -103,7 +103,7 @@ describe('TemplateSummary', () => {
       <TemplateSummary
         template={makeTemplate({
           counts: {
-            milestones: 0,
+            goals: 0,
             taskLists: 0,
             workItems: 0,
             dependencies: 0,

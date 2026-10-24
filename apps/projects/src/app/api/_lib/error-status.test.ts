@@ -8,7 +8,7 @@ describe('projectsErrorStatus', () => {
     expect(projectsErrorStatus('projects/issue-not-found')).toBe(404)
     expect(projectsErrorStatus('projects/comment-not-found')).toBe(404)
     expect(projectsErrorStatus('projects/task-list-not-found')).toBe(404)
-    expect(projectsErrorStatus('projects/milestone-not-found')).toBe(404)
+    expect(projectsErrorStatus('projects/goal-not-found')).toBe(404)
     expect(projectsErrorStatus('projects/template-not-found')).toBe(404)
     expect(projectsErrorStatus('projects/tenant-not-found')).toBe(404)
     expect(projectsErrorStatus('projects/capacity-not-found')).toBe(404)

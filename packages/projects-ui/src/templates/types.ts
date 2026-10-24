@@ -9,7 +9,7 @@ type ProjectTemplate = {
   currentVersion: number
   sourceProjectId: string | null
   counts: {
-    milestones: number
+    goals: number
     taskLists: number
     workItems: number
     dependencies: number
@@ -20,7 +20,7 @@ type ProjectTemplate = {
 type TemplatePreview = {
   object: 'projects.template-preview'
   startDate: number
-  milestones: {
+  goals: {
     ref: string
     name: string
     start: number | null

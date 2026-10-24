@@ -14,8 +14,8 @@ import {
   layoutDateTimestamp,
   layoutRuleErrorTitle,
   missingLayoutFields,
-  milestoneLayoutDescriptors,
-  milestoneToLayoutValues,
+  goalLayoutDescriptors,
+  goalToLayoutValues,
   projectLayoutDescriptors,
   projectToLayoutValues,
   readLayoutFormValues,
@@ -162,8 +162,8 @@ describe('entity descriptors', () => {
     ])
   })
 
-  it('builds milestone descriptors with owner options', () => {
-    const descriptors = milestoneLayoutDescriptors(
+  it('builds goal descriptors with owner options', () => {
+    const descriptors = goalLayoutDescriptors(
       [],
       [{ userId: 'user_1', label: 'Ada' }]
     )
@@ -179,7 +179,7 @@ describe('entity descriptors', () => {
     const descriptors = issueLayoutDescriptors({
       customFields: [],
       workflowStates: [{ key: 'triage', name: 'Triage' }],
-      milestones: [],
+      goals: [],
       taskLists: [],
       labels: [],
       members: [],
@@ -331,7 +331,7 @@ describe('entity value seeds', () => {
       plannedStartDate: null,
       estimate: 3,
       labels: [{ id: 'label_1' }],
-      milestone: { id: 'milestone_1' },
+      goal: { id: 'goal_1' },
       taskListId: null,
       customFields: [
         {
@@ -346,18 +346,18 @@ describe('entity value seeds', () => {
     expect(values.state).toBe('triage')
     expect(values.estimate).toBe('3')
     expect(values.labels).toEqual(['label_1'])
-    expect(values.milestone).toBe('milestone_1')
+    expect(values.goal).toBe('goal_1')
     expect(values['cf:environment']).toBe('production')
   })
 
   it('seeds empty values without an issue', () => {
     expect(issueToLayoutValues()).toEqual({})
-    expect(milestoneToLayoutValues()).toEqual({})
+    expect(goalToLayoutValues()).toEqual({})
     expect(projectToLayoutValues()).toEqual({})
   })
 
-  it('seeds milestone dates and owner', () => {
-    const values = milestoneToLayoutValues({
+  it('seeds goal dates and owner', () => {
+    const values = goalToLayoutValues({
       name: 'Launch',
       description: null,
       status: 'open',

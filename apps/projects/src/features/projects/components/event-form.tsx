@@ -46,7 +46,7 @@ export function EventForm(props: Props) {
   const [title, setTitle] = useState(event?.title ?? '')
   const [description, setDescription] = useState(event?.description ?? '')
   const [projectId, setProjectId] = useState(event?.projectId ?? '')
-  const [milestoneId, setMilestoneId] = useState(event?.milestoneId ?? '')
+  const [goalId, setGoalId] = useState(event?.goalId ?? '')
   const [workItemId, setWorkItemId] = useState(event?.issueId ?? '')
   const [allDay, setAllDay] = useState(event?.allDay ?? false)
   const [startsAt, setStartsAt] = useState(
@@ -77,12 +77,12 @@ export function EventForm(props: Props) {
     null
   )
 
-  const milestones = useMemo(
+  const goals = useMemo(
     () =>
-      options.milestones.filter(
-        (milestone) => milestone.projectId === projectId
+      options.goals.filter(
+        (goal) => goal.projectId === projectId
       ),
-    [options.milestones, projectId]
+    [options.goals, projectId]
   )
   const workItems = options.workItems
   const selectableMembers = options.members.filter(
@@ -128,7 +128,7 @@ export function EventForm(props: Props) {
     setError(null)
 
     const fields = {
-      milestoneId: milestoneId || null,
+      goalId: goalId || null,
       issueId: workItemId || null,
       kind,
       title: title.trim(),
@@ -240,7 +240,7 @@ export function EventForm(props: Props) {
             value={projectId}
             onChange={(selectEvent) => {
               setProjectId(selectEvent.target.value)
-              setMilestoneId('')
+              setGoalId('')
               setWorkItemId('')
             }}
             disabled={editing}
@@ -276,17 +276,17 @@ export function EventForm(props: Props) {
       </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Goal" htmlFor="event-milestone">
+        <ProjectsFormRow label="Goal" htmlFor="event-goal">
           <ProjectsNativeSelect
-            id="event-milestone"
-            value={milestoneId}
-            onChange={(selectEvent) => setMilestoneId(selectEvent.target.value)}
+            id="event-goal"
+            value={goalId}
+            onChange={(selectEvent) => setGoalId(selectEvent.target.value)}
             className="w-full"
           >
             <option value="">No goal</option>
-            {milestones.map((milestone) => (
-              <option key={milestone.id} value={milestone.id}>
-                {milestone.name}
+            {goals.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.name}
               </option>
             ))}
           </ProjectsNativeSelect>

@@ -2,7 +2,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import {
-  listProjectMilestones,
+  listProjectGoals,
   listProjectTaskLists,
 } from '@/lib/work-structure-data'
 
@@ -42,7 +42,7 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
     entity: 'work-item',
     ...(defaultTypeId ? { workItemTypeId: defaultTypeId } : {}),
   })
-  const milestoneResults = await listProjectMilestones(orgId, projectItems)
+  const goalResults = await listProjectGoals(orgId, projectItems)
   const taskListResults = await listProjectTaskLists(orgId, projectItems)
   const loadError = [
     types.error,
@@ -54,7 +54,7 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
     members.error,
     cycles.error,
     parentIssue.error,
-    ...milestoneResults.map((result) => result.error),
+    ...goalResults.map((result) => result.error),
     ...taskListResults.map((result) => result.error),
   ].find(Boolean)
 
@@ -70,7 +70,7 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
         workItemTypes={types.data?.data ?? []}
         workflowStates={states.data?.data ?? []}
         projects={projectItems}
-        milestones={milestoneResults.flatMap(
+        goals={goalResults.flatMap(
           (result) => result.data?.data ?? []
         )}
         taskLists={taskListResults.flatMap((result) => result.data?.data ?? [])}

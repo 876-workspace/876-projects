@@ -10,7 +10,7 @@ const customModuleEntitySchema = z
   .regex(/^custom-module:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
 const entitySchema = z.union([
-  z.enum(['project', 'milestone', 'work-item']),
+  z.enum(['project', 'goal', 'work-item']),
   customModuleEntitySchema,
 ]) as z.ZodType<LayoutEntity>
 

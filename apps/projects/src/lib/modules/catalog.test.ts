@@ -24,7 +24,7 @@ describe('Projects surface catalog', () => {
       'projects',
       'issues',
       'teams',
-      'milestones',
+      'goals',
       'cycles',
       'calendar',
       'time-tracking',

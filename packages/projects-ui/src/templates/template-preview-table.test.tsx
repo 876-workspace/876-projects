@@ -14,8 +14,8 @@ function makePreview(overrides?: Partial<TemplatePreview>): TemplatePreview {
   return {
     object: 'projects.template-preview',
     startDate: STARTS_AT,
-    milestones: [
-      { ref: 'milestone-1', name: 'Discovery', start: STARTS_AT, end: ENDS_AT },
+    goals: [
+      { ref: 'goal-1', name: 'Discovery', start: STARTS_AT, end: ENDS_AT },
     ],
     workItems: [
       { ref: 'item-1', title: 'Kickoff', start: STARTS_AT, due: DUE_AT },
@@ -26,10 +26,10 @@ function makePreview(overrides?: Partial<TemplatePreview>): TemplatePreview {
 }
 
 function tables(): [HTMLElement, HTMLElement] {
-  const [milestones, workItems] = screen.getAllByRole('table')
-  if (!milestones || !workItems)
-    throw new Error('Expected a milestones and a work items table')
-  return [milestones, workItems]
+  const [goals, workItems] = screen.getAllByRole('table')
+  if (!goals || !workItems)
+    throw new Error('Expected a goals and a work items table')
+  return [goals, workItems]
 }
 
 describe('TemplatePreviewTable', () => {
@@ -41,30 +41,30 @@ describe('TemplatePreviewTable', () => {
     expect(screen.getByText('Starts Mar 2, 2026')).toBeInTheDocument()
   })
 
-  it('renders each milestone with its computed start and end dates', () => {
+  it('renders each goal with its computed start and end dates', () => {
     render(<TemplatePreviewTable preview={makePreview()} />)
 
-    const [milestones] = tables()
+    const [goals] = tables()
 
-    expect(within(milestones).getByText('Discovery')).toBeInTheDocument()
-    expect(within(milestones).getByText('Mar 2, 2026')).toBeInTheDocument()
-    expect(within(milestones).getByText('Mar 13, 2026')).toBeInTheDocument()
+    expect(within(goals).getByText('Discovery')).toBeInTheDocument()
+    expect(within(goals).getByText('Mar 2, 2026')).toBeInTheDocument()
+    expect(within(goals).getByText('Mar 13, 2026')).toBeInTheDocument()
   })
 
-  it('renders an em dash for a milestone with no computed dates', () => {
+  it('renders an em dash for a goal with no computed dates', () => {
     render(
       <TemplatePreviewTable
         preview={makePreview({
-          milestones: [
-            { ref: 'milestone-1', name: 'Discovery', start: null, end: null },
+          goals: [
+            { ref: 'goal-1', name: 'Discovery', start: null, end: null },
           ],
         })}
       />
     )
 
-    const [milestones] = tables()
+    const [goals] = tables()
 
-    expect(within(milestones).getAllByText('—')).toHaveLength(2)
+    expect(within(goals).getAllByText('—')).toHaveLength(2)
   })
 
   it('renders each work item with its computed start and due dates', () => {
@@ -93,27 +93,27 @@ describe('TemplatePreviewTable', () => {
     expect(within(workItems).getAllByText('—')).toHaveLength(2)
   })
 
-  it('renders the milestones table before the work items table', () => {
+  it('renders the goals table before the work items table', () => {
     render(<TemplatePreviewTable preview={makePreview()} />)
 
-    const [milestones, workItems] = tables()
+    const [goals, workItems] = tables()
 
-    expect(within(milestones).queryByText('Kickoff')).toBeNull()
+    expect(within(goals).queryByText('Kickoff')).toBeNull()
     expect(within(workItems).queryByText('Discovery')).toBeNull()
   })
 
-  it('renders every milestone and work item row', () => {
+  it('renders every goal and work item row', () => {
     render(
       <TemplatePreviewTable
         preview={makePreview({
-          milestones: [
+          goals: [
             {
-              ref: 'milestone-1',
+              ref: 'goal-1',
               name: 'Discovery',
               start: STARTS_AT,
               end: ENDS_AT,
             },
-            { ref: 'milestone-2', name: 'Build', start: ENDS_AT, end: null },
+            { ref: 'goal-2', name: 'Build', start: ENDS_AT, end: null },
           ],
           workItems: [
             { ref: 'item-1', title: 'Kickoff', start: STARTS_AT, due: DUE_AT },
@@ -124,9 +124,9 @@ describe('TemplatePreviewTable', () => {
       />
     )
 
-    const [milestones, workItems] = tables()
+    const [goals, workItems] = tables()
 
-    expect(within(milestones).getAllByRole('row')).toHaveLength(3)
+    expect(within(goals).getAllByRole('row')).toHaveLength(3)
     expect(within(workItems).getAllByRole('row')).toHaveLength(4)
   })
 
@@ -175,21 +175,21 @@ describe('TemplatePreviewTable', () => {
     expect(screen.queryByText(/Workflow states:/)).toBeNull()
   })
 
-  it('renders a no-milestones row when the definition has no milestones', () => {
-    render(<TemplatePreviewTable preview={makePreview({ milestones: [] })} />)
+  it('renders a no-goals row when the definition has no goals', () => {
+    render(<TemplatePreviewTable preview={makePreview({ goals: [] })} />)
 
-    const [milestones, workItems] = tables()
+    const [goals, workItems] = tables()
 
-    expect(within(milestones).getByText('No milestones')).toBeInTheDocument()
+    expect(within(goals).getByText('No goals')).toBeInTheDocument()
     expect(within(workItems).getByText('Kickoff')).toBeInTheDocument()
   })
 
   it('renders a no-work-items row when the definition has no work items', () => {
     render(<TemplatePreviewTable preview={makePreview({ workItems: [] })} />)
 
-    const [milestones, workItems] = tables()
+    const [goals, workItems] = tables()
 
     expect(within(workItems).getByText('No work items')).toBeInTheDocument()
-    expect(within(milestones).getByText('Discovery')).toBeInTheDocument()
+    expect(within(goals).getByText('Discovery')).toBeInTheDocument()
   })
 })

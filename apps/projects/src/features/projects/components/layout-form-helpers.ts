@@ -3,7 +3,7 @@ import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import { evaluateLayoutRules } from '@876/projects/layout-rules'
 import type {
   CustomField,
-  MilestoneCustomField,
+  GoalCustomField,
   ProjectCustomField,
 } from '@876/projects/contracts'
 
@@ -104,8 +104,8 @@ export function projectLayoutDescriptors(
   ]
 }
 
-export function milestoneLayoutDescriptors(
-  fields: readonly MilestoneCustomField[],
+export function goalLayoutDescriptors(
+  fields: readonly GoalCustomField[],
   members: readonly { userId: string; label: string }[]
 ): ProjectsLayoutFieldDescriptor[] {
   return [
@@ -134,7 +134,7 @@ export function milestoneLayoutDescriptors(
 export function issueLayoutDescriptors(args: {
   customFields: readonly CustomField[]
   workflowStates: readonly { key: string; name: string }[]
-  milestones: readonly { id: string; name: string }[]
+  goals: readonly { id: string; name: string }[]
   taskLists: readonly { id: string; name: string }[]
   labels: readonly { id: string; name: string }[]
   members: readonly { userId: string; label: string }[]
@@ -188,11 +188,11 @@ export function issueLayoutDescriptors(args: {
       },
     },
     selectDescriptor(
-      'milestone',
-      'Milestone',
-      args.milestones.map((milestone) => ({
-        value: milestone.id,
-        label: milestone.name,
+      'goal',
+      'Goal',
+      args.goals.map((goal) => ({
+        value: goal.id,
+        label: goal.name,
       }))
     ),
     selectDescriptor(
@@ -338,7 +338,7 @@ export function issueToLayoutValues(issue?: {
   plannedStartDate?: number | null
   estimate?: number | null
   labels?: readonly { id: string }[]
-  milestone?: { id: string } | null
+  goal?: { id: string } | null
   taskListId?: string | null
   customFields?: readonly {
     fieldId: string
@@ -361,7 +361,7 @@ export function issueToLayoutValues(issue?: {
         ? null
         : String(issue.estimate),
     labels: (issue.labels ?? []).map((label) => label.id),
-    milestone: issue.milestone?.id ?? null,
+    goal: issue.goal?.id ?? null,
     taskList: issue.taskListId ?? null,
   }
   for (const field of issue.customFields ?? []) {
@@ -374,7 +374,7 @@ export function issueToLayoutValues(issue?: {
   return values
 }
 
-export function milestoneToLayoutValues(milestone?: {
+export function goalToLayoutValues(goal?: {
   name?: string
   description?: string | null
   status?: string
@@ -387,16 +387,16 @@ export function milestoneToLayoutValues(milestone?: {
     value: string | number | boolean | string[] | null
   }[]
 }): LayoutValues {
-  if (!milestone) return {}
+  if (!goal) return {}
   const values: LayoutValues = {
-    title: milestone.name ?? null,
-    description: milestone.description ?? null,
-    state: milestone.status ?? null,
-    assignee: milestone.ownerUserId ?? null,
-    startDate: layoutDateInput(milestone.startDate) || null,
-    dueDate: layoutDateInput(milestone.targetDate) || null,
+    title: goal.name ?? null,
+    description: goal.description ?? null,
+    state: goal.status ?? null,
+    assignee: goal.ownerUserId ?? null,
+    startDate: layoutDateInput(goal.startDate) || null,
+    dueDate: layoutDateInput(goal.targetDate) || null,
   }
-  for (const field of milestone.customFields ?? []) {
+  for (const field of goal.customFields ?? []) {
     values[`cf:${field.fieldKey}`] = customFieldToLayoutValue(
       field.fieldType ?? 'text',
       field.value

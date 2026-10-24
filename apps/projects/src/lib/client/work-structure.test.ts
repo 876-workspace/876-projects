@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   customFieldsClient,
-  milestonesClient,
+  goalsClient,
   workItemTypesClient,
   workflowStatesClient,
 } from './projects'
@@ -59,12 +59,12 @@ describe('work-structure browser clients', () => {
       color: '#6b7280',
     })
 
-    await milestonesClient.create({
+    await goalsClient.create({
       projectId: 'project_1',
       key: 'v1',
       name: 'Version 1',
     })
-    expectJsonCall('/api/milestones', 'POST', {
+    expectJsonCall('/api/goals', 'POST', {
       projectId: 'project_1',
       key: 'v1',
       name: 'Version 1',

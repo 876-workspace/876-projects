@@ -1,5 +1,5 @@
 import type {
-  Milestone,
+  Goal,
   Project,
   RecurrenceFrequency,
 } from '@876/projects/contracts'
@@ -25,7 +25,7 @@ export type RecurrenceDraft = {
 }
 
 export type ReminderTarget =
-  { issueId: string } | { milestoneId: string } | { eventId: string }
+  { issueId: string } | { goalId: string } | { eventId: string }
 
 export type EventMemberOption = { userId: string; name: string }
 
@@ -37,7 +37,7 @@ export type EventWorkItemOption = {
 
 export type EventFormOptions = {
   projects: readonly Project[]
-  milestones: readonly Milestone[]
+  goals: readonly Goal[]
   workItems: readonly EventWorkItemOption[]
   members: readonly EventMemberOption[]
 }

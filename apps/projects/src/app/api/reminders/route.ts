@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
 const createReminderSchema = z
   .strictObject({
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
     offsetMinutesBeforeDue: z
@@ -30,7 +30,7 @@ const createReminderSchema = z
   .refine(
     (data) =>
       Boolean(data.issueId) ||
-      Boolean(data.milestoneId) ||
+      Boolean(data.goalId) ||
       Boolean(data.eventId),
     { message: 'A reminder needs a record to sit on.' }
   )

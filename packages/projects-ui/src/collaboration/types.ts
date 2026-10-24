@@ -4,7 +4,7 @@ export type ActivityItem = {
   kind: string
   subjectType:
     | 'project'
-    | 'milestone'
+    | 'goal'
     | 'work-item'
     | 'timesheet'
     | 'automation-run'

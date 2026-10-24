@@ -231,8 +231,8 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
   {
     key: 'reference',
     title: 'Project reference',
-    hint: 'Milestone, issue, run, entity',
-    keywords: 'reference issue milestone run entity link project',
+    hint: 'Goal, issue, run, entity',
+    keywords: 'reference issue goal run entity link project',
     run: () => 'reference',
   },
   {
@@ -357,7 +357,7 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
     key: 'timeline',
     title: 'Timeline',
     hint: 'Dated entries',
-    keywords: 'timeline milestone schedule dates',
+    keywords: 'timeline goal schedule dates',
     run: (editor) =>
       insertStructured(editor, 'timeline', {
         title: rich('New timeline'),

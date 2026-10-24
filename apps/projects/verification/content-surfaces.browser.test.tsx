@@ -46,7 +46,7 @@ for (const width of [320, 390, 1024])
         <ProjectsSection aria-labelledby="surface-heading">
           <ProjectsSectionHeader
             id="surface-heading"
-            title="Milestone and exit criteria"
+            title="Goal and exit criteria"
             detail="12 of 20 criteria verified"
             action={<button>Manage criteria</button>}
           />
@@ -63,7 +63,7 @@ for (const width of [320, 390, 1024])
       )
       await expect
         .element(
-          page.getByRole('heading', { name: 'Milestone and exit criteria' })
+          page.getByRole('heading', { name: 'Goal and exit criteria' })
         )
         .toBeVisible()
       const heading = host.querySelector('h2')!

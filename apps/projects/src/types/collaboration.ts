@@ -5,7 +5,7 @@ export type UiActivityItem = {
   kind: string
   subjectType:
     | 'project'
-    | 'milestone'
+    | 'goal'
     | 'work-item'
     | 'timesheet'
     | 'automation-run'
@@ -51,7 +51,7 @@ export type UiClientGrant = {
   revokedAt: number | null
 }
 
-export type FollowSubjectType = 'project' | 'milestone' | 'work-item'
+export type FollowSubjectType = 'project' | 'goal' | 'work-item'
 
 export type { ActivityFeed, DiscussionPost } from '@876/projects'
 

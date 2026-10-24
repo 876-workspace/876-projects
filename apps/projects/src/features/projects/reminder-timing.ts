@@ -44,8 +44,8 @@ export function reminderTargetMatches(
   target: ReminderTarget
 ): boolean {
   if ('issueId' in target) return reminder.issueId === target.issueId
-  if ('milestoneId' in target)
-    return reminder.milestoneId === target.milestoneId
+  if ('goalId' in target)
+    return reminder.goalId === target.goalId
   return reminder.eventId === target.eventId
 }
 
@@ -58,8 +58,8 @@ export function remindersForTarget(
 
 export function reminderTargetInput(
   target: ReminderTarget
-): { issueId: string } | { milestoneId: string } | { eventId: string } {
+): { issueId: string } | { goalId: string } | { eventId: string } {
   if ('issueId' in target) return { issueId: target.issueId }
-  if ('milestoneId' in target) return { milestoneId: target.milestoneId }
+  if ('goalId' in target) return { goalId: target.goalId }
   return { eventId: target.eventId }
 }

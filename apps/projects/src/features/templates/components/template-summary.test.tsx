@@ -12,7 +12,7 @@ const template: ProjectTemplate = {
   description: 'Launch a marketing site',
   currentVersion: 3,
   sourceProjectId: null,
-  counts: { milestones: 2, taskLists: 1, workItems: 9, dependencies: 4 },
+  counts: { goals: 2, taskLists: 1, workItems: 9, dependencies: 4 },
   createdAt: 1791000000,
   updatedAt: 1791003600,
 }

@@ -28,8 +28,8 @@ export function budgetAmountLabel(budget: Budget, currency: string): string {
 }
 
 export function budgetScopeLabel(budget: Budget): string {
-  if (budget.scope === 'milestone')
-    return `Milestone ${budget.milestoneId ?? '—'}`
+  if (budget.scope === 'goal')
+    return `Goal ${budget.goalId ?? '—'}`
   if (budget.scope === 'user') return `Member ${budget.userId ?? '—'}`
   return 'Project'
 }

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   updateWorkItemType: vi.fn(),
   deleteWorkItemType: vi.fn(),
   createWorkflowState: vi.fn(),
-  createMilestone: vi.fn(),
+  createGoal: vi.fn(),
   createCustomField: vi.fn(),
 }))
 
@@ -24,7 +24,7 @@ vi.mock('@/lib/clients/projects', () => ({
       delete: mocks.deleteWorkItemType,
     },
     workflowStates: { create: mocks.createWorkflowState },
-    milestones: { create: mocks.createMilestone },
+    goals: { create: mocks.createGoal },
     customFields: { create: mocks.createCustomField },
   },
 }))
@@ -33,7 +33,7 @@ const { POST: createWorkItemType } = await import('./work-item-types/route')
 const { PATCH: updateWorkItemType, DELETE: deleteWorkItemType } =
   await import('./work-item-types/[id]/route')
 const { POST: createWorkflowState } = await import('./workflow-states/route')
-const { POST: createMilestone } = await import('./milestones/route')
+const { POST: createGoal } = await import('./goals/route')
 const { POST: createCustomField } = await import('./custom-fields/route')
 
 function request(url: string, method: string, body?: unknown) {
@@ -57,7 +57,7 @@ beforeEach(() => {
     mocks.createWorkItemType,
     mocks.updateWorkItemType,
     mocks.createWorkflowState,
-    mocks.createMilestone,
+    mocks.createGoal,
     mocks.createCustomField,
   ]) {
     mock.mockResolvedValue({ data: { id: 'resource_1' }, error: null })
@@ -85,11 +85,11 @@ describe('work-structure host routes', () => {
       mocks.createWorkflowState,
     ],
     [
-      'milestone',
-      createMilestone,
-      '/api/milestones',
+      'goal',
+      createGoal,
+      '/api/goals',
       { projectId: 'project_1', key: 'v1', name: 'Version 1' },
-      mocks.createMilestone,
+      mocks.createGoal,
     ],
     [
       'custom field',
@@ -104,9 +104,9 @@ describe('work-structure host routes', () => {
       const response = await route(request(url, 'POST', body))
 
       expect(response.status).toBe(201)
-      if (_name === 'milestone') {
+      if (_name === 'goal') {
         expect(mocks.requireAccess).toHaveBeenCalledWith({
-          module: 'milestones',
+          module: 'goals',
           permission: 'projects.create',
         })
         expect(service).toHaveBeenCalledWith('org_1', {
@@ -133,7 +133,7 @@ describe('work-structure host routes', () => {
       '/api/workflow-states',
       mocks.createWorkflowState,
     ],
-    ['milestone', createMilestone, '/api/milestones', mocks.createMilestone],
+    ['goal', createGoal, '/api/goals', mocks.createGoal],
     [
       'custom field',
       createCustomField,

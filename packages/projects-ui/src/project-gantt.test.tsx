@@ -38,8 +38,8 @@ function row(overrides: Partial<GanttRow> & Pick<GanttRow, 'id'>): GanttRow {
 
 const rows: GanttRow[] = [
   row({
-    id: 'row-milestone-1',
-    kind: 'milestone',
+    id: 'row-goal-1',
+    kind: 'goal',
     name: 'Discovery',
     plannedStart: day(0),
     plannedFinish: day(4),
@@ -47,7 +47,7 @@ const rows: GanttRow[] = [
   row({
     id: 'row-list-1',
     kind: 'task-list',
-    parentRowId: 'row-milestone-1',
+    parentRowId: 'row-goal-1',
     name: 'Research',
     plannedStart: day(0),
     plannedFinish: day(2),
@@ -167,7 +167,7 @@ describe('ProjectGantt', () => {
     const { container } = renderGantt()
 
     expect(rowIds(container)).toEqual([
-      'row-milestone-1',
+      'row-goal-1',
       'row-list-1',
       'row-item-1',
       'row-item-2',
@@ -184,15 +184,15 @@ describe('ProjectGantt', () => {
     ).toHaveAttribute('href', `${ISSUES_BASE}/iss_1`)
   })
 
-  it('collapsing a milestone hides every descendant row', () => {
+  it('collapsing a goal hides every descendant row', () => {
     const { container } = renderGantt()
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse Discovery' }))
 
-    expect(rowIds(container)).toEqual(['row-milestone-1', 'row-list-2'])
+    expect(rowIds(container)).toEqual(['row-goal-1', 'row-list-2'])
   })
 
-  it('expanding a collapsed milestone restores its descendants', () => {
+  it('expanding a collapsed goal restores its descendants', () => {
     const { container } = renderGantt()
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse Discovery' }))

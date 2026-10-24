@@ -5,7 +5,7 @@ import type {
   CustomField,
   Issue,
   Label,
-  Milestone,
+  Goal,
   Project,
   WorkItemType,
   WorkflowState,
@@ -94,9 +94,9 @@ const project: Project = {
   customFields: [],
 }
 
-const milestone: Milestone = {
-  object: 'projects.milestone',
-  id: 'milestone_1',
+const goal: Goal = {
+  object: 'projects.goal',
+  id: 'goal_1',
   tenantId: 'tenant_1',
   projectId: project.id,
   key: 'M1',
@@ -157,7 +157,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     typeKey: workItemType.key,
     type: workItemType,
     state: workflowState,
-    milestone,
+    goal,
     customFields: [
       {
         object: 'projects.custom-field-value',
@@ -226,7 +226,7 @@ function renderEditForm(issue: Issue) {
       workItemTypes={[workItemType]}
       workflowStates={[workflowState]}
       projects={[project]}
-      milestones={[milestone]}
+      goals={[goal]}
       customFields={[environmentField]}
       labels={[label]}
       issues={[parentIssue, makeIssue()]}
@@ -243,7 +243,7 @@ describe('EditIssueForm', () => {
         workItemTypes={[workItemType]}
         workflowStates={[workflowState]}
         projects={[project]}
-        milestones={[milestone]}
+        goals={[goal]}
         customFields={[environmentField]}
         labels={[label]}
         issues={[parentIssue, makeIssue()]}
@@ -258,7 +258,7 @@ describe('EditIssueForm', () => {
     expect(screen.getByLabelText('Project')).toHaveValue(project.id)
     expect(screen.getByLabelText('Type')).toHaveValue(workItemType.key)
     expect(screen.getByLabelText('Status')).toHaveValue(workflowState.key)
-    expect(screen.getByLabelText('Goal')).toHaveValue(milestone.id)
+    expect(screen.getByLabelText('Goal')).toHaveValue(goal.id)
     expect(screen.getByLabelText('Priority')).toHaveValue('high')
     expect(screen.getByLabelText('Assignee')).toHaveValue('user_ana')
     expect(screen.getByLabelText('Parent')).toHaveValue(parentIssue.id)
@@ -275,7 +275,7 @@ describe('EditIssueForm', () => {
         workItemTypes={[workItemType]}
         workflowStates={[workflowState]}
         projects={[project]}
-        milestones={[milestone]}
+        goals={[goal]}
         customFields={[environmentField]}
         labels={[label]}
         issues={[parentIssue, makeIssue()]}
@@ -297,7 +297,7 @@ describe('EditIssueForm', () => {
         typeKey: workItemType.key,
         workKind: null,
         status: workflowState.key,
-        milestoneId: milestone.id,
+        goalId: goal.id,
         priority: 'high',
         assigneeUserId: 'user_ana',
         parentIssueId: parentIssue.id,

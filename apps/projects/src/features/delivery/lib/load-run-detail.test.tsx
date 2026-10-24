@@ -338,7 +338,7 @@ describe('standalone run detail', () => {
             projectId: 'project',
             issueId: 'issue',
             planId: null,
-            milestoneKey: 'implementation',
+            goalKey: 'implementation',
             parentTaskId: null,
             key: 'api-contracts',
             title: 'Update API contracts',

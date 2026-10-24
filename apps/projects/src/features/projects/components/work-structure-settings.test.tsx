@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
   deleteWorkItemType: vi.fn(),
   createWorkflowState: vi.fn(),
   deleteWorkflowState: vi.fn(),
-  createMilestone: vi.fn(),
-  deleteMilestone: vi.fn(),
+  createGoal: vi.fn(),
+  deleteGoal: vi.fn(),
   createCustomField: vi.fn(),
   deleteCustomField: vi.fn(),
 }))
@@ -26,9 +26,9 @@ vi.mock('@/lib/client', () => ({
     create: mocks.createWorkflowState,
     delete: mocks.deleteWorkflowState,
   },
-  milestonesClient: {
-    create: mocks.createMilestone,
-    delete: mocks.deleteMilestone,
+  goalsClient: {
+    create: mocks.createGoal,
+    delete: mocks.deleteGoal,
   },
   customFieldsClient: {
     create: mocks.createCustomField,
@@ -60,7 +60,7 @@ beforeEach(() => {
   for (const mock of [
     mocks.createWorkItemType,
     mocks.createWorkflowState,
-    mocks.createMilestone,
+    mocks.createGoal,
     mocks.createCustomField,
   ]) {
     mock.mockResolvedValue({ data: { id: 'resource_1' }, error: null })

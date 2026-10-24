@@ -21,7 +21,7 @@ const METHODS: BillingMethod[] = [
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'milestone-based',
+  'goal-based',
 ]
 
 export function BillingForm({

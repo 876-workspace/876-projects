@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
 const createEventSchema = z
   .strictObject({
     projectId: z.string().trim().min(1),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     issueId: z.string().trim().min(1).nullable().optional(),
     kind: z.enum(['event', 'meeting']).optional(),
     title: z.string().trim().min(1).max(200),

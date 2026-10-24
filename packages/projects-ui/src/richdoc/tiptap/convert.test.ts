@@ -434,7 +434,7 @@ describe('richdoc tiptap conversion', () => {
             type: 'richdocReference',
             attrs: {
               richdocId: 'blk_ref',
-              targetType: 'milestone',
+              targetType: 'goal',
               targetId: 'ms_1',
               title: 'T',
               summary: 'S',

@@ -27,13 +27,13 @@
       "types": "./src/project-detail.tsx",
       "default": "./src/project-detail.tsx"
     },
-    "./milestone-list": {
-      "types": "./src/milestone-list.tsx",
-      "default": "./src/milestone-list.tsx"
+    "./goal-list": {
+      "types": "./src/goal-list.tsx",
+      "default": "./src/goal-list.tsx"
     },
-    "./milestone-detail": {
-      "types": "./src/milestone-detail.tsx",
-      "default": "./src/milestone-detail.tsx"
+    "./goal-detail": {
+      "types": "./src/goal-detail.tsx",
+      "default": "./src/goal-detail.tsx"
     },
     "./issue-list": {
       "types": "./src/issue-list.tsx",

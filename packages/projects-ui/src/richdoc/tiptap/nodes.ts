@@ -64,7 +64,7 @@ export const RichdocMention = Node.create({
   },
 })
 
-const REFERENCE_TARGETS = ['milestone', 'issue', 'software-entity', 'run']
+const REFERENCE_TARGETS = ['goal', 'issue', 'software-entity', 'run']
 
 export const RichdocReference = Node.create({
   name: 'richdocReference',
