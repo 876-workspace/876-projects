@@ -25,7 +25,8 @@
     "generate": "node scripts/prisma-generate.mjs",
     "ai-catalog:seed": "tsx -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local scripts/sync-ai-catalog.ts --source=seed --apply",
     "ai-catalog:reconcile": "tsx -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local scripts/reconcile-ai-catalog.ts",
-    "test:github-db": "vitest run --config vitest.github-db.config.ts"
+    "test:github-db": "vitest run --config vitest.github-db.config.ts",
+    "test:issues-db": "vitest run --config vitest.issues-db.config.ts"
   },
   "dependencies": {
     "@876/ai-branding": "workspace:*",

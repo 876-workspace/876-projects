@@ -27,7 +27,13 @@ function activePage(pages: plans.SerializedPlanPage[]) {
 
 async function resolveIssue(organizationId: string, issueRef: string) {
   const issue = await issues.retrieve(organizationId, issueRef)
-  return issue.error === null ? { data: issue.data, error: null } : issue
+  if (issue.error) return issue
+  if (!issue.data.projectId)
+    return { data: null, error: getError('projects/issue-project-required') }
+  return {
+    data: { ...issue.data, projectId: issue.data.projectId },
+    error: null,
+  }
 }
 
 async function listIssuePlanPages(

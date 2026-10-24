@@ -435,6 +435,8 @@ export async function create(
         priority,
         assigneeUserId: body.assigneeUserId ?? null,
         creatorUserId: body.creatorUserId ?? null,
+        creatorActorType: body.creatorUserId ? 'user' : 'system',
+        creatorActorId: body.creatorUserId ?? null,
         parentIssueId: body.parentIssueId ?? null,
         estimate: body.estimate ?? null,
         dueDate: nullableToDbUnixSeconds(body.dueDate),
@@ -1120,10 +1122,7 @@ export async function transitionForDelivery(
     )
   )
     return { data: serializeIssue(current as IssueRow), error: null }
-  const policy =
-    await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
-      where: { projectId: current.projectId },
-    })
+  const policy = current.projectId ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({ where: { projectId: current.projectId } }) : null
   const preferredId =
     category === 'started' ? policy?.startedStateId : policy?.completedStateId
   const preferred = candidates.find((state) => state.id === preferredId)
@@ -1172,7 +1171,7 @@ export async function listDueSoon(
   ServiceResult<
     Array<{
       id: string
-      projectId: string
+      projectId: string | null
       status: string
       dueDate: number | null
     }>

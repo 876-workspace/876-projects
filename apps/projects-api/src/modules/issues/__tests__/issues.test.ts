@@ -908,6 +908,8 @@ describe('issues module', () => {
 
     expect(result.error).toBeNull()
     expect(repository.list).toHaveBeenCalledWith(tenant.id, {
+      github: undefined,
+      workKind: undefined,
       project: undefined,
       milestoneId: undefined,
       typeKey: undefined,
@@ -1166,6 +1168,8 @@ describe('issues module', () => {
     expect(result.data).toEqual([
       {
         object: 'projects.issue-event',
+        actorType: 'user',
+        actorId: 'usr_creator_1',
         id: mockIssueEventRow.id,
         issueId: mockIssueRow.id,
         actorUserId: 'usr_creator_1',
@@ -1197,6 +1201,9 @@ describe('issues module', () => {
         data: [
           {
             object: 'projects.issue',
+            archivedAt: null,
+            creatorActorType: 'user',
+            creatorActorId: 'usr_creator_1',
             id: mockIssueRow.id,
             tenantId: tenant.id,
             projectId: mockProjectRow.id,

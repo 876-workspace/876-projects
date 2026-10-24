@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../test/issue-fixture.js'
 import { randomUUID } from 'node:crypto'
 import {
   afterAll,
@@ -68,7 +69,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: timestamp,
         },
       })
-      await prisma.issue.create({
+      await createIssueFixture({
         data: {
           id: issueId,
           tenantId,

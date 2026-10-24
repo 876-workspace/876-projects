@@ -360,6 +360,7 @@ export type {
   ProjectList,
   Issue,
   IssueList,
+  IssueActor,
   IssueEvent,
   IssueEventList,
   IssueRelationType,

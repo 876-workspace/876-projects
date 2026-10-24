@@ -120,6 +120,7 @@ export type PortalInvoice = {
 }
 
 export function serializePortalIssue(row: IssueRow): PortalIssue {
+  if (!row.projectId) throw new Error('Portal issues require a project')
   return {
     object: 'portal.issue',
     id: row.id,

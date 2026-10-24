@@ -507,16 +507,6 @@ export async function seedMissing(
         update: {},
       })
     }
-    const states = await tx.workflowState.findMany({
-      where: { tenantId, archivedAt: null },
-      select: { id: true, key: true },
-    })
-    for (const state of states) {
-      await tx.issue.updateMany({
-        where: { tenantId, status: state.key, workflowStateId: null },
-        data: { workflowStateId: state.id },
-      })
-    }
     const task = await tx.workItemType.findFirst({
       where: { tenantId, key: 'task', archivedAt: null },
       select: { id: true },

@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -56,7 +57,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
-      await prisma.issue.create({
+      await createIssueFixture({
         data: {
           id: 'delivery_db_test_issue',
           tenantId,

@@ -73,6 +73,7 @@ model Project {
   docsBaselines       DocsBaseline[]
   docsBaselineEntries DocsBaselineEntry[]
 
+  @@unique([id, tenantId])
   @@unique([tenantId, key])
   @@unique([tenantId, slug])
   @@index([tenantId, status])

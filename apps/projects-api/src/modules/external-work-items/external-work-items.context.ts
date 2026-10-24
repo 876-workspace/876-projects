@@ -35,7 +35,11 @@ export async function resolve(organizationId: string, issueRef: string) {
   if (!tenant) return getError('projects/tenant-not-found')
   const found = await issues.retrieve(organizationId, issueRef)
   if (found.error) return found.error
-  return { tenantId: tenant.id, issue: found.data }
+  if (!found.data.projectId) return getError('projects/issue-project-required')
+  return {
+    tenantId: tenant.id,
+    issue: { ...found.data, projectId: found.data.projectId },
+  }
 }
 export async function associations(organizationId: string, projectId: string) {
   const links = await delivery.listProjectRepositories(

@@ -1,3 +1,4 @@
+import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
@@ -8,6 +9,7 @@ export type ListIssuesOptions = {
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
+  statusIds?: string[]
   status?: string[]
   priority?: string[]
   assignee?: string
@@ -16,6 +18,8 @@ export type ListIssuesOptions = {
   q?: string
   updatedSince?: number
   includeDeleted: boolean
+  includeArchived?: boolean
+  creator?: string
   order: 'manual' | 'updated' | 'created' | 'priority'
   limit: number
   startingAfter?: string
@@ -28,6 +32,7 @@ export type CountIssuesOptions = {
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
+  statusIds?: string[]
   status?: string[]
   priority?: string[]
   assignee?: string
@@ -36,19 +41,21 @@ export type CountIssuesOptions = {
   q?: string
   updatedSince?: number
   includeDeleted: boolean
+  includeArchived?: boolean
+  creator?: string
 }
 
 export type CreateIssueParams = {
   id: string
   tenantId: string
-  projectId: string
+  projectId: string | null
   number: number
   identifier: string
   title: string
   summary?: string | null
   description?: string | null
   status: string
-  workflowStateId?: string | null
+  workflowStateId: string
   typeKey: string
   workItemTypeId?: string | null
   workKind?: string | null
@@ -58,6 +65,8 @@ export type CreateIssueParams = {
   priority: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
+  creatorActorType?: string
+  creatorActorId?: string | null
   parentIssueId?: string | null
   estimate?: number | null
   dueDate?: bigint | null
@@ -77,6 +86,8 @@ export type CreateEventParams = {
   tenantId: string
   issueId: string
   actorUserId?: string | null
+  actorType?: 'user' | 'agent' | 'system'
+  actorId?: string | null
   type: string
   fromValue?: string | null
   toValue?: string | null
@@ -84,12 +95,13 @@ export type CreateEventParams = {
 }
 
 export type UpdateIssueParams = {
-  projectId?: string
+  projectId?: string | null
+  clientVisible?: boolean
   title?: string
   summary?: string | null
   description?: string | null
   status?: string
-  workflowStateId?: string | null
+  workflowStateId?: string
   typeKey?: string
   workItemTypeId?: string | null
   workKind?: string | null
@@ -99,6 +111,8 @@ export type UpdateIssueParams = {
   priority?: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
+  creatorActorType?: string
+  creatorActorId?: string | null
   parentIssueId?: string | null
   estimate?: number | null
   dueDate?: bigint | null
@@ -109,11 +123,12 @@ export type UpdateIssueParams = {
   startedAt?: bigint | null
   completedAt?: bigint | null
   canceledAt?: bigint | null
+  archivedAt?: bigint | null
   updatedAt: bigint
 }
 
 export type IssueNumberAllocation = {
-  projectId: string
+  projectId: string | null
   key: string
   number: number
 }
@@ -125,7 +140,14 @@ export type IssueTransactionClient = Omit<
 
 export type TransactionRepo = {
   transactionClient: IssueTransactionClient
+  retrieveIssueForUpdate: (
+    tenantId: string,
+    issueRef: string
+  ) => Promise<IssueRow | null>
   allocateIssueNumber: (projectId: string) => Promise<IssueNumberAllocation>
+  allocateWorkspaceIssueNumber: (
+    tenantId: string
+  ) => Promise<IssueNumberAllocation>
   createIssue: (params: CreateIssueParams) => Promise<IssueRow>
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
@@ -140,6 +162,7 @@ export function buildWhereClause(
     milestoneId?: string
     typeKey?: string
     workKind?: string[]
+    statusIds?: string[]
     status?: string[]
     priority?: string[]
     assignee?: string
@@ -148,11 +171,15 @@ export function buildWhereClause(
     q?: string
     updatedSince?: number
     includeDeleted?: boolean
+    includeArchived?: boolean
+    creator?: string
   }
 ) {
   const where: Record<string, unknown> = { tenantId }
 
   if (!options.includeDeleted) where.deletedAt = null
+  if (!options.includeArchived) where.archivedAt = null
+  if (options.creator) where.creatorUserId = options.creator
   if (options.github) {
     const external = {
       tenantId,
@@ -178,6 +205,8 @@ export function buildWhereClause(
     }
   }
 
+  if (options.statusIds?.length)
+    where.workflowStateId = { in: options.statusIds }
   if (options.status && options.status.length > 0)
     where.status = { in: options.status }
   if (options.milestoneId) where.milestoneId = options.milestoneId
@@ -252,6 +281,14 @@ export async function list(
 ): Promise<IssueRow[]> {
   const where = buildWhereClause(tenantId, options)
   const cursorId = options.startingAfter ?? options.endingBefore
+  if (
+    cursorId &&
+    !(await prisma.issue.findFirst({
+      where: { tenantId, id: cursorId },
+      select: { id: true },
+    }))
+  )
+    return []
   const orderBy = getOrderBy(options.order)
 
   const rows = await prisma.issue.findMany({
@@ -363,28 +400,55 @@ export async function retrieveByRef(
 
 export async function listEvents(
   tenantId: string,
-  issueId: string
+  issueId: string,
+  query: { limit?: number; starting_after?: string } = {}
 ): Promise<IssueEventRow[]> {
+  if (
+    query.starting_after &&
+    !(await prisma.issueEvent.findFirst({
+      where: { id: query.starting_after, tenantId, issueId },
+      select: { id: true },
+    }))
+  )
+    return []
   const rows = await prisma.issueEvent.findMany({
     where: { tenantId, issueId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'asc' }, { ordinal: 'asc' }],
+    take: (query.limit ?? 100) + 1,
+    ...(query.starting_after
+      ? { cursor: { id: query.starting_after }, skip: 1 }
+      : {}),
   })
   return rows as unknown as IssueEventRow[]
 }
 
-export async function softDelete(
+export async function deleteIssueWithActivity(
   tenantId: string,
   id: string,
-  deletedAt: bigint
-): Promise<void> {
-  await prisma.issue.update({
-    where: { id },
-    data: { deletedAt, updatedAt: deletedAt },
+  timestamp: bigint,
+  hard: boolean,
+  actor: Pick<CreateEventParams, 'actorType' | 'actorId' | 'actorUserId'>
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const repo = createIssueTransaction(tx)
+    const issue = await repo.retrieveIssueForUpdate(tenantId, id)
+    if (!issue || issue.deletedAt !== null) return false
+    await repo.createEvent({
+      id: generateId('issueEvent'),
+      tenantId,
+      issueId: id,
+      ...actor,
+      type: 'deleted',
+      createdAt: timestamp,
+    })
+    if (hard) await tx.issue.delete({ where: { id } })
+    else
+      await tx.issue.update({
+        where: { id },
+        data: { deletedAt: timestamp, updatedAt: timestamp },
+      })
+    return true
   })
-}
-
-export async function hardDelete(tenantId: string, id: string): Promise<void> {
-  await prisma.issue.delete({ where: { id } })
 }
 
 export async function getBatchEnrichment(issueIds: string[]): Promise<
@@ -448,7 +512,7 @@ export async function getBatchEnrichment(issueIds: string[]): Promise<
 export type DueIssueRow = {
   id: string
   tenantId: string
-  projectId: string
+  projectId: string | null
   status: string
   dueDate: bigint | null
 }
@@ -463,6 +527,7 @@ export async function listIssuesDueBetween(
       tenantId,
       deletedAt: null,
       dueDate: { gte: from, lte: to },
+      archivedAt: null,
     },
     select: {
       id: true,
@@ -481,16 +546,44 @@ export function createIssueTransaction(
   const transactionClient = txPrisma as IssueTransactionClient
   const txRepo: TransactionRepo = {
     transactionClient,
+    retrieveIssueForUpdate: async (tenantId, issueRef) => {
+      const byId = issueRef.startsWith('iss_')
+      await txPrisma.$queryRaw`SELECT id FROM projects_issues WHERE tenant_id = ${tenantId}
+        AND ((${byId} AND id = ${issueRef}) OR (NOT ${byId} AND identifier = ${issueRef.toUpperCase()})) FOR UPDATE`
+      return (await txPrisma.issue.findFirst({
+        where: {
+          tenantId,
+          ...(byId ? { id: issueRef } : { identifier: issueRef.toUpperCase() }),
+        },
+        include: {
+          project: { select: { key: true } },
+          labels: { include: { label: true } },
+        },
+      })) as IssueRow | null
+    },
     allocateIssueNumber: async (projectId: string) => {
-      const updated = await txPrisma.project.update({
+      const project = await txPrisma.project.findUniqueOrThrow({
         where: { id: projectId },
-        data: { nextIssueNumber: { increment: 1 } },
-        select: { id: true, key: true, nextIssueNumber: true },
+        select: { id: true, tenantId: true, key: true },
+      })
+      const allocation = await allocatePrefix(
+        txPrisma,
+        project.tenantId,
+        project.key
+      )
+      return { ...allocation, projectId: project.id }
+    },
+    allocateWorkspaceIssueNumber: async (tenantId: string) => {
+      const tenant = await txPrisma.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
       })
       return {
-        projectId: updated.id,
-        key: updated.key,
-        number: updated.nextIssueNumber - 1,
+        ...(await allocatePrefix(
+          txPrisma,
+          tenantId,
+          tenant.issuePrefix || 'ISS'
+        )),
+        projectId: null,
       }
     },
     createIssue: async (params: CreateIssueParams) => {
@@ -501,7 +594,32 @@ export function createIssueTransaction(
       return row as unknown as IssueRow
     },
     createEvent: async (params: CreateEventParams) => {
-      const row = await txPrisma.issueEvent.create({ data: params })
+      const actorType =
+        params.actorType ?? (params.actorUserId ? 'user' : 'system')
+      const actorId = params.actorId ?? params.actorUserId ?? null
+      const row = await txPrisma.issueEvent.create({
+        data: { ...params, actorType, actorId },
+      })
+      const event =
+        params.type === 'assigned' || params.type === 'unassigned'
+          ? 'assignee-changed'
+          : params.type
+      await txPrisma.activityEvent.create({
+        data: {
+          id: params.id,
+          tenantId: params.tenantId,
+          actorType,
+          actorId,
+          entityType: 'issue',
+          entityId: params.issueId,
+          eventType: `issue.${event.replaceAll('-', '_')}`,
+          metadata: {
+            from: params.fromValue?.slice(0, 500) ?? null,
+            to: params.toValue?.slice(0, 500) ?? null,
+          },
+          createdAt: params.createdAt,
+        },
+      })
       return row as unknown as IssueEventRow
     },
     setLabels: async (issueId: string, labelIds: string[]) => {
@@ -527,7 +645,10 @@ export function createIssueTransaction(
 export async function transaction<T>(
   callback: (tx: TransactionRepo) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction((tx) => callback(createIssueTransaction(tx)))
+  return prisma.$transaction((tx) => callback(createIssueTransaction(tx)), {
+    maxWait: 30_000,
+    timeout: 30_000,
+  })
 }
 
 export async function setIssueVisibility(
@@ -548,7 +669,13 @@ export async function listVisibleIssues(
   options: { limit: number; startingAfter?: string }
 ): Promise<IssueRow[]> {
   const rows = await prisma.issue.findMany({
-    where: { tenantId, projectId, clientVisible: true, deletedAt: null },
+    where: {
+      tenantId,
+      projectId,
+      clientVisible: true,
+      deletedAt: null,
+      archivedAt: null,
+    },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
@@ -557,3 +684,50 @@ export async function listVisibleIssues(
   return rows as IssueRow[]
 }
 import type { Prisma } from '../../db/generated/prisma/client.js'
+
+/** PostgreSQL upsert locks the prefix row until the Issue transaction commits. */
+async function allocatePrefix(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  prefix: string
+) {
+  const rows = await tx.$queryRaw<Array<{ number: number }>>`
+    INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+    VALUES (${tenantId}, ${prefix}, 2)
+    ON CONFLICT (tenant_id, prefix) DO UPDATE
+    SET next_number = projects_issue_sequences.next_number + 1
+    RETURNING next_number - 1 AS number
+  `
+  return { key: prefix, number: rows[0]!.number }
+}
+
+/** Import repair only: enriches missing type references without changing Issue semantics. */
+export async function backfillIssueTypeReferences(
+  tx: Prisma.TransactionClient,
+  tenantId: string
+) {
+  const task = await tx.workItemType.findFirst({
+    where: { tenantId, key: 'task', archivedAt: null },
+    select: { id: true },
+  })
+  if (task)
+    await tx.issue.updateMany({
+      where: { tenantId, typeKey: 'task', workItemTypeId: null },
+      data: { workItemTypeId: task.id },
+    })
+}
+
+export async function softDelete(
+  tenantId: string,
+  id: string,
+  deletedAt: bigint
+): Promise<void> {
+  await prisma.issue.update({
+    where: { id },
+    data: { deletedAt, updatedAt: deletedAt },
+  })
+}
+
+export async function hardDelete(tenantId: string, id: string): Promise<void> {
+  await prisma.issue.delete({ where: { id } })
+}

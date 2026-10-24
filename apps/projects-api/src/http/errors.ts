@@ -2,6 +2,7 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/issue-project-required': { message: 'Select a project for this issue before using this operation.', httpStatus: 422 as HttpStatusCode },
   'projects/resume-assignment-not-found': {
     message: 'No eligible existing assignment matches this continuation.',
     httpStatus: 404 as HttpStatusCode,

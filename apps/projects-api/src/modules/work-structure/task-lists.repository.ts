@@ -51,10 +51,7 @@ export async function taskListProgress(tenantId: string, taskListId: string) {
     prisma.issue.count({
       where: {
         ...where,
-        OR: [
-          { workflowState: { is: { category: 'completed' } } },
-          { workflowStateId: null, status: 'done' },
-        ],
+        workflowState: { is: { category: 'completed' } },
       },
     }),
   ])

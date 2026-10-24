@@ -60,6 +60,7 @@ export async function listIssueDiscussions(
 ) {
   const issue = await issues.retrieve(organizationId, issueRef)
   if (issue.error) return issue
+  if (!issue.data.projectId) return { data: [], error: null }
   const rows = await repository.listIssueDiscussions(
     issue.data.tenantId,
     issue.data.projectId,

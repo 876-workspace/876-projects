@@ -7,10 +7,7 @@ export async function milestoneProgress(tenantId: string, milestoneId: string) {
     prisma.issue.count({
       where: {
         ...where,
-        OR: [
-          { workflowState: { is: { category: 'completed' } } },
-          { workflowStateId: null, status: 'done' },
-        ],
+        workflowState: { is: { category: 'completed' } },
       },
     }),
   ])

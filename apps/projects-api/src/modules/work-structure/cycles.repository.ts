@@ -61,10 +61,7 @@ export async function cycleProgress(tenantId: string, cycleId: string) {
     prisma.issue.findMany({
       where: {
         ...where,
-        OR: [
-          { workflowState: { is: { category: 'completed' } } },
-          { workflowStateId: null, status: 'done' },
-        ],
+        workflowState: { is: { category: 'completed' } },
       },
       select: { id: true, estimate: true, completedAt: true },
     }),

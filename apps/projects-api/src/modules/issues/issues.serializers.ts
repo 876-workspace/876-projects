@@ -23,7 +23,7 @@ export type IssueRow = {
   }>
   id: string
   tenantId: string
-  projectId: string
+  projectId: string | null
   number: number
   identifier: string
   title: string
@@ -51,12 +51,15 @@ export type IssueRow = {
   startedAt: bigint | number | null
   completedAt: bigint | number | null
   canceledAt: bigint | number | null
+  archivedAt?: bigint | number | null
+  creatorActorType?: string
+  creatorActorId?: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
   project?: {
     key: string
-  }
+  } | null
   labels?: Array<{
     label: LabelRow
   }>
@@ -71,6 +74,8 @@ export type IssueEventRow = {
   tenantId?: string
   issueId: string
   actorUserId: string | null
+  actorType?: string
+  actorId?: string | null
   type: string
   fromValue: string | null
   toValue: string | null
@@ -82,7 +87,7 @@ export type SerializedIssue = {
   object: 'projects.issue'
   id: string
   tenantId: string
-  projectId: string
+  projectId: string | null
   projectKey: string
   number: number
   identifier: string
@@ -117,6 +122,9 @@ export type SerializedIssue = {
   startedAt: number | null
   completedAt: number | null
   canceledAt: number | null
+  archivedAt: number | null
+  creatorActorType: string
+  creatorActorId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -132,6 +140,8 @@ export type SerializedIssueEvent = {
   id: string
   issueId: string
   actorUserId: string | null
+  actorType?: string
+  actorId?: string | null
   type: string
   fromValue: string | null
   toValue: string | null
@@ -218,6 +228,10 @@ export function serializeIssue(
     startedAt: nullableFromDbUnixSeconds(row.startedAt),
     completedAt: nullableFromDbUnixSeconds(row.completedAt),
     canceledAt: nullableFromDbUnixSeconds(row.canceledAt),
+    archivedAt: nullableFromDbUnixSeconds(row.archivedAt),
+    creatorActorType:
+      row.creatorActorType ?? (row.creatorUserId ? 'user' : 'system'),
+    creatorActorId: row.creatorActorId ?? row.creatorUserId,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -228,7 +242,10 @@ export function serializeIssueEvent(row: IssueEventRow): SerializedIssueEvent {
     object: 'projects.issue-event',
     id: row.id,
     issueId: row.issueId,
-    actorUserId: row.actorUserId,
+    actorUserId:
+      !row.actorType || row.actorType === 'user' ? row.actorUserId : null,
+    actorType: row.actorType ?? (row.actorUserId ? 'user' : 'system'),
+    actorId: row.actorId ?? row.actorUserId,
     type: row.type,
     fromValue: row.fromValue,
     toValue: row.toValue,

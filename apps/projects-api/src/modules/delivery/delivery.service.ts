@@ -154,7 +154,9 @@ export async function validateExecution(
 
 async function resolveIssue(organizationId: string, issueRef: string) {
   const result = await issues.retrieve(organizationId, issueRef)
-  return result.error === null ? result.data : null
+  return result.error === null && result.data.projectId
+    ? { ...result.data, projectId: result.data.projectId }
+    : null
 }
 
 function now() {

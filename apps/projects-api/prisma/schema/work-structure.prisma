@@ -39,6 +39,7 @@ model WorkflowState {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issues Issue[]
 
+  @@unique([id, tenantId])
   @@unique([tenantId, key])
   @@index([tenantId, category])
   @@map("projects_workflow_states")

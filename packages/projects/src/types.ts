@@ -540,7 +540,7 @@ export const issueSchema = z.object({
   object: z.literal('projects.issue'),
   id: z.string(),
   tenantId: z.string(),
-  projectId: z.string(),
+  projectId: z.string().nullable(),
   projectKey: z.string(),
   number: z.number(),
   identifier: z.string(),
@@ -575,6 +575,9 @@ export const issueSchema = z.object({
   startedAt: z.number().nullable(),
   completedAt: z.number().nullable(),
   canceledAt: z.number().nullable(),
+  archivedAt: z.number().nullable().optional(),
+  creatorActorType: z.enum(['user', 'agent', 'system']).optional(),
+  creatorActorId: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -634,7 +637,13 @@ export type UpdateDevelopmentLinkInput = {
   metadata?: Record<string, unknown> | null
 }
 
+export type IssueActor = {
+  type: 'user' | 'agent' | 'system'
+  id?: string | null
+}
 export const issueEventSchema = z.object({
+  actorType: z.enum(['user', 'agent', 'system']).optional(),
+  actorId: z.string().nullable().optional(),
   object: z.literal('projects.issue-event'),
   id: z.string(),
   issueId: z.string(),
@@ -1158,6 +1167,7 @@ export interface AddProjectMemberInput {
 }
 
 export interface ListIssuesQuery {
+  statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   milestoneId?: string
@@ -1170,6 +1180,8 @@ export interface ListIssuesQuery {
   q?: string
   updatedSince?: number
   includeDeleted?: boolean
+  includeArchived?: boolean
+  creator?: string
   order?: IssueOrder
   limit?: number
   startingAfter?: string
@@ -1177,7 +1189,8 @@ export interface ListIssuesQuery {
 }
 
 export interface CreateIssueInput {
-  projectId?: string
+  actor?: IssueActor
+  projectId?: string | null
   title: string
   summary?: string | null
   description?: string | null
@@ -1202,7 +1215,8 @@ export interface CreateIssueInput {
 }
 
 export interface UpdateIssueInput {
-  projectId?: string
+  actor?: IssueActor
+  projectId?: string | null
   title?: string
   summary?: string | null
   description?: string | null

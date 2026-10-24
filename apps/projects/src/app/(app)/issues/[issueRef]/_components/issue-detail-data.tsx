@@ -130,7 +130,7 @@ export async function IssueDetailData({
     customFields: fieldsResult.data?.data ?? [],
     userLabels: membersResult.labels,
     issuesHref: '/issues',
-    projectHref: `/projects/${issue.projectId}`,
+    projectHref: issue.projectId ? `/projects/${issue.projectId}` : undefined,
   }
   const editHref = `/issues/${issue.identifier}/edit`
   const appOrigin =
@@ -294,7 +294,7 @@ export async function IssueDetailData({
                   </Suspense>
                 }
               />
-              {canViewDocs ? (
+              {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
                     <p
@@ -407,14 +407,14 @@ export async function IssueDetailData({
                     </span>
                   }
                 >
-                  <ExternalTrackingData
+                  {issue.projectId ? <ExternalTrackingData
                     orgId={orgId}
                     issueRef={issue.identifier}
                     projectId={issue.projectId}
                     title={issue.title}
                     canEdit={canEdit}
                     internalTypeKey={issue.typeKey}
-                  />
+                  /> : null}
                 </Suspense>
               }
             />

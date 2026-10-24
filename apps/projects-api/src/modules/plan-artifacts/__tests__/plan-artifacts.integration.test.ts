@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { createHash } from 'node:crypto'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -439,7 +440,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
 
     it('keeps plan revisions and run pins on the original version after republish', async () => {
       const issueId = generateId('issue')
-      await prisma.issue.create({
+      await createIssueFixture({
         data: {
           id: issueId,
           tenantId,

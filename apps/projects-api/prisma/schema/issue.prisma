@@ -1,14 +1,14 @@
 model Issue {
   id             String  @id
   tenantId       String  @map("tenant_id")
-  projectId      String  @map("project_id")
+  projectId      String? @map("project_id")
   number         Int
   identifier     String                        // "CONSOLE-12"
   title          String
   description    String?
   summary        String? // Human-facing plain-text overview (≤ 280 chars for new writes, no markdown)
   status         String  @default("todo")      // backlog|todo|in-progress|in-review|done|canceled
-  workflowStateId String? @map("workflow_state_id")
+  workflowStateId String  @map("workflow_state_id")
   typeKey        String  @default("task") @map("type_key")
   workItemTypeId String? @map("work_item_type_id")
   workKind       String? @map("work_kind")
@@ -29,19 +29,22 @@ model Issue {
   startedAt      BigInt? @map("started_at")
   completedAt    BigInt? @map("completed_at")
   canceledAt     BigInt? @map("canceled_at")
+  archivedAt     BigInt? @map("archived_at")
+  creatorActorType String @default("system") @map("creator_actor_type")
+  creatorActorId String? @map("creator_actor_id")
   deletedAt      BigInt? @map("deleted_at")
   createdAt      BigInt  @map("created_at")
   updatedAt      BigInt  @map("updated_at")
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project  Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project  Project?     @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Restrict)
   parent   Issue?       @relation("IssueSubIssues", fields: [parentIssueId], references: [id], onDelete: SetNull)
   children Issue[]      @relation("IssueSubIssues")
   labels   IssueLabel[]
   comments Comment[]
   discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
-  workflowState WorkflowState? @relation(fields: [workflowStateId], references: [id], onDelete: Restrict)
+  workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
   workItemType WorkItemType? @relation(fields: [workItemTypeId], references: [id], onDelete: Restrict)
   milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
@@ -64,7 +67,13 @@ model Issue {
   externalPublications ExternalPublication[]
 
   @@unique([tenantId, identifier])
-  @@unique([projectId, number])
+  // Number belongs to the original prefix, even after a move.
+  @@unique([id, tenantId])
+  @@index([tenantId, archivedAt, updatedAt])
+  @@index([projectId, archivedAt, updatedAt])
+  @@index([assigneeUserId, archivedAt, updatedAt])
+  @@index([workflowStateId, archivedAt])
+  @@index([creatorUserId, archivedAt])
   @@index([tenantId, status])
   @@index([tenantId, assigneeUserId])
   @@index([tenantId, updatedAt])
@@ -97,10 +106,13 @@ model Comment {
 }
 
 model IssueEvent {
+  ordinal     BigInt @unique @default(autoincrement())
   id          String  @id
   tenantId    String  @map("tenant_id")
   issueId     String  @map("issue_id")
   actorUserId String? @map("actor_user_id")
+  actorType   String @default("system") @map("actor_type")
+  actorId     String? @map("actor_id")
   type        String
   fromValue   String? @map("from_value")
   toValue     String? @map("to_value")
