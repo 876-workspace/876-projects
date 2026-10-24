@@ -1,7 +1,7 @@
 import { serviceFailure } from '@/app/api/_lib/reporting-api'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
-import { LIVE_DELIVERY_FLAG } from '@/lib/features'
+import { AGENTS_FLAG } from '@/lib/features'
 
 export async function GET(
   request: Request,
@@ -10,7 +10,7 @@ export async function GET(
   const auth = await requireApiAccess({
     module: 'delivery',
     permission: 'delivery.view',
-    feature: LIVE_DELIVERY_FLAG,
+    feature: AGENTS_FLAG,
   })
   if (auth.response) return auth.response
   const { sessionId } = await context.params

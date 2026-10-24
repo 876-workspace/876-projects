@@ -6,7 +6,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { AgentsPage } from '@/features/agents/agents-page'
-import { LIVE_DELIVERY_FLAG } from '@/lib/features'
+import { AGENTS_FLAG } from '@/lib/features'
 
 export const metadata: Metadata = { title: 'Agents' }
 function serverTime() {
@@ -21,7 +21,7 @@ export default async function Page({
   await requireAppAccess({
     module: 'delivery',
     permission: 'delivery.view',
-    feature: LIVE_DELIVERY_FLAG,
+    feature: AGENTS_FLAG,
   })
   const { orgId } = await requireProjectsContext()
   const result = await projects.agentSessions.list(orgId, {

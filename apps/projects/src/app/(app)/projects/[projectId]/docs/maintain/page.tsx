@@ -64,7 +64,7 @@ export default async function DocsMaintainPage({
       <DocsModeToggle base={base} userId={userId} canMaintain mode="maintain" />
       <ProjectsPageHeader
         title="Maintain"
-        description="Docs health at maintainer density: coverage, obligations, proposed names, stale bindings, and the software map behind the reader."
+        description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
       />
       <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
@@ -195,14 +195,6 @@ async function DocsCoverage({
                     {entry.entityName}
                   </Link>
                   <StatusDot tone="neutral">{entry.state}</StatusDot>
-                  {entry.openObligations ? (
-                    <span className="text-fg-muted">
-                      {entry.openObligations} open{' '}
-                      {entry.openObligations === 1
-                        ? 'obligation'
-                        : 'obligations'}
-                    </span>
-                  ) : null}
                 </li>
               ))}
             </ul>
@@ -230,41 +222,6 @@ async function DocsCoverage({
               ))}
             </ul>
           </>
-        ) : null}
-        <h3 className="text-fg text-small mt-5 font-medium">
-          Obligations and Docs debt
-        </h3>
-        {coverage.obligations.length ? (
-          <ul className="text-small mt-1 flex flex-col gap-2">
-            {coverage.obligations.map((obligation) => (
-              <li
-                key={obligation.id}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1"
-              >
-                <StatusDot
-                  tone={obligation.state === 'blocked' ? 'warning' : 'neutral'}
-                >
-                  Tier {obligation.tier} · {obligation.state}
-                </StatusDot>
-                <span className="text-fg-muted">{obligation.reason}</span>
-                <Link
-                  className={linkClass}
-                  href={`/delivery/runs/${encodeURIComponent(obligation.runId)}`}
-                >
-                  View Run
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-fg-muted text-small mt-1">
-            No open or blocked Docs obligations.
-          </p>
-        )}
-        {coverage.obligations.length === 50 ? (
-          <p className="text-fg-muted text-caption mt-1">
-            Showing the 50 highest-priority open obligations.
-          </p>
         ) : null}
       </ProjectsCard>
     </section>

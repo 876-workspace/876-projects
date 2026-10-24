@@ -82,7 +82,7 @@ export const navConfig = defineNavigation([
         requires: {
           module: 'delivery',
           permission: 'delivery.view',
-          feature: 'projects-live-delivery',
+          feature: 'projects-agents',
         },
       },
       {

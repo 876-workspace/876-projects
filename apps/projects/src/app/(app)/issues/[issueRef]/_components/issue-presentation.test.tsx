@@ -188,17 +188,17 @@ describe('IssueMetaRail', () => {
     expect(markup).toContain('Overdue')
   })
 
-  it('shows Goal for the goal type', () => {
+  it('shows custom issue type names', () => {
     const markup = renderToStaticMarkup(
       <IssueMetaRail
         issue={makeIssue({
-          typeKey: 'goal',
-          type: { key: 'goal', name: 'Goal', hierarchyLevel: 2 },
+          typeKey: 'initiative',
+          type: { key: 'initiative', name: 'Initiative', hierarchyLevel: 2 },
         })}
       />
     )
 
-    expect(markup).toContain('Goal')
+    expect(markup).toContain('Initiative')
     expect(markup).not.toContain('Epic')
   })
 })

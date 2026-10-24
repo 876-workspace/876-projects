@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { ActiveNowData } from '@/features/delivery/components/active-now-data'
+import { AgentSessionsData } from '@/features/delivery/components/agent-sessions-data'
 import { LifecycleHealthData } from '@/features/delivery/components/lifecycle-health-data'
 import {
   requireAppAccess,
@@ -43,12 +43,11 @@ export default async function DeliveryLandingPage() {
           Delivery attempts
         </h2>
         <p className="text-fg-muted text-small mb-3">
-          Live work requires a fresh observed runtime. Unfinished attempts
-          without a signal remain visible for recovery.
+          Agent sessions show current work and worker progress.
         </p>
         <ProjectsCard>
           <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
-            <ActiveNowData orgId={orgId} limit={100} />
+            <AgentSessionsData orgId={orgId} limit={100} />
           </Suspense>
         </ProjectsCard>
       </section>

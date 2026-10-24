@@ -3,7 +3,7 @@ import type {
   LiveSnapshotResult,
   LiveRefreshUpdate,
   LiveSnapshotRequest,
-} from '@/types/live-delivery-client'
+} from '@/types/agent-session-polling'
 import { LiveRefreshController } from './live-refresh-controller'
 
 function deferred<T>() {

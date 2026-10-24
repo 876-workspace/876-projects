@@ -10,7 +10,7 @@ import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-stat
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree'
 import { DocsReference } from './docs-reference'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { docsPublicationLabel } from '@876/projects/docs-reflex'
+import { docsPublicationLabel } from '@876/projects/docs-publication'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'

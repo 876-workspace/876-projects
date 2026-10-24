@@ -12,12 +12,12 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { useLiveSnapshot } from '@/features/live/hooks/use-live-snapshot'
-import { formatCompactRelativeTime } from '@/features/live/relative-time'
+import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
+import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
-} from '@/types/live-delivery-client'
+} from '@/types/agent-session-polling'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -83,11 +83,7 @@ export function AgentSessionRow({
         style={{ marginLeft: Math.min(session.depth, 12) * 20 }}
       >
         <div className="flex flex-wrap items-center gap-3">
-          <StatusDot
-            tone={stateTone[state]}
-            label={state}
-            className="size-2"
-          />
+          <StatusDot tone={stateTone[state]} label={state} className="size-2" />
           <button
             className="text-fg min-h-11 text-left text-sm font-medium"
             aria-pressed={

@@ -6,7 +6,7 @@ import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
   RefreshReason,
-} from '@/types/live-delivery-client'
+} from '@/types/agent-session-polling'
 
 export const LIVE_REQUEST_TIMEOUT_MS = 10_000
 const COALESCE_MS = 75

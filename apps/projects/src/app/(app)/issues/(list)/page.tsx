@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 
 import { IssueFilterBar } from '@/features/projects/components/issue-filter-bar'
 import { IssuesData } from '@/features/projects/components/issues-data'
-import { ActiveNowData } from '@/features/delivery/components/active-now-data'
+import { AgentSessionsData } from '@/features/delivery/components/agent-sessions-data'
 import { parseIssueFilters } from '@/features/projects/issue-filters'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -178,7 +178,7 @@ export default async function IssuesPage({ searchParams }: Props) {
         <div className="mt-8">
           <ProjectsTableCard title="Active now">
             <Suspense fallback={null}>
-              <ActiveNowData orgId={orgId} limit={5} />
+              <AgentSessionsData orgId={orgId} limit={5} />
             </Suspense>
           </ProjectsTableCard>
         </div>

@@ -7,19 +7,18 @@ these reads.
 
 ## Reads (all project-scoped, internal key + `documentation` module)
 
-| Need               | Route                                              |
-| ------------------ | -------------------------------------------------- |
-| Navigation tree    | `GET /docs/pages`                                  |
-| Page detail        | `GET /docs/pages/by-key?key=<key>`                 |
-| Page by id         | `GET /docs/pages/<pageRef>`                        |
-| Revision history   | `GET /docs/pages/<pageRef>/revisions`              |
-| Reviewer draft     | `GET /docs/pages/<pageRef>/review`                 |
-| Search             | `GET /docs/search`                                 |
-| Coverage/backfill  | `GET /docs/coverage`                               |
+| Need              | Route                                 |
+| ----------------- | ------------------------------------- |
+| Navigation tree   | `GET /docs/pages`                     |
+| Page detail       | `GET /docs/pages/by-key?key=<key>`    |
+| Page by id        | `GET /docs/pages/<pageRef>`           |
+| Revision history  | `GET /docs/pages/<pageRef>/revisions` |
+| Reviewer draft    | `GET /docs/pages/<pageRef>/review`    |
+| Search            | `GET /docs/search`                    |
+| Coverage/backfill | `GET /docs/coverage`                  |
 
 The SDK mirrors these under `client.docs` (`pages`, `pageByKey`,
-`revisions`, `search`, `coverage`). `docs_context` carries a bounded
-coverage summary (`counts` + up to 5 `next` candidates) for agents.
+`revisions`, `search`, `coverage`). Agents use `docs_check` for source coverage.
 
 ## Deep links
 

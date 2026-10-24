@@ -6,8 +6,8 @@ import type {
   LiveRefreshDiagnostics,
   LiveSnapshotRequest,
   LiveSnapshotResult,
-} from '@/types/live-delivery-client'
-import { LiveRefreshController } from '../live-refresh-controller'
+} from '@/types/agent-session-polling'
+import { LiveRefreshController } from './live-refresh-controller'
 import { useNow } from './use-now'
 
 export function useLiveSnapshot<T>(

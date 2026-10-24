@@ -76,7 +76,7 @@ export default async function NewDocsPage({
       redirect(
         `${base}/new?error=${encodeURIComponent('Provide a title, page key, summary and content.')}`
       )
-    const result = await projects.docs.apply(orgId, projectId, input.data)
+    const result = await projects.docs.patch(orgId, projectId, input.data)
     if (result.error)
       redirect(`${base}/new?error=${encodeURIComponent(result.error.message)}`)
     if (result.data.operation !== 'patch')

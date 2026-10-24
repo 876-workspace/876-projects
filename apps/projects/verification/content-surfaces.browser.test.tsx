@@ -8,7 +8,6 @@ import {
 import { ProjectsTableCard } from '../src/design-system/data/projects-table-card'
 import { ProjectsTabStrip } from '../src/design-system/layout/projects-tab-strip'
 import '../src/app/globals.css'
-import { LiveTodos } from '../src/features/live/components/live-todos'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/record/section-7' }))
 
@@ -31,20 +30,6 @@ let root: Root | undefined
 afterEach(() => {
   root?.unmount()
   document.body.replaceChildren()
-})
-
-it('indicates todo states with icons without status text beside titles', async () => {
-  const host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-  root.render(<LiveTodos runId="run-1" updatedAt={1000} now={1000} />)
-  for (const name of ['Pending', 'In progress', 'Completed'])
-    await expect.element(page.getByRole('img', { name })).toBeVisible()
-  expect(host.querySelector('ul')!.textContent).toBe('Change 0Change 1Change 2')
-  const progress = host.querySelector<HTMLElement>(
-    '[aria-label="In progress"]'
-  )!
-  expect(getComputedStyle(progress).animationName).toBe('spin')
 })
 
 for (const width of [320, 390, 1024])

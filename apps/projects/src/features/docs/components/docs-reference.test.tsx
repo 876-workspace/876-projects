@@ -169,7 +169,7 @@ describe('typed Docs reference', () => {
         generated={generated('mcp-tool-registry', {
           tools: [
             {
-              name: 'docs_context',
+              name: 'docs_check',
               description: 'Read the Docs working set.',
               inputSchema: {
                 type: 'object',
@@ -187,7 +187,7 @@ describe('typed Docs reference', () => {
         })}
       />
     )
-    expect(screen.getByRole('heading', { name: 'docs_context' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'docs_check' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Input' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Output' })).toBeTruthy()
     expect(screen.getByText('Examples')).toBeTruthy()

@@ -35,7 +35,7 @@ it('requires delivery access and the existing feature flag before either SDK cal
   expect(mocks.auth).toHaveBeenCalledWith({
     module: 'delivery',
     permission: 'delivery.view',
-    feature: 'projects-live-delivery',
+    feature: 'projects-agents',
   })
 })
 it('validates filters and rejects a caller-selected organization', async () => {

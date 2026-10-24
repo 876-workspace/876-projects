@@ -11,9 +11,6 @@ import type {
   AiModelObservation,
 } from '@876/projects/contracts'
 
-import type { ActiveDeliveryWorkList } from '@876/projects'
-import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
-import type { LiveRunTasks } from '@/types/live-run-tasks'
 import { request } from './request'
 
 export const deliveryClient = {
@@ -47,12 +44,6 @@ export const deliveryClient = {
       `/api/delivery/executions/${encodeURIComponent(executionId)}/timeline?cursor=${encodeURIComponent(cursor)}`
     )
   },
-  runTasks(runId: string, signal?: AbortSignal) {
-    return request<LiveRunTasks>(
-      `/api/delivery/runs/${encodeURIComponent(runId)}/tasks`,
-      { signal }
-    )
-  },
   reconcileObservation(id: string, body: AiObservationResolutionInput) {
     return request<AiModelObservation>(
       `/api/ai-catalog/observations/${encodeURIComponent(id)}/reconcile`,
@@ -74,25 +65,6 @@ export const deliveryClient = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ isEnabled }),
     })
-  },
-  active(
-    limit: number,
-    signal?: AbortSignal,
-    liveOnly = false,
-    startingAfter?: string
-  ) {
-    const search = new URLSearchParams({ limit: String(limit) })
-    if (liveOnly) search.set('liveOnly', 'true')
-    if (startingAfter) search.set('starting_after', startingAfter)
-    return request<ActiveDeliveryWorkList>(`/api/delivery/active?${search}`, {
-      signal,
-    })
-  },
-  activeScopes(limit = 25, signal?: AbortSignal) {
-    return request<ActiveDeliveryScopeList>(
-      `/api/delivery/active-scopes?limit=${limit}`,
-      { signal }
-    )
   },
   searchTranscript(
     runId: string,
