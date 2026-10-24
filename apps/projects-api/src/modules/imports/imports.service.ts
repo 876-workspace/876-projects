@@ -349,7 +349,7 @@ async function commitRow(
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.typeKey ? { typeKey: item.typeKey } : {}),
       ...(item.assigneeUserId ? { assigneeUserId: item.assigneeUserId } : {}),
-      ...(item.milestoneId ? { milestoneId: item.milestoneId } : {}),
+      ...(item.goalId ? { goalId: item.goalId } : {}),
       ...(item.estimate !== null && item.estimate !== undefined
         ? { estimate: item.estimate }
         : {}),

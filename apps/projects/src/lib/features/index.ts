@@ -22,7 +22,7 @@ const UI_FEATURES: ProjectsUiFeatures = {
   orgSwitcher: true,
 }
 
-export const LIVE_DELIVERY_FLAG = 'projects-live-delivery'
+export const AGENTS_FLAG = 'projects-agents'
 export const resolveEnabledFeatures = cache(
   async (userId: string, organizationId: string) => {
     try {

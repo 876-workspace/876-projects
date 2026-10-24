@@ -31,10 +31,7 @@ function earlier(left: bigint | null, right: bigint | null) {
   return left < right ? left : right
 }
 
-async function reconcile(
-  tenantId: string,
-  execution: ReconciliationExecution
-) {
+async function reconcile(tenantId: string, execution: ReconciliationExecution) {
   const session = execution.harnessSessionId
     ? await repository.findSession(tenantId, execution.harnessSessionId)
     : execution.sourceRef
@@ -48,10 +45,19 @@ async function reconcile(
   )
   for (const transcript of transcriptRows) {
     if (transcript.scope === 'session') {
-      if (!execution.harnessSessionId || execution.harnessSessionId !== session.id)
+      if (
+        !execution.harnessSessionId ||
+        execution.harnessSessionId !== session.id
+      )
         continue
-      const startedAt = later(transcript.startedAt, timestamp(execution.startedAt))
-      const endedAt = earlier(transcript.endedAt, timestamp(execution.finishedAt))
+      const startedAt = later(
+        transcript.startedAt,
+        timestamp(execution.startedAt)
+      )
+      const endedAt = earlier(
+        transcript.endedAt,
+        timestamp(execution.finishedAt)
+      )
       if (startedAt !== null && endedAt !== null && endedAt < startedAt)
         continue
       await repository.upsertTranscriptSegment({

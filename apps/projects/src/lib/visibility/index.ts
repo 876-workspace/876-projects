@@ -8,7 +8,7 @@ import {
   visibilityResultSchema,
   type VisibilityResult as VisibilityPayload,
 } from '@876/projects'
-import { milestoneCommentSchema } from '@876/projects/contracts'
+import { goalCommentSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import type { VisibilityError, VisibilitySubject } from '@/types/visibility'
@@ -46,10 +46,10 @@ function subjectPath(orgId: string, subject: VisibilitySubject): string {
       return `/v1/organizations/${org}/issues/${encodeURIComponent(subject.issueRef)}/client-visibility`
     case 'issue-comment':
       return `/v1/organizations/${org}/issues/${encodeURIComponent(subject.issueRef)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
-    case 'milestone':
-      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.milestoneId)}/client-visibility`
-    case 'milestone-comment':
-      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.milestoneId)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
+    case 'goal':
+      return `/v1/organizations/${org}/goals/${encodeURIComponent(subject.goalId)}/client-visibility`
+    case 'goal-comment':
+      return `/v1/organizations/${org}/goals/${encodeURIComponent(subject.goalId)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
     case 'attachment-link':
       return `/v1/organizations/${org}/projects/${encodeURIComponent(subject.projectId)}/attachment-links/${encodeURIComponent(subject.attachmentId)}/client-visibility`
   }
@@ -59,7 +59,7 @@ function toError(code: string, message: string): VisibilityError {
   if (
     code === 'projects/issue-not-found' ||
     code === 'projects/comment-not-found' ||
-    code === 'projects/milestone-not-found' ||
+    code === 'projects/goal-not-found' ||
     code === 'projects/attachment-not-found' ||
     code === 'projects/client-grant-not-found'
   )
@@ -70,7 +70,7 @@ function toError(code: string, message: string): VisibilityError {
 /**
  * Toggles per-record client visibility against the owning service.
  *
- * The typed package has no visibility verbs for issues, milestones, or
+ * The typed package has no visibility verbs for issues, goals, or
  * comments yet (only discussions do), so this thin helper issues the same
  * internal `PATCH .../client-visibility` call the package would and
  * validates the answer with the shared `visibilityResultSchema`. Migrate
@@ -157,7 +157,7 @@ const issueVisibilitySchema = z
 const issueCommentVisibilitySchema = commentSchema.extend({
   clientVisible: z.boolean().optional(),
 })
-const milestoneCommentVisibilitySchema = milestoneCommentSchema.extend({
+const goalCommentVisibilitySchema = goalCommentSchema.extend({
   clientVisible: z.boolean().optional(),
 })
 
@@ -236,12 +236,12 @@ export async function getIssueVisibility(
   return result.data.clientVisible ?? null
 }
 
-export async function getMilestoneVisibility(
+export async function getGoalVisibility(
   orgId: string,
-  milestoneId: string
+  goalId: string
 ): Promise<boolean | null> {
   const result = await getInternal(
-    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(milestoneId)}`,
+    `/v1/organizations/${encodeURIComponent(orgId)}/goals/${encodeURIComponent(goalId)}`,
     clientVisibleSchema
   )
   if (!result.data) return null
@@ -268,15 +268,15 @@ export async function listIssueCommentVisibility(
   )
 }
 
-export async function listMilestoneCommentVisibility(
+export async function listGoalCommentVisibility(
   orgId: string,
-  milestoneId: string
+  goalId: string
 ): Promise<Readonly<Record<string, boolean>>> {
   const result = await getInternal(
-    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(milestoneId)}/comments`,
+    `/v1/organizations/${encodeURIComponent(orgId)}/goals/${encodeURIComponent(goalId)}/comments`,
     z
       .object({
-        data: z.array(milestoneCommentVisibilitySchema),
+        data: z.array(goalCommentVisibilitySchema),
       })
       .passthrough()
   )

@@ -15,7 +15,7 @@ const updateTaskListSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(100).optional(),
     description: z.string().trim().nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),
@@ -27,7 +27,7 @@ const updateTaskListSchema = z
 
 function errorStatus(code: string): 400 | 404 {
   return code === 'projects/task-list-not-found' ||
-    code === 'projects/milestone-not-found'
+    code === 'projects/goal-not-found'
     ? 404
     : 400
 }

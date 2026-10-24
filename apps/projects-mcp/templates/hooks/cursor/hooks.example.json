@@ -3,44 +3,39 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 15
+        "command": "eight76 hook cursor sessionStart",
+        "timeout": 2
       }
     ],
     "preCompact": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 60
+        "command": "eight76 hook cursor preCompact",
+        "timeout": 2
       }
     ],
     "postToolUse": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 15
+        "command": "eight76 hook cursor postToolUse",
+        "timeout": 2,
+        "matcher": "TodoWrite|MCP:.*session_start"
       }
     ],
-    "postToolUseFailure": [
+    "subagentStart": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 15
+        "command": "eight76 hook cursor subagentStart",
+        "timeout": 2
       }
     ],
     "subagentStop": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 60
-      }
-    ],
-    "stop": [
-      {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 60
+        "command": "eight76 hook cursor subagentStop",
+        "timeout": 2
       }
     ],
     "sessionEnd": [
       {
-        "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook cursor",
-        "timeout": 15
+        "command": "eight76 hook cursor sessionEnd",
+        "timeout": 2
       }
     ]
   }

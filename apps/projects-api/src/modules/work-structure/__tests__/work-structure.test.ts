@@ -77,12 +77,12 @@ const {
     archiveWorkflowState: vi.fn(),
     countActiveWorkflowStates: vi.fn(),
     countIssuesForWorkflowState: vi.fn(),
-    listMilestones: vi.fn(),
-    retrieveMilestone: vi.fn(),
-    retrieveMilestoneByKey: vi.fn(),
-    createMilestone: vi.fn(),
-    updateMilestone: vi.fn(),
-    deleteMilestone: vi.fn(),
+    listGoals: vi.fn(),
+    retrieveGoal: vi.fn(),
+    retrieveGoalByKey: vi.fn(),
+    createGoal: vi.fn(),
+    updateGoal: vi.fn(),
+    deleteGoal: vi.fn(),
     listCustomFields: vi.fn(),
     retrieveCustomField: vi.fn(),
     retrieveCustomFieldByKey: vi.fn(),
@@ -148,7 +148,7 @@ const workflowState = {
   createdAt: 10n,
   updatedAt: 11n,
 }
-const milestone = {
+const goal = {
   id: 'ms_v1',
   tenantId: tenant.id,
   projectId: 'prj_a',
@@ -197,7 +197,7 @@ beforeEach(() => {
   })
   repository.retrieveWorkflowState.mockResolvedValue(workflowState)
   repository.retrieveWorkItemType.mockResolvedValue(workItemType)
-  repository.retrieveMilestone.mockResolvedValue(milestone)
+  repository.retrieveGoal.mockResolvedValue(goal)
   repository.retrieveCustomField.mockResolvedValue(customField)
   repository.listCustomFieldValues.mockResolvedValue([])
   repository.countActiveWorkflowStates.mockResolvedValue(2)
@@ -377,8 +377,8 @@ describe('work structure service', () => {
       createdAt: 10,
       updatedAt: 11,
     })
-    expect(serializers.serializeMilestone(milestone)).toEqual({
-      object: 'projects.milestone',
+    expect(serializers.serializeGoal(goal)).toEqual({
+      object: 'projects.goal',
       id: 'ms_v1',
       tenantId: tenant.id,
       projectId: 'prj_a',

@@ -14,12 +14,7 @@ export const TIMESHEET_STATUSES = [
   'rejected',
 ] as const
 
-export const TIME_SUMMARY_GROUPS = [
-  'project',
-  'user',
-  'issue',
-  'day',
-] as const
+export const TIME_SUMMARY_GROUPS = ['project', 'user', 'issue', 'day'] as const
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -44,7 +39,7 @@ export const createTimeEntryBodySchema = z
     userId: z.string().trim().min(1),
     projectId: z.string().trim().min(1),
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     taskListId: z.string().trim().min(1).nullable().optional(),
     startedAt: z.number().int().nonnegative(),
     endedAt: z.number().int().nonnegative(),
@@ -64,7 +59,7 @@ export const updateTimeEntryBodySchema = z
     userId: z.string().trim().min(1),
     projectId: z.string().trim().min(1).optional(),
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     taskListId: z.string().trim().min(1).nullable().optional(),
     startedAt: z.number().int().nonnegative().optional(),
     endedAt: z.number().int().nonnegative().nullable().optional(),
@@ -95,7 +90,8 @@ export const listTimeEntriesQuerySchema = z
     approvalStatus: z.enum(TIME_APPROVAL_STATUSES).optional(),
   })
   .refine(
-    (data) => data.from === undefined || data.to === undefined || data.to >= data.from,
+    (data) =>
+      data.from === undefined || data.to === undefined || data.to >= data.from,
     { message: 'Query param to must be at or after from' }
   )
 
@@ -105,7 +101,7 @@ export const startTimerBodySchema = z.strictObject({
   userId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
   issueId: z.string().trim().min(1).nullable().optional(),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   taskListId: z.string().trim().min(1).nullable().optional(),
   note: z.string().trim().max(2000).nullable().optional(),
   billable: z.boolean().optional(),

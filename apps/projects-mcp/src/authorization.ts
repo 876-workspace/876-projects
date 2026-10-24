@@ -12,7 +12,7 @@ import { toolError, type ToolResult } from './format'
 
 /**
  * Transitional identity channels, set by trusted delegation launchers for
- * local stdio MCP processes. Milestone 2 replaces them with server-verified
+ * local stdio MCP processes. Goal 2 replaces them with server-verified
  * delegated claims; until then, worker-scoped writes require them and fail
  * closed when they are absent.
  */
@@ -140,7 +140,9 @@ function expiredCredentialError(): ToolResult {
  * tool presentation can never escalate a scoped credential.
  */
 export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
-  const profileRole = mcpProfileToAuthorityRole(config.profile)
+  const profileRole = mcpProfileToAuthorityRole(
+    config.profile === 'agent' ? 'orchestrator' : config.profile
+  )
   if (!config.principal) return profileRole
   if (profileRole === 'orchestrator') return 'worker'
   return profileRole

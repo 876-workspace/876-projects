@@ -7,10 +7,7 @@ export async function listProjectCustomFields(tenantId: string) {
   })
 }
 
-export async function retrieveProjectCustomField(
-  tenantId: string,
-  id: string
-) {
+export async function retrieveProjectCustomField(tenantId: string, id: string) {
   return prisma.projectCustomField.findFirst({
     where: { tenantId, id, archivedAt: null },
   })

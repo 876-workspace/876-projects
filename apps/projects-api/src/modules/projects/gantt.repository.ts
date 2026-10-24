@@ -2,15 +2,15 @@ import { prisma } from '../../db/index.js'
 import type {
   GanttDependencyRow,
   GanttIssueRow,
-  GanttMilestoneRow,
+  GanttGoalRow,
   GanttTaskListRow,
 } from './gantt.serializers.js'
 
-export async function listGanttMilestones(
+export async function listGanttGoals(
   tenantId: string,
   projectId: string
-): Promise<GanttMilestoneRow[]> {
-  const rows = await prisma.milestone.findMany({
+): Promise<GanttGoalRow[]> {
+  const rows = await prisma.goal.findMany({
     where: { tenantId, projectId, deletedAt: null },
     select: {
       id: true,
@@ -24,7 +24,7 @@ export async function listGanttMilestones(
     },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })
-  return rows as unknown as GanttMilestoneRow[]
+  return rows as unknown as GanttGoalRow[]
 }
 
 export async function listGanttTaskLists(
@@ -37,7 +37,7 @@ export async function listGanttTaskLists(
       id: true,
       tenantId: true,
       projectId: true,
-      milestoneId: true,
+      goalId: true,
       name: true,
       startDate: true,
       targetDate: true,
@@ -62,7 +62,7 @@ export async function listGanttIssues(
       title: true,
       status: true,
       taskListId: true,
-      milestoneId: true,
+      goalId: true,
       parentIssueId: true,
       plannedStartDate: true,
       plannedFinishDate: true,

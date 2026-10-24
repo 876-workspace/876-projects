@@ -45,7 +45,7 @@ model WorkflowState {
   @@map("projects_workflow_states")
 }
 
-model Milestone {
+model Goal {
   id            String  @id
   tenantId      String  @map("tenant_id")
   projectId     String  @map("project_id")
@@ -69,26 +69,26 @@ model Milestone {
   issues                  Issue[]
   projectEventLinks       ProjectEventLink[]
   timeEntries             TimeEntry[]
-  comments                MilestoneComment[]
-  events                  MilestoneEvent[]
-  customFieldValues       MilestoneCustomFieldValue[]
+  comments                GoalComment[]
+  events                  GoalEvent[]
+  customFieldValues       GoalCustomFieldValue[]
   taskLists               TaskList[]
   budgets                 Budget[]
-  sections                MilestoneSection[]
-  acceptanceCriteria      MilestoneAcceptanceCriterion[]
-  predecessorDependencies MilestoneDependency[]          @relation("MilestoneDependencyPredecessor")
-  successorDependencies   MilestoneDependency[]          @relation("MilestoneDependencySuccessor")
+  sections                GoalSection[]
+  acceptanceCriteria      GoalAcceptanceCriterion[]
+  predecessorDependencies GoalDependency[]          @relation("GoalDependencyPredecessor")
+  successorDependencies   GoalDependency[]          @relation("GoalDependencySuccessor")
 
   @@unique([projectId, key])
   @@index([tenantId, status])
   @@index([tenantId, ownerUserId])
-  @@map("projects_milestones")
+  @@map("projects_goals")
 }
 
-model MilestoneSection {
+model GoalSection {
   id           String @id
   tenantId     String @map("tenant_id")
-  milestoneId  String @map("milestone_id")
+  goalId  String @map("goal_id")
   key          String
   title        String
   bodyMarkdown String @map("body_markdown")
@@ -97,17 +97,17 @@ model MilestoneSection {
   updatedAt    BigInt @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
-  @@unique([milestoneId, key])
-  @@index([tenantId, milestoneId, position])
-  @@map("projects_milestone_sections")
+  @@unique([goalId, key])
+  @@index([tenantId, goalId, position])
+  @@map("projects_goal_sections")
 }
 
-model MilestoneAcceptanceCriterion {
+model GoalAcceptanceCriterion {
   id                    String  @id
   tenantId              String  @map("tenant_id")
-  milestoneId           String  @map("milestone_id")
+  goalId           String  @map("goal_id")
   description           String
   position              Int     @default(0)
   status                String  @default("pending")
@@ -118,33 +118,33 @@ model MilestoneAcceptanceCriterion {
   updatedAt             BigInt  @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId, milestoneId, position])
-  @@map("projects_milestone_acceptance_criteria")
+  @@index([tenantId, goalId, position])
+  @@map("projects_goal_acceptance_criteria")
 }
 
-model MilestoneDependency {
+model GoalDependency {
   id                     String @id
   tenantId               String @map("tenant_id")
-  predecessorMilestoneId String @map("predecessor_milestone_id")
-  successorMilestoneId   String @map("successor_milestone_id")
+  predecessorGoalId String @map("predecessor_goal_id")
+  successorGoalId   String @map("successor_goal_id")
   createdAt              BigInt @map("created_at")
 
   tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  predecessor Milestone @relation("MilestoneDependencyPredecessor", fields: [predecessorMilestoneId], references: [id], onDelete: Cascade)
-  successor   Milestone @relation("MilestoneDependencySuccessor", fields: [successorMilestoneId], references: [id], onDelete: Cascade)
+  predecessor Goal @relation("GoalDependencyPredecessor", fields: [predecessorGoalId], references: [id], onDelete: Cascade)
+  successor   Goal @relation("GoalDependencySuccessor", fields: [successorGoalId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, predecessorMilestoneId, successorMilestoneId], map: "projects_milestone_dep_tenant_pre_succ_key")
-  @@index([tenantId, predecessorMilestoneId], map: "projects_milestone_dep_tenant_pre_idx")
-  @@index([tenantId, successorMilestoneId], map: "projects_milestone_dep_tenant_succ_idx")
-  @@map("projects_milestone_dependencies")
+  @@unique([tenantId, predecessorGoalId, successorGoalId], map: "projects_goal_dep_tenant_pre_succ_key")
+  @@index([tenantId, predecessorGoalId], map: "projects_goal_dep_tenant_pre_idx")
+  @@index([tenantId, successorGoalId], map: "projects_goal_dep_tenant_succ_idx")
+  @@map("projects_goal_dependencies")
 }
 
-model MilestoneComment {
+model GoalComment {
   id            String  @id
   tenantId      String  @map("tenant_id")
-  milestoneId   String  @map("milestone_id")
+  goalId   String  @map("goal_id")
   authorUserId  String? @map("author_user_id")
   body          String
   clientVisible Boolean @default(false) @map("client_visible")
@@ -153,16 +153,16 @@ model MilestoneComment {
   updatedAt     BigInt  @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
-  @@index([milestoneId, createdAt])
-  @@map("projects_milestone_comments")
+  @@index([goalId, createdAt])
+  @@map("projects_goal_comments")
 }
 
-model MilestoneEvent {
+model GoalEvent {
   id          String  @id
   tenantId    String  @map("tenant_id")
-  milestoneId String  @map("milestone_id")
+  goalId String  @map("goal_id")
   actorUserId String? @map("actor_user_id")
   type        String
   fromValue   String? @map("from_value")
@@ -170,10 +170,10 @@ model MilestoneEvent {
   createdAt   BigInt  @map("created_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
-  @@index([milestoneId, createdAt])
-  @@map("projects_milestone_events")
+  @@index([goalId, createdAt])
+  @@map("projects_goal_events")
 }
 
 model Cycle {
@@ -205,7 +205,7 @@ model TaskList {
   id          String  @id
   tenantId    String  @map("tenant_id")
   projectId   String  @map("project_id")
-  milestoneId String? @map("milestone_id")
+  goalId String? @map("goal_id")
   name        String
   description String?
   ownerUserId String? @map("owner_user_id")
@@ -219,13 +219,13 @@ model TaskList {
 
   tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  milestone   Milestone?  @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  goal   Goal?  @relation(fields: [goalId], references: [id], onDelete: SetNull)
   issues      Issue[]
   timeEntries TimeEntry[]
 
   @@index([tenantId, projectId])
   @@index([projectId, position])
-  @@index([milestoneId])
+  @@index([goalId])
   @@map("projects_task_lists")
 }
 
@@ -287,7 +287,7 @@ model CustomFieldValue {
   @@map("projects_custom_field_values")
 }
 
-model MilestoneCustomField {
+model GoalCustomField {
   id          String  @id
   tenantId    String  @map("tenant_id")
   key         String
@@ -302,16 +302,16 @@ model MilestoneCustomField {
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  values MilestoneCustomFieldValue[]
+  values GoalCustomFieldValue[]
 
   @@unique([tenantId, key])
-  @@map("projects_milestone_custom_fields")
+  @@map("projects_goal_custom_fields")
 }
 
-model MilestoneCustomFieldValue {
+model GoalCustomFieldValue {
   id           String   @id
   tenantId     String   @map("tenant_id")
-  milestoneId  String   @map("milestone_id")
+  goalId  String   @map("goal_id")
   fieldId      String   @map("field_id")
   stringValue  String?  @map("string_value")
   integerValue Int?     @map("integer_value")
@@ -325,10 +325,10 @@ model MilestoneCustomFieldValue {
   updatedAt    BigInt   @map("updated_at")
 
   tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  milestone Milestone            @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  field     MilestoneCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  goal Goal            @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  field     GoalCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
 
-  @@unique([milestoneId, fieldId])
+  @@unique([goalId, fieldId])
   @@index([tenantId, fieldId])
-  @@map("projects_milestone_custom_field_values")
+  @@map("projects_goal_custom_field_values")
 }

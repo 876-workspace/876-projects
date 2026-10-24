@@ -64,9 +64,16 @@ describe('time tools Time cutover', () => {
   })
 
   it('lists through Time with the projects context when no billable filter is set', async () => {
-    const legacy = vi
-      .spyOn(client.timeEntries, 'list')
-      .mockResolvedValue({ data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' }, error: null })
+    const legacy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/x',
+      },
+      error: null,
+    })
 
     const result = await handleTimeEntriesList(client, config, {
       projectId: 'prj_1',
@@ -85,7 +92,13 @@ describe('time tools Time cutover', () => {
 
   it('maps a work-item list to the work-item context under the project parent', async () => {
     vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
-      data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' },
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/x',
+      },
       error: null,
     })
 
@@ -107,7 +120,13 @@ describe('time tools Time cutover', () => {
 
   it('falls back to legacy when a billable filter needs Projects (Time has no billable)', async () => {
     const legacy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
-      data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' },
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/x',
+      },
       error: null,
     })
 
@@ -126,7 +145,13 @@ describe('time tools Time cutover', () => {
   it('falls back to legacy when Time is not configured', async () => {
     delete process.env.TIME_API_URL
     const legacy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
-      data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' },
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/x',
+      },
       error: null,
     })
 
@@ -163,7 +188,7 @@ describe('time tools Time cutover', () => {
     expect(textOf(result)).toContain('tte_1')
   })
 
-  it('falls back to legacy when milestone/task-list/billable/duration need Projects', async () => {
+  it('falls back to legacy when goal/task-list/billable/duration need Projects', async () => {
     const legacy = vi.spyOn(client.timeEntries, 'create').mockResolvedValue({
       data: { object: 'projects.time-entry', id: 'tme_1' } as never,
       error: null,
@@ -183,7 +208,19 @@ describe('time tools Time cutover', () => {
 
   it('keeps summaries on legacy while Time groupBy shapes differ (gap)', async () => {
     const summary = vi.spyOn(client.timeEntries, 'summary').mockResolvedValue({
-      data: { object: 'projects.time-summary', groupBy: 'project', from: 1788400000, to: 1788486400, groups: [], totals: { totalMinutes: 60, billableMinutes: 60, nonBillableMinutes: 0, entryCount: 1 } },
+      data: {
+        object: 'projects.time-summary',
+        groupBy: 'project',
+        from: 1788400000,
+        to: 1788486400,
+        groups: [],
+        totals: {
+          totalMinutes: 60,
+          billableMinutes: 60,
+          nonBillableMinutes: 0,
+          entryCount: 1,
+        },
+      },
       error: null,
     })
 

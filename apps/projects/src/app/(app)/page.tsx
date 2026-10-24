@@ -9,7 +9,7 @@ import {
 import { requireAppPermission } from '@/lib/auth/require-projects-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
-import { LIVE_DELIVERY_FLAG } from '@/lib/features'
+import { AGENTS_FLAG } from '@/lib/features'
 
 import { DashboardWidgetsData } from './_components/dashboard-widgets-data'
 import { HomeData, HomeSkeleton } from './_components/home-data'
@@ -32,8 +32,7 @@ export default async function HomePage() {
     : 'User'
   const canViewDelivery =
     canAccessModule(access, 'delivery') && canAccess(access, 'delivery.view')
-  const liveDeliveryEnabled =
-    canViewDelivery && hasAccessFeature(access, LIVE_DELIVERY_FLAG)
+  const agentsEnabled = canViewDelivery && hasAccessFeature(access, AGENTS_FLAG)
 
   return (
     <div className="projects-page min-w-0">
@@ -41,7 +40,7 @@ export default async function HomePage() {
       <Suspense fallback={<HomeSkeleton />}>
         <HomeData
           canViewDelivery={canViewDelivery}
-          liveDeliveryEnabled={liveDeliveryEnabled}
+          agentsEnabled={agentsEnabled}
         />
       </Suspense>
       <Suspense fallback={null}>

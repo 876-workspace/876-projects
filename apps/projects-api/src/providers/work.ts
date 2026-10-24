@@ -33,11 +33,11 @@ export function projectsIssueWorkContext(issueId: string) {
   return { service: 'projects', resource: 'issue', id: issueId } as const
 }
 
-export function projectsMilestoneWorkContext(milestoneId: string) {
+export function projectsGoalWorkContext(goalId: string) {
   return {
     service: 'projects',
-    resource: 'milestone',
-    id: milestoneId,
+    resource: 'goal',
+    id: goalId,
   } as const
 }
 

@@ -111,24 +111,18 @@ export function runtimeRecoveryClock(
     status: string
     createdAt: bigint | number
     startedAt: bigint | number | null
-    harnessSession: { metadata: unknown } | null
+    lastServerActivityAt?: bigint | number | null
+    harnessSession?: { metadata: unknown } | null
   }[],
   timestamp: number
 ) {
   let latestEvidenceAt = Number(createdAt)
   let startupPending = false
   for (const execution of executions) {
-    const metadata = execution.harnessSession?.metadata
     const observation =
-      metadata &&
-      typeof metadata === 'object' &&
-      !Array.isArray(metadata) &&
-      'leaseExecutionId' in metadata &&
-      metadata.leaseExecutionId === execution.id &&
-      'leaseObservedAt' in metadata &&
-      typeof metadata.leaseObservedAt === 'number' &&
-      metadata.leaseObservedAt <= timestamp
-        ? metadata.leaseObservedAt
+      execution.lastServerActivityAt != null &&
+      Number(execution.lastServerActivityAt) <= timestamp
+        ? Number(execution.lastServerActivityAt)
         : 0
     latestEvidenceAt = Math.max(
       latestEvidenceAt,

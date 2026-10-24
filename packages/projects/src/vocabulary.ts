@@ -13,7 +13,6 @@ export const VOCABULARY_VERSION = 4
 export type ConceptKey =
   | 'project'
   | 'goal'
-  | 'milestone'
   | 'issue'
   | 'plan'
   | 'cycle'
@@ -52,26 +51,17 @@ export const vocabulary = {
     label: { singular: 'Project', plural: 'Projects' },
     definition:
       'A durable workspace for an independently managed body of work.',
-    agentDefinition: 'A Project owns Goals, Milestones, Cycles, and Issues.',
+    agentDefinition: 'A Project owns Goals, Cycles, and Issues.',
     notToBeConfusedWith: [],
     since: 3,
   },
   goal: {
     layer: 'planning',
     label: { singular: 'Goal', plural: 'Goals' },
-    definition: 'A substantial body of work broken down into related Issues.',
-    agentDefinition:
-      'The `goal` work-item type. Say Goal to users; use `goal` in tool calls.',
-    notToBeConfusedWith: ['milestone'],
-    since: 3,
-  },
-  milestone: {
-    layer: 'planning',
-    label: { singular: 'Milestone', plural: 'Milestones' },
     definition:
       'A result the project is pursuing. Groups Issues by purpose, not time.',
     agentDefinition:
-      'The Milestone entity. Not a Run Step. Not a Cycle. Run-local stages are Steps.',
+      'The Goal entity. Not a Run Step. Not a Cycle. Run-local stages are Steps.',
     notToBeConfusedWith: ['runStep', 'cycle'],
     since: 3,
   },
@@ -79,8 +69,7 @@ export const vocabulary = {
     layer: 'planning',
     label: { singular: 'Issue', plural: 'Issues' },
     definition: 'The durable, schedulable unit of work.',
-    agentDefinition:
-      'An Issue may belong to a Goal and contribute to a Milestone; neither is required.',
+    agentDefinition: 'An Issue may contribute to a Goal; it is optional.',
     notToBeConfusedWith: [],
     since: 3,
   },
@@ -99,7 +88,7 @@ export const vocabulary = {
     definition: 'A recurring scheduling window. Answers when work is intended.',
     agentDefinition:
       'Never create or assign a Cycle unless the user mentions timing or the project already schedules this kind of work in Cycles.',
-    notToBeConfusedWith: ['milestone'],
+    notToBeConfusedWith: ['goal'],
     since: 3,
   },
   run: {
@@ -116,8 +105,8 @@ export const vocabulary = {
     label: { singular: 'Step', plural: 'Steps' },
     definition: 'A bounded stage of a Run.',
     agentDefinition:
-      'A run-local execution stage inside one Run. Never a planning Milestone.',
-    notToBeConfusedWith: ['milestone'],
+      'A run-local execution stage inside one Run. Never a planning Goal.',
+    notToBeConfusedWith: ['goal'],
     since: 3,
   },
   execution: {
@@ -156,7 +145,7 @@ export const vocabulary = {
     label: { singular: 'Verification', plural: 'Verifications' },
     definition: 'Structured evidence that expected checks passed or failed.',
     agentDefinition:
-      'Attached to a Run, optionally scoped. States use Result/Status wording, never Milestone.',
+      'Attached to a Run, optionally scoped. States use Result/Status wording, never Goal.',
     notToBeConfusedWith: [],
     since: 3,
   },
@@ -208,13 +197,11 @@ ${(Object.keys(vocabulary) as ConceptKey[])
   .join('\n')}
 
 Rules
-1. A Goal is work you break down into Issues. A Milestone is a result you can
-   observe once enough work is done. An Issue may belong to a Goal and
-   contribute to a Milestone. Neither is required.
-2. A Milestone is not a Step. Steps are bounded stages inside a Run.
+1. A Goal is an observable result pursued through related Issues. It is the Goal entity, not an Issue type.
+2. A Goal is not a Step. Steps are bounded stages inside a Run.
 3. A Cycle answers "when." Do not create or assign a Cycle unless the user
    mentions timing or the project already schedules this kind of work in Cycles.
-4. Do not create a Milestone per Issue. Attach to an existing Milestone when one
+4. Do not create a Goal per Issue. Attach to an existing Goal when one
    fits.
 5. Bugs and single changes do not need a Goal.
 6. An agent (for example a coding harness) is not an Execution. An Execution is
@@ -223,9 +210,9 @@ Rules
 8. Tool names, field names, and enum values use these exact terms.
 9. Never rewrite stored text. When quoting historical records, quote verbatim.
 10. In compact context, run-local stages go in the \`steps\` field and the
-    Issue's planning result goes in \`milestone\`. There is no
-    \`milestones\` alias field.
+    Issue's planning result goes in \`goal\`. There is no
+    \`goals\` alias field.
 11. Run results use Result wording (completed, partial, blocked, failed,
-    canceled). Verification checks use passed, failed, or skipped. Milestone
+    canceled). Verification checks use passed, failed, or skipped. Goal
     wording never appears in states.`
 }

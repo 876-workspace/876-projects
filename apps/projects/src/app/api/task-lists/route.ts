@@ -14,7 +14,7 @@ const createTaskListSchema = z.strictObject({
   projectId: z.string().trim().min(1),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().nullable().optional(),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),

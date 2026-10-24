@@ -30,7 +30,7 @@ export const planSupersedeSchema = z.strictObject({
     )
     .describe('Existing predecessor Plan IDs linked to this target.'),
   targetType: z
-    .enum(['project', 'issue', 'milestone'])
+    .enum(['project', 'issue', 'goal'])
     .describe('Owning work target for this supersession.'),
   targetId: z
     .string()
@@ -62,7 +62,7 @@ export const planLineageSchema = z.object({
   projectId: z.string(),
   successorId: z.string(),
   predecessorIds: z.array(z.string()),
-  targetType: z.enum(['project', 'issue', 'milestone']),
+  targetType: z.enum(['project', 'issue', 'goal']),
   targetId: z.string(),
   reason: z.string().nullable(),
   provenance: actorProvenanceSchema,

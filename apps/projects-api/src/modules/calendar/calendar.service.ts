@@ -11,7 +11,7 @@ import {
   PROJECTS_SYSTEM_ACTOR,
   projectsEventWorkContext,
   projectsIssueWorkContext,
-  projectsMilestoneWorkContext,
+  projectsGoalWorkContext,
   projectsProjectWorkContext,
   resolveProjectsCalendarId,
   workClient,
@@ -120,12 +120,12 @@ const PROJECT_WEEKDAY_TO_WORK_DAY = [
 
 function workContextForTarget(target: {
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   eventId?: string | null
 }) {
   if (target.issueId) return projectsIssueWorkContext(target.issueId)
-  if (target.milestoneId)
-    return projectsMilestoneWorkContext(target.milestoneId)
+  if (target.goalId)
+    return projectsGoalWorkContext(target.goalId)
   if (target.eventId) return projectsEventWorkContext(target.eventId)
   return undefined
 }
@@ -135,11 +135,11 @@ function workContextForTarget(target: {
 // the Projects contract.
 function reminderTitleForTarget(target: {
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   eventId?: string | null
 }): string {
   if (target.issueId) return 'Issue reminder'
-  if (target.milestoneId) return 'Milestone reminder'
+  if (target.goalId) return 'Goal reminder'
   if (target.eventId) return 'Event reminder'
   return 'Projects reminder'
 }
@@ -409,7 +409,7 @@ export async function createEvent(
     eventId: created.data.id,
     tenantId: resolved.tenant.id,
     projectId: project.id,
-    milestoneId: body.milestoneId ?? null,
+    goalId: body.goalId ?? null,
     issueId: body.issueId ?? null,
     kind: body.kind ?? 'event',
     createdAt: now,
@@ -494,7 +494,7 @@ export async function updateEvent(
   const linkPatch: UpdateEventLinkParams = {
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   }
-  if (body.milestoneId !== undefined) linkPatch.milestoneId = body.milestoneId
+  if (body.goalId !== undefined) linkPatch.goalId = body.goalId
   if (body.issueId !== undefined) linkPatch.issueId = body.issueId
   if (body.kind !== undefined) linkPatch.kind = body.kind
   const link = await repository.updateEventLink(
@@ -760,7 +760,7 @@ export async function updateReminder(
   // precedence below.
   const targetsTouched =
     body.issueId !== undefined ||
-    body.milestoneId !== undefined ||
+    body.goalId !== undefined ||
     body.eventId !== undefined
   let updated = existing.data
   const patch = {
@@ -769,7 +769,7 @@ export async function updateReminder(
           context:
             workContextForTarget({
               issueId: body.issueId ?? null,
-              milestoneId: body.milestoneId ?? null,
+              goalId: body.goalId ?? null,
               eventId: body.eventId ?? null,
             }) ?? null,
         }
@@ -883,10 +883,10 @@ async function resolveWorkReminderTargetDueAt(
       error: null,
     }
   }
-  if (target.milestoneId) {
-    const due = await repository.retrieveMilestoneTargetDate(
+  if (target.goalId) {
+    const due = await repository.retrieveGoalTargetDate(
       tenantId,
-      target.milestoneId
+      target.goalId
     )
     return {
       dueAt: nullableFromDbUnixSeconds(due?.targetDate ?? null),
@@ -989,7 +989,7 @@ export async function listDueReminders(
     )
   }
   due.sort((a, b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : 1))
-  // Computing dues never writes: there is no scheduler in this milestone, so no
+  // Computing dues never writes: there is no scheduler in this goal, so no
   // reminder is marked sent, snoozed, or otherwise mutated here.
   return { data: due, error: null }
 }
@@ -1082,7 +1082,7 @@ function issueEntriesForRow(
 
 const CALENDAR_KIND_MODULES: Record<CalendarEntryKind, string> = {
   project: 'projects',
-  milestone: 'milestones',
+  goal: 'goals',
   'work-item': 'issues',
   event: 'calendar',
   meeting: 'calendar',
@@ -1133,8 +1133,8 @@ export async function getCalendar(
     }
   }
 
-  if (wanted('milestone')) {
-    const rows = await repository.listCalendarMilestones(
+  if (wanted('goal')) {
+    const rows = await repository.listCalendarGoals(
       tenantId,
       query.projectId
     )
@@ -1147,7 +1147,7 @@ export async function getCalendar(
       if (occurrenceStart > to || occurrenceEnd < from) continue
       entries.push({
         object: 'calendar-entry',
-        kind: 'milestone',
+        kind: 'goal',
         id: row.id,
         occurrenceStart,
         occurrenceEnd,

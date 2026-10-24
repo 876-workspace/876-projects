@@ -57,27 +57,27 @@ export function ProjectsTemplatePreviewTable({
       </p>
 
       <ProjectsTableCard
-        title="Milestones"
-        footer={`${preview.milestones.length} milestones in this view`}
+        title="Goals"
+        footer={`${preview.goals.length} goals in this view`}
       >
         <ProjectsTable
-          caption="Preview milestones"
+          caption="Preview goals"
           columns={[
-            { key: 'milestone', header: 'Milestone' },
+            { key: 'goal', header: 'Goal' },
             { key: 'start', header: 'Start' },
             { key: 'end', header: 'End' },
           ]}
         >
-          {preview.milestones.length === 0 ? (
-            <ProjectsTableEmpty colSpan={3} title="No milestones" />
+          {preview.goals.length === 0 ? (
+            <ProjectsTableEmpty colSpan={3} title="No goals" />
           ) : (
-            preview.milestones.map((milestone) => (
-              <tr key={milestone.ref}>
+            preview.goals.map((goal) => (
+              <tr key={goal.ref}>
                 <td className="text-fg text-small font-medium">
-                  {milestone.name}
+                  {goal.name}
                 </td>
-                <DateCell value={milestone.start} />
-                <DateCell value={milestone.end} />
+                <DateCell value={goal.start} />
+                <DateCell value={goal.end} />
               </tr>
             ))
           )}

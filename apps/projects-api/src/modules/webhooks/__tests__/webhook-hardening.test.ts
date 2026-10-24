@@ -224,7 +224,7 @@ describe('transport failures become scheduled retries', () => {
 
 describe('automation call-webhook ssrf guard', () => {
   it('blocks private urls without delivering', async () => {
-    const milestone = await worker.executeAutomationAction(
+    const goal = await worker.executeAutomationAction(
       { type: 'call-webhook', url: 'https://10.0.0.1/hook' },
       {
         id: 'arl_1',
@@ -266,14 +266,14 @@ describe('automation call-webhook ssrf guard', () => {
         causationDepth: 1,
       }
     )
-    expect(milestone).toEqual({
+    expect(goal).toEqual({
       ok: false,
       errorCode: 'automation/webhook-failed',
     })
   })
 
   it('blocks metadata urls without delivering', async () => {
-    const milestone = await worker.executeAutomationAction(
+    const goal = await worker.executeAutomationAction(
       { type: 'call-webhook', url: 'https://169.254.169.254/latest' },
       {
         id: 'arl_1',
@@ -315,7 +315,7 @@ describe('automation call-webhook ssrf guard', () => {
         causationDepth: 1,
       }
     )
-    expect(milestone).toEqual({
+    expect(goal).toEqual({
       ok: false,
       errorCode: 'automation/webhook-failed',
     })

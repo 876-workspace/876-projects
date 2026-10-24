@@ -79,30 +79,3 @@ export async function listEntityFreshness(
   }
   return worst
 }
-
-export async function findOpenObligation(
-  tenantId: string,
-  projectId: string,
-  runId: string,
-  entityId: string,
-  tier: number,
-  impactKind: string
-) {
-  return prisma.docsObligation.findFirst({
-    where: {
-      tenantId,
-      projectId,
-      runId,
-      entityId,
-      tier,
-      impactKind,
-      state: 'open',
-    },
-  })
-}
-
-export async function createObligation(
-  data: Prisma.DocsObligationUncheckedCreateInput
-) {
-  return prisma.docsObligation.create({ data })
-}

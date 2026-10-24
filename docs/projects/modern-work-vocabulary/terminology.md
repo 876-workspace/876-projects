@@ -10,8 +10,7 @@ pnpm tsx scripts/generate-projects-vocabulary.ts > docs/projects/modern-work-voc
 | Product term | Definition                                                            |
 | ------------ | --------------------------------------------------------------------- |
 | Project      | A durable workspace for an independently managed body of work.        |
-| Goal         | A substantial body of work broken down into related Issues.           |
-| Milestone    | A result the project is pursuing. Groups Issues by purpose, not time. |
+| Goal         | A result the project is pursuing. Groups Issues by purpose, not time. |
 | Issue        | The durable, schedulable unit of work.                                |
 | Plan         | The durable plan for how an Issue's work should be done.              |
 | Cycle        | A recurring scheduling window. Answers when work is intended.         |
@@ -23,5 +22,5 @@ pnpm tsx scripts/generate-projects-vocabulary.ts > docs/projects/modern-work-voc
 | Verification | Structured evidence that expected checks passed or failed.            |
 | Session      | The runtime connection of an agent. Advanced terminology.             |
 
-Planning term is Milestone, not Outcome. There are no compatibility
+Goals use the Goal entity; Goal is not a work-item type. There are no compatibility
 aliases, flags, or hints; historical text stays verbatim.

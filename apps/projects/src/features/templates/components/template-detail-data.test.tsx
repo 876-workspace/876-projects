@@ -44,7 +44,7 @@ const TEMPLATE = {
   description: 'Two-week delivery cadence',
   currentVersion: 3,
   sourceProjectId: null,
-  counts: { milestones: 4, taskLists: 2, workItems: 12, dependencies: 3 },
+  counts: { goals: 4, taskLists: 2, workItems: 12, dependencies: 3 },
   createdAt: 1788220800,
   updatedAt: 1788220800,
 }

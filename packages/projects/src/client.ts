@@ -1,3 +1,4 @@
+import { createAgentSessionsResource } from './resources/agent-sessions'
 import 'server-only'
 import { createModulesResource } from './resources/modules'
 import { createTeamsResource } from './resources/teams'
@@ -40,7 +41,7 @@ import { createTimeEntriesResource } from './resources/time-entries'
 import { createTimesheetsResource } from './resources/timesheets'
 import { createCyclesResource } from './resources/cycles'
 import { createGanttResource } from './resources/gantt'
-import { createMilestonesResource } from './resources/milestones'
+import { createGoalsResource } from './resources/goals'
 import { createTaskListsResource } from './resources/task-lists'
 import { createPresetsResource } from './resources/presets'
 import { createProjectsResource } from './resources/projects'
@@ -81,6 +82,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     developmentLinks: createDevelopmentLinksResource(runtime),
     externalWorkItems: createExternalWorkItemsResource(runtime),
     delivery: createDeliveryResource(runtime),
+    agentSessions: createAgentSessionsResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),
     comments: createCommentsResource(runtime),
@@ -97,7 +99,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),
     clientGrants: createClientGrantsResource(runtime),
-    milestones: createMilestonesResource(runtime),
+    goals: createGoalsResource(runtime),
     taskLists: createTaskListsResource(runtime),
     cycles: createCyclesResource(runtime),
     customFields: createCustomFieldsResource(runtime),

@@ -10,7 +10,6 @@ export const runDocumentationEvidenceSchema = z.object({
   docsRevisionId: z.string().min(1),
   pageId: z.string().min(1),
   entityId: z.string().min(1).optional(),
-  obligationId: z.string().min(1).optional(),
 })
 export type RunDocumentationEvidence = z.infer<
   typeof runDocumentationEvidenceSchema

@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getIssueVisibility,
-  getMilestoneVisibility,
+  getGoalVisibility,
   listIssueCommentVisibility,
-  listMilestoneCommentVisibility,
+  listGoalCommentVisibility,
   setRecordVisibility,
 } from '../visibility'
 
@@ -58,10 +58,10 @@ describe('setRecordVisibility', () => {
     })
   })
 
-  it('patches milestone visibility', async () => {
+  it('patches goal visibility', async () => {
     fetchMock.mockResolvedValue(
       envelope({
-        object: 'projects.milestone',
+        object: 'projects.goal',
         id: 'ms_1',
         clientVisible: false,
       })
@@ -69,12 +69,12 @@ describe('setRecordVisibility', () => {
 
     const result = await setRecordVisibility(
       'org_1',
-      { kind: 'milestone', milestoneId: 'ms_1' },
+      { kind: 'goal', goalId: 'ms_1' },
       false
     )
 
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/milestones/ms_1/client-visibility'),
+      expect.stringContaining('/goals/ms_1/client-visibility'),
       expect.objectContaining({ method: 'PATCH' })
     )
     expect(result.error).toBeNull()
@@ -97,20 +97,20 @@ describe('setRecordVisibility', () => {
     )
   })
 
-  it('patches milestone comment visibility', async () => {
+  it('patches goal comment visibility', async () => {
     fetchMock.mockResolvedValue(
       envelope({ object: 'x', id: 'cmt_2', clientVisible: true })
     )
 
     await setRecordVisibility(
       'org_1',
-      { kind: 'milestone-comment', milestoneId: 'ms_1', commentId: 'cmt_2' },
+      { kind: 'goal-comment', goalId: 'ms_1', commentId: 'cmt_2' },
       true
     )
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/milestones/ms_1/comments/cmt_2/client-visibility'
+        '/goals/ms_1/comments/cmt_2/client-visibility'
       ),
       expect.objectContaining({ method: 'PATCH' })
     )
@@ -196,10 +196,10 @@ describe('visibility reads', () => {
     await expect(getIssueVisibility('org_1', 'PRJ-1')).resolves.toBe(true)
   })
 
-  it('reads the milestone flag', async () => {
+  it('reads the goal flag', async () => {
     fetchMock.mockResolvedValue(envelope({ clientVisible: false }))
 
-    await expect(getMilestoneVisibility('org_1', 'ms_1')).resolves.toBe(false)
+    await expect(getGoalVisibility('org_1', 'ms_1')).resolves.toBe(false)
   })
 
   it('returns null when the flag cannot be read', async () => {
@@ -235,15 +235,15 @@ describe('visibility reads', () => {
     )
   })
 
-  it('maps milestone comments to their flags', async () => {
+  it('maps goal comments to their flags', async () => {
     fetchMock.mockResolvedValue(
       envelope({
         object: 'list',
         data: [
           {
-            object: 'projects.milestone-comment',
+            object: 'projects.goal-comment',
             id: 'cmt_2',
-            milestoneId: 'ms_1',
+            goalId: 'ms_1',
             authorUserId: null,
             body: 'Hello',
             createdAt: 1,
@@ -255,7 +255,7 @@ describe('visibility reads', () => {
     )
 
     await expect(
-      listMilestoneCommentVisibility('org_1', 'ms_1')
+      listGoalCommentVisibility('org_1', 'ms_1')
     ).resolves.toEqual({
       cmt_2: false,
     })

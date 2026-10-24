@@ -15,7 +15,7 @@ type Context = { params: Promise<{ reminderId: string }> }
 const updateReminderSchema = z
   .strictObject({
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
     offsetMinutesBeforeDue: z

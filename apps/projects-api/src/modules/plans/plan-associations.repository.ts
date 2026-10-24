@@ -44,8 +44,8 @@ export async function validateAssociationTargets(
               })
             : null
         break
-      case 'milestone':
-        target = await tx.milestone.findFirst({
+      case 'goal':
+        target = await tx.goal.findFirst({
           where: { ...where, deletedAt: null },
           select: { id: true },
         })

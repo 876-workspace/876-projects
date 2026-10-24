@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   lintIssue,
-  lintMilestone,
+  lintGoal,
   lintTaskList,
   validateSemanticTasks,
 } from './work-lints'
@@ -93,7 +93,7 @@ describe('task lints', () => {
     )
 
     const templated = lintTaskList([
-      { title: 'Register the milestones sidebar issue' },
+      { title: 'Register the goals sidebar issue' },
       { title: 'Register the tracking records' },
       { title: 'Register the verification evidence' },
     ])
@@ -140,8 +140,8 @@ describe('issue lints', () => {
   it('flags restated descriptions and embedded procedure', () => {
     expect(
       lintIssue({
-        title: 'Milestones sidebar is hidden for entitled organizations',
-        description: 'Milestones sidebar is hidden for entitled organizations',
+        title: 'Goals sidebar is hidden for entitled organizations',
+        description: 'Goals sidebar is hidden for entitled organizations',
       }).map((lint) => lint.code)
     ).toContain('DESCRIPTION_RESTATES_TITLE')
 
@@ -154,19 +154,19 @@ describe('issue lints', () => {
   })
 })
 
-describe('milestone lints', () => {
-  it('warns on phase names and single-issue milestones', () => {
-    const codes = lintMilestone({
+describe('goal lints', () => {
+  it('warns on phase names and single-issue goals', () => {
+    const codes = lintGoal({
       name: 'Phase 2',
       contributingIssueCount: 1,
     }).map((lint) => lint.code)
-    expect(codes).toContain('MILESTONE_LOOKS_LIKE_PHASE')
-    expect(codes).toContain('MILESTONE_SINGLE_ISSUE')
+    expect(codes).toContain('GOAL_LOOKS_LIKE_PHASE')
+    expect(codes).toContain('GOAL_SINGLE_ISSUE')
   })
 
-  it('accepts outcome milestones with multiple issues', () => {
+  it('accepts outcome goals with multiple issues', () => {
     expect(
-      lintMilestone({
+      lintGoal({
         name: 'Live View reports trustworthy agent activity',
         contributingIssueCount: 3,
       })

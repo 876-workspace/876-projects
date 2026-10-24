@@ -310,30 +310,6 @@ describe('runtime routes', () => {
     })
   })
 
-  it('reads observer status for an execution', async () => {
-    mocks.getExecutionObserverStatus.mockResolvedValue({
-      data: {
-        object: 'projects.observer-status',
-        executionId: 'agex_1',
-        observer: null,
-        bindingGeneration: null,
-        capabilities: [],
-        recognizedByClass: {},
-      },
-      error: null,
-    })
-
-    const response = await request(app()).get(
-      '/v1/organizations/org_1/runtime/executions/agex_1/observer'
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.getExecutionObserverStatus).toHaveBeenCalledWith(
-      'org_1',
-      'agex_1'
-    )
-    expect(response.body.data.observer).toBeNull()
-  })
-
   it('registers an observer for a tracked launcher lineage', async () => {
     mocks.registerObserver.mockResolvedValue({
       data: { object: 'projects.runtime-observer', id: 'rtobs_9' },
@@ -397,83 +373,5 @@ describe('runtime routes', () => {
       'rtcred_9'
     )
     expect(response.body.data.revoked).toBe(true)
-  })
-
-  it('records a heartbeat for the credential-bound observer', async () => {
-    mocks.recordObserverHeartbeat.mockResolvedValue({
-      data: { object: 'projects.runtime-observer', id: 'rtobs_1' },
-      error: null,
-    })
-
-    const response = await request(app())
-      .post('/v1/organizations/org_1/runtime/observers/heartbeat')
-      .set('authorization', 'Bearer pjrt_hook')
-      .send({ recognizedEventsTotal: 4 })
-
-    expect(response.status).toBe(200)
-    expect(mocks.recordObserverHeartbeat).toHaveBeenCalledWith(
-      'org_1',
-      'rtobs_1',
-      { recognizedEventsTotal: 4 },
-      { hasMcpActivity: false, hasProcessActivity: true },
-      'rtcred_1'
-    )
-  })
-
-  it('claims a late binding through the operator route', async () => {
-    mocks.claimBindingForExecution.mockResolvedValue({
-      data: {
-        object: 'projects.runtime-binding',
-        bindingGeneration: 1,
-      },
-      error: null,
-    })
-
-    const response = await request(app())
-      .post('/v1/organizations/org_1/runtime/bindings/claim')
-      .send({
-        externalSessionId: 'native_child',
-        executionId: 'agex_child',
-        harnessSessionId: 'hses_child',
-      })
-
-    expect(response.status).toBe(200)
-    expect(mocks.claimBindingForExecution).toHaveBeenCalledWith(
-      'org_1',
-      'native_child',
-      { executionId: 'agex_child', harnessSessionId: 'hses_child' }
-    )
-  })
-
-  it('runs dry reconciliation over a run scope by default', async () => {
-    mocks.reconcileScope.mockResolvedValue({
-      data: {
-        executions: [],
-        findingCount: 0,
-        healedCount: 0,
-        reportedCount: 0,
-      },
-      error: null,
-    })
-
-    const response = await request(app())
-      .post('/v1/organizations/org_1/runtime/reconcile')
-      .send({ runId: 'imprun_1' })
-
-    expect(response.status).toBe(200)
-    expect(mocks.reconcileScope).toHaveBeenCalledWith('org_1', {
-      runId: 'imprun_1',
-      executionIds: undefined,
-      dryRun: undefined,
-    })
-  })
-
-  it('rejects reconciliation without a scope', async () => {
-    const response = await request(app())
-      .post('/v1/organizations/org_1/runtime/reconcile')
-      .send({ dryRun: true })
-
-    expect(response.status).toBe(400)
-    expect(mocks.reconcileScope).not.toHaveBeenCalled()
   })
 })

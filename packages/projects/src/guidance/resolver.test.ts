@@ -33,41 +33,14 @@ const resolve = (
   input: Parameters<typeof guidanceResolveInputSchema.parse>[0]
 ) => resolveGuidance(entries, guidanceResolveInputSchema.parse(input))
 describe('published guidance resolution', () => {
-  it('selects exact direct workflow and active harness without orchestration', () => {
+  it('offers current session and unit guidance without presence requirements', () => {
     const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
-    expect(result.required.map((g) => g.slug)).toEqual([
+    expect(result.required).toEqual([])
+    expect(result.optional.map((g) => g.slug).sort()).toEqual([
       'projects-core',
-      'projects-harness-codex',
-      'projects-implementation',
-      'projects-live-presence',
-      'projects-tasks',
-    ])
-    expect(result.recommended.map((g) => g.slug)).toEqual([
-      'docs-progressive-maintenance',
-      'projects-development-links',
+      'projects/progressive-docs',
     ])
     expect(result.warnings).toEqual([])
-    expect(
-      result.required.reduce(
-        (n, g) => n + g.card.summary.split(/\s+/).length,
-        0
-      )
-    ).toBeLessThanOrEqual(600)
-  })
-  it('planning never loads implementation-only workflows', () => {
-    expect(
-      resolve({ workIntent: 'planning' }).required.map((g) => g.slug)
-    ).toEqual(['projects-core', 'projects-planning'])
-  })
-  it('worker topology and recovery select bounded supplemental workflows', () => {
-    const slugs = resolve({
-      role: 'worker',
-      executionPattern: 'parallel',
-      recovery: true,
-    }).required.map((g) => g.slug)
-    expect(slugs).toContain('projects-worker')
-    expect(slugs).toContain('projects-orchestration')
-    expect(slugs).toContain('projects-resume-recovery')
   })
   it('draft revisions cannot be selected even when a caller requests catalog', () => {
     expect(

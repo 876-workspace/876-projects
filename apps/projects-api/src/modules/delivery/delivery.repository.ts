@@ -971,77 +971,85 @@ export async function retrieveExecutionBySourceRef(
   return row as ExecutionRow | null
 }
 
-export async function createExecution(params: {
-  id: string
-  tenantId: string
-  runId: string
-  stepId: string | null
-  briefId: string | null
-  parentExecutionId: string | null
-  delegationDepth: number
-  sourceRef: string | null
-  harnessSessionId: string | null
-  role: string
-  modelProviderKey?: string | null
-  gatewayProviderKey?: string | null
-  harnessKey: string | null
-  harnessVersion: string | null
-  routeKey: string | null
-  rawProfile: string | null
-  modelKey: string | null
-  rawModelIdentifier: string | null
-  reasoningEffort: string | null
-  rawReasoningEffort: string | null
-  reasoningCanonical?: string | null
-  canonicalModelKey?: string | null
-  modelFamily?: string | null
-  modelDeveloperOrgKey?: string | null
-  harnessOrgKey?: string | null
-  controllerHarnessKey?: string | null
-  runtimeConfiguration?: Prisma.InputJsonValue
-  status: string
-  startedAt: bigint | null
-  createdAt: bigint
-  updatedAt: bigint
-  event?: {
+export async function createExecution(
+  params: {
     id: string
-    eventType: string
-    actorType: string
-    actorUserId?: string | null
-    actorExecutionId?: string | null
-    metadata?: Prisma.InputJsonObject | null
-    occurredAt: bigint
-  } | null
-}): Promise<ExecutionRow | null> {
-  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
-    if (isTerminalRunStatus(run.status)) return null
-    const { event, ...data } = params
-    const row = await tx.execution.create({ data })
-    if (event) {
-      const { id, ...draft } = event
-      await tx.deliveryEvent.create({
-        data: {
-          ...deliveryEventData(
-            params.tenantId,
-            run.projectId,
-            run.issueId,
-            params.runId,
-            id,
-            {
-              ...draft,
-              subjectType: 'execution',
-              subjectId: row.id,
-              stepId: data.stepId,
-              briefId: data.briefId,
-              executionId: row.id,
-            }
-          ),
-          metadata: draft.metadata ?? undefined,
-        },
-      })
-    }
-    return row
-  })
+    tenantId: string
+    runId: string
+    stepId: string | null
+    briefId: string | null
+    parentExecutionId: string | null
+    delegationDepth: number
+    sourceRef: string | null
+    harnessSessionId: string | null
+    role: string
+    modelProviderKey?: string | null
+    gatewayProviderKey?: string | null
+    harnessKey: string | null
+    harnessVersion: string | null
+    routeKey: string | null
+    rawProfile: string | null
+    modelKey: string | null
+    rawModelIdentifier: string | null
+    reasoningEffort: string | null
+    rawReasoningEffort: string | null
+    reasoningCanonical?: string | null
+    canonicalModelKey?: string | null
+    modelFamily?: string | null
+    modelDeveloperOrgKey?: string | null
+    harnessOrgKey?: string | null
+    controllerHarnessKey?: string | null
+    runtimeConfiguration?: Prisma.InputJsonValue
+    status: string
+    startedAt: bigint | null
+    createdAt: bigint
+    updatedAt: bigint
+    event?: {
+      id: string
+      eventType: string
+      actorType: string
+      actorUserId?: string | null
+      actorExecutionId?: string | null
+      metadata?: Prisma.InputJsonObject | null
+      occurredAt: bigint
+    } | null
+  },
+  transaction?: Prisma.TransactionClient
+): Promise<ExecutionRow | null> {
+  return withRunTransaction(
+    params.tenantId,
+    params.runId,
+    async (tx, run) => {
+      if (isTerminalRunStatus(run.status)) return null
+      const { event, ...data } = params
+      const row = await tx.execution.create({ data })
+      if (event) {
+        const { id, ...draft } = event
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              params.tenantId,
+              run.projectId,
+              run.issueId,
+              params.runId,
+              id,
+              {
+                ...draft,
+                subjectType: 'execution',
+                subjectId: row.id,
+                stepId: data.stepId,
+                briefId: data.briefId,
+                executionId: row.id,
+              }
+            ),
+            metadata: draft.metadata ?? undefined,
+          },
+        })
+      }
+      return row
+    },
+    transaction
+  )
 }
 
 export type ExecutionUpdate = {
@@ -1156,15 +1164,7 @@ export async function updateExecutionIfStatus(
           include: { harnessSession: true },
         })
         for (const predecessor of predecessors) {
-          const metadata = predecessor.harnessSession?.metadata
-          const observedAt =
-            metadata &&
-            typeof metadata === 'object' &&
-            !Array.isArray(metadata) &&
-            metadata.leaseExecutionId === predecessor.id &&
-            typeof metadata.leaseObservedAt === 'number'
-              ? metadata.leaseObservedAt
-              : 0
+          const observedAt = Number(predecessor.lastServerActivityAt ?? 0)
           if (
             !(
               candidate.harnessSessionId !== null &&
@@ -1276,7 +1276,7 @@ export async function recordExecutionServerActivity(
   `)
 }
 
-export async function touchExecutionPresence(
+export async function touchExecutionActivity(
   tenantId: string,
   executionId: string,
   timestamp: bigint

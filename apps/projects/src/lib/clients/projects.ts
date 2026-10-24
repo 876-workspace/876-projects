@@ -49,6 +49,9 @@ function getServiceClient() {
  * modules before runtime secrets exist.
  */
 export const projects = {
+  get agentSessions() {
+    return getServiceClient().agentSessions
+  },
   get modules() {
     return getServiceClient().modules
   },
@@ -145,8 +148,8 @@ export const projects = {
   get clientGrants() {
     return getServiceClient().clientGrants
   },
-  get milestones() {
-    return getServiceClient().milestones
+  get goals() {
+    return getServiceClient().goals
   },
   get cycles() {
     return getServiceClient().cycles

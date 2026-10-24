@@ -49,14 +49,9 @@ export async function requirePortalGrant(
   res: Response,
   next: NextFunction
 ) {
-  const decision = await authorizeProjectsScope(
-    req,
-    'projects.platform.manage'
-  )
+  const decision = await authorizeProjectsScope(req, 'projects.platform.manage')
   if (!decision.ok)
-    return decision.reason === 'forbidden'
-      ? forbidden(res)
-      : unauthorized(res)
+    return decision.reason === 'forbidden' ? forbidden(res) : unauthorized(res)
 
   const portalUserId = req.header('x-user-id')?.trim()
   if (!portalUserId) return unauthorized(res)

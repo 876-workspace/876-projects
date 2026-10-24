@@ -44,9 +44,9 @@ const DEPENDENCY_PATTERN =
 const SETEXT_PATTERN = /^\s{0,3}(=+|-+)\s*$/
 
 const PORTABLE_TARGET_PATTERN =
-  /^876:(milestone|issue|software-entity|run)\/([^/\s][^\s]*)$/
+  /^876:(goal|issue|software-entity|run)\/([^/\s][^\s]*)$/
 
-type PortableTarget = 'milestone' | 'issue' | 'software-entity' | 'run'
+type PortableTarget = 'goal' | 'issue' | 'software-entity' | 'run'
 
 function parsePortableTarget(
   href: string

@@ -4,14 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../../http/error-handler.js'
 
 const { service } = vi.hoisted(() => ({
-  service: { createClient: vi.fn(), listClients: vi.fn(), revokeClient: vi.fn() },
+  service: {
+    createClient: vi.fn(),
+    listClients: vi.fn(),
+    revokeClient: vi.fn(),
+  },
 }))
 
 vi.mock('../integration.service.js', () => service)
 
-const { createIntegrationInternalRouter } = await import(
-  '../integration.routes.js'
-)
+const { createIntegrationInternalRouter } =
+  await import('../integration.routes.js')
 
 async function requestJson(
   method: string,
@@ -63,11 +66,15 @@ describe('integration internal routes', () => {
       data: { client: { id: 'intc_1' }, secret: 's3cret' },
       error: null,
     })
-    const response = await requestJson('POST', '/internal/integration-clients', {
-      organizationId: 'org_1',
-      name: 'Sync',
-      scopes: ['projects:read'],
-    })
+    const response = await requestJson(
+      'POST',
+      '/internal/integration-clients',
+      {
+        organizationId: 'org_1',
+        name: 'Sync',
+        scopes: ['projects:read'],
+      }
+    )
     expect(response.status).toBe(201)
     expect(service.createClient).toHaveBeenCalledWith({
       organizationId: 'org_1',

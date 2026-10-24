@@ -15,7 +15,7 @@ import type {
 
 const KNOWN_ACTIVITY_SUBJECTS = [
   'project',
-  'milestone',
+  'goal',
   'work-item',
   'timesheet',
   'automation-run',
@@ -115,9 +115,9 @@ export function mapMentionMembers(
   return Object.entries(labels).map(([userId, label]) => ({ userId, label }))
 }
 
-/** Human-readable Plan kind. The `milestone-plan` value is one kind. */
+/** Human-readable Plan kind. The `goal-plan` value is one kind. */
 export function planKindLabel(kind: string): string {
-  if (kind === 'milestone-plan') return 'Milestone Plan'
+  if (kind === 'goal-plan') return 'Goal Plan'
   return kind
 }
 

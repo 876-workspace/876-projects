@@ -17,7 +17,7 @@ const updateBudgetSchema = z.strictObject({
   thresholdPercent: z.number().int().min(1).max(100).optional(),
   periodStart: z.number().int().min(0).nullable().optional(),
   periodEnd: z.number().int().min(0).nullable().optional(),
-  milestoneId: z.string().trim().min(1).max(200).nullable().optional(),
+  goalId: z.string().trim().min(1).max(200).nullable().optional(),
   userId: z.string().trim().min(1).max(200).nullable().optional(),
 })
 

@@ -325,7 +325,7 @@ export const richDocBookmarkBlockSchema = richDocBlock(
 // fallback so missing or inaccessible targets render an unavailable state.
 
 export const richDocReferenceTargetSchema = z.enum([
-  'milestone',
+  'goal',
   'issue',
   'software-entity',
   'run',

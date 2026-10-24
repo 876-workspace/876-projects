@@ -201,12 +201,12 @@ export async function countIssuesForWorkflowState(
   })
 }
 
-export async function listMilestones(
+export async function listGoals(
   tenantId: string,
   projectId: string,
   status?: string
 ) {
-  return prisma.milestone.findMany({
+  return prisma.goal.findMany({
     where: {
       tenantId,
       projectId,
@@ -217,63 +217,63 @@ export async function listMilestones(
   })
 }
 
-export async function retrieveMilestone(tenantId: string, id: string) {
-  return prisma.milestone.findFirst({
+export async function retrieveGoal(tenantId: string, id: string) {
+  return prisma.goal.findFirst({
     where: { tenantId, id, deletedAt: null },
   })
 }
 
-export async function retrieveMilestoneByKey(
+export async function retrieveGoalByKey(
   tenantId: string,
   projectId: string,
   key: string
 ) {
-  return prisma.milestone.findFirst({
+  return prisma.goal.findFirst({
     where: { tenantId, projectId, key, deletedAt: null },
   })
 }
 
-export async function createMilestone(
-  data: Parameters<typeof prisma.milestone.create>[0]['data']
+export async function createGoal(
+  data: Parameters<typeof prisma.goal.create>[0]['data']
 ) {
-  return prisma.milestone.create({ data })
+  return prisma.goal.create({ data })
 }
 
-export async function updateMilestone(
+export async function updateGoal(
   tenantId: string,
   id: string,
-  data: Parameters<typeof prisma.milestone.update>[0]['data']
+  data: Parameters<typeof prisma.goal.update>[0]['data']
 ) {
-  return prisma.milestone.update({ where: { id }, data })
+  return prisma.goal.update({ where: { id }, data })
 }
 
-export type MilestoneTransaction = {
+export type GoalTransaction = {
   client: WorkStructureTransaction
-  updateMilestone: (
+  updateGoal: (
     id: string,
-    data: Parameters<typeof prisma.milestone.update>[0]['data']
-  ) => Promise<Awaited<ReturnType<typeof prisma.milestone.update>>>
+    data: Parameters<typeof prisma.goal.update>[0]['data']
+  ) => Promise<Awaited<ReturnType<typeof prisma.goal.update>>>
 }
 
 export async function transaction<T>(
-  callback: (tx: MilestoneTransaction) => Promise<T>
+  callback: (tx: GoalTransaction) => Promise<T>
 ): Promise<T> {
   return prisma.$transaction(async (txPrisma) => {
     const client = txPrisma as WorkStructureTransaction
     return callback({
       client,
-      updateMilestone: (id, data) =>
-        txPrisma.milestone.update({ where: { id }, data }),
+      updateGoal: (id, data) =>
+        txPrisma.goal.update({ where: { id }, data }),
     })
   })
 }
 
-export async function deleteMilestone(
+export async function deleteGoal(
   tenantId: string,
   id: string,
   deletedAt: bigint
 ) {
-  return prisma.milestone.update({
+  return prisma.goal.update({
     where: { id },
     data: { deletedAt, updatedAt: deletedAt },
   })
@@ -512,23 +512,23 @@ export async function seedMissing(
   })
 }
 
-export async function setMilestoneVisibility(
+export async function setGoalVisibility(
   id: string,
   clientVisible: boolean,
   updatedAt: bigint
 ) {
-  return prisma.milestone.update({
+  return prisma.goal.update({
     where: { id },
     data: { clientVisible, updatedAt },
   })
 }
 
-export async function listVisibleMilestones(
+export async function listVisibleGoals(
   tenantId: string,
   projectId: string,
   options: { limit: number; startingAfter?: string }
 ) {
-  return prisma.milestone.findMany({
+  return prisma.goal.findMany({
     where: { tenantId, projectId, clientVisible: true, deletedAt: null },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,

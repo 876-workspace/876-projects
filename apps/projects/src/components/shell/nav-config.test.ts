@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
 const ENTITLED_MODULES = [
   'projects',
   'issues',
-  'milestones',
+  'goals',
   'cycles',
   'calendar',
   'time-tracking',
@@ -116,7 +116,7 @@ describe('Projects navigation access binding', () => {
       '/my-work',
       '/time',
       '/projects',
-      '/milestones',
+      '/goals',
       '/cycles',
       '/calendar',
       '/delivery',
@@ -171,7 +171,7 @@ describe('Projects navigation access binding', () => {
     ).flatMap((group) => group.entries.map(({ href }) => href))
 
     expect(hrefs).not.toContain('/projects')
-    expect(hrefs).not.toContain('/milestones')
+    expect(hrefs).not.toContain('/goals')
     expect(hrefs).not.toContain('/cycles')
     expect(hrefs).not.toContain('/calendar')
     expect(hrefs).toContain('/my-work')
@@ -202,11 +202,17 @@ describe('Projects navigation access binding', () => {
     expect(group('work')).toEqual(['/', '/my-work', '/time'])
     expect(group('plan')).toEqual([
       '/projects',
-      '/milestones',
+      '/goals',
       '/cycles',
       '/calendar',
     ])
-    expect(group('track')).toEqual(['/delivery', '/issues', '/board', '/inbox'])
+    expect(group('track')).toEqual([
+      '/agents',
+      '/delivery',
+      '/issues',
+      '/board',
+      '/inbox',
+    ])
   })
 
   it('gates Calendar on its module and composes My Work from source permissions', () => {
@@ -240,7 +246,7 @@ describe('Projects navigation access binding', () => {
     ).flatMap((group) => group.entries.map(({ href }) => href))
 
     expect(hrefs).toContain('/projects')
-    expect(hrefs).toContain('/milestones')
+    expect(hrefs).toContain('/goals')
     expect(hrefs).toContain('/cycles')
     expect(hrefs).not.toContain('/issues')
     expect(hrefs).not.toContain('/board')

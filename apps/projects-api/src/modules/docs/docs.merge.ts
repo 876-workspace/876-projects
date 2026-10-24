@@ -11,13 +11,10 @@ import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as contextRepository from './docs.context.repository.js'
 import * as mergeRepository from './docs.merge.repository.js'
-import * as reconcileRepository from './docs.reconcile.repository.js'
 import { evaluateRunDocs } from './docs.reconcile.js'
 import { refreshGeneratedSections } from './docs.generators.js'
 import * as revisions from './docs.revisions.repository.js'
-import { resolveDocsImpact } from './docs.resolver.js'
 import * as resolverRepository from './docs.resolver.repository.js'
-import { finalizeRunDocs } from './docs.reflex.js'
 
 /**
  * M18 post-merge reconciliation. Runs without an active AI when code
@@ -97,32 +94,6 @@ export async function reconcilePostMerge(
     list.push(...observed.changedPaths)
     pathsByRepository.set(observed.repositoryId, list)
   }
-  const calls =
-    pathsByRepository.size > 0
-      ? [...pathsByRepository.entries()].map(([repositoryId, paths]) => ({
-          repositoryId,
-          paths: [...new Set(paths)],
-        }))
-      : input.repositoryId
-        ? [{ repositoryId: input.repositoryId, paths: [] as string[] }]
-        : [{ repositoryId: null as string | null, paths: [] as string[] }]
-  for (const call of calls) {
-    const impact = await resolveDocsImpact(organizationId, projectRef, {
-      runId: run.id,
-      issueId: run.issueId,
-      repositoryId: call.repositoryId,
-      baseRevision: input.baseRevision,
-      headRevision: input.mergeRevision,
-      changedPaths: call.paths,
-      deletedPaths:
-        call.repositoryId === null
-          ? []
-          : (deletedByRepository.get(call.repositoryId) ?? []),
-      contracts: input.contracts,
-    })
-    if (!impact.data) return { data: null, error: impact.error }
-  }
-
   // Draft verification: snapshots must still sit exactly one version
   // ahead of live; new-section keys must not collide with live keys.
   const drafts = await mergeRepository.listDraftsForRun(
@@ -159,13 +130,7 @@ export async function reconcilePostMerge(
       )
   }
 
-  // Generated refresh over pages in the run's obligation scope.
-  const obligations = await reconcileRepository.listRunObligations(
-    tenant.id,
-    project.id,
-    run.id
-  )
-  const entityIds = [...new Set(obligations.map((o) => o.entityId))]
+  const entityIds = await mergeRepository.listRunEntityIds(tenant.id, run.id)
   const refreshedSections: string[] = []
   const pendingGeneratedSections: string[] = []
   if (entityIds.length > 0) {
@@ -302,36 +267,17 @@ export async function reconcilePostMerge(
     }
   }
 
-  if (observed) {
-    try {
-      const reflex = await finalizeRunDocs(
-        organizationId,
-        project.id,
-        run.id,
-        input.mergeRevision
-      )
-      if (reflex) warnings.push(...reflex.warnings)
-    } catch {
-      warnings.push(
-        'Docs reference reconciliation needs attention; saved observations can retry.'
-      )
-    }
-  }
   const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id, {
     publishedOnly: true,
   })
   const health: DocsHealth = evaluation.health
-  const counts = evaluation.counts
   const now = toDbUnixSeconds(nowUnixSeconds())
   await software.runInTransaction(async (tx) => {
     const locked = await software.lockRunForReconcile(tx, tenant.id, run.id)
     if (!locked) throw new Error('The Run no longer exists.')
     await software.recordRunDocsOutcome(tx, run.id, {
       docsStatus: health,
-      docsNote:
-        `post-merge ${input.mergeRevision.slice(0, 7)}: open ${counts.open} · ` +
-        `satisfied ${counts.satisfied} · attested ${counts.attested} · ` +
-        `blocked ${counts.blocked} · waived ${counts.waived}`,
+      docsNote: `post-merge ${input.mergeRevision.slice(0, 7)}: ${evaluation.units.covered} covered; ${evaluation.units.missing.length} missing; ${evaluation.units.stale.length} stale`,
       publicContractChanged: input.contracts.length > 0,
       headRevision: input.mergeRevision,
       reconciledAt: now,
@@ -352,7 +298,7 @@ export async function reconcilePostMerge(
       pendingGeneratedSections: [...new Set(pendingGeneratedSections)],
       updatedBindings,
       docsHealth: health,
-      obligations: counts,
+      units: evaluation.units,
       warnings,
     },
     error: null,

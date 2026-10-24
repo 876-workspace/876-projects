@@ -1,0 +1,259 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../request', () => ({ request: vi.fn() }))
+
+import {
+  goalCommentListSchema,
+  goalCommentSchema,
+  goalCustomFieldListSchema,
+  goalCustomFieldValueListSchema,
+  goalDetailListSchema,
+  goalDetailSchema,
+  goalEventListSchema,
+  goalSummarySchema,
+  goalPlanningSchema,
+  goalSectionSchema,
+  goalAcceptanceCriterionSchema,
+  goalDependencySchema,
+} from '../goal-details'
+import { request } from '../request'
+import { buildRuntime } from '../runtime'
+import { deletedSchema } from '../types'
+import { createGoalsResource } from './goals'
+
+import { testCredential } from '../test-credential'
+
+describe('goals resource', () => {
+  const resource = createGoalsResource(
+    buildRuntime({ credential: testCredential().credential })
+  )
+  const requestMock = vi.mocked(request)
+
+  beforeEach(() => requestMock.mockReset())
+
+  it('keeps project-scoped list compatibility and supports organization goal listing', async () => {
+    await resource.list('org 1', 'prj/1', { status: 'open' })
+    await resource.listAll('org 1', { status: 'completed' })
+
+    expect(requestMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/goals?projectId=prj%2F1&status=open',
+        signal: undefined,
+      },
+      goalDetailListSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/goals/all?status=completed',
+        signal: undefined,
+      },
+      goalDetailListSchema
+    )
+  })
+
+  it('uses extended goal detail schemas for CRUD and collaboration resources', async () => {
+    const input = {
+      projectId: 'prj_1',
+      key: 'launch',
+      name: 'Launch',
+      ownerUserId: 'usr_1',
+    }
+    await resource.create('org 1', input)
+    await resource.retrieve('org 1', 'ms/1')
+    await resource.update('org 1', 'ms/1', { status: 'completed' })
+    await resource.summary.retrieve('org 1', 'ms/1')
+    await resource.comments.list('org 1', 'ms/1')
+    await resource.comments.create('org 1', 'ms/1', {
+      body: 'Ready',
+      authorUserId: 'usr_1',
+    })
+    await resource.events.list('org 1', 'ms/1')
+    await resource.customFields.list('org 1')
+    await resource.customFields.values.list('org 1', 'ms/1')
+    await resource.delete('org 1', 'ms/1')
+
+    expect(requestMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org%201/goals',
+        body: input,
+      }),
+      goalDetailSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/v1/organizations/org%201/goals/ms%2F1',
+      }),
+      goalDetailSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({ method: 'PATCH' }),
+      goalDetailSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/goals/ms%2F1/summary',
+      }),
+      goalSummarySchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      5,
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/goals/ms%2F1/comments',
+      }),
+      goalCommentListSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      6,
+      expect.anything(),
+      expect.objectContaining({ method: 'POST' }),
+      goalCommentSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      7,
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/goals/ms%2F1/events',
+      }),
+      goalEventListSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      8,
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/goal-custom-fields',
+      }),
+      goalCustomFieldListSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      9,
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/goals/ms%2F1/custom-field-values',
+      }),
+      goalCustomFieldValueListSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      10,
+      expect.anything(),
+      {
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/goals/ms%2F1',
+        signal: undefined,
+      },
+      deletedSchema
+    )
+  })
+
+  it('exposes structured Goal planning records through typed resources', async () => {
+    await resource.planning.retrieve('org 1', 'ms/1')
+    await resource.planning.sections.create('org 1', 'ms/1', {
+      key: 'goal',
+      title: 'Goal',
+      bodyMarkdown: 'V1 result',
+    })
+    await resource.planning.exitCriteria.update(
+      'org 1',
+      'ms/1',
+      'criterion/1',
+      {
+        status: 'passed',
+      }
+    )
+    await resource.planning.dependencies.create('org 1', 'ms/1', {
+      predecessorGoalId: 'ms/0',
+    })
+    await resource.planning.sections.del('org 1', 'ms/1', 'section/1')
+    await resource.planning.exitCriteria.del('org 1', 'ms/1', 'criterion/1')
+    await resource.planning.dependencies.del('org 1', 'ms/1', 'dependency/1')
+
+    expect(requestMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/v1/organizations/org%201/goals/ms%2F1/planning',
+      }),
+      goalPlanningSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org%201/goals/ms%2F1/sections',
+      }),
+      goalSectionSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'PATCH',
+        path: '/v1/organizations/org%201/goals/ms%2F1/exit-criteria/criterion%2F1',
+      }),
+      goalAcceptanceCriterionSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org%201/goals/ms%2F1/dependencies',
+      }),
+      goalDependencySchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      5,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/goals/ms%2F1/sections/section%2F1',
+      }),
+      deletedSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      6,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/goals/ms%2F1/exit-criteria/criterion%2F1',
+      }),
+      deletedSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      7,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/goals/ms%2F1/dependencies/dependency%2F1',
+      }),
+      deletedSchema
+    )
+  })
+
+  it('passes request errors through unchanged', async () => {
+    const error = { code: 'projects/project-not-found', message: 'Missing.' }
+    requestMock.mockResolvedValueOnce({ data: null, error })
+    await expect(resource.list('org_1', 'prj_1')).resolves.toEqual({
+      data: null,
+      error,
+    })
+  })
+})

@@ -8,7 +8,7 @@ import { projects } from '@/lib/clients/projects'
 const followSchema = z.strictObject({ following: z.boolean() })
 
 /**
- * Shared follow/unfollow mutation for projects, milestones, and work items.
+ * Shared follow/unfollow mutation for projects, goals, and work items.
  *
  * The acting user always comes from the session: the browser only sends
  * the desired end state, never a user id.
@@ -18,7 +18,7 @@ export async function handleFollow(
   input: {
     orgId: string
     userId: string
-    subjectType: 'project' | 'milestone' | 'work-item'
+    subjectType: 'project' | 'goal' | 'work-item'
     subjectId: string
   }
 ): Promise<Response> {

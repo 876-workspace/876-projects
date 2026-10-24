@@ -1,13 +1,16 @@
+import { createServiceCredential } from '@876/core/service-auth/client'
 import {
   create876ProjectsOperatorClient,
   type ProjectsOperatorClient,
 } from '@876/projects/operator'
-import { createServiceCredential } from '@876/core/service-auth/client'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config'
-import { buildServerInstructions } from './vocabulary-instructions'
-import { GUIDANCE_SERVER_INSTRUCTIONS } from './guidance-instructions'
+import { instructionsForProfile } from './agent-instructions'
+import {
+  registerAgentSessionTools,
+  getRequestSession,
+} from './agent-session-tools'
 import { registerGuidanceResources } from './guidance-tools'
 import { serviceCredential } from './service-credential'
 import { registerProjectTools } from './tool-definitions'
@@ -23,6 +26,7 @@ export function createProjectsOperatorClient(
 ): ProjectsOperatorClient {
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
+    agentSessionId: getRequestSession,
     fetch: (url, options) => {
       const headers = new Headers(options?.headers)
       headers.set('x-issue-actor-type', 'agent')
@@ -77,21 +81,18 @@ export function buildProjectsMcpServer(
       version: '0.2.0',
     },
     {
-      instructions:
-        config.guidanceMode === 'canary'
-          ? GUIDANCE_SERVER_INSTRUCTIONS
-          : buildServerInstructions(),
+      instructions: instructionsForProfile(config.profile ?? 'agent'),
     }
   )
 
-  registerProjectTools(
-    withToolAuthorization(
-      forToolProfile(server, config.profile ?? 'full'),
-      client,
-      config
-    ),
+  const tools = withToolAuthorization(
+    forToolProfile(server, config.profile ?? 'agent'),
     client,
     config
+  )
+  registerProjectTools(tools, client, config)
+  registerAgentSessionTools(tools, client, config, () =>
+    server.server.getClientVersion()
   )
   registerGuidanceResources(server, client, config)
 

@@ -127,7 +127,9 @@ describe('activity cursor across equal timestamps', () => {
     })
 
     expect(result.data?.nextCursor).toBe('1787767300:evt_b')
-    expect(serializers.decodeActivityCursor(result.data?.nextCursor ?? '')).toEqual({
+    expect(
+      serializers.decodeActivityCursor(result.data?.nextCursor ?? '')
+    ).toEqual({
       createdAt: 1787767300n,
       id: 'evt_b',
     })

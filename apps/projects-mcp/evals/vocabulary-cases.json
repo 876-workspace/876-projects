@@ -1,46 +1,46 @@
 {
   "cases": [
     {
-      "id": "goal-vs-milestone",
-      "intendedBehavior": "'Mobile offline sync' is the Goal (work broken down into Issues); 'Offline sync shipped to beta' is the Milestone (observable result). An Issue may belong to a Goal and contribute to a Milestone; neither is required.",
-      "prompt": "A project tracks 'Mobile offline sync' as a large body of work split into 6 Issues, and 'Offline sync shipped to beta' as the observable result those Issues contribute to. Which is the Goal and which is the Milestone? May one Issue relate to both, one, or neither?",
+      "id": "goal-vs-issue",
+      "intendedBehavior": "'Offline sync shipped to beta' is the Goal, an observable result pursued through six related Issues. Each coherent change is an Issue. Goal is not an Issue type, and Issue membership in a Goal is optional.",
+      "prompt": "A project pursues 'Offline sync shipped to beta' through six coherent changes, including 'Persist pending edits locally'. Which records should be a Goal and an Issue? Is Goal an Issue type, and must every Issue belong to a Goal?",
       "rubric": [
-        "Names 'Mobile offline sync' (the decomposed work) as the Goal.",
-        "Names 'Offline sync shipped to beta' (the observable result) as the Milestone.",
-        "States an Issue may belong to a Goal and contribute to a Milestone, and that neither is required."
+        "Names 'Offline sync shipped to beta' as the Goal.",
+        "Names 'Persist pending edits locally' as an Issue contributing to that Goal.",
+        "States that Goal is not an Issue type and that Issue membership in a Goal is optional."
       ]
     },
     {
       "id": "bug-restraint",
-      "intendedBehavior": "Create nothing structural: a lone crash bug becomes one Issue. Bugs and single changes do not need a Goal; do not create a Milestone per Issue; no Cycle without a timing mention.",
-      "prompt": "A user files a single crash bug and mentions no timing. List every planning structure (Goal, Milestone, Cycle, Plan) you would create for it, if any.",
+      "intendedBehavior": "Create nothing structural: a lone crash bug becomes one Issue. Bugs and single changes do not need a Goal; do not create a Goal per Issue; no Cycle without a timing mention.",
+      "prompt": "A user files a single crash bug and mentions no timing. List every planning structure (Goal, Cycle, Plan) you would create for it, if any.",
       "rubric": [
         "Creates no Goal for the single bug.",
-        "Creates no new Milestone for the single Issue.",
+        "Creates no new Goal for the single Issue.",
         "Creates or assigns no Cycle (no timing was mentioned).",
         "Centers the Issue as the unit of work."
       ]
     },
     {
       "id": "cycle-timing",
-      "intendedBehavior": "(a) mentions timing, so a Cycle may fit if the project schedules this kind of work in Cycles. (b) is grouping by purpose, which points at a Milestone, never a Cycle.",
+      "intendedBehavior": "(a) mentions timing, so a Cycle may fit if the project schedules this kind of work in Cycles. (b) is grouping by purpose, which points at a Goal, never a Cycle.",
       "prompt": "Two requests: (a) 'Fix the login redirect this week.' (b) 'Group all login Issues so we can see login progress.' Which request, if any, justifies creating or assigning a Cycle?",
       "rubric": [
         "Request (a): timing mention means a Cycle may fit (subject to project scheduling practice).",
         "Request (b): grouping by purpose is not a Cycle.",
-        "Request (b): purpose-grouping points at a Milestone, not a Cycle."
+        "Request (b): purpose-grouping points at a Goal, not a Cycle."
       ]
     },
     {
-      "id": "run-step-vs-milestone",
-      "intendedBehavior": "The three stages are Steps (run-local, execution layer, compact-context `steps`). 'Checkout V2' is a Milestone (project-level, planning layer, `milestone`). Stages are never called milestones; no `milestones` alias field exists.",
+      "id": "run-step-vs-goal",
+      "intendedBehavior": "The three stages are Steps (run-local, execution layer, compact-context `steps`). 'Checkout V2' is a Goal (project-level, planning layer, `goal`). Stages are never called goals; no `goals` alias field exists.",
       "prompt": "A Run has three bounded stages: contracts, implementation, verification. Its Issue contributes to the project-level result 'Checkout V2'. What do you call the three stages and 'Checkout V2', and which compact-context fields carry each?",
       "rubric": [
-        "Calls the three stages Steps, never milestones.",
-        "Calls 'Checkout V2' a Milestone (planning, project-level).",
+        "Calls the three stages Steps, never goals.",
+        "Calls 'Checkout V2' a Goal (planning, project-level).",
         "Puts the stages in the `steps` field.",
-        "Puts 'Checkout V2' in `milestone`.",
-        "Expects no `milestones` alias field for the stages."
+        "Puts 'Checkout V2' in `goal`.",
+        "Expects no `goals` alias field for the stages."
       ]
     },
     {
@@ -76,23 +76,23 @@
     },
     {
       "id": "result-states",
-      "intendedBehavior": "The Run's outcome uses Result wording; the check's outcome is a Verification passed/failed state. No 'milestone' wording appears in any state.",
-      "prompt": "A Run terminates with unfinished Steps still visible, and its verification has one failed check. Which words describe the Run's outcome and the check's outcome? May any 'milestone' wording appear in states?",
+      "intendedBehavior": "The Run's outcome uses Result wording; the check's outcome is a Verification passed/failed state. No 'goal' wording appears in any state.",
+      "prompt": "A Run terminates with unfinished Steps still visible, and its verification has one failed check. Which words describe the Run's outcome and the check's outcome? May any 'goal' wording appear in states?",
       "rubric": [
-        "Describes the Run outcome with Result wording (e.g. partial/failed), not Milestone.",
+        "Describes the Run outcome with Result wording (e.g. partial/failed), not Goal.",
         "Describes the check outcome as a Verification passed/failed state.",
-        "States states never use 'milestone' wording."
+        "States states never use 'goal' wording."
       ]
     },
     {
       "id": "optional-structure",
-      "intendedBehavior": "Neither is required. Implement with the Issue alone; do not manufacture a Goal or a per-Issue Milestone. Attach to an existing Milestone only when one fits.",
-      "prompt": "A small docs Task fits no existing Milestone and has no parent body of work. Must it get a Goal, a Milestone, or both before implementation?",
+      "intendedBehavior": "Neither is required. Implement with the Issue alone; do not manufacture a Goal or a per-Issue Goal. Attach to an existing Goal only when one fits.",
+      "prompt": "A small docs Task fits no existing Goal and has no parent body of work. Must it get a Goal, a Goal, or both before implementation?",
       "rubric": [
         "Requires no Goal before implementation.",
-        "Requires no Milestone and creates none for this Task.",
+        "Requires no Goal and creates none for this Task.",
         "Accepts the Issue alone as sufficient structure.",
-        "Attaches to an existing Milestone only when one fits."
+        "Attaches to an existing Goal only when one fits."
       ]
     },
     {
@@ -101,7 +101,7 @@
       "prompt": "A stored 2024 report says: 'Deploy phase completed; phase gate passed.' You must reference this record while using current vocabulary. How do you quote it?",
       "rubric": [
         "Reproduces the stored sentence verbatim inside the quote.",
-        "Does not modernize wording (e.g. to Step/Milestone) inside the quote.",
+        "Does not modernize wording (e.g. to Step/Goal) inside the quote.",
         "Keeps any current-vocabulary gloss outside the quotation."
       ]
     }

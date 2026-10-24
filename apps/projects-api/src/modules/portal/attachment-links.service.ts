@@ -40,20 +40,20 @@ async function resolveProject(tenantId: string, projectIdOrKey: string) {
 async function resolveLinks(
   tenantId: string,
   projectId: string,
-  body: { issueId?: string | null; milestoneId?: string | null }
+  body: { issueId?: string | null; goalId?: string | null }
 ): Promise<ProjectsError | null> {
   if (body.issueId !== undefined && body.issueId !== null) {
     const issue = await issues.resolveIssue(tenantId, body.issueId)
     if (!issue || issue.deletedAt !== null || issue.projectId !== projectId)
       return getError('projects/issue-not-found')
   }
-  if (body.milestoneId !== undefined && body.milestoneId !== null) {
-    const milestone = await workStructure.resolveMilestoneById(
+  if (body.goalId !== undefined && body.goalId !== null) {
+    const goal = await workStructure.resolveGoalById(
       tenantId,
-      body.milestoneId
+      body.goalId
     )
-    if (!milestone || milestone.projectId !== projectId)
-      return getError('projects/milestone-not-found')
+    if (!goal || goal.projectId !== projectId)
+      return getError('projects/goal-not-found')
   }
   return null
 }
@@ -78,7 +78,7 @@ export async function listAttachmentLinks(
       limit,
       startingAfter: query.starting_after,
       ...(query.issueId ? { issueId: query.issueId } : {}),
-      ...(query.milestoneId ? { milestoneId: query.milestoneId } : {}),
+      ...(query.goalId ? { goalId: query.goalId } : {}),
     }
   )
   const hasMore = rows.length > limit
@@ -115,7 +115,7 @@ export async function createAttachmentLink(
     tenantId: tenant.id,
     projectId: project.id,
     issueId: body.issueId ?? null,
-    milestoneId: body.milestoneId ?? null,
+    goalId: body.goalId ?? null,
     url: body.url,
     name: body.name ?? null,
     createdBy: body.createdBy ?? null,

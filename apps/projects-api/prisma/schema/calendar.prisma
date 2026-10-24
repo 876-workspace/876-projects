@@ -2,7 +2,7 @@ model ProjectEventLink {
   tenantId    String  @map("tenant_id")
   eventId     String  @id @map("event_id")
   projectId   String  @map("project_id")
-  milestoneId String? @map("milestone_id")
+  goalId String? @map("goal_id")
   issueId     String? @map("issue_id")
   kind        String  @default("event")
   createdAt   BigInt  @map("created_at")
@@ -10,7 +10,7 @@ model ProjectEventLink {
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   issue     Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, projectId])

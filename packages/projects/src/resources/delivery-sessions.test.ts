@@ -133,26 +133,4 @@ describe('resources — delivery sessions and catalog', () => {
       expect.objectContaining({ method: 'POST' })
     )
   })
-
-  it('executions.admission reads the read-time projection', async () => {
-    fetch.mockResolvedValue(
-      jsonResponse({
-        state: 'repair_required',
-        reasonCode: 'observer-not-attached',
-        level: 'L1',
-        executionId: 'agex_1',
-        observedAt: 1_792_123_456,
-      })
-    )
-    const result = await client.delivery.executions.admission('org_1', 'agex_1')
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      state: 'repair_required',
-      reasonCode: 'observer-not-attached',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/executions/agex_1/admission',
-      expect.objectContaining({ method: 'GET' })
-    )
-  })
 })

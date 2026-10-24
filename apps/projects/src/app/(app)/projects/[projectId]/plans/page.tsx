@@ -35,7 +35,7 @@ export default async function PlansPage({
     status?: string
     kind?: string
     starting_after?: string
-    milestoneId?: string
+    goalId?: string
     limit?: string
   }>
 }) {
@@ -53,7 +53,7 @@ export default async function PlansPage({
     ...(status.success && status.data ? { status: status.data } : {}),
     ...(kind.success && kind.data ? { kind: kind.data } : {}),
     ...(search.starting_after ? { starting_after: search.starting_after } : {}),
-    ...(search.milestoneId ? { milestoneId: search.milestoneId } : {}),
+    ...(search.goalId ? { goalId: search.goalId } : {}),
     ...(search.limit && limit.success ? { limit: limit.data } : {}),
   }
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
@@ -77,10 +77,10 @@ export default async function PlansPage({
             base={base}
             status={search.status ?? 'all'}
             kind={search.kind ?? 'all'}
-            milestoneId={search.milestoneId}
+            goalId={search.goalId}
             limit={search.limit}
             clearHref={plansListHref(base, {
-              ...(query.milestoneId ? { milestoneId: query.milestoneId } : {}),
+              ...(query.goalId ? { goalId: query.goalId } : {}),
               ...(query.limit ? { limit: query.limit } : {}),
             })}
           />

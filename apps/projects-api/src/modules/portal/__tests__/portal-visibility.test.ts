@@ -21,9 +21,9 @@ const {
   issuesMod: { listVisibleIssues: vi.fn(), retrieveVisibleIssue: vi.fn() },
   timeMod: { listTimeEntries: vi.fn() },
   workStructureMod: {
-    listVisibleMilestones: vi.fn(),
-    retrieveVisibleMilestone: vi.fn(),
-    milestoneDetails: { listVisibleMilestoneComments: vi.fn() },
+    listVisibleGoals: vi.fn(),
+    retrieveVisibleGoal: vi.fn(),
+    goalDetails: { listVisibleGoalComments: vi.fn() },
   },
   attachmentsMod: { listAttachmentLinks: vi.fn() },
 }))
@@ -80,7 +80,7 @@ function issueRow(id: string) {
     workflowStateId: null,
     typeKey: 'task',
     workItemTypeId: null,
-    milestoneId: null,
+    goalId: null,
     priority: 'high',
     assigneeUserId: 'usr_internal',
     creatorUserId: 'usr_owner',
@@ -98,14 +98,14 @@ function issueRow(id: string) {
   }
 }
 
-function milestoneRow(id: string) {
+function goalRow(id: string) {
   return {
     id,
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
-    key: 'milestone-1',
-    name: 'Milestone 1',
-    description: 'First milestone',
+    key: 'goal-1',
+    name: 'Goal 1',
+    description: 'First goal',
     status: 'active',
     ownerUserId: 'usr_owner',
     startDate: 1787767200n,
@@ -143,7 +143,7 @@ function attachment(id: string, clientVisible: boolean) {
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
     issueId: 'iss_1',
-    milestoneId: null,
+    goalId: null,
     url: `https://files.example/${id}.pdf`,
     name: `${id}.pdf`,
     clientVisible,
@@ -181,7 +181,7 @@ describe('portal work item visibility', () => {
       description: 'Details',
       status: 'doing',
       priority: 'high',
-      milestoneId: null,
+      goalId: null,
       createdAt: 1787767200,
       updatedAt: 1787767300,
     })
@@ -225,30 +225,30 @@ describe('portal work item visibility', () => {
   })
 })
 
-describe('portal milestone visibility', () => {
-  it('delegates milestone reads to the visible-milestones query', async () => {
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
-      data: [milestoneRow('mls_1')],
+describe('portal goal visibility', () => {
+  it('delegates goal reads to the visible-goals query', async () => {
+    workStructureMod.listVisibleGoals.mockResolvedValue({
+      data: [goalRow('mls_1')],
       error: null,
     })
 
-    const result = await service.listMilestones(scope, {})
+    const result = await service.listGoals(scope, {})
 
-    expect(workStructureMod.listVisibleMilestones).toHaveBeenCalledWith(
+    expect(workStructureMod.listVisibleGoals).toHaveBeenCalledWith(
       'org_alpha',
       'prj_alpha',
       {}
     )
     expect(result.error).toBeNull()
     expect(result.data?.items[0]).toMatchObject({
-      object: 'portal.milestone',
+      object: 'portal.goal',
       id: 'mls_1',
     })
     expect(result.data?.items[0]).not.toHaveProperty('ownerUserId')
   })
 
-  it('propagates milestone query failures', async () => {
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
+  it('propagates goal query failures', async () => {
+    workStructureMod.listVisibleGoals.mockResolvedValue({
       data: null,
       error: {
         code: 'projects/tenant-not-found',
@@ -257,7 +257,7 @@ describe('portal milestone visibility', () => {
       },
     })
 
-    const result = await service.listMilestones(scope, {})
+    const result = await service.listGoals(scope, {})
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/tenant-not-found')
@@ -275,15 +275,15 @@ describe('portal comment gating', () => {
     expect(commentsMod.listVisibleComments).not.toHaveBeenCalled()
   })
 
-  it('denies milestone comments when the grant flag is off', async () => {
+  it('denies goal comments when the grant flag is off', async () => {
     const denied = { ...scope, grant: grant({ allowComments: false }) }
 
-    const result = await service.listMilestoneComments(denied, 'mls_1')
+    const result = await service.listGoalComments(denied, 'mls_1')
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')
     expect(
-      workStructureMod.milestoneDetails.listVisibleMilestoneComments
+      workStructureMod.goalDetails.listVisibleGoalComments
     ).not.toHaveBeenCalled()
   })
 
@@ -372,7 +372,7 @@ describe('portal discussion and file visibility', () => {
       object: 'portal.attachment',
       id: 'att_vis',
       issueId: 'iss_1',
-      milestoneId: null,
+      goalId: null,
       url: 'https://files.example/att_vis.pdf',
       name: 'att_vis.pdf',
       createdAt: 1787767200,
@@ -394,67 +394,67 @@ describe('portal time rounding', () => {
   it('rounds fractional hours to two decimals', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: [
-        { milestoneId: 'mls_1', durationMinutes: 1 },
-        { milestoneId: 'mls_2', durationMinutes: 7 },
-        { milestoneId: 'mls_3', durationMinutes: 61 },
+        { goalId: 'mls_1', durationMinutes: 1 },
+        { goalId: 'mls_2', durationMinutes: 7 },
+        { goalId: 'mls_3', durationMinutes: 61 },
       ],
       error: null,
     })
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
+    workStructureMod.listVisibleGoals.mockResolvedValue({
       data: [
-        { id: 'mls_1', name: 'Milestone 1' },
-        { id: 'mls_2', name: 'Milestone 2' },
-        { id: 'mls_3', name: 'Milestone 3' },
+        { id: 'mls_1', name: 'Goal 1' },
+        { id: 'mls_2', name: 'Goal 2' },
+        { id: 'mls_3', name: 'Goal 3' },
       ],
       error: null,
     })
 
-    const result = await service.getTimeByMilestone(scope)
+    const result = await service.getTimeByGoal(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
       {
-        object: 'portal.milestone-hours',
-        milestoneId: 'mls_3',
-        milestoneName: 'Milestone 3',
+        object: 'portal.goal-hours',
+        goalId: 'mls_3',
+        goalName: 'Goal 3',
         hours: 1.02,
       },
       {
-        object: 'portal.milestone-hours',
-        milestoneId: 'mls_2',
-        milestoneName: 'Milestone 2',
+        object: 'portal.goal-hours',
+        goalId: 'mls_2',
+        goalName: 'Goal 2',
         hours: 0.12,
       },
       {
-        object: 'portal.milestone-hours',
-        milestoneId: 'mls_1',
-        milestoneName: 'Milestone 1',
+        object: 'portal.goal-hours',
+        goalId: 'mls_1',
+        goalName: 'Goal 1',
         hours: 0.02,
       },
     ])
   })
 
-  it('skips entries without durations and names unknown milestones null', async () => {
+  it('skips entries without durations and names unknown goals null', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: [
-        { milestoneId: 'mls_unknown', durationMinutes: 60 },
-        { milestoneId: null, durationMinutes: null },
+        { goalId: 'mls_unknown', durationMinutes: 60 },
+        { goalId: null, durationMinutes: null },
       ],
       error: null,
     })
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
+    workStructureMod.listVisibleGoals.mockResolvedValue({
       data: [],
       error: null,
     })
 
-    const result = await service.getTimeByMilestone(scope)
+    const result = await service.getTimeByGoal(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
       {
-        object: 'portal.milestone-hours',
-        milestoneId: 'mls_unknown',
-        milestoneName: null,
+        object: 'portal.goal-hours',
+        goalId: 'mls_unknown',
+        goalName: null,
         hours: 1,
       },
     ])
@@ -470,7 +470,7 @@ describe('portal time rounding', () => {
       },
     })
 
-    const result = await service.getTimeByMilestone(scope)
+    const result = await service.getTimeByGoal(scope)
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/tenant-not-found')
@@ -570,7 +570,7 @@ describe('portal activity filtering', () => {
       data: { items: [issueRow('iss_1')], hasMore: false },
       error: null,
     })
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
+    workStructureMod.listVisibleGoals.mockResolvedValue({
       data: [],
       error: null,
     })
@@ -579,7 +579,7 @@ describe('portal activity filtering', () => {
         items: [
           activityItem('evt_vis', 'issue-event', 'iss_1'),
           activityItem('evt_hidden', 'issue-event', 'iss_hidden'),
-          activityItem('evt_milestone', 'milestone-event', 'mls_hidden'),
+          activityItem('evt_goal', 'goal-event', 'mls_hidden'),
           activityItem('evt_other', 'timesheet-event', 'tsh_1'),
         ],
         nextCursor: 'cursor_1',
@@ -605,7 +605,7 @@ describe('portal activity filtering', () => {
       data: { items: [], hasMore: false },
       error: null,
     })
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
+    workStructureMod.listVisibleGoals.mockResolvedValue({
       data: [],
       error: null,
     })

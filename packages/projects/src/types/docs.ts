@@ -260,84 +260,6 @@ export const docsReviewDraftSchema = z.strictObject({
 })
 export type DocsReviewDraft = z.infer<typeof docsReviewDraftSchema>
 
-export const docsContextContractSchema = z.strictObject({
-  path: z.string().trim().min(1).max(1024),
-  type: z.string().trim().min(1).max(120),
-  fingerprint: z.string().trim().min(1).max(300),
-  /** operationId, MCP tool name, config key, or exported symbol. */
-  identity: z.string().trim().min(1).max(300).optional(),
-})
-export type DocsContextContract = z.infer<typeof docsContextContractSchema>
-
-export const docsContextHintSchema = z.strictObject({
-  path: z.string().trim().min(1).max(1024),
-  note: z.string().trim().min(1).max(2000),
-})
-export type DocsContextHint = z.infer<typeof docsContextHintSchema>
-
-export const docsContextInputSchema = z.strictObject({
-  runId: z.string().min(1).nullable().optional(),
-  issueId: z.string().min(1).nullable().optional(),
-  repositoryId: z.string().min(1).nullable().optional(),
-  baseRevision: z.string().min(1).nullable().optional(),
-  headRevision: z.string().min(1).nullable().optional(),
-  changedPaths: z
-    .array(z.string().trim().min(1).max(1024))
-    .max(2000)
-    .default([]),
-  contracts: z.array(docsContextContractSchema).max(500).optional(),
-  behavioralHints: z.array(docsContextHintSchema).max(100).optional(),
-  newFeature: z.boolean().optional(),
-  behaviorChange: z.boolean().optional(),
-  applicationEntityId: z.string().min(1).nullable().optional(),
-})
-export type DocsContextInput = z.infer<typeof docsContextInputSchema>
-
-export const docsContextEntitySchema = z.strictObject({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-  kind: z.string(),
-  profile: z.string(),
-})
-export type DocsContextEntity = z.infer<typeof docsContextEntitySchema>
-
-export const docsContextPageSchema = z.strictObject({
-  page: docsPageSchema,
-  sections: z.array(docsSectionSchema),
-  draftRevisionId: z.string().nullable(),
-})
-export type DocsContextPage = z.infer<typeof docsContextPageSchema>
-
-export const docsContextComputedObligationSchema = z.strictObject({
-  entityId: z.string(),
-  tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  impactKind: z.string(),
-  reason: z.string(),
-})
-export type DocsContextComputedObligation = z.infer<
-  typeof docsContextComputedObligationSchema
->
-
-export const docsContextFingerprintSchema = z.strictObject({
-  entityId: z.string(),
-  locator: z.string(),
-  type: z.string().nullable(),
-  fingerprint: z.string().nullable(),
-})
-export type DocsContextFingerprint = z.infer<
-  typeof docsContextFingerprintSchema
->
-
-export const docsContextStubSchema = z.strictObject({
-  key: z.string(),
-  name: z.string(),
-  kind: z.string(),
-  profile: z.string(),
-  path: z.string(),
-})
-export type DocsContextStub = z.infer<typeof docsContextStubSchema>
-
 export const docsAliasSchema = z.object({
   object: z.literal('projects.docs-alias'),
   id: z.string(),
@@ -348,28 +270,6 @@ export const docsAliasSchema = z.object({
   createdAt: z.number(),
 })
 export type DocsAlias = z.infer<typeof docsAliasSchema>
-
-export const DOCS_OBLIGATION_STATES = [
-  'open',
-  'satisfied',
-  'attested',
-  'blocked',
-  'waived',
-] as const
-export const docsObligationStateSchema = z.enum(DOCS_OBLIGATION_STATES)
-export type DocsObligationState = z.infer<typeof docsObligationStateSchema>
-
-export const DOCS_BLOCK_REASONS = [
-  'external-source-unavailable',
-  'generator-failed',
-  'revision-conflict',
-  'insufficient-authority',
-  'human-policy-review',
-  'source-uncertain',
-  'migration-required',
-] as const
-export const docsBlockReasonSchema = z.enum(DOCS_BLOCK_REASONS)
-export type DocsBlockReason = z.infer<typeof docsBlockReasonSchema>
 
 export const DOCS_RIGOR_LEVELS = [
   'lightweight',
@@ -425,7 +325,6 @@ export const docsCoverageEntrySchema = z.strictObject({
   state: docsCoverageStateSchema,
   pageId: z.string().nullable(),
   hasPublishedRevision: z.boolean(),
-  openObligations: z.number(),
 })
 export type DocsCoverageEntry = z.infer<typeof docsCoverageEntrySchema>
 
@@ -439,26 +338,11 @@ export const docsCoverageCountsSchema = z.strictObject({
 })
 export type DocsCoverageCounts = z.infer<typeof docsCoverageCountsSchema>
 
-export const docsCoverageObligationSchema = z.strictObject({
-  id: z.string(),
-  runId: z.string(),
-  entityId: z.string(),
-  tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  impactKind: z.string(),
-  reason: z.string(),
-  state: z.enum(['open', 'blocked']),
-  createdAt: z.number(),
-})
-export type DocsCoverageObligation = z.infer<
-  typeof docsCoverageObligationSchema
->
-
 export const docsCoverageSchema = z.strictObject({
   object: z.literal('projects.docs-coverage'),
   counts: docsCoverageCountsSchema,
   entries: z.array(docsCoverageEntrySchema),
   backfillQueue: z.array(docsCoverageEntrySchema),
-  obligations: z.array(docsCoverageObligationSchema),
   truncated: z.boolean(),
   unboundPages: z.number().int().nonnegative().default(0),
   conceptualAdvisories: z
@@ -472,92 +356,6 @@ export const docsCoverageSchema = z.strictObject({
     .default([]),
 })
 export type DocsCoverage = z.infer<typeof docsCoverageSchema>
-
-export const docsContextCoverageSchema = z.strictObject({
-  counts: docsCoverageCountsSchema,
-  next: z.array(docsCoverageEntrySchema).max(5),
-})
-export type DocsContextCoverage = z.infer<typeof docsContextCoverageSchema>
-
-export const docsObligationSchema = z.object({
-  object: z.literal('projects.docs-obligation'),
-  id: z.string(),
-  tenantId: z.string(),
-  projectId: z.string(),
-  runId: z.string(),
-  issueId: z.string().nullable(),
-  entityId: z.string(),
-  pageId: z.string().nullable(),
-  tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  impactKind: z.string(),
-  sectionKeys: z.array(z.string()),
-  modes: z.array(docsPageModeSchema),
-  audiences: z.array(docsAudienceSchema),
-  sourceRevision: z.string(),
-  sourceFingerprint: z.string().nullable(),
-  state: docsObligationStateSchema,
-  reason: z.string(),
-  createdAt: z.number(),
-  resolvedAt: z.number().nullable(),
-})
-export type DocsObligation = z.infer<typeof docsObligationSchema>
-
-export const docsContextResultSchema = z.strictObject({
-  object: z.literal('projects.docs-context'),
-  changeScope: z.strictObject({
-    changedPaths: z.array(z.string()),
-    contracts: z.array(docsContextContractSchema),
-    baseRevision: z.string().nullable(),
-    headRevision: z.string().nullable(),
-    source: z.enum(['caller', 'recorded-run', 'github-pr']),
-    observedAt: z.number().nullable(),
-    serverOnlyPaths: z.array(z.string()),
-    warnings: z.array(z.string()),
-  }),
-  entities: z.array(docsContextEntitySchema),
-  proposedStubs: z.array(docsContextStubSchema),
-  unmappedPaths: z.array(z.string()),
-  pages: z.array(docsContextPageSchema),
-  obligations: z.array(docsObligationSchema),
-  computedObligations: z.array(docsContextComputedObligationSchema),
-  fingerprints: z.array(docsContextFingerprintSchema),
-  generatorsAvailable: z.array(z.string()),
-  unresolvedFlags: z.array(z.enum(['new-feature', 'behavior-change'])),
-  coverage: docsContextCoverageSchema,
-})
-export type DocsContextResult = z.infer<typeof docsContextResultSchema>
-export const docsObligationListSchema = createListSchema(docsObligationSchema)
-export type DocsObligationList = z.infer<typeof docsObligationListSchema>
-
-export const docsAttestationSchema = z.object({
-  object: z.literal('projects.docs-attestation'),
-  id: z.string(),
-  tenantId: z.string(),
-  projectId: z.string(),
-  obligationId: z.string(),
-  sectionKeys: z.array(z.string()),
-  reason: z.string(),
-  sourceRevision: z.string(),
-  fingerprintReviewed: z.string().nullable(),
-  actorKind: z.enum(['execution', 'user']),
-  actorId: z.string().nullable(),
-  createdAt: z.number(),
-})
-export type DocsAttestation = z.infer<typeof docsAttestationSchema>
-
-export const docsWaiverSchema = z.object({
-  object: z.literal('projects.docs-waiver'),
-  id: z.string(),
-  tenantId: z.string(),
-  projectId: z.string(),
-  obligationId: z.string().nullable(),
-  pageId: z.string().nullable(),
-  reason: z.string(),
-  grantedByKind: z.enum(['execution', 'user']),
-  grantedById: z.string().nullable(),
-  createdAt: z.number(),
-})
-export type DocsWaiver = z.infer<typeof docsWaiverSchema>
 
 export const docsPublicationSchema = z.object({
   object: z.literal('projects.docs-publication'),
@@ -680,53 +478,6 @@ export const docsApplyPatchInputSchema = z
   )
 export type DocsApplyPatchInput = z.infer<typeof docsApplyPatchInputSchema>
 
-export const docsApplyAttestInputSchema = z.strictObject({
-  operation: z.literal('attest'),
-  runId: z.string().min(1),
-  obligationId: z.string().min(1),
-  sectionKeys: z.array(docsSectionKeySchema).max(200).default([]),
-  reason: z.string().trim().min(1).max(2000),
-  sourceRevision: z.string().trim().min(1).max(300),
-  fingerprintReviewed: z.string().trim().min(1).max(300).nullable().optional(),
-  actor: docsDraftedBySchema,
-})
-export type DocsApplyAttestInput = z.infer<typeof docsApplyAttestInputSchema>
-
-export const docsApplyBlockedInputSchema = z.strictObject({
-  operation: z.literal('blocked'),
-  runId: z.string().min(1),
-  obligationId: z.string().min(1),
-  blockReason: docsBlockReasonSchema,
-  detail: z.string().trim().max(2000).nullable().optional(),
-  actor: docsDraftedBySchema,
-})
-export type DocsApplyBlockedInput = z.infer<typeof docsApplyBlockedInputSchema>
-
-// Waivers clear obligations — including gated Tier 1 obligations — without
-// Docs evidence, so only an explicit human grant is accepted. Executions
-// cannot waive their own obligations.
-export const docsApplyWaiveInputSchema = z
-  .strictObject({
-    operation: z.literal('waive'),
-    runId: z.string().min(1),
-    obligationId: z.string().min(1),
-    reason: z.string().trim().min(1).max(2000),
-    grantedBy: docsDraftedBySchema,
-  })
-  .refine((value) => value.grantedBy.kind === 'user', {
-    message: 'Waivers require a human grant (grantedBy.kind must be user).',
-    path: ['grantedBy'],
-  })
-export type DocsApplyWaiveInput = z.infer<typeof docsApplyWaiveInputSchema>
-
-export const docsApplyInputSchema = z.discriminatedUnion('operation', [
-  docsApplyPatchInputSchema,
-  docsApplyAttestInputSchema,
-  docsApplyBlockedInputSchema,
-  docsApplyWaiveInputSchema,
-])
-export type DocsApplyInput = z.infer<typeof docsApplyInputSchema>
-
 export const docsApplyWarningSchema = z.strictObject({
   key: z.string(),
   code: z.string(),
@@ -752,43 +503,6 @@ export const docsApplyPatchResultSchema = z.strictObject({
   warnings: z.array(docsApplyWarningSchema).default([]),
 })
 export type DocsApplyPatchResult = z.infer<typeof docsApplyPatchResultSchema>
-
-export const docsApplyAttestResultSchema = z.strictObject({
-  object: z.literal('projects.docs-apply'),
-  operation: z.literal('attest'),
-  obligationId: z.string(),
-  attestationId: z.string(),
-  state: z.literal('attested'),
-})
-export type DocsApplyAttestResult = z.infer<typeof docsApplyAttestResultSchema>
-
-export const docsApplyBlockedResultSchema = z.strictObject({
-  object: z.literal('projects.docs-apply'),
-  operation: z.literal('blocked'),
-  obligationId: z.string(),
-  debtIssueId: z.string(),
-  state: z.literal('blocked'),
-})
-export type DocsApplyBlockedResult = z.infer<
-  typeof docsApplyBlockedResultSchema
->
-
-export const docsApplyWaiveResultSchema = z.strictObject({
-  object: z.literal('projects.docs-apply'),
-  operation: z.literal('waive'),
-  obligationId: z.string(),
-  waiverId: z.string(),
-  state: z.literal('waived'),
-})
-export type DocsApplyWaiveResult = z.infer<typeof docsApplyWaiveResultSchema>
-
-export const docsApplyResultSchema = z.discriminatedUnion('operation', [
-  docsApplyPatchResultSchema,
-  docsApplyAttestResultSchema,
-  docsApplyBlockedResultSchema,
-  docsApplyWaiveResultSchema,
-])
-export type DocsApplyResult = z.infer<typeof docsApplyResultSchema>
 
 export const docsNavPageSchema = z.strictObject({
   incomplete: z.boolean().optional(),
@@ -894,12 +608,10 @@ export const docsMergeResultSchema = z.strictObject({
   pendingGeneratedSections: z.array(z.string()).default([]),
   updatedBindings: z.array(z.string()),
   docsHealth: z.enum(['clean', 'needs-attention', 'failing']),
-  obligations: z.strictObject({
-    open: z.number(),
-    satisfied: z.number(),
-    attested: z.number(),
-    blocked: z.number(),
-    waived: z.number(),
+  units: z.object({
+    covered: z.number(),
+    missing: z.array(z.string()),
+    stale: z.array(z.string()),
   }),
   warnings: z.array(z.string()),
 })

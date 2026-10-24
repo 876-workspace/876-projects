@@ -36,7 +36,7 @@ describe('custom module layout entities', () => {
     expect(customModuleKeyFromLayoutEntity('custom-module:risk-log')).toBe(
       'risk-log'
     )
-    expect(customModuleKeyFromLayoutEntity('milestone')).toBeNull()
+    expect(customModuleKeyFromLayoutEntity('goal')).toBeNull()
   })
 })
 

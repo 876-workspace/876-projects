@@ -1,8 +1,3 @@
-import type {
-  ActiveDeliveryWorkList,
-  HomeDashboard as HomeDashboardSnapshot,
-} from '@876/projects/contracts'
-import type { Result } from '@876/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
@@ -18,33 +13,22 @@ const EMPTY_SUMMARY = {
   dueSoon: 0,
 }
 
-function activeResult(
-  snapshot: HomeDashboardSnapshot | null
-): Result<ActiveDeliveryWorkList> {
-  return {
-    data: {
-      object: 'list',
-      data: snapshot?.liveNow ?? [],
-      has_more: snapshot?.liveNowHasMore ?? false,
-      total_count: snapshot?.summary.activeRuns ?? 0,
-      url: '/delivery/active',
-    },
-    error: null,
-  }
-}
-
 export async function HomeData({
   canViewDelivery,
-  liveDeliveryEnabled,
+  agentsEnabled,
 }: {
   canViewDelivery: boolean
-  liveDeliveryEnabled: boolean
+  agentsEnabled: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
   const result = await projects.homeDashboard.retrieve(orgId, {
     assigneeUserId: userId,
     includeDelivery: canViewDelivery,
   })
+  const sessions =
+    canViewDelivery && agentsEnabled
+      ? await projects.agentSessions.list(orgId, { state: 'live', limit: 5 })
+      : { data: { sessions: [] }, error: null }
   const snapshot = result.data
 
   return (
@@ -56,13 +40,10 @@ export async function HomeData({
         />
       ) : null}
       <HomeDashboard
-        canViewDelivery={canViewDelivery}
-        initialActive={activeResult(snapshot)}
+        canViewDelivery={canViewDelivery && agentsEnabled}
+        initialSessions={sessions.data?.sessions ?? []}
         initialNow={snapshot?.generatedAt ?? null}
-        initialStatus={result.error || !snapshot ? 'error' : 'ok'}
-        initialScopes={
-          liveDeliveryEnabled ? (snapshot?.liveScopes ?? []) : undefined
-        }
+        initialStatus={sessions.error ? 'error' : 'ok'}
         summary={snapshot?.summary ?? EMPTY_SUMMARY}
         issues={snapshot?.myIssues ?? []}
         projects={snapshot?.projects ?? []}

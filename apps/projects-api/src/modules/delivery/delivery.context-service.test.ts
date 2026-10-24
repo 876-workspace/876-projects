@@ -85,7 +85,7 @@ const issue = {
   title: 'Compact context',
   status: 'in-progress',
   assigneeUserId: null,
-  milestone: null,
+  goal: null,
   description: 'SECRET_ISSUE_DESCRIPTION',
 }
 
@@ -101,7 +101,7 @@ beforeEach(() => {
       key: 'implementation',
       title: 'Implementation',
       descriptionMarkdown: 'SECRET_PHASE_DESCRIPTION',
-      kind: 'milestone',
+      kind: 'goal',
       status: 'running',
       objectiveMarkdown: 'Ship the foundation.',
       position: 0,
@@ -181,7 +181,7 @@ describe('compact run context', () => {
         summary: 'Keep existing Delivery clients working.',
         revisionCount: 3,
       },
-      milestone: null,
+      goal: null,
       steps: [
         {
           id: 'impstp_1',
@@ -197,7 +197,7 @@ describe('compact run context', () => {
       taskCounts: { total: 1, inProgress: 1, completed: 0 },
       executions: [{ id: 'agex_1', summary: 'Still working.' }],
     })
-    expect(result.data).not.toHaveProperty('milestones')
+    expect(result.data).not.toHaveProperty('goals')
 
     const serialized = JSON.stringify(result.data)
     for (const secret of [
@@ -232,14 +232,14 @@ describe('compact run context', () => {
     })
   })
 
-  it('includes a bounded Milestone summary from the Issue milestone', async () => {
+  it('includes a bounded Goal summary from the Issue goal', async () => {
     mocks.issues.retrieve.mockResolvedValueOnce({
       data: {
         ...issue,
-        milestone: {
+        goal: {
           id: 'ms_1',
-          key: 'milestone-workspace-v1',
-          name: 'Milestone Workspace & Progressive Software Planning V1',
+          key: 'goal-workspace-v1',
+          name: 'Goal Workspace & Progressive Software Planning V1',
         },
       },
       error: null,
@@ -247,10 +247,10 @@ describe('compact run context', () => {
 
     const result = await getCompactRunContext('org_1', 'imprun_1')
 
-    expect(result.data?.milestone).toEqual({
+    expect(result.data?.goal).toEqual({
       id: 'ms_1',
-      key: 'milestone-workspace-v1',
-      name: 'Milestone Workspace & Progressive Software Planning V1',
+      key: 'goal-workspace-v1',
+      name: 'Goal Workspace & Progressive Software Planning V1',
     })
   })
 
@@ -260,13 +260,13 @@ describe('compact run context', () => {
         shape: 'feature',
         summary: 'Make active Runs visible with their workers.',
         projectId: 'prj_1',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         issueId: 'iss_1',
       },
       trackingWarnings: [
         {
-          code: 'projects/milestone-membership-missing',
-          message: 'The Issue is not assigned to its intended Milestone.',
+          code: 'projects/goal-membership-missing',
+          message: 'The Issue is not assigned to its intended Goal.',
         },
       ],
       prompt: 'Do not copy this user prompt into context.',
@@ -278,13 +278,13 @@ describe('compact run context', () => {
       shape: 'feature',
       summary: 'Make active Runs visible with their workers.',
       projectId: 'prj_1',
-      milestoneId: 'ms_1',
+      goalId: 'ms_1',
       issueId: 'iss_1',
     })
     expect(result.data?.trackingWarnings).toEqual([
       {
-        code: 'projects/milestone-membership-missing',
-        message: 'The Issue is not assigned to its intended Milestone.',
+        code: 'projects/goal-membership-missing',
+        message: 'The Issue is not assigned to its intended Goal.',
       },
     ])
     expect(JSON.stringify(result.data)).not.toContain(
@@ -301,7 +301,7 @@ describe('compact run context', () => {
       steps: [
         {
           ...mocks.repository.listStepsByRun.mock.results[0]?.value,
-          descriptionMarkdown: 'Milestone implementation detail '.repeat(300),
+          descriptionMarkdown: 'Goal implementation detail '.repeat(300),
         },
       ],
       briefs: [{ bodyMarkdown: 'worker instructions '.repeat(500) }],

@@ -189,7 +189,7 @@ beforeEach(() => {
 describe('processAutomationEvent', () => {
   it('marks events processed when no rule matches the trigger', async () => {
     repository.listRules.mockResolvedValue([
-      ruleRow({ trigger: 'milestone.completed' }),
+      ruleRow({ trigger: 'goal.completed' }),
     ])
 
     const counts = await worker.processAutomationEvent(eventRow())
@@ -449,7 +449,7 @@ describe('automation actions', () => {
   it('rejects set-field on non-work-item subjects', async () => {
     subjects.buildSubjectSnapshot.mockResolvedValue({
       snapshot: subject({
-        subjectType: 'milestone',
+        subjectType: 'goal',
         subjectId: 'ms_1',
         values: {},
       }),
@@ -457,7 +457,7 @@ describe('automation actions', () => {
     })
     repository.listRules.mockResolvedValue([
       ruleRow({
-        trigger: 'milestone.completed',
+        trigger: 'goal.completed',
         conditions: [],
         actions: [{ type: 'set-field', fieldKey: 'title', value: 'x' }],
       }),
@@ -465,8 +465,8 @@ describe('automation actions', () => {
 
     const counts = await worker.processAutomationEvent(
       eventRow({
-        type: 'milestone.completed',
-        subjectType: 'milestone',
+        type: 'goal.completed',
+        subjectType: 'goal',
         subjectId: 'ms_1',
       })
     )

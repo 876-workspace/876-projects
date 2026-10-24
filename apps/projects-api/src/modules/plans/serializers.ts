@@ -20,7 +20,7 @@ import type { PrimaryIssueRun } from './plans.reads.js'
 
 /**
  * Reconstruct the raw page kind from the folded kind. Metadata kinds
- * (exploration/project/milestone-plan) and bare plan rows imply raw 'plan'.
+ * (exploration/project/goal-plan) and bare plan rows imply raw 'plan'.
  */
 export function rawKindOf(kind: string | null): string | null {
   if (kind === null) return null
@@ -29,7 +29,7 @@ export function rawKindOf(kind: string | null): string | null {
     kind === 'plan' ||
     kind === 'exploration' ||
     kind === 'project' ||
-    kind === 'milestone-plan'
+    kind === 'goal-plan'
   )
     return 'plan'
   return kind
@@ -145,7 +145,7 @@ const PLAN_LIST_KINDS = new Set([
   'issue-plan',
   'exploration',
   'project',
-  'milestone-plan',
+  'goal-plan',
 ])
 
 function requirePlanStatus(status: string | null): string {

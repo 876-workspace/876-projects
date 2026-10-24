@@ -45,7 +45,7 @@ describe('ROLE_CAPABILITIES', () => {
       'run.complete',
       'execution.create',
       'execution.manage',
-      'milestone.manage',
+      'goal.manage',
       'policy.manage',
       'work.prepare',
       'delivery.review',

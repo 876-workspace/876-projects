@@ -5,8 +5,8 @@ import {
   serializePortalComment,
   serializePortalDiscussion,
   serializePortalIssue,
-  serializePortalMilestone,
-  serializePortalMilestoneComment,
+  serializePortalGoal,
+  serializePortalGoalComment,
 } from '../portal.serializers.js'
 
 const issueRow = {
@@ -21,7 +21,7 @@ const issueRow = {
   workflowStateId: null,
   typeKey: 'task',
   workItemTypeId: null,
-  milestoneId: 'mls_1',
+  goalId: 'mls_1',
   priority: 'high',
   assigneeUserId: 'usr_internal',
   creatorUserId: 'usr_owner',
@@ -38,13 +38,13 @@ const issueRow = {
   updatedAt: 1787767300n,
 }
 
-const milestoneRow = {
+const goalRow = {
   id: 'mls_1',
   tenantId: 'ten_alpha',
   projectId: 'prj_alpha',
-  key: 'milestone-1',
-  name: 'Milestone 1',
-  description: 'First milestone',
+  key: 'goal-1',
+  name: 'Goal 1',
+  description: 'First goal',
   status: 'active',
   ownerUserId: 'usr_owner',
   startDate: 1787767200n,
@@ -67,7 +67,7 @@ describe('portal serializers', () => {
         'description',
         'id',
         'identifier',
-        'milestoneId',
+        'goalId',
         'object',
         'priority',
         'projectId',
@@ -88,8 +88,8 @@ describe('portal serializers', () => {
       expect(serialized).not.toHaveProperty(internal)
   })
 
-  it('exposes exactly the client-safe milestone keys', () => {
-    const serialized = serializePortalMilestone(milestoneRow)
+  it('exposes exactly the client-safe goal keys', () => {
+    const serialized = serializePortalGoal(goalRow)
 
     expect(Object.keys(serialized).sort()).toEqual(
       [
@@ -139,17 +139,17 @@ describe('portal serializers', () => {
     )
   })
 
-  it('omits internal milestone-comment metadata', () => {
-    const serialized = serializePortalMilestoneComment({
+  it('omits internal goal-comment metadata', () => {
+    const serialized = serializePortalGoalComment({
       id: 'mcm_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       authorUserId: null,
-      body: 'Milestone update',
+      body: 'Goal update',
       createdAt: 1787767200n,
       updatedAt: 1787767200n,
     })
 
-    expect(serialized.object).toBe('portal.milestone-comment')
+    expect(serialized.object).toBe('portal.goal-comment')
     expect(Object.keys(serialized)).not.toContain('tenantId')
   })
 
@@ -195,7 +195,7 @@ describe('portal serializers', () => {
       tenantId: 'ten_alpha',
       projectId: 'prj_alpha',
       issueId: 'iss_1',
-      milestoneId: null,
+      goalId: null,
       url: 'https://files.example/spec.pdf',
       name: 'spec.pdf',
       clientVisible: true,
@@ -209,7 +209,7 @@ describe('portal serializers', () => {
         'createdAt',
         'id',
         'issueId',
-        'milestoneId',
+        'goalId',
         'name',
         'object',
         'url',

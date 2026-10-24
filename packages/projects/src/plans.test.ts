@@ -11,10 +11,10 @@ import {
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
 
 describe('planning contracts', () => {
-  it('accepts one document planning a Milestone and several Issues', () => {
+  it('accepts one document planning a Goal and several Issues', () => {
     expect(
       planLinksSchema.parse([
-        { targetType: 'milestone', targetId: 'ms_1', relation: 'plans' },
+        { targetType: 'goal', targetId: 'ms_1', relation: 'plans' },
         { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
         { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
       ])
@@ -106,19 +106,19 @@ describe('planning contracts', () => {
     expect(planUpdateSchema.safeParse({}).success).toBe(false)
   })
 
-  it('names a milestone Plan about a Milestone', () => {
+  it('names a goal Plan about a Goal', () => {
     expect(
       planCreateSchema.safeParse({
-        title: 'Milestone notes',
+        title: 'Goal notes',
         body: 'Planning content',
-        kind: 'milestone-plan',
+        kind: 'goal-plan',
       }).success
     ).toBe(true)
     expect(
       planCreateSchema.safeParse({
-        title: 'Ambiguous milestone',
+        title: 'Ambiguous goal',
         body: 'Planning content',
-        kind: 'milestone',
+        kind: 'goal',
       }).success
     ).toBe(false)
   })
@@ -182,16 +182,16 @@ describe('planning contracts', () => {
     expect(updated.success).toBe(true)
   })
 
-  it('requires explicit Plan work item rows and supports Milestone and parent links', () => {
+  it('requires explicit Plan work item rows and supports Goal and parent links', () => {
     expect(
       planWorkSchema.parse({
         action: 'create-issues',
-        milestoneId: null,
+        goalId: null,
         parentIssueId: 'iss_parent',
         items: [{ title: 'Capability', typeKey: 'feature', priority: 'high' }],
       })
     ).toMatchObject({
-      milestoneId: null,
+      goalId: null,
       parentIssueId: 'iss_parent',
       items: [{ typeKey: 'feature' }],
     })

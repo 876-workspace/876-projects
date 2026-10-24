@@ -4,22 +4,22 @@ import type {
   Comment,
   CreateCustomFieldInput,
   CreateIssueInput,
-  CreateMilestoneInput,
+  CreateGoalInput,
   CreateWorkItemTypeInput,
   CreateWorkflowStateInput,
   CustomField,
   Issue,
   Label,
-  Milestone,
-  MilestoneComment,
-  MilestoneCustomFieldValue,
-  MilestoneDetail,
+  Goal,
+  GoalComment,
+  GoalCustomFieldValue,
+  GoalDetail,
   Project,
   UpdateProjectInput,
   SetCustomFieldValueInput,
   UpdateCustomFieldInput,
   UpdateIssueInput,
-  UpdateMilestoneInput,
+  UpdateGoalInput,
   UpdateWorkItemTypeInput,
   UpdateWorkflowStateInput,
   WorkItemType,
@@ -41,10 +41,10 @@ type SearchIssuesParams = {
   projectId?: string
   startingAfter?: string
 }
-type CreateMilestoneParams = CreateMilestoneInput & {
+type CreateGoalParams = CreateGoalInput & {
   ownerUserId?: string | null
 }
-type UpdateMilestoneParams = UpdateMilestoneInput & {
+type UpdateGoalParams = UpdateGoalInput & {
   ownerUserId?: string | null
 }
 
@@ -101,23 +101,23 @@ export const issuesClient = {
   },
 }
 
-export const milestonesClient = {
-  retrieve(milestoneId: string, signal?: AbortSignal) {
-    return request<MilestoneDetail>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}`,
+export const goalsClient = {
+  retrieve(goalId: string, signal?: AbortSignal) {
+    return request<GoalDetail>(
+      `/api/goals/${encodeURIComponent(goalId)}`,
       { signal }
     )
   },
-  create(params: CreateMilestoneParams) {
-    return request<MilestoneDetail>('/api/milestones', {
+  create(params: CreateGoalParams) {
+    return request<GoalDetail>('/api/goals', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     })
   },
-  update(milestoneId: string, params: UpdateMilestoneParams) {
-    return request<MilestoneDetail>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}`,
+  update(goalId: string, params: UpdateGoalParams) {
+    return request<GoalDetail>(
+      `/api/goals/${encodeURIComponent(goalId)}`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
@@ -125,15 +125,15 @@ export const milestonesClient = {
       }
     )
   },
-  delete(milestoneId: string) {
+  delete(goalId: string) {
     return request<{ object: string; id: string; deleted: true }>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}`,
+      `/api/goals/${encodeURIComponent(goalId)}`,
       { method: 'DELETE' }
     )
   },
-  clone(milestoneId: string, params: { key: string; name: string }) {
-    return request<MilestoneDetail>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}/clone`,
+  clone(goalId: string, params: { key: string; name: string }) {
+    return request<GoalDetail>(
+      `/api/goals/${encodeURIComponent(goalId)}/clone`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -142,9 +142,9 @@ export const milestonesClient = {
     )
   },
   comments: {
-    create(milestoneId: string, body: string) {
-      return request<MilestoneComment>(
-        `/api/milestones/${encodeURIComponent(milestoneId)}/comments`,
+    create(goalId: string, body: string) {
+      return request<GoalComment>(
+        `/api/goals/${encodeURIComponent(goalId)}/comments`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -152,9 +152,9 @@ export const milestonesClient = {
         }
       )
     },
-    update(milestoneId: string, commentId: string, body: string) {
-      return request<MilestoneComment>(
-        `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}`,
+    update(goalId: string, commentId: string, body: string) {
+      return request<GoalComment>(
+        `/api/goals/${encodeURIComponent(goalId)}/comments/${encodeURIComponent(commentId)}`,
         {
           method: 'PATCH',
           headers: { 'content-type': 'application/json' },
@@ -162,17 +162,17 @@ export const milestonesClient = {
         }
       )
     },
-    delete(milestoneId: string, commentId: string) {
+    delete(goalId: string, commentId: string) {
       return request<{ object: string; id: string; deleted: true }>(
-        `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}`,
+        `/api/goals/${encodeURIComponent(goalId)}/comments/${encodeURIComponent(commentId)}`,
         { method: 'DELETE' }
       )
     },
   },
   customFields: {
-    set(milestoneId: string, customFields: SetCustomFieldValueInput[]) {
-      return request<MilestoneCustomFieldValue[]>(
-        `/api/milestones/${encodeURIComponent(milestoneId)}/custom-fields`,
+    set(goalId: string, customFields: SetCustomFieldValueInput[]) {
+      return request<GoalCustomFieldValue[]>(
+        `/api/goals/${encodeURIComponent(goalId)}/custom-fields`,
         {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },

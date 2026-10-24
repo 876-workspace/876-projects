@@ -95,11 +95,11 @@ describe('POST /api/attachments/complete', () => {
     })
   })
 
-  it('requires projects.edit to complete a milestone attachment', async () => {
+  it('requires projects.edit to complete a goal attachment', async () => {
     await POST(
       request({
         sessionId: 'upl_1',
-        resourceType: 'milestone',
+        resourceType: 'goal',
         resourceId: 'ms_1',
       })
     )

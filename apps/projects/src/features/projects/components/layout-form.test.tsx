@@ -50,7 +50,7 @@ const availableByEntity = {
     { fieldKey: 'title', label: 'Title' },
     { fieldKey: 'description', label: 'Description' },
   ],
-  milestone: [{ fieldKey: 'title', label: 'Title' }],
+  goal: [{ fieldKey: 'title', label: 'Title' }],
   'work-item': [{ fieldKey: 'title', label: 'Title' }],
 }
 

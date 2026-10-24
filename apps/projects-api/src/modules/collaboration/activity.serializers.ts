@@ -4,7 +4,7 @@ export const ACTIVITY_KINDS = [
   'post',
   'reply',
   'issue-event',
-  'milestone-event',
+  'goal-event',
   'timesheet-event',
   'automation-run',
 ] as const

@@ -50,7 +50,7 @@ describe('POST /api/task-lists', () => {
       request({
         projectId: 'prj_1',
         name: 'Groundwork',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         ownerUserId: 'usr_owner',
         startDate: 1700000000,
       })
@@ -59,7 +59,7 @@ describe('POST /api/task-lists', () => {
     expect(response.status).toBe(201)
     expect(mocks.create).toHaveBeenCalledWith('org_1', 'prj_1', {
       name: 'Groundwork',
-      milestoneId: 'ms_1',
+      goalId: 'ms_1',
       ownerUserId: 'usr_owner',
       startDate: 1700000000,
       actorUserId: 'usr_1',

@@ -20,7 +20,7 @@ const {
   financeMod: { listBilledInvoices: vi.fn() },
   issuesMod: {},
   timeMod: { listTimeEntries: vi.fn() },
-  workStructureMod: { listVisibleMilestones: vi.fn() },
+  workStructureMod: { listVisibleGoals: vi.fn() },
   attachmentsMod: {},
 }))
 
@@ -151,34 +151,34 @@ describe('portal service visibility', () => {
       expect(result.data?.[0]).not.toHaveProperty(forbidden)
   })
 
-  it('exposes time only as hours grouped by milestone', async () => {
+  it('exposes time only as hours grouped by goal', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: [
-        { milestoneId: 'mls_1', durationMinutes: 90 },
-        { milestoneId: 'mls_1', durationMinutes: 30 },
-        { milestoneId: null, durationMinutes: 60 },
+        { goalId: 'mls_1', durationMinutes: 90 },
+        { goalId: 'mls_1', durationMinutes: 30 },
+        { goalId: null, durationMinutes: 60 },
       ],
       error: null,
     })
-    workStructureMod.listVisibleMilestones.mockResolvedValue({
-      data: [{ id: 'mls_1', name: 'Milestone 1' }],
+    workStructureMod.listVisibleGoals.mockResolvedValue({
+      data: [{ id: 'mls_1', name: 'Goal 1' }],
       error: null,
     })
 
-    const result = await service.getTimeByMilestone(scope)
+    const result = await service.getTimeByGoal(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
       {
-        object: 'portal.milestone-hours',
-        milestoneId: 'mls_1',
-        milestoneName: 'Milestone 1',
+        object: 'portal.goal-hours',
+        goalId: 'mls_1',
+        goalName: 'Goal 1',
         hours: 2,
       },
       {
-        object: 'portal.milestone-hours',
-        milestoneId: null,
-        milestoneName: null,
+        object: 'portal.goal-hours',
+        goalId: null,
+        goalName: null,
         hours: 1,
       },
     ])
@@ -191,7 +191,7 @@ describe('portal service visibility', () => {
   it('denies time aggregates when the grant flag is off', async () => {
     const denied = { ...scope, grant: grant({ allowTime: false }) }
 
-    const result = await service.getTimeByMilestone(denied)
+    const result = await service.getTimeByGoal(denied)
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')

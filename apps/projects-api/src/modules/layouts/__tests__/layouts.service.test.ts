@@ -13,7 +13,7 @@ const { repository, tenants, workStructure, customFields } = vi.hoisted(() => ({
   workStructure: {
     retrieveWorkItemType: vi.fn(),
     listCustomFields: vi.fn(),
-    milestoneDetails: { listCustomFields: vi.fn() },
+    goalDetails: { listCustomFields: vi.fn() },
   },
   customFields: { listCustomFields: vi.fn() },
 }))
@@ -66,7 +66,7 @@ beforeEach(() => {
     error: null,
   })
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })
-  workStructure.milestoneDetails.listCustomFields.mockResolvedValue({
+  workStructure.goalDetails.listCustomFields.mockResolvedValue({
     data: [],
     error: null,
   })
@@ -77,10 +77,10 @@ describe('layouts service', () => {
   it('lists layouts filtered by entity', async () => {
     repository.listLayouts.mockResolvedValue([
       layoutRow(),
-      layoutRow({ id: 'lay_2', entity: 'milestone', isDefault: false }),
+      layoutRow({ id: 'lay_2', entity: 'goal', isDefault: false }),
     ])
 
-    const result = await service.listLayouts('org_1', { entity: 'milestone' })
+    const result = await service.listLayouts('org_1', { entity: 'goal' })
 
     expect(result.error).toBeNull()
     expect(result.data?.map((layout) => layout.id)).toEqual(['lay_2'])

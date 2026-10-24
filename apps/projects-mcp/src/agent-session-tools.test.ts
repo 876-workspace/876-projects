@@ -1,0 +1,329 @@
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { config, createClient, mockIssue } from './handlers.test-fixtures'
+import { buildProjectsMcpServer, createProjectsOperatorClient } from './server'
+import { AGENT_INSTRUCTIONS, WORKER_INSTRUCTIONS } from './agent-instructions'
+import { AGENT_TOOLS } from './tool-profile'
+import {
+  getCurrentSession,
+  setCurrentSession,
+  getRequestSession,
+  withSessionActivity,
+  harnessKey,
+} from './agent-session-tools'
+import { lenientSchema } from './lenient'
+
+async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
+  const { client: operator } = createClient()
+  const session = (id: string) => ({
+    id,
+    issueKey: 'PRJ-1',
+    issueId: 'iss_1',
+    stage: 'implementing',
+    state: 'active',
+    outcome: null,
+  })
+  const start = vi.spyOn(operator.agentSessions, 'start').mockImplementation(
+    async (_org, input) =>
+      ({
+        data: {
+          session: session(input.parentSessionId ? 'child' : 'root'),
+          url: 'https://example.test/agents',
+          workerBrief:
+            '876 tracking — your session: child.\nDo not call session_start.',
+        },
+        error: null,
+      }) as never
+  )
+  const update = vi
+    .spyOn(operator.agentSessions, 'update')
+    .mockImplementation(
+      async (_org, id) => ({ data: session(id), error: null }) as never
+    )
+  const end = vi.spyOn(operator.agentSessions, 'end').mockImplementation(
+    async (_org, id) =>
+      ({
+        data: { ...session(id), outcome: 'completed' },
+        error: null,
+      }) as never
+  )
+  const list = vi
+    .spyOn(operator.agentSessions, 'list')
+    .mockResolvedValue({ data: { sessions: [] }, error: null })
+  const server = buildProjectsMcpServer({ ...config, profile }, operator)
+  const [ct, st] = InMemoryTransport.createLinkedPair()
+  await server.connect(st)
+  const client = new Client({ name: 'Codex CLI', version: '1.2.3' })
+  await client.connect(ct)
+  return {
+    client,
+    server,
+    start,
+    update,
+    end,
+    list,
+    close: async () => {
+      await client.close()
+      await server.close()
+    },
+  }
+}
+const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
+  (result.content as { type: string; text?: string }[])
+    .filter((c) => c.type === 'text')
+    .map((c) => c.text)
+    .join('\n')
+
+beforeEach(() => {
+  setCurrentSession()
+  vi.restoreAllMocks()
+})
+describe('agent sessions', () => {
+  it('starts roots, pre-creates children, credits explicit sessions and clears only the current root', async () => {
+    const s = await setup()
+    try {
+      const root = await s.client.callTool({
+        name: 'session_start',
+        arguments: {
+          title: 'Build it',
+          project: 'PRJ',
+          plan: 'Implement',
+          stage: 'PLANNING',
+          model: 'gpt',
+          reasoning_effort: 'high',
+        },
+      })
+      expect(root.isError).toBeFalsy()
+      expect(root.structuredContent).toHaveProperty('sessionId', 'root')
+      expect(getCurrentSession()).toBe('root')
+      expect(s.start).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          projectKey: 'PRJ',
+          plan: ['Implement'],
+          stage: 'planning',
+          identity: expect.objectContaining({
+            harness: 'codex',
+            harnessVersion: '1.2.3',
+            source: 'observed',
+          }),
+        })
+      )
+      expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
+        identity: expect.objectContaining({
+          model: 'gpt',
+          reasoningEffort: 'high',
+          source: 'reported',
+        }),
+      })
+      expect(textOf(root)).toContain('Pre-create worker sessions with parent')
+      const child = await s.client.callTool({
+        name: 'session_start',
+        arguments: {
+          title: 'Worker',
+          parent: 'root',
+          role: 'worker',
+          harness: 'claude-code',
+        },
+      })
+      expect(getCurrentSession()).toBe('root')
+      expect(textOf(child)).toContain(
+        '876 tracking — your session: child.\nDo not call session_start.'
+      )
+      expect(textOf(child).split('\n').length).toBeLessThanOrEqual(12)
+      await s.client.callTool({
+        name: 'session_update',
+        arguments: {
+          session: 'child',
+          tasks: { title: 'Implement', status: 'DONE' },
+        },
+      })
+      expect(s.update).toHaveBeenLastCalledWith(
+        config.organizationId,
+        'child',
+        {
+          tasks: [{ title: 'Implement', status: 'done' }],
+          stage: undefined,
+          note: undefined,
+        }
+      )
+      await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'child',
+          outcome: 'COMPLETED',
+          summary: 'Done',
+          changed_paths: 'src/file.ts',
+        },
+      })
+      expect(s.end).toHaveBeenLastCalledWith(config.organizationId, 'child', {
+        outcome: 'completed',
+        summary: 'Done',
+        changedPaths: ['src/file.ts'],
+      })
+      expect(getCurrentSession()).toBe('root')
+      await s.client.callTool({
+        name: 'session_end',
+        arguments: { outcome: 'completed', summary: 'Done' },
+      })
+      expect(getCurrentSession()).toBeUndefined()
+    } finally {
+      await s.close()
+    }
+  })
+  it('returns concise field validation and missing-session errors', async () => {
+    const s = await setup()
+    try {
+      const invalid = await s.client.callTool({
+        name: 'session_update',
+        arguments: { stage: 'wrong' },
+      })
+      const message = textOf(invalid)
+      expect(message).toContain(
+        'stage: accepted values: planning, implementing, verifying, reviewing, blocked, waiting'
+      )
+      expect(message).not.toContain('\n')
+      const missing = await s.client.callTool({
+        name: 'session_end',
+        arguments: { outcome: 'completed', summary: 'Done' },
+      })
+      expect(textOf(missing)).toContain('session: supply a session id')
+    } finally {
+      await s.close()
+    }
+  })
+  it('limits worker lists to the bound session', async () => {
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'child')
+    const s = await setup('worker')
+    try {
+      await s.client.callTool({
+        name: 'sessions_list',
+        arguments: { root: 'other' },
+      })
+      expect(s.list).toHaveBeenCalledWith(config.organizationId, {
+        rootId: 'child',
+        projectId: undefined,
+        state: undefined,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+      await s.close()
+    }
+  })
+  it('wires the SDK getter to current and explicit request sessions', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: mockIssue, error: null }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const client = createProjectsOperatorClient({
+      ...config,
+      delegationToken: 'test',
+    })
+    setCurrentSession('root')
+    await withSessionActivity('child', async () => {
+      expect(getRequestSession()).toBe('child')
+      await client.issues.retrieve(config.organizationId, 'PRJ-1')
+    })
+    expect(
+      new Headers(fetch.mock.calls[0][1]?.headers).get('x-876-agent-session')
+    ).toBe('child')
+    fetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: mockIssue, error: null }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    await client.issues.retrieve(config.organizationId, 'PRJ-1')
+    expect(
+      new Headers(fetch.mock.calls[1][1]?.headers).get('x-876-agent-session')
+    ).toBe('root')
+  })
+  it('accepts nested docs shorthand, numeric strings and snake case without growing schemas', async () => {
+    const schema = lenientSchema(
+      z.object({
+        someCount: z.number(),
+        changedPaths: z.array(z.string()),
+        units: z.array(
+          z.object({
+            unitKey: z.string(),
+            confidence: z.enum(['observed', 'inferred']),
+          })
+        ),
+      })
+    )
+    expect(
+      await schema['~standard'].validate({
+        some_count: '3',
+        changed_paths: 'a.ts',
+        units: { unit_key: 'module:x', confidence: 'OBSERVED' },
+      })
+    ).toEqual({
+      value: {
+        someCount: 3,
+        changedPaths: ['a.ts'],
+        units: [{ unitKey: 'module:x', confidence: 'observed' }],
+      },
+    })
+  })
+  it('maps handshake harnesses and preserves unknown names', () => {
+    for (const [name, key] of [
+      ['Claude Code', 'claude-code'],
+      ['OpenCode', 'opencode'],
+      ['Kilo Code', 'kilo-code'],
+      ['Gemini CLI', 'gemini-cli'],
+      ['My Tool', 'my-tool'],
+    ])
+      expect(harnessKey(name!)).toBe(key)
+  })
+})
+
+describe('agent surface budgets', () => {
+  it('ships exactly 13 tools with compact schemas, safe text and matching resources', async () => {
+    const s = await setup()
+    try {
+      const tools = (await s.client.listTools()).tools
+      expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
+      expect(tools).toHaveLength(13)
+      const chars = tools.reduce(
+        (n, t) =>
+          n +
+          JSON.stringify(t.inputSchema).length +
+          (t.description?.length ?? 0),
+        0
+      )
+      expect(chars).toBeLessThanOrEqual(40000)
+      expect(s.client.getInstructions()).toBe(AGENT_INSTRUCTIONS)
+      const resource = await s.client.readResource({
+        uri: '876://rules/worker',
+      })
+      expect(resource.contents[0]).toHaveProperty('text', WORKER_INSTRUCTIONS)
+      for (const [instructions, budget] of [
+        [AGENT_INSTRUCTIONS, 300],
+        [WORKER_INSTRUCTIONS, 120],
+      ] as const) {
+        expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
+        expect(instructions).not.toMatch(
+          /mandatory|never skip|fallback|disclose|repair/i
+        )
+        for (const path of instructions.match(
+          /(?:apps|packages|src|\.agents)\/[\w./-]+/g
+        ) ?? [])
+          expect(
+            existsSync(resolve(import.meta.dirname, '../../..', path))
+          ).toBe(true)
+      }
+      expect(JSON.stringify(tools)).not.toMatch(
+        /mandatory|never skip|fallback|disclose|repair|reuse matching/i
+      )
+      console.info(
+        `agent budget: tools=${tools.length} schemaChars=${chars} agentWords=${AGENT_INSTRUCTIONS.split(/\s+/).length} workerWords=${WORKER_INSTRUCTIONS.split(/\s+/).length}`
+      )
+    } finally {
+      await s.close()
+    }
+  })
+})

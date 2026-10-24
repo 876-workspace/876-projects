@@ -34,7 +34,9 @@ describe('mapJiraCsv', () => {
   })
 
   it('normalizes hyphenated jira headers', () => {
-    const result = mapJiraCsv('Summary,Issue-Key,Due-Date\nShip,CONSOLE-1,2024-01-01\n')
+    const result = mapJiraCsv(
+      'Summary,Issue-Key,Due-Date\nShip,CONSOLE-1,2024-01-01\n'
+    )
     expect(result.rowErrors).toEqual([])
     expect(result.bundle.rows[0]).toEqual({
       kind: 'work-item',

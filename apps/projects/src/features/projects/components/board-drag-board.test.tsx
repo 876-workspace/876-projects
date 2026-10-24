@@ -33,7 +33,7 @@ function makeBoardIssue(overrides: Partial<Issue> = {}): Issue {
     typeKey: 'task',
     type: null,
     state: null,
-    milestone: null,
+    goal: null,
     taskListId: null,
     cycleId: null,
     customFields: [],

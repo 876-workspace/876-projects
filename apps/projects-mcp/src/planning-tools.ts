@@ -211,7 +211,7 @@ export function registerPlanningTools(
     'plans_list',
     {
       description:
-        'List bounded Plan summaries without bodies. Plans describe intent; Milestones group Issues. Neither status nor edits start execution.',
+        'List bounded Plan summaries without bodies. Plans describe intent; Goals group Issues. Neither status nor edits start execution.',
       inputSchema: plansQuerySchema.extend({ projectId: project }),
       outputSchema: z.object({ plans: planListSchema }),
       annotations: read,

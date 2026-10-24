@@ -80,7 +80,7 @@ export function SaveAsTemplateForm({
         <div className="text-small flex flex-col gap-1">
           <p className="text-fg font-medium">Template contents</p>
           <p className="text-fg-muted">
-            Milestones, task lists, work items, dependencies, and budget
+            Goals, task lists, work items, dependencies, and budget
             defaults are captured with dates as offsets in days. Members, time
             entries, and comments are never captured.
           </p>

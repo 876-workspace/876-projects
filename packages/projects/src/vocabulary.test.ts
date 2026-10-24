@@ -16,7 +16,6 @@ describe('vocabulary manifest coverage', () => {
       expect.arrayContaining([
         'project',
         'goal',
-        'milestone',
         'issue',
         'plan',
         'cycle',
@@ -80,7 +79,7 @@ describe('generated docs', () => {
   it('generates the terminology table from the manifest', () => {
     const table = generateTerminologyTable()
     expect(table).toContain('| Goal |')
-    expect(table).toContain('| Milestone |')
+    expect(table.match(/\| Goal \|/g)).toHaveLength(1)
   })
 
   it('generates a versioned agent instruction block', () => {
@@ -93,9 +92,9 @@ describe('generated docs', () => {
   it('pins compact-context fields and state wording in the block', () => {
     const block = agentVocabularyBlock()
     expect(block).toContain('`steps`')
-    expect(block).toContain('`milestone`')
-    expect(block).not.toContain('`projectMilestone`')
-    expect(block).toContain('no\n    `milestones` alias field')
+    expect(block).toContain('`goal`')
+    expect(block).not.toContain('`projectGoal`')
+    expect(block).toContain('no\n    `goals` alias field')
     expect(block).toContain('completed, partial, blocked, failed,')
     expect(block).toContain('passed, failed, or skipped')
   })

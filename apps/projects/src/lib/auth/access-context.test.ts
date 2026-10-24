@@ -16,12 +16,18 @@ vi.mock('@/lib/clients/account', () => ({
     appMemberships: { me: { retrieve: mocks.retrieve } },
   }),
 }))
-vi.mock('@/lib/features', () => ({ resolveEnabledFeatures: mocks.resolveEnabledFeatures }))
+vi.mock('@/lib/features', () => ({
+  resolveEnabledFeatures: mocks.resolveEnabledFeatures,
+}))
 vi.mock('@/lib/clients/platform-app', () => ({
   resolvePlatformAppId: mocks.resolvePlatformAppId,
 }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { get modules() { return { list: mocks.modulesList } } },
+  projects: {
+    get modules() {
+      return { list: mocks.modulesList }
+    },
+  },
 }))
 
 const { canAccess, hasAccessFeature, resolveAccessContext } =
@@ -152,15 +158,39 @@ describe('Projects access context', () => {
     ).resolves.toMatchObject({ status: 'ok', context: { experiments: {} } })
   })
   it('subtracts organization disables while preserving independent permissions and rollout', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership({ entitled_modules: ['cycles', 'delivery'], effective_permissions: ['projects.view', 'delivery.view'] }), error: null })
-    mocks.modulesList.mockResolvedValue({ data: { data: [{ module: 'cycles', isEnabled: false }] }, error: null })
-    mocks.resolveEnabledFeatures.mockResolvedValue(['projects-live-delivery'])
-    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({ status: 'ok', context: { subject: { userId: 'usr_1' }, modules: ['delivery'], permissions: ['projects.view', 'delivery.view'], features: ['projects-live-delivery'], experiments: {} } })
+    mocks.retrieve.mockResolvedValue({
+      data: membership({
+        entitled_modules: ['cycles', 'delivery'],
+        effective_permissions: ['projects.view', 'delivery.view'],
+      }),
+      error: null,
+    })
+    mocks.modulesList.mockResolvedValue({
+      data: { data: [{ module: 'cycles', isEnabled: false }] },
+      error: null,
+    })
+    mocks.resolveEnabledFeatures.mockResolvedValue(['projects-agents'])
+    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({
+      status: 'ok',
+      context: {
+        subject: { userId: 'usr_1' },
+        modules: ['delivery'],
+        permissions: ['projects.view', 'delivery.view'],
+        features: ['projects-agents'],
+        experiments: {},
+      },
+    })
   })
   it('reports organization-state outage rather than inventing default availability', async () => {
     mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.modulesList.mockResolvedValue({ data: null, error: { code: 'projects/identity-unavailable' } })
-    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({ status: 'unavailable', code: 'projects/identity-unavailable' })
+    mocks.modulesList.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/identity-unavailable' },
+    })
+    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({
+      status: 'unavailable',
+      code: 'projects/identity-unavailable',
+    })
   })
   it('answers permission and feature helpers without fetching', async () => {
     mocks.retrieve.mockResolvedValue({ data: membership(), error: null })

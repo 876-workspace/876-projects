@@ -18,14 +18,14 @@ import {
 } from './custom-modules'
 import { layoutsClient } from './layouts'
 import { notificationsClient } from './notifications'
-import { milestoneCustomFieldsClient } from './milestone-custom-fields'
+import { goalCustomFieldsClient } from './goal-custom-fields'
 import { projectCustomFieldsClient } from './project-custom-fields'
 import {
   commentsClient,
   customFieldsClient,
   issuesClient,
   labelsClient,
-  milestonesClient,
+  goalsClient,
   projectsClient,
   workItemTypesClient,
   workflowStatesClient,
@@ -56,11 +56,11 @@ export const client = {
   software: softwareClient,
   docs: docsClient,
   issues: issuesClient,
-  milestones: milestonesClient,
+  goals: goalsClient,
   cycles: cyclesClient,
   delivery: deliveryClient,
   taskLists: taskListsClient,
-  milestoneCustomFields: milestoneCustomFieldsClient,
+  goalCustomFields: goalCustomFieldsClient,
   projectCustomFields: projectCustomFieldsClient,
   layouts: layoutsClient,
   workflows: workflowsClient,
@@ -107,7 +107,7 @@ export {
 } from './collaboration'
 export { taskListsClient } from './task-lists'
 export { templatesClient } from './templates'
-export { milestoneCustomFieldsClient } from './milestone-custom-fields'
+export { goalCustomFieldsClient } from './goal-custom-fields'
 export { projectCustomFieldsClient } from './project-custom-fields'
 export { automationRulesClient } from './automation'
 export {
@@ -130,7 +130,7 @@ export {
 export {
   projectsClient,
   issuesClient,
-  milestonesClient,
+  goalsClient,
   labelsClient,
   commentsClient,
   workItemTypesClient,

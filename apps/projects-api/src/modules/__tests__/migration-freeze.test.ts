@@ -134,3 +134,38 @@ describe('wiki final removal migration', () => {
     )
   })
 })
+
+describe('agent sessions legacy storage removal', () => {
+  it('drops only retired tables and preserves storage for retained features', () => {
+    const migration = files.find(({ name }) =>
+      name.includes('20261026120000_drop_legacy_runtime')
+    )!
+    expect(migration).toBeDefined()
+    const dropped = [
+      ...migration.sql.matchAll(/DROP TABLE IF EXISTS "([^"]+)" CASCADE/g),
+    ]
+      .map((match) => match[1])
+      .sort()
+    expect(dropped).toEqual(
+      [
+        'projects_run_task_sync_links',
+        'projects_run_task_sync_states',
+        'projects_native_checklist_snapshots',
+        'projects_runtime_admission_evidence',
+        'projects_runtime_admission_segments',
+        'projects_runtime_harness_certifications',
+        'projects_runtime_commit_attestations',
+        'projects_runtime_commit_provenance',
+        'projects_docs_area_sessions',
+        'projects_docs_reflex_states',
+        'projects_docs_obligations',
+        'projects_docs_attestations',
+        'projects_docs_waivers',
+      ].sort()
+    )
+    expect(migration.sql).not.toMatch(/DROP COLUMN/)
+    expect(migration.sql).toContain(
+      `DELETE FROM "projects_work_item_types" WHERE "key" = 'goal'`
+    )
+  })
+})

@@ -8,11 +8,6 @@ import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
   router.post(
-    '/delivery/resume',
-    [requireInternalKey, requireModules('delivery')],
-    controller.resumeDevelopment
-  )
-  router.post(
     '/delivery/runs/:runId/operator-finalize',
     [requireInternalKey, requireModules('delivery')],
     controller.operatorFinalizeRun
@@ -31,17 +26,6 @@ export function createDeliveryRouter(): Router {
     '/delivery/lifecycle-health',
     [requireInternalKey, requireModules('delivery')],
     controller.getLifecycleDiagnostics
-  )
-
-  router.get(
-    '/delivery/active',
-    [requireInternalKey, requireModules('delivery')],
-    controller.listActiveWork
-  )
-  router.get(
-    '/delivery/active-scopes',
-    [requireInternalKey, requireModules('delivery')],
-    controller.listActiveDeliveryScopes
   )
 
   router.get(
@@ -338,16 +322,6 @@ export function createDeliveryRouter(): Router {
     '/delivery/executions/:executionId',
     [requireInternalKey, requireModules('delivery')],
     controller.retrieveExecution
-  )
-  router.get(
-    '/delivery/executions/:executionId/admission',
-    [requireInternalKey, requireModules('delivery')],
-    controller.readExecutionAdmission
-  )
-  router.post(
-    '/delivery/executions/:executionId/attach',
-    [requireInternalKey, requireModules('delivery')],
-    controller.attachExecutionNativeSession
   )
   router.patch(
     '/delivery/executions/:executionId',

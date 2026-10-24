@@ -20,7 +20,7 @@ export type MissingReferences = {
   labels: string[]
 }
 
-export type PlannedMilestone = {
+export type PlannedGoal = {
   ref: string
   key: string
   name: string
@@ -34,7 +34,7 @@ export type PlannedTaskList = {
   ref: string
   name: string
   description: string | null
-  milestoneIndex: number | null
+  goalIndex: number | null
   start: number | null
   end: number | null
   position: number
@@ -52,7 +52,7 @@ export type PlannedWorkItem = {
   priority: string
   estimate: number | null
   labelIds: string[]
-  milestoneIndex: number | null
+  goalIndex: number | null
   taskListIndex: number | null
   parentPlanIndex: number | null
   plannedStart: number | null
@@ -71,7 +71,7 @@ export type PlannedDependency = {
 
 export type PlannedBudget = {
   scope: string
-  milestoneIndex: number | null
+  goalIndex: number | null
   amountMinor: number | null
   hours: number | null
   thresholdPercent: number
@@ -91,7 +91,7 @@ export type PlannedCustomField = {
 
 export type MaterializePlan = {
   startDate: number
-  milestones: PlannedMilestone[]
+  goals: PlannedGoal[]
   taskLists: PlannedTaskList[]
   workItems: PlannedWorkItem[]
   dependencies: PlannedDependency[]
@@ -210,7 +210,7 @@ export function planMaterialization(
   options: MaterializeOptions,
   catalogs: MaterializeCatalogs
 ): MaterializeResult {
-  const milestones = definition.milestones ?? []
+  const goals = definition.goals ?? []
   const taskLists = definition.taskLists ?? []
   const items = options.includeWorkItems ? (definition.workItems ?? []) : []
   const links =
@@ -218,25 +218,25 @@ export function planMaterialization(
       ? (definition.dependencies ?? [])
       : []
 
-  const milestoneIndexByRef = new Map<string, number>()
-  const milestoneKeys = new Set<string>()
-  for (let index = 0; index < milestones.length; index += 1) {
-    const ref = milestones[index]?.ref as string
-    if (milestoneIndexByRef.has(ref)) {
+  const goalIndexByRef = new Map<string, number>()
+  const goalKeys = new Set<string>()
+  for (let index = 0; index < goals.length; index += 1) {
+    const ref = goals[index]?.ref as string
+    if (goalIndexByRef.has(ref)) {
       return {
         status: 'invalid-refs',
-        message: `Duplicate milestone ref: ${ref}`,
+        message: `Duplicate goal ref: ${ref}`,
       }
     }
-    milestoneIndexByRef.set(ref, index)
-    const key = milestones[index]?.key as string
-    if (milestoneKeys.has(key)) {
+    goalIndexByRef.set(ref, index)
+    const key = goals[index]?.key as string
+    if (goalKeys.has(key)) {
       return {
         status: 'invalid-refs',
-        message: `Duplicate milestone key: ${key}`,
+        message: `Duplicate goal key: ${key}`,
       }
     }
-    milestoneKeys.add(key)
+    goalKeys.add(key)
   }
 
   const taskListIndexByRef = new Map<string, number>()
@@ -263,45 +263,45 @@ export function planMaterialization(
     itemIndexByRef.set(ref, index)
   }
 
-  const plannedMilestones: PlannedMilestone[] = milestones.map(
-    (milestone, index) => {
-      const start = absoluteAt(options.startDate, milestone.startOffsetDays)
+  const plannedGoals: PlannedGoal[] = goals.map(
+    (goal, index) => {
+      const start = absoluteAt(options.startDate, goal.startOffsetDays)
       return {
-        ref: milestone.ref,
-        key: milestone.key,
-        name: milestone.name,
-        description: milestone.description ?? null,
+        ref: goal.ref,
+        key: goal.key,
+        name: goal.name,
+        description: goal.description ?? null,
         start,
-        end: spanEnd(start, milestone.durationDays),
-        position: milestone.position ?? index,
+        end: spanEnd(start, goal.durationDays),
+        position: goal.position ?? index,
       }
     }
   )
 
   for (const list of taskLists) {
     if (
-      list.milestoneRef !== undefined &&
-      list.milestoneRef !== null &&
-      !milestoneIndexByRef.has(list.milestoneRef)
+      list.goalRef !== undefined &&
+      list.goalRef !== null &&
+      !goalIndexByRef.has(list.goalRef)
     ) {
       return {
         status: 'invalid-refs',
-        message: `Unknown milestone ref: ${list.milestoneRef}`,
+        message: `Unknown goal ref: ${list.goalRef}`,
       }
     }
   }
 
   const plannedTaskLists: PlannedTaskList[] = taskLists.map((list, index) => {
-    const milestoneIndex =
-      list.milestoneRef === undefined || list.milestoneRef === null
+    const goalIndex =
+      list.goalRef === undefined || list.goalRef === null
         ? null
-        : (milestoneIndexByRef.get(list.milestoneRef) as number)
+        : (goalIndexByRef.get(list.goalRef) as number)
     const start = absoluteAt(options.startDate, list.startOffsetDays)
     return {
       ref: list.ref,
       name: list.name,
       description: list.description ?? null,
-      milestoneIndex,
+      goalIndex,
       start,
       end: spanEnd(start, list.durationDays),
       position: list.position ?? index,
@@ -312,11 +312,11 @@ export function planMaterialization(
   const parentPlanIndex = new Map<number, number | null>()
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index] as (typeof items)[number]
-    if (item.milestoneRef !== undefined && item.milestoneRef !== null) {
-      if (!milestoneIndexByRef.has(item.milestoneRef)) {
+    if (item.goalRef !== undefined && item.goalRef !== null) {
+      if (!goalIndexByRef.has(item.goalRef)) {
         return {
           status: 'invalid-refs',
-          message: `Unknown milestone ref: ${item.milestoneRef}`,
+          message: `Unknown goal ref: ${item.goalRef}`,
         }
       }
     }
@@ -423,10 +423,10 @@ export function planMaterialization(
       labelIds: (item.labels ?? []).map(
         (label) => catalogs.labels.get(label) as string
       ),
-      milestoneIndex:
-        item.milestoneRef === undefined || item.milestoneRef === null
+      goalIndex:
+        item.goalRef === undefined || item.goalRef === null
           ? null
-          : (milestoneIndexByRef.get(item.milestoneRef) as number),
+          : (goalIndexByRef.get(item.goalRef) as number),
       taskListIndex:
         item.taskListRef === undefined || item.taskListRef === null
           ? null
@@ -497,26 +497,26 @@ export function planMaterialization(
   const plannedBudgets: PlannedBudget[] = []
   if (options.includeBudgets) {
     for (const budget of definition.budgetDefaults ?? []) {
-      let milestoneIndex: number | null = null
-      if (budget.scope === 'milestone') {
-        if (budget.milestoneRef === undefined || budget.milestoneRef === null) {
+      let goalIndex: number | null = null
+      if (budget.scope === 'goal') {
+        if (budget.goalRef === undefined || budget.goalRef === null) {
           return {
             status: 'invalid-refs',
-            message: 'Milestone budget is missing its milestone ref',
+            message: 'Goal budget is missing its goal ref',
           }
         }
-        const resolved = milestoneIndexByRef.get(budget.milestoneRef)
+        const resolved = goalIndexByRef.get(budget.goalRef)
         if (resolved === undefined) {
           return {
             status: 'invalid-refs',
-            message: `Unknown milestone ref: ${budget.milestoneRef}`,
+            message: `Unknown goal ref: ${budget.goalRef}`,
           }
         }
-        milestoneIndex = resolved
+        goalIndex = resolved
       }
       plannedBudgets.push({
         scope: budget.scope,
-        milestoneIndex,
+        goalIndex,
         amountMinor: budget.amountMinor ?? null,
         hours: budget.hours ?? null,
         thresholdPercent: budget.thresholdPercent ?? 80,
@@ -556,7 +556,7 @@ export function planMaterialization(
 
   const plan: MaterializePlan = {
     startDate: options.startDate,
-    milestones: plannedMilestones,
+    goals: plannedGoals,
     taskLists: plannedTaskLists,
     workItems: plannedWorkItems,
     dependencies: plannedDependencies,

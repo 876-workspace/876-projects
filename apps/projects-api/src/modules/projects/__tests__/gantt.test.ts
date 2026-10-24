@@ -9,8 +9,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -58,26 +58,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -154,7 +154,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -178,12 +178,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -234,13 +234,13 @@ const project = {
   _count: { members: 0 },
 }
 
-function milestoneRow(overrides: Record<string, unknown> = {}) {
+function goalRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: 'ms_milestone_1',
+    id: 'ms_goal_1',
     tenantId: tenant.id,
     projectId: project.id,
-    key: 'milestone-1',
-    name: 'Milestone One',
+    key: 'goal-1',
+    name: 'Goal One',
     startDate: 1788000000n,
     targetDate: 1788600000n,
     position: 0,
@@ -253,7 +253,7 @@ function taskListRow(overrides: Record<string, unknown> = {}) {
     id: 'tl_list_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: 'ms_milestone_1',
+    goalId: 'ms_goal_1',
     name: 'Build tasks',
     startDate: 1788000000n,
     targetDate: 1788300000n,
@@ -271,7 +271,7 @@ function issueRow(overrides: Record<string, unknown> = {}) {
     title: 'First work item',
     status: 'todo',
     taskListId: 'tl_list_1',
-    milestoneId: 'ms_milestone_1',
+    goalId: 'ms_goal_1',
     parentIssueId: null,
     plannedStartDate: 1788000000n,
     plannedFinishDate: 1788086400n,
@@ -329,7 +329,7 @@ beforeEach(() => {
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
-  ganttRepo.listGanttMilestones.mockResolvedValue([])
+  ganttRepo.listGanttGoals.mockResolvedValue([])
   ganttRepo.listGanttTaskLists.mockResolvedValue([])
   ganttRepo.listGanttIssues.mockResolvedValue([])
   ganttRepo.listGanttDependencies.mockResolvedValue([])
@@ -349,8 +349,8 @@ describe('gantt read model', () => {
     expect(result.data?.range).toEqual({ start: null, end: null })
   })
 
-  it('orders rows depth-first milestone to task-list to work-item to sub-item', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([milestoneRow()])
+  it('orders rows depth-first goal to task-list to work-item to sub-item', async () => {
+    ganttRepo.listGanttGoals.mockResolvedValue([goalRow()])
     ganttRepo.listGanttTaskLists.mockResolvedValue([taskListRow()])
     const parent = issueRow()
     const child = issueRow({
@@ -359,7 +359,7 @@ describe('gantt read model', () => {
       title: 'Sub work item',
       parentIssueId: parent.id,
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 1788010000n,
       plannedFinishDate: 1788020000n,
     })
@@ -369,7 +369,7 @@ describe('gantt read model', () => {
       includeSubItems: true,
     })
     const kinds = (result.data?.rows ?? []).map((row) => row.kind)
-    expect(kinds).toEqual(['milestone', 'task-list', 'work-item', 'sub-item'])
+    expect(kinds).toEqual(['goal', 'task-list', 'work-item', 'sub-item'])
     const sub = (result.data?.rows ?? []).find((row) => row.kind === 'sub-item')
     const work = (result.data?.rows ?? []).find(
       (row) => row.kind === 'work-item'
@@ -379,13 +379,13 @@ describe('gantt read model', () => {
   })
 
   it('marks a linear chain as critical and returns its edges', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
     const a = issueRow({
       id: 'iss_gantt_a',
       identifier: 'GANTT-1',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 1000n,
       plannedFinishDate: 2000n,
       plannedDurationMinutes: null,
@@ -395,7 +395,7 @@ describe('gantt read model', () => {
       identifier: 'GANTT-2',
       title: 'Second',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 2000n,
       plannedFinishDate: 3000n,
       plannedDurationMinutes: null,
@@ -421,13 +421,13 @@ describe('gantt read model', () => {
   })
 
   it('leaves a parallel branch with slack off the critical path', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
     const a = issueRow({
       id: 'iss_p_a',
       identifier: 'GANTT-10',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 0n,
       plannedFinishDate: 3600n,
       plannedDurationMinutes: null,
@@ -437,7 +437,7 @@ describe('gantt read model', () => {
       identifier: 'GANTT-11',
       title: 'Long',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 3600n,
       plannedFinishDate: 7200n,
       plannedDurationMinutes: null,
@@ -447,7 +447,7 @@ describe('gantt read model', () => {
       identifier: 'GANTT-12',
       title: 'Short',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: 3600n,
       plannedFinishDate: 4200n,
       plannedDurationMinutes: null,
@@ -479,15 +479,15 @@ describe('gantt read model', () => {
   })
 
   it('excludes undated work items from the critical path but keeps their rows', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
-    const dated = issueRow({ taskListId: null, milestoneId: null })
+    const dated = issueRow({ taskListId: null, goalId: null })
     const undated = issueRow({
       id: 'iss_gantt_u',
       identifier: 'GANTT-9',
       title: 'No dates',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       plannedStartDate: null,
       plannedFinishDate: null,
       plannedDurationMinutes: null,
@@ -509,15 +509,15 @@ describe('gantt read model', () => {
   })
 
   it('hides sub-items when includeSubItems is false', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
-    const parent = issueRow({ taskListId: null, milestoneId: null })
+    const parent = issueRow({ taskListId: null, goalId: null })
     const child = issueRow({
       id: 'iss_gantt_c2',
       identifier: 'GANTT-3',
       title: 'Child',
       taskListId: null,
-      milestoneId: null,
+      goalId: null,
       parentIssueId: parent.id,
     })
     ganttRepo.listGanttIssues.mockResolvedValue([parent, child])
@@ -534,12 +534,12 @@ describe('gantt read model', () => {
   })
 
   it('computes range from the minimum start and maximum finish', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
     ganttRepo.listGanttIssues.mockResolvedValue([
       issueRow({
         taskListId: null,
-        milestoneId: null,
+        goalId: null,
         plannedStartDate: 5000n,
         plannedFinishDate: 6000n,
       }),
@@ -548,7 +548,7 @@ describe('gantt read model', () => {
         identifier: 'GANTT-2',
         title: 'Later',
         taskListId: null,
-        milestoneId: null,
+        goalId: null,
         plannedStartDate: 7000n,
         plannedFinishDate: 9000n,
       }),
@@ -561,12 +561,12 @@ describe('gantt read model', () => {
   })
 
   it('maps percentComplete and actual dates from issue state', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
     ganttRepo.listGanttIssues.mockResolvedValue([
       issueRow({
         taskListId: null,
-        milestoneId: null,
+        goalId: null,
         status: 'done',
         startedAt: 100n,
         completedAt: 200n,
@@ -576,7 +576,7 @@ describe('gantt read model', () => {
         identifier: 'GANTT-4',
         title: 'Active',
         taskListId: null,
-        milestoneId: null,
+        goalId: null,
         status: 'in-progress',
         startedAt: 300n,
         completedAt: null,
@@ -640,10 +640,10 @@ describe('gantt read model', () => {
   })
 
   it('serves the gantt payload over HTTP', async () => {
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
     ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({ taskListId: null, milestoneId: null }),
+      issueRow({ taskListId: null, goalId: null }),
     ])
     const response = await requestJson(
       'GET',
@@ -669,7 +669,7 @@ describe('gantt read model', () => {
   it('resolves projects by key as well as id', async () => {
     projectsRepo.retrieve.mockResolvedValue(null)
     projectsRepo.retrieveByKey.mockResolvedValue(project)
-    ganttRepo.listGanttMilestones.mockResolvedValue([])
+    ganttRepo.listGanttGoals.mockResolvedValue([])
     const result = await ganttService.getGantt('org_gantt_1', 'GANTT', {
       zoom: 'week',
       includeSubItems: true,

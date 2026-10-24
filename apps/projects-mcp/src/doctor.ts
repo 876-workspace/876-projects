@@ -111,49 +111,6 @@ function isSecretConfigured(env: Record<string, string | undefined>): boolean {
 }
 
 /**
- * Presence viability from environment identity alone: the wrapper can only
- * establish observation for a coherent mode (supplied execution lineage or
- * a complete registration pair). Half-supplied identity fails closed here
- * instead of reaching the wrapper as an unverifiable lineage. Live lease
- * liveness itself is verified at runtime, not by doctor.
- */
-function presenceReadiness(
-  env: Record<string, string | undefined>
-): DoctorCheck {
-  const executionId = env.PROJECTS_EXECUTION_ID?.trim()
-  const sessionId = env.PROJECTS_HARNESS_SESSION_ID?.trim()
-  const runId = env.PROJECTS_RUN_ID?.trim()
-  const harnessKey = env.PROJECTS_HARNESS_KEY?.trim()
-  if (!executionId && !sessionId && !runId && !harnessKey)
-    return {
-      name: 'presence',
-      status: 'skipped',
-      detail: 'no execution identity in environment',
-    }
-  if (Boolean(executionId) !== Boolean(sessionId))
-    return {
-      name: 'presence',
-      status: 'failed',
-      detail: executionId
-        ? 'PROJECTS_HARNESS_SESSION_ID is missing'
-        : 'PROJECTS_EXECUTION_ID is missing',
-    }
-  if (!executionId && (!runId || !harnessKey))
-    return {
-      name: 'presence',
-      status: 'failed',
-      detail: !runId
-        ? 'PROJECTS_RUN_ID is missing'
-        : 'PROJECTS_HARNESS_KEY is missing',
-    }
-  return {
-    name: 'presence',
-    status: 'ok',
-    detail: executionId ? 'supplied execution lineage' : 'process registration',
-  }
-}
-
-/**
  * Non-secret diagnostics for the Projects MCP server. Reports present/missing
  * for every credential and classifies remote failures without ever printing
  * keys, tokens, headers, or payloads.
@@ -206,15 +163,6 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     }
   }
   checks.push({ name: 'config', status: 'ok' })
-
-  const presence = presenceReadiness(deps.env)
-  checks.push(presence)
-  if (presence.status === 'failed')
-    return {
-      checks,
-      ready: false,
-      summary: `not ready: presence identity is incoherent (${presence.detail})`,
-    }
 
   const retrieveTenant =
     deps.retrieveTenant ??

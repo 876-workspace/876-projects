@@ -9,8 +9,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -61,26 +61,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -157,7 +157,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -191,11 +191,11 @@ const {
     updateReminder: vi.fn(),
     deleteReminder: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
-    retrieveMilestoneTargetDate: vi.fn(),
+    retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
   },
   automation: { appendOutboxEvent: vi.fn() },
@@ -230,12 +230,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -296,7 +296,7 @@ function entryRow(overrides: Record<string, unknown> = {}) {
     tenantId: tenant.id,
     projectId: project.id,
     issueId: null,
-    milestoneId: null,
+    goalId: null,
     taskListId: null,
     userId: 'usr_1',
     startedAt: BigInt(T0),
@@ -389,12 +389,16 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
-  timeRepo.createTimeEntry.mockImplementation(async (params: Record<string, unknown>) => entryRow({ ...params }))
+  timeRepo.createTimeEntry.mockImplementation(
+    async (params: Record<string, unknown>) => entryRow({ ...params })
+  )
   timeRepo.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({ client: {}, createTimeEntry: timeRepo.createTimeEntry })
@@ -421,7 +425,9 @@ beforeEach(() => {
   timeRepo.attachEntriesToTimesheet.mockResolvedValue(0)
   timeRepo.setEntriesApprovalForTimesheet.mockResolvedValue(0)
   timeRepo.listEntriesForSummary.mockResolvedValue([])
-  timeRepo.createTimesheet.mockImplementation(async (params: Record<string, unknown>) => timesheetRow({ ...params }))
+  timeRepo.createTimesheet.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetRow({ ...params })
+  )
   timeRepo.listTimesheets.mockResolvedValue([])
   timeRepo.retrieveTimesheet.mockResolvedValue(null)
   timeRepo.updateTimesheet.mockImplementation(
@@ -432,7 +438,9 @@ beforeEach(() => {
     async (_tenantId: string, id: string, patch: Record<string, unknown>) =>
       timesheetRow({ id, ...patch })
   )
-  timeRepo.createTimesheetEvent.mockImplementation(async (params: Record<string, unknown>) => timesheetEventRow({ ...params }))
+  timeRepo.createTimesheetEvent.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetEventRow({ ...params })
+  )
   timeRepo.listTimesheetEvents.mockResolvedValue([])
 })
 
@@ -586,9 +594,14 @@ describe('time entries', () => {
   })
 
   it('lists entries scoped to the resolved tenant', async () => {
-    timeRepo.listTimeEntries.mockResolvedValueOnce([entryRow(), entryRow({ id: 'tme_2' })])
+    timeRepo.listTimeEntries.mockResolvedValueOnce([
+      entryRow(),
+      entryRow({ id: 'tme_2' }),
+    ])
 
-    const result = await service.listTimeEntries('org_time_1', { userId: 'usr_1' })
+    const result = await service.listTimeEntries('org_time_1', {
+      userId: 'usr_1',
+    })
 
     expect(result.error).toBeNull()
     expect(result.data).toHaveLength(2)
@@ -782,7 +795,11 @@ describe('time entries', () => {
   })
 
   it('returns 404 when deleting an unknown entry', async () => {
-    const result = await service.removeTimeEntry('org_time_1', 'tme_missing', 'usr_1')
+    const result = await service.removeTimeEntry(
+      'org_time_1',
+      'tme_missing',
+      'usr_1'
+    )
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/time-entry-not-found')
@@ -948,7 +965,10 @@ describe('timesheet entry locks', () => {
 
 describe('timers', () => {
   it('starts a timer as a running entry', async () => {
-    const started = runningEntryRow({ billable: true, note: 'Afternoon session' })
+    const started = runningEntryRow({
+      billable: true,
+      note: 'Afternoon session',
+    })
     timeRepo.startTimerAtomic.mockResolvedValueOnce({ stopped: null, started })
 
     const result = await service.startTimer('org_time_1', {
@@ -985,7 +1005,10 @@ describe('timers', () => {
       endedAt: BigInt(T0 + 300),
       durationMinutes: 5,
     })
-    const started = runningEntryRow({ id: 'tme_new', startedAt: BigInt(T0 + 300) })
+    const started = runningEntryRow({
+      id: 'tme_new',
+      startedAt: BigInt(T0 + 300),
+    })
     timeRepo.startTimerAtomic.mockResolvedValueOnce({ stopped, started })
 
     const result = await service.startTimer('org_time_1', {
@@ -1010,10 +1033,14 @@ describe('timers', () => {
       started: runningEntryRow({ id: 'tme_new' }),
     })
 
-    const response = await requestJson(org('/time-entries/timer/start'), 'POST', {
-      userId: 'usr_1',
-      projectId: project.id,
-    })
+    const response = await requestJson(
+      org('/time-entries/timer/start'),
+      'POST',
+      {
+        userId: 'usr_1',
+        projectId: project.id,
+      }
+    )
 
     expect(response.status).toBe(201)
     expect(response.body.error).toBeNull()
@@ -1077,10 +1104,14 @@ describe('timers', () => {
       runningEntryRow({ startedAt: BigInt(T0) })
     )
 
-    const response = await requestJson(org('/time-entries/timer/stop'), 'POST', {
-      userId: 'usr_1',
-      endedAt: T0 + 3600,
-    })
+    const response = await requestJson(
+      org('/time-entries/timer/stop'),
+      'POST',
+      {
+        userId: 'usr_1',
+        endedAt: T0 + 3600,
+      }
+    )
 
     expect(response.status).toBe(200)
     expect(response.body.error).toBeNull()
@@ -1100,9 +1131,13 @@ describe('timers', () => {
   })
 
   it('reports a missing timer over HTTP with a 404', async () => {
-    const response = await requestJson(org('/time-entries/timer/stop'), 'POST', {
-      userId: 'usr_1',
-    })
+    const response = await requestJson(
+      org('/time-entries/timer/stop'),
+      'POST',
+      {
+        userId: 'usr_1',
+      }
+    )
 
     expect(response.status).toBe(404)
     expect(response.body.error.code).toBe('projects/timer-not-found')
@@ -1154,7 +1189,10 @@ describe('timers', () => {
   })
 
   it('requires userId for the current timer', async () => {
-    const response = await requestJson(org('/time-entries/timer/current'), 'GET')
+    const response = await requestJson(
+      org('/time-entries/timer/current'),
+      'GET'
+    )
 
     expect(response.status).toBe(400)
     expect(response.body.error.code).toBe('projects/invalid-request')
@@ -1405,10 +1443,10 @@ describe('timesheets', () => {
 
     expect(result.error).toBeNull()
     expect(result.data).toHaveLength(1)
-    expect(timeRepo.listTimesheets).toHaveBeenCalledWith(
-      tenant.id,
-      { userId: 'usr_1', status: 'draft' }
-    )
+    expect(timeRepo.listTimesheets).toHaveBeenCalledWith(tenant.id, {
+      userId: 'usr_1',
+      status: 'draft',
+    })
   })
 
   it('serves the timesheet list as a platform list object', async () => {
@@ -1513,9 +1551,13 @@ describe('timesheets', () => {
       timesheetRow({ status: 'submitted' })
     )
 
-    const response = await requestJson(org('/timesheets/tsh_1/submit'), 'POST', {
-      userId: 'usr_1',
-    })
+    const response = await requestJson(
+      org('/timesheets/tsh_1/submit'),
+      'POST',
+      {
+        userId: 'usr_1',
+      }
+    )
 
     expect(response.status).toBe(200)
     expect(response.body.data.status).toBe('submitted')
@@ -1722,9 +1764,13 @@ describe('timesheets', () => {
       timesheetRow({ status: 'draft' })
     )
 
-    const response = await requestJson(org('/timesheets/tsh_1/recall'), 'POST', {
-      userId: 'usr_1',
-    })
+    const response = await requestJson(
+      org('/timesheets/tsh_1/recall'),
+      'POST',
+      {
+        userId: 'usr_1',
+      }
+    )
 
     expect(response.status).toBe(200)
     expect(response.body.data.status).toBe('draft')
@@ -1777,7 +1823,10 @@ describe('timesheets', () => {
   })
 
   it('returns 404 for events of an unknown timesheet', async () => {
-    const result = await service.listTimesheetEvents('org_time_1', 'tsh_missing')
+    const result = await service.listTimesheetEvents(
+      'org_time_1',
+      'tsh_missing'
+    )
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/timesheet-not-found')

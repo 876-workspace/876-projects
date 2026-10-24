@@ -62,10 +62,10 @@ describe('Plan work boundary', () => {
     )
   })
 
-  it('gates milestone creation on project creation permission', async () => {
+  it('gates goal creation on project creation permission', async () => {
     const response = await POST(
       request({
-        action: 'create-milestone',
+        action: 'create-goal',
         key: 'rich-planning-v1',
         name: 'Win',
       }),
@@ -81,7 +81,7 @@ describe('Plan work boundary', () => {
       'prj_1',
       'plan_1',
       {
-        action: 'create-milestone',
+        action: 'create-goal',
         key: 'rich-planning-v1',
         name: 'Win',
       },
@@ -120,7 +120,7 @@ describe('Plan work boundary', () => {
       authorExecutionId: 'agex_other',
     },
     {
-      action: 'create-milestone',
+      action: 'create-goal',
       key: 'rich-planning-v1',
       name: 'Win',
       organizationId: 'org_other',

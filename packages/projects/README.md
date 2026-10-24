@@ -15,17 +15,9 @@ session-scoped permission evidence. Grants accumulate; `revokes` and
 without a merge prohibition is required for merge decisions. Verification
 implied by implementation still respects an explicit verification prohibition.
 
-`delivery.tasks.ingestNativeChecklist` preserves raw native history and projects
-eligible Tasks; `listNativeChecklists` exposes that history and degraded sync
-state. `tasks.sync` remains the strict semantic snapshot API and rejects an
-invalid snapshot before writing. Native adapters use the dedicated ingestion
-path. Removed native history stays inspectable and does not count as progress.
+`agentSessions` starts, updates, lists and ends tracked agent sessions. Sessions use server activity timestamps; native todo hooks update their RunTasks. `docs.checkUnits` reports source coverage and templates, and `docs.writeUnits` publishes atomic, idempotent documentation batches. Manual authoring uses `docs.patch` for section drafts followed by publication.
 
-`runtime.registerObserver` accepts an optional Execution or planning/review Issue
-binding. Authorization and native identity are resolved before admission; the
-binding exists before native work events. Record-only remains ineligible. Live
-responses carry server `runtimeState` and `activity`; clients render those with
-legacy fallback only when the projection is unavailable.
+`runtime.registerObserver` and scoped credentials support the retained OTLP/event transport. Telemetry bindings and projections do not determine agent-session liveness.
 
 Authority is selected by the import path, never by a `.admin` segment on a
 resource. The backing service is the authorization boundary; the entrypoint

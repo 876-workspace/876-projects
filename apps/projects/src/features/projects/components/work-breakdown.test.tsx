@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import type {
-  Milestone,
+  Goal,
   TaskList,
   WorkBreakdown as WorkBreakdownModel,
   WorkBreakdownIssue,
@@ -35,8 +35,8 @@ vi.mock('next/navigation', () => ({
 
 import { WorkBreakdown } from './work-breakdown'
 
-const milestone: Milestone = {
-  object: 'projects.milestone',
+const goal: Goal = {
+  object: 'projects.goal',
   id: 'ms_1',
   tenantId: 'tenant_1',
   projectId: 'prj_1',
@@ -57,7 +57,7 @@ function makeTaskList(overrides: Partial<TaskList> & { id: string }): TaskList {
     object: 'task-list',
     tenantId: 'tenant_1',
     projectId: 'prj_1',
-    milestoneId: null,
+    goalId: null,
     name: 'Backend groundwork',
     description: null,
     ownerUserId: null,
@@ -79,7 +79,7 @@ function makeIssue(
     title: 'Wire the API',
     status: 'todo',
     taskListId: null,
-    milestoneId: null,
+    goalId: null,
     parentIssueId: null,
     subIssueCount: 0,
     ...overrides,
@@ -89,7 +89,7 @@ function makeIssue(
 const taskList = makeTaskList({
   id: 'tl_1',
   name: 'Backend groundwork',
-  milestoneId: 'ms_1',
+  goalId: 'ms_1',
   ownerUserId: 'usr_ana',
   progress: { total: 3, completed: 1 },
 })
@@ -97,11 +97,11 @@ const taskList = makeTaskList({
 const secondTaskList = makeTaskList({
   id: 'tl_2',
   name: 'Client groundwork',
-  milestoneId: 'ms_1',
+  goalId: 'ms_1',
   progress: { total: 2, completed: 2 },
 })
 
-const unmilestonedTaskList = makeTaskList({
+const ungoaldTaskList = makeTaskList({
   id: 'tl_3',
   name: 'Operations',
   progress: { total: 1, completed: 0 },
@@ -110,9 +110,9 @@ const unmilestonedTaskList = makeTaskList({
 const breakdown: WorkBreakdownModel = {
   object: 'work-breakdown',
   projectId: 'prj_1',
-  milestones: [
+  goals: [
     {
-      milestone,
+      goal,
       taskLists: [
         {
           taskList,
@@ -122,7 +122,7 @@ const breakdown: WorkBreakdownModel = {
               identifier: 'CONSOLE-9',
               title: 'Wire the API',
               taskListId: taskList.id,
-              milestoneId: milestone.id,
+              goalId: goal.id,
             }),
           ],
         },
@@ -132,13 +132,13 @@ const breakdown: WorkBreakdownModel = {
         makeIssue({
           id: 'iss_8',
           identifier: 'CONSOLE-8',
-          title: 'Milestone-level item',
-          milestoneId: milestone.id,
+          title: 'Goal-level item',
+          goalId: goal.id,
         }),
       ],
     },
   ],
-  ungroupedTaskLists: [{ taskList: unmilestonedTaskList, issues: [] }],
+  ungroupedTaskLists: [{ taskList: ungoaldTaskList, issues: [] }],
   unlistedIssues: [
     makeIssue({ id: 'iss_10', identifier: 'CONSOLE-10', title: 'Loose item' }),
   ],
@@ -179,7 +179,7 @@ beforeEach(() => {
 })
 
 describe('WorkBreakdown', () => {
-  it('renders the milestone, its task lists, and its root work item links', () => {
+  it('renders the goal, its task lists, and its root work item links', () => {
     renderBreakdown()
 
     expect(desktopBreakdown().getByText('Release one')).toBeInTheDocument()
@@ -198,10 +198,10 @@ describe('WorkBreakdown', () => {
     expect(desktopBreakdown().getByText(/1\/3 complete/)).toBeInTheDocument()
   })
 
-  it('keeps task lists without a milestone in their own group', () => {
+  it('keeps task lists without a goal in their own group', () => {
     const { container } = renderBreakdown()
 
-    expect(desktopBreakdown().getByText('No milestone')).toBeInTheDocument()
+    expect(desktopBreakdown().getByText('No goal')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
     expect(container.querySelector('.projects-card')).not.toBeNull()
   })
@@ -232,9 +232,9 @@ describe('WorkBreakdown', () => {
       <WorkBreakdown
         breakdown={{
           ...breakdown,
-          milestones: [
+          goals: [
             {
-              milestone,
+              goal,
               taskLists: [{ taskList: archivedList, issues: [] }],
               unlistedIssues: [],
             },
@@ -289,8 +289,8 @@ describe('WorkBreakdown', () => {
       <WorkBreakdown
         breakdown={{
           ...breakdown,
-          milestones: [],
-          ungroupedTaskLists: [{ taskList: unmilestonedTaskList, issues: [] }],
+          goals: [],
+          ungroupedTaskLists: [{ taskList: ungoaldTaskList, issues: [] }],
           unlistedIssues: [
             makeIssue({
               id: 'iss_11',

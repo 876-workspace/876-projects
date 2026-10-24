@@ -5,7 +5,7 @@ import {
   executionItemsPageSchema,
   executionTimelineSchema,
   executionTurnSchema,
-  observerStatusSchema,
+  runtimeObserverSchema,
   runtimeObserverCredentialSchema,
   taskRollupListSchema,
   type TimelineQuery,
@@ -73,7 +73,7 @@ export function createRuntimeResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        observerStatusSchema.shape.observer.unwrap()
+        runtimeObserverSchema
       )
     },
     timeline(
@@ -121,21 +121,6 @@ export function createRuntimeResource(runtime: Runtime) {
           signal: options.signal,
         },
         executionItemsPageSchema
-      )
-    },
-    observer(
-      organizationId: string,
-      executionId: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/observer`,
-          signal: options.signal,
-        },
-        observerStatusSchema
       )
     },
     taskRollups(

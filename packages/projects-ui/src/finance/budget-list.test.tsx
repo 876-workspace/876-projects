@@ -13,7 +13,7 @@ function makeBudget(overrides?: Partial<Budget>): Budget {
     tenantId: 'tenant_1',
     projectId: 'prj_1',
     scope: 'project',
-    milestoneId: null,
+    goalId: null,
     userId: null,
     amountMinor: 100000,
     hours: null,

@@ -137,62 +137,21 @@ export type TaskRollupContract = z.infer<typeof taskRollupSchema>
 
 export const taskRollupListSchema = z.array(taskRollupSchema)
 
-export const observerStatusSchema = z.object({
-  object: z.literal('projects.observer-status'),
-  executionId: z.string(),
-  observer: z
-    .object({
-      object: z.literal('projects.runtime-observer'),
-      id: z.string(),
-      projectId: z.string().nullable(),
-      externalSessionId: z.string(),
-      harnessKey: z.string(),
-      harnessVersion: z.string().nullable(),
-      health: z.string(),
-      lastHeartbeatAt: z.number().nullable(),
-      lastRecognizedEventAt: z.number().nullable(),
-      recognizedEventCount: z.number(),
-      malformedEventCount: z.number(),
-      startedAt: z.number(),
-      stoppedAt: z.number().nullable(),
-    })
-    .nullable(),
-  bindingGeneration: z.number().nullable(),
-  capabilities: z.array(
-    z.object({
-      kind: z.string(),
-      expected: z.boolean(),
-      source: z.string(),
-    })
-  ),
-  recognizedByClass: z.record(z.string(), z.number()),
-  projection: z
-    .object({
-      object: z.literal('projects.runtime-projection'),
-      executionId: z.string(),
-      observerHealth: z.string().nullable(),
-      nativeSessionState: z.string().nullable(),
-      runtimeActivity: z.string(),
-      currentActivity: z.string().nullable(),
-      currentActivityAt: z.number().nullable(),
-      lastRuntimeEventAt: z.number().nullable(),
-      lastMcpActivityAt: z.number().nullable(),
-      openTurnId: z.string().nullable(),
-      openTurnStartedAt: z.number().nullable(),
-      approvalRequestedAt: z.number().nullable(),
-      approvalDecidedAt: z.number().nullable(),
-      quotaExhaustedAt: z.number().nullable(),
-      coverage: z
-        .object({
-          ratio: z.number().nullable(),
-          missingClasses: z.array(z.string()),
-        })
-        .nullable(),
-      updatedAt: z.number(),
-    })
-    .nullable(),
+export const runtimeObserverSchema = z.object({
+  object: z.literal('projects.runtime-observer'),
+  id: z.string(),
+  projectId: z.string().nullable(),
+  externalSessionId: z.string(),
+  harnessKey: z.string(),
+  harnessVersion: z.string().nullable(),
+  health: z.string(),
+  lastHeartbeatAt: z.number().nullable(),
+  lastRecognizedEventAt: z.number().nullable(),
+  recognizedEventCount: z.number(),
+  malformedEventCount: z.number(),
+  startedAt: z.number(),
+  stoppedAt: z.number().nullable(),
 })
-export type ObserverStatusContract = z.infer<typeof observerStatusSchema>
 
 export const timelineQuerySchema = z.object({
   turnId: z.string().min(1).optional(),

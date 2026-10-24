@@ -10,7 +10,7 @@ export function resolveGuidance(
   input: GuidanceResolveInput
 ): GuidanceResolveResult {
   const result: GuidanceResolveResult = {
-    compliance: { live: 'unknown', tasks: 'unknown', evidence: 'unknown' },
+    compliance: { tasks: 'unknown', evidence: 'unknown' },
     required: [],
     recommended: [],
     optional: [],

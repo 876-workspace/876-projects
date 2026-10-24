@@ -13,13 +13,6 @@ import {
   isWorkEvidenceKind,
   type RuntimeEventKind,
 } from './envelope'
-import {
-  admissionReasonSchema,
-  admissionStateSchema,
-  enforcementLevelSchema,
-} from '../admission/codes'
-import type { AdmissionVerdict } from '../admission/derive'
-
 /**
  * Server-side current projection contract (§22). The UI reads
  * projections, not full event scans. The service maintains the row
@@ -161,66 +154,6 @@ export function deriveCoverage(input: CoverageInput): RuntimeCoverage {
         ? null
         : (expectedClasses.length - missingClasses.length) /
           expectedClasses.length,
-  }
-}
-
-/**
- * Live execution dimensions (§12.3): admission, todo source, and
- * enforcement stay separate from work lifecycle and runtime activity.
- * Semantic lifecycle (run/step/task status) must never mutate merely
- * because one of these dimensions degrades.
- */
-export const executionTodoSourceSchema = z.enum([
-  'native',
-  'projects-fallback',
-  'degraded',
-  'unavailable',
-])
-export type ExecutionTodoSource = z.infer<typeof executionTodoSourceSchema>
-
-export const executionRuntimeDimensionsSchema = z.object({
-  admission: admissionStateSchema,
-  admissionReason: admissionReasonSchema.nullable(),
-  todoSource: executionTodoSourceSchema,
-  enforcement: enforcementLevelSchema,
-})
-export type ExecutionRuntimeDimensions = z.infer<
-  typeof executionRuntimeDimensionsSchema
->
-
-export type RuntimeDimensionsInput = {
-  verdict: AdmissionVerdict
-  /** Non-stale native sync links for this execution's session. */
-  freshLinks: number
-  /** Stale native sync links for this execution's session. */
-  staleLinks: number
-  /** Run has harness-origin tasks (native writes, linked or not). */
-  hasNativeTasks: boolean
-  /** Run has projects-origin tasks (fallback/manual). */
-  hasProjectsTasks: boolean
-}
-
-/**
- * Project the §12.3 dimensions from a read-time verdict plus native-sync
- * bookkeeping. Sync links are the mirror's freshness proof: native tasks
- * without live links mean degraded visibility, never silent health.
- */
-export function projectRuntimeDimensions(
-  input: RuntimeDimensionsInput
-): ExecutionRuntimeDimensions {
-  const { verdict, freshLinks, staleLinks, hasNativeTasks, hasProjectsTasks } =
-    input
-  let todoSource: ExecutionTodoSource
-  if (freshLinks > 0 && staleLinks === 0) todoSource = 'native'
-  else if (freshLinks > 0 || staleLinks > 0 || hasNativeTasks)
-    todoSource = 'degraded'
-  else if (hasProjectsTasks) todoSource = 'projects-fallback'
-  else todoSource = 'unavailable'
-  return {
-    admission: verdict.state,
-    admissionReason: verdict.reasonCode,
-    todoSource,
-    enforcement: verdict.level,
   }
 }
 

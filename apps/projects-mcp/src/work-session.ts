@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config'
-import { checkLiveEligibility } from '@876/projects/contracts'
 
 const sessionScope = new AsyncLocalStorage<{
   nativeId: string
@@ -84,49 +83,4 @@ export async function resolveWorkSession(
     }
   )
   return result
-}
-
-export async function admitStartedSession(
-  client: ProjectsOperatorClient,
-  config: Config,
-  sessionId: string,
-  issueId: string
-) {
-  const session = await client.delivery.sessions.retrieve(
-    config.organizationId,
-    sessionId
-  )
-  if (session.error) return session.error
-  if (
-    !session.data.externalSessionId ||
-    session.data.externalSessionId !== nativeWorkSessionKey() ||
-    !session.data.harnessKey
-  )
-    return {
-      code: 'projects/authorization-context-unavailable',
-      message:
-        'Native session identity is unavailable for immediate admission.',
-    }
-  const authorization = await client.delivery.sessions.currentAuthorization(
-    config.organizationId,
-    sessionId,
-    issueId
-  )
-  if (authorization.error) return authorization.error
-  const eligibility = checkLiveEligibility(authorization.data.permission)
-  // Implementation admission is completed when its real Execution binds.
-  if (!eligibility.eligible || eligibility.requiresRun) return null
-  const observer = await client.runtime.registerObserver(
-    config.organizationId,
-    {
-      projectId: session.data.projectId,
-      externalSessionId: session.data.externalSessionId,
-      harnessKey: session.data.harnessKey,
-      harnessVersion: session.data.harnessVersion,
-      adapterInstanceId: `session:${sessionId}`,
-      harnessSessionId: sessionId,
-      issueId,
-    }
-  )
-  return observer.error
 }

@@ -17,7 +17,6 @@ import {
 import { hasWriteScope, type Config } from './config'
 import { requireWriteCapability } from './authorization'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
-import { prepareWorkReferences } from './docs-reflex-collectors'
 
 const projectId = z
   .string()
@@ -383,28 +382,14 @@ export function registerSoftwareTools(
         { projectId: args.projectId, runId: args.input.runId }
       )
       if (reconcileAuthz) return reconcileAuthz
-      const prepared = await prepareWorkReferences(
-        client,
+      const result = await client.software.reconcile(
         config.organizationId,
         args.projectId,
         softwareReconcileInputSchema.parse(args.input)
       )
-      const result = await client.software.reconcile(
-        config.organizationId,
-        args.projectId,
-        prepared.input
-      )
       if (result.error) return toolError(result.error)
-      const counts = result.data.obligations
-      result.data.warnings.push(...prepared.warnings)
-      const obligationSummary = counts
-        ? ` Obligations: ${counts.open} open, ${counts.satisfied} satisfied, ${counts.attested} attested, ${counts.blocked} blocked, ${counts.waived} waived.`
-        : ''
-      const docsGuidance = result.data.docsReflex?.dirty
-        ? ' Docs affected. Before completion, reconcile the durable behavior using the evidence already gathered: extend relevant sections, create a minimal semantic page only if needed, and preserve unaffected prose. Generated references refresh at publication; uncertainty stays marked for review.'
-        : ''
       return toolSuccess(
-        `Run ${result.data.runId}: Docs ${result.data.docsStatus}; ${result.data.staleBindings} stale bindings.${obligationSummary}${docsGuidance} ${result.data.warnings.join(' ')}`,
+        `Run ${result.data.runId}: Docs ${result.data.docsStatus}; ${result.data.staleBindings} stale bindings. ${result.data.warnings.join(' ')}`,
         { reconciliation: result.data }
       )
     })

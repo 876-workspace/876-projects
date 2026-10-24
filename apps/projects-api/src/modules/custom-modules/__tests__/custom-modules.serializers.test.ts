@@ -47,7 +47,9 @@ describe('serializeCustomModule', () => {
   })
 
   it('carries restricted role keys', () => {
-    const serialized = serializeCustomModule(moduleRow({ restrictedToRoleKeys: ['admin'] }))
+    const serialized = serializeCustomModule(
+      moduleRow({ restrictedToRoleKeys: ['admin'] })
+    )
     expect(serialized.restrictedToRoleKeys).toEqual(['admin'])
   })
 })
@@ -67,7 +69,11 @@ describe('serializeModuleField', () => {
       createdAt: SECOND,
       updatedAt: SECOND,
     })
-    expect(serialized).toMatchObject({ object: 'projects.custom-module-field', key: 'severity', required: true })
+    expect(serialized).toMatchObject({
+      object: 'projects.custom-module-field',
+      key: 'severity',
+      required: true,
+    })
   })
 })
 
@@ -85,7 +91,11 @@ describe('serializeModuleStatus', () => {
       createdAt: SECOND,
       updatedAt: SECOND,
     })
-    expect(serialized).toMatchObject({ object: 'projects.custom-module-status', isDefault: true, category: 'open' })
+    expect(serialized).toMatchObject({
+      object: 'projects.custom-module-status',
+      isDefault: true,
+      category: 'open',
+    })
   })
 })
 
@@ -172,7 +182,9 @@ describe('serializeCustomRecord', () => {
   })
 
   it('emits an empty field map when there are no values', () => {
-    expect(serializeCustomRecord(recordRow(), 'risk-log', []).fields).toEqual({})
+    expect(serializeCustomRecord(recordRow(), 'risk-log', []).fields).toEqual(
+      {}
+    )
   })
 })
 
@@ -188,7 +200,10 @@ describe('serializeModuleLink', () => {
       createdBy: null,
       createdAt: SECOND,
     })
-    expect(serialized).toMatchObject({ object: 'projects.custom-module-link', targetType: 'work-item' })
+    expect(serialized).toMatchObject({
+      object: 'projects.custom-module-link',
+      targetType: 'work-item',
+    })
   })
 })
 
@@ -205,7 +220,10 @@ describe('serializeDashboardWidget', () => {
       createdAt: SECOND,
       updatedAt: SECOND,
     })
-    expect(serialized).toMatchObject({ object: 'projects.dashboard-widget', userId: null })
+    expect(serialized).toMatchObject({
+      object: 'projects.dashboard-widget',
+      userId: null,
+    })
   })
 })
 

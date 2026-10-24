@@ -53,11 +53,11 @@ const taskType: WorkItemType = {
   position: 1,
 }
 
-const goalType: WorkItemType = {
+const epicType: WorkItemType = {
   ...bugType,
-  id: 'type_goal',
-  key: 'goal',
-  name: 'Goal',
+  id: 'type_epic',
+  key: 'epic',
+  name: 'Epic',
   iconKey: 'layers',
   hierarchyLevel: 2,
   isDefault: false,
@@ -115,7 +115,7 @@ describe('NewIssueForm', () => {
         workItemTypes={[bugType]}
         workflowStates={[triageState]}
         projects={[]}
-        milestones={[]}
+        goals={[]}
         customFields={[]}
       />
     )
@@ -145,7 +145,7 @@ describe('NewIssueForm', () => {
         workItemTypes={[bugType, taskType]}
         workflowStates={[triageState]}
         projects={[]}
-        milestones={[]}
+        goals={[]}
         customFields={[environmentField]}
       />
     )
@@ -192,7 +192,7 @@ describe('NewIssueForm', () => {
         workItemTypes={[taskType]}
         workflowStates={[triageState]}
         projects={[]}
-        milestones={[]}
+        goals={[]}
         customFields={[]}
       />
     )
@@ -223,19 +223,19 @@ describe('NewIssueForm', () => {
     )
   })
 
-  it('shows Goal for the goal type', () => {
+  it('keeps container issue types separate from the Goal selector', () => {
     render(
       <NewIssueForm
-        workItemTypes={[bugType, goalType]}
+        workItemTypes={[bugType, epicType]}
         workflowStates={[triageState]}
         projects={[]}
-        milestones={[]}
+        goals={[]}
         customFields={[]}
       />
     )
 
-    expect(screen.getByRole('option', { name: 'Goal' })).toHaveValue('goal')
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Epic' })).toHaveValue('epic')
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
   })
 })

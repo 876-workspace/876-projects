@@ -1,3 +1,4 @@
+import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { Request } from 'express'
 
 import {
@@ -31,12 +32,14 @@ function readHeader(req: Request) {
  * operator tier is platform-bound, so the organization requirement is null;
  * an organization-bound token is refused here.
  */
-export function authorizeProjectsScope(
+export async function authorizeProjectsScope(
   req: Request,
   scope: string
 ): Promise<ServiceAuthDecision> {
-  return getServiceAuthenticator().authorize(readHeader(req), {
+  const decision = await getServiceAuthenticator().authorize(readHeader(req), {
     scope,
     organizationId: null,
   })
+  if (decision.ok) agentSessionActivity(req, undefined, () => {})
+  return decision
 }

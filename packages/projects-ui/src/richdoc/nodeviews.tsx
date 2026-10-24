@@ -766,7 +766,7 @@ export function MermaidBlockView({
 }
 
 const TARGET_LABELS: Record<string, string> = {
-  milestone: 'Milestone',
+  goal: 'Goal',
   issue: 'Issue',
   'software-entity': 'Software entity',
   run: 'Run',

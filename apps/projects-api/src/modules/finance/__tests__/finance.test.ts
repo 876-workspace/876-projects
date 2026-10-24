@@ -9,8 +9,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -61,26 +61,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -157,7 +157,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -191,11 +191,11 @@ const {
     updateReminder: vi.fn(),
     deleteReminder: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
-    retrieveMilestoneTargetDate: vi.fn(),
+    retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
   },
   timeRepo: {
@@ -244,12 +244,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -332,7 +332,7 @@ function budgetRow(overrides: Record<string, unknown> = {}) {
     tenantId: tenant.id,
     projectId: project.id,
     scope: 'project',
-    milestoneId: null,
+    goalId: null,
     userId: null,
     amountMinor: 10000,
     hours: null,
@@ -368,7 +368,7 @@ function entryRow(overrides: Record<string, unknown> = {}) {
     id: 'tme_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: null,
+    goalId: null,
     userId: 'usr_1',
     startedAt: BigInt(T0),
     durationMinutes: 60,
@@ -554,9 +554,9 @@ describe('budgets', () => {
     expect(result.status).toBe(400)
   })
 
-  it('rejects a milestone budget without a milestone', async () => {
+  it('rejects a goal budget without a goal', async () => {
     const result = await requestJson(projectPath('/budgets'), 'POST', {
-      scope: 'milestone',
+      scope: 'goal',
       amountMinor: 100,
     })
     expect(result.status).toBe(400)
@@ -749,13 +749,13 @@ describe('financial summary', () => {
         id: 'iss_1',
         plannedDurationMinutes: 120,
         assigneeUserId: 'usr_1',
-        milestoneId: null,
+        goalId: null,
       },
       {
         id: 'iss_2',
         plannedDurationMinutes: null,
         assigneeUserId: null,
-        milestoneId: null,
+        goalId: null,
       },
     ])
     financeRepo.listBudgets.mockResolvedValue([
@@ -775,8 +775,8 @@ describe('financial summary', () => {
       }),
       budgetRow({
         id: 'bdg_ms',
-        scope: 'milestone',
-        milestoneId: 'ms_1',
+        scope: 'goal',
+        goalId: 'ms_1',
         userId: null,
         amountMinor: 5000,
         hours: null,
@@ -843,7 +843,7 @@ describe('financial summary', () => {
         id: 'iss_1',
         plannedDurationMinutes: 120,
         assigneeUserId: null,
-        milestoneId: null,
+        goalId: null,
       },
     ])
     financeRepo.listBudgets.mockResolvedValue([])

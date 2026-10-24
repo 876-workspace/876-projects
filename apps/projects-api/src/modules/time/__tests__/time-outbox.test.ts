@@ -22,8 +22,9 @@ beforeEach(() => {
   projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
   activeTx = {
     client: { tag: 'time-transaction-client' },
-    createTimeEntry: vi.fn().mockImplementation(
-      async (params: Record<string, unknown>) => ({
+    createTimeEntry: vi
+      .fn()
+      .mockImplementation(async (params: Record<string, unknown>) => ({
         ...params,
         id: 'tme_1',
         endedAt: params.endedAt ?? null,
@@ -31,15 +32,14 @@ beforeEach(() => {
         approvalStatus: 'draft',
         timesheetId: null,
         note: null,
-        milestoneId: null,
+        goalId: null,
         taskListId: null,
         issueId: null,
         createdBy: 'user_1',
         createdAt: 1n,
         updatedAt: 1n,
         deletedAt: null,
-      })
-    ),
+      })),
   }
   repository.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) => callback(activeTx)
@@ -69,7 +69,9 @@ describe('time-entry submit outbox', () => {
     )
     const payload = (
       automation.appendOutboxEvent as unknown as {
-        mock: { calls: Array<[unknown, Record<string, Record<string, unknown>>]> }
+        mock: {
+          calls: Array<[unknown, Record<string, Record<string, unknown>>]>
+        }
       }
     ).mock.calls[0][1].payload as Record<string, unknown>
     expect(payload).toMatchObject({

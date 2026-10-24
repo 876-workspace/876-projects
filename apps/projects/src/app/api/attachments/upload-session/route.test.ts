@@ -68,7 +68,7 @@ describe('POST /api/attachments/upload-session', () => {
     })
   })
 
-  it.each(['project', 'milestone', 'task-list', 'comment'])(
+  it.each(['project', 'goal', 'task-list', 'comment'])(
     'requires projects.edit to attach to a %s',
     async (resourceType) => {
       await POST(request(validBody({ resourceType })))

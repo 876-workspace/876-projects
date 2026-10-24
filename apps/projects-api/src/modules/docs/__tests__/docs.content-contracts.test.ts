@@ -9,7 +9,7 @@ import {
   contractForSectionKey,
   lintPatchSections,
 } from '../docs.content-contracts.js'
-import { DOCS_PROFILE_MAP } from '../docs.resolver.js'
+import { DOCS_PROFILE_MAP } from '../docs.content-contracts.js'
 
 describe('section content contracts', () => {
   it('covers every profile section key so obligations and lint cannot drift', () => {

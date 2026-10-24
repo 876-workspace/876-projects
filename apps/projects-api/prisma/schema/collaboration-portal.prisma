@@ -1,7 +1,7 @@
 model Follower {
   id          String @id
   tenantId    String @map("tenant_id")
-  subjectType String @map("subject_type") // project|milestone|work-item
+  subjectType String @map("subject_type") // project|goal|work-item
   subjectId   String @map("subject_id")
   userId      String @map("user_id")
   createdAt   BigInt @map("created_at")
@@ -164,7 +164,7 @@ model AttachmentLink {
   tenantId      String  @map("tenant_id")
   projectId     String  @map("project_id")
   issueId       String? @map("issue_id")
-  milestoneId   String? @map("milestone_id")
+  goalId   String? @map("goal_id")
   url           String
   name          String?
   clientVisible Boolean @default(false) @map("client_visible")

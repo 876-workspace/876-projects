@@ -3,11 +3,7 @@ import type {
   ImportRowError,
   MapperResult,
 } from '../import.types.js'
-import {
-  normalizeHeader,
-  parseCsv,
-  rowToRecord,
-} from './csv.js'
+import { normalizeHeader, parseCsv, rowToRecord } from './csv.js'
 import { parseUnixDate, splitList } from './normalize.js'
 
 // Vendor reference: Asana CSV exporter column layout.
@@ -36,7 +32,7 @@ const COLUMN_ALIASES: Record<string, string> = {
   'created-at': 'createdat',
   'completed-at': 'completedat',
   'last-modified': 'lastmodified',
-  'sectioncolumn': 'section/column',
+  sectioncolumn: 'section/column',
   'assignee-email': 'assigneeemail',
   'start-date': 'startdate',
   'due-date': 'duedate',
@@ -62,14 +58,20 @@ export function mapAsanaCsv(text: string): MapperResult {
   table.rows.forEach((sourceRow, rowIndex) => {
     const raw = rowToRecord(table.headers, sourceRow)
     const record: Record<string, string> = {}
-    for (const [key, value] of Object.entries(raw)) record[canonical(key)] = value
+    for (const [key, value] of Object.entries(raw))
+      record[canonical(key)] = value
     const title = record.name ?? ''
     if (title === '') {
       rowErrors.push({ rowIndex, message: 'Name is required.' })
       return
     }
     const completed = (record.completedat ?? '') !== ''
-    const section = (record['section/column'] ?? record.section ?? record.column ?? '')
+    const section = (
+      record['section/column'] ??
+      record.section ??
+      record.column ??
+      ''
+    )
       .trim()
       .toLowerCase()
     const status = completed
@@ -90,7 +92,8 @@ export function mapAsanaCsv(text: string): MapperResult {
       kind: 'work-item',
       workItem: {
         title,
-        description: descriptionParts.filter((part) => part !== '').join('\n') || null,
+        description:
+          descriptionParts.filter((part) => part !== '').join('\n') || null,
         status,
         priority: null,
         labels: record.tags ? splitList(record.tags) : null,

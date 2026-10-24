@@ -1,0 +1,59 @@
+import type { Request, Response, NextFunction } from 'express'
+
+const defaultDependencies = {
+  async resolveTenant(organizationId: string): Promise<{ id: string } | null> {
+    const { resolveTenant } = await import('../tenants/index.js')
+    return resolveTenant(organizationId)
+  },
+  async touch(tenantId: string, id: string): Promise<unknown> {
+    const { touch } = await import('./agent-session.repository.js')
+    return touch(tenantId, id)
+  },
+}
+
+export function createAgentSessionActivity(
+  dependencies = defaultDependencies,
+  clock = Date.now
+) {
+  const touched = new Map<string, number>()
+  return async (
+    req: Request,
+    _res: Response | undefined,
+    next: NextFunction
+  ) => {
+    try {
+      const id = req.header('x-876-agent-session')
+      const organizationId = req.params.organizationId
+      if (id && typeof organizationId === 'string') {
+        const key = `${organizationId}:${id}`
+        const timestamp = clock()
+        if (!touched.has(key) || timestamp - touched.get(key)! >= 15_000) {
+          // Bound memory even when callers send many unknown ids.
+          if (touched.size >= 10_000)
+            for (const [entry, at] of touched)
+              if (timestamp - at >= 15_000) touched.delete(entry)
+          if (touched.size >= 10_000 && !touched.has(key)) return next()
+          touched.set(key, timestamp)
+          let timer: ReturnType<typeof setTimeout> | undefined
+          try {
+            await Promise.race([
+              Promise.resolve().then(async () => {
+                const tenant = await dependencies.resolveTenant(organizationId)
+                if (tenant) await dependencies.touch(tenant.id, id)
+              }),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, 300)
+              }),
+            ])
+          } finally {
+            clearTimeout(timer)
+          }
+        }
+      }
+    } catch {
+      /* Activity must never affect the authenticated request. */
+    }
+    next()
+  }
+}
+export const agentSessionActivity = createAgentSessionActivity()

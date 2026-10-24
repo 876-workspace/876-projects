@@ -9,8 +9,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -61,26 +61,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -157,7 +157,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -191,11 +191,11 @@ const {
     updateReminder: vi.fn(),
     deleteReminder: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
-    retrieveMilestoneTargetDate: vi.fn(),
+    retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
   },
   automation: { appendOutboxEvent: vi.fn() },
@@ -230,12 +230,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -296,7 +296,7 @@ function entryRow(overrides: Record<string, unknown> = {}) {
     tenantId: tenant.id,
     projectId: project.id,
     issueId: null,
-    milestoneId: null,
+    goalId: null,
     taskListId: null,
     userId: 'usr_1',
     startedAt: BigInt(T0),
@@ -389,12 +389,16 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
-  timeRepo.createTimeEntry.mockImplementation(async (params: Record<string, unknown>) => entryRow({ ...params }))
+  timeRepo.createTimeEntry.mockImplementation(
+    async (params: Record<string, unknown>) => entryRow({ ...params })
+  )
   timeRepo.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({ client: {}, createTimeEntry: timeRepo.createTimeEntry })
@@ -421,7 +425,9 @@ beforeEach(() => {
   timeRepo.attachEntriesToTimesheet.mockResolvedValue(0)
   timeRepo.setEntriesApprovalForTimesheet.mockResolvedValue(0)
   timeRepo.listEntriesForSummary.mockResolvedValue([])
-  timeRepo.createTimesheet.mockImplementation(async (params: Record<string, unknown>) => timesheetRow({ ...params }))
+  timeRepo.createTimesheet.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetRow({ ...params })
+  )
   timeRepo.listTimesheets.mockResolvedValue([])
   timeRepo.retrieveTimesheet.mockResolvedValue(null)
   timeRepo.updateTimesheet.mockImplementation(
@@ -432,7 +438,9 @@ beforeEach(() => {
     async (_tenantId: string, id: string, patch: Record<string, unknown>) =>
       timesheetRow({ id, ...patch })
   )
-  timeRepo.createTimesheetEvent.mockImplementation(async (params: Record<string, unknown>) => timesheetEventRow({ ...params }))
+  timeRepo.createTimesheetEvent.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetEventRow({ ...params })
+  )
   timeRepo.listTimesheetEvents.mockResolvedValue([])
 })
 

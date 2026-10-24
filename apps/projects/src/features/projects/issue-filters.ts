@@ -18,7 +18,7 @@ const GROUPS: readonly IssueGroupBy[] = [
   'priority',
   'assignee',
   'type',
-  'milestone',
+  'goal',
 ]
 
 function trimmed(value?: string): string | undefined {

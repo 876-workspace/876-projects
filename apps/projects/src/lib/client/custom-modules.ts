@@ -209,7 +209,7 @@ export const customModuleLinksClient = {
     moduleId: string,
     recordId: string,
     params: {
-      targetType: 'record' | 'work-item' | 'project' | 'milestone'
+      targetType: 'record' | 'work-item' | 'project' | 'goal'
       targetId: string
       relation: string
     }

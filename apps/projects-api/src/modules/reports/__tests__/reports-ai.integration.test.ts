@@ -252,7 +252,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       }
     })
-    it('preserves exceptional terminal states and unknown report milestones', async () => {
+    it('preserves exceptional terminal states and unknown report goals', async () => {
       const states = ['canceled', 'killed', 'quota-exhausted']
       const ids = states.map((status) => `${tenantId}_${status}`)
       const reportId = `${tenantId}_unknown_report`

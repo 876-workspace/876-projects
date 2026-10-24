@@ -1,18 +1,12 @@
 import { z } from 'zod'
 
-import {
-  docsApplyInputSchema,
-  docsContextInputSchema,
-  docsMergeInputSchema,
-} from '@876/projects/contracts'
+import { docsMergeInputSchema } from '@876/projects/contracts'
 
 export const projectParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
 })
 
-export const contextBodySchema = docsContextInputSchema
-export const applyBodySchema = docsApplyInputSchema
 export const mergeBodySchema = docsMergeInputSchema
 
 export const pageRefParamsSchema = projectParamsSchema.extend({

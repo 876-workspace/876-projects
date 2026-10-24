@@ -2,7 +2,6 @@ import {
   resolveGuidance,
   systemGuidanceSeed,
   guidanceResolveInputSchema,
-  observedExecutionLease,
   type GuidanceArtifactInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
@@ -99,24 +98,6 @@ export async function resolve(
       return getError('projects/execution-not-found')
   }
   if (execution && input.executionId) {
-    const session = execution.data.harnessSessionId
-      ? await retrieveSession(organizationId, execution.data.harnessSessionId)
-      : null
-    if (session?.error) return session.error
-    result.compliance.live =
-      observedExecutionLease(
-        execution.data,
-        session?.data ?? null,
-        Math.floor(Date.now() / 1000)
-      ).state === 'live'
-        ? 'observed'
-        : 'missing'
-    if (result.compliance.live === 'missing')
-      result.warnings.push({
-        code: 'LIVE_LEASE_MISSING',
-        message:
-          'Verify this exact Execution’s observed lease; registration is insufficient.',
-      })
     await repository.recordExposure(
       input.executionId,
       [...result.required, ...result.recommended, ...result.optional].map(

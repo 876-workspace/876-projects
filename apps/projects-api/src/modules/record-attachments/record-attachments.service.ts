@@ -138,17 +138,17 @@ async function resolveRecord(
       error: null,
     }
   }
-  if (resourceType === 'milestone') {
-    const milestone = await workStructure.resolveMilestoneById(
+  if (resourceType === 'goal') {
+    const goal = await workStructure.resolveGoalById(
       tenantId,
       resourceRef
     )
-    if (!milestone)
-      return { data: null, error: getError('projects/milestone-not-found') }
+    if (!goal)
+      return { data: null, error: getError('projects/goal-not-found') }
     return {
       data: {
         resourceType,
-        resourceId: milestone.id,
+        resourceId: goal.id,
         issueId: null,
       },
       error: null,

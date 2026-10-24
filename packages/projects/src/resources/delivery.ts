@@ -1,18 +1,11 @@
 import { request } from '../request'
-import {
-  developmentResumeResultSchema,
-  type DevelopmentResumeInput,
-} from '../development-resume'
 import type { HumanRunFinalizationInput } from '../types'
-import { executionAdmissionSchema } from '../admission/codes'
 import { issueDeliveryProjectionSchema } from '../issue-delivery-projection'
-import { nativeChecklistSnapshotSchema } from '../task-mirror'
 import {
   sessionAuthorizationSchema,
   type AuthorizationRecord,
 } from '../work-structure'
 import { z } from 'zod'
-import type { PresenceFailureCode } from '../delivery-enums'
 import {
   aiRuntimeOptionsResolutionSchema,
   aiModelObservationSchema,
@@ -23,12 +16,6 @@ import {
 } from '../ai-runtime'
 import type { Runtime } from '../runtime'
 import {
-  activeDeliveryScopeListSchema,
-  type ListActiveDeliveryScopesQuery,
-} from '../active-delivery-scope'
-import {
-  activeDeliveryWorkListSchema,
-  type ListActiveDeliveryWorkQuery,
   compactRunContextSchema,
   lifecycleHealthSchema,
   executionReportListSchema,
@@ -93,7 +80,6 @@ import {
   runTaskAttemptListSchema,
   runTaskListSchema,
   runTaskSchema,
-  runTaskSyncResultSchema,
   projectRepositoryListSchema,
   projectRepositorySchema,
   repositoryListSchema,
@@ -120,7 +106,6 @@ import {
   type RequestOptions,
   type ResolveAiAttributionInput,
   type SubmitExecutionReportInput,
-  type SyncRunTasksInput,
   type UpdateAcceptanceCriterionInput,
   type UpdateExecutionInput,
   type UpdateBriefInput,
@@ -958,21 +943,6 @@ export function createDeliveryResource(runtime: Runtime) {
         executionSchema
       )
     },
-    admission(
-      organizationId: string,
-      executionId: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/admission`,
-          signal: options.signal,
-        },
-        executionAdmissionSchema
-      )
-    },
   }
 
   const verifications = {
@@ -1121,73 +1091,6 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   return {
-    resume(
-      organizationId: string,
-      input: DevelopmentResumeInput,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'POST',
-          path: `${base(organizationId)}/resume`,
-          body: input,
-          signal: options.signal,
-        },
-        developmentResumeResultSchema
-      )
-    },
-    active: {
-      list(
-        organizationId: string,
-        query: ListActiveDeliveryWorkQuery = {},
-        options: RequestOptions = {}
-      ) {
-        const params = new URLSearchParams()
-        if (query.issue) params.set('issue', query.issue)
-        if (query.projectId) params.set('projectId', query.projectId)
-        if (query.assigneeUserId)
-          params.set('assigneeUserId', query.assigneeUserId)
-        if (query.milestoneId) params.set('milestoneId', query.milestoneId)
-        if (query.cycleId) params.set('cycleId', query.cycleId)
-        if (query.liveOnly) params.set('liveOnly', 'true')
-        if (query.limit !== undefined) params.set('limit', String(query.limit))
-        if (query.startingAfter)
-          params.set('starting_after', query.startingAfter)
-        const suffix = params.size ? `?${params}` : ''
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/active${suffix}`,
-            signal: options.signal,
-          },
-          activeDeliveryWorkListSchema
-        )
-      },
-      scopes(
-        organizationId: string,
-        query: ListActiveDeliveryScopesQuery = {},
-        options: RequestOptions = {}
-      ) {
-        const params = new URLSearchParams()
-        if (query.projectId) params.set('projectId', query.projectId)
-        if (query.limit !== undefined) params.set('limit', String(query.limit))
-        if (query.includeAttention) params.set('includeAttention', 'true')
-        if (query.liveDelivery) params.set('liveDelivery', 'true')
-        const suffix = params.size ? `?${params}` : ''
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/active-scopes${suffix}`,
-            headers: { 'x-projects-projection-clock': 'true' },
-            signal: options.signal,
-          },
-          activeDeliveryScopeListSchema
-        )
-      },
-    },
     moduleState: {
       retrieve(organizationId: string, options: RequestOptions = {}) {
         return request(
@@ -1614,57 +1517,6 @@ export function createDeliveryResource(runtime: Runtime) {
             signal: options.signal,
           },
           sessionAuthorizationSchema
-        )
-      },
-      recordPresenceFailure(
-        organizationId: string,
-        sessionId: string,
-        code: PresenceFailureCode,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/failure`,
-            body: { code },
-            signal: options.signal,
-          },
-          z.object({ recorded: z.boolean() })
-        )
-      },
-      beginPresence(
-        organizationId: string,
-        sessionId: string,
-        executionId: string,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/start`,
-            body: { executionId },
-            signal: options.signal,
-          },
-          z.object({ token: z.string() })
-        )
-      },
-      renewPresence(
-        organizationId: string,
-        sessionId: string,
-        token: string,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence`,
-            body: { token },
-            signal: options.signal,
-          },
-          z.object({ observedAt: z.number() })
         )
       },
       createOrResume(
@@ -2142,38 +1994,6 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     tasks: {
-      ingestNativeChecklist(
-        organizationId: string,
-        runId: string,
-        input: SyncRunTasksInput,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
-            body: input,
-            signal: options.signal,
-          },
-          runTaskSyncResultSchema
-        )
-      },
-      listNativeChecklists(
-        organizationId: string,
-        runId: string,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
-            signal: options.signal,
-          },
-          z.array(nativeChecklistSnapshotSchema)
-        )
-      },
       listForIssue(
         organizationId: string,
         issueRef: string,
@@ -2236,23 +2056,6 @@ export function createDeliveryResource(runtime: Runtime) {
             signal: options.signal,
           },
           runTaskSchema
-        )
-      },
-      sync(
-        organizationId: string,
-        runId: string,
-        input: SyncRunTasksInput,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks/sync`,
-            body: input,
-            signal: options.signal,
-          },
-          runTaskSyncResultSchema
         )
       },
       retrieve(

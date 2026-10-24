@@ -179,11 +179,10 @@ export const resolvedGuidanceSchema = z.object({
 export const guidanceResolveResultSchema = z.object({
   compliance: z
     .object({
-      live: z.enum(['observed', 'missing', 'unknown']),
       tasks: z.enum(['present', 'missing', 'unknown']),
       evidence: z.enum(['ready', 'pending', 'unknown']),
     })
-    .default({ live: 'unknown', tasks: 'unknown', evidence: 'unknown' }),
+    .default({ tasks: 'unknown', evidence: 'unknown' }),
   required: z.array(resolvedGuidanceSchema),
   recommended: z.array(resolvedGuidanceSchema),
   optional: z.array(resolvedGuidanceSchema),

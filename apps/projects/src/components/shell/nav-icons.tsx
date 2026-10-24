@@ -24,7 +24,7 @@ import {
 export const NAV_ICONS: Record<string, IconComponent> = {
   dashboard: Home,
   projects: Folder,
-  milestones: RectangleStackIcon,
+  goals: RectangleStackIcon,
   cycles: ArrowPathIcon,
   calendar: CalendarDaysIcon,
   'my-work': InboxIcon,

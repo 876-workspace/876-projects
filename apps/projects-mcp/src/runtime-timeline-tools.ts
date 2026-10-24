@@ -5,7 +5,6 @@ import {
   executionItemsPageSchema,
   executionTimelineSchema,
   executionTurnSchema,
-  observerStatusSchema,
   taskRollupListSchema,
 } from '@876/projects/contracts'
 import type { Config } from './config'
@@ -37,9 +36,7 @@ const read = {
 function resolveSelfScope(
   config: Config,
   executionId: string | undefined
-):
-  | { target: string }
-  | { error: ToolResult } {
+): { target: string } | { error: ToolResult } {
   const role = effectiveAuthorityRole(config)
   const caller = effectiveCallerExecutionId(config)
   const target = executionId ?? caller
@@ -74,7 +71,9 @@ const timelineInputSchema = executionInputSchema.extend({
   kinds: z
     .array(z.string().min(1))
     .optional()
-    .describe('Restrict to item kinds (tool_call, command, edit, model_call, ...).'),
+    .describe(
+      'Restrict to item kinds (tool_call, command, edit, model_call, ...).'
+    ),
   limit: z
     .number()
     .int()
@@ -133,10 +132,7 @@ export async function handleExecutionTurnsList(
     })
   const scope = resolveSelfScope(config, parsed.data.executionId)
   if ('error' in scope) return scope.error
-  const result = await client.runtime.turns(
-    config.organizationId,
-    scope.target
-  )
+  const result = await client.runtime.turns(config.organizationId, scope.target)
   if (result.error) return toolError(result.error)
   return toolSuccess(JSON.stringify(result.data), result.data)
 }
@@ -202,29 +198,6 @@ export async function handleExecutionRollupGet(
   return toolSuccess(JSON.stringify(result.data), result.data)
 }
 
-export async function handleObserverStatusGet(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = executionInputSchema.safeParse(args ?? {})
-  if (!parsed.success)
-    return toolError({
-      code: 'validation/invalid-arguments',
-      message: parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join(', '),
-    })
-  const scope = resolveSelfScope(config, parsed.data.executionId)
-  if ('error' in scope) return scope.error
-  const result = await client.runtime.observer(
-    config.organizationId,
-    scope.target
-  )
-  if (result.error) return toolError(result.error)
-  return toolSuccess(JSON.stringify(result.data), result.data)
-}
-
 export function registerRuntimeTimelineTools(
   server: McpServer,
   client: ProjectsOperatorClient,
@@ -280,19 +253,6 @@ export function registerRuntimeTimelineTools(
     },
     withToolErrorBoundary((input) =>
       handleExecutionRollupGet(client, config, input)
-    )
-  )
-  server.registerTool(
-    'observer_status_get',
-    {
-      description:
-        'Read observer health for one execution: capability matrix, recognized classes, heartbeat freshness, and binding generation. Unbound executions report a null observer.',
-      annotations: read,
-      inputSchema: executionInputSchema,
-      outputSchema: observerStatusSchema,
-    },
-    withToolErrorBoundary((input) =>
-      handleObserverStatusGet(client, config, input)
     )
   )
 }

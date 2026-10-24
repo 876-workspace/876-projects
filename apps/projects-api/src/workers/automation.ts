@@ -147,7 +147,7 @@ async function executeSetField(
       break
     case 'state':
     case 'assignee':
-    case 'milestone':
+    case 'goal':
     case 'taskList':
       if (typeof value !== 'string' && value !== null)
         return { ok: false, errorCode: 'automation/invalid-value' }
@@ -199,8 +199,8 @@ async function executeSetField(
               ? { assigneeUserId: value }
               : fieldKey === 'labels'
                 ? { labelIds: value }
-                : fieldKey === 'milestone'
-                  ? { milestoneId: value }
+                : fieldKey === 'goal'
+                  ? { goalId: value }
                   : { taskListId: value }
   const result = await issues.update(
     ctx.organizationId,
@@ -285,8 +285,8 @@ async function executeCreateReminder(
   const target =
     subject.subjectType === 'work-item'
       ? { issueId: subject.subjectId }
-      : subject.subjectType === 'milestone'
-        ? { milestoneId: subject.subjectId }
+      : subject.subjectType === 'goal'
+        ? { goalId: subject.subjectId }
         : null
   if (!target) return { ok: false, errorCode: 'automation/subject-mismatch' }
   const created = await calendar.createReminder(ctx.organizationId, {
@@ -316,8 +316,8 @@ async function executeCreateEvent(
     ...(subject.subjectType === 'work-item'
       ? { issueId: subject.subjectId }
       : {}),
-    ...(subject.subjectType === 'milestone'
-      ? { milestoneId: subject.subjectId }
+    ...(subject.subjectType === 'goal'
+      ? { goalId: subject.subjectId }
       : {}),
     title: action.title,
     description: action.description ?? null,

@@ -28,7 +28,7 @@ export const RECORD_ATTACHMENT_MAX_LIST_ENTRIES = 100
 
 export const recordAttachmentResourceTypeSchema = z.enum([
   'project',
-  'milestone',
+  'goal',
   'task-list',
   'issue',
   'comment',

@@ -1,10 +1,14 @@
 import { z } from 'zod'
-import {
-  docsCheckpointInputSchema,
-  docsCheckpointResultSchema,
-} from './docs-progressive'
-
-import { docsContextContractSchema, docsContextHintSchema } from './docs'
+const reconcileContractSchema = z.strictObject({
+  path: z.string().min(1).max(1024),
+  type: z.string().min(1).max(120),
+  fingerprint: z.string().min(1).max(300),
+  identity: z.string().min(1).max(300).optional(),
+})
+const reconcileHintSchema = z.strictObject({
+  path: z.string().min(1).max(1024),
+  note: z.string().min(1).max(2000),
+})
 
 export const SOFTWARE_ENTITY_KINDS = [
   'application',
@@ -118,7 +122,7 @@ export const softwareLinkRoleSchema = z.enum([
 export const softwareLinkSubjectSchema = z.enum([
   'issue',
   'run',
-  'milestone',
+  'goal',
   'docs-page',
   'decision',
   'report',
@@ -318,7 +322,6 @@ export type SoftwareBindingReviewInput = z.infer<
 >
 
 export const softwareReconcileInputSchema = z.strictObject({
-  docs: docsCheckpointInputSchema.omit({ runId: true }).optional(),
   runId: z.string().min(1),
   sourceRef: z.string().min(1).max(200),
   executionId: z.string().min(1).optional(),
@@ -360,8 +363,8 @@ export const softwareReconcileInputSchema = z.strictObject({
     )
     .max(10)
     .default([]),
-  contracts: z.array(docsContextContractSchema).max(500).default([]),
-  behavioralHints: z.array(docsContextHintSchema).max(100).default([]),
+  contracts: z.array(reconcileContractSchema).max(500).default([]),
+  behavioralHints: z.array(reconcileHintSchema).max(100).default([]),
   newFeature: z.boolean().optional(),
   behaviorChange: z.boolean().optional(),
 })
@@ -370,25 +373,15 @@ export const docsHealthSchema = z.enum(['clean', 'needs-attention', 'failing'])
 export type DocsHealth = z.infer<typeof docsHealthSchema>
 
 export const softwareReconcileResultSchema = z.object({
-  docsReflex: docsCheckpointResultSchema.optional(),
   object: z.literal('projects.software-reconciliation'),
   runId: z.string(),
   docsStatus: z.string(),
   docsHealth: docsHealthSchema.optional(),
-  obligations: z
-    .strictObject({
-      open: z.number(),
-      satisfied: z.number(),
-      attested: z.number(),
-      blocked: z.number(),
-      waived: z.number(),
-    })
-    .optional(),
-  unresolvedFlags: z
-    .array(z.enum(['new-feature', 'behavior-change']))
-    .default([]),
-  staleGeneratedSections: z.array(z.string()).default([]),
-  possiblyStaleSections: z.array(z.string()).default([]),
+  units: z.object({
+    covered: z.number(),
+    missing: z.array(z.string()),
+    stale: z.array(z.string()),
+  }),
   linkedEntities: z.number(),
   staleBindings: z.number(),
   warnings: z.array(z.string()),

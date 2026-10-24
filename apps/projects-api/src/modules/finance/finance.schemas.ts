@@ -5,10 +5,10 @@ export const BILLING_METHODS = [
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'milestone-based',
+  'goal-based',
 ] as const
 
-export const BUDGET_SCOPES = ['project', 'milestone', 'user'] as const
+export const BUDGET_SCOPES = ['project', 'goal', 'user'] as const
 
 export const RATE_SCOPES = ['project', 'user', 'project-user'] as const
 
@@ -78,7 +78,7 @@ const budgetPeriodSchema = z
 export const createBudgetBodySchema = z
   .strictObject({
     scope: budgetScopeSchema,
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     userId: z.string().trim().min(1).nullable().optional(),
     amountMinor: z.number().int().positive().nullable().optional(),
     hours: z.number().int().positive().nullable().optional(),
@@ -102,11 +102,11 @@ export const createBudgetBodySchema = z
   )
   .refine(
     (data) =>
-      (data.scope === 'milestone' && (data.milestoneId ?? null) !== null) ||
-      (data.scope !== 'milestone' && (data.milestoneId ?? null) === null),
+      (data.scope === 'goal' && (data.goalId ?? null) !== null) ||
+      (data.scope !== 'goal' && (data.goalId ?? null) === null),
     {
-      message: 'milestoneId is required exactly when scope is milestone',
-      path: ['milestoneId'],
+      message: 'goalId is required exactly when scope is goal',
+      path: ['goalId'],
     }
   )
   .refine(
@@ -125,7 +125,7 @@ export const updateBudgetBodySchema = budgetPeriodSchema.extend({
   amountMinor: z.number().int().positive().nullable().optional(),
   hours: z.number().int().positive().nullable().optional(),
   thresholdPercent: z.number().int().min(1).max(100).optional(),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   userId: z.string().trim().min(1).nullable().optional(),
 })
 

@@ -37,7 +37,7 @@ const OPTIONS: {
   {
     name: 'includeWorkItems',
     label: 'Work items',
-    description: 'Milestones, task lists, and work items',
+    description: 'Goals, task lists, and work items',
   },
   {
     name: 'includeDependencies',

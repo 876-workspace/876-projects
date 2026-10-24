@@ -2,7 +2,7 @@ const STATUS_ALIASES: Record<string, string> = {
   todo: 'todo',
   'to-do': 'todo',
   'to-do-list': 'todo',
-  'new': 'backlog',
+  new: 'backlog',
   open: 'backlog',
   triage: 'backlog',
   backlog: 'backlog',
@@ -23,9 +23,15 @@ const STATUS_ALIASES: Record<string, string> = {
 const STATUS_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 export function normalizeStatus(raw: string): string | null {
-  const cleaned = raw.trim().toLowerCase().replaceAll(/[\s_]+/g, '-')
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[\s_]+/g, '-')
   if (cleaned === '') return null
-  return STATUS_ALIASES[cleaned] ?? (STATUS_PATTERN.test(cleaned) ? cleaned : cleaned)
+  return (
+    STATUS_ALIASES[cleaned] ??
+    (STATUS_PATTERN.test(cleaned) ? cleaned : cleaned)
+  )
 }
 
 export function isKnownStatus(value: string): boolean {
@@ -81,7 +87,9 @@ export function parseBoolean(raw: string): boolean | null {
   const cleaned = raw.trim().toLowerCase()
   if (cleaned === '') return null
   if (['true', 'yes', 'y', '1', 'billable'].includes(cleaned)) return true
-  if (['false', 'no', 'n', '0', 'non-billable', 'nonbillable'].includes(cleaned))
+  if (
+    ['false', 'no', 'n', '0', 'non-billable', 'nonbillable'].includes(cleaned)
+  )
     return false
   return null
 }

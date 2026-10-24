@@ -6,8 +6,8 @@ import {
   customRecordsListSchema,
   cycleGetSchema,
   cyclesListSchema,
-  milestoneGetSchema,
-  milestonesListSchema,
+  goalGetSchema,
+  goalsListSchema,
   reportBudgetVarianceSchema,
   reportHealthSchema,
   reportTimeSchema,
@@ -22,29 +22,29 @@ import {
 } from './schemas'
 
 describe('rollout input schemas', () => {
-  it('milestones_list accepts empty filters and rejects unknown status', () => {
-    expect(milestonesListSchema.safeParse({}).success).toBe(true)
+  it('goals_list accepts empty filters and rejects unknown status', () => {
+    expect(goalsListSchema.safeParse({}).success).toBe(true)
     expect(
-      milestonesListSchema.safeParse({ projectId: 'prj_1', status: 'open' })
+      goalsListSchema.safeParse({ projectId: 'prj_1', status: 'open' })
         .success
     ).toBe(true)
-    expect(milestonesListSchema.safeParse({ status: 'bogus' }).success).toBe(
+    expect(goalsListSchema.safeParse({ status: 'bogus' }).success).toBe(
       false
     )
     expect(
-      milestonesListSchema.safeParse({ projectId: 'prj_1', extra: true })
+      goalsListSchema.safeParse({ projectId: 'prj_1', extra: true })
         .success
     ).toBe(false)
   })
 
-  it('milestone_get requires a milestone identifier', () => {
-    expect(milestoneGetSchema.safeParse({ milestone: 'ms_1' }).success).toBe(
+  it('goal_get requires a goal identifier', () => {
+    expect(goalGetSchema.safeParse({ goal: 'ms_1' }).success).toBe(
       true
     )
-    expect(milestoneGetSchema.safeParse({}).success).toBe(false)
-    expect(milestoneGetSchema.safeParse({ milestone: '' }).success).toBe(false)
+    expect(goalGetSchema.safeParse({}).success).toBe(false)
+    expect(goalGetSchema.safeParse({ goal: '' }).success).toBe(false)
     expect(
-      milestoneGetSchema.safeParse({ milestone: 'ms_1', extra: true }).success
+      goalGetSchema.safeParse({ goal: 'ms_1', extra: true }).success
     ).toBe(false)
   })
 

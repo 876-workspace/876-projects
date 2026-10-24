@@ -1,3 +1,4 @@
+export * from './types/agent-sessions'
 export * from './types/external-work-item'
 export * from './project-identity'
 export * from './types/execution-metadata'
@@ -5,17 +6,10 @@ export * from './types/software'
 export * from './types/docs-progressive'
 export * from './types/software-detection'
 export * from './types/project-source-detection'
-export * from './types/docs-area'
 export * from './types/docs-collectors'
 export * from './ai-runtime'
 export * from './ai-execution-runtime'
-export {
-  canonicalReasoningEffortSchema,
-  LIVE_EXECUTION_TTL_SECONDS,
-  RUNTIME_CAPABILITY_REVISION,
-  presenceFailureCodeSchema,
-  type PresenceFailureCode,
-} from './delivery-enums'
+export { canonicalReasoningEffortSchema } from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
 export {
@@ -28,7 +22,6 @@ export {
 export type { ContractFingerprint, FingerprintType } from './fingerprints'
 export * from './doc-generator-contracts'
 export * from './delivery-provenance-types'
-export * from './active-delivery-scope'
 export * from './issue-delivery-projection'
 export * from './runtime-contracts'
 export {
@@ -140,10 +133,8 @@ export {
   issuePlanRevisionListSchema,
   runTaskAttemptSchema,
   runTaskAttemptListSchema,
-  runTaskSyncLinkSchema,
   runTaskSchema,
   runTaskListSchema,
-  runTaskSyncResultSchema,
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
@@ -283,8 +274,8 @@ export {
   workItemTypeListSchema,
   workflowStateSchema,
   workflowStateListSchema,
-  milestoneSchema,
-  milestoneListSchema,
+  goalSchema,
+  goalListSchema,
   taskListSchema,
   taskListListSchema,
   taskListProgressSchema,
@@ -295,7 +286,7 @@ export {
   workBreakdownSchema,
   workBreakdownIssueSchema,
   workBreakdownTaskListSchema,
-  workBreakdownMilestoneSchema,
+  workBreakdownGoalSchema,
   customFieldSchema,
   customFieldListSchema,
   customFieldValueSchema,
@@ -481,8 +472,8 @@ export type {
   WorkItemTypeList,
   WorkflowState,
   WorkflowStateList,
-  Milestone,
-  MilestoneList,
+  Goal,
+  GoalList,
   TaskList,
   TaskListList,
   TaskListProgress,
@@ -493,7 +484,7 @@ export type {
   WorkBreakdown,
   WorkBreakdownIssue,
   WorkBreakdownTaskList,
-  WorkBreakdownMilestone,
+  WorkBreakdownGoal,
   CustomField,
   CustomFieldList,
   CustomFieldValue,
@@ -561,9 +552,9 @@ export type {
   UpdateWorkItemTypeInput,
   CreateWorkflowStateInput,
   UpdateWorkflowStateInput,
-  CreateMilestoneInput,
-  UpdateMilestoneInput,
-  MilestoneListParams,
+  CreateGoalInput,
+  UpdateGoalInput,
+  GoalListParams,
   TaskListListParams,
   CreateTaskListInput,
   UpdateTaskListInput,
@@ -631,12 +622,9 @@ export type {
   RunTaskList,
   RunTaskAttempt,
   RunTaskAttemptList,
-  RunTaskSyncLink,
   CreateRunTaskInput,
   UpdateRunTaskInput,
   SyncRunTaskInput,
-  SyncRunTasksInput,
-  RunTaskSyncResult,
   RunTaskDeleted,
   Brief,
   BriefList,
@@ -685,7 +673,7 @@ export type {
   RunHandoff,
 } from './types'
 export * from './layout-rules'
-export * from './milestone-details'
+export * from './goal-details'
 export * from './home-dashboard'
 export type {
   RunStatus,
@@ -702,14 +690,16 @@ export type { CompleteRunInput } from './types'
 export * from './run-finalization-snapshot'
 export * from './run-outcome'
 export * from './ids'
-export * from './development-resume'
 export * from './plans'
 export * from './plan-artifacts'
 export * from './record-attachments'
 export * from './work-intake'
 export * from './work-structure'
 export * from './work-lints'
-export * from './task-mirror'
 export * from './types/plan-lineage'
 export * from './types/modules'
 export * from './types/docs'
+
+export * from './docs-templates'
+export * from './docs-classify'
+export * from './types/docs-units'

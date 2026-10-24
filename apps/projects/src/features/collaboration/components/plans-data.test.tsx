@@ -164,8 +164,8 @@ describe('PlansData list', () => {
         projectId: 'prj_1',
         query: {
           status: 'active',
-          kind: 'milestone-plan',
-          milestoneId: 'ph_1',
+          kind: 'goal-plan',
+          goalId: 'ph_1',
           limit: 50,
         },
       })
@@ -173,32 +173,32 @@ describe('PlansData list', () => {
     const next = screen.getByRole('link', { name: 'Next plans' })
     const href = next.getAttribute('href') ?? ''
     expect(href).toContain('status=active')
-    expect(href).toContain('kind=milestone-plan')
-    expect(href).toContain('milestoneId=ph_1')
+    expect(href).toContain('kind=goal-plan')
+    expect(href).toContain('goalId=ph_1')
     expect(href).toContain('limit=50')
     expect(href).toContain('starting_after=plan_2')
   })
 
-  it('renders the milestone-plan kind as Milestone Plan', () => {
-    expect(planKindLabel('milestone-plan')).toBe('Milestone Plan')
+  it('renders the goal-plan kind as Goal Plan', () => {
+    expect(planKindLabel('goal-plan')).toBe('Goal Plan')
     expect(planKindLabel('exploration')).toBe('exploration')
   })
 
-  it('renders the milestone-plan kind as Milestone Plan in list rows', async () => {
-    const plan = makePlan({ kind: 'milestone-plan' })
+  it('renders the goal-plan kind as Goal Plan in list rows', async () => {
+    const plan = makePlan({ kind: 'goal-plan' })
     mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText(/Milestone Plan/)).toBeInTheDocument()
+    expect(screen.getByText(/Goal Plan/)).toBeInTheDocument()
   })
 
   it('serializes supported filters and resets the cursor when filters change', () => {
     expect(
       serializePlansQuery({
         status: 'active',
-        kind: 'milestone-plan',
+        kind: 'goal-plan',
         limit: 50,
       })
-    ).toBe('status=active&kind=milestone-plan&limit=50')
+    ).toBe('status=active&kind=goal-plan&limit=50')
     expect(serializePlansQuery({})).toBe('')
   })
 })
@@ -345,7 +345,7 @@ describe('PlanData reader', () => {
     expect(mocks.executionRetrieve).toHaveBeenCalledWith('org_1', 'agex_1')
   })
 
-  it('links real Milestone/Issue targets and pinned Run revisions', async () => {
+  it('links real Goal/Issue targets and pinned Run revisions', async () => {
     mocks.retrieve.mockResolvedValue({
       data: makePlan({
         associations: [
@@ -356,10 +356,10 @@ describe('PlanData reader', () => {
             title: 'Issue one',
           },
           {
-            targetType: 'milestone',
+            targetType: 'goal',
             targetId: 'ph_1',
             relation: 'context',
-            title: 'Milestone one',
+            title: 'Goal one',
           },
         ],
         pinnedRuns: [{ id: 'run_1', planRevisionId: 'rev_human' }],
@@ -379,9 +379,9 @@ describe('PlanData reader', () => {
       'href',
       '/issues/iss_1'
     )
-    expect(screen.getByRole('link', { name: 'Milestone one' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Goal one' })).toHaveAttribute(
       'href',
-      '/milestones/ph_1'
+      '/goals/ph_1'
     )
     expect(screen.getByRole('link', { name: 'run_1' })).toHaveAttribute(
       'href',
@@ -390,7 +390,7 @@ describe('PlanData reader', () => {
     expect(screen.getByText('rev_human')).toBeInTheDocument()
   })
 
-  it('groups related work by hierarchy with milestones before issues', async () => {
+  it('groups related work by hierarchy with goals before issues', async () => {
     mocks.retrieve.mockResolvedValue({
       data: makePlan({
         associations: [
@@ -401,10 +401,10 @@ describe('PlanData reader', () => {
             title: 'Issue one',
           },
           {
-            targetType: 'milestone',
+            targetType: 'goal',
             targetId: 'ph_1',
             relation: 'context',
-            title: 'Milestone one',
+            title: 'Goal one',
           },
         ],
         pinnedRuns: [],
@@ -420,12 +420,12 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getByText('Milestones')).toBeInTheDocument()
+    expect(screen.getByText('Goals')).toBeInTheDocument()
     expect(screen.getByText('Issues')).toBeInTheDocument()
     const headings = Array.from(container.querySelectorAll('h3')).map(
       (heading) => heading.textContent
     )
-    expect(headings.indexOf('Milestones')).toBeLessThan(
+    expect(headings.indexOf('Goals')).toBeLessThan(
       headings.indexOf('Issues')
     )
   })

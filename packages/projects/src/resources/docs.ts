@@ -1,3 +1,9 @@
+import {
+  docsCheckUnitsInputSchema,
+  docsCheckUnitsResultSchema,
+  docsWriteUnitsInputSchema,
+  docsWriteUnitsResultSchema,
+} from '../types/docs-units'
 import { z } from 'zod'
 import {
   errorAnnotationInputSchema,
@@ -5,36 +11,22 @@ import {
   type ErrorAnnotationInput,
 } from '../doc-generator-contracts'
 import {
-  docsAreaPrepareInputSchema,
-  docsAreaPrepareResultSchema,
-  docsAreaBatchInputSchema,
-  docsAreaBatchResultSchema,
-} from '../types/docs-area'
-import {
   docsCollectInputSchema,
   docsCollectResultSchema,
   type DocsCollectInput,
 } from '../types/docs-collectors'
 import {
-  docsAreaInputSchema,
-  docsAreaContextSchema,
-  type DocsAreaInput,
-} from '../types/docs-area'
-import {
   docsPublishInputSchema,
   type DocsPublishInput,
 } from '../types/docs-progressive'
-import { docsPendingObservationSchema } from '../types/docs-progressive'
 
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import type { RequestOptions } from '../types'
 import {
-  docsApplyInputSchema,
-  docsApplyResultSchema,
-  docsContextInputSchema,
-  docsContextResultSchema,
   docsCoverageSchema,
+  docsApplyPatchInputSchema,
+  docsApplyPatchResultSchema,
   docsMergeInputSchema,
   docsMergeResultSchema,
   docsNavPageSchema,
@@ -44,8 +36,6 @@ import {
   docsReviewDraftSchema,
   docsRevisionSchema,
   docsSearchResultListSchema,
-  type DocsApplyInput,
-  type DocsContextInput,
   type DocsMergeInput,
   type DocsProjectConfigInput,
 } from '../types/docs'
@@ -56,54 +46,38 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
-    areaPrepare(
+    writeUnits(
       organizationId: string,
       projectId: string,
-      input: z.input<typeof docsAreaPrepareInputSchema>,
+      body: z.input<typeof docsWriteUnitsInputSchema>,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${root(organizationId, projectId)}/area/prepare`,
-          body: docsAreaPrepareInputSchema.parse(input),
+          path: `${root(organizationId, projectId)}/units`,
+          body: docsWriteUnitsInputSchema.parse(body),
           signal: options.signal,
         },
-        docsAreaPrepareResultSchema
+        docsWriteUnitsResultSchema
       )
     },
-    areaPublish(
+    checkUnits(
       organizationId: string,
       projectId: string,
-      input: z.input<typeof docsAreaBatchInputSchema>,
+      body: z.input<typeof docsCheckUnitsInputSchema>,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${root(organizationId, projectId)}/area/publish`,
-          body: docsAreaBatchInputSchema.parse(input),
+          path: `${root(organizationId, projectId)}/check`,
+          body: docsCheckUnitsInputSchema.parse(body),
           signal: options.signal,
         },
-        docsAreaBatchResultSchema
-      )
-    },
-    pendingObservation(
-      organizationId: string,
-      projectId: string,
-      runId: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId, projectId)}/runs/${encodeURIComponent(runId)}/observation`,
-          signal: options.signal,
-        },
-        docsPendingObservationSchema
+        docsCheckUnitsResultSchema
       )
     },
     collect(
@@ -139,23 +113,6 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         errorAnnotationResultSchema
-      )
-    },
-    areaContext(
-      organizationId: string,
-      projectId: string,
-      input: DocsAreaInput,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'POST',
-          path: `${root(organizationId, projectId)}/area-context`,
-          body: docsAreaInputSchema.parse(input),
-          signal: options.signal,
-        },
-        docsAreaContextSchema
       )
     },
     publish(
@@ -208,38 +165,21 @@ export function createDocsResource(runtime: Runtime) {
         docsProjectConfigSchema
       )
     },
-    context(
+    patch(
       organizationId: string,
       projectId: string,
-      input: DocsContextInput,
+      input: z.input<typeof docsApplyPatchInputSchema>,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${root(organizationId, projectId)}/context`,
-          body: docsContextInputSchema.parse(input),
+          path: `${root(organizationId, projectId)}/pages/patch`,
+          body: docsApplyPatchInputSchema.parse(input),
           signal: options.signal,
         },
-        docsContextResultSchema
-      )
-    },
-    apply(
-      organizationId: string,
-      projectId: string,
-      input: DocsApplyInput,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'POST',
-          path: `${root(organizationId, projectId)}/apply`,
-          body: docsApplyInputSchema.parse(input),
-          signal: options.signal,
-        },
-        docsApplyResultSchema
+        docsApplyPatchResultSchema
       )
     },
     coverage(

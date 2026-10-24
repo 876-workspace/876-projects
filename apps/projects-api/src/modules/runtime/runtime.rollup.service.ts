@@ -47,9 +47,7 @@ function spanOf(
   const start = Number(startedAt)
   if (!Number.isFinite(start)) return null
   const end =
-    endedAt !== null && Number.isFinite(Number(endedAt))
-      ? Number(endedAt)
-      : now
+    endedAt !== null && Number.isFinite(Number(endedAt)) ? Number(endedAt) : now
   if (end < start) return null
   return { start, end }
 }
@@ -79,8 +77,7 @@ function filePathsOf(item: ExecutionItemWithCallRow): string[] {
   const raw = attrs.filePaths ?? attrs.file_paths
   if (!Array.isArray(raw)) return []
   return raw.filter(
-    (value): value is string =>
-      typeof value === 'string' && value.length > 0
+    (value): value is string => typeof value === 'string' && value.length > 0
   )
 }
 
@@ -112,9 +109,7 @@ export function computeTaskRollup(
     const start = Number(startRaw)
     if (!Number.isFinite(start)) continue
     const end =
-      endRaw !== null && Number.isFinite(Number(endRaw))
-        ? Number(endRaw)
-        : now
+      endRaw !== null && Number.isFinite(Number(endRaw)) ? Number(endRaw) : now
     if (end < start) continue
     windows.push({
       start,
@@ -147,12 +142,12 @@ export function computeTaskRollup(
   const windowStart = Math.min(...windows.map((window) => window.start))
   const windowEnd = Math.max(...windows.map((window) => window.end))
   const joined = windows.flatMap((window) =>
-    [...executionIds].flatMap(
-      (executionId) => itemsByExecution.get(executionId) ?? []
-    ).filter((item) => {
-      const start = Number(item.startedAt)
-      return start >= window.start && start <= window.end
-    })
+    [...executionIds]
+      .flatMap((executionId) => itemsByExecution.get(executionId) ?? [])
+      .filter((item) => {
+        const start = Number(item.startedAt)
+        return start >= window.start && start <= window.end
+      })
   )
   const seen = new Set<string>()
   const items = joined.filter((item) =>
@@ -174,8 +169,7 @@ export function computeTaskRollup(
   for (const item of items) {
     const span = spanOf(item.startedAt, item.endedAt, now)
     if (span) covered.push(span)
-    const duration =
-      span !== null ? span.end - span.start : 0
+    const duration = span !== null ? span.end - span.start : 0
     if (MODEL_ITEM_KINDS.has(item.kind)) {
       modelMs += duration
       if (item.modelCall) {
@@ -262,8 +256,7 @@ export async function refreshTaskRollups(
     ...new Set(
       attempts
         .map(
-          (attempt) =>
-            attempt.executionId ?? attempt.taskAssignedExecutionId
+          (attempt) => attempt.executionId ?? attempt.taskAssignedExecutionId
         )
         .filter((id): id is string => id !== null)
     ),

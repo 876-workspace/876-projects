@@ -11,13 +11,10 @@
     "./teamspaces": "./src/teamspaces/index.ts",
     "./post-display-title": "./src/post-display-title.ts",
     "./software-detection": "./src/software-detection.ts",
-    "./docs-reflex": "./src/docs-reflex.ts",
     "./doc-generators": "./src/doc-generators.ts",
     "./fingerprints": "./src/fingerprints.ts",
     "./settings-catalog": "./src/settings-catalog.ts",
     "./guidance/digest": "./src/guidance/digest.ts",
-    "./guidance/core-source": "./src/guidance/core-source.json",
-    "./guidance/bootstrap": "./src/guidance/generated-bootstrap.json",
     "./guidance": {
       "types": "./src/guidance/index.ts",
       "default": "./src/guidance/index.ts"
@@ -41,10 +38,6 @@
     "./contracts": {
       "types": "./src/contracts.ts",
       "default": "./src/contracts.ts"
-    },
-    "./admission": {
-      "types": "./src/admission/index.ts",
-      "default": "./src/admission/index.ts"
     },
     "./runtime/display-state": {
       "types": "./src/runtime/display-state.ts",
@@ -193,7 +186,11 @@
     "./vocabulary-analytics": {
       "types": "./src/vocabulary-analytics.ts",
       "default": "./src/vocabulary-analytics.ts"
-    }
+    },
+    "./docs-templates": "./src/docs-templates.ts",
+    "./docs-classify": "./src/docs-classify.ts",
+    "./guidance/agent-instructions": "./src/guidance/agent-instructions.ts",
+    "./docs-publication": "./src/docs-publication.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

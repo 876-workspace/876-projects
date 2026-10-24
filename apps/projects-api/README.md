@@ -35,8 +35,8 @@ are absent. Commit ingestion remains a release gap for automatic gap detection.
 
 Live delivery uses observed, unexpired execution leases for active counts and
 keeps completion and idle/waiting history for five hours. Task progress and Run
-Step stages are distinct. A completed Run inside an open Milestone can be shown
-as recently completed without marking the Milestone complete. Expired terminal
+Step stages are distinct. A completed Run inside an open Goal can be shown
+as recently completed without marking the Goal complete. Expired terminal
 work is not actionable attention; expired nonterminal work retains its durable
 status without inferring success or failure from silence.
 
@@ -53,7 +53,7 @@ preserves timestamps. Software Entity signals are batched by Project.
 Active Delivery adds bounded task previews (two current, two pending, one recent)
 and separate work clocks/signal diagnostics. SQL excludes heartbeat events;
 presence lease renewal cannot advance meaningful activity or current-work start.
-Explicit Issue/Milestone summaries are projected without description fallback.
+Explicit Issue/Goal summaries are projected without description fallback.
 Legacy projections omit additive fields until the separate B5 retirement gate.
 
 ## Harness presence
@@ -85,10 +85,10 @@ An identical source retry returns its existing report; changed content produces
 a registered source-conflict error.
 
 Final reports are immutable. Corrections create a new report referencing the
-superseded report from the same execution. Final status and failed milestone can
+superseded report from the same execution. Final status and failed goal can
 coexist. Before an execution's first new report, legacy Markdown is preserved
 as a first-class historical report so compatibility projection cannot erase it.
-Unknown historical milestones remain null.
+Unknown historical goals remain null.
 
 Report-library queries select summaries and attribution without Markdown bodies,
 apply filters server-side and use bounded cursor pagination. Submission date
@@ -228,7 +228,7 @@ and preserves raw identifiers and runtime snapshots. It never makes fuzzy merges
 ## Plan lineage
 
 `POST /v1/organizations/:organizationId/projects/:projectId/plans/:successor/supersede`
-accepts `predecessorIds`, `targetType` (project, issue, milestone), `targetId`,
+accepts `predecessorIds`, `targetType` (project, issue, goal), `targetId`,
 optional `reason`, and attributed user/execution IDs. It serializes Project plan
 selection, validates scope, retains historical links, replaces the explicit
 primary-plan association, and stores immutable lineage with declared provenance.

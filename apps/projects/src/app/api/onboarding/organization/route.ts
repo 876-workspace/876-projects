@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
   if (memberships.error) {
     Sentry.captureMessage('Projects onboarding: routing memberships failed', {
       level: 'error',
-      tags: { category: 'platform_client', milestone: 'crm_onboarding' },
+      tags: { category: 'platform_client', goal: 'crm_onboarding' },
       extra: {
         errorCode: memberships.error.code ?? null,
         userId: session.user.id,
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
       'Projects onboarding: subscription activation failed',
       {
         level: 'error',
-        tags: { category: 'platform_client', milestone: 'crm_onboarding' },
+        tags: { category: 'platform_client', goal: 'crm_onboarding' },
         extra: {
           errorCode: subscription.error.code,
           organizationId,
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   if (tenant.error) {
     Sentry.captureMessage('Projects onboarding: tenant provisioning failed', {
       level: 'error',
-      tags: { category: 'projects_api', milestone: 'projects_onboarding' },
+      tags: { category: 'projects_api', goal: 'projects_onboarding' },
       extra: {
         organizationId,
         userId: session.user.id,

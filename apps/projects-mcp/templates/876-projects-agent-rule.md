@@ -1,21 +1,11 @@
-# Install the 876 Projects guide
+# 876 Projects agent guidance
 
-Add a read-first pointer to the full [876 Projects guide](https://github.com/876-workspace/876/blob/main/.agents/rules/876-projects-mcp.md)
-in each harness's native instructions. In this repository the path is
-`.agents/rules/876-projects-mcp.md`.
+The MCP server supplies concise instructions for its active profile. The default
+`agent` profile tracks implementation with session_start, session_update and
+session_end. Select `worker` for a pre-created worker session, or `full` for
+all available tools.
 
-Use `AGENTS.md` for harnesses that consume it, `CLAUDE.md` for Claude Code,
-`.cursor/rules/` for Cursor, and `.github/copilot-instructions.md` for Copilot.
-Use the native equivalent for Muse, OpenCode and other harnesses. Where the
-harness cannot fetch a guide, install the current canonical full rule and
-refresh it when the source changes. Do not maintain a separate paraphrased policy.
-
-The pointer must say: read the guide before every task and when joining delegated
-work; Projects tracking, documentation and verified Live presence are mandatory
-for every agent, with establish-verify-repair sequencing: repair is required
-before work can continue. Include
-the guide reference and actual assignment IDs in every delegation launch message.
-
-Preserve the user's existing planning, model and delegation settings. Harness
-MCP configuration is managed by the trusted `876 mcp` runtime; see the guide
-for discovery, repair, supported presence adapters and failure recovery.
+Reference `876://rules/orchestrator` or `876://rules/worker` from your harness
+instructions to read the same guidance. `eight76 setup` installs the shared
+agent text into repository instructions while preserving your own additions.
+The user’s instructions take precedence.

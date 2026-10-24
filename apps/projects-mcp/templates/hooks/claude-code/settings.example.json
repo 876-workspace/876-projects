@@ -6,13 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
+            "command": "eight76 hook claude-code SessionStart",
+            "timeout": 2
           }
         ]
       }
@@ -22,63 +17,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
+            "command": "eight76 hook claude-code PreCompact",
+            "timeout": 2
           }
         ]
       }
     ],
     "PostToolUse": [
       {
+        "matcher": "TodoWrite|mcp__.*876.*__session_start",
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
+            "command": "eight76 hook claude-code PostToolUse",
+            "timeout": 2
           }
         ]
       }
@@ -88,14 +40,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
+            "command": "eight76 hook claude-code SubagentStart",
+            "timeout": 2
           }
         ]
       }
@@ -105,29 +51,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook claude-code",
-            "timeout": 8
+            "command": "eight76 hook claude-code SubagentStop",
+            "timeout": 2
           }
         ]
       }
@@ -137,8 +62,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook claude-code",
-            "timeout": 15
+            "command": "eight76 hook claude-code SessionEnd",
+            "timeout": 2
           }
         ]
       }

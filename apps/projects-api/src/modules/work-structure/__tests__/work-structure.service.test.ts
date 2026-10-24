@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
- repository, tenants, projects, issues, taskListsRepo, cyclesRepo } =
-  vi.hoisted(() => ({
+  repository,
+  tenants,
+  projects,
+  issues,
+  taskListsRepo,
+  cyclesRepo,
+} = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
     retrieveLayout: vi.fn(),
@@ -25,74 +30,74 @@ const {
     upsertProjectCustomFieldValue: vi.fn(),
     clearProjectCustomFieldValue: vi.fn(),
   },
-    repository: {
-      listWorkItemTypes: vi.fn(),
-      retrieveWorkItemType: vi.fn(),
-      retrieveWorkItemTypeByKey: vi.fn(),
-      retrieveDefaultWorkItemType: vi.fn(),
-      createWorkItemType: vi.fn(),
-      createDefaultWorkItemType: vi.fn(),
-      updateWorkItemType: vi.fn(),
-      updateDefaultWorkItemType: vi.fn(),
-      archiveWorkItemType: vi.fn(),
-      countIssuesForWorkItemType: vi.fn(),
-      listWorkflowStates: vi.fn(),
-      retrieveWorkflowState: vi.fn(),
-      retrieveWorkflowStateByKey: vi.fn(),
-      retrieveDefaultWorkflowState: vi.fn(),
-      createWorkflowState: vi.fn(),
-      createDefaultWorkflowState: vi.fn(),
-      updateWorkflowState: vi.fn(),
-      updateDefaultWorkflowState: vi.fn(),
-      archiveWorkflowState: vi.fn(),
-      countActiveWorkflowStates: vi.fn(),
-      countIssuesForWorkflowState: vi.fn(),
-      listMilestones: vi.fn(),
-      retrieveMilestone: vi.fn(),
-      retrieveMilestoneByKey: vi.fn(),
-      createMilestone: vi.fn(),
-      updateMilestone: vi.fn(),
-      deleteMilestone: vi.fn(),
-      listCustomFields: vi.fn(),
-      retrieveCustomField: vi.fn(),
-      retrieveCustomFieldByKey: vi.fn(),
-      createCustomField: vi.fn(),
-      updateCustomField: vi.fn(),
-      archiveCustomField: vi.fn(),
-      listCustomFieldValues: vi.fn(),
-      upsertCustomFieldValue: vi.fn(),
-      clearCustomFieldValue: vi.fn(),
-      seedMissing: vi.fn(),
-      seedPreset: vi.fn(),
-    },
-    tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
-    projects: { resolveProject: vi.fn() },
-    issues: { resolveIssue: vi.fn() },
-    taskListsRepo: {
-      listTaskLists: vi.fn(),
-      retrieveTaskList: vi.fn(),
-      createTaskList: vi.fn(),
-      updateTaskList: vi.fn(),
-      softDeleteTaskList: vi.fn(),
-      taskListProgress: vi.fn(),
-      countProjectTaskLists: vi.fn(),
-      listProjectIssuesForBreakdown: vi.fn(),
-      assignIssuesToTaskList: vi.fn(),
-    },
-    cyclesRepo: {
-      listCycles: vi.fn(),
-      retrieveCycle: vi.fn(),
-      retrieveCycleByNumber: vi.fn(),
-      maxCycleNumber: vi.fn(),
-      createCycle: vi.fn(),
-      updateCycle: vi.fn(),
-      softDeleteCycle: vi.fn(),
-      cycleProgress: vi.fn(),
-      cycleThroughput: vi.fn(),
-      assignIssuesToCycle: vi.fn(),
-      unassignIssueFromCycle: vi.fn(),
-    },
-  }))
+  repository: {
+    listWorkItemTypes: vi.fn(),
+    retrieveWorkItemType: vi.fn(),
+    retrieveWorkItemTypeByKey: vi.fn(),
+    retrieveDefaultWorkItemType: vi.fn(),
+    createWorkItemType: vi.fn(),
+    createDefaultWorkItemType: vi.fn(),
+    updateWorkItemType: vi.fn(),
+    updateDefaultWorkItemType: vi.fn(),
+    archiveWorkItemType: vi.fn(),
+    countIssuesForWorkItemType: vi.fn(),
+    listWorkflowStates: vi.fn(),
+    retrieveWorkflowState: vi.fn(),
+    retrieveWorkflowStateByKey: vi.fn(),
+    retrieveDefaultWorkflowState: vi.fn(),
+    createWorkflowState: vi.fn(),
+    createDefaultWorkflowState: vi.fn(),
+    updateWorkflowState: vi.fn(),
+    updateDefaultWorkflowState: vi.fn(),
+    archiveWorkflowState: vi.fn(),
+    countActiveWorkflowStates: vi.fn(),
+    countIssuesForWorkflowState: vi.fn(),
+    listGoals: vi.fn(),
+    retrieveGoal: vi.fn(),
+    retrieveGoalByKey: vi.fn(),
+    createGoal: vi.fn(),
+    updateGoal: vi.fn(),
+    deleteGoal: vi.fn(),
+    listCustomFields: vi.fn(),
+    retrieveCustomField: vi.fn(),
+    retrieveCustomFieldByKey: vi.fn(),
+    createCustomField: vi.fn(),
+    updateCustomField: vi.fn(),
+    archiveCustomField: vi.fn(),
+    listCustomFieldValues: vi.fn(),
+    upsertCustomFieldValue: vi.fn(),
+    clearCustomFieldValue: vi.fn(),
+    seedMissing: vi.fn(),
+    seedPreset: vi.fn(),
+  },
+  tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
+  projects: { resolveProject: vi.fn() },
+  issues: { resolveIssue: vi.fn() },
+  taskListsRepo: {
+    listTaskLists: vi.fn(),
+    retrieveTaskList: vi.fn(),
+    createTaskList: vi.fn(),
+    updateTaskList: vi.fn(),
+    softDeleteTaskList: vi.fn(),
+    taskListProgress: vi.fn(),
+    countProjectTaskLists: vi.fn(),
+    listProjectIssuesForBreakdown: vi.fn(),
+    assignIssuesToTaskList: vi.fn(),
+  },
+  cyclesRepo: {
+    listCycles: vi.fn(),
+    retrieveCycle: vi.fn(),
+    retrieveCycleByNumber: vi.fn(),
+    maxCycleNumber: vi.fn(),
+    createCycle: vi.fn(),
+    updateCycle: vi.fn(),
+    softDeleteCycle: vi.fn(),
+    cycleProgress: vi.fn(),
+    cycleThroughput: vi.fn(),
+    assignIssuesToCycle: vi.fn(),
+    unassignIssueFromCycle: vi.fn(),
+  },
+}))
 
 vi.mock('../work-structure.repository.js', () => repository)
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
@@ -149,7 +154,7 @@ const stateRow = {
   updatedAt: SECOND,
 }
 
-const milestoneRow = {
+const goalRow = {
   id: 'ms_1',
   tenantId: tenant.id,
   projectId: project.id,
@@ -234,10 +239,10 @@ function resetRepositoryDefaults() {
   )
   repository.countActiveWorkflowStates.mockResolvedValue(3)
   repository.countIssuesForWorkflowState.mockResolvedValue(0)
-  repository.listMilestones.mockResolvedValue([])
-  repository.retrieveMilestone.mockResolvedValue(null)
-  repository.retrieveMilestoneByKey.mockResolvedValue(null)
-  repository.createMilestone.mockImplementation(async (data) => ({
+  repository.listGoals.mockResolvedValue([])
+  repository.retrieveGoal.mockResolvedValue(null)
+  repository.retrieveGoalByKey.mockResolvedValue(null)
+  repository.createGoal.mockImplementation(async (data) => ({
     description: null,
     status: 'open',
     startDate: null,
@@ -247,8 +252,8 @@ function resetRepositoryDefaults() {
     deletedAt: null,
     ...data,
   }))
-  repository.updateMilestone.mockImplementation(
-    async (_tenantId, _id, patch) => ({ ...milestoneRow, ...patch })
+  repository.updateGoal.mockImplementation(
+    async (_tenantId, _id, patch) => ({ ...goalRow, ...patch })
   )
   repository.listCustomFields.mockResolvedValue([])
   repository.retrieveCustomField.mockResolvedValue(null)
@@ -277,7 +282,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   resetRepositoryDefaults()
   tenants.resolveTenant.mockResolvedValue(tenant)
@@ -644,19 +651,19 @@ describe('workflow states', () => {
   })
 })
 
-describe('milestones', () => {
-  it('lists milestones scoped to the project', async () => {
-    repository.listMilestones.mockResolvedValue([milestoneRow])
+describe('goals', () => {
+  it('lists goals scoped to the project', async () => {
+    repository.listGoals.mockResolvedValue([goalRow])
 
-    const result = await service.listMilestones('org_1', 'prj_1')
+    const result = await service.listGoals('org_1', 'prj_1')
 
-    expect(repository.listMilestones).toHaveBeenCalledWith(
+    expect(repository.listGoals).toHaveBeenCalledWith(
       tenant.id,
       project.id,
       undefined
     )
     expect(result.data?.[0]).toMatchObject({
-      object: 'projects.milestone',
+      object: 'projects.goal',
       key: 'v1',
     })
   })
@@ -664,13 +671,13 @@ describe('milestones', () => {
   it('reports project-not-found for an unknown project', async () => {
     projects.resolveProject.mockResolvedValue(null)
 
-    const result = await service.listMilestones('org_1', 'prj_missing')
+    const result = await service.listGoals('org_1', 'prj_missing')
 
     expect(result.error?.code).toBe('projects/project-not-found')
   })
 
-  it('mints an ms_ id for a new milestone', async () => {
-    const result = await service.createMilestone('org_1', {
+  it('mints an ms_ id for a new goal', async () => {
+    const result = await service.createGoal('org_1', {
       projectId: 'prj_1',
       key: 'v2',
       name: 'Version 2',
@@ -679,53 +686,53 @@ describe('milestones', () => {
     expect(result.data?.id.startsWith('ms_')).toBe(true)
   })
 
-  it('rejects a duplicate milestone key within the project', async () => {
-    repository.retrieveMilestoneByKey.mockResolvedValue(milestoneRow)
+  it('rejects a duplicate goal key within the project', async () => {
+    repository.retrieveGoalByKey.mockResolvedValue(goalRow)
 
-    const result = await service.createMilestone('org_1', {
+    const result = await service.createGoal('org_1', {
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1 again',
     })
 
-    expect(result.error?.code).toBe('projects/milestone-key-taken')
+    expect(result.error?.code).toBe('projects/goal-key-taken')
   })
 
-  it('stamps completion when a milestone transitions to completed', async () => {
-    repository.retrieveMilestone.mockResolvedValue(milestoneRow)
+  it('stamps completion when a goal transitions to completed', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
 
-    await service.updateMilestone('org_1', 'ms_1', { status: 'completed' })
+    await service.updateGoal('org_1', 'ms_1', { status: 'completed' })
 
-    const patch = repository.updateMilestone.mock.calls[0]?.[2] as
+    const patch = repository.updateGoal.mock.calls[0]?.[2] as
       Record<string, unknown> | undefined
     expect(typeof patch?.completedAt).toBe('bigint')
   })
 
-  it('clears completion when a milestone reopens', async () => {
-    repository.retrieveMilestone.mockResolvedValue({
-      ...milestoneRow,
+  it('clears completion when a goal reopens', async () => {
+    repository.retrieveGoal.mockResolvedValue({
+      ...goalRow,
       status: 'completed',
     })
 
-    await service.updateMilestone('org_1', 'ms_1', { status: 'open' })
+    await service.updateGoal('org_1', 'ms_1', { status: 'open' })
 
-    const patch = repository.updateMilestone.mock.calls[0]?.[2] as
+    const patch = repository.updateGoal.mock.calls[0]?.[2] as
       Record<string, unknown> | undefined
     expect(patch?.completedAt).toBeNull()
   })
 
-  it('reports milestone-not-found for an unknown id', async () => {
-    const result = await service.retrieveMilestone('org_1', 'ms_missing')
+  it('reports goal-not-found for an unknown id', async () => {
+    const result = await service.retrieveGoal('org_1', 'ms_missing')
 
-    expect(result.error?.code).toBe('projects/milestone-not-found')
+    expect(result.error?.code).toBe('projects/goal-not-found')
   })
 
-  it('deletes an existing milestone', async () => {
-    repository.retrieveMilestone.mockResolvedValue(milestoneRow)
+  it('deletes an existing goal', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
 
-    const result = await service.removeMilestone('org_1', 'ms_1')
+    const result = await service.removeGoal('org_1', 'ms_1')
 
-    expect(repository.deleteMilestone).toHaveBeenCalledWith(
+    expect(repository.deleteGoal).toHaveBeenCalledWith(
       tenant.id,
       'ms_1',
       expect.any(BigInt)
@@ -1043,10 +1050,10 @@ describe('validateIssueCustomFieldValues', () => {
 })
 
 describe('getIssueStructure', () => {
-  it('resolves state, type, milestone, and values by id', async () => {
+  it('resolves state, type, goal, and values by id', async () => {
     repository.retrieveWorkflowState.mockResolvedValue(stateRow)
     repository.retrieveWorkItemType.mockResolvedValue(typeRow)
-    repository.retrieveMilestone.mockResolvedValue(milestoneRow)
+    repository.retrieveGoal.mockResolvedValue(goalRow)
     repository.listCustomFieldValues.mockResolvedValue([])
 
     const structure = await service.getIssueStructure(tenant.id, {
@@ -1054,13 +1061,13 @@ describe('getIssueStructure', () => {
       workflowStateId: 'wfs_todo_1',
       typeKey: 'task',
       workItemTypeId: 'wit_task_1',
-      milestoneId: 'ms_1',
+      goalId: 'ms_1',
       id: 'iss_1',
     })
 
     expect(structure.state?.key).toBe('todo')
     expect(structure.type?.key).toBe('task')
-    expect(structure.milestone?.key).toBe('v1')
+    expect(structure.goal?.key).toBe('v1')
     expect(structure.customFields).toEqual([])
   })
 
@@ -1074,7 +1081,7 @@ describe('getIssueStructure', () => {
       workflowStateId: null,
       typeKey: 'task',
       workItemTypeId: null,
-      milestoneId: null,
+      goalId: null,
       id: 'iss_1',
     })
 
@@ -1082,7 +1089,7 @@ describe('getIssueStructure', () => {
       tenant.id,
       'todo'
     )
-    expect(structure.milestone).toBeNull()
+    expect(structure.goal).toBeNull()
   })
 })
 

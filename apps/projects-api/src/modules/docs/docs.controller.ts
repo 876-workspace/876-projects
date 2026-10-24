@@ -1,28 +1,23 @@
+import { docsApplyPatchInputSchema } from '@876/projects/contracts'
+import { applyPatch } from './docs.apply.js'
+import {
+  docsCheckUnitsInputSchema,
+  docsWriteUnitsInputSchema,
+} from '@876/projects/contracts'
+import * as unitsService from './docs.units.js'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
-import { docsAreaInputSchema } from '@876/projects/contracts'
 import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
-import { readDocsArea } from './docs.area.js'
-import { pendingObservation } from './docs.reflex.js'
-import { prepareArea, publishArea } from './docs.area-publication.js'
-import {
-  docsAreaPrepareInputSchema,
-  docsAreaBatchInputSchema,
-} from '@876/projects/contracts'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { sendProjectsResult } from '../../http/result.js'
-import * as applyService from './docs.apply.js'
 import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
-import * as service from './docs.context.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
 import * as revisions from './docs.revisions.js'
 import {
-  applyBodySchema,
-  contextBodySchema,
   mergeBodySchema,
   pageKeyQuerySchema,
   pageRefParamsSchema,
@@ -35,29 +30,6 @@ import {
   docsProjectConfigInputSchema,
   docsPublishInputSchema,
 } from '@876/projects/contracts'
-
-export async function readContext(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  const body = contextBodySchema.parse(req.body ?? {})
-  return sendProjectsResult(
-    res,
-    await service.readDocsContext(params.organizationId, params.projectId, body)
-  )
-}
-
-export async function pending(req: Request, res: Response) {
-  const params = projectParamsSchema
-    .extend({ runId: z.string().min(1) })
-    .parse(req.params)
-  return sendProjectsResult(
-    res,
-    await pendingObservation(
-      params.organizationId,
-      params.projectId,
-      params.runId
-    )
-  )
-}
 
 export async function publish(req: Request, res: Response) {
   const params = projectParamsSchema
@@ -78,41 +50,6 @@ export async function publish(req: Request, res: Response) {
         source: input.source,
         sourceId: input.sourceId,
       }
-    )
-  )
-}
-
-export async function areaContext(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await readDocsArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaInputSchema.parse(req.body)
-    )
-  )
-}
-
-export async function areaPrepare(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await prepareArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaPrepareInputSchema.parse(req.body)
-    )
-  )
-}
-export async function areaPublish(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await publishArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaBatchInputSchema.parse(req.body)
     )
   )
 }
@@ -140,19 +77,6 @@ export async function annotate(req: Request, res: Response) {
       params.projectId,
       params.code,
       errorAnnotationInputSchema.parse(req.body)
-    )
-  )
-}
-
-export async function apply(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  const body = applyBodySchema.parse(req.body ?? {})
-  return sendProjectsResult(
-    res,
-    await applyService.applyDocsOperation(
-      params.organizationId,
-      params.projectId,
-      body
     )
   )
 }
@@ -269,5 +193,41 @@ export async function search(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.search(params.organizationId, params.projectId, query.q)
+  )
+}
+
+export async function checkUnits(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.checkUnits(
+      params.organizationId,
+      params.projectId,
+      docsCheckUnitsInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function writeUnits(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.writeUnits(
+      params.organizationId,
+      params.projectId,
+      docsWriteUnitsInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function patch(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await applyPatch(
+      params.organizationId,
+      params.projectId,
+      docsApplyPatchInputSchema.parse(req.body)
+    )
   )
 }

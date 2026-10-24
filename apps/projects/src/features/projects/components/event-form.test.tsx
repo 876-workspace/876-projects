@@ -1,4 +1,4 @@
-import type { Milestone, Project, ProjectEvent } from '@876/projects/contracts'
+import type { Goal, Project, ProjectEvent } from '@876/projects/contracts'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -61,14 +61,14 @@ function project(): Project {
   }
 }
 
-function milestone(): Milestone {
+function goal(): Goal {
   return {
-    object: 'projects.milestone',
+    object: 'projects.goal',
     id: 'mst_1',
     tenantId: 'tnt_1',
     projectId: 'prj_1',
     key: 'M1',
-    name: 'Milestone One',
+    name: 'Goal One',
     description: null,
     status: 'open',
     startDate: null,
@@ -82,7 +82,7 @@ function milestone(): Milestone {
 
 const OPTIONS = {
   projects: [project()],
-  milestones: [milestone()],
+  goals: [goal()],
   workItems: [{ id: 'iss_1', identifier: 'APL-1', title: 'Ship the calendar' }],
   members: [
     { userId: 'usr_2', name: 'Ada Lovelace' },
@@ -96,7 +96,7 @@ function event(): ProjectEvent {
     id: 'evt_1',
     tenantId: 'tnt_1',
     projectId: 'prj_1',
-    milestoneId: null,
+    goalId: null,
     issueId: null,
     kind: 'event',
     title: 'Design review',
@@ -149,7 +149,7 @@ describe('EventForm', () => {
     expect(screen.getByLabelText('Kind')).toBeInTheDocument()
     expect(screen.getByLabelText('Title')).toBeInTheDocument()
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.getByLabelText('Work item')).toBeInTheDocument()
     expect(screen.getByLabelText('Starts')).toBeInTheDocument()
     expect(screen.getByLabelText('Ends')).toBeInTheDocument()

@@ -45,12 +45,12 @@ export const navConfig = defineNavigation([
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
-        key: 'milestones',
-        title: 'Milestones',
-        href: '/milestones',
-        icon: 'milestones',
+        key: 'goals',
+        title: 'Goals',
+        href: '/goals',
+        icon: 'goals',
         colorClassName: 'text-cyan-500 dark:text-cyan-400',
-        requires: { module: 'milestones', permission: 'projects.view' },
+        requires: { module: 'goals', permission: 'projects.view' },
       },
       {
         key: 'cycles',
@@ -73,6 +73,18 @@ export const navConfig = defineNavigation([
   {
     key: 'track',
     entries: [
+      {
+        key: 'agents',
+        title: 'Agents',
+        href: '/agents',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: {
+          module: 'delivery',
+          permission: 'delivery.view',
+          feature: 'projects-agents',
+        },
+      },
       {
         key: 'delivery',
         title: 'Delivery',

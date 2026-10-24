@@ -28,13 +28,13 @@ export async function PortalOverviewData({
   projectId: string
 }) {
   const portal = getPortalClient(access.userId)
-  const [milestones, activity, issues, files] = await Promise.all([
-    portal.listMilestones(access.orgId, projectId, { limit: 5 }),
+  const [goals, activity, issues, files] = await Promise.all([
+    portal.listGoals(access.orgId, projectId, { limit: 5 }),
     portal.listActivity(access.orgId, projectId, { limit: 10 }),
     portal.listIssues(access.orgId, projectId, { limit: 5 }),
     portal.listAttachments(access.orgId, projectId, { limit: 5 }),
   ])
-  if (milestones.error || activity.error || issues.error || files.error)
+  if (goals.error || activity.error || issues.error || files.error)
     return fail(
       'Overview could not be loaded',
       'The portal data was unavailable.'
@@ -67,24 +67,24 @@ export async function PortalOverviewData({
           </ul>
         )}
       </section>
-      <section aria-label="Milestones" className="flex flex-col gap-2">
-        <h2 className="text-fg text-small font-medium">Milestones</h2>
-        {(milestones.data?.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-small">No shared milestones yet.</p>
+      <section aria-label="Goals" className="flex flex-col gap-2">
+        <h2 className="text-fg text-small font-medium">Goals</h2>
+        {(goals.data?.data ?? []).length === 0 ? (
+          <p className="text-fg-muted text-small">No shared goals yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {(milestones.data?.data ?? []).map((milestone) => (
+            {(goals.data?.data ?? []).map((goal) => (
               <li
-                key={milestone.id}
+                key={goal.id}
                 className="border-line rounded-[14px] border px-4 py-3"
               >
                 <Link
-                  href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
+                  href={`${portalBase(projectId)}/goals/${encodeURIComponent(goal.id)}`}
                   className="text-fg text-small font-medium hover:underline"
                 >
-                  {milestone.name}
+                  {goal.name}
                 </Link>
-                <p className="text-fg-muted text-caption">{milestone.status}</p>
+                <p className="text-fg-muted text-caption">{goal.status}</p>
               </li>
             ))}
           </ul>
@@ -116,7 +116,7 @@ export async function PortalOverviewData({
   )
 }
 
-export async function PortalMilestonesData({
+export async function PortalGoalsData({
   access,
   projectId,
 }: {
@@ -124,78 +124,78 @@ export async function PortalMilestonesData({
   projectId: string
 }) {
   const portal = getPortalClient(access.userId)
-  const result = await portal.listMilestones(access.orgId, projectId, {
+  const result = await portal.listGoals(access.orgId, projectId, {
     limit: 100,
   })
   if (result.error || !result.data)
     return fail(
-      'Milestones could not be loaded',
+      'Goals could not be loaded',
       'The portal data was unavailable.'
     )
   if (result.data.data.length === 0)
     return (
       <p className="text-fg-muted text-small py-12 text-center">
-        No shared milestones yet
+        No shared goals yet
       </p>
     )
   return (
-    <ul data-slot="portal-milestones" className="flex flex-col gap-2">
-      {result.data.data.map((milestone) => (
+    <ul data-slot="portal-goals" className="flex flex-col gap-2">
+      {result.data.data.map((goal) => (
         <li
-          key={milestone.id}
+          key={goal.id}
           className="border-line rounded-[14px] border px-4 py-3"
         >
           <Link
-            href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
+            href={`${portalBase(projectId)}/goals/${encodeURIComponent(goal.id)}`}
             className="text-fg text-small font-medium hover:underline"
           >
-            {milestone.name}
+            {goal.name}
           </Link>
-          {milestone.description ? (
+          {goal.description ? (
             <p className="text-fg-muted text-small mt-1">
-              {milestone.description}
+              {goal.description}
             </p>
           ) : null}
-          <p className="text-fg-muted text-caption mt-1">{milestone.status}</p>
+          <p className="text-fg-muted text-caption mt-1">{goal.status}</p>
         </li>
       ))}
     </ul>
   )
 }
 
-export async function PortalMilestoneDetailData({
+export async function PortalGoalDetailData({
   access,
   projectId,
-  milestoneId,
+  goalId,
 }: {
   access: PortalAccess
   projectId: string
-  milestoneId: string
+  goalId: string
 }) {
   const portal = getPortalClient(access.userId)
-  const [milestone, comments] = await Promise.all([
-    portal.retrieveMilestone(access.orgId, projectId, milestoneId),
-    portal.listMilestoneComments(access.orgId, projectId, milestoneId),
+  const [goal, comments] = await Promise.all([
+    portal.retrieveGoal(access.orgId, projectId, goalId),
+    portal.listGoalComments(access.orgId, projectId, goalId),
   ])
-  if (milestone.error || !milestone.data)
+  if (goal.error || !goal.data)
     return fail(
-      'Milestone could not be loaded',
+      'Goal could not be loaded',
       'The portal data was unavailable.'
     )
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="projects-page-title">{milestone.data.name}</h1>
-        {milestone.data.description ? (
+        <h1 className="projects-page-title">{goal.data.name}</h1>
+        {goal.data.description ? (
           <p className="text-fg-muted text-small mt-2">
-            {milestone.data.description}
+            {goal.data.description}
           </p>
         ) : null}
         <p className="text-fg-muted text-caption mt-1">
-          {milestone.data.status}
+          {goal.data.status}
         </p>
       </div>
-      <section aria-label="Milestone comments" className="flex flex-col gap-2">
+      <section aria-label="Goal comments" className="flex flex-col gap-2">
         <h2 className="text-fg text-small font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
           <p className="text-fg-muted text-small">No comments yet.</p>
@@ -215,8 +215,8 @@ export async function PortalMilestoneDetailData({
         )}
       </section>
       <PortalReplyForm
-        endpoint={`/api/portal/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestone.data.id)}/comments`}
-        label="Comment on this milestone"
+        endpoint={`/api/portal/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goal.data.id)}/comments`}
+        label="Comment on this goal"
       />
     </div>
   )
@@ -449,7 +449,7 @@ export async function PortalTimeData({
   projectId: string
 }) {
   const portal = getPortalClient(access.userId)
-  const result = await portal.getTimeByMilestone(access.orgId, projectId)
+  const result = await portal.getTimeByGoal(access.orgId, projectId)
   if (result.error || !result.data)
     return fail('Time could not be loaded', 'The portal data was unavailable.')
   if (result.data.length === 0)
@@ -467,11 +467,11 @@ export async function PortalTimeData({
       <ul data-slot="portal-time" className="flex flex-col gap-2">
         {result.data.map((row) => (
           <li
-            key={row.milestoneId ?? 'unassigned'}
+            key={row.goalId ?? 'unassigned'}
             className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
           >
             <span className="text-fg text-small font-medium">
-              {row.milestoneName ?? 'Unassigned'}
+              {row.goalName ?? 'Unassigned'}
             </span>
             <span className="text-fg text-small">
               {row.hours.toFixed(1)} hours

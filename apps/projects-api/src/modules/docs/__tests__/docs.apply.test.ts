@@ -1,9 +1,4 @@
-import type {
-  DocsApplyAttestInput,
-  DocsApplyBlockedInput,
-  DocsApplyPatchInput,
-  DocsApplyWaiveInput,
-} from '@876/projects/contracts'
+import type { DocsApplyPatchInput } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -108,7 +103,7 @@ beforeEach(() => {
 
 describe('applyDocsOperation patch', () => {
   it('refuses an existing-section overwrite without an observed version', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
       sections: [{ ...PATCH_BASE.sections[0]!, expectedVersion: undefined }],
     })
@@ -116,7 +111,7 @@ describe('applyDocsOperation patch', () => {
     expect(mocks.apply.upsertDraftSections).not.toHaveBeenCalled()
   })
   it('writes a draft revision against the resolved page', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
     })
     expect(result.error).toBeNull()
@@ -148,7 +143,7 @@ describe('applyDocsOperation patch', () => {
       revision: { id: 'drv_open', state: 'draft' },
       sections: [],
     })
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
     })
     expect(result.error).toBeNull()
@@ -165,7 +160,7 @@ describe('applyDocsOperation patch', () => {
     })
     mocks.revisions.getPageSections.mockResolvedValue([])
     const { pageRef: _pageRef, ...rest } = PATCH_BASE
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       sections: [
         {
@@ -213,7 +208,7 @@ describe('applyDocsOperation patch', () => {
       page: { ...PAGE, parentPageId: 'parent' },
     })
     const { pageRef: _pageRef, ...rest } = PATCH_BASE
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       createPage: {
         key: 'child',
@@ -231,7 +226,7 @@ describe('applyDocsOperation patch', () => {
 
   it('rejects createPage when summary is missing or empty', async () => {
     const { pageRef: _pageRef, ...rest } = PATCH_BASE
-    const missing = await apply.applyDocsOperation('org_1', 'demo', {
+    const missing = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       createPage: {
         key: 'no-summary',
@@ -244,7 +239,7 @@ describe('applyDocsOperation patch', () => {
     expect(missing.error?.code).toBe('projects/invalid-request')
     expect(mocks.apply.createPage).not.toHaveBeenCalled()
 
-    const whitespaceOnly = await apply.applyDocsOperation('org_1', 'demo', {
+    const whitespaceOnly = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       createPage: {
         key: 'ws-summary',
@@ -261,7 +256,7 @@ describe('applyDocsOperation patch', () => {
 
   it('rejects createPage when summary exceeds 160 characters', async () => {
     const { pageRef: _pageRef, ...rest } = PATCH_BASE
-    const tooLong = await apply.applyDocsOperation('org_1', 'demo', {
+    const tooLong = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       createPage: {
         key: 'long-summary',
@@ -277,7 +272,7 @@ describe('applyDocsOperation patch', () => {
   })
 
   it('rejects duplicate section keys in one call', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
       sections: [PATCH_BASE.sections[0], PATCH_BASE.sections[0]],
     })
@@ -289,7 +284,7 @@ describe('applyDocsOperation patch', () => {
     mocks.revisions.getPageSections.mockResolvedValue([
       liveSection({ owner: 'generated-openapi' }),
     ])
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
     })
     expect(result.data).toBeNull()
@@ -298,7 +293,7 @@ describe('applyDocsOperation patch', () => {
   })
 
   it('returns a section conflict on stale expected versions', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
       sections: [{ ...PATCH_BASE.sections[0], expectedVersion: 2 }],
     })
@@ -310,7 +305,7 @@ describe('applyDocsOperation patch', () => {
 
   it('returns page-not-found for unknown page refs', async () => {
     mocks.pages.resolvePageRef.mockResolvedValue(null)
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
     })
     expect(result.data).toBeNull()
@@ -323,7 +318,7 @@ describe('applyDocsOperation patch', () => {
     mocks.apply.findPageByKey.mockResolvedValue(null)
     mocks.revisions.getPageSections.mockResolvedValue([])
     const { pageRef: _pageRef, ...rest } = PATCH_BASE
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...rest,
       sections: [
         {
@@ -356,7 +351,7 @@ describe('applyDocsOperation patch', () => {
   })
 
   it('warns on narration without blocking the patch', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
       sections: [
         {
@@ -375,7 +370,7 @@ describe('applyDocsOperation patch', () => {
   })
 
   it('stores the patch reason on the draft revision', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
+    const result = await apply.applyPatch('org_1', 'demo', {
       ...PATCH_BASE,
       reason: 'Admission behavior changed with the lease fix.',
     })
@@ -383,258 +378,5 @@ describe('applyDocsOperation patch', () => {
     expect(mocks.apply.upsertDraftSections.mock.calls[0]![1]).toMatchObject({
       reason: 'Admission behavior changed with the lease fix.',
     })
-  })
-})
-
-describe('applyDocsOperation attest', () => {
-  const ATTEST: DocsApplyAttestInput = {
-    operation: 'attest',
-    runId: 'run_1',
-    obligationId: 'dobl_1',
-    sectionKeys: ['overview'],
-    reason: 'Recovery behavior unchanged.',
-    sourceRevision: 'sha2',
-    actor: { kind: 'execution', id: 'exe_1' },
-  }
-
-  function openObligation(overrides: Record<string, unknown> = {}) {
-    return {
-      id: 'dobl_1',
-      tenantId: 'ten_1',
-      projectId: 'prj_1',
-      runId: 'run_1',
-      issueId: null,
-      entityId: 'swent_1',
-      pageId: 'dpg_1',
-      tier: 2,
-      impactKind: 'binding',
-      sectionKeys: ['overview'],
-      sourceRevision: 'sha2',
-      sourceFingerprint: null,
-      state: 'open',
-      reason: 'binding hit',
-      ...overrides,
-    }
-  }
-
-  beforeEach(() => {
-    mocks.apply.getObligation.mockResolvedValue(openObligation())
-    mocks.apply.attestObligation.mockResolvedValue({ id: 'datt_1' })
-  })
-
-  it('records the attestation and resolves the obligation', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...ATTEST,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'projects.docs-apply',
-      operation: 'attest',
-      obligationId: 'dobl_1',
-      attestationId: 'datt_1',
-      state: 'attested',
-    })
-    expect(mocks.apply.attestObligation).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'dobl_1',
-      expect.objectContaining({
-        obligationId: 'dobl_1',
-        reason: 'Recovery behavior unchanged.',
-        actorKind: 'execution',
-      }),
-      expect.anything()
-    )
-  })
-
-  it('returns obligation-not-found for unknown obligations', async () => {
-    mocks.apply.getObligation.mockResolvedValue(null)
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...ATTEST,
-    })
-    expect(result.error).toMatchObject({
-      code: 'projects/docs-obligation-not-found',
-    })
-  })
-
-  it('rejects cross-run attestation', async () => {
-    mocks.apply.getObligation.mockResolvedValue(
-      openObligation({ runId: 'run_other' })
-    )
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...ATTEST,
-    })
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-    expect(mocks.apply.attestObligation).not.toHaveBeenCalled()
-  })
-
-  it('rejects attestation of resolved obligations', async () => {
-    mocks.apply.getObligation.mockResolvedValue(
-      openObligation({ state: 'attested' })
-    )
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...ATTEST,
-    })
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-  })
-})
-
-describe('applyDocsOperation blocked', () => {
-  const BLOCKED: DocsApplyBlockedInput = {
-    operation: 'blocked',
-    runId: 'run_1',
-    obligationId: 'dobl_1',
-    blockReason: 'generator-failed',
-    detail: 'OpenAPI generator crashed.',
-    actor: { kind: 'execution', id: 'exe_1' },
-  }
-
-  beforeEach(() => {
-    mocks.apply.getObligation.mockResolvedValue({
-      id: 'dobl_1',
-      runId: 'run_1',
-      issueId: 'iss_1',
-      entityId: 'swent_1',
-      pageId: 'dpg_1',
-      tier: 1,
-      impactKind: 'contract',
-      sectionKeys: ['reference'],
-      sourceRevision: 'sha2',
-      sourceFingerprint: 'fp1:openapi:abc',
-      state: 'open',
-      reason: 'contract changed',
-    })
-    mocks.apply.blockObligation.mockResolvedValue(true)
-    mocks.issues.create.mockResolvedValue({
-      data: { id: 'iss_debt' },
-      error: null,
-    })
-  })
-
-  it('transitions to blocked and opens a Docs-debt Issue', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...BLOCKED,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'projects.docs-apply',
-      operation: 'blocked',
-      obligationId: 'dobl_1',
-      debtIssueId: 'iss_debt',
-      state: 'blocked',
-    })
-    expect(mocks.issues.create).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({ projectId: 'prj_1' })
-    )
-    const body = mocks.issues.create.mock.calls[0]![1] as {
-      title: string
-      description: string
-    }
-    expect(body.title).toContain('Docs debt')
-    expect(body.description).toContain('dobl_1')
-    expect(body.description).toContain('run_1')
-    expect(body.description).toContain('generator-failed')
-    expect(body.description).toContain('fp1:openapi:abc')
-    expect(body.description).toContain('OpenAPI generator crashed.')
-  })
-
-  it('returns obligation-not-found for unknown obligations', async () => {
-    mocks.apply.getObligation.mockResolvedValue(null)
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...BLOCKED,
-    })
-    expect(result.error).toMatchObject({
-      code: 'projects/docs-obligation-not-found',
-    })
-    expect(mocks.issues.create).not.toHaveBeenCalled()
-  })
-})
-
-describe('applyDocsOperation waive', () => {
-  const WAIVE: DocsApplyWaiveInput = {
-    operation: 'waive',
-    runId: 'run_1',
-    obligationId: 'dobl_1',
-    reason: 'Contract ships behind a flag; Docs follow in the rollout Run.',
-    grantedBy: { kind: 'user', id: 'usr_1' },
-  }
-
-  beforeEach(() => {
-    mocks.apply.getObligation.mockResolvedValue({
-      id: 'dobl_1',
-      runId: 'run_1',
-      pageId: 'dpg_1',
-      tier: 1,
-      state: 'open',
-    })
-    mocks.apply.waiveObligation.mockResolvedValue({ id: 'dwvr_1' })
-  })
-
-  it('records the waiver audit row and resolves the obligation', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', { ...WAIVE })
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'projects.docs-apply',
-      operation: 'waive',
-      obligationId: 'dobl_1',
-      waiverId: 'dwvr_1',
-      state: 'waived',
-    })
-    expect(mocks.apply.waiveObligation).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'dobl_1',
-      expect.objectContaining({
-        obligationId: 'dobl_1',
-        pageId: 'dpg_1',
-        reason: WAIVE.reason,
-        grantedByKind: 'user',
-        grantedById: 'usr_1',
-      }),
-      expect.anything()
-    )
-  })
-
-  it('rejects execution-granted waivers', async () => {
-    const result = await apply.applyDocsOperation('org_1', 'demo', {
-      ...WAIVE,
-      grantedBy: { kind: 'execution', id: 'exe_1' },
-    })
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-    expect(mocks.apply.waiveObligation).not.toHaveBeenCalled()
-  })
-
-  it('returns obligation-not-found for unknown obligations', async () => {
-    mocks.apply.getObligation.mockResolvedValue(null)
-    const result = await apply.applyDocsOperation('org_1', 'demo', { ...WAIVE })
-    expect(result.error).toMatchObject({
-      code: 'projects/docs-obligation-not-found',
-    })
-  })
-
-  it('rejects cross-run waivers', async () => {
-    mocks.apply.getObligation.mockResolvedValue({
-      id: 'dobl_1',
-      runId: 'run_other',
-      pageId: 'dpg_1',
-      tier: 1,
-      state: 'open',
-    })
-    const result = await apply.applyDocsOperation('org_1', 'demo', { ...WAIVE })
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-    expect(mocks.apply.waiveObligation).not.toHaveBeenCalled()
-  })
-
-  it('rejects waivers of resolved obligations', async () => {
-    mocks.apply.getObligation.mockResolvedValue({
-      id: 'dobl_1',
-      runId: 'run_1',
-      pageId: 'dpg_1',
-      tier: 1,
-      state: 'waived',
-    })
-    const result = await apply.applyDocsOperation('org_1', 'demo', { ...WAIVE })
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
   })
 })

@@ -22,7 +22,7 @@ export type CreateBudgetParams = {
   tenantId: string
   projectId: string
   scope: string
-  milestoneId: string | null
+  goalId: string | null
   userId: string | null
   amountMinor: number | null
   hours: number | null
@@ -34,7 +34,7 @@ export type CreateBudgetParams = {
 }
 
 export type UpdateBudgetParams = {
-  milestoneId?: string | null
+  goalId?: string | null
   userId?: string | null
   amountMinor?: number | null
   hours?: number | null
@@ -73,7 +73,7 @@ export type FinanceTimeEntryRow = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   userId: string
   startedAt: bigint
   durationMinutes: number | null
@@ -86,7 +86,7 @@ export type PlannedIssueRow = {
   id: string
   plannedDurationMinutes: number | null
   assigneeUserId: string | null
-  milestoneId: string | null
+  goalId: string | null
 }
 
 export async function retrieveBilling(
@@ -225,7 +225,7 @@ export async function listSummaryEntries(
       id: true,
       tenantId: true,
       projectId: true,
-      milestoneId: true,
+      goalId: true,
       userId: true,
       startedAt: true,
       durationMinutes: true,
@@ -257,7 +257,7 @@ export async function listPeriodBillableEntries(
       id: true,
       tenantId: true,
       projectId: true,
-      milestoneId: true,
+      goalId: true,
       userId: true,
       startedAt: true,
       durationMinutes: true,
@@ -280,7 +280,7 @@ export async function listPlannedIssues(
       id: true,
       plannedDurationMinutes: true,
       assigneeUserId: true,
-      milestoneId: true,
+      goalId: true,
     },
     orderBy: [{ id: 'asc' }],
   })
@@ -322,7 +322,7 @@ export async function listBilledEntries(
       id: true,
       tenantId: true,
       projectId: true,
-      milestoneId: true,
+      goalId: true,
       userId: true,
       startedAt: true,
       durationMinutes: true,

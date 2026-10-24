@@ -3,17 +3,13 @@ import type { Request, Response } from 'express'
 import { getError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import * as service from './harness-session.service.js'
-import * as presence from './harness-session.presence.js'
 import * as authorization from './work-authorization.service.js'
 import { authorizationRecordSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 import {
-  beginPresenceBodySchema,
-  renewPresenceBodySchema,
   createSessionBodySchema,
   organizationSessionParamsSchema,
   sessionParamsSchema,
-  presenceFailureBodySchema,
 } from './harness-session.schemas.js'
 
 export async function recordAuthorization(req: Request, res: Response) {
@@ -37,45 +33,6 @@ export async function currentAuthorization(req: Request, res: Response) {
       params.organizationId,
       params.sessionId,
       query.issueId
-    )
-  )
-}
-
-export async function recordPresenceFailure(req: Request, res: Response) {
-  const params = sessionParamsSchema.parse(req.params)
-  const body = presenceFailureBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await presence.recordPresenceFailure(
-      params.organizationId,
-      params.sessionId,
-      body.code
-    )
-  )
-}
-
-export async function beginPresence(req: Request, res: Response) {
-  const params = sessionParamsSchema.parse(req.params)
-  const body = beginPresenceBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await presence.beginPresence(
-      params.organizationId,
-      params.sessionId,
-      body.executionId
-    )
-  )
-}
-
-export async function renewPresence(req: Request, res: Response) {
-  const params = sessionParamsSchema.parse(req.params)
-  const body = renewPresenceBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await presence.renewPresence(
-      params.organizationId,
-      params.sessionId,
-      body.token
     )
   )
 }

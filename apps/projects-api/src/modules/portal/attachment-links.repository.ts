@@ -8,7 +8,7 @@ export async function listAttachmentLinks(
     limit: number
     startingAfter?: string
     issueId?: string
-    milestoneId?: string
+    goalId?: string
   }
 ): Promise<AttachmentLinkRow[]> {
   const rows = await prisma.attachmentLink.findMany({
@@ -16,7 +16,7 @@ export async function listAttachmentLinks(
       tenantId,
       projectId,
       ...(options.issueId ? { issueId: options.issueId } : {}),
-      ...(options.milestoneId ? { milestoneId: options.milestoneId } : {}),
+      ...(options.goalId ? { goalId: options.goalId } : {}),
     },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
@@ -42,7 +42,7 @@ export async function createAttachmentLink(params: {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   url: string
   name: string | null
   createdBy: string | null

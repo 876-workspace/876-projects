@@ -1,6 +1,6 @@
 'use client'
 
-import type { Milestone, Project, TaskList } from '@876/projects/contracts'
+import type { Goal, Project, TaskList } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -19,7 +19,7 @@ type Props =
   | {
       mode: 'create'
       projects: readonly Project[]
-      milestones: readonly Milestone[]
+      goals: readonly Goal[]
       members: readonly TaskListMemberOption[]
       defaultProjectId?: string
       taskList?: never
@@ -27,7 +27,7 @@ type Props =
   | {
       mode: 'edit'
       projects: readonly Project[]
-      milestones: readonly Milestone[]
+      goals: readonly Goal[]
       members: readonly TaskListMemberOption[]
       defaultProjectId?: never
       taskList: TaskList
@@ -50,7 +50,7 @@ export function TaskListForm(props: Props) {
   const [projectId, setProjectId] = useState(
     taskList?.projectId ?? props.defaultProjectId ?? props.projects[0]?.id ?? ''
   )
-  const [milestoneId, setMilestoneId] = useState(taskList?.milestoneId ?? '')
+  const [goalId, setGoalId] = useState(taskList?.goalId ?? '')
   const [name, setName] = useState(taskList?.name ?? '')
   const [description, setDescription] = useState(taskList?.description ?? '')
   const [ownerUserId, setOwnerUserId] = useState(taskList?.ownerUserId ?? '')
@@ -59,10 +59,10 @@ export function TaskListForm(props: Props) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
 
-  const availableMilestones = useMemo(
+  const availableGoals = useMemo(
     () =>
-      props.milestones.filter((milestone) => milestone.projectId === projectId),
-    [props.milestones, projectId]
+      props.goals.filter((goal) => goal.projectId === projectId),
+    [props.goals, projectId]
   )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +75,7 @@ export function TaskListForm(props: Props) {
     const common = {
       name: name.trim(),
       description: description.trim() || null,
-      milestoneId: milestoneId || null,
+      goalId: goalId || null,
       ownerUserId: ownerUserId || null,
       startDate: dateTimestamp(startDate),
       targetDate: dateTimestamp(targetDate),
@@ -116,7 +116,7 @@ export function TaskListForm(props: Props) {
             value={projectId}
             onChange={(event) => {
               setProjectId(event.target.value)
-              setMilestoneId('')
+              setGoalId('')
             }}
             className="w-full"
           >
@@ -132,18 +132,18 @@ export function TaskListForm(props: Props) {
         </ProjectsFormRow>
       ) : null}
 
-      <ProjectsFormRow label="Milestone" htmlFor="task-list-milestone">
+      <ProjectsFormRow label="Goal" htmlFor="task-list-goal">
         <ProjectsNativeSelect
-          id="task-list-milestone"
-          value={milestoneId}
-          onChange={(event) => setMilestoneId(event.target.value)}
+          id="task-list-goal"
+          value={goalId}
+          onChange={(event) => setGoalId(event.target.value)}
           className="w-full"
           disabled={!projectId}
         >
-          <option value="">No milestone</option>
-          {availableMilestones.map((milestone) => (
-            <option key={milestone.id} value={milestone.id}>
-              {milestone.name}
+          <option value="">No goal</option>
+          {availableGoals.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.name}
             </option>
           ))}
         </ProjectsNativeSelect>

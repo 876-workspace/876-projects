@@ -4,7 +4,7 @@ export const automationTriggerInputSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
-  'milestone.completed',
+  'goal.completed',
   'due-date.approaching',
   'time-entry.submitted',
   'budget.threshold-reached',
@@ -123,7 +123,7 @@ export type AutomationTriggerInput =
   | 'work-item.created'
   | 'work-item.updated'
   | 'work-item.state-changed'
-  | 'milestone.completed'
+  | 'goal.completed'
   | 'due-date.approaching'
   | 'time-entry.submitted'
   | 'budget.threshold-reached'

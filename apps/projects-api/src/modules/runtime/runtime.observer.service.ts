@@ -9,17 +9,15 @@ import type { ServiceResult } from '../../http/result.js'
 import { resolveObserverCapabilities } from './runtime.capabilities.js'
 import { nativeHarnessKey } from './runtime.identity.js'
 import {
-  admitObserverWork,
+  authorizeTelemetryWork,
   bindAdmittedObserver,
-} from './runtime.admission.service.js'
+} from './runtime.work-authorization.service.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant, retrieveExecution } from '../delivery/index.js'
 import * as repository from './runtime.repository.js'
 import {
-  serializeObserverStatus,
   serializeRuntimeObserver,
-  type SerializedObserverStatus,
   type SerializedRuntimeObserver,
 } from './runtime.serializers.js'
 import {
@@ -83,7 +81,7 @@ export async function registerObserver(
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
 
-  const admission = await admitObserverWork(organizationId, body)
+  const admission = await authorizeTelemetryWork(organizationId, body)
   if (admission.error) return { data: null, error: admission.error }
 
   const existing = await repository.findObserverBySession(
@@ -200,23 +198,6 @@ export async function recordObserverHeartbeat(
 
   const timestamp = now()
   const nowSeconds = Number(timestamp)
-  if (body.admissionEvidence) {
-    if (!credentialId)
-      return {
-        data: null,
-        error: getError('projects/runtime-credential-invalid'),
-      }
-    const { recordRuntimeAdmissionEvidence } =
-      await import('./runtime.evidence.service.js')
-    const error = await recordRuntimeAdmissionEvidence(
-      tenantId,
-      observerId,
-      credentialId,
-      body.admissionEvidence,
-      nowSeconds
-    )
-    if (error) return { data: null, error }
-  }
   const health = computeObserverHealth({
     now: nowSeconds,
     stats: {
@@ -382,67 +363,4 @@ export async function revokeObserverCredential(
     now()
   )
   return { data: { revoked }, error: null }
-}
-
-export async function stopObserver(
-  organizationId: string,
-  observerId: string
-): Promise<ServiceResult<SerializedRuntimeObserver>> {
-  const tenantResolution = await resolveEnabledTenant(organizationId)
-  if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
-  const tenantId = tenantResolution.data.id
-  const timestamp = now()
-  const updated = await repository.updateObserver(tenantId, observerId, {
-    stoppedAt: timestamp,
-    health: 'stopped',
-    updatedAt: timestamp,
-  })
-  if (!updated)
-    return {
-      data: null,
-      error: getError('projects/runtime-observer-not-found'),
-    }
-  return { data: serializeRuntimeObserver(updated), error: null }
-}
-
-/**
- * Observer health for one execution, resolved through its latest
- * session binding. Executions without any binding report a null
- * observer — unbound, not unhealthy.
- */
-export async function getExecutionObserverStatus(
-  organizationId: string,
-  executionId: string
-): Promise<ServiceResult<SerializedObserverStatus>> {
-  const tenantResolution = await resolveEnabledTenant(organizationId)
-  if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
-  const tenantId = tenantResolution.data.id
-  const executionResolution = await retrieveExecution(
-    organizationId,
-    executionId
-  )
-  if (executionResolution.error !== null)
-    return { data: null, error: executionResolution.error }
-  const binding = await repository.findBindingByExecution(tenantId, executionId)
-  const projection = await repository.retrieveProjection(tenantId, executionId)
-  if (!binding)
-    return {
-      data: serializeObserverStatus(executionId, null, null, projection),
-      error: null,
-    }
-  const observer = await repository.retrieveObserver(
-    tenantId,
-    binding.observerInstanceId
-  )
-  return {
-    data: serializeObserverStatus(
-      executionId,
-      observer,
-      binding.bindingGeneration,
-      projection
-    ),
-    error: null,
-  }
 }

@@ -9,8 +9,8 @@ const {
   labelsRepo,
   commentsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   repository,
@@ -84,36 +84,36 @@ const {
       retrieveWorkItemType: vi.fn(),
       retrieveWorkItemTypeByKey: vi.fn(),
       retrieveDefaultWorkItemType: vi.fn(),
-      retrieveMilestone: vi.fn(),
+      retrieveGoal: vi.fn(),
       listCustomFields: vi.fn(),
       listCustomFieldValues: vi.fn(),
       retrieveCustomField: vi.fn(),
       upsertCustomFieldValue: vi.fn(),
       clearCustomFieldValue: vi.fn(),
     },
-    // Milestone detail/list repositories connect to the DB
+    // Goal detail/list repositories connect to the DB
     // pool at module-eval time via `work-structure/index.js`. Mock them here
     // so importing `issues.service.js` does not require `PROJECTS_DATABASE_URL`.
-    milestoneDetailsRepo: {
-      milestoneProgress: vi.fn(),
-      listMilestoneComments: vi.fn(),
-      retrieveMilestoneComment: vi.fn(),
-      createMilestoneComment: vi.fn(),
-      updateMilestoneComment: vi.fn(),
-      deleteMilestoneComment: vi.fn(),
-      listMilestoneEvents: vi.fn(),
-      createMilestoneEvent: vi.fn(),
-      listMilestoneCustomFields: vi.fn(),
-      retrieveMilestoneCustomField: vi.fn(),
-      retrieveMilestoneCustomFieldByKey: vi.fn(),
-      createMilestoneCustomField: vi.fn(),
-      updateMilestoneCustomField: vi.fn(),
-      archiveMilestoneCustomField: vi.fn(),
-      listMilestoneCustomFieldValues: vi.fn(),
-      upsertMilestoneCustomFieldValue: vi.fn(),
-      clearMilestoneCustomFieldValue: vi.fn(),
+    goalDetailsRepo: {
+      goalProgress: vi.fn(),
+      listGoalComments: vi.fn(),
+      retrieveGoalComment: vi.fn(),
+      createGoalComment: vi.fn(),
+      updateGoalComment: vi.fn(),
+      deleteGoalComment: vi.fn(),
+      listGoalEvents: vi.fn(),
+      createGoalEvent: vi.fn(),
+      listGoalCustomFields: vi.fn(),
+      retrieveGoalCustomField: vi.fn(),
+      retrieveGoalCustomFieldByKey: vi.fn(),
+      createGoalCustomField: vi.fn(),
+      updateGoalCustomField: vi.fn(),
+      archiveGoalCustomField: vi.fn(),
+      listGoalCustomFieldValues: vi.fn(),
+      upsertGoalCustomFieldValue: vi.fn(),
+      clearGoalCustomFieldValue: vi.fn(),
     },
-    milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+    goalListRepo: { listOrganizationGoals: vi.fn() },
     taskListsRepo: {
       listTaskLists: vi.fn(),
       retrieveTaskList: vi.fn(),
@@ -181,7 +181,7 @@ const {
     },
     txMock: tx,
     ganttRepo: {
-      listGanttMilestones: vi.fn(),
+      listGanttGoals: vi.fn(),
       listGanttTaskLists: vi.fn(),
       listGanttIssues: vi.fn(),
       listGanttDependencies: vi.fn(),
@@ -208,12 +208,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -289,7 +289,7 @@ const mockIssueRow = {
   workflowStateId: 'wfs_todo_1',
   typeKey: 'task',
   workItemTypeId: 'wit_task_1',
-  milestoneId: null,
+  goalId: null,
   taskListId: null,
   cycleId: null,
   priority: 'none',
@@ -459,7 +459,7 @@ beforeEach(() => {
     async (_tenantId: string, key: string) => ({ ...taskType, key })
   )
   workStructureRepo.retrieveDefaultWorkItemType.mockResolvedValue(taskType)
-  workStructureRepo.retrieveMilestone.mockResolvedValue(null)
+  workStructureRepo.retrieveGoal.mockResolvedValue(null)
   workStructureRepo.listCustomFields.mockResolvedValue([])
   workStructureRepo.listCustomFieldValues.mockResolvedValue([])
   repository.deleteIssueWithActivity.mockResolvedValue(true)
@@ -969,7 +969,7 @@ describe('issues module', () => {
       creator: undefined,
       includeArchived: false,
       project: undefined,
-      milestoneId: undefined,
+      goalId: undefined,
       typeKey: undefined,
       status: undefined,
       priority: undefined,
@@ -1379,7 +1379,7 @@ describe('issues module', () => {
               createdAt: 1787767200,
               updatedAt: 1787767200,
             },
-            milestone: null,
+            goal: null,
             taskListId: null,
             cycleId: null,
             customFields: [],

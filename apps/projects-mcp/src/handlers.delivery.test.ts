@@ -40,7 +40,6 @@ import {
   handleBriefContext,
   handleBriefsCreate,
   handleDelegationTokenCreate,
-  handleDevelopmentContextCompact,
   handleRunContext,
   handleDecisionsCreate,
   handleRunHandoff,
@@ -128,95 +127,6 @@ describe('delivery handlers', () => {
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
-
-  it('formats compact run steps as Steps', async () => {
-    vi.spyOn(client.delivery.runs, 'compactContext').mockResolvedValueOnce({
-      data: {
-        object: 'projects.compact-run-context',
-        issue: {
-          id: 'iss_123',
-          identifier: 'PROJ-1',
-          title: 'Milestone workspace',
-          status: 'in-progress',
-          assigneeUserId: null,
-        },
-        run: {
-          id: 'imprun_1',
-          number: 1,
-          title: 'Run #1',
-          status: 'implementing',
-          strategy: 'direct',
-          harnessSessionId: null,
-          executionPattern: 'direct',
-          baseRevision: null,
-          workingBranch: null,
-          planId: null,
-          planRevisionId: null,
-        },
-        plan: null,
-        milestone: {
-          id: 'ms_1',
-          key: 'result-workspace-v1',
-          name: 'Milestone Workspace & Progressive Software Planning V1',
-        },
-        workIntent: null,
-        trackingWarnings: [],
-        steps: [
-          {
-            id: 'impstp_1',
-            key: 'contracts',
-            title: 'Contracts',
-            status: 'running',
-            objectiveMarkdown: null,
-            position: 0,
-          },
-        ],
-        taskCounts: {
-          total: 0,
-          pending: 0,
-          inProgress: 0,
-          blocked: 0,
-          completed: 0,
-          canceled: 0,
-          skipped: 0,
-          failed: 0,
-        },
-        executions: [],
-        developmentLinks: [],
-        verification: {
-          openChecks: [],
-          openCriteria: [],
-          failedChecks: [],
-          pendingChecks: [],
-        },
-        lifecycle: { canTerminate: true, hardBlockers: [] },
-        trackingHealth: {
-          status: 'complete',
-          requirements: [],
-          summary: {
-            satisfied: 0,
-            notRequired: 0,
-            pending: 0,
-            missing: 0,
-            failed: 0,
-            unavailable: 0,
-          },
-        },
-      },
-      error: null,
-    })
-
-    const result = await handleDevelopmentContextCompact(client, config, {
-      run: 'imprun_1',
-    })
-
-    expect(textOf(result)).toContain('Step: contracts [running] Contracts')
-    expect(textOf(result)).toContain(
-      'Milestone: result-workspace-v1 — Milestone Workspace & Progressive Software Planning V1'
-    )
-    expect(textOf(result)).not.toContain('Milestone: contracts')
-    expect(textOf(result)).not.toContain('projectMilestone')
-  })
 
   const mockBrief: Brief = {
     object: 'projects.brief',
@@ -470,10 +380,6 @@ describe('delivery handlers', () => {
       data: mockRun,
       error: null,
     })
-    vi.spyOn(client.docs, 'pendingObservation').mockResolvedValueOnce({
-      data: { dirty: false, source: null, references: [] },
-      error: null,
-    })
     const completeSpy = vi
       .spyOn(client.delivery.runs, 'complete')
       .mockResolvedValueOnce({
@@ -494,11 +400,6 @@ describe('delivery handlers', () => {
         result: 'completed',
         completionSummary: 'Implementation finished.',
         finalizingExecutionId: 'agex_root',
-        docs: expect.objectContaining({
-          changes: [],
-          intent: 'implementation',
-          source: expect.objectContaining({ trust: 'client-observed' }),
-        }),
       })
     )
     expect(textOf(result)).toContain('[completed]')

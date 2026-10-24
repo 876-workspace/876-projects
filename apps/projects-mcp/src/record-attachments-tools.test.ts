@@ -140,7 +140,7 @@ describe('record attachment tools', () => {
     })
 
     const result = await handleRecordAttachmentsList(client, config, {
-      resourceType: 'milestone',
+      resourceType: 'goal',
       resourceId: 'ms_1',
     })
 

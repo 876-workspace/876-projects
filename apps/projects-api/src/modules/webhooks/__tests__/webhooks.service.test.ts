@@ -257,9 +257,7 @@ describe('enqueueWebhookDeliveries', () => {
 
 describe('drainWebhookDeliveries', () => {
   it('marks deliveries delivered and resets failures', async () => {
-    repository.claimDueDeliveries.mockResolvedValueOnce([
-      deliveryRow(),
-    ])
+    repository.claimDueDeliveries.mockResolvedValueOnce([deliveryRow()])
     repository.retrieveEndpoint.mockResolvedValueOnce(
       endpointRow({ consecutiveFailures: 3 })
     )

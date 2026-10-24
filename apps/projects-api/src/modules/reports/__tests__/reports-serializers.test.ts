@@ -224,7 +224,9 @@ describe('report csv encoders', () => {
         },
       ],
     })
-    expect(csv).toContain('projectId,name,health,progressPercent,overdue,openItems,budgetConsumedPercent')
+    expect(csv).toContain(
+      'projectId,name,health,progressPercent,overdue,openItems,budgetConsumedPercent'
+    )
     expect(csv).toContain('"Alpha, ""Inc"""')
   })
 
@@ -234,7 +236,12 @@ describe('report csv encoders', () => {
       groupBy: 'user',
       period: { from: 1, to: 2 },
       data: [
-        { key: 'usr_1', label: 'usr_1', billableMinutes: 60, nonBillableMinutes: 30 },
+        {
+          key: 'usr_1',
+          label: 'usr_1',
+          billableMinutes: 60,
+          nonBillableMinutes: 30,
+        },
       ],
     })
     expect(csv).toContain('key,label,billableMinutes,nonBillableMinutes')
@@ -258,7 +265,9 @@ describe('report csv encoders', () => {
         },
       ],
     })
-    expect(csv).toContain('projectId,name,currency,budgetMinor,actualCostMinor,varianceMinor,budgetMinutes,actualMinutes')
+    expect(csv).toContain(
+      'projectId,name,currency,budgetMinor,actualCostMinor,varianceMinor,budgetMinutes,actualMinutes'
+    )
     expect(csv).toContain('prj_1,Alpha,USD,10000,12500,2500,,120')
   })
 
@@ -278,7 +287,9 @@ describe('report csv encoders', () => {
         },
       ],
     })
-    expect(csv).toContain('userId,label,assignedOpenItems,plannedMinutes,loggedMinutes,capacityMinutes,utilisationPercent')
+    expect(csv).toContain(
+      'userId,label,assignedOpenItems,plannedMinutes,loggedMinutes,capacityMinutes,utilisationPercent'
+    )
     expect(csv).toContain('usr_1,usr_1,2,5,60,2400,3')
   })
 })

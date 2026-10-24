@@ -16,7 +16,7 @@ model Issue {
   typeKey        String  @default("task") @map("type_key")
   workItemTypeId String? @map("work_item_type_id")
   workKind       String? @map("work_kind")
-  milestoneId    String? @map("milestone_id")
+  goalId    String? @map("goal_id")
   taskListId     String? @map("task_list_id")
   cycleId        String? @map("cycle_id")
   priority       String  @default("none")      // none|low|medium|high|urgent
@@ -50,7 +50,7 @@ model Issue {
   events   IssueEvent[]
   workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
   workItemType WorkItemType? @relation(fields: [workItemTypeId], references: [id], onDelete: Restrict)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
   cycle Cycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
   customFieldValues CustomFieldValue[]
@@ -84,7 +84,7 @@ model Issue {
   @@index([tenantId, assigneeUserId])
   @@index([tenantId, updatedAt])
   @@index([projectId, status])
-  @@index([tenantId, milestoneId])
+  @@index([tenantId, goalId])
   @@index([tenantId, taskListId])
   @@index([projectId, taskListId])
   @@map("projects_issues")

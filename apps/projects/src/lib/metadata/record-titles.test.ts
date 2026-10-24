@@ -10,7 +10,7 @@ vi.mock('@/lib/clients/projects', () => ({
     projects: { retrieve: (...args: unknown[]) => retrieve(...args) },
     issues: { retrieve: (...args: unknown[]) => retrieve(...args) },
     cycles: { retrieve: (...args: unknown[]) => retrieve(...args) },
-    milestones: { retrieve: (...args: unknown[]) => retrieve(...args) },
+    goals: { retrieve: (...args: unknown[]) => retrieve(...args) },
   },
 }))
 

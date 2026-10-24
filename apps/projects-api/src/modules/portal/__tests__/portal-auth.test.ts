@@ -206,9 +206,10 @@ describe('requirePortalGrant', () => {
     )
     const req = {
       header: (name: string) =>
-        ({ 'x-876-service-token': 'scoped-test-token', 'x-user-id': 'usr_client' })[
-          name.toLowerCase()
-        ],
+        ({
+          'x-876-service-token': 'scoped-test-token',
+          'x-user-id': 'usr_client',
+        })[name.toLowerCase()],
       params: { organizationId: 'org_beta', projectId: project.id },
     }
     const res = mockRes()

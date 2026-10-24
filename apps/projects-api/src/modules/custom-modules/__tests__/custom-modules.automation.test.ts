@@ -6,13 +6,15 @@ import {
 } from '../../automation/automation.schemas.js'
 import { triggerSubjectType } from '../../automation/automation.subjects.js'
 
-const { customModules, finance, issues, time, workStructure } = vi.hoisted(() => ({
-  customModules: { retrieveRecordForAutomation: vi.fn() },
-  finance: { retrieveBudget: vi.fn() },
-  issues: { retrieve: vi.fn() },
-  time: { retrieveTimeEntry: vi.fn() },
-  workStructure: { retrieveMilestone: vi.fn() },
-}))
+const { customModules, finance, issues, time, workStructure } = vi.hoisted(
+  () => ({
+    customModules: { retrieveRecordForAutomation: vi.fn() },
+    finance: { retrieveBudget: vi.fn() },
+    issues: { retrieve: vi.fn() },
+    time: { retrieveTimeEntry: vi.fn() },
+    workStructure: { retrieveGoal: vi.fn() },
+  })
+)
 
 vi.mock('../index.js', () => customModules)
 vi.mock('../../finance/index.js', () => finance)
@@ -28,19 +30,27 @@ beforeEach(() => {
 
 describe('custom record automation triggers', () => {
   it('accepts the created trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.created')).toBe('custom-record.created')
+    expect(automationTriggerSchema.parse('custom-record.created')).toBe(
+      'custom-record.created'
+    )
   })
 
   it('accepts the updated trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.updated')).toBe('custom-record.updated')
+    expect(automationTriggerSchema.parse('custom-record.updated')).toBe(
+      'custom-record.updated'
+    )
   })
 
   it('accepts the status-changed trigger', () => {
-    expect(automationTriggerSchema.parse('custom-record.status-changed')).toBe('custom-record.status-changed')
+    expect(automationTriggerSchema.parse('custom-record.status-changed')).toBe(
+      'custom-record.status-changed'
+    )
   })
 
   it('accepts the custom-record subject type', () => {
-    expect(automationSubjectTypeSchema.parse('custom-record')).toBe('custom-record')
+    expect(automationSubjectTypeSchema.parse('custom-record')).toBe(
+      'custom-record'
+    )
   })
 
   it('maps created to the custom-record subject', () => {
@@ -52,7 +62,9 @@ describe('custom record automation triggers', () => {
   })
 
   it('maps status-changed to the custom-record subject', () => {
-    expect(triggerSubjectType('custom-record.status-changed')).toBe('custom-record')
+    expect(triggerSubjectType('custom-record.status-changed')).toBe(
+      'custom-record'
+    )
   })
 })
 
@@ -75,7 +87,11 @@ describe('custom record subject snapshots', () => {
       },
       error: null,
     })
-    const result = await subjects.buildSubjectSnapshot('org_1', 'custom-record', 'cmodr_1')
+    const result = await subjects.buildSubjectSnapshot(
+      'org_1',
+      'custom-record',
+      'cmodr_1'
+    )
     expect(result.error).toBeNull()
     expect(result.snapshot?.subjectId).toBe('cmodr_1')
     expect(result.snapshot?.projectId).toBe('prj_1')
@@ -90,7 +106,11 @@ describe('custom record subject snapshots', () => {
       data: null,
       error: getError('projects/automation-subject-not-found'),
     })
-    const result = await subjects.buildSubjectSnapshot('org_1', 'custom-record', 'cmodr_9')
+    const result = await subjects.buildSubjectSnapshot(
+      'org_1',
+      'custom-record',
+      'cmodr_9'
+    )
     expect(result.snapshot).toBeNull()
     expect(result.error?.code).toBe('projects/automation-subject-not-found')
   })

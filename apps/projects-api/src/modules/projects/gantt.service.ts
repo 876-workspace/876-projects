@@ -9,7 +9,7 @@ import {
   issuePlannedFinish,
   issuePlannedStart,
   percentCompleteForStatus,
-  milestoneRowId,
+  goalRowId,
   serializeGanttEdge,
   subItemRowId,
   taskListRowId,
@@ -53,8 +53,8 @@ export async function getGantt(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  const [milestones, taskLists, issues] = await Promise.all([
-    repository.listGanttMilestones(tenantId, project.id),
+  const [goals, taskLists, issues] = await Promise.all([
+    repository.listGanttGoals(tenantId, project.id),
     repository.listGanttTaskLists(tenantId, project.id),
     repository.listGanttIssues(tenantId, project.id),
   ])
@@ -98,29 +98,29 @@ export async function getGantt(
   }
   const rootIssues = issues.filter((issue) => issue.parentIssueId === null)
   const rootByTaskList = new Map<string, GanttIssueRow[]>()
-  const rootByMilestone = new Map<string, GanttIssueRow[]>()
+  const rootByGoal = new Map<string, GanttIssueRow[]>()
   const rootUnassigned: GanttIssueRow[] = []
   for (const issue of rootIssues) {
     if (issue.taskListId) {
       const bucket = rootByTaskList.get(issue.taskListId) ?? []
       bucket.push(issue)
       rootByTaskList.set(issue.taskListId, bucket)
-    } else if (issue.milestoneId) {
-      const bucket = rootByMilestone.get(issue.milestoneId) ?? []
+    } else if (issue.goalId) {
+      const bucket = rootByGoal.get(issue.goalId) ?? []
       bucket.push(issue)
-      rootByMilestone.set(issue.milestoneId, bucket)
+      rootByGoal.set(issue.goalId, bucket)
     } else {
       rootUnassigned.push(issue)
     }
   }
 
-  const taskListsByMilestone = new Map<string, typeof taskLists>()
+  const taskListsByGoal = new Map<string, typeof taskLists>()
   const ungroupedTaskLists: typeof taskLists = []
   for (const list of taskLists) {
-    if (list.milestoneId) {
-      const bucket = taskListsByMilestone.get(list.milestoneId) ?? []
+    if (list.goalId) {
+      const bucket = taskListsByGoal.get(list.goalId) ?? []
       bucket.push(list)
-      taskListsByMilestone.set(list.milestoneId, bucket)
+      taskListsByGoal.set(list.goalId, bucket)
     } else {
       ungroupedTaskLists.push(list)
     }
@@ -182,36 +182,36 @@ export async function getGantt(
     }
   }
 
-  for (const milestone of milestones) {
-    const milestoneId = milestoneRowId(milestone.id)
-    const milestoneIssues = issues.filter(
-      (issue) => issue.milestoneId === milestone.id
+  for (const goal of goals) {
+    const goalId = goalRowId(goal.id)
+    const goalIssues = issues.filter(
+      (issue) => issue.goalId === goal.id
     )
-    const milestoneStart =
-      milestone.startDate === null || milestone.startDate === undefined
+    const goalStart =
+      goal.startDate === null || goal.startDate === undefined
         ? null
-        : Number(milestone.startDate)
-    const milestoneFinish =
-      milestone.targetDate === null || milestone.targetDate === undefined
+        : Number(goal.startDate)
+    const goalFinish =
+      goal.targetDate === null || goal.targetDate === undefined
         ? null
-        : Number(milestone.targetDate)
+        : Number(goal.targetDate)
     rows.push({
       object: 'gantt-row',
-      id: milestoneId,
-      kind: 'milestone',
+      id: goalId,
+      kind: 'goal',
       parentRowId: null,
       issueId: null,
-      name: milestone.name,
-      plannedStart: milestoneStart,
-      plannedFinish: milestoneFinish,
+      name: goal.name,
+      plannedStart: goalStart,
+      plannedFinish: goalFinish,
       actualStart: null,
       actualFinish: null,
       percentComplete: percentForIssues(
-        milestoneIssues.filter((issue) => issue.parentIssueId === null)
+        goalIssues.filter((issue) => issue.parentIssueId === null)
       ),
       isCritical: false,
     })
-    const lists = taskListsByMilestone.get(milestone.id) ?? []
+    const lists = taskListsByGoal.get(goal.id) ?? []
     for (const list of lists) {
       const memberIssues = rootByTaskList.get(list.id) ?? []
       const listStart =
@@ -227,13 +227,13 @@ export async function getGantt(
         list.name,
         listStart,
         listFinish,
-        milestoneId,
+        goalId,
         memberIssues
       )
     }
-    const unlisted = rootByMilestone.get(milestone.id) ?? []
+    const unlisted = rootByGoal.get(goal.id) ?? []
     for (const issue of unlisted) {
-      pushIssueWithSubItems(issue, milestoneId, false)
+      pushIssueWithSubItems(issue, goalId, false)
     }
   }
 

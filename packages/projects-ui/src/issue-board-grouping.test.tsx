@@ -35,7 +35,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
       createdAt: 1,
       updatedAt: 1,
     },
-    milestone: null,
+    goal: null,
     customFields: [],
     priority: 'high',
     assigneeUserId: 'user_ana',

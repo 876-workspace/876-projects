@@ -6,7 +6,7 @@ import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
-import { milestoneDetails } from '../work-structure/index.js'
+import { goalDetails } from '../work-structure/index.js'
 import * as attachments from './attachment-links.service.js'
 import type { ClientGrantRow } from './client-grants.serializers.js'
 import type { PortalActivityQuery, PortalListQuery } from './portal.schemas.js'
@@ -16,8 +16,8 @@ import {
   serializePortalDiscussion,
   serializePortalDiscussionPost,
   serializePortalIssue,
-  serializePortalMilestone,
-  serializePortalMilestoneComment,
+  serializePortalGoal,
+  serializePortalGoalComment,
   type PortalActivityItem,
   type PortalAttachment,
   type PortalComment,
@@ -25,9 +25,9 @@ import {
   type PortalDiscussionPost,
   type PortalInvoice,
   type PortalIssue,
-  type PortalMilestone,
-  type PortalMilestoneComment,
-  type PortalMilestoneHours,
+  type PortalGoal,
+  type PortalGoalComment,
+  type PortalGoalHours,
 } from './portal.serializers.js'
 
 export type ServiceResult<T> =
@@ -104,11 +104,11 @@ export async function listIssueComments(
   }
 }
 
-export async function listMilestones(
+export async function listGoals(
   scope: PortalScope,
   query: PortalListQuery
-): Promise<ServiceResult<{ items: PortalMilestone[]; hasMore: boolean }>> {
-  const result = await workStructure.listVisibleMilestones(
+): Promise<ServiceResult<{ items: PortalGoal[]; hasMore: boolean }>> {
+  const result = await workStructure.listVisibleGoals(
     scope.organizationId,
     scope.projectId,
     query
@@ -118,43 +118,43 @@ export async function listMilestones(
   const hasMore = result.data.length > limit
   const paged = hasMore ? result.data.slice(0, limit) : result.data
   return {
-    data: { items: paged.map(serializePortalMilestone), hasMore },
+    data: { items: paged.map(serializePortalGoal), hasMore },
     error: null,
   }
 }
 
-export async function retrieveMilestone(
+export async function retrieveGoal(
   scope: PortalScope,
-  milestoneId: string
-): Promise<ServiceResult<PortalMilestone>> {
-  const result = await workStructure.retrieveVisibleMilestone(
+  goalId: string
+): Promise<ServiceResult<PortalGoal>> {
+  const result = await workStructure.retrieveVisibleGoal(
     scope.organizationId,
     scope.projectId,
-    milestoneId
+    goalId
   )
   if (result.error) return { data: null, error: result.error }
-  return { data: serializePortalMilestone(result.data), error: null }
+  return { data: serializePortalGoal(result.data), error: null }
 }
 
-export async function listMilestoneComments(
+export async function listGoalComments(
   scope: PortalScope,
-  milestoneId: string
-): Promise<ServiceResult<PortalMilestoneComment[]>> {
+  goalId: string
+): Promise<ServiceResult<PortalGoalComment[]>> {
   const denied = flagError(scope.grant.allowComments)
   if (denied) return { data: null, error: denied }
-  const milestone = await workStructure.retrieveVisibleMilestone(
+  const goal = await workStructure.retrieveVisibleGoal(
     scope.organizationId,
     scope.projectId,
-    milestoneId
+    goalId
   )
-  if (milestone.error) return { data: null, error: milestone.error }
-  const result = await milestoneDetails.listVisibleMilestoneComments(
+  if (goal.error) return { data: null, error: goal.error }
+  const result = await goalDetails.listVisibleGoalComments(
     scope.organizationId,
-    milestone.data.id
+    goal.data.id
   )
   if (result.error) return { data: null, error: result.error }
   return {
-    data: result.data.map(serializePortalMilestoneComment),
+    data: result.data.map(serializePortalGoalComment),
     error: null,
   }
 }
@@ -242,7 +242,7 @@ export async function listAttachments(
           tenantId: item.tenantId,
           projectId: item.projectId,
           issueId: item.issueId,
-          milestoneId: item.milestoneId,
+          goalId: item.goalId,
           url: item.url,
           name: item.name,
           clientVisible: item.clientVisible,
@@ -259,10 +259,10 @@ export async function listAttachments(
 
 async function visibleSubjectIds(scope: PortalScope): Promise<{
   issueIds: Set<string>
-  milestoneIds: Set<string>
+  goalIds: Set<string>
 }> {
   const issueIds = new Set<string>()
-  const milestoneIds = new Set<string>()
+  const goalIds = new Set<string>()
   let startingAfter: string | undefined
   for (;;) {
     const page = await issues.listVisibleIssues(
@@ -279,15 +279,15 @@ async function visibleSubjectIds(scope: PortalScope): Promise<{
     startingAfter = page.data.items[page.data.items.length - 1]?.id
     if (!startingAfter) break
   }
-  const visibleMilestones = await workStructure.listVisibleMilestones(
+  const visibleGoals = await workStructure.listVisibleGoals(
     scope.organizationId,
     scope.projectId,
     { limit: 100 }
   )
-  if (!visibleMilestones.error && visibleMilestones.data)
-    for (const milestone of visibleMilestones.data)
-      milestoneIds.add(milestone.id)
-  return { issueIds, milestoneIds }
+  if (!visibleGoals.error && visibleGoals.data)
+    for (const goal of visibleGoals.data)
+      goalIds.add(goal.id)
+  return { issueIds, goalIds }
 }
 
 export async function listActivity(
@@ -312,11 +312,11 @@ export async function listActivity(
     if (item.kind === 'issue-event' && !subjects.issueIds.has(item.subjectId))
       continue
     if (
-      item.kind === 'milestone-event' &&
-      !subjects.milestoneIds.has(item.subjectId)
+      item.kind === 'goal-event' &&
+      !subjects.goalIds.has(item.subjectId)
     )
       continue
-    if (item.kind !== 'issue-event' && item.kind !== 'milestone-event') continue
+    if (item.kind !== 'issue-event' && item.kind !== 'goal-event') continue
     items.push({
       object: 'portal.activity-item',
       id: item.id,
@@ -337,46 +337,46 @@ export async function listActivity(
   }
 }
 
-export async function getTimeByMilestone(
+export async function getTimeByGoal(
   scope: PortalScope
-): Promise<ServiceResult<PortalMilestoneHours[]>> {
+): Promise<ServiceResult<PortalGoalHours[]>> {
   const denied = flagError(scope.grant.allowTime)
   if (denied) return { data: null, error: denied }
   const entries = await time.listTimeEntries(scope.organizationId, {
     projectId: scope.projectId,
   })
   if (entries.error) return { data: null, error: entries.error }
-  const visibleMilestones = await workStructure.listVisibleMilestones(
+  const visibleGoals = await workStructure.listVisibleGoals(
     scope.organizationId,
     scope.projectId,
     { limit: 100 }
   )
   const names = new Map<string, string>()
-  if (!visibleMilestones.error && visibleMilestones.data)
-    for (const milestone of visibleMilestones.data)
-      names.set(milestone.id, milestone.name)
+  if (!visibleGoals.error && visibleGoals.data)
+    for (const goal of visibleGoals.data)
+      names.set(goal.id, goal.name)
 
-  const minutesByMilestone = new Map<string | null, number>()
+  const minutesByGoal = new Map<string | null, number>()
   for (const entry of entries.data) {
     if (entry.durationMinutes === null || entry.durationMinutes === undefined)
       continue
-    const key = entry.milestoneId ?? null
-    minutesByMilestone.set(
+    const key = entry.goalId ?? null
+    minutesByGoal.set(
       key,
-      (minutesByMilestone.get(key) ?? 0) + entry.durationMinutes
+      (minutesByGoal.get(key) ?? 0) + entry.durationMinutes
     )
   }
-  const milestones: PortalMilestoneHours[] = []
-  for (const [milestoneId, minutes] of minutesByMilestone) {
-    milestones.push({
-      object: 'portal.milestone-hours',
-      milestoneId,
-      milestoneName: milestoneId ? (names.get(milestoneId) ?? null) : null,
+  const goals: PortalGoalHours[] = []
+  for (const [goalId, minutes] of minutesByGoal) {
+    goals.push({
+      object: 'portal.goal-hours',
+      goalId,
+      goalName: goalId ? (names.get(goalId) ?? null) : null,
       hours: toHours(minutes),
     })
   }
-  milestones.sort((left, right) => right.hours - left.hours)
-  return { data: milestones, error: null }
+  goals.sort((left, right) => right.hours - left.hours)
+  return { data: goals, error: null }
 }
 
 export async function listInvoices(
@@ -454,38 +454,38 @@ export async function createIssueComment(
   }
 }
 
-export async function createMilestoneComment(
+export async function createGoalComment(
   scope: PortalScope,
-  milestoneId: string,
+  goalId: string,
   body: { body: string }
-): Promise<ServiceResult<PortalMilestoneComment>> {
+): Promise<ServiceResult<PortalGoalComment>> {
   const revoked = revokedGrantError(scope)
   if (revoked) return { data: null, error: revoked }
   const denied = flagError(scope.grant.allowComments)
   if (denied) return { data: null, error: denied }
-  const milestone = await workStructure.retrieveVisibleMilestone(
+  const goal = await workStructure.retrieveVisibleGoal(
     scope.organizationId,
     scope.projectId,
-    milestoneId
+    goalId
   )
-  if (milestone.error) return { data: null, error: milestone.error }
-  const created = await milestoneDetails.createComment(
+  if (goal.error) return { data: null, error: goal.error }
+  const created = await goalDetails.createComment(
     scope.organizationId,
-    milestone.data.id,
+    goal.data.id,
     { body: body.body, authorUserId: scope.portalUserId }
   )
   if (created.error) return { data: null, error: created.error }
-  const visibility = await milestoneDetails.setMilestoneCommentVisibility(
+  const visibility = await goalDetails.setGoalCommentVisibility(
     scope.organizationId,
-    milestone.data.id,
+    goal.data.id,
     created.data.id,
     true
   )
   if (visibility.error) return { data: null, error: visibility.error }
   return {
-    data: serializePortalMilestoneComment({
+    data: serializePortalGoalComment({
       id: created.data.id,
-      milestoneId: created.data.milestoneId,
+      goalId: created.data.goalId,
       authorUserId: created.data.authorUserId,
       body: created.data.body,
       createdAt: created.data.createdAt,

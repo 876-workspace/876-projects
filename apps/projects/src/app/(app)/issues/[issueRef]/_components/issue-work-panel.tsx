@@ -8,7 +8,7 @@ import {
   ProjectsIssueRefRow,
   ProjectsRailSection,
 } from '@/design-system/layout/projects-rail'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 
 export function IssueWorkPanel({
   issue,
@@ -21,8 +21,8 @@ export function IssueWorkPanel({
   subIssues: readonly Issue[]
   canEdit: boolean
 }) {
-  const milestoneNoun = termLabel('milestone')
-  const milestoneLower = milestoneNoun.toLowerCase()
+  const goalNoun = GOAL_SINGULAR
+  const goalLower = GOAL_LOWER
   const [showAll, setShowAll] = useState(false)
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
   const completed = subIssues.filter(
@@ -62,9 +62,9 @@ export function IssueWorkPanel({
               <span className="text-fg-muted">—</span>
             )}
           </dd>
-          <dt className="text-fg-muted">{milestoneNoun}</dt>
-          <dd className={issue.milestone ? 'text-fg' : 'text-fg-muted'}>
-            {issue.milestone?.name ?? `No ${milestoneNoun.toLowerCase()}`}
+          <dt className="text-fg-muted">{goalNoun}</dt>
+          <dd className={issue.goal ? 'text-fg' : 'text-fg-muted'}>
+            {issue.goal?.name ?? `No ${goalNoun.toLowerCase()}`}
           </dd>
         </dl>
         {subIssues.length && !isContainer ? (
@@ -107,7 +107,7 @@ export function IssueWorkPanel({
           </>
         ) : isContainer ? (
           <p className="text-fg-muted text-xs">
-            Child work is grouped by {milestoneLower} in the Overview.
+            Child work is grouped by {goalLower} in the Overview.
           </p>
         ) : (
           <p className="text-fg-muted text-xs">No sub-items.</p>

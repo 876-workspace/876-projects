@@ -5,7 +5,7 @@ export type AttachmentLinkRow = {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   url: string
   name: string | null
   clientVisible: boolean
@@ -20,7 +20,7 @@ export type SerializedAttachmentLink = {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   url: string
   name: string | null
   clientVisible: boolean
@@ -44,7 +44,7 @@ export function serializeAttachmentLink(
     tenantId: row.tenantId,
     projectId: row.projectId,
     issueId: row.issueId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     url: row.url,
     name: row.name,
     clientVisible: row.clientVisible,

@@ -2,7 +2,7 @@
 
 import type {
   CustomField,
-  Milestone,
+  Goal,
   Project,
   WorkItemType,
   WorkflowState,
@@ -22,7 +22,7 @@ import { useState, type FormEvent } from 'react'
 
 import {
   customFieldsClient,
-  milestonesClient,
+  goalsClient,
   workItemTypesClient,
   workflowStatesClient,
 } from '@/lib/client'
@@ -39,8 +39,8 @@ type Props =
       initialError?: ClientAppError | null
     }
   | {
-      kind: 'milestones'
-      items: Milestone[]
+      kind: 'goals'
+      items: Goal[]
       projects: Project[]
       initialError?: ClientAppError | null
     }
@@ -109,7 +109,7 @@ export function WorkStructureSettings(props: Props) {
   const [name, setName] = useState('')
   const [key, setKey] = useState('')
   const [color, setColor] = useState('#6b7280')
-  const [milestoneProjectId, setMilestoneProjectId] = useState('')
+  const [goalProjectId, setGoalProjectId] = useState('')
   const [fieldType, setFieldType] = useState<CustomFieldType>('text')
   const [optionsText, setOptionsText] = useState('')
   const [required, setRequired] = useState(false)
@@ -122,7 +122,7 @@ export function WorkStructureSettings(props: Props) {
   const title = {
     'work-item-types': 'Work item types',
     'workflow-states': 'Workflow states',
-    milestones: 'Milestones',
+    goals: 'Goals',
     'custom-fields': 'Custom fields',
   }[props.kind]
 
@@ -162,11 +162,11 @@ export function WorkStructureSettings(props: Props) {
         category: 'unstarted',
         color,
       })
-    } else if (props.kind === 'milestones') {
-      result = await milestonesClient.create({
+    } else if (props.kind === 'goals') {
+      result = await goalsClient.create({
         key: resourceKey,
         name: name.trim(),
-        projectId: milestoneProjectId,
+        projectId: goalProjectId,
       })
     } else {
       result = await customFieldsClient.create({
@@ -185,7 +185,7 @@ export function WorkStructureSettings(props: Props) {
     }
     setName('')
     setKey('')
-    setMilestoneProjectId('')
+    setGoalProjectId('')
     setFieldType('text')
     setOptionsText('')
     setRequired(false)
@@ -202,8 +202,8 @@ export function WorkStructureSettings(props: Props) {
         ? await workItemTypesClient.delete(id)
         : props.kind === 'workflow-states'
           ? await workflowStatesClient.delete(id)
-          : props.kind === 'milestones'
-            ? await milestonesClient.delete(id)
+          : props.kind === 'goals'
+            ? await goalsClient.delete(id)
             : await customFieldsClient.delete(id)
     setPending(false)
     if (result.error) setError(result.error)
@@ -238,12 +238,12 @@ export function WorkStructureSettings(props: Props) {
               placeholder={keyFromName(name) || 'auto-generated'}
             />
           </ProjectsFormRow>
-          {props.kind === 'milestones' ? (
+          {props.kind === 'goals' ? (
             <ProjectsFormRow label="Project" htmlFor="project" required>
               <ProjectsNativeSelect
                 id="project"
-                value={milestoneProjectId}
-                onChange={(event) => setMilestoneProjectId(event.target.value)}
+                value={goalProjectId}
+                onChange={(event) => setGoalProjectId(event.target.value)}
                 className="w-full"
               >
                 <option value="">Select a project…</option>
@@ -335,7 +335,7 @@ export function WorkStructureSettings(props: Props) {
               disabled={
                 !name.trim() ||
                 pending ||
-                (props.kind === 'milestones' && !milestoneProjectId) ||
+                (props.kind === 'goals' && !goalProjectId) ||
                 (props.kind === 'custom-fields' &&
                   optionField &&
                   !optionsText.trim())

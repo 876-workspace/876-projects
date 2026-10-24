@@ -53,7 +53,7 @@ const sampleIssue: Issue = {
   typeKey: 'task',
   type: sampleType,
   state: sampleState,
-  milestone: null,
+  goal: null,
   taskListId: null,
   cycleId: null,
   customFields: [],

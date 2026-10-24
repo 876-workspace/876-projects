@@ -17,23 +17,16 @@ import {
 } from '../delivery.policy-service.js'
 import * as executions from '../delivery.execution-service.js'
 import * as reports from '../delivery.report-service.js'
-import * as milestones from '../delivery.plan-service.js'
+import * as goals from '../delivery.plan-service.js'
 import * as tasks from '../../run-tasks/index.js'
 import * as sessions from '../../harness-sessions/index.js'
-import { claimPresence } from '../../harness-sessions/harness-session.repository.js'
 import {
   getCompactRunContext,
   getRunContext,
 } from '../delivery.context-service.js'
 import { reconcile } from '../../software/software.reconcile.js'
-import { applyDocsOperation } from '../../docs/docs.apply.js'
 import { publishDraft } from '../../docs/docs.revisions.js'
 import { taskLifecycleTimestamps } from '../../run-tasks/run-task.lifecycle.js'
-import {
-  ingestNativeChecklist,
-  listNativeChecklists,
-} from '../../run-tasks/native-checklist.service.js'
-import { listActiveWork } from '../delivery.active-service.js'
 import { canMerge } from '@876/projects/contracts'
 
 function data<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
@@ -72,15 +65,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: executionId },
         data: { status: 'running', startedAt: BigInt(now) },
       })
-      if (sessionId !== null) {
-        await claimPresence(
-          tenantId,
-          sessionId,
-          executionId,
-          'foundation-lease',
-          BigInt(now)
-        )
-      }
     }
     beforeEach(async () => {
       const suffix = randomUUID()
@@ -131,159 +115,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     })
     afterEach(async () => {
-      await prisma.nativeChecklistSnapshot.deleteMany({ where: { tenantId } })
       await prisma.workAuthorizationEvent.deleteMany({ where: { tenantId } })
       await prisma.harnessSession.deleteMany({ where: { tenantId } })
       await prisma.tenant.delete({ where: { id: tenantId } })
     })
     afterAll(disconnectDb)
-
-    it('persists isolated authorization and projects raw Muse todos without semantic pollution', async () => {
-      data(
-        await updateDevelopmentPolicy(organizationId, projectId, {
-          nativeTaskSync: true,
-        })
-      )
-      const a = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'muse-code',
-          externalSessionId: 'native-a',
-        })
-      ).session
-      const b = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'muse-code',
-          externalSessionId: 'native-b',
-        })
-      ).session
-      const evidence = {
-        issueId,
-        sourceRef: 'initial',
-        authorizedActions: ['implement', 'integrate'] as const,
-        prohibitions: ['merge'],
-        evidenceQuote: 'Implement and open the PR; do not merge.',
-        source: 'user' as const,
-      }
-      data(
-        await sessions.recordAuthorization(organizationId, a.id, {
-          ...evidence,
-          authorizedActions: [...evidence.authorizedActions],
-        })
-      )
-      data(
-        await sessions.recordAuthorization(organizationId, b.id, {
-          ...evidence,
-          authorizedActions: ['record'],
-          prohibitions: [],
-        })
-      )
-      data(
-        await sessions.recordAuthorization(organizationId, a.id, {
-          ...evidence,
-          sourceRef: 'fix',
-          authorizedActions: ['fix'],
-          prohibitions: [],
-        })
-      )
-      const permission = data(
-        await sessions.currentAuthorization(organizationId, a.id, issueId)
-      ).permission
-      expect(canMerge(permission)).toBe(false)
-      expect(
-        data(await sessions.currentAuthorization(organizationId, b.id, issueId))
-          .permission.authorizedActions
-      ).toEqual(['record'])
-      expect(
-        data(await sessions.currentAuthorization(organizationId, a.id, issueId))
-          .permission
-      ).toEqual(permission)
-      const invalid = await tasks.createTask(organizationId, issueId, {
-        title: 'Implement phase 1: authorization',
-        runId,
-      })
-      expect(invalid.error?.code).toBe('projects/task-structural-wrapper')
-      expect(await prisma.runTask.count({ where: { issueId } })).toBe(0)
-      data(
-        await ingestNativeChecklist(organizationId, runId, {
-          source: {
-            harnessKey: 'muse-code',
-            sessionId: a.id,
-            listId: `native-todos:${runId}`,
-          },
-          revision: 1,
-          tasks: [
-            {
-              externalTaskId: 'bad',
-              title: 'Implement phase 1: authorization',
-              taskClass: 'work',
-            },
-            {
-              externalTaskId: 'system',
-              title: 'Verify Live presence',
-              taskClass: 'work',
-            },
-            {
-              externalTaskId: 'work',
-              title: 'Map Muse events',
-              activeForm: 'Mapping Muse events',
-              content: 'Map Muse events',
-              status: 'in-progress',
-              taskClass: 'work',
-            },
-          ],
-        })
-      )
-      const semantic = data(await tasks.listRunTasks(organizationId, runId))
-      expect(semantic).toHaveLength(1)
-      expect(semantic[0]).toMatchObject({
-        title: 'Map Muse events',
-        activeForm: 'Mapping Muse events',
-        content: 'Map Muse events',
-        taskClass: 'work',
-      })
-      const raw = data(await listNativeChecklists(organizationId, runId))
-      expect(raw[0]?.syncStatus).toBe('synced')
-      expect(raw[0]?.items).toEqual([
-        expect.objectContaining({
-          title: 'Implement phase 1: authorization',
-          headlineEligible: false,
-        }),
-        expect.objectContaining({
-          title: 'Verify Live presence',
-          effectiveTaskClass: 'system',
-          headlineEligible: false,
-        }),
-        expect.objectContaining({
-          title: 'Map Muse events',
-          headlineEligible: true,
-        }),
-      ])
-      const active = data(
-        await listActiveWork(organizationId, { limit: 25 })
-      ).items.find((work) => work.issue.id === issueId)
-      expect(active?.taskCounts).toMatchObject({ total: 1, inProgress: 1 })
-      expect(active?.taskPreview?.current[0]?.activeForm).toBe(
-        'Mapping Muse events'
-      )
-      data(
-        await sessions.recordAuthorization(organizationId, a.id, {
-          ...evidence,
-          sourceRef: 'merge',
-          authorizedActions: ['integrate'],
-          prohibitions: [],
-          liftProhibitions: ['merge'],
-        })
-      )
-      expect(
-        canMerge(
-          data(
-            await sessions.currentAuthorization(organizationId, a.id, issueId)
-          ).permission
-        )
-      ).toBe(true)
-    })
 
     it('explicitly adopts v2 without changing legacy preferences or old Run snapshots', async () => {
       await prisma.projectDevelopmentPolicy.update({
@@ -378,296 +214,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           (item) => item.kind === 'plan'
         )?.state
       ).toBe('missing')
-    })
-
-    it('repairs tracking after terminal completion without reopening the Run', async () => {
-      data(
-        await plans.upsertPlan(organizationId, runId, {
-          bodyMarkdown:
-            'Assess the requested change locally; reconcile repository state when available.',
-        })
-      )
-      // Simulate reconciliation being unavailable: no reconciliation write
-      // occurs until after the implementation has ended.
-      const session = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'codex',
-        })
-      ).session
-      const execution = data(
-        await executions.createExecution(organizationId, runId, {
-          role: 'implementer',
-          harnessSessionId: session.id,
-          rawModelIdentifier: 'local-pilot',
-        })
-      )
-      await admitExecution(session.id, execution.id)
-      // Reports are claims from admitted executions: submit the final report
-      // before terminalizing the worker.
-      data(
-        await reports.createExecutionReport(organizationId, execution.id, {
-          kind: 'implementation',
-          status: 'final',
-          result: 'completed',
-          bodyMarkdown: 'No source changes required.',
-          title: 'Local pilot',
-        })
-      )
-      data(
-        await executions.updateExecution(organizationId, execution.id, {
-          status: 'completed',
-        })
-      )
-      data(
-        await executions.createCheck(organizationId, runId, {
-          name: 'Local assessment',
-          kind: 'manual-review',
-          status: 'passed',
-        })
-      )
-      data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
-      const completed = data(
-        await runs.completeRun(
-          organizationId,
-          runId,
-          {
-            result: 'completed',
-            completionSummary:
-              'No repository changes; reconciliation deferred.',
-          },
-          'user'
-        )
-      )
-      const sessionBefore = await prisma.harnessSession.findUniqueOrThrow({
-        where: { id: session.id },
-      })
-      // Attributed verification requires a currently admitted author, and the
-      // terminalized worker no longer qualifies; the delayed manual check is
-      // therefore unattributed. The heartbeat must still not move.
-      data(
-        await executions.createCheck(organizationId, runId, {
-          name: 'Delayed verification',
-          kind: 'manual-review',
-          status: 'passed',
-        })
-      )
-      const sessionAfter = await prisma.harnessSession.findUniqueOrThrow({
-        where: { id: session.id },
-      })
-      expect(sessionAfter.lastSeenAt).toBe(sessionBefore.lastSeenAt)
-      const before = data(await getCompactRunContext(organizationId, runId))
-      expect(before.trackingHealth.status).toBe('attention-required')
-      expect(
-        before.trackingHealth.requirements.find(
-          (item) => item.kind === 'reconciliation'
-        )?.state
-      ).toBe('missing')
-      expect(
-        before.executions.filter(
-          (item) => item.status === 'running' || item.status === 'queued'
-        )
-      ).toHaveLength(0)
-      data(
-        await reconcile(organizationId, projectId, {
-          runId,
-          executionId: execution.id,
-          sourceRef: `local-pilot:${runId}`,
-          changes: [],
-          entities: [],
-          contracts: [],
-          behavioralHints: [],
-        })
-      )
-      const after = data(await getCompactRunContext(organizationId, runId))
-      expect(after.run.status).toBe('completed')
-      expect(
-        Number(
-          (
-            await prisma.run.findUniqueOrThrow({
-              where: { id: runId },
-            })
-          ).completedAt
-        )
-      ).toBe(completed.completedAt)
-      expect(
-        after.trackingHealth.requirements.filter(
-          (item) => item.state !== 'satisfied' && item.state !== 'not-required'
-        )
-      ).toEqual([])
-      expect(after.trackingHealth.status).toBe('complete')
-      const entity = await prisma.softwareEntity.create({
-        data: {
-          id: generateId('softwareEntity'),
-          tenantId,
-          projectId,
-          key: 'pilot-feature',
-          name: 'Pilot feature',
-          kind: 'feature',
-          createdAt: stamp,
-          updatedAt: stamp,
-        },
-      })
-      const binding = await prisma.softwareBinding.create({
-        data: {
-          id: generateId('softwareBinding'),
-          tenantId,
-          repositoryId: null,
-          kind: 'path',
-          locator: 'apps/pilot',
-          identityKey: `pilot-${randomUUID()}`,
-          contractFingerprint: 'fp1:text:old',
-          fingerprintType: 'text',
-          createdAt: stamp,
-        },
-      })
-      await prisma.softwareBindingLink.create({
-        data: {
-          id: generateId('softwareBindingLink'),
-          tenantId,
-          projectId,
-          bindingId: binding.id,
-          ownerType: 'software-entity',
-          ownerId: entity.id,
-          role: 'implementation',
-          createdAt: stamp,
-          updatedAt: stamp,
-        },
-      })
-      // A moved contract with no Docs update opens a Tier 1 obligation and
-      // fails Docs health; the agent cannot declare it away.
-      const impacted = data(
-        await reconcile(organizationId, projectId, {
-          runId,
-          executionId: execution.id,
-          sourceRef: `pilot-impact:${runId}`,
-          changes: [],
-          entities: [
-            {
-              entityRef: entity.id,
-              relation: 'touched' as const,
-              rereadPaths: [],
-            },
-          ],
-          contracts: [
-            {
-              path: 'apps/pilot/feature.ts',
-              type: 'text',
-              fingerprint: 'fp1:text:new',
-            },
-          ],
-          behavioralHints: [],
-        })
-      )
-      expect(impacted.docsHealth).toBe('failing')
-      expect(impacted.obligations?.open).toBe(1)
-      expect(
-        data(await getCompactRunContext(organizationId, runId)).trackingHealth
-          .status
-      ).toBe('attention-required')
-      // Repair through docs_apply, then re-reconcile to verified clean.
-      const patched = data(
-        await applyDocsOperation(organizationId, projectId, {
-          operation: 'patch',
-          createPage: {
-            key: 'pilot-feature',
-            title: 'Pilot feature',
-            summary: 'Pilot feature inputs, outputs, and access requirements.',
-            entityId: entity.id,
-            mode: 'reference',
-            audience: 'developer',
-            visibility: 'internal',
-          },
-          sections: [
-            {
-              key: 'reference',
-              title: 'Reference',
-              order: 1,
-              owner: 'authored',
-              bodyMarkdown: 'Reference repaired after implementation ended.',
-              contentFormat: 'markdown',
-            },
-          ],
-          runId,
-          executionId: execution.id,
-          draftedBy: { kind: 'execution', id: execution.id },
-        })
-      )
-      expect(patched.operation).toBe('patch')
-      if (patched.operation !== 'patch') throw new Error('expected patch')
-      // Post-merge satisfaction requires an actual publication: the run may
-      // accept the addressed draft, but the touched concept's documentation
-      // debt only closes when the draft publishes.
-      data(
-        await publishDraft(organizationId, projectId, patched.revisionId, {
-          mergeRevision: `foundation-merge-${runId}`,
-        })
-      )
-      const repairedHealth = data(
-        await reconcile(organizationId, projectId, {
-          runId,
-          executionId: execution.id,
-          sourceRef: `pilot-repaired:${runId}`,
-          changes: [],
-          // The repair reconciliation re-attests the touched concept so the
-          // per-concept Docs link refreshes against the published state;
-          // without it the run-level health cleans while the touched-concept
-          // tracking debt stays visible.
-          entities: [
-            {
-              entityRef: entity.id,
-              relation: 'touched' as const,
-              rereadPaths: [],
-            },
-          ],
-          contracts: [
-            {
-              path: 'apps/pilot/feature.ts',
-              type: 'text',
-              fingerprint: 'fp1:text:new',
-            },
-          ],
-          behavioralHints: [],
-        })
-      )
-      expect(repairedHealth.docsHealth).toBe('clean')
-      const obligation = await prisma.docsObligation.findFirstOrThrow({
-        where: { tenantId, projectId, runId },
-      })
-      const repaired = data(await runs.retrieveRun(organizationId, runId))
-      expect(repaired.documentationEvidence).toEqual([
-        {
-          docsRevisionId: patched.revisionId,
-          pageId: patched.pageId,
-          entityId: entity.id,
-          obligationId: obligation.id,
-        },
-      ])
-      expect(repaired.completedAt).toBe(completed.completedAt)
-      const fullContext = runContextSchema.parse(
-        data(await getRunContext(organizationId, runId))
-      )
-      expect(fullContext.trackingHealth.status).toBe('complete')
-      expect(fullContext.verification.failedChecks).toEqual([])
-      expect(
-        compactRunContextSchema.parse(
-          data(await getCompactRunContext(organizationId, runId))
-        ).trackingHealth.status
-      ).toBe('complete')
-      expect(
-        data(await getCompactRunContext(organizationId, runId)).trackingHealth
-          .status
-      ).toBe('complete')
-      expect(
-        after.trackingHealth.requirements.find(
-          (item) => item.kind === 'reconciliation'
-        )?.state
-      ).toBe('satisfied')
-      expect(
-        after.executions.filter(
-          (item) => item.status === 'running' || item.status === 'queued'
-        )
-      ).toHaveLength(0)
     })
 
     it('pins immutable plan body/title/summary/version and returns completed plans', async () => {
@@ -946,287 +492,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toHaveLength(2)
     })
 
-    it('updates unversioned snapshots idempotently and hashes effective task order', async () => {
-      data(
-        await updateDevelopmentPolicy(organizationId, projectId, {
-          nativeTaskSync: true,
-        })
-      )
-      const session = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'codex-cli',
-        })
-      ).session
-      const source = {
-        sessionId: session.id,
-        harnessKey: 'codex-cli',
-        listId: 'optional-revision',
-      }
-      const rows = [
-        { externalTaskId: 'a', title: 'A', status: 'pending' as const },
-        { externalTaskId: 'b', title: 'B', status: 'pending' as const },
-      ]
-      const first = data(
-        await tasks.syncTasks(organizationId, runId, { source, tasks: rows })
-      )
-      expect(first.revision).toBe(1)
-      expect(
-        data(
-          await tasks.syncTasks(organizationId, runId, { source, tasks: rows })
-        ).revision
-      ).toBe(1)
-      const running = rows.map((row) => ({
-        ...row,
-        status: 'in-progress' as const,
-      }))
-      expect(
-        data(
-          await tasks.syncTasks(organizationId, runId, {
-            source,
-            tasks: running,
-          })
-        ).revision
-      ).toBe(2)
-      const completed = rows.map((row) => ({
-        ...row,
-        status: 'completed' as const,
-      }))
-      expect(
-        data(
-          await tasks.syncTasks(organizationId, runId, {
-            source,
-            tasks: completed,
-          })
-        ).revision
-      ).toBe(3)
-      data(
-        await tasks.syncTasks(organizationId, runId, {
-          source,
-          revision: 4,
-          tasks: completed,
-        })
-      )
-      expect(
-        (
-          await tasks.syncTasks(organizationId, runId, {
-            source,
-            revision: 4,
-            tasks: [...completed].reverse(),
-          })
-        ).error?.code
-      ).toBe('projects/stale-task-revision')
-      const secondRun = data(
-        await runs.createRun(organizationId, issueId, {
-          title: 'Same native source, next run',
-        })
-      ).run.id
-      data(
-        await tasks.syncTasks(organizationId, secondRun, {
-          source,
-          tasks: completed,
-        })
-      )
-      const canonical = data(
-        await tasks.listIssueTasks(organizationId, issueId)
-      )
-      expect(canonical).toHaveLength(2)
-      expect(canonical.map((task) => task.position)).toEqual([0, 1])
-      const history = data(
-        await tasks.listAttempts(organizationId, canonical[0].id)
-      )
-      expect(
-        history.map((attempt) => [
-          attempt.runId,
-          attempt.attemptNumber,
-          attempt.status,
-        ])
-      ).toEqual([
-        [runId, 1, 'completed'],
-        [secondRun, 1, 'completed'],
-      ])
-    })
-
-    it('syncs child-first snapshots, run attempts, retries and concurrent first snapshots', async () => {
-      data(
-        await updateDevelopmentPolicy(organizationId, projectId, {
-          nativeTaskSync: true,
-        })
-      )
-      const session = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'codex',
-        })
-      ).session
-      const input = {
-        source: {
-          sessionId: session.id,
-          harnessKey: 'codex',
-          listId: 'native',
-        },
-        revision: 1,
-        tasks: [
-          {
-            externalTaskId: 'child',
-            title: 'Child',
-            parentExternalTaskId: 'parent',
-            status: 'in-progress' as const,
-          },
-          { externalTaskId: 'parent', title: 'Parent' },
-        ],
-      }
-      const results = await Promise.all([
-        tasks.syncTasks(organizationId, runId, input),
-        tasks.syncTasks(organizationId, runId, input),
-      ])
-      results.forEach(data)
-      expect(await prisma.runTask.count({ where: { tenantId } })).toBe(2)
-      const current = data(await tasks.listRunTasks(organizationId, runId))
-      expect(current.every((row) => row.runAttempt !== null)).toBe(true)
-      expect(current.find((row) => row.title === 'Child')?.parentTaskId).toBe(
-        current.find((row) => row.title === 'Parent')?.id
-      )
-      data(
-        await tasks.syncTasks(organizationId, runId, {
-          ...input,
-          revision: 2,
-          tasks: input.tasks.map((row) => ({ ...row, status: 'completed' })),
-        })
-      )
-      data(
-        await tasks.syncTasks(organizationId, runId, { ...input, revision: 3 })
-      )
-      expect(
-        await prisma.runTaskAttempt.count({
-          where: { tenantId, attemptNumber: 2 },
-        })
-      ).toBe(2)
-      const cycle = await tasks.syncTasks(organizationId, runId, {
-        ...input,
-        revision: 4,
-        tasks: [
-          { externalTaskId: 'x', title: 'X', parentExternalTaskId: 'y' },
-          { externalTaskId: 'y', title: 'Y', parentExternalTaskId: 'x' },
-        ],
-      })
-      expect(cycle.error?.code).toBe('projects/invalid-request')
-    })
-
-    it('persists the maximum bounded native snapshot and updates attempts in batches', async () => {
-      data(
-        await updateDevelopmentPolicy(organizationId, projectId, {
-          nativeTaskSync: true,
-        })
-      )
-      const session = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'codex-cli',
-        })
-      ).session
-      const input = {
-        source: {
-          sessionId: session.id,
-          harnessKey: 'codex-cli',
-          listId: 'bounded',
-        },
-        revision: 1,
-        tasks: Array.from({ length: 200 }, (_, index) => ({
-          externalTaskId: `task-${index}`,
-          title: `Task ${index}`,
-          status: 'pending' as const,
-        })),
-      }
-      data(await tasks.syncTasks(organizationId, runId, input))
-      data(
-        await tasks.syncTasks(organizationId, runId, {
-          ...input,
-          revision: 2,
-          tasks: input.tasks.map((row) => ({ ...row, status: 'completed' })),
-        })
-      )
-      expect(
-        await prisma.runTaskAttempt.count({
-          where: { tenantId, runId, status: 'completed' },
-        })
-      ).toBe(200)
-      expect(await prisma.runTask.count({ where: { tenantId } })).toBe(200)
-    })
-
-    it('does not cancel manual or multi-source canonical tasks on authoritative omission', async () => {
-      data(
-        await updateDevelopmentPolicy(organizationId, projectId, {
-          nativeTaskSync: true,
-        })
-      )
-      const session = data(
-        await sessions.createOrResumeSession(organizationId, {
-          projectId,
-          harnessKey: 'codex',
-        })
-      ).session
-      const input = {
-        source: {
-          sessionId: session.id,
-          harnessKey: 'codex',
-          listId: 'native',
-        },
-        revision: 1,
-        tasks: [
-          {
-            externalTaskId: 'one',
-            title: 'Manual promoted',
-            status: 'in-progress' as const,
-          },
-          {
-            externalTaskId: 'two',
-            title: 'Multi-source',
-            status: 'in-progress' as const,
-          },
-        ],
-      }
-      data(await tasks.syncTasks(organizationId, runId, input))
-      const current = data(await tasks.listRunTasks(organizationId, runId))
-      const manual = current.find((row) => row.title === 'Manual promoted')!,
-        multi = current.find((row) => row.title === 'Multi-source')!
-      await prisma.runTask.update({
-        where: { id: manual.id },
-        data: { origin: 'projects' },
-      })
-      await prisma.runTaskSyncLink.create({
-        data: {
-          id: randomUUID(),
-          tenantId,
-          taskId: multi.id,
-          harnessSessionId: session.id,
-          harnessKey: 'codex',
-          externalListId: 'other',
-          externalTaskId: 'multi',
-          lastSyncedAt: stamp,
-        },
-      })
-      data(
-        await tasks.syncTasks(organizationId, runId, {
-          ...input,
-          revision: 2,
-          tasks: [],
-          authoritative: true,
-        })
-      )
-      expect(
-        data(await tasks.retrieveTask(organizationId, manual.id)).status
-      ).toBe('in-progress')
-      expect(
-        data(await tasks.retrieveTask(organizationId, multi.id)).status
-      ).toBe('in-progress')
-      expect(
-        data(await tasks.listRunTasks(organizationId, runId)).find(
-          (row) => row.id === manual.id
-        )?.runAttempt?.status
-      ).toBe('canceled')
-    })
-
     it('rejects cross-project sessions on execution create/update and accepts neutral sessions', async () => {
       const other = await prisma.project.create({
         data: {
@@ -1348,7 +613,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       data(
-        await milestones.createStep(organizationId, runId, {
+        await goals.createStep(organizationId, runId, {
           key: 'build',
           title: 'Build',
           kind: 'gate',
@@ -1453,7 +718,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       const brief = data(
-        await milestones.createBrief(organizationId, runId, {
+        await goals.createBrief(organizationId, runId, {
           key: 'child',
           title: 'Child task',
           bodyMarkdown: 'Implement the scoped child task',
@@ -1532,7 +797,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         ).status
       ).toBe('completed')
       expect(
-        data(await milestones.retrieveBrief(organizationId, brief.id)).status
+        data(await goals.retrieveBrief(organizationId, brief.id)).status
       ).toBe('completed')
     })
 
@@ -1591,7 +856,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
     })
 
-    it('serializes result creation against completion without terminal-run active milestones', async () => {
+    it('serializes result creation against completion without terminal-run active goals', async () => {
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const [completion, result] = await Promise.all([
         runs.completeRun(
@@ -1603,7 +868,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           },
           'user'
         ),
-        milestones.createStep(organizationId, runId, {
+        goals.createStep(organizationId, runId, {
           key: 'concurrent',
           title: 'Concurrent result',
           kind: 'gate',

@@ -101,7 +101,14 @@ function isBlockedIpv6(ip: string): boolean {
     const d = groups[7] & 0xff
     return isBlockedIpv4(`${a}.${b}.${c}.${d}`)
   }
-  if (groups[0] === 0x64 && groups[1] === 0xff9b && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) {
+  if (
+    groups[0] === 0x64 &&
+    groups[1] === 0xff9b &&
+    groups[2] === 0 &&
+    groups[3] === 0 &&
+    groups[4] === 0 &&
+    groups[5] === 0
+  ) {
     const a = groups[6] >> 8
     const b = groups[6] & 0xff
     const c = groups[7] >> 8
@@ -126,8 +133,7 @@ export function isBlockedAddress(address: string): boolean {
 }
 
 export type SafeWebhookUrl =
-  | { ok: true; hostname: string }
-  | { ok: false; reason: string }
+  { ok: true; hostname: string } | { ok: false; reason: string }
 
 function extractRawHost(rawUrl: string): string | null {
   const match = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]*)/.exec(rawUrl.trim())
@@ -150,8 +156,7 @@ function stripBrackets(host: string): string {
 }
 
 export type SyncWebhookUrlCheck =
-  | { ok: true; hostname: string; bare: string }
-  | { ok: false; reason: string }
+  { ok: true; hostname: string; bare: string } | { ok: false; reason: string }
 
 export function checkWebhookUrlSync(rawUrl: string): SyncWebhookUrlCheck {
   let parsed: URL
@@ -267,10 +272,7 @@ export function createSecureLookup(
         }
         if (wantAll) {
           ;(
-            cb as (
-              err: Error | null,
-              addresses: SecureLookupAddress[]
-            ) => void
+            cb as (err: Error | null, addresses: SecureLookupAddress[]) => void
           )(null, addresses)
           return
         }
@@ -281,9 +283,11 @@ export function createSecureLookup(
           )
           return
         }
-        ;(
-          cb as (err: Error | null, address: string, family: number) => void
-        )(null, first.address, first.family)
+        ;(cb as (err: Error | null, address: string, family: number) => void)(
+          null,
+          first.address,
+          first.family
+        )
       },
       (err: unknown) => {
         ;(cb as (err: Error | null) => void)(

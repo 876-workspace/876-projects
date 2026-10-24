@@ -122,6 +122,7 @@ describe('client / runtime', () => {
     })
     expect(Object.keys(client).sort()).toEqual([
       'activity',
+      'agentSessions',
       'automationRules',
       'baselines',
       'budgets',
@@ -143,6 +144,7 @@ describe('client / runtime', () => {
       'externalWorkItems',
       'followers',
       'gantt',
+      'goals',
       'guidance',
       'homeDashboard',
       'issueDependencies',
@@ -150,7 +152,6 @@ describe('client / runtime', () => {
       'issues',
       'labels',
       'layouts',
-      'milestones',
       'modules',
       'myWork',
       'notifications',

@@ -37,10 +37,7 @@ export async function createClient(
   return row as unknown as IntegrationClientRow
 }
 
-export async function markClientUsed(
-  id: string,
-  now: bigint
-): Promise<void> {
+export async function markClientUsed(id: string, now: bigint): Promise<void> {
   await prisma.integrationClient.update({
     where: { id },
     data: { lastUsedAt: now, updatedAt: now },

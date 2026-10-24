@@ -1,15 +1,12 @@
 import {
   decodeRunFinalizationSnapshot,
   runStatusSchema,
-  type DocsCheckpointResult,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
-import { finalizeRunDocs, recordDocsCheckpoint } from '../docs/index.js'
 import * as repository from './delivery.repository.js'
-import { requireExecutionAdmission } from './delivery.admission.service.js'
 import {
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
@@ -75,15 +72,10 @@ export async function completeRun(
       !['implementer', 'orchestrator'].includes(finalizer.role)
     )
       return { data: null, error: getError('projects/execution-not-found') }
-    const completionDenial = await requireExecutionAdmission(
-      resolved.data.id,
-      body.finalizingExecutionId
-    )
-    if (completionDenial) return { data: null, error: completionDenial }
   } else if (!body.finalizingExecutionId && !humanUserId && !systemInterruption)
     return {
       data: null,
-      error: getError('projects/admission-required', {
+      error: getError('projects/execution-required', {
         description:
           'AI completion requires finalizingExecutionId; human completion requires an authenticated user session.',
       }),
@@ -410,46 +402,7 @@ export async function completeRun(
       { runId, blockers: result.error.blockers },
       'delivery.finalization.blocked'
     )
-  let docsReflex: DocsCheckpointResult | undefined
   if (result?.data) {
-    if (result.data.result === 'completed' && !transaction) {
-      try {
-        if (body.docs && !result.data.finalization?.idempotentReplay) {
-          const checkpoint = await recordDocsCheckpoint(
-            organizationId,
-            result.data.projectId,
-            { ...body.docs, runId, checkpoint: 'completion' }
-          )
-          if (checkpoint.error) {
-            log.warn(
-              { runId, code: checkpoint.error.code },
-              'docs.needs-attention'
-            )
-            throw new Error('Final Docs observation could not be saved.')
-          }
-        }
-        docsReflex = await finalizeRunDocs(
-          organizationId,
-          result.data.projectId,
-          runId
-        )
-      } catch (error) {
-        log.warn(
-          { runId, error: error instanceof Error ? error.name : 'unknown' },
-          'docs.needs-attention'
-        )
-        docsReflex = {
-          object: 'projects.docs-checkpoint',
-          dirty: true,
-          status: 'needs-attention',
-          published: [],
-          warnings: [
-            'Docs reconciliation failed; saved observations can retry.',
-          ],
-          additionalMcpCalls: 0,
-        }
-      }
-    }
     log.info(
       { runId, result: result.data.result },
       result.data.finalization?.idempotentReplay
@@ -468,9 +421,7 @@ export async function completeRun(
       log.info({ runId }, 'delivery.interrupted')
   }
   return (
-    (result?.data && docsReflex
-      ? { data: { ...result.data, docsReflex }, error: null }
-      : result) ?? {
+    result ?? {
       data: null,
       error: getError(
         systemInterruption

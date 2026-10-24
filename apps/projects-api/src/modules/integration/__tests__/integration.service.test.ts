@@ -52,10 +52,10 @@ describe('createClient', () => {
   })
 
   it('returns the plaintext secret once and stores only its hash', async () => {
-    repository.createClient.mockImplementationOnce(async (data: {
-      secretHash: string
-      keyPrefix: string
-    }) => row({ secretHash: data.secretHash, keyPrefix: data.keyPrefix }))
+    repository.createClient.mockImplementationOnce(
+      async (data: { secretHash: string; keyPrefix: string }) =>
+        row({ secretHash: data.secretHash, keyPrefix: data.keyPrefix })
+    )
     const result = await service.createClient({
       organizationId: 'org_1',
       name: 'Sync',

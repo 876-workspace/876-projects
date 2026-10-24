@@ -25,7 +25,8 @@ export function requestModules(req: Request): Promise<string[] | null> {
 export function requireModules(...modules: string[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
     const effective = await requestModules(req)
-    if (!effective) return sendProjectsError(res, 'projects/identity-unavailable')
+    if (!effective)
+      return sendProjectsError(res, 'projects/identity-unavailable')
     if (!modules.every((module) => effective.includes(module)))
       return sendProjectsError(res, 'projects/forbidden')
     next()

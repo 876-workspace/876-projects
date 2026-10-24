@@ -29,8 +29,8 @@ export function triggerSubjectType(
   trigger: AutomationTrigger
 ): AutomationSubjectType {
   switch (trigger) {
-    case 'milestone.completed':
-      return 'milestone'
+    case 'goal.completed':
+      return 'goal'
     case 'time-entry.submitted':
       return 'time-entry'
     case 'budget.threshold-reached':
@@ -78,15 +78,15 @@ export async function buildSubjectSnapshot(
             startDate: scalar(issue.plannedStartDate),
             estimate: scalar(issue.estimate),
             labels: issue.labels.map((label) => label.id),
-            milestone: scalar(issue.milestone?.id ?? null),
+            goal: scalar(issue.goal?.id ?? null),
             taskList: scalar(issue.taskListId),
           },
         },
         error: null,
       }
     }
-    case 'milestone': {
-      const result = await workStructure.retrieveMilestone(
+    case 'goal': {
+      const result = await workStructure.retrieveGoal(
         organizationId,
         subjectId
       )
@@ -96,19 +96,19 @@ export async function buildSubjectSnapshot(
           error:
             result.error ?? getError('projects/automation-subject-not-found'),
         }
-      const milestone = result.data
+      const goal = result.data
       return {
         snapshot: {
           subjectType,
-          subjectId: milestone.id,
-          projectId: milestone.projectId,
+          subjectId: goal.id,
+          projectId: goal.projectId,
           values: {
-            title: scalar(milestone.name),
-            description: scalar(milestone.description),
-            state: scalar(milestone.status),
-            assignee: scalar(milestone.ownerUserId),
-            startDate: scalar(milestone.startDate),
-            dueDate: scalar(milestone.targetDate),
+            title: scalar(goal.name),
+            description: scalar(goal.description),
+            state: scalar(goal.status),
+            assignee: scalar(goal.ownerUserId),
+            startDate: scalar(goal.startDate),
+            dueDate: scalar(goal.targetDate),
           },
         },
         error: null,

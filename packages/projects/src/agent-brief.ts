@@ -43,7 +43,7 @@ export type AgentBriefInput = {
   commentNotice?: string | null
   projectName?: string | null
   assigneeLabel?: string | null
-  milestoneLabel?: string | null
+  goalLabel?: string | null
   appOrigin?: string | null
   doneStatusKeys?: readonly string[]
 }
@@ -102,7 +102,7 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     ['Type', display(issue.type?.name, issue.typeKey)],
     ['Priority', formatPriority(issue.priority)],
     ['Assignee', display(input.assigneeLabel, 'Unassigned')],
-    ['Milestone', display(input.milestoneLabel)],
+    ['Goal', display(input.goalLabel)],
     [
       'Labels',
       issue.labels.length > 0

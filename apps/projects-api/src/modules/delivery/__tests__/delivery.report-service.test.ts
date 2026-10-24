@@ -138,21 +138,6 @@ function create(overrides: Record<string, unknown> = {}) {
 }
 
 describe('execution report domain', () => {
-  it('denies report creation while the execution is unadmitted', async () => {
-    mocks.admission.requireExecutionAdmission.mockResolvedValue({
-      code: 'projects/admission-required',
-      message: 'denied',
-      httpStatus: 409,
-    })
-    const result = await service.createExecutionReport('org_1', 'agex_1', {
-      bodyMarkdown: 'Unobserved claim',
-      status: 'final',
-      result: 'completed',
-    })
-    expect(result.error?.code).toBe('projects/admission-required')
-    expect(mocks.reports.withReportWrite).not.toHaveBeenCalled()
-  })
-
   it('enforces final result inside the service independently of HTTP validation', async () => {
     const result = await service.createExecutionReport('org_1', 'agex_1', {
       bodyMarkdown: 'Missing result',

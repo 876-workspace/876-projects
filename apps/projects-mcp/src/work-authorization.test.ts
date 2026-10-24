@@ -111,7 +111,7 @@ describe('production work mutation authorization', () => {
       mockIssue.id
     )
   })
-  it.each(['run_steps_create', 'execution_create', 'run_tasks_sync'])(
+  it.each(['run_steps_create', 'execution_create'])(
     'fails closed when %s cannot resolve the Run',
     async (tool) => {
       vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({

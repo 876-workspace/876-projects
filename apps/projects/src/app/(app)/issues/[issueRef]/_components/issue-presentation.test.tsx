@@ -31,7 +31,7 @@ function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
     typeKey: 'task',
     type: { name: 'Task', hierarchyLevel: 1 },
     state: { name: 'In Progress', category: 'started' },
-    milestone: null,
+    goal: null,
     taskListId: null,
     cycleId: null,
     customFields: [],
@@ -127,7 +127,7 @@ describe('IssueOverview', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue({
-          type: { name: 'Goal', hierarchyLevel: 2 },
+          type: { name: 'Epic', hierarchyLevel: 2 },
         })}
 
         subIssues={[
@@ -142,18 +142,18 @@ describe('IssueOverview', () => {
     expect(markup).toContain('role="progressbar"')
   })
 
-  it('groups child work by milestone', () => {
+  it('groups child work by goal', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue({
-          type: { name: 'Goal', hierarchyLevel: 2 },
+          type: { name: 'Epic', hierarchyLevel: 2 },
         })}
 
         subIssues={[makeIssue({ id: 's1' })]}
       />
     )
 
-    expect(markup).toContain('Child work by milestone')
+    expect(markup).toContain('Child work by goal')
     expect(markup).not.toContain('Child work by phase')
   })
 })
@@ -188,17 +188,17 @@ describe('IssueMetaRail', () => {
     expect(markup).toContain('Overdue')
   })
 
-  it('shows Goal for the goal type', () => {
+  it('shows custom issue type names', () => {
     const markup = renderToStaticMarkup(
       <IssueMetaRail
         issue={makeIssue({
-          typeKey: 'goal',
-          type: { key: 'goal', name: 'Goal', hierarchyLevel: 2 },
+          typeKey: 'initiative',
+          type: { key: 'initiative', name: 'Initiative', hierarchyLevel: 2 },
         })}
       />
     )
 
-    expect(markup).toContain('Goal')
+    expect(markup).toContain('Initiative')
     expect(markup).not.toContain('Epic')
   })
 })

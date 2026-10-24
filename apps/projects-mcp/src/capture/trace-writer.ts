@@ -27,7 +27,9 @@ export function toTraceEvent(
   const metadata: AgentTraceEvent['metadata'] = {}
   for (const [key, value] of Object.entries(event.metadata)) {
     if (
-      /payload|input|output|body|content|env|header|secret|token|password/i.test(key)
+      /payload|input|output|body|content|env|header|secret|token|password/i.test(
+        key
+      )
     )
       continue
     if (

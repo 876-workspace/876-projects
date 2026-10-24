@@ -39,7 +39,7 @@ export const workflowStateInputSchema = z.strictObject({
   position: positionSchema,
 })
 
-export const milestoneInputSchema = z.strictObject({
+export const goalInputSchema = z.strictObject({
   projectId: z.string().trim().min(1),
   key: keySchema,
   name: z.string().trim().min(1).max(100),
@@ -126,7 +126,7 @@ export const updateWorkflowStateInputSchema = workflowStateInputSchema
   .omit({ key: true })
   .partial()
   .refine((input) => Object.keys(input).length > 0)
-export const updateMilestoneInputSchema = milestoneInputSchema
+export const updateGoalInputSchema = goalInputSchema
   .omit({ projectId: true, key: true })
   .partial()
   .refine((input) => Object.keys(input).length > 0)
@@ -143,12 +143,12 @@ export const updateCustomFieldInputSchema = z
   .refine((input) => Object.keys(input).length > 0)
   .superRefine((data, ctx) => validateOptions(data, ctx))
 
-const milestoneKeySchema = z
+const goalKeySchema = z
   .string()
   .trim()
   .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
-const milestoneFieldTypeSchema = z.enum([
+const goalFieldTypeSchema = z.enum([
   'text',
   'textarea',
   'number',
@@ -161,12 +161,12 @@ const milestoneFieldTypeSchema = z.enum([
   'url',
 ])
 
-const milestoneOptionSchema = z.strictObject({
-  key: milestoneKeySchema,
+const goalOptionSchema = z.strictObject({
+  key: goalKeySchema,
   label: z.string().trim().min(1).max(100),
 })
 
-function milestoneValidateOptions(
+function goalValidateOptions(
   data: { fieldType?: string; options?: Array<{ key: string; label: string }> },
   ctx: z.RefinementCtx
 ) {
@@ -196,23 +196,23 @@ function milestoneValidateOptions(
     })
 }
 
-export const milestoneCustomFieldInputSchema = z
+export const goalCustomFieldInputSchema = z
   .strictObject({
-    key: milestoneKeySchema,
+    key: goalKeySchema,
     label: z.string().trim().min(1).max(100),
-    fieldType: milestoneFieldTypeSchema,
-    options: z.array(milestoneOptionSchema).optional(),
+    fieldType: goalFieldTypeSchema,
+    options: z.array(goalOptionSchema).optional(),
     required: z.boolean().optional(),
     description: z.string().trim().max(500).nullable().optional(),
     position: z.number().int().min(0).optional(),
   })
-  .superRefine(milestoneValidateOptions)
+  .superRefine(goalValidateOptions)
 
-export const updateMilestoneCustomFieldInputSchema = z
+export const updateGoalCustomFieldInputSchema = z
   .strictObject({
     label: z.string().trim().min(1).max(100).optional(),
-    fieldType: milestoneFieldTypeSchema.optional(),
-    options: z.array(milestoneOptionSchema).optional(),
+    fieldType: goalFieldTypeSchema.optional(),
+    options: z.array(goalOptionSchema).optional(),
     required: z.boolean().optional(),
     description: z.string().trim().max(500).nullable().optional(),
     position: z.number().int().min(0).optional(),

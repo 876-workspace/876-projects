@@ -76,11 +76,7 @@ export async function listRuns(req: Request, res: Response) {
 export async function testRule(req: Request, res: Response) {
   const params = ruleParamsSchema.parse(req.params)
   const body = testRuleWithScopeSchema.parse(req.body)
-  const result = await service.testRule(
-    params.organizationId,
-    params.id,
-    body
-  )
+  const result = await service.testRule(params.organizationId, params.id, body)
   return sendProjectsResult(res, result)
 }
 

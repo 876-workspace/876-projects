@@ -83,9 +83,7 @@ describe('verification trust enforcement', () => {
     })
 
     expect(result.data).toBeNull()
-    expect(result.error?.code).toBe(
-      'projects/verification-provenance-invalid'
-    )
+    expect(result.error?.code).toBe('projects/verification-provenance-invalid')
     expect(mocks.createCheck).not.toHaveBeenCalled()
   })
 
@@ -124,9 +122,7 @@ describe('verification trust enforcement', () => {
     })
 
     expect(result.data).toBeNull()
-    expect(result.error?.code).toBe(
-      'projects/verification-provenance-invalid'
-    )
+    expect(result.error?.code).toBe('projects/verification-provenance-invalid')
     expect(mocks.updateCheck).not.toHaveBeenCalled()
   })
 

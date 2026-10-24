@@ -74,7 +74,7 @@ describe('GET /api/layouts/resolve', () => {
       error: { code: 'projects/unavailable', message: 'Down.' },
     })
     const response = await GET(
-      new NextRequest('http://localhost/api/layouts/resolve?entity=milestone')
+      new NextRequest('http://localhost/api/layouts/resolve?entity=goal')
     )
     expect(response.status).toBe(400)
   })

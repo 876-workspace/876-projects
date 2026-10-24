@@ -708,7 +708,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         generatorVersion: '1',
         generatedSourceId: generateId('docsGeneratedSource'),
         rendererKey: 'mcp-tool-registry',
-        snapshotJson: { tools: [{ name: 'docs_context' }] },
+        snapshotJson: { tools: [{ name: 'docs_check' }] },
       }
       await generated.refreshSection(section.id, input)
       await generated.refreshSection(section.id, input)
@@ -718,10 +718,10 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
             where: { sectionId: section.id },
           })
         ).map((row) => row.body)
-      ).toEqual(['tools name docs_context'])
+      ).toEqual(['tools name docs_check'])
       expect(
         (
-          await reads.searchDocs(tenantId, projectId, 'docs_context')
+          await reads.searchDocs(tenantId, projectId, 'docs_check')
         ).sections.map((row) => row.id)
       ).toEqual([section.id])
       expect(
@@ -781,7 +781,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           sectionId: section.id,
           generator: 'mcp-tool-registry',
           generatorVersion: '1',
-          snapshotJson: { tools: [{ name: 'docs_context' }] },
+          snapshotJson: { tools: [{ name: 'docs_check' }] },
           rendererKey: 'mcp-tool-registry',
           sourceFingerprint: 'fingerprint',
           verifiedSha: 'default-sha',
@@ -803,7 +803,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         generatorVersion: '1',
         generatedSourceId: generateId('docsGeneratedSource'),
         rendererKey: 'mcp-tool-registry-v2',
-        snapshotJson: { tools: [{ name: 'docs_context' }] },
+        snapshotJson: { tools: [{ name: 'docs_check' }] },
       })
       expect(
         await prisma.docsRevision.count({ where: { pageId: created.id } })
@@ -1132,46 +1132,6 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         'overview',
         'reference',
       ])
-    })
-
-    it('resolves obligations through attestations', async () => {
-      const created = await page()
-      const obligation = await prisma.docsObligation.create({
-        data: {
-          id: generateId('docsObligation'),
-          tenantId,
-          projectId,
-          runId: 'imprun_test_1',
-          entityId: 'swent_test_1',
-          pageId: created.id,
-          tier: 2,
-          impactKind: 'binding',
-          sourceRevision: 'abc123',
-          reason: 'Live runtime source changed',
-          createdAt: now,
-        },
-      })
-      await prisma.docsAttestation.create({
-        data: {
-          id: generateId('docsAttestation'),
-          tenantId,
-          projectId,
-          obligationId: obligation.id,
-          sectionKeys: ['body'],
-          reason: 'Reviewed, no change needed',
-          sourceRevision: 'abc123',
-          actorKind: 'execution',
-          actorId: 'agex_test_1',
-          createdAt: now,
-        },
-      })
-      const resolved = await prisma.docsObligation.update({
-        where: { id: obligation.id },
-        data: { state: 'attested', resolvedAt: now },
-        include: { attestation: true },
-      })
-      expect(resolved.state).toBe('attested')
-      expect(resolved.attestation?.reason).toBe('Reviewed, no change needed')
     })
 
     it('rejects non-documentation page modes at the storage layer', async () => {

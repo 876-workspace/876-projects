@@ -4,18 +4,13 @@ import { DOC_GENERATOR_NAMES } from '../doc-generators'
 import {
   DOCS_LINK_RELATION_TRACES_TO,
   docsAliasSchema,
-  docsApplyInputSchema,
   docsApplyPatchInputSchema,
   docsApplyPatchResultSchema,
-  docsApplyWaiveInputSchema,
-  docsAttestationSchema,
   docsBaselineEntrySchema,
   docsBaselineSchema,
-  docsBlockReasonSchema,
   docsRigorSchema,
   docsGeneratedSourceSchema,
   docsLifecycleSchema,
-  docsObligationSchema,
   docsPageListSchema,
   docsPageModeSchema,
   docsPageSchema,
@@ -32,7 +27,6 @@ import {
   docsSectionOwnerSchema,
   docsSectionSchema,
   docsVisibilitySchema,
-  docsWaiverSchema,
 } from './docs'
 
 const page = {
@@ -137,166 +131,6 @@ describe('docs contracts', () => {
     expect(() => docsVisibilitySchema.parse('public')).toThrow()
     expect(() => docsLifecycleSchema.parse('removed')).toThrow()
     expect(() => docsPageSchema.parse({ ...page, mode: 'overview ' })).toThrow()
-  })
-
-  it('parses obligations with tier literals only', () => {
-    const obligation = {
-      object: 'projects.docs-obligation',
-      id: 'docobl_test_1',
-      tenantId: 'prjten_test_1',
-      projectId: 'prj_test_1',
-      runId: 'imprun_test_1',
-      issueId: null,
-      entityId: 'swent_test_1',
-      pageId: null,
-      tier: 1,
-      impactKind: 'mcp-contract',
-      sectionKeys: ['reference'],
-      modes: ['reference'],
-      audiences: ['developer'],
-      sourceRevision: 'abc123',
-      sourceFingerprint: null,
-      state: 'open',
-      reason: 'MCP tool schema changed',
-      createdAt: 1792199000,
-      resolvedAt: null,
-    } as const
-    expect(docsObligationSchema.parse(obligation)).toMatchObject({ tier: 1 })
-    expect(() =>
-      docsObligationSchema.parse({ ...obligation, tier: 0 })
-    ).toThrow()
-    expect(() =>
-      docsObligationSchema.parse({ ...obligation, tier: 4 })
-    ).toThrow()
-    expect(() =>
-      docsObligationSchema.parse({ ...obligation, state: 'pending' })
-    ).toThrow()
-  })
-
-  it('parses resolutions, provenance, and search records', () => {
-    expect(
-      docsAttestationSchema.parse({
-        object: 'projects.docs-attestation',
-        id: 'docatt_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        obligationId: 'docobl_test_1',
-        sectionKeys: ['reference'],
-        reason: 'Reviewed, no change needed',
-        sourceRevision: 'abc123',
-        fingerprintReviewed: 'fp1',
-        actorKind: 'execution',
-        actorId: 'agex_test_1',
-        createdAt: 1792199000,
-      })
-    ).toMatchObject({ obligationId: 'docobl_test_1' })
-    expect(
-      docsWaiverSchema.parse({
-        object: 'projects.docs-waiver',
-        id: 'docwvr_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        obligationId: 'docobl_test_1',
-        pageId: null,
-        reason: 'External source unavailable',
-        grantedByKind: 'user',
-        grantedById: 'user_test_1',
-        createdAt: 1792199000,
-      })
-    ).toMatchObject({ reason: 'External source unavailable' })
-    expect(docsBlockReasonSchema.parse('generator-failed')).toBe(
-      'generator-failed'
-    )
-    expect(() => docsBlockReasonSchema.parse('pending')).toThrow()
-    expect(
-      docsRevisionSectionSchema.parse({
-        object: 'projects.docs-revision-section',
-        id: 'docrs_test_1',
-        revisionId: 'docrev_test_1',
-        sectionId: 'docsec_test_1',
-        key: 'body',
-        title: 'Body',
-        order: 0,
-        owner: 'authored',
-        bodyMarkdown: '# Live',
-        version: 1,
-      })
-    ).toMatchObject({ version: 1 })
-    expect(
-      docsAliasSchema.parse({
-        object: 'projects.docs-alias',
-        id: 'docalias_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        alias: 'archive/live-overview',
-        pageId: 'docpage_test_1',
-        createdAt: 1792199000,
-      })
-    ).toMatchObject({ alias: 'archive/live-overview' })
-    expect(
-      docsPublicationSchema.parse({
-        object: 'projects.docs-publication',
-        id: 'docpub_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        pageId: 'docpage_test_1',
-        revisionId: 'docrev_test_1',
-        visibility: 'internal',
-        publishedAt: 1792199000,
-        publishedByKind: null,
-        publishedById: null,
-        createdAt: 1792199000,
-      })
-    ).toMatchObject({ revisionId: 'docrev_test_1' })
-    expect(
-      docsGeneratedSourceSchema.parse({
-        object: 'projects.docs-generated-source',
-        id: 'docgen_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        sectionId: 'docsec_test_1',
-        generator: 'mcp-tool-registry',
-        generatorVersion: '1',
-        sourceFingerprint: 'fp1',
-        verifiedSha: null,
-        lastRefreshedAt: null,
-      })
-    ).toMatchObject({ generator: 'mcp-tool-registry' })
-    expect(
-      docsSearchDocumentSchema.parse({
-        object: 'projects.docs-search-document',
-        id: 'docsearch_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        pageId: 'docpage_test_1',
-        sectionId: null,
-        title: 'Live overview',
-        body: 'Live tracks presence.',
-        updatedAt: 1792199000,
-      })
-    ).toMatchObject({ title: 'Live overview' })
-  })
-
-  it('accepts human-granted waivers and rejects execution grants', () => {
-    const waive = {
-      operation: 'waive',
-      runId: 'imprun_test_1',
-      obligationId: 'docobl_test_1',
-      reason: 'Contract ships behind a flag.',
-      grantedBy: { kind: 'user', id: 'user_test_1' },
-    } as const
-    expect(docsApplyWaiveInputSchema.parse(waive)).toMatchObject({
-      operation: 'waive',
-    })
-    expect(docsApplyInputSchema.parse(waive)).toMatchObject({
-      operation: 'waive',
-    })
-    expect(() =>
-      docsApplyWaiveInputSchema.parse({
-        ...waive,
-        grantedBy: { kind: 'execution', id: 'agex_test_1' },
-      })
-    ).toThrow()
   })
 
   it('pins regulated foundations: rigor, traces-to, and baselines', () => {

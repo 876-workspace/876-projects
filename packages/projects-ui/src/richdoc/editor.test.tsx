@@ -293,9 +293,9 @@ describe('RichDocEditor', () => {
   it('uses the host picker when provided', async () => {
     const user = userEvent.setup()
     const onPickReference = vi.fn(async () => ({
-      targetType: 'milestone',
+      targetType: 'goal',
       targetId: 'ms_2',
-      title: 'Auth milestone',
+      title: 'Auth goal',
     }))
     const { onChange } = setup(undefined, { onPickReference })
     await focusEditor(user)

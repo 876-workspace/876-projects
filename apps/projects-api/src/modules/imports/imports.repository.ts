@@ -76,16 +76,12 @@ export type CreateJobRowData = {
   updatedAt: bigint
 }
 
-export async function createJobRows(
-  rows: CreateJobRowData[]
-): Promise<void> {
+export async function createJobRows(rows: CreateJobRowData[]): Promise<void> {
   if (rows.length === 0) return
   await prisma.importJobRow.createMany({ data: rows, skipDuplicates: true })
 }
 
-export async function listJobRows(
-  jobId: string
-): Promise<ImportJobRowRow[]> {
+export async function listJobRows(jobId: string): Promise<ImportJobRowRow[]> {
   const rows = await prisma.importJobRow.findMany({
     where: { jobId },
     orderBy: [{ rowIndex: 'asc' }],

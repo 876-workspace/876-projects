@@ -13,11 +13,11 @@ import {
   portalInvoiceArraySchema,
   portalIssueListSchema,
   portalIssueSchema,
-  portalMilestoneCommentArraySchema,
-  portalMilestoneCommentSchema,
-  portalMilestoneListSchema,
-  portalMilestoneSchema,
-  portalMilestoneHoursArraySchema,
+  portalGoalCommentArraySchema,
+  portalGoalCommentSchema,
+  portalGoalListSchema,
+  portalGoalSchema,
+  portalGoalHoursArraySchema,
   type PortalActivityQuery,
   type PortalClientOptions,
   type PortalListQuery,
@@ -140,7 +140,7 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portalCommentSchema
       )
     },
-    listMilestones(
+    listGoals(
       organizationId: string,
       projectId: string,
       query: PortalListQuery & RequestOptions = {}
@@ -150,48 +150,48 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/milestones${toListQueryString(params)}`,
+          path: `${base(organizationId, projectId)}/goals${toListQueryString(params)}`,
           signal,
         },
-        portalMilestoneListSchema
+        portalGoalListSchema
       )
     },
-    retrieveMilestone(
+    retrieveGoal(
       organizationId: string,
       projectId: string,
-      milestoneId: string,
+      goalId: string,
       options: RequestOptions = {}
     ) {
       return portalRequest(
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/milestones/${encodeURIComponent(milestoneId)}`,
+          path: `${base(organizationId, projectId)}/goals/${encodeURIComponent(goalId)}`,
           signal: options.signal,
         },
-        portalMilestoneSchema
+        portalGoalSchema
       )
     },
-    listMilestoneComments(
+    listGoalComments(
       organizationId: string,
       projectId: string,
-      milestoneId: string,
+      goalId: string,
       options: RequestOptions = {}
     ) {
       return portalRequest(
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/milestones/${encodeURIComponent(milestoneId)}/comments`,
+          path: `${base(organizationId, projectId)}/goals/${encodeURIComponent(goalId)}/comments`,
           signal: options.signal,
         },
-        portalMilestoneCommentArraySchema
+        portalGoalCommentArraySchema
       )
     },
-    createMilestoneComment(
+    createGoalComment(
       organizationId: string,
       projectId: string,
-      milestoneId: string,
+      goalId: string,
       input: { body: string },
       options: RequestOptions = {}
     ) {
@@ -199,11 +199,11 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portal,
         {
           method: 'POST',
-          path: `${base(organizationId, projectId)}/milestones/${encodeURIComponent(milestoneId)}/comments`,
+          path: `${base(organizationId, projectId)}/goals/${encodeURIComponent(goalId)}/comments`,
           body: input,
           signal: options.signal,
         },
-        portalMilestoneCommentSchema
+        portalGoalCommentSchema
       )
     },
     listDiscussions(
@@ -288,7 +288,7 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portalActivityFeedSchema
       )
     },
-    getTimeByMilestone(
+    getTimeByGoal(
       organizationId: string,
       projectId: string,
       options: RequestOptions = {}
@@ -297,10 +297,10 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/time-by-milestone`,
+          path: `${base(organizationId, projectId)}/time-by-goal`,
           signal: options.signal,
         },
-        portalMilestoneHoursArraySchema
+        portalGoalHoursArraySchema
       )
     },
     listInvoices(

@@ -171,7 +171,7 @@ describe('POST /api/issues', () => {
         title: 'Fix login',
         typeKey: 'bug',
         status: 'todo',
-        milestoneId: 'milestone_1',
+        goalId: 'goal_1',
         customFields: [{ fieldId: 'field_1', value: 'customer' }],
       })
     )
@@ -181,7 +181,7 @@ describe('POST /api/issues', () => {
       title: 'Fix login',
       typeKey: 'bug',
       status: 'todo',
-      milestoneId: 'milestone_1',
+      goalId: 'goal_1',
       customFields: [{ fieldId: 'field_1', value: 'customer' }],
       creatorUserId: 'usr_1',
     })

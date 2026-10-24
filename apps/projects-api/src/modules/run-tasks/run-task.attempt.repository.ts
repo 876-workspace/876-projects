@@ -81,7 +81,7 @@ export async function writeTaskAttempt(
       where: { id: current.id },
       data,
     })
-    await touchExecutionPresence(
+    await touchExecutionActivity(
       tx,
       params.tenantId,
       params.executionId,
@@ -111,7 +111,7 @@ export async function writeTaskAttempt(
       createdAt: params.updatedAt,
     },
   })
-  await touchExecutionPresence(
+  await touchExecutionActivity(
     tx,
     params.tenantId,
     params.executionId,
@@ -120,7 +120,7 @@ export async function writeTaskAttempt(
   return created
 }
 
-async function touchExecutionPresence(
+async function touchExecutionActivity(
   tx: Prisma.TransactionClient,
   tenantId: string,
   executionId: string | null,
@@ -199,7 +199,7 @@ export async function writeNativeTaskAttempts(
     WHERE attempt.tenant_id = ${tenantId} AND attempt.run_id = ${runId} AND attempt.id = input.id
   `)
   for (const row of params)
-    await touchExecutionPresence(
+    await touchExecutionActivity(
       tx,
       row.tenantId,
       row.executionId,

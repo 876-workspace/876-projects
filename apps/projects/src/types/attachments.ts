@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 export const attachmentResourceTypes = [
   'project',
-  'milestone',
+  'goal',
   'task-list',
   'issue',
   'comment',

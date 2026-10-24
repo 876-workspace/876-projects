@@ -9,8 +9,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -61,26 +61,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -157,7 +157,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -191,11 +191,11 @@ const {
     updateReminder: vi.fn(),
     deleteReminder: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
-    retrieveMilestoneTargetDate: vi.fn(),
+    retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
   },
   timeRepo: {
@@ -244,12 +244,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -263,7 +263,9 @@ vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../finance.repository.js', () => financeRepo)
-vi.mock('@876/billing/service', () => ({ create876BillingServiceClient: vi.fn() }))
+vi.mock('@876/billing/service', () => ({
+  create876BillingServiceClient: vi.fn(),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -272,9 +274,8 @@ vi.mock(
 )
 const { create876BillingServiceClient } = await import('@876/billing/service')
 const { createFinanceRouter } = await import('../finance.routes.js')
-const { buildInvoiceIdempotencyKey } = await import(
-  '../finance.calculations.js'
-)
+const { buildInvoiceIdempotencyKey } =
+  await import('../finance.calculations.js')
 
 const tenant = {
   id: 'prjten_fin_1',
@@ -331,7 +332,7 @@ function budgetRow(overrides: Record<string, unknown> = {}) {
     tenantId: tenant.id,
     projectId: project.id,
     scope: 'project',
-    milestoneId: null,
+    goalId: null,
     userId: null,
     amountMinor: 10000,
     hours: null,
@@ -367,7 +368,7 @@ function entryRow(overrides: Record<string, unknown> = {}) {
     id: 'tme_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: null,
+    goalId: null,
     userId: 'usr_1',
     startedAt: BigInt(T0),
     durationMinutes: 60,
@@ -420,7 +421,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   process.env.BILLING_API_URL = 'http://billing.test'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
@@ -487,7 +490,11 @@ describe('audit: invoice double-billing guards', () => {
     financeRepo.markEntriesBilled.mockResolvedValueOnce(1)
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — zero entry neither billed nor priced into the total
     expect(result.status).toBe(201)
@@ -508,7 +515,11 @@ describe('audit: invoice double-billing guards', () => {
     financeRepo.markEntriesBilled.mockResolvedValueOnce(1)
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — partial mark surfaces as already-billed, not success
     expect(result.status).toBe(409)
@@ -526,7 +537,11 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — no new invoice, no marks
     expect(result.status).toBe(409)
@@ -540,7 +555,11 @@ describe('audit: invoice double-billing guards', () => {
     approvedFixtures()
 
     // ACT — first draft in listed order
-    const first = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const first = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     const firstKey = invoicesCreate.mock.calls[0][2].idempotencyKey
 
     // AFTER-ARRANGE — reverse the repository row order and draft again
@@ -548,7 +567,11 @@ describe('audit: invoice double-billing guards', () => {
       entryRow({ id: 'tme_b', durationMinutes: 30, billedInvoiceId: null }),
       entryRow({ id: 'tme_a', durationMinutes: 60, billedInvoiceId: null }),
     ])
-    const second = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const second = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     const secondKey = invoicesCreate.mock.calls[1][2].idempotencyKey
 
     // ASSERT — identical keys, so Billing deduplicates the retry
@@ -556,10 +579,13 @@ describe('audit: invoice double-billing guards', () => {
     expect(second.status).toBe(201)
     expect(secondKey).toBe(firstKey)
     expect(firstKey).toBe(
-      buildInvoiceIdempotencyKey(tenant.id, project.id, period.from, period.to, [
-        'tme_a',
-        'tme_b',
-      ])
+      buildInvoiceIdempotencyKey(
+        tenant.id,
+        project.id,
+        period.from,
+        period.to,
+        ['tme_a', 'tme_b']
+      )
     )
   })
 
@@ -573,13 +599,19 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — floor((1*6000+30)/60)=100 each; integers only, no floats
     expect(result.status).toBe(201)
     expect(result.body.data.billedAmountMinor).toBe(200)
     expect(Number.isInteger(result.body.data.billedAmountMinor)).toBe(true)
-    const lines = invoicesCreate.mock.calls[0][1].lines as Array<{ unitAmount: number }>
+    const lines = invoicesCreate.mock.calls[0][1].lines as Array<{
+      unitAmount: number
+    }>
     expect(lines.map((line) => line.unitAmount)).toEqual([100, 100])
   })
 
@@ -592,7 +624,11 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — nothing qualifiable
     expect(result.status).toBe(422)
@@ -609,11 +645,9 @@ describe('audit: finance tenant isolation', () => {
     )
 
     // ACT
-    const result = await requestJson(
-      projectPath('/budgets/bdg_1'),
-      'PATCH',
-      { thresholdPercent: 90 }
-    )
+    const result = await requestJson(projectPath('/budgets/bdg_1'), 'PATCH', {
+      thresholdPercent: 90,
+    })
 
     // ASSERT — scoped out before any write
     expect(result.status).toBe(404)

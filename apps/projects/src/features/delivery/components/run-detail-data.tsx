@@ -12,7 +12,6 @@ import type {
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail'
 import { LinkedDocumentsData } from './linked-documents-data'
-import { NativeChecklistData } from './native-checklist-data'
 import { AuthorizationEvidenceData } from './authorization-evidence-data'
 import {
   DELIVERY_RUN_SECTIONS,
@@ -139,7 +138,6 @@ async function RunPanelData({
         <>
           <RunTasksPanel detail={{ tasks }} />
           <Suspense fallback={<p role="status">Loading agent checklist…</p>}>
-            <NativeChecklistData orgId={orgId} runId={run.id} />
           </Suspense>
           <Suspense
             fallback={<p role="status">Loading authorization evidence…</p>}

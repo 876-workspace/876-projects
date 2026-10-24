@@ -20,7 +20,7 @@ import type { AgentCapability } from '@876/projects/agent-authority'
  * - Tools registered only on the full surface (GitHub, harness sessions,
  *   time tracking, custom records, …) stay scope-gated until adopted here.
  */
-export type McpPolicyProfile = 'worker' | 'orchestrator' | 'minimal'
+export type McpPolicyProfile = 'agent' | 'worker' | 'orchestrator' | 'minimal'
 
 export interface McpToolPolicyEntry {
   access: 'read' | 'write'
@@ -87,28 +87,66 @@ function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
   return read(capability, ['orchestrator'])
 }
 
+function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
+  return { ...entry, profiles: ['agent', ...entry.profiles] }
+}
+
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  session_start: {
+    access: 'write',
+    capability: 'session.start',
+    profiles: ['agent', 'orchestrator'],
+    unscoped: 'Creates a session',
+  },
+  session_update: {
+    access: 'write',
+    capability: 'execution.self.write',
+    profiles: ['agent', 'worker', 'orchestrator', 'minimal'],
+    resource: 'Session id',
+  },
+  session_end: {
+    access: 'write',
+    capability: 'execution.self.write',
+    profiles: ['agent', 'worker', 'orchestrator', 'minimal'],
+    resource: 'Session id',
+  },
+  sessions_list: read('execution.self.read', [
+    'agent',
+    'worker',
+    'orchestrator',
+    'minimal',
+  ]),
+  docs_check: {
+    access: 'write',
+    capability: 'documentation.read',
+    profiles: ['agent', 'worker', 'orchestrator'],
+    resource: 'Project profile',
+  },
+  docs_write: {
+    access: 'write',
+    capability: 'documentation.manage',
+    profiles: ['agent', 'orchestrator'],
+    resource: 'Project',
+  },
+  goal_get: read('projects.read', ['agent', 'orchestrator']),
+  goals_list: read('projects.read', ['agent', 'orchestrator']),
   authorization_record: orchestratorWrite('work.prepare'),
   guidance_resolve: read('projects.read', MINIMAL_PROFILES),
   guidance_get: read('projects.read', MINIMAL_PROFILES),
   // ---- Worker surface: reads ----
   planning_capabilities_get: read('projects.read'),
   development_policy_get: read('projects.read'),
-  development_context: read('run.read'),
-  issue_get: read('issue.read', MINIMAL_PROFILES),
+  issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
   brief_context: read('run.read'),
   issue_plan_get: read('run.read'),
   run_steps_list: read('run.read', MINIMAL_PROFILES),
   decisions_list: read('run.read', MINIMAL_PROFILES),
   execution_context: read('execution.self.read', MINIMAL_PROFILES),
-  execution_runtime_guidance: read('execution.self.read', MINIMAL_PROFILES),
-  execution_runtime_state_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_timeline_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_turns_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_items_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_rollup_get: read('execution.self.read', MINIMAL_PROFILES),
-  observer_status_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_reports_list: read('run.read'),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),
@@ -119,11 +157,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   software_entities_list: read('software.read'),
   software_entity_get: read('software.read'),
   software_context: read('software.read'),
-  docs_context: read('documentation.read'),
-  docs_document_area: orchestratorWrite(
-    'documentation.manage',
-    'authorize args.projectId against the project grant'
-  ),
+
   docs_collect_reference: orchestratorWrite(
     'documentation.manage',
     'authorize args.projectId against the project grant'
@@ -132,22 +166,17 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'documentation.manage',
     'authorize args.projectId against the project grant'
   ),
-  docs_apply: workerWrite(
-    'documentation.propose',
-    'authorize args.runId against the run grant',
-    MINIMAL_PROFILES
-  ),
+
   change_tour_get: read('run.read'),
 
   // ---- Worker surface: writes (scoped unless noted) ----
-  development_session_start: workerWriteUnscoped(
-    'session.start',
-    'session bootstrap precedes any assignment; no target exists yet'
-  ),
-  issue_comment: workerWrite(
-    'issue.comment.write',
-    'resolve args.issue ref to the authoritative issue id, then authorize the issue dimension',
-    MINIMAL_PROFILES
+
+  issue_comment: withAgent(
+    workerWrite(
+      'issue.comment.write',
+      'resolve args.issue ref to the authoritative issue id, then authorize the issue dimension',
+      MINIMAL_PROFILES
+    )
   ),
   capture_create: workerWriteUnscoped(
     'followup.propose',
@@ -192,24 +221,15 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'development_link.create.assigned',
     'resolve args.ref to the authoritative issue id, then authorize the issue dimension'
   ),
-  development_reconcile: workerWrite(
-    'run.reconcile.self',
-    'authorize args.projectId and args.input.runId against the grant',
-    MINIMAL_PROFILES
-  ),
 
   // ---- Orchestrator extras: reads ----
   workspace_get: orchestratorRead('projects.read'),
   projects_list: orchestratorRead('projects.read'),
   project_get: orchestratorRead('projects.read'),
-  issues_list: orchestratorRead('issue.read'),
+  issues_list: withAgent(orchestratorRead('issue.read')),
   issue_dependencies_list: orchestratorRead('issue.read'),
-  milestone_get: orchestratorRead('projects.read'),
-  milestones_list: orchestratorRead('projects.read'),
   plans_list: orchestratorRead('documentation.read'),
   plan_get: orchestratorRead('documentation.read'),
-  delivery_live_scopes_list: orchestratorRead('run.read'),
-  development_reconciliation_candidates: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -224,17 +244,22 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   repositories_get: orchestratorRead('projects.read'),
 
   // ---- Orchestrator extras: writes ----
-  issue_create: orchestratorWrite('issue.create'),
-  issue_update: orchestratorWrite(
-    'issue.update',
-    'args.issue identifies the mutated issue'
+  issue_create: withAgent(orchestratorWrite('issue.create')),
+  issue_update: withAgent(
+    orchestratorWrite('issue.update', 'args.issue identifies the mutated issue')
   ),
   issue_dependency_create: orchestratorWrite(
     'issue.update',
     'structural issue-graph mutation'
   ),
-  milestone_create: orchestratorWrite('milestone.manage'),
-  milestone_update: orchestratorWrite('milestone.manage'),
+  development_reconciliation_candidates: orchestratorRead('run.read'),
+  development_reconcile: workerWrite(
+    'run.reconcile.self',
+    'authorize args.projectId and args.input.runId against the grant',
+    MINIMAL_PROFILES
+  ),
+  goal_create: orchestratorWrite('goal.manage'),
+  goal_update: orchestratorWrite('goal.manage'),
   plan_create: orchestratorWrite(
     'documentation.manage',
     'draft planning documents live over plans, not runs'
@@ -242,14 +267,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_update: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
   plan_supersede: orchestratorWrite('documentation.manage'),
-  development_work_prepare: orchestratorWrite(
-    'work.prepare',
-    'intake may create issues, milestones, and runs'
-  ),
-  development_resume: workerWrite(
-    'execution.self.write',
-    'Authenticated caller execution; server resolves native session assignment and authorization.'
-  ),
+
   runs_create: orchestratorWrite('run.create'),
   runs_update: orchestratorWrite(
     'run.update',
@@ -291,9 +309,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 
 /** Tools presented on the worker surface, derived from the registry. */
 export function workerPolicyTools(): string[] {
-  return Object.entries(MCP_TOOL_POLICY)
-    .filter(([, entry]) => entry.profiles.includes('worker'))
-    .map(([tool]) => tool)
+  return ['session_update', 'session_end', 'sessions_list', 'docs_check']
 }
 
 /** Tools on the minimal worker surface, derived from the registry. */
@@ -307,9 +323,15 @@ export function minimalPolicyTools(): string[] {
 export function orchestratorPolicyExtras(): string[] {
   return Object.entries(MCP_TOOL_POLICY)
     .filter(
-      ([, entry]) =>
+      ([tool, entry]) =>
         entry.profiles.includes('orchestrator') &&
-        !entry.profiles.includes('worker')
+        !workerPolicyTools().includes(tool)
     )
     .map(([tool]) => tool)
+}
+
+export function agentPolicyTools(): string[] {
+  return Object.entries(MCP_TOOL_POLICY)
+    .filter(([, entry]) => entry.profiles.includes('agent'))
+    .map(([name]) => name)
 }

@@ -26,7 +26,7 @@ describe('vocabulary analytics', () => {
     expect(() =>
       recordVocabularySignal({
         name: 'structure_created',
-        kind: 'milestone',
+        kind: 'goal',
         via: 'agent',
       })
     ).not.toThrow()

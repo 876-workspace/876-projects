@@ -34,7 +34,7 @@ const {
   projects: { list: vi.fn() },
   finance: { getFinancialSummary: vi.fn(), retrieveBudget: vi.fn() },
   time: { retrieveTimeEntry: vi.fn() },
-  workStructure: { retrieveMilestone: vi.fn() },
+  workStructure: { retrieveGoal: vi.fn() },
 }))
 
 vi.mock('../../tenants/index.js', () => tenants)
@@ -80,7 +80,7 @@ function issueData(overrides = {}) {
     plannedStartDate: null,
     estimate: null,
     labels: [],
-    milestone: null,
+    goal: null,
     taskListId: null,
     ...overrides,
   }
@@ -89,10 +89,12 @@ function issueData(overrides = {}) {
 beforeEach(() => {
   tenants.resolveTenant.mockResolvedValue(tenant)
   repository.retrieveRule.mockResolvedValue(ruleRow())
-  repository.createRule.mockImplementation(async (data: Record<string, unknown>) => ({
-    ...ruleRow(),
-    ...data,
-  }))
+  repository.createRule.mockImplementation(
+    async (data: Record<string, unknown>) => ({
+      ...ruleRow(),
+      ...data,
+    })
+  )
   repository.updateRule.mockImplementation(
     async (_id: string, data: Record<string, unknown>) => ({
       ...ruleRow(),
@@ -420,7 +422,9 @@ describe('sweep', () => {
 
   it('dedupes sweep events per item per day', async () => {
     issues.listDueSoon.mockResolvedValue({
-      data: [{ id: 'iss_1', projectId: 'prj_1', status: 'todo', dueDate: 2000 }],
+      data: [
+        { id: 'iss_1', projectId: 'prj_1', status: 'todo', dueDate: 2000 },
+      ],
       error: null,
     })
     repository.existsEventSince.mockResolvedValue(true)

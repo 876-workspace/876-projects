@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DocumentLink, Plan, PlanWorkInput } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 import { WorkItemCombobox } from '@/features/projects/components/work-item-combobox'
 import type { WorkItemOption } from '@/types/issues'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -14,14 +14,14 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type WorkAction =
   | 'link-issue'
-  | 'link-milestone'
+  | 'link-goal'
   | 'create-issues'
-  | 'create-milestone'
+  | 'create-goal'
   | 'plan'
 
 const LINK_RELATION = 'plans' as const
 
-const NO_MILESTONE_VALUE = '__none__' as const
+const NO_GOAL_VALUE = '__none__' as const
 
 type WorkItemTypeOption = { key: string; label: string }
 
@@ -45,18 +45,18 @@ function dedupeLinks(links: DocumentLink[]): DocumentLink[] {
 export function PlanWorkForm({
   projectId,
   initialPlan,
-  milestones,
+  goals,
   workItemTypes = [],
-  milestoneOwnerField,
+  goalOwnerField,
 }: {
   projectId: string
   initialPlan: Plan
-  milestones: { id: string; label: string }[]
+  goals: { id: string; label: string }[]
   workItemTypes?: WorkItemTypeOption[]
-  milestoneOwnerField: ReactNode
+  goalOwnerField: ReactNode
 }) {
-  const milestoneNoun = termLabel('milestone')
-  const milestoneLower = milestoneNoun.toLowerCase()
+  const goalNoun = GOAL_SINGULAR
+  const goalLower = GOAL_LOWER
   const router = useRouter()
   const [plan, setPlan] = useState(initialPlan)
   const [action, setAction] = useState<WorkAction>('link-issue')
@@ -68,19 +68,19 @@ export function PlanWorkForm({
   const [canonicalIssue, setCanonicalIssue] = useState<WorkItemOption | null>(
     null
   )
-  // Exactly one Plan Milestone association preselects its actual ID; zero or
+  // Exactly one Plan Goal association preselects its actual ID; zero or
   // several associations start undecided so the submit resolves (or requires)
-  // a deliberate choice, including explicit No Milestone.
-  const planMilestoneIds = useMemo(() => {
+  // a deliberate choice, including explicit No Goal.
+  const planGoalIds = useMemo(() => {
     const ids: string[] = []
     for (const link of initialPlan.associations) {
-      if (link.targetType === 'milestone' && !ids.includes(link.targetId))
+      if (link.targetType === 'goal' && !ids.includes(link.targetId))
         ids.push(link.targetId)
     }
     return ids
   }, [initialPlan])
-  const [hierarchyMilestone, setHierarchyMilestone] = useState(() =>
-    planMilestoneIds.length === 1 ? (planMilestoneIds[0] ?? '') : ''
+  const [hierarchyGoal, setHierarchyGoal] = useState(() =>
+    planGoalIds.length === 1 ? (planGoalIds[0] ?? '') : ''
   )
   const [parentIssue, setParentIssue] = useState<WorkItemOption | null>(null)
   const [issueTypeKey, setIssueTypeKey] = useState('')
@@ -96,8 +96,8 @@ export function PlanWorkForm({
     setPending(true)
     setError(null)
     let result
-    if (action === 'link-issue' || action === 'link-milestone') {
-      const targetType = action === 'link-issue' ? 'issue' : 'milestone'
+    if (action === 'link-issue' || action === 'link-goal') {
+      const targetType = action === 'link-issue' ? 'issue' : 'goal'
       const targetId =
         action === 'link-issue'
           ? (linkIssue?.id ?? '')
@@ -106,7 +106,7 @@ export function PlanWorkForm({
         fail(
           action === 'link-issue'
             ? 'Choose an issue to link.'
-            : `Choose a ${milestoneLower} to link.`
+            : `Choose a ${goalLower} to link.`
         )
         return
       }
@@ -142,30 +142,30 @@ export function PlanWorkForm({
           return
         }
         // Hierarchy follows the IssueWorkPanel vocabulary: an optional
-        // Milestone and an optional parent Issue. A singly linked Plan
-        // Milestone is preselected and submitted as its actual ID; several
-        // linked Milestones require a deliberate choice, including No Milestone.
-        let milestoneId: string | null | undefined
-        if (hierarchyMilestone === '') {
-          if (planMilestoneIds.length > 1) {
+        // Goal and an optional parent Issue. A singly linked Plan
+        // Goal is preselected and submitted as its actual ID; several
+        // linked Goals require a deliberate choice, including No Goal.
+        let goalId: string | null | undefined
+        if (hierarchyGoal === '') {
+          if (planGoalIds.length > 1) {
             fail(
-              `Choose one linked ${milestoneNoun} or explicitly select No ${milestoneNoun}.`
+              `Choose one linked ${goalNoun} or explicitly select No ${goalNoun}.`
             )
             return
           }
-          milestoneId = planMilestoneIds[0] ?? undefined
-        } else if (hierarchyMilestone === NO_MILESTONE_VALUE) {
-          milestoneId = null
+          goalId = planGoalIds[0] ?? undefined
+        } else if (hierarchyGoal === NO_GOAL_VALUE) {
+          goalId = null
         } else {
-          milestoneId = hierarchyMilestone
+          goalId = hierarchyGoal
         }
         input = {
           action,
           items: titles.map((title) => ({ title, typeKey: issueTypeKey })),
-          ...(milestoneId === undefined ? {} : { milestoneId }),
+          ...(goalId === undefined ? {} : { goalId }),
           ...(parentIssue ? { parentIssueId: parentIssue.id } : {}),
         }
-      } else if (action === 'create-milestone') {
+      } else if (action === 'create-goal') {
         const description = String(data.get('description') ?? '').trim()
         const ownerUserId = String(data.get('ownerUserId') ?? '').trim()
         input = {
@@ -228,8 +228,8 @@ export function PlanWorkForm({
         >
           <option value="link-issue">Link existing Issue</option>
           <option value="create-issues">Create Issue(s)</option>
-          <option value="link-milestone">Link existing {milestoneNoun}</option>
-          <option value="create-milestone">Create {milestoneNoun}</option>
+          <option value="link-goal">Link existing {goalNoun}</option>
+          <option value="create-goal">Create {goalNoun}</option>
           {plan.kind !== 'implementation' ? (
             <option value="plan">Create or replace canonical Issue Plan</option>
           ) : null}
@@ -289,31 +289,31 @@ export function PlanWorkForm({
           </div>
           <div className="flex flex-col gap-1">
             <label
-              htmlFor="work-milestone"
+              htmlFor="work-goal"
               className="text-fg text-small font-medium"
             >
-              {milestoneNoun}
+              {goalNoun}
             </label>
             <ProjectsNativeSelect
-              id="work-milestone"
-              value={hierarchyMilestone}
-              onChange={(event) => setHierarchyMilestone(event.target.value)}
+              id="work-goal"
+              value={hierarchyGoal}
+              onChange={(event) => setHierarchyGoal(event.target.value)}
               className="w-full"
             >
               <option value="">Plan default</option>
-              <option value={NO_MILESTONE_VALUE}>No {milestoneNoun}</option>
-              {milestones.map((milestone) => (
-                <option key={milestone.id} value={milestone.id}>
-                  {milestone.label}
+              <option value={NO_GOAL_VALUE}>No {goalNoun}</option>
+              {goals.map((goal) => (
+                <option key={goal.id} value={goal.id}>
+                  {goal.label}
                 </option>
               ))}
             </ProjectsNativeSelect>
             <p className="text-fg-muted text-caption mt-1">
-              {planMilestoneIds.length === 1
-                ? `Preselected from this Plan’s single linked ${milestoneLower}.`
-                : planMilestoneIds.length > 1
-                  ? `This Plan links several ${milestoneLower}s — choose one or No ${milestoneNoun}.`
-                  : `New issues join the selected ${milestoneLower} so plan work keeps its ${milestoneLower} hierarchy.`}
+              {planGoalIds.length === 1
+                ? `Preselected from this Plan’s single linked ${goalLower}.`
+                : planGoalIds.length > 1
+                  ? `This Plan links several ${goalLower}s — choose one or No ${goalNoun}.`
+                  : `New issues join the selected ${goalLower} so plan work keeps its ${goalLower} hierarchy.`}
             </p>
           </div>
           <WorkItemCombobox
@@ -345,21 +345,21 @@ export function PlanWorkForm({
             pins keep their exact revision.
           </p>
         </>
-      ) : action === 'create-milestone' ? (
+      ) : action === 'create-goal' ? (
         <>
           <p className="text-fg-muted text-small">
-            Create a {milestoneNoun} for an observable result spanning several
+            Create a {goalNoun} for an observable result spanning several
             Issues.
           </p>
           <div className="flex flex-col gap-1">
             <label
-              htmlFor="milestone-name"
+              htmlFor="goal-name"
               className="text-fg text-small font-medium"
             >
-              Milestone
+              Goal
             </label>
             <ProjectsInput
-              id="milestone-name"
+              id="goal-name"
               name="name"
               required
               maxLength={100}
@@ -367,13 +367,13 @@ export function PlanWorkForm({
           </div>
           <div className="flex flex-col gap-1">
             <label
-              htmlFor="milestone-key"
+              htmlFor="goal-key"
               className="text-fg text-small font-medium"
             >
-              {milestoneNoun} key
+              {goalNoun} key
             </label>
             <ProjectsInput
-              id="milestone-key"
+              id="goal-key"
               name="key"
               required
               pattern="[a-z][a-z0-9]*(-[a-z0-9]+)*"
@@ -382,13 +382,13 @@ export function PlanWorkForm({
           </div>
           <div className="flex flex-col gap-1">
             <label
-              htmlFor="milestone-description"
+              htmlFor="goal-description"
               className="text-fg text-small font-medium"
             >
               Description (optional)
             </label>
             <ProjectsTextarea
-              id="milestone-description"
+              id="goal-description"
               name="description"
               rows={3}
             />
@@ -396,32 +396,32 @@ export function PlanWorkForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label
-                htmlFor="milestone-start"
+                htmlFor="goal-start"
                 className="text-fg text-small font-medium"
               >
                 Start date (optional)
               </label>
               <ProjectsInput
-                id="milestone-start"
+                id="goal-start"
                 name="startDate"
                 type="date"
               />
             </div>
             <div className="flex flex-col gap-1">
               <label
-                htmlFor="milestone-target"
+                htmlFor="goal-target"
                 className="text-fg text-small font-medium"
               >
                 Target date (optional)
               </label>
               <ProjectsInput
-                id="milestone-target"
+                id="goal-target"
                 name="targetDate"
                 type="date"
               />
             </div>
           </div>
-          {milestoneOwnerField}
+          {goalOwnerField}
         </>
       ) : (
         <div className="flex flex-col gap-1">
@@ -429,7 +429,7 @@ export function PlanWorkForm({
             htmlFor="work-target"
             className="text-fg text-small font-medium"
           >
-            Milestone
+            Goal
           </label>
           <ProjectsNativeSelect
             id="work-target"
@@ -438,7 +438,7 @@ export function PlanWorkForm({
             className="w-full"
           >
             <option value="">Choose…</option>
-            {milestones.map((option) => (
+            {goals.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
               </option>

@@ -229,12 +229,12 @@ export function IssueDetailBody({
     (subIssue) => subIssue.state?.category === 'in-progress'
   ).length
   const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
-  const milestoneGroups = Array.from(
+  const goalGroups = Array.from(
     subIssues.reduce((groups, subIssue) => {
-      const milestone = subIssue.milestone?.name ?? 'No milestone'
-      const group = groups.get(milestone) ?? []
+      const goal = subIssue.goal?.name ?? 'No goal'
+      const group = groups.get(goal) ?? []
       group.push(subIssue)
-      groups.set(milestone, group)
+      groups.set(goal, group)
       return groups
     }, new Map<string, Issue[]>())
   )
@@ -276,19 +276,19 @@ export function IssueDetailBody({
               <li className="text-warning">{blocked} blocked</li>
             ) : null}
           </ul>
-          {milestoneGroups.length ? (
+          {goalGroups.length ? (
             <div className="mt-4 space-y-1">
               <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                Child work by milestone
+                Child work by goal
               </h3>
-              {milestoneGroups.map(([milestone, items]) => (
+              {goalGroups.map(([goal, items]) => (
                 <details
-                  key={milestone}
+                  key={goal}
                   className="group min-w-0 border-t py-2"
                 >
                   <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 font-medium break-words">
-                      {milestone}
+                      {goal}
                     </span>
                     <span className="text-muted-foreground shrink-0 text-xs">
                       {

@@ -9,7 +9,7 @@ import {
   portalDiscussionParamsSchema,
   portalIssueParamsSchema,
   portalListQuerySchema,
-  portalMilestoneParamsSchema,
+  portalGoalParamsSchema,
   portalParamsSchema,
 } from './portal.schemas.js'
 import * as service from './portal.service.js'
@@ -47,35 +47,35 @@ export async function listIssueComments(req: Request, res: Response) {
   )
 }
 
-export async function listMilestones(req: Request, res: Response) {
+export async function listGoals(req: Request, res: Response) {
   const scope = portalScope(portalContext(res))
   const query = portalListQuerySchema.parse(req.query)
-  const result = await service.listMilestones(scope, query)
+  const result = await service.listGoals(scope, query)
   return sendProjectsList(
     res,
     result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/milestones`
+    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/goals`
   )
 }
 
-export async function retrieveMilestone(req: Request, res: Response) {
-  const params = portalMilestoneParamsSchema.parse(req.params)
+export async function retrieveGoal(req: Request, res: Response) {
+  const params = portalGoalParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveMilestone(
+    await service.retrieveGoal(
       portalScope(portalContext(res)),
-      params.milestoneId
+      params.goalId
     )
   )
 }
 
-export async function listMilestoneComments(req: Request, res: Response) {
-  const params = portalMilestoneParamsSchema.parse(req.params)
+export async function listGoalComments(req: Request, res: Response) {
+  const params = portalGoalParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.listMilestoneComments(
+    await service.listGoalComments(
       portalScope(portalContext(res)),
-      params.milestoneId
+      params.goalId
     )
   )
 }
@@ -123,11 +123,11 @@ export async function listActivity(req: Request, res: Response) {
   return sendProjectsResult(res, await service.listActivity(scope, query))
 }
 
-export async function getTimeByMilestone(req: Request, res: Response) {
+export async function getTimeByGoal(req: Request, res: Response) {
   void portalParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.getTimeByMilestone(portalScope(portalContext(res)))
+    await service.getTimeByGoal(portalScope(portalContext(res)))
   )
 }
 
@@ -153,14 +153,14 @@ export async function createIssueComment(req: Request, res: Response) {
   )
 }
 
-export async function createMilestoneComment(req: Request, res: Response) {
-  const params = portalMilestoneParamsSchema.parse(req.params)
+export async function createGoalComment(req: Request, res: Response) {
+  const params = portalGoalParamsSchema.parse(req.params)
   const body = portalCreateCommentBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.createMilestoneComment(
+    await service.createGoalComment(
       portalScope(portalContext(res)),
-      params.milestoneId,
+      params.goalId,
       body
     ),
     201

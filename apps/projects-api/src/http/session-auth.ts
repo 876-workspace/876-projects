@@ -1,3 +1,4 @@
+import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
 import { resolveSessionAccess } from '../platform/session-access.js'
@@ -116,7 +117,7 @@ export function requireSessionAccess(
       } satisfies SessionPrincipal
       req.headers['x-actor-permissions'] = access.permissions.join(',')
 
-      next()
+      agentSessionActivity(req, res, next)
     } catch (error) {
       if (error instanceof SessionIdentityUnavailable)
         return sendProjectsError(res, 'projects/identity-unavailable')

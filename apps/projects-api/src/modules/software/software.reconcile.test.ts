@@ -52,9 +52,6 @@ vi.mock('./software.repository.js', () => ({
   updateRunDocs: mocks.updateRunDocs,
   countStaleBindingsForEntities: mocks.countStaleBindingsForEntities,
 }))
-vi.mock('../docs/docs.resolver.js', () => ({
-  resolveDocsImpact: mocks.resolveDocsImpact,
-}))
 vi.mock('../docs/docs.reconcile.js', () => ({
   evaluateRunDocs: mocks.evaluateRunDocs,
 }))
@@ -65,14 +62,13 @@ const HEAD = 'a'.repeat(40)
 
 function evaluation(overrides: Record<string, unknown> = {}) {
   return {
-    counts: { open: 0, satisfied: 1, attested: 0, blocked: 0, waived: 0 },
+    units: { covered: 1, missing: [], stale: [] },
     health: 'clean',
     evidence: [
       {
         docsRevisionId: 'drv_1',
         pageId: 'dpg_1',
         entityId: 'swent-1',
-        obligationId: 'dobl_1',
       },
     ],
     staleGeneratedSections: [],
@@ -112,25 +108,6 @@ beforeEach(() => {
     { id: 'binding-link-1', binding: { repositoryId: 'repo-1' } },
   ])
   mocks.withTransaction.mockImplementation((callback) => callback({}))
-  mocks.resolveDocsImpact.mockResolvedValue({
-    data: {
-      obligations: [
-        {
-          id: 'dobl_1',
-          entityId: 'swent-1',
-          tier: 2,
-          impactKind: 'binding-changed',
-          reason: 'Bound source changed.',
-          created: true,
-        },
-      ],
-      unmapped: [],
-      proposedStubs: [],
-      unresolvedFlags: [],
-      shadow: { wouldCreate: 0, deduped: 0, unmappedPaths: 0, stubsCreated: 0 },
-    },
-    error: null,
-  })
   mocks.evaluateRunDocs.mockResolvedValue(evaluation())
 })
 
@@ -339,146 +316,6 @@ describe('authoritative Run reconciliation', () => {
     })
     expect(mocks.movePathBinding).not.toHaveBeenCalled()
   })
-  it('resolves impact over recorded and declared paths, then records computed health', async () => {
-    mocks.listRunRepositoryChanges.mockResolvedValue([
-      {
-        repositoryId: 'repo-1',
-        changedPaths: [
-          { path: 'src/recorded.ts', oldPath: null, status: 'modified' },
-          { path: 'src/declared.ts', oldPath: null, status: 'modified' },
-        ],
-      },
-    ])
-    const result = await reconcile('org-1', 'project-1', {
-      runId: 'run-1',
-      sourceRef: 'report:run-1',
-      executionId: 'execution-1',
-      entities: [
-        { entityRef: 'customers', relation: 'touched', rereadPaths: [] },
-      ],
-      changes: [
-        {
-          repositoryId: 'repo-1',
-          headRevision: HEAD,
-          paths: [{ path: 'src/declared.ts', status: 'modified' }],
-        },
-      ],
-      contracts: [],
-      behavioralHints: [],
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.resolveDocsImpact).toHaveBeenCalledWith(
-      'org-1',
-      'project-1',
-      expect.objectContaining({
-        runId: 'run-1',
-        issueId: 'issue-1',
-        repositoryId: 'repo-1',
-        headRevision: HEAD,
-        changedPaths: ['src/recorded.ts', 'src/declared.ts'],
-      })
-    )
-    expect(mocks.evaluateRunDocs).toHaveBeenCalledWith(
-      'tenant-1',
-      'project-1',
-      'run-1'
-    )
-    expect(mocks.updateRunDocs).toHaveBeenCalledWith(
-      expect.anything(),
-      'run-1',
-      expect.objectContaining({
-        docsStatus: 'clean',
-        publicContractChanged: false,
-        documentationEvidence: [
-          {
-            docsRevisionId: 'drv_1',
-            pageId: 'dpg_1',
-            entityId: 'swent-1',
-            obligationId: 'dobl_1',
-          },
-        ],
-      })
-    )
-    expect(result.data).toMatchObject({
-      object: 'projects.software-reconciliation',
-      runId: 'run-1',
-      docsStatus: 'clean',
-      docsHealth: 'clean',
-      obligations: {
-        open: 0,
-        satisfied: 1,
-        attested: 0,
-        blocked: 0,
-        waived: 0,
-      },
-      unresolvedFlags: [],
-      linkedEntities: 1,
-      staleBindings: 0,
-    })
-  })
-
-  it('resolves impact from recorded paths when the declaration is empty', async () => {
-    mocks.listRunRepositoryChanges.mockResolvedValue([
-      {
-        repositoryId: 'repo-1',
-        changedPaths: [
-          { path: 'src/hidden.ts', oldPath: null, status: 'modified' },
-        ],
-      },
-    ])
-    const result = await reconcile('org-1', 'project-1', {
-      runId: 'run-1',
-      sourceRef: 'report:run-1',
-      entities: [],
-      changes: [],
-      contracts: [],
-      behavioralHints: [],
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.resolveDocsImpact).toHaveBeenCalledWith(
-      'org-1',
-      'project-1',
-      expect.objectContaining({ changedPaths: ['src/hidden.ts'] })
-    )
-  })
-
-  it.each([
-    { source: 'github-pr', invalidatedAt: null, deletedPaths: ['src/gone.ts'] },
-    { source: 'run', invalidatedAt: null, deletedPaths: [] },
-    { source: 'github-pr', invalidatedAt: 123n, deletedPaths: [] },
-  ])(
-    'uses only current trusted deletion evidence: $source / $invalidatedAt',
-    async ({ source, invalidatedAt, deletedPaths }) => {
-      mocks.listRunRepositoryChanges.mockResolvedValue([
-        {
-          repositoryId: 'repo-1',
-          source,
-          invalidatedAt,
-          changedPaths: [
-            { path: 'src/gone.ts', oldPath: null, status: 'deleted' },
-            { path: 'src/here.ts', oldPath: null, status: 'modified' },
-          ],
-        },
-      ])
-      const result = await reconcile('org-1', 'project-1', {
-        runId: 'run-1',
-        sourceRef: 'report:run-1',
-        entities: [],
-        changes: [],
-        contracts: [],
-        behavioralHints: [],
-      })
-      expect(result.error).toBeNull()
-      expect(mocks.resolveDocsImpact).toHaveBeenCalledWith(
-        'org-1',
-        'project-1',
-        expect.objectContaining({
-          changedPaths: ['src/gone.ts', 'src/here.ts'],
-          deletedPaths,
-        })
-      )
-    }
-  )
 
   it('links entities with computed Docs states instead of agent claims', async () => {
     mocks.evaluateRunDocs.mockResolvedValue(
@@ -499,75 +336,6 @@ describe('authoritative Run reconciliation', () => {
       expect.anything(),
       expect.objectContaining({ entityId: 'swent-1', docsStatus: 'open' })
     )
-  })
-
-  it('fails runs that claim feature impact with no resolved Docs target', async () => {
-    mocks.resolveDocsImpact.mockResolvedValue({
-      data: {
-        obligations: [],
-        unmapped: [],
-        proposedStubs: [],
-        unresolvedFlags: [],
-        shadow: {
-          wouldCreate: 0,
-          deduped: 0,
-          unmappedPaths: 0,
-          stubsCreated: 0,
-        },
-      },
-      error: null,
-    })
-    mocks.evaluateRunDocs.mockResolvedValue(
-      evaluation({
-        counts: { open: 0, satisfied: 0, attested: 0, blocked: 0, waived: 0 },
-        evidence: [],
-        entityState: new Map(),
-      })
-    )
-    const result = await reconcile('org-1', 'project-1', {
-      runId: 'run-1',
-      sourceRef: 'report:run-1',
-      entities: [],
-      changes: [],
-      contracts: [],
-      behavioralHints: [],
-      newFeature: true,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      docsStatus: 'failing',
-      docsHealth: 'failing',
-      unresolvedFlags: ['new-feature'],
-    })
-    expect(mocks.updateRunDocs).toHaveBeenCalledWith(
-      expect.anything(),
-      'run-1',
-      expect.objectContaining({ docsStatus: 'failing' })
-    )
-  })
-
-  it('propagates resolver errors without recording Docs health', async () => {
-    mocks.listRunRepositoryChanges.mockResolvedValue([
-      {
-        repositoryId: 'repo-1',
-        changedPaths: [{ path: 'src/a.ts', oldPath: null, status: 'modified' }],
-      },
-    ])
-    mocks.resolveDocsImpact.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/invalid-request', message: 'bad path' },
-    })
-    const result = await reconcile('org-1', 'project-1', {
-      runId: 'run-1',
-      sourceRef: 'report:run-1',
-      entities: [],
-      changes: [],
-      contracts: [],
-      behavioralHints: [],
-    })
-    expect(result.data).toBeNull()
-    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-    expect(mocks.updateRunDocs).not.toHaveBeenCalled()
   })
 
   it('rejects a reused source reference with a different change set', async () => {

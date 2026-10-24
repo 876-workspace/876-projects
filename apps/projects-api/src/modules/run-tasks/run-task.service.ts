@@ -1,3 +1,4 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { createHash } from 'node:crypto'
 import { validateSemanticTasks } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -25,7 +26,6 @@ import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 import {
   serializeRunTask,
   serializeTaskAttempt,
-  serializeTaskSyncResult,
   type SerializedRunTask,
 } from './run-task.serializers.js'
 import type {
@@ -33,7 +33,7 @@ import type {
   SyncTasksBody,
   UpdateTaskBody,
 } from './run-task.schemas.js'
-import type { RunTaskDeleted, RunTaskSyncResult } from '@876/projects/contracts'
+import type { RunTaskDeleted } from '@876/projects/contracts'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -275,7 +275,7 @@ export async function createTask(
       projectId: context.projectId,
       issueId: context.issueId,
       planId: body.planId ?? null,
-      milestoneKey: body.milestoneKey ?? null,
+      goalKey: body.goalKey ?? null,
       parentTaskId: body.parentTaskId ?? null,
       key: body.key ?? null,
       title: body.title,
@@ -429,8 +429,8 @@ export async function updateTask(
     taskId,
     {
       ...(body.planId !== undefined ? { planId: body.planId } : {}),
-      ...(body.milestoneKey !== undefined
-        ? { milestoneKey: body.milestoneKey }
+      ...(body.goalKey !== undefined
+        ? { goalKey: body.goalKey }
         : {}),
       ...(body.parentTaskId !== undefined
         ? { parentTaskId: body.parentTaskId }
@@ -575,165 +575,10 @@ export async function listAttemptsByRun(
   }
 }
 
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).sort(
-      ([a], [b]) => a.localeCompare(b)
-    )
-    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`).join(',')}}`
-  }
-  return JSON.stringify(value)
-}
-
-export async function syncTasks(
-  organizationId: string,
-  runId: string,
-  body: SyncTasksBody
-): Promise<ServiceResult<RunTaskSyncResult>> {
-  const violations = validateSemanticTasks(body.tasks)
-  if (violations.length > 0)
-    return {
-      data: null,
-      error: getError('projects/task-structural-wrapper', {
-        description: violations.map((item) => item.message).join('\n'),
-      }),
-    }
-  const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error !== null) return { data: null, error: tenant.error }
-  const run = await resolveRun(tenant.data.id, runId)
-  if (run.error !== null) return { data: null, error: run.error }
-  const immutable = assertRunMutable(run.data)
-  if (immutable) return { data: null, error: immutable }
-  const policy = await getDevelopmentPolicy(organizationId, run.data.projectId)
-  if (policy.error !== null) return { data: null, error: policy.error }
-  if (!policy.data.nativeTaskSync)
-    return {
-      data: null,
-      error: getError('projects/native-task-sync-unsupported'),
-    }
-  const sessionResult = await sessionService.retrieveSession(
-    organizationId,
-    body.source.sessionId
-  )
-  if (sessionResult.error?.code === 'projects/harness-session-not-found')
-    return {
-      data: null,
-      error: getError('projects/native-task-source-missing'),
-    }
-  if (sessionResult.error !== null)
-    return { data: null, error: sessionResult.error }
-  const session = sessionResult.data
-  const sessionScope = await sessionService.resolveTenantSession(
-    tenant.data.id,
-    session.id,
-    run.data.projectId
-  )
-  if (sessionScope) return { data: null, error: sessionScope }
-  if (!session.harnessKey || session.harnessKey !== body.source.harnessKey)
-    return {
-      data: null,
-      error: getError('projects/task-sync-session-mismatch'),
-    }
-  const duplicateIds = new Set<string>()
-  for (const item of body.tasks) {
-    if (duplicateIds.has(item.externalTaskId))
-      return {
-        data: null,
-        error: getError('projects/native-task-snapshot-invalid', {
-          description: `Duplicate native task identity: ${item.externalTaskId}.`,
-        }),
-      }
-    duplicateIds.add(item.externalTaskId)
-  }
-  const parentById = new Map(
-    body.tasks.map((item) => [
-      item.externalTaskId,
-      item.parentExternalTaskId ?? null,
-    ])
-  )
-  for (const [externalTaskId, parentId] of parentById) {
-    if (parentId && !parentById.has(parentId))
-      return {
-        data: null,
-        error: getError('projects/native-task-snapshot-invalid', {
-          description: `Native task ${externalTaskId} refers to a parent outside this snapshot.`,
-        }),
-      }
-    const ancestors = new Set([externalTaskId])
-    let ancestor = parentId
-    while (ancestor) {
-      if (ancestors.has(ancestor))
-        return {
-          data: null,
-          error: getError('projects/native-task-snapshot-invalid', {
-            description: 'Native task parent relationships must be acyclic.',
-          }),
-        }
-      ancestors.add(ancestor)
-      ancestor = parentById.get(ancestor) ?? null
-    }
-  }
-  const snapshotRows = body.tasks.map((item, index) => ({
-    content: item.content ?? null,
-    activeForm: item.activeForm ?? null,
-    taskClass: item.taskClass ?? null,
-    externalTaskId: item.externalTaskId,
-    title: item.title,
-    status: item.status ?? 'pending',
-    parentExternalTaskId: item.parentExternalTaskId ?? null,
-    position: item.position ?? index,
-    metadata: item.metadata ?? null,
-  }))
-  const snapshotHash = createHash('sha256')
-    .update(
-      stableJson({
-        authoritative: body.authoritative ?? false,
-        tasks: [...snapshotRows].sort((a, b) =>
-          a.externalTaskId.localeCompare(b.externalTaskId)
-        ),
-      })
-    )
-    .digest('hex')
-  const timestamp = now()
-  const result = await repository.applyNativeTaskSnapshot({
-    stateId: generateId('runTaskSyncState'),
-    tenantId: tenant.data.id,
-    projectId: run.data.projectId,
-    issueId: run.data.issueId,
-    runId,
-    sessionId: session.id,
-    harnessKey: body.source.harnessKey,
-    listId: body.source.listId ?? '',
-    revision: body.revision ?? null,
-    snapshotHash,
-    authoritative: body.authoritative ?? false,
-    rows: snapshotRows.map((item) => ({
-      ...item,
-      id: generateId('runTask'),
-    })),
-    timestamp,
-  })
-  if ('immutable' in result)
-    return { data: null, error: getError('projects/run-immutable') }
-  if ('conflict' in result)
-    return {
-      data: null,
-      error: getError('projects/task-sync-session-mismatch', {
-        description:
-          'This native task identity is already attached to another issue in the same harness session.',
-      }),
-    }
-  if (result.stale)
-    return { data: null, error: getError('projects/stale-task-revision') }
-  return {
-    data: serializeTaskSyncResult({
-      created: result.created,
-      updated: result.updated,
-      unchanged: result.unchanged,
-      removed: result.removed,
-      revision: result.revision,
-    }),
-    error: null,
-  }
+/** Preserve task-attempt writes inside the caller's transaction. */
+export function createRunTaskInTransaction(
+  params: Parameters<typeof repository.createTask>[0],
+  transaction: Prisma.TransactionClient
+) {
+  return repository.createTask(params, transaction)
 }

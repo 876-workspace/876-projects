@@ -23,11 +23,11 @@ describe('mcp tool registry generator', () => {
   const snapshot = {
     tools: [
       {
-        name: 'docs_apply',
+        name: 'docs_write',
         description: 'The one Docs mutation.',
         inputSchema: { type: 'object' },
       },
-      { name: 'docs_context', description: 'One bounded Docs read.' },
+      { name: 'docs_check', description: 'One bounded Docs read.' },
     ],
   }
 
@@ -36,10 +36,10 @@ describe('mcp tool registry generator', () => {
     const reordered = generateMcpToolRegistry({
       tools: [...snapshot.tools].reverse(),
     })
-    expect(first.bodyMarkdown).toContain('| `docs_apply` |')
-    expect(first.bodyMarkdown).toContain('| `docs_context` |')
-    expect(first.bodyMarkdown.indexOf('docs_apply')).toBeLessThan(
-      first.bodyMarkdown.indexOf('docs_context')
+    expect(first.bodyMarkdown).toContain('| `docs_write` |')
+    expect(first.bodyMarkdown).toContain('| `docs_check` |')
+    expect(first.bodyMarkdown.indexOf('docs_check')).toBeLessThan(
+      first.bodyMarkdown.indexOf('docs_write')
     )
     expect(reordered.bodyMarkdown).toBe(first.bodyMarkdown)
     expect(reordered.fingerprint).toBe(first.fingerprint)
@@ -521,7 +521,7 @@ describe('storybook generator', () => {
 describe('generator registry', () => {
   it('exposes every family through generateReference with contract fingerprints', () => {
     const snapshots: Record<(typeof DOC_GENERATOR_NAMES)[number], unknown> = {
-      'mcp-tool-registry': { tools: [{ name: 'docs_context' }] },
+      'mcp-tool-registry': { tools: [{ name: 'docs_check' }] },
       'error-catalog': {
         errors: [
           {

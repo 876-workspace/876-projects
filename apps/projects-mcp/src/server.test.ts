@@ -10,7 +10,8 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures'
-import { buildServerInstructions } from './vocabulary-instructions'
+import { instructionsForProfile } from './agent-instructions'
+const buildServerInstructions = () => instructionsForProfile('full')
 import { buildProjectsMcpServer, createProjectsOperatorClient } from './server'
 
 describe('server', () => {
@@ -44,7 +45,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 162 tools', async () => {
+  it('builds server with instructions and registers all 153 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -56,19 +57,22 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(162)
+    expect(toolsRes.tools.length).toBe(153)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'session_start',
+        'session_update',
+        'session_end',
+        'sessions_list',
+        'goal_get',
+        'goals_list',
         'acceptance_criteria_create',
         'acceptance_criteria_delete',
         'acceptance_criteria_get',
         'acceptance_criteria_list',
         'acceptance_criteria_update',
         'activity_list',
-        'authorization_record',
         'execution_context',
-        'execution_runtime_guidance',
-        'execution_runtime_state_get',
         'execution_items_list',
         'execution_rollup_get',
         'execution_timeline_get',
@@ -98,22 +102,14 @@ describe('server', () => {
         'cycle_get',
         'cycles_list',
         'change_tour_get',
-        'development_reconcile',
-        'development_context',
         'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
-        'development_work_prepare',
-        'delivery_live_scopes_list',
-        'development_reconciliation_candidates',
-        'development_resume',
-        'development_session_start',
         'discussion_get',
-        'docs_apply',
-        'docs_document_area',
+        'docs_check',
+        'docs_write',
         'docs_collect_reference',
         'docs_annotate_error',
-        'docs_context',
         'discussion_posts_list',
         'discussions_list',
         'github_issue_get',
@@ -125,9 +121,6 @@ describe('server', () => {
         'github_issue_refresh',
         'github_issue_unlink',
         'github_issue_update',
-        'harness_sessions_complete',
-        'harness_sessions_create_or_resume',
-        'harness_sessions_get',
         'brief_context',
         'briefs_create',
         'briefs_delete',
@@ -155,7 +148,6 @@ describe('server', () => {
         'run_steps_update',
         'run_tasks_create',
         'run_tasks_list',
-        'run_tasks_sync',
         'issue_brief',
         'issue_comment',
         'issue_comments',
@@ -170,12 +162,12 @@ describe('server', () => {
         'issue_update',
         'issues_list',
         'label_create',
+        'authorization_record',
+        'development_reconcile',
+        'development_reconciliation_candidates',
+        'goal_create',
+        'goal_update',
         'labels_list',
-        'milestone_create',
-        'milestone_get',
-        'milestone_update',
-        'milestones_list',
-        'observer_status_get',
         'plan_artifact_create',
         'plan_artifact_get',
         'plan_artifact_publish',
@@ -239,10 +231,12 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(46)
-    expect(names).toContain('brief_context')
-    expect(names).toContain('development_reconcile')
-    expect(names).toContain('execution_runtime_state_get')
+    expect(names.sort()).toEqual([
+      'docs_check',
+      'session_end',
+      'session_update',
+      'sessions_list',
+    ])
     expect(names).not.toContain('issue_update')
     expect(names).not.toContain('project_create')
     await client.close()
@@ -277,9 +271,9 @@ describe('server', () => {
       'labels_list',
       'work_item_types_list',
       'workflow_states_list',
-      'milestones_list',
-      'milestones_list',
-      'milestone_get',
+      'goals_list',
+      'goals_list',
+      'goal_get',
       'cycles_list',
       'cycle_get',
       'task_lists_list',
@@ -426,8 +420,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(162)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(162)
+    expect(toolsRes.tools.length).toBe(153)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(153)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -483,31 +477,15 @@ describe('server', () => {
     const issueCreateProps = (issueCreate?.inputSchema.properties ??
       {}) as Record<string, Record<string, unknown>>
     expect(issueCreateProps.priority?.enum).toEqual([
-      'none',
-      'low',
-      'medium',
-      'high',
       'urgent',
+      'high',
+      'medium',
+      'low',
+      'none',
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    const workPrepare = toolMap.get('development_work_prepare')
-    expect(workPrepare?.annotations?.readOnlyHint).toBe(false)
-    expect(workPrepare?.description).toContain('never creates a Run')
-
-    expect(buildServerInstructions()).toContain(
-      'Mandatory 876 Projects tracking and runtime observation'
-    )
-    expect(buildServerInstructions()).toContain('Reuse assignments')
-    expect(buildServerInstructions()).toContain(
-      'Never fabricate presence or borrow an unrelated process or execution'
-    )
-
-    const developmentSessionStart = toolMap.get('development_session_start')
-    const developmentSessionStartProps = (developmentSessionStart?.inputSchema
-      .properties ?? {}) as Record<string, Record<string, unknown>>
-    expect(developmentSessionStartProps.workIntent).toBeDefined()
-    expect(developmentSessionStartProps.trackingWarnings).toBeDefined()
+    expect(buildServerInstructions()).toContain('Keep using your harness')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)
@@ -517,7 +495,7 @@ describe('server', () => {
       >
       expect(props.status?.enum).toBeUndefined()
       expect(props.typeKey?.type).toBe('string')
-      expect(props.milestoneId).toBeDefined()
+      expect(props.goalId).toBeDefined()
       expect(props.customFields?.type).toBe('array')
     }
 
@@ -535,10 +513,10 @@ describe('server', () => {
 
     const workItemTypes = toolMap.get('work_item_types_list')
     const workflowStates = toolMap.get('workflow_states_list')
-    const milestones = toolMap.get('milestones_list')
+    const goals = toolMap.get('goals_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
     expect(workflowStates?.inputSchema.properties).toEqual({})
-    expect(milestones?.inputSchema.properties).toHaveProperty('projectId')
+    expect(goals?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')
     expect(issueComments?.inputSchema.properties).toHaveProperty('issue')

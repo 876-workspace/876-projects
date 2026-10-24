@@ -6,7 +6,7 @@ import {
 import type { SerializedDiscussion } from '../discussions/discussions.serializers.js'
 import type { SerializedDiscussionPost } from '../discussions/discussions.serializers.js'
 import type { IssueRow } from '../issues/issues.serializers.js'
-import type { MilestoneRow } from '../work-structure/work-structure.serializers.js'
+import type { GoalRow } from '../work-structure/work-structure.serializers.js'
 import type { AttachmentLinkRow } from './attachment-links.serializers.js'
 
 export type PortalIssue = {
@@ -18,13 +18,13 @@ export type PortalIssue = {
   description: string | null
   status: string
   priority: string
-  milestoneId: string | null
+  goalId: string | null
   createdAt: number
   updatedAt: number
 }
 
-export type PortalMilestone = {
-  object: 'portal.milestone'
+export type PortalGoal = {
+  object: 'portal.goal'
   id: string
   projectId: string
   key: string
@@ -48,10 +48,10 @@ export type PortalComment = {
   updatedAt: number
 }
 
-export type PortalMilestoneComment = {
-  object: 'portal.milestone-comment'
+export type PortalGoalComment = {
+  object: 'portal.goal-comment'
   id: string
-  milestoneId: string
+  goalId: string
   authorUserId: string | null
   body: string
   createdAt: number
@@ -88,7 +88,7 @@ export type PortalAttachment = {
   object: 'portal.attachment'
   id: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   url: string
   name: string | null
   createdAt: number
@@ -104,10 +104,10 @@ export type PortalActivityItem = {
   createdAt: number
 }
 
-export type PortalMilestoneHours = {
-  object: 'portal.milestone-hours'
-  milestoneId: string | null
-  milestoneName: string | null
+export type PortalGoalHours = {
+  object: 'portal.goal-hours'
+  goalId: string | null
+  goalName: string | null
   hours: number
 }
 
@@ -130,15 +130,15 @@ export function serializePortalIssue(row: IssueRow): PortalIssue {
     description: row.description,
     status: row.status,
     priority: row.priority,
-    milestoneId: row.milestoneId ?? null,
+    goalId: row.goalId ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
 }
 
-export function serializePortalMilestone(row: MilestoneRow): PortalMilestone {
+export function serializePortalGoal(row: GoalRow): PortalGoal {
   return {
-    object: 'portal.milestone',
+    object: 'portal.goal',
     id: row.id,
     projectId: row.projectId,
     key: row.key,
@@ -176,22 +176,22 @@ export function serializePortalComment(
   }
 }
 
-export type PortalMilestoneCommentSource = {
+export type PortalGoalCommentSource = {
   id: string
-  milestoneId: string
+  goalId: string
   authorUserId: string | null
   body: string
   createdAt: bigint | number
   updatedAt: bigint | number
 }
 
-export function serializePortalMilestoneComment(
-  row: PortalMilestoneCommentSource
-): PortalMilestoneComment {
+export function serializePortalGoalComment(
+  row: PortalGoalCommentSource
+): PortalGoalComment {
   return {
-    object: 'portal.milestone-comment',
+    object: 'portal.goal-comment',
     id: row.id,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     authorUserId: row.authorUserId,
     body: row.body,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -240,7 +240,7 @@ export function serializePortalAttachment(
     object: 'portal.attachment',
     id: row.id,
     issueId: row.issueId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     url: row.url,
     name: row.name,
     createdAt: fromDbUnixSeconds(row.createdAt),

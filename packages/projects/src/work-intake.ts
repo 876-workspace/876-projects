@@ -16,7 +16,7 @@ export const workIntentSchema = z.strictObject({
   shape: workShapeInputSchema,
   summary: z.string().trim().min(1).max(500),
   projectId: z.string().trim().min(1).optional(),
-  milestoneId: z.string().trim().min(1).optional(),
+  goalId: z.string().trim().min(1).optional(),
   parentIssueId: z.string().trim().min(1).optional(),
   issueId: z.string().trim().min(1).optional(),
 })

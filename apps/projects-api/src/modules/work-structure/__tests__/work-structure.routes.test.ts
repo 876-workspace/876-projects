@@ -10,12 +10,12 @@ const {
   tenants,
   projects,
   issues,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   automation,
-  milestonePlanning,
+  goalPlanning,
 } = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
@@ -59,12 +59,12 @@ const {
     archiveWorkflowState: vi.fn(),
     countActiveWorkflowStates: vi.fn(),
     countIssuesForWorkflowState: vi.fn(),
-    listMilestones: vi.fn(),
-    retrieveMilestone: vi.fn(),
-    retrieveMilestoneByKey: vi.fn(),
-    createMilestone: vi.fn(),
-    updateMilestone: vi.fn(),
-    deleteMilestone: vi.fn(),
+    listGoals: vi.fn(),
+    retrieveGoal: vi.fn(),
+    retrieveGoalByKey: vi.fn(),
+    createGoal: vi.fn(),
+    updateGoal: vi.fn(),
+    deleteGoal: vi.fn(),
     listCustomFields: vi.fn(),
     retrieveCustomField: vi.fn(),
     retrieveCustomFieldByKey: vi.fn(),
@@ -79,43 +79,43 @@ const {
     transaction: vi.fn(),
   },
   automation: { appendOutboxEvent: vi.fn() },
-  milestonePlanning: {
-    retrieveMilestonePlanning: vi.fn(),
-    createMilestoneSection: vi.fn(),
-    updateMilestoneSection: vi.fn(),
-    deleteMilestoneSection: vi.fn(),
-    createMilestoneCriterion: vi.fn(),
-    updateMilestoneCriterion: vi.fn(),
-    deleteMilestoneCriterion: vi.fn(),
-    createMilestoneDependency: vi.fn(),
-    deleteMilestoneDependency: vi.fn(),
+  goalPlanning: {
+    retrieveGoalPlanning: vi.fn(),
+    createGoalSection: vi.fn(),
+    updateGoalSection: vi.fn(),
+    deleteGoalSection: vi.fn(),
+    createGoalCriterion: vi.fn(),
+    updateGoalCriterion: vi.fn(),
+    deleteGoalCriterion: vi.fn(),
+    createGoalDependency: vi.fn(),
+    deleteGoalDependency: vi.fn(),
   },
   tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
   projects: { resolveProject: vi.fn() },
   issues: { resolveIssue: vi.fn() },
-  // Milestone detail/list repositories connect to the DB
+  // Goal detail/list repositories connect to the DB
   // pool at module-eval time via `work-structure.routes.ts`. Mock them here
   // so importing the router does not require `PROJECTS_DATABASE_URL`.
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -147,11 +147,11 @@ vi.mock('../../automation/index.js', () => automation)
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../../projects/index.js', () => projects)
 vi.mock('../../issues/index.js', () => issues)
-vi.mock('../milestone-details.repository.js', () => milestoneDetailsRepo)
-vi.mock('../milestone-list.repository.js', () => milestoneListRepo)
+vi.mock('../goal-details.repository.js', () => goalDetailsRepo)
+vi.mock('../goal-list.repository.js', () => goalListRepo)
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
 vi.mock('../cycles.repository.js', () => cyclesRepo)
-vi.mock('../milestone-planning.service.js', () => milestonePlanning)
+vi.mock('../goal-planning.service.js', () => goalPlanning)
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -197,7 +197,7 @@ const stateRow = {
   updatedAt: SECOND,
 }
 
-const milestoneRow = {
+const goalRow = {
   id: 'ms_1',
   tenantId: tenant.id,
   projectId: project.id,
@@ -277,10 +277,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   tenants.setPresetKey.mockResolvedValue(undefined)
-  milestonePlanning.retrieveMilestonePlanning.mockResolvedValue({
+  goalPlanning.retrieveGoalPlanning.mockResolvedValue({
     data: {
-      object: 'projects.milestone-planning',
-      milestoneId: 'ms_1',
+      object: 'projects.goal-planning',
+      goalId: 'ms_1',
       sections: [],
       exitCriteria: [],
       dependencies: [],
@@ -288,8 +288,8 @@ beforeEach(() => {
     },
     error: null,
   })
-  milestonePlanning.createMilestoneSection.mockResolvedValue({
-    data: { object: 'projects.milestone-section', id: 'msec_1' },
+  goalPlanning.createGoalSection.mockResolvedValue({
+    data: { object: 'projects.goal-section', id: 'msec_1' },
     error: null,
   })
   projects.resolveProject.mockResolvedValue(project)
@@ -334,10 +334,10 @@ beforeEach(() => {
   }))
   repository.countActiveWorkflowStates.mockResolvedValue(3)
   repository.countIssuesForWorkflowState.mockResolvedValue(0)
-  repository.listMilestones.mockResolvedValue([])
-  repository.retrieveMilestone.mockResolvedValue(null)
-  repository.retrieveMilestoneByKey.mockResolvedValue(null)
-  repository.createMilestone.mockImplementation(async (data) => ({
+  repository.listGoals.mockResolvedValue([])
+  repository.retrieveGoal.mockResolvedValue(null)
+  repository.retrieveGoalByKey.mockResolvedValue(null)
+  repository.createGoal.mockImplementation(async (data) => ({
     description: null,
     status: 'open',
     startDate: null,
@@ -347,24 +347,24 @@ beforeEach(() => {
     deletedAt: null,
     ...data,
   }))
-  repository.updateMilestone.mockImplementation(async (_t, _id, patch) => ({
-    ...milestoneRow,
+  repository.updateGoal.mockImplementation(async (_t, _id, patch) => ({
+    ...goalRow,
     ...patch,
   }))
   repository.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         client: {
-          milestone: {
+          goal: {
             update: async (args: { where: { id: string }; data: unknown }) =>
-              repository.updateMilestone(
+              repository.updateGoal(
                 'prjten_mock',
                 args.where.id,
                 args.data
               ),
           },
         },
-        updateMilestone: repository.updateMilestone,
+        updateGoal: repository.updateGoal,
       })
   )
   repository.listCustomFields.mockResolvedValue([])
@@ -635,24 +635,24 @@ describe('workflow-state routes', () => {
   })
 })
 
-describe('milestone routes', () => {
-  it('lists milestones for the requested project', async () => {
-    repository.listMilestones.mockResolvedValue([milestoneRow])
+describe('goal routes', () => {
+  it('lists goals for the requested project', async () => {
+    repository.listGoals.mockResolvedValue([goalRow])
 
     const { status, body } = await requestJson(
       'GET',
-      `${ORG}/milestones?projectId=prj_1`
+      `${ORG}/goals?projectId=prj_1`
     )
 
     expect(status).toBe(200)
     expect(body.data.data[0]).toMatchObject({
-      object: 'projects.milestone',
+      object: 'projects.goal',
       key: 'v1',
     })
   })
 
-  it('creates a milestone with a 201 status', async () => {
-    const { status, body } = await requestJson('POST', `${ORG}/milestones`, {
+  it('creates a goal with a 201 status', async () => {
+    const { status, body } = await requestJson('POST', `${ORG}/goals`, {
       projectId: 'prj_1',
       key: 'v2',
       name: 'Version 2',
@@ -662,36 +662,36 @@ describe('milestone routes', () => {
     expect(body.data.id.startsWith('ms_')).toBe(true)
   })
 
-  it('maps a duplicate milestone key to a 409 conflict', async () => {
-    repository.retrieveMilestoneByKey.mockResolvedValue(milestoneRow)
+  it('maps a duplicate goal key to a 409 conflict', async () => {
+    repository.retrieveGoalByKey.mockResolvedValue(goalRow)
 
-    const { status, body } = await requestJson('POST', `${ORG}/milestones`, {
+    const { status, body } = await requestJson('POST', `${ORG}/goals`, {
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1 again',
     })
 
     expect(status).toBe(409)
-    expect(body.error.code).toBe('projects/milestone-key-taken')
+    expect(body.error.code).toBe('projects/goal-key-taken')
   })
 
-  it('maps an unknown milestone id to a 404', async () => {
+  it('maps an unknown goal id to a 404', async () => {
     const { status, body } = await requestJson(
       'GET',
-      `${ORG}/milestones/ms_missing`
+      `${ORG}/goals/ms_missing`
     )
 
     expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/milestone-not-found')
+    expect(body.error.code).toBe('projects/goal-not-found')
   })
 
-  it('completes a milestone with a stamped completion second', async () => {
-    repository.retrieveMilestone.mockResolvedValue(milestoneRow)
-    milestoneDetailsRepo.listMilestoneCustomFieldValues.mockResolvedValue([])
+  it('completes a goal with a stamped completion second', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
 
     const { status, body } = await requestJson(
       'PATCH',
-      `${ORG}/milestones/ms_1`,
+      `${ORG}/goals/ms_1`,
       {
         status: 'completed',
       }
@@ -701,12 +701,12 @@ describe('milestone routes', () => {
     expect(typeof body.data.completedAt).toBe('number')
   })
 
-  it('deletes a milestone', async () => {
-    repository.retrieveMilestone.mockResolvedValue(milestoneRow)
+  it('deletes a goal', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
 
     const { status, body } = await requestJson(
       'DELETE',
-      `${ORG}/milestones/ms_1`
+      `${ORG}/goals/ms_1`
     )
 
     expect(status).toBe(200)
@@ -714,17 +714,17 @@ describe('milestone routes', () => {
   })
 })
 
-describe('milestone planning routes', () => {
+describe('goal planning routes', () => {
   it('returns the bounded planning projection', async () => {
     const { status, body } = await requestJson(
       'GET',
-      `${ORG}/milestones/ms_1/planning`
+      `${ORG}/goals/ms_1/planning`
     )
 
     expect(status).toBe(200)
     expect(body.data).toMatchObject({
-      object: 'projects.milestone-planning',
-      milestoneId: 'ms_1',
+      object: 'projects.goal-planning',
+      goalId: 'ms_1',
       hasMore: { sections: false, exitCriteria: false, dependencies: false },
     })
   })
@@ -732,22 +732,22 @@ describe('milestone planning routes', () => {
   it('validates structured sections and returns 201 on creation', async () => {
     const invalid = await requestJson(
       'POST',
-      `${ORG}/milestones/ms_1/sections`,
+      `${ORG}/goals/ms_1/sections`,
       { title: 'Missing key and body' }
     )
     expect(invalid.status).toBe(400)
 
     const created = await requestJson(
       'POST',
-      `${ORG}/milestones/ms_1/sections`,
-      { key: 'milestone', title: 'Milestone', bodyMarkdown: 'Ship V1' }
+      `${ORG}/goals/ms_1/sections`,
+      { key: 'goal', title: 'Goal', bodyMarkdown: 'Ship V1' }
     )
     expect(created.status).toBe(201)
-    expect(created.body.data.object).toBe('projects.milestone-section')
-    expect(milestonePlanning.createMilestoneSection).toHaveBeenCalledWith(
+    expect(created.body.data.object).toBe('projects.goal-section')
+    expect(goalPlanning.createGoalSection).toHaveBeenCalledWith(
       'org_1',
       'ms_1',
-      { key: 'milestone', title: 'Milestone', bodyMarkdown: 'Ship V1' }
+      { key: 'goal', title: 'Goal', bodyMarkdown: 'Ship V1' }
     )
   })
 })

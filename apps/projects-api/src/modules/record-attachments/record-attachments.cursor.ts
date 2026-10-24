@@ -30,7 +30,7 @@ export type AttachmentCursorV1 = {
 
 const RESOURCE_TYPES: RecordAttachmentResourceTypeInput[] = [
   'project',
-  'milestone',
+  'goal',
   'task-list',
   'issue',
   'comment',

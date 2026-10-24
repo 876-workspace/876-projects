@@ -1,18 +1,14 @@
+import { registerDocsUnitTools } from './docs-unit-tools'
 import { registerDiscussionTools } from './discussions-tools'
 import { registerGitHubTools } from './github-tools'
 import { registerRecordAttachmentTools } from './record-attachments-tools'
-import { registerWorkAuthorizationTools } from './work-authorization-tools'
 import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
-import { registerMilestoneWriteTools } from './milestone-tools'
-import { registerDevelopmentWorkTools } from './development-work-tools'
-import { registerDevelopmentResumeTools } from './development-resume-tools'
-import { registerLiveDeliveryTools } from './live-delivery-tools'
-import { registerRuntimeStateTools } from './runtime-state-tools'
+import { registerGoalWriteTools } from './goal-tools'
+import { registerWorkAuthorizationTools } from './work-authorization-tools'
+import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
 import { registerSoftwareTools } from './software-tools'
-import { registerDocsTools } from './docs-tools'
-import { registerDocsAreaTools } from './docs-area-tools'
 import { registerDocsCollectorTools } from './docs-collector-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
@@ -26,11 +22,9 @@ import {
   handleAcceptanceCriteriaList,
   handleAcceptanceCriteriaUpdate,
   handleActivityList,
-  handleDevelopmentContextCompact,
   handleDevelopmentPolicyGet,
   handleDevelopmentPolicyAdoptV2,
   handleDevelopmentPolicyUpdate,
-  handleDevelopmentSessionStart,
   handleExecutionContext,
   handleExecutionCreate,
   handleExecutionDelegate,
@@ -47,9 +41,6 @@ import {
   handleAiCatalogModelGet,
   handleAiCatalogModelsList,
   handleAiCatalogRuntimeOptionsGet,
-  handleHarnessSessionsComplete,
-  handleHarnessSessionsCreateOrResume,
-  handleHarnessSessionsGet,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
@@ -90,7 +81,6 @@ import {
   handleIssuePlansUpsert,
   handleRunTasksCreate,
   handleRunTasksList,
-  handleRunTasksSync,
   handleRunStepsCreate,
   handleRunStepsDelete,
   handleRunStepsGet,
@@ -101,8 +91,8 @@ import {
   handleCapturesList,
   handleCapturePromote,
   handleLabelsList,
-  handleMilestonesList,
-  handleMilestoneGet,
+  handleGoalsList,
+  handleGoalGet,
   handleProjectCreate,
   handleProjectGet,
   handleProjectsList,
@@ -211,16 +201,10 @@ import {
   briefsUpdateSchema,
   runContextOutputSchema,
   runContextSchema,
-  developmentContextCompactOutputSchema,
-  developmentContextCompactSchema,
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyOutputSchema,
   developmentPolicyUpdateSchema,
-  developmentSessionStartOutputSchema,
-  developmentSessionStartSchema,
-  runTasksSyncOutputSchema,
-  runTasksSyncSchema,
   runTasksCreateSchema,
   runTasksListSchema,
   runTasksListOutputSchema,
@@ -265,10 +249,10 @@ import {
   capturePromoteSchema,
   labelsListOutputSchema,
   labelsListSchema,
-  milestonesListOutputSchema,
-  milestonesListSchema,
-  milestoneGetOutputSchema,
-  milestoneGetSchema,
+  goalsListOutputSchema,
+  goalsListSchema,
+  goalGetOutputSchema,
+  goalGetSchema,
   projectCreateOutputSchema,
   projectCreateSchema,
   projectGetOutputSchema,
@@ -283,10 +267,6 @@ import {
   repositoriesListSchema,
   repositoriesUpdateSchema,
   repositoryOutputSchema,
-  harnessSessionsCreateSchema,
-  harnessSessionsGetSchema,
-  harnessSessionsCompleteSchema,
-  harnessSessionOutputSchema,
   reportBudgetVarianceOutputSchema,
   reportBudgetVarianceSchema,
   reportHealthOutputSchema,
@@ -351,19 +331,15 @@ export function registerProjectTools(
 ): void {
   registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
+  registerReconciliationCandidateTools(server, client, config)
   registerPlanningTools(server, client, config)
-  registerMilestoneWriteTools(server, client, config)
-  registerDevelopmentWorkTools(server, client, config)
-  registerDevelopmentResumeTools(server, client, config)
+  registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config)
-  registerLiveDeliveryTools(server, client, config)
-  registerRuntimeStateTools(server, client, config)
   registerRuntimeTimelineTools(server, client, config)
   registerSoftwareTools(server, client, config)
-  registerDocsTools(server, client, config)
-  registerDocsAreaTools(server, client, config)
+  registerDocsUnitTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
 
   // 1. workspace_get
@@ -449,7 +425,7 @@ export function registerProjectTools(
     'issue_get',
     {
       description:
-        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, milestone, custom-field values, labels, timestamps, and activity counts.',
+        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, goal, custom-field values, labels, timestamps, and activity counts.',
       inputSchema: issueGetSchema,
       outputSchema: issueGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -678,30 +654,30 @@ export function registerProjectTools(
     )
   )
 
-  // 18. milestones_list
+  // 18. goals_list
   server.registerTool(
-    'milestones_list',
+    'goals_list',
     {
       description:
-        'List Milestones with optional project and status filters. Omit projectId to list across the organization. Milestones group Issues by delivery result; Cycles group work by time.',
-      inputSchema: milestonesListSchema,
-      outputSchema: milestonesListOutputSchema,
+        'List Goals with optional project and status filters. Omit projectId to list across the organization. Goals group Issues by delivery result; Cycles group work by time.',
+      inputSchema: goalsListSchema,
+      outputSchema: goalsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) => handleMilestonesList(client, config, args))
+    withToolErrorBoundary((args) => handleGoalsList(client, config, args))
   )
 
-  // 19. milestone_get
+  // 19. goal_get
   server.registerTool(
-    'milestone_get',
+    'goal_get',
     {
       description:
-        'Retrieve one Milestone by ID with member issues and record attachments. A Milestone groups Issues by delivery result. When member issues remain, the response names the exact milestone_get call and members_starting_after cursor to continue.',
-      inputSchema: milestoneGetSchema,
-      outputSchema: milestoneGetOutputSchema,
+        'Retrieve one Goal by ID with member issues and record attachments. A Goal groups Issues by delivery result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
+      inputSchema: goalGetSchema,
+      outputSchema: goalGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) => handleMilestoneGet(client, config, args))
+    withToolErrorBoundary((args) => handleGoalGet(client, config, args))
   )
 
   // 20. cycles_list
@@ -919,7 +895,7 @@ export function registerProjectTools(
     'time_entry_create',
     {
       description:
-        'Log a time entry for a project with start, end, and optional issue, milestone, or note. Requires the projects:write scope.',
+        'Log a time entry for a project with start, end, and optional issue, goal, or note. Requires the projects:write scope.',
       inputSchema: timeEntryCreateSchema,
       outputSchema: timeEntryCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -982,65 +958,6 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleRepositoriesUpdate(client, config, args)
-    )
-  )
-
-  // 42. harness_sessions_create_or_resume
-  server.registerTool(
-    'harness_sessions_create_or_resume',
-    {
-      description:
-        'Start or resume a harness session for the active coding session. Repeating a create with the same sourceRef returns the existing session instead of duplicating it. Pass the harness-native session ID as externalSessionId when the harness exposes one; leave it null otherwise. Never ask the user for identity Projects metadata can determine. Requires the projects:write scope.',
-      inputSchema: harnessSessionsCreateSchema,
-      outputSchema: harnessSessionOutputSchema,
-      annotations: CREATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleHarnessSessionsCreateOrResume(client, config, args)
-    )
-  )
-
-  server.registerTool(
-    'development_session_start',
-    {
-      description:
-        'Start or resume a development session. Resolves projectId from the Project ID/key or workIntent.projectId; returns canonical projectId and trackingWarnings. Missing Project binding is an explicit presence degradation. Registration is not live: use a root/worker harness adapter and verify delivery_live_scopes_list after execution registration. Pass workIntent and trackingWarnings from development_work_prepare and trusted harness-native identity. Never copy prompts or private reasoning. Requires projects:write.',
-      inputSchema: developmentSessionStartSchema,
-      outputSchema: developmentSessionStartOutputSchema,
-      annotations: CREATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleDevelopmentSessionStart(client, config, args)
-    )
-  )
-
-  // 42a. harness_sessions_get
-  server.registerTool(
-    'harness_sessions_get',
-    {
-      description:
-        'Retrieve one harness session with its harness, session, and lifecycle state.',
-      inputSchema: harnessSessionsGetSchema,
-      outputSchema: harnessSessionOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleHarnessSessionsGet(client, config, args)
-    )
-  )
-
-  // 42b. harness_sessions_complete
-  server.registerTool(
-    'harness_sessions_complete',
-    {
-      description:
-        'Complete a harness session. Idempotent: completing an already-completed session returns it unchanged. Requires the projects:write scope.',
-      inputSchema: harnessSessionsCompleteSchema,
-      outputSchema: harnessSessionOutputSchema,
-      annotations: UPDATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleHarnessSessionsComplete(client, config, args)
     )
   )
 
@@ -1135,20 +1052,6 @@ export function registerProjectTools(
   )
 
   server.registerTool(
-    'development_context',
-    {
-      description:
-        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Milestone and all run-local Steps, plan, task counts, execution attribution, linked branches/PRs, lifecycle termination readiness, verification facts, and trackingHealth. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use run_context only when full detail is needed.',
-      inputSchema: developmentContextCompactSchema,
-      outputSchema: developmentContextCompactOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleDevelopmentContextCompact(client, config, args)
-    )
-  )
-
-  server.registerTool(
     'run_tasks_list',
     {
       description:
@@ -1170,18 +1073,6 @@ export function registerProjectTools(
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleRunTasksCreate(client, config, args))
-  )
-
-  server.registerTool(
-    'run_tasks_sync',
-    {
-      description:
-        'Synchronize one harness-native task snapshot to durable issue tasks. Identity is stable per harness session, native list, and external task ID. Repeated snapshots are idempotent; older revisions are rejected. Set authoritative only when the snapshot is complete. Requires the projects:write scope.',
-      inputSchema: runTasksSyncSchema,
-      outputSchema: runTasksSyncOutputSchema,
-      annotations: UPDATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handleRunTasksSync(client, config, args))
   )
 
   server.registerTool(
@@ -1242,7 +1133,7 @@ export function registerProjectTools(
     'issue_plan_upsert',
     {
       description:
-        'Create or revise the Issue-owned implementation approach. Each write creates an immutable revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Milestone to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Goal to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
       inputSchema: issuePlansUpsertSchema,
       outputSchema: issuePlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1284,7 +1175,7 @@ export function registerProjectTools(
     'run_steps_list',
     {
       description:
-        'List Steps (run-local execution stages, never Milestones) for a Run in position order.',
+        'List Steps (run-local execution stages, never Goals) for a Run in position order.',
       inputSchema: runStepsListSchema,
       outputSchema: runStepsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1297,7 +1188,7 @@ export function registerProjectTools(
     'run_steps_create',
     {
       description:
-        'Add an Step (run-local execution stage, never a Milestone) to a Run. Requires the projects:write scope.',
+        'Add an Step (run-local execution stage, never a Goal) to a Run. Requires the projects:write scope.',
       inputSchema: runStepsCreateSchema,
       outputSchema: runStepOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1310,7 +1201,7 @@ export function registerProjectTools(
     'run_steps_get',
     {
       description:
-        'Retrieve one Step (run-local execution stage, never a Milestone) with its status and position.',
+        'Retrieve one Step (run-local execution stage, never a Goal) with its status and position.',
       inputSchema: runStepsGetSchema,
       outputSchema: runStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1323,7 +1214,7 @@ export function registerProjectTools(
     'run_steps_update',
     {
       description:
-        'Update an Step (run-local execution stage, never a Milestone). Requires the projects:write scope.',
+        'Update an Step (run-local execution stage, never a Goal). Requires the projects:write scope.',
       inputSchema: runStepsUpdateSchema,
       outputSchema: runStepOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

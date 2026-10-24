@@ -1,4 +1,7 @@
-import { createServiceCredential, type ServiceCredential } from '@876/core/service-auth/client'
+import {
+  createServiceCredential,
+  type ServiceCredential,
+} from '@876/core/service-auth/client'
 
 let credential: ServiceCredential | undefined
 

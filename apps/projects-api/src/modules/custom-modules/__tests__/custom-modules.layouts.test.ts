@@ -22,7 +22,7 @@ const { layoutsRepo, tenants, customModules, customFields, workStructure } =
     workStructure: {
       retrieveWorkItemType: vi.fn(),
       listCustomFields: vi.fn(),
-      milestoneDetails: { listCustomFields: vi.fn() },
+      goalDetails: { listCustomFields: vi.fn() },
     },
   }))
 
@@ -52,7 +52,7 @@ beforeEach(() => {
   }))
   customFields.listCustomFields.mockResolvedValue({ data: [], error: null })
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })
-  workStructure.milestoneDetails.listCustomFields.mockResolvedValue({
+  workStructure.goalDetails.listCustomFields.mockResolvedValue({
     data: [],
     error: null,
   })
@@ -70,7 +70,7 @@ describe('custom module layout entities', () => {
   })
 
   it('keeps the built-in entities', () => {
-    for (const entity of ['project', 'milestone', 'work-item']) {
+    for (const entity of ['project', 'goal', 'work-item']) {
       expect(layoutEntitySchema.parse(entity)).toBe(entity)
     }
   })

@@ -10,10 +10,12 @@ const PRIVATE_KEY_PATTERN =
 const AUTHORIZATION_PATTERN =
   /((?:authorization|proxy-authorization)\s*[:=]\s*)(?:bearer|basic)\s+[^\s,"}]+/gi
 const COOKIE_PATTERN = /((?:set-cookie|cookie)\s*[:=]\s*)[^\r\n,"}]+/gi
-const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g
+const JWT_PATTERN =
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g
 const OPENAI_KEY_PATTERN = /\bsk-(?!ant-)[A-Za-z0-9_-]{20,}\b/g
 const ANTHROPIC_KEY_PATTERN = /\bsk-ant-[A-Za-z0-9_-]{16,}\b/g
-const GITHUB_TOKEN_PATTERN = /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g
+const GITHUB_TOKEN_PATTERN =
+  /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g
 const AWS_KEY_PATTERN = /\bAKIA[A-Z0-9]{16}\b/g
 const DATABASE_CREDENTIAL_PATTERN =
   /\b(postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:/\s@]+):([^@\s]+)@/gi
@@ -56,7 +58,10 @@ function redactText(value: string, exactSecrets: readonly string[]): string {
     )
 }
 
-function redactStructured(value: unknown, exactSecrets: readonly string[]): unknown {
+function redactStructured(
+  value: unknown,
+  exactSecrets: readonly string[]
+): unknown {
   if (typeof value === 'string') return redactText(value, exactSecrets)
   if (Array.isArray(value))
     return value.map((entry) => redactStructured(entry, exactSecrets))

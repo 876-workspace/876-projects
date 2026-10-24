@@ -314,7 +314,6 @@ export type SerializedProjectRepository = {
 }
 
 export type SerializedRun = {
-  docsReflex?: import('@876/projects/contracts').DocsCheckpointResult
   issueLifecycleResolution?: import('@876/projects/contracts').Run['issueLifecycleResolution']
   finalization?: import('@876/projects/contracts').Run['finalization']
   lifecycleCapabilities: ReturnType<typeof runLifecycleCapabilities>

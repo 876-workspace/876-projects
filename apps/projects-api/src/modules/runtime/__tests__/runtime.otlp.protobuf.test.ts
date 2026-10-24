@@ -58,9 +58,9 @@ describe('OTLP protobuf decoder', () => {
       Buffer.from(GOLDEN_TRACES),
     ])
     expect(decodeOtlpTraces(prefixed).scopes).toHaveLength(1)
-    expect(() =>
-      decodeOtlpTraces(GOLDEN_TRACES.subarray(0, 10))
-    ).toThrow(OtlpDecodeError)
+    expect(() => decodeOtlpTraces(GOLDEN_TRACES.subarray(0, 10))).toThrow(
+      OtlpDecodeError
+    )
     expect(() => decodeOtlpTraces(new Uint8Array([0xff]))).toThrow(
       OtlpDecodeError
     )

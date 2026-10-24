@@ -1,10 +1,10 @@
+export * from './types/agent-sessions'
 export { create876ProjectsClient } from './client'
 export type { ProjectsClient } from './client'
 export * from './delivery-provenance-types'
 export * from './ai-runtime'
 export * from './ai-execution-runtime'
-export * from './active-delivery-scope'
-export * from './milestone-details'
+export * from './goal-details'
 export type {
   RunStatus,
   RunStrategy,
@@ -110,10 +110,8 @@ export {
   issuePlanRevisionListSchema,
   runTaskAttemptSchema,
   runTaskAttemptListSchema,
-  runTaskSyncLinkSchema,
   runTaskSchema,
   runTaskListSchema,
-  runTaskSyncResultSchema,
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
@@ -319,12 +317,12 @@ export {
   unfollowResultSchema,
   portalIssueSchema,
   portalIssueListSchema,
-  portalMilestoneSchema,
-  portalMilestoneListSchema,
+  portalGoalSchema,
+  portalGoalListSchema,
   portalCommentSchema,
   portalCommentListSchema,
-  portalMilestoneCommentSchema,
-  portalMilestoneCommentListSchema,
+  portalGoalCommentSchema,
+  portalGoalCommentListSchema,
   portalDiscussionSchema,
   portalDiscussionListSchema,
   portalDiscussionDetailSchema,
@@ -332,11 +330,11 @@ export {
   portalAttachmentListSchema,
   portalActivityItemSchema,
   portalActivityFeedSchema,
-  portalMilestoneHoursSchema,
+  portalGoalHoursSchema,
   portalInvoiceSchema,
   portalCommentArraySchema,
-  portalMilestoneCommentArraySchema,
-  portalMilestoneHoursArraySchema,
+  portalGoalCommentArraySchema,
+  portalGoalHoursArraySchema,
   portalInvoiceArraySchema,
   listEnvelopeSchema,
   createListSchema,
@@ -401,12 +399,9 @@ export type {
   RunTaskList,
   RunTaskAttempt,
   RunTaskAttemptList,
-  RunTaskSyncLink,
   CreateRunTaskInput,
   UpdateRunTaskInput,
   SyncRunTaskInput,
-  SyncRunTasksInput,
-  RunTaskSyncResult,
   RunTaskDeleted,
   Brief,
   BriefList,
@@ -681,12 +676,12 @@ export type {
   UpdateAttachmentLinkInput,
   PortalIssue,
   PortalIssueList,
-  PortalMilestone,
-  PortalMilestoneList,
+  PortalGoal,
+  PortalGoalList,
   PortalComment,
   PortalCommentList,
-  PortalMilestoneComment,
-  PortalMilestoneCommentList,
+  PortalGoalComment,
+  PortalGoalCommentList,
   PortalDiscussion,
   PortalDiscussionList,
   PortalDiscussionDetail,
@@ -694,11 +689,11 @@ export type {
   PortalAttachmentList,
   PortalActivityItem,
   PortalActivityFeed,
-  PortalMilestoneHours,
+  PortalGoalHours,
   PortalInvoice,
   PortalCommentArray,
-  PortalMilestoneCommentArray,
-  PortalMilestoneHoursArray,
+  PortalGoalCommentArray,
+  PortalGoalHoursArray,
   PortalInvoiceArray,
   PortalListQuery,
   PortalActivityQuery,
@@ -733,3 +728,7 @@ export * from './plan-artifacts'
 export * from './record-attachments'
 export * from './work-intake'
 export * from './docs-archetypes'
+
+export * from './docs-templates'
+export * from './docs-classify'
+export * from './types/docs-units'

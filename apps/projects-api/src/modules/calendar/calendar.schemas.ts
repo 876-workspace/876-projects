@@ -15,7 +15,7 @@ export const RECURRENCE_FREQUENCIES = [
 ] as const
 export const CALENDAR_ENTRY_KINDS = [
   'project',
-  'milestone',
+  'goal',
   'work-item',
   'event',
   'meeting',
@@ -65,7 +65,7 @@ const nullableRecurrenceInputSchema = z.strictObject({
 
 export const createEventBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   issueId: z.string().trim().min(1).nullable().optional(),
   kind: z.enum(EVENT_KINDS).optional(),
   title: z.string().trim().min(1).max(200),
@@ -83,7 +83,7 @@ export type CreateEventBody = z.infer<typeof createEventBodySchema>
 
 export const updateEventBodySchema = z
   .strictObject({
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     issueId: z.string().trim().min(1).nullable().optional(),
     kind: z.enum(EVENT_KINDS).optional(),
     title: z.string().trim().min(1).max(200).optional(),
@@ -122,10 +122,10 @@ export type RespondAttendeeBody = z.infer<typeof respondAttendeeBodySchema>
 
 function hasTarget(value: {
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   eventId?: string | null
 }): boolean {
-  return Boolean(value.issueId ?? value.milestoneId ?? value.eventId)
+  return Boolean(value.issueId ?? value.goalId ?? value.eventId)
 }
 
 function hasTiming(value: {
@@ -142,7 +142,7 @@ function hasTiming(value: {
 export const createReminderBodySchema = z
   .strictObject({
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
     offsetMinutesBeforeDue: z
@@ -169,7 +169,7 @@ export type CreateReminderBody = z.infer<typeof createReminderBodySchema>
 export const updateReminderBodySchema = z
   .strictObject({
     issueId: z.string().trim().min(1).nullable().optional(),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
     offsetMinutesBeforeDue: z

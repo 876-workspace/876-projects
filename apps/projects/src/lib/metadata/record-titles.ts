@@ -51,10 +51,10 @@ const cycleName = cache((cycleId: string) =>
   })
 )
 
-const milestoneName = cache((milestoneId: string) =>
+const goalName = cache((goalId: string) =>
   safely(async () => {
     const { orgId } = await requireProjectsContext()
-    const result = await projects.milestones.retrieve(orgId, milestoneId)
+    const result = await projects.goals.retrieve(orgId, goalId)
     return result.data?.name ?? null
   })
 )
@@ -86,11 +86,11 @@ export async function cycleMetadata(
   return { title: recordTitle(name ?? 'Cycle', section) }
 }
 
-export async function milestoneMetadata(
-  params: Promise<{ milestoneId: string }>,
+export async function goalMetadata(
+  params: Promise<{ goalId: string }>,
   section?: string
 ): Promise<Metadata> {
-  const { milestoneId } = await params
-  const name = await milestoneName(decodeURIComponent(milestoneId))
-  return { title: recordTitle(name ?? 'Milestone', section) }
+  const { goalId } = await params
+  const name = await goalName(decodeURIComponent(goalId))
+  return { title: recordTitle(name ?? 'Goal', section) }
 }

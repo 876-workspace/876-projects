@@ -69,18 +69,18 @@ describe('requireAppAccess', () => {
         requireAppAccess({
           module: 'delivery',
           permission: 'delivery.view',
-          feature: 'projects-live-delivery',
+          feature: 'projects-agents',
         })
       )
     ).resolves.toBe('/no-access')
     context.modules = ['delivery']
     context.permissions = ['delivery.view']
-    context.features = ['projects-live-delivery']
+    context.features = ['projects-agents']
     await expect(
       requireAppAccess({
         module: 'delivery',
         permission: 'delivery.view',
-        feature: 'projects-live-delivery',
+        feature: 'projects-agents',
       })
     ).resolves.toBe(context)
   })

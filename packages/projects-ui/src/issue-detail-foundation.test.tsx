@@ -50,9 +50,9 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
       createdAt: 1,
       updatedAt: 1,
     },
-    milestone: {
-      object: 'projects.milestone',
-      id: 'milestone_1',
+    goal: {
+      object: 'projects.goal',
+      id: 'goal_1',
       tenantId: 'tenant_1',
       projectId: 'project_1',
       key: 'M1',

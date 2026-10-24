@@ -4,18 +4,18 @@ import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   applyPresetBodySchema,
   createCustomFieldBodySchema,
-  createMilestoneBodySchema,
+  createGoalBodySchema,
   createWorkItemTypeBodySchema,
   createWorkflowStateBodySchema,
   customFieldValueParamsSchema,
   issueParamsSchema,
-  milestoneListQuerySchema,
-  milestoneVisibilityBodySchema,
+  goalListQuerySchema,
+  goalVisibilityBodySchema,
   organizationParamsSchema,
   resourceParamsSchema,
   setCustomFieldValueBodySchema,
   updateCustomFieldBodySchema,
-  updateMilestoneBodySchema,
+  updateGoalBodySchema,
   updateWorkItemTypeBodySchema,
   updateWorkflowStateBodySchema,
 } from './work-structure.schemas.js'
@@ -111,49 +111,49 @@ export async function removeWorkflowState(req: Request, res: Response) {
   )
 }
 
-export async function listMilestones(req: Request, res: Response) {
+export async function listGoals(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
-  const query = milestoneListQuerySchema.parse(req.query)
+  const query = goalListQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.listMilestones(organizationId, query.projectId, query.status),
-    `/v1/organizations/${organizationId}/milestones`
+    await service.listGoals(organizationId, query.projectId, query.status),
+    `/v1/organizations/${organizationId}/goals`
   )
 }
-export async function createMilestone(req: Request, res: Response) {
+export async function createGoal(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.createMilestone(
+    await service.createGoal(
       organizationId,
-      createMilestoneBodySchema.parse(req.body)
+      createGoalBodySchema.parse(req.body)
     ),
     201
   )
 }
-export async function retrieveMilestone(req: Request, res: Response) {
+export async function retrieveGoal(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveMilestone(organizationId, id)
+    await service.retrieveGoal(organizationId, id)
   )
 }
-export async function updateMilestone(req: Request, res: Response) {
+export async function updateGoal(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.updateMilestone(
+    await service.updateGoal(
       organizationId,
       id,
-      updateMilestoneBodySchema.parse(req.body)
+      updateGoalBodySchema.parse(req.body)
     )
   )
 }
-export async function removeMilestone(req: Request, res: Response) {
+export async function removeGoal(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.removeMilestone(organizationId, id)
+    await service.removeGoal(organizationId, id)
   )
 }
 
@@ -240,11 +240,11 @@ export async function clearCustomFieldValue(req: Request, res: Response) {
   )
 }
 
-export async function setMilestoneVisibility(req: Request, res: Response) {
+export async function setGoalVisibility(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
-  const { clientVisible } = milestoneVisibilityBodySchema.parse(req.body)
+  const { clientVisible } = goalVisibilityBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.setMilestoneVisibility(organizationId, id, clientVisible)
+    await service.setGoalVisibility(organizationId, id, clientVisible)
   )
 }

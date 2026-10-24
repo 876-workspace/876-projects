@@ -79,7 +79,12 @@ beforeEach(() => {
     error: null,
   })
   mocks.listTurnsByExecution.mockResolvedValue([
-    { id: 'exturn_1', startedAt: 1005n, endedAt: 1050n, stopReason: 'completed' },
+    {
+      id: 'exturn_1',
+      startedAt: 1005n,
+      endedAt: 1050n,
+      stopReason: 'completed',
+    },
   ])
   mocks.listItemsByExecution.mockResolvedValue([item()])
 })
@@ -130,7 +135,7 @@ describe('getExecutionTimeline', () => {
           ? Number(entry.item.startedAt)
           : entry.occurredAt
     )
-    expect([...times ?? []].sort((a, b) => a - b)).toEqual(times)
+    expect([...(times ?? [])].sort((a, b) => a - b)).toEqual(times)
     expect(result.data?.hasMore).toBe(false)
     expect(result.data?.nextCursor).toBeNull()
   })
@@ -187,9 +192,9 @@ describe('getExecutionTimeline', () => {
     })
     expect(result.data?.hasMore).toBe(true)
     expect(result.data?.nextCursor).toBe('1010:exitem_1')
-    expect(
-      mocks.listItemsByExecution.mock.calls[0]?.[2]
-    ).toMatchObject({ limit: 2 })
+    expect(mocks.listItemsByExecution.mock.calls[0]?.[2]).toMatchObject({
+      limit: 2,
+    })
   })
 
   it('returns execution-not-found for unknown executions', async () => {

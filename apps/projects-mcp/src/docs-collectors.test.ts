@@ -9,7 +9,6 @@ import {
   redactContract,
   collectDocsSnapshot,
 } from './docs-collectors'
-import { referenceCollectorForPath } from './docs-reflex-collectors'
 import { readFileSync } from 'node:fs'
 import billingFixture from './__fixtures__/docs/billing-reference.json'
 
@@ -207,19 +206,5 @@ describe('bounded authoritative collectors', () => {
         'Billing'
       )
     ).toThrow('Composed registries')
-  })
-
-  it('selects only bounded supported reference entry points', () => {
-    expect(referenceCollectorForPath('src/http/errors.ts')).toBe(
-      '876-error-registry'
-    )
-    expect(referenceCollectorForPath('contracts/openapi.yaml')).toBe('openapi')
-    for (const path of [
-      'src/utils.ts',
-      '.env',
-      'src/error.spec.ts',
-      'src/routes.ts',
-    ])
-      expect(referenceCollectorForPath(path)).toBeNull()
   })
 })

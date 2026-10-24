@@ -27,9 +27,9 @@ describe('ProjectsSectionHeading', () => {
 
   it('forwards an id for labelled sections', () => {
     const markup = renderToStaticMarkup(
-      <ProjectsSectionHeading id="milestone-issues" title="Issues (4)" />
+      <ProjectsSectionHeading id="goal-issues" title="Issues (4)" />
     )
 
-    expect(markup).toContain('id="milestone-issues"')
+    expect(markup).toContain('id="goal-issues"')
   })
 })

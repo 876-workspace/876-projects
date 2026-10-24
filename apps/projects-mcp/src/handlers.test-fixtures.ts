@@ -9,7 +9,7 @@ import type {
   WorkflowState,
   WorkItemType,
 } from '@876/projects/contracts'
-import type { MilestoneDetail } from '@876/projects/contracts'
+import type { GoalDetail } from '@876/projects/contracts'
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
 import { vi } from 'vitest'
 
@@ -18,6 +18,7 @@ import type { ServiceCredential } from '@876/core/service-auth/client'
 import type { Config } from './config'
 
 export const config: Config = {
+  profile: 'full',
   apiUrl: 'http://localhost:4030',
   secretKey: 'test-secret-key',
   organizationId: 'org_test_123',
@@ -136,7 +137,7 @@ export const mockIssue: Issue = {
     category: 'started',
     isDefault: false,
   },
-  milestone: null,
+  goal: null,
   taskListId: null,
   cycleId: null,
   customFields: [],
@@ -185,8 +186,8 @@ export const mockLabel: Label = {
   updatedAt: 1788400000,
 }
 
-export const mockMilestone: MilestoneDetail = {
-  object: 'projects.milestone',
+export const mockGoal: GoalDetail = {
+  object: 'projects.goal',
   id: 'ms_v1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',

@@ -50,7 +50,9 @@ type TenantResolution =
   | { tenant: { id: string }; error: null }
   | { tenant: null; error: ProjectsError }
 
-async function resolveTenant(organizationId: string): Promise<TenantResolution> {
+async function resolveTenant(
+  organizationId: string
+): Promise<TenantResolution> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { tenant: null, error: getError('projects/tenant-not-found') }
@@ -154,8 +156,7 @@ export async function createTimeEntry(
       }),
     }
   const createdDuration =
-    body.durationMinutes ??
-    durationMinutesBetween(body.startedAt, body.endedAt)
+    body.durationMinutes ?? durationMinutesBetween(body.startedAt, body.endedAt)
   if (createdDuration <= 0 || createdDuration > MAX_ENTRY_DURATION_MINUTES)
     return { data: null, error: invalidDuration('durationMinutes') }
   const now = toDbUnixSeconds(nowUnixSeconds())
@@ -165,7 +166,7 @@ export async function createTimeEntry(
       tenantId: resolved.tenant.id,
       projectId: project.id,
       issueId: body.issueId ?? null,
-      milestoneId: body.milestoneId ?? null,
+      goalId: body.goalId ?? null,
       taskListId: body.taskListId ?? null,
       userId: body.userId,
       startedAt: toDbUnixSeconds(body.startedAt),
@@ -204,7 +205,10 @@ export async function retrieveTimeEntry(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
-  const row = await repository.retrieveTimeEntry(resolved.tenant.id, timeEntryId)
+  const row = await repository.retrieveTimeEntry(
+    resolved.tenant.id,
+    timeEntryId
+  )
   if (!row)
     return { data: null, error: getError('projects/time-entry-not-found') }
   return { data: serializeTimeEntry(row), error: null }
@@ -285,33 +289,29 @@ export async function updateTimeEntry(
 
   let row: TimeEntryRow
   try {
-    row = await repository.updateTimeEntry(
-      resolved.tenant.id,
-      timeEntryId,
-      {
-        projectId,
-        ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
-        ...(body.milestoneId !== undefined
-          ? { milestoneId: body.milestoneId }
-          : {}),
-        ...(body.taskListId !== undefined
-          ? { taskListId: body.taskListId }
-          : {}),
-        ...(body.startedAt !== undefined
-          ? { startedAt: toDbUnixSeconds(body.startedAt) }
-          : {}),
-        ...(body.endedAt !== undefined
-          ? { endedAt: body.endedAt === null ? null : toDbUnixSeconds(body.endedAt) }
-          : {}),
-        durationMinutes,
-        ...(body.billable !== undefined ? { billable: body.billable } : {}),
-        ...(body.note !== undefined ? { note: body.note } : {}),
-        updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-      }
-    )
+    row = await repository.updateTimeEntry(resolved.tenant.id, timeEntryId, {
+      projectId,
+      ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
+      ...(body.goalId !== undefined
+        ? { goalId: body.goalId }
+        : {}),
+      ...(body.taskListId !== undefined ? { taskListId: body.taskListId } : {}),
+      ...(body.startedAt !== undefined
+        ? { startedAt: toDbUnixSeconds(body.startedAt) }
+        : {}),
+      ...(body.endedAt !== undefined
+        ? {
+            endedAt:
+              body.endedAt === null ? null : toDbUnixSeconds(body.endedAt),
+          }
+        : {}),
+      durationMinutes,
+      ...(body.billable !== undefined ? { billable: body.billable } : {}),
+      ...(body.note !== undefined ? { note: body.note } : {}),
+      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    })
   } catch (error) {
-    if (isUniqueViolation(error))
-      return { data: null, error: timerConflict() }
+    if (isUniqueViolation(error)) return { data: null, error: timerConflict() }
     throw error
   }
   if (row.tenantId !== resolved.tenant.id)
@@ -360,7 +360,10 @@ export async function startTimer(
   organizationId: string,
   body: StartTimerBody
 ): Promise<
-  ServiceResult<{ stopped: SerializedTimeEntry | null; started: SerializedTimeEntry }>
+  ServiceResult<{
+    stopped: SerializedTimeEntry | null
+    started: SerializedTimeEntry
+  }>
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -394,7 +397,7 @@ export async function startTimer(
       userId: body.userId,
       projectId: project.id,
       issueId: body.issueId ?? null,
-      milestoneId: body.milestoneId ?? null,
+      goalId: body.goalId ?? null,
       taskListId: body.taskListId ?? null,
       billable: body.billable ?? false,
       note: body.note ?? null,
@@ -403,8 +406,7 @@ export async function startTimer(
       now,
     })
   } catch (error) {
-    if (isUniqueViolation(error))
-      return { data: null, error: timerConflict() }
+    if (isUniqueViolation(error)) return { data: null, error: timerConflict() }
     throw error
   }
   return {
@@ -442,10 +444,7 @@ export async function stopTimer(
   const locked = await entryLockError(resolved.tenant.id, running)
   if (locked) return { data: null, error: locked }
   const stoppedDuration = durationMinutesBetween(startedAt, endedAt)
-  if (
-    stoppedDuration <= 0 ||
-    stoppedDuration > MAX_ENTRY_DURATION_MINUTES
-  )
+  if (stoppedDuration <= 0 || stoppedDuration > MAX_ENTRY_DURATION_MINUTES)
     return { data: null, error: invalidDuration('endedAt') }
   const now = toDbUnixSeconds(nowUnixSeconds())
   const row = await repository.stopRunningEntry(
@@ -457,8 +456,7 @@ export async function stopTimer(
       updatedAt: now,
     }
   )
-  if (!row)
-    return { data: null, error: getError('projects/timer-not-found') }
+  if (!row) return { data: null, error: getError('projects/timer-not-found') }
   return { data: serializeTimeEntry(row), error: null }
 }
 
@@ -505,7 +503,8 @@ async function collectAttachableEntries(
           entries: null,
           error: getError('projects/invalid-request', {
             param: 'entryIds',
-            description: 'One of the entries is already attached to a timesheet.',
+            description:
+              'One of the entries is already attached to a timesheet.',
           }),
         }
       if (entry.endedAt === null)
@@ -513,7 +512,8 @@ async function collectAttachableEntries(
           entries: null,
           error: getError('projects/invalid-request', {
             param: 'entryIds',
-            description: 'Running time entries cannot be attached to a timesheet.',
+            description:
+              'Running time entries cannot be attached to a timesheet.',
           }),
         }
       if (entry.approvalStatus !== 'draft')
@@ -521,7 +521,8 @@ async function collectAttachableEntries(
           entries: null,
           error: getError('projects/invalid-request', {
             param: 'entryIds',
-            description: 'Only draft time entries can be attached to a timesheet.',
+            description:
+              'Only draft time entries can be attached to a timesheet.',
           }),
         }
       entries.push(entry)
@@ -592,7 +593,10 @@ export async function createTimesheet(
     sheet.id,
     now
   )
-  return { data: await loadTimesheetDetail(resolved.tenant.id, sheet), error: null }
+  return {
+    data: await loadTimesheetDetail(resolved.tenant.id, sheet),
+    error: null,
+  }
 }
 
 export async function retrieveTimesheet(
@@ -608,7 +612,10 @@ export async function retrieveTimesheet(
   )
   if (!sheet)
     return { data: null, error: getError('projects/timesheet-not-found') }
-  return { data: await loadTimesheetDetail(resolved.tenant.id, sheet), error: null }
+  return {
+    data: await loadTimesheetDetail(resolved.tenant.id, sheet),
+    error: null,
+  }
 }
 
 async function applyTimesheetTransition(

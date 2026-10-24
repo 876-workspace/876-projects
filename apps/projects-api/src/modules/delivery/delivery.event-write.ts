@@ -81,7 +81,7 @@ export async function recordDeliveryEvent(
   const actorExecutionId = body.actorExecutionId ?? body.executionId
   if (actorExecutionId) {
     try {
-      await deliveryRepository.touchExecutionPresence(
+      await deliveryRepository.touchExecutionActivity(
         tenantId,
         actorExecutionId,
         timestamp

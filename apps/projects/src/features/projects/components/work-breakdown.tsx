@@ -38,15 +38,15 @@ type BreakdownGroup = {
 
 function groupGroups(breakdown: WorkBreakdown): BreakdownGroup[] {
   return [
-    ...breakdown.milestones.map((milestone) => ({
-      key: milestone.milestone.id,
-      label: milestone.milestone.name,
-      taskLists: milestone.taskLists,
-      unlistedIssues: milestone.unlistedIssues,
+    ...breakdown.goals.map((goal) => ({
+      key: goal.goal.id,
+      label: goal.goal.name,
+      taskLists: goal.taskLists,
+      unlistedIssues: goal.unlistedIssues,
     })),
     {
-      key: 'no-milestone',
-      label: 'No milestone',
+      key: 'no-goal',
+      label: 'No goal',
       taskLists: breakdown.ungroupedTaskLists,
       unlistedIssues: [],
     },

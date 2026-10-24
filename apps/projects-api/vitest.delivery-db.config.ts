@@ -20,20 +20,17 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
-      'src/modules/delivery/development-resume.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.finalization.integration.test.ts',
       'src/modules/module-state/module-state.migration.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.historical.integration.test.ts',
       'src/modules/software/software.obligation.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.worker-auth.integration.test.ts',
       'src/modules/guidance/guidance.integration.test.ts',
-      'src/modules/harness-sessions/__tests__/harness-session.presence.integration.test.ts',
       'src/modules/ai-catalog/__tests__/ai-catalog.integrity.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.foundation.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.policy-migration.integration.test.ts',
       'src/modules/reports/__tests__/reports-ai.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.reports.integration.test.ts',
-      'src/modules/delivery/__tests__/delivery.active.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

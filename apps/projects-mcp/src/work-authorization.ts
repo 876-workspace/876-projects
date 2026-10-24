@@ -7,14 +7,13 @@ import {
 import { resolveWorkSession } from './work-session'
 import { toolError, type ToolResult } from './format'
 import { validateSemanticTasks } from '@876/projects/contracts'
-import { runTasksCreateSchema, runTasksSyncSchema } from './schemas'
+import { runTasksCreateSchema } from './schemas'
 
 const IMPLEMENT: GateRequirement = { anyOf: ['implement', 'fix'] }
 const REQUIREMENTS: Record<string, GateRequirement> = {
   runs_create: IMPLEMENT,
   runs_update: IMPLEMENT,
   run_tasks_create: IMPLEMENT,
-  run_tasks_sync: IMPLEMENT,
   run_tasks_update: IMPLEMENT,
   run_steps_create: IMPLEMENT,
   run_steps_update: IMPLEMENT,
@@ -40,15 +39,10 @@ export async function authorizeWorkMutation(
     })
   const args = input as Record<string, unknown>
   const taskInput =
-    tool === 'run_tasks_create'
-      ? runTasksCreateSchema.safeParse(input)
-      : tool === 'run_tasks_sync'
-        ? runTasksSyncSchema.safeParse(input)
-        : null
-  if (taskInput?.success) {
-    const violations = validateSemanticTasks(
-      'tasks' in taskInput.data ? taskInput.data.tasks : [taskInput.data]
-    )
+    tool === 'run_tasks_create' ? runTasksCreateSchema.safeParse(input) : null
+  const taskList = taskInput?.success ? [taskInput.data] : []
+  if (taskList.length) {
+    const violations = validateSemanticTasks(taskList)
     if (violations.length)
       return toolError({
         code: 'projects/task-structural-wrapper',

@@ -35,7 +35,10 @@ function summarize(counts: StatusCounts): SubsystemSummary {
   }
 }
 
-function summarizeJobs(jobs: { total: number; failed: number }): SubsystemSummary {
+function summarizeJobs(jobs: {
+  total: number
+  failed: number
+}): SubsystemSummary {
   return {
     total: jobs.total,
     failed: jobs.failed,
@@ -61,7 +64,10 @@ export async function getMetricsSummary(
     object: 'projects.metrics-summary',
     windowDays: 7,
     generatedAt: nowSeconds,
-    automationRuns: { last24h: summarize(runsDay), last7d: summarize(runsWeek) },
+    automationRuns: {
+      last24h: summarize(runsDay),
+      last7d: summarize(runsWeek),
+    },
     webhookDeliveries: {
       last24h: summarize(deliveriesDay),
       last7d: summarize(deliveriesWeek),

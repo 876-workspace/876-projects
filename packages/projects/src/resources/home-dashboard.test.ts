@@ -27,12 +27,8 @@ describe('Home dashboard resource', () => {
       summary: {
         mine: 2,
         open: 10,
-        activeRuns: 1,
-        activeExecutions: 2,
         dueSoon: 1,
       },
-      liveNow: [],
-      liveNowHasMore: false,
       myIssues: [],
       projects: [],
       recentReports: [],
@@ -47,11 +43,7 @@ describe('Home dashboard resource', () => {
     )
 
     expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      ...dashboard,
-      liveScopes: [],
-      liveScopesHasMore: false,
-    })
+    expect(result.data).toEqual(dashboard)
     const url = new URL(String(fetch.mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/home-dashboard')
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -61,20 +53,16 @@ describe('Home dashboard resource', () => {
     expect(fetch.mock.calls[0][1]?.signal).toBe(signal)
   })
 
-  it('rejects a dashboard response that includes an invalid active-work row', async () => {
+  it('rejects an invalid issue summary', async () => {
     const { client } = setup({
       object: 'projects.home-dashboard',
       generatedAt: 1700000000,
       summary: {
         mine: 0,
         open: 0,
-        activeRuns: 0,
-        activeExecutions: 0,
         dueSoon: 0,
       },
-      liveNow: [{ object: 'projects.active-delivery-work' }],
-      liveNowHasMore: false,
-      myIssues: [],
+      myIssues: [{ id: 'invalid' }],
       projects: [],
       recentReports: [],
     })

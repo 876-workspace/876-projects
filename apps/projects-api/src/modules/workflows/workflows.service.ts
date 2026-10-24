@@ -12,8 +12,7 @@ import {
 import type { BlueprintBody } from './workflows.schemas.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())

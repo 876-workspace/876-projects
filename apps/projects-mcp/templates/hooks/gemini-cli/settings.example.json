@@ -1,0 +1,49 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli SessionStart",
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "write_todos|mcp_.*876.*_session_start",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli AfterTool",
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "PreCompress": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli PreCompress",
+            "timeout": 2000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli SessionEnd",
+            "timeout": 2000
+          }
+        ]
+      }
+    ]
+  }
+}

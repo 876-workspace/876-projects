@@ -2,7 +2,10 @@ import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
-import type { BudgetConsumption, PlannedActual } from './finance.calculations.js'
+import type {
+  BudgetConsumption,
+  PlannedActual,
+} from './finance.calculations.js'
 
 type Timestamp = bigint | number
 
@@ -23,7 +26,7 @@ export type BudgetRow = {
   tenantId: string
   projectId: string
   scope: string
-  milestoneId: string | null
+  goalId: string | null
   userId: string | null
   amountMinor: number | null
   hours: number | null
@@ -68,7 +71,7 @@ export type SerializedBudget = {
   tenantId: string
   projectId: string
   scope: string
-  milestoneId: string | null
+  goalId: string | null
   userId: string | null
   amountMinor: number | null
   hours: number | null
@@ -185,7 +188,7 @@ export function serializeBudget(row: BudgetRow): SerializedBudget {
     tenantId: row.tenantId,
     projectId: row.projectId,
     scope: row.scope,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     userId: row.userId,
     amountMinor: row.amountMinor,
     hours: row.hours,

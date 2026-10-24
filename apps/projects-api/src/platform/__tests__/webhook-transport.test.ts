@@ -110,7 +110,9 @@ describe('postWebhook url guard', () => {
 
   it('rejects urls with credentials before any request', async () => {
     await expect(
-      signature.postWebhook('https://user:pw@hooks.example.com/x', 'secret', { a: 1 })
+      signature.postWebhook('https://user:pw@hooks.example.com/x', 'secret', {
+        a: 1,
+      })
     ).rejects.toThrow('credentials-in-url')
     expect(mockRequest).not.toHaveBeenCalled()
   })
@@ -132,7 +134,11 @@ describe('postWebhook url guard', () => {
 
 describe('postWebhook injectable transport', () => {
   it('sends a signed webhook request through the injected transport', async () => {
-    const seen: Array<{ url: string; headers: Record<string, string>; body: string }> = []
+    const seen: Array<{
+      url: string
+      headers: Record<string, string>
+      body: string
+    }> = []
     const result = await signature.postWebhook(
       'https://93.184.216.34/hook',
       'endpoint-secret',
@@ -149,17 +155,24 @@ describe('postWebhook injectable transport', () => {
     expect(seen.length).toBe(1)
     const first = seen[0]
     expect(first?.url).toBe('https://93.184.216.34/hook')
-    expect(first?.headers['x-876-signature']).toMatch(/^t=1700000000,v1=[0-9a-f]+$/)
+    expect(first?.headers['x-876-signature']).toMatch(
+      /^t=1700000000,v1=[0-9a-f]+$/
+    )
     expect(JSON.parse(first?.body ?? '{}')).toEqual({ hello: 'world' })
   })
 
   it('propagates transport rejections to the caller', async () => {
     await expect(
-      signature.postWebhook('https://93.184.216.34/hook', 'secret', {}, {
-        transport: async () => {
-          throw new Error('boom')
-        },
-      })
+      signature.postWebhook(
+        'https://93.184.216.34/hook',
+        'secret',
+        {},
+        {
+          transport: async () => {
+            throw new Error('boom')
+          },
+        }
+      )
     ).rejects.toThrow('boom')
   })
 })
@@ -167,13 +180,21 @@ describe('postWebhook injectable transport', () => {
 describe('default https transport', () => {
   it('resolves with the response status', async () => {
     setupResponse(200, '{"ok":true}')
-    const result = await signature.postWebhook('https://93.184.216.34/hook', 'secret', { a: 1 })
+    const result = await signature.postWebhook(
+      'https://93.184.216.34/hook',
+      'secret',
+      { a: 1 }
+    )
     expect(result.status).toBe(200)
   })
 
   it('records three-xx without following redirects', async () => {
     setupResponse(302, '')
-    const result = await signature.postWebhook('https://93.184.216.34/hook', 'secret', { a: 1 })
+    const result = await signature.postWebhook(
+      'https://93.184.216.34/hook',
+      'secret',
+      { a: 1 }
+    )
     expect(result.status).toBe(302)
     expect(mockRequest).toHaveBeenCalledTimes(1)
   })
@@ -181,7 +202,11 @@ describe('default https transport', () => {
   it('arms a ten second timeout that destroys the request', async () => {
     const req = new FakeClientRequest()
     mockRequest.mockImplementationOnce(() => req)
-    const pending = signature.postWebhook('https://93.184.216.34/hook', 'secret', { a: 1 })
+    const pending = signature.postWebhook(
+      'https://93.184.216.34/hook',
+      'secret',
+      { a: 1 }
+    )
     await Promise.resolve()
     expect(req.timeoutMs).toBe(10_000)
     req.fireTimeout()
@@ -208,7 +233,11 @@ describe('default https transport', () => {
         return req
       }
     )
-    const result = await signature.postWebhook('https://93.184.216.34/hook', 'secret', { a: 1 })
+    const result = await signature.postWebhook(
+      'https://93.184.216.34/hook',
+      'secret',
+      { a: 1 }
+    )
     expect(result.status).toBe(200)
     expect(state.observed?.destroyed).toBe(true)
   })
@@ -216,27 +245,36 @@ describe('default https transport', () => {
   it('fails closed when dns resolves to a blocked address', async () => {
     const req = new FakeClientRequest()
     let capturedLookup:
-      | ((hostname: string, options: unknown, callback: unknown) => void)
-      | null = null
+      ((hostname: string, options: unknown, callback: unknown) => void) | null =
+      null
     mockRequest.mockImplementationOnce(
       (
         _url: string,
         options: {
           lookup: (hostname: string, opts: unknown, cb: unknown) => void
-        },
+        }
       ) => {
         capturedLookup = options.lookup
         queueMicrotask(() => {
-          options.lookup('hooks.example.com', { all: true }, (err: Error | null) => {
-            if (err) req.emit('error', err)
-          })
+          options.lookup(
+            'hooks.example.com',
+            { all: true },
+            (err: Error | null) => {
+              if (err) req.emit('error', err)
+            }
+          )
         })
         return req
       }
     )
-    const pending = signature.postWebhook('https://hooks.example.com/hook', 'secret', {}, {
-      resolver: async () => [{ address: '10.0.0.1', family: 4 }],
-    })
+    const pending = signature.postWebhook(
+      'https://hooks.example.com/hook',
+      'secret',
+      {},
+      {
+        resolver: async () => [{ address: '10.0.0.1', family: 4 }],
+      }
+    )
     await expect(pending).rejects.toThrow('blocked-address')
     expect(capturedLookup).not.toBeNull()
     expect(ssrf.isBlockedAddress('10.0.0.1')).toBe(true)

@@ -3,7 +3,6 @@ import 'server-only'
 import Link from 'next/link'
 import type {
   ExecutionTimelineContract,
-  ObserverStatusContract,
   TaskRollupContract,
 } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
@@ -64,14 +63,9 @@ export async function RunRuntimeData({
       />
     )
 
-  const [timelineResult, rollupsResult, observerResults] = await Promise.all([
+  const [timelineResult, rollupsResult] = await Promise.all([
     projects.runtime.timeline(orgId, selected.id, { limit: 1000 }),
     projects.runtime.taskRollups(orgId, runId),
-    Promise.all(
-      executions.map((execution) =>
-        projects.runtime.observer(orgId, execution.id)
-      )
-    ),
   ])
   if (timelineResult.error)
     return (
@@ -84,14 +78,6 @@ export async function RunRuntimeData({
   const rollups = (
     rollupsResult.error ? [] : (rollupsResult.data as TaskRollupContract[])
   ).slice()
-  const observers = new Map(
-    executions.map((execution, index) => [
-      execution.id,
-      observerResults[index]?.error
-        ? null
-        : (observerResults[index]?.data as ObserverStatusContract | null),
-    ])
-  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -99,7 +85,6 @@ export async function RunRuntimeData({
         runId={runId}
         executions={executions}
         selectedId={selected.id}
-        observers={observers}
       />
       <RuntimeTimeline key={selected.id} timeline={timeline} />
       <RuntimeTaskRollups rollups={rollups} />
@@ -108,37 +93,18 @@ export async function RunRuntimeData({
   )
 }
 
-function healthTone(health: string | null | undefined): string {
-  switch (health) {
-    case 'healthy':
-      return 'bg-good-soft text-fg'
-    case 'blind':
-    case 'degraded':
-      return 'bg-warn-soft text-fg'
-    case 'lost':
-      return 'bg-bad-soft text-fg'
-    default:
-      return 'bg-surface-2 text-fg-muted'
-  }
-}
-
 function RuntimeExecutionStrip({
   runId,
   executions,
   selectedId,
-  observers,
 }: {
   runId: string
   executions: ExecutionSummary[]
   selectedId: string
-  observers: Map<string, ObserverStatusContract | null>
 }) {
   return (
     <nav aria-label="Executions" className="flex flex-col gap-2">
       {executions.map((execution) => {
-        const status = observers.get(execution.id)
-        const health = status?.observer?.health ?? null
-        const coverage = status?.projection?.coverage?.ratio ?? null
         const active = execution.id === selectedId
         return (
           <Link
@@ -161,22 +127,7 @@ function RuntimeExecutionStrip({
                 {execution.harnessKey ?? 'unknown harness'} · {execution.role} ·{' '}
                 {execution.status}
               </span>
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${healthTone(health)}`}
-              >
-                {health ?? 'unobserved'}
-              </span>
-              {coverage !== null ? (
-                <span className="text-fg-muted text-xs">
-                  coverage {Math.round(coverage * 100)}%
-                </span>
-              ) : null}
             </span>
-            {status?.projection?.currentActivity ? (
-              <span className="text-fg-muted mt-1 block truncate text-xs">
-                {status.projection.currentActivity}
-              </span>
-            ) : null}
           </Link>
         )
       })}

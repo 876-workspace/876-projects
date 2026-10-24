@@ -37,9 +37,9 @@ export const templateCustomFieldTypeSchema = z.enum([
   'url',
 ])
 
-export const templateBudgetScopeSchema = z.enum(['project', 'milestone'])
+export const templateBudgetScopeSchema = z.enum(['project', 'goal'])
 
-export const templateMilestoneSchema = z.strictObject({
+export const templateGoalSchema = z.strictObject({
   ref: refSchema,
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
@@ -53,7 +53,7 @@ export const templateTaskListSchema = z.strictObject({
   ref: refSchema,
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(2000).nullable().optional(),
-  milestoneRef: refSchema.nullable().optional(),
+  goalRef: refSchema.nullable().optional(),
   startOffsetDays: offsetDaysSchema.optional(),
   durationDays: durationDaysSchema.nullable().optional(),
   position: z.number().int().optional(),
@@ -68,7 +68,7 @@ export const templateWorkItemSchema = z.strictObject({
   priority: templateIssuePrioritySchema.optional(),
   estimate: z.number().int().min(0).max(100).nullable().optional(),
   labels: z.array(z.string().trim().min(1).max(100)).optional(),
-  milestoneRef: refSchema.nullable().optional(),
+  goalRef: refSchema.nullable().optional(),
   taskListRef: refSchema.nullable().optional(),
   parentRef: refSchema.nullable().optional(),
   startOffsetDays: offsetDaysSchema.optional(),
@@ -101,7 +101,7 @@ export const templateCustomFieldDefinitionSchema = z.strictObject({
 export const templateBudgetDefaultSchema = z
   .strictObject({
     scope: templateBudgetScopeSchema,
-    milestoneRef: refSchema.nullable().optional(),
+    goalRef: refSchema.nullable().optional(),
     amountMinor: z.number().int().positive().nullable().optional(),
     hours: z.number().int().positive().nullable().optional(),
     thresholdPercent: z.number().int().min(1).max(100).optional(),
@@ -115,11 +115,11 @@ export const templateBudgetDefaultSchema = z
   )
   .refine(
     (data) =>
-      (data.scope === 'milestone' && (data.milestoneRef ?? null) !== null) ||
-      (data.scope !== 'milestone' && (data.milestoneRef ?? null) == null),
+      (data.scope === 'goal' && (data.goalRef ?? null) !== null) ||
+      (data.scope !== 'goal' && (data.goalRef ?? null) == null),
     {
-      message: 'milestoneRef is required exactly when scope is milestone',
-      path: ['milestoneRef'],
+      message: 'goalRef is required exactly when scope is goal',
+      path: ['goalRef'],
     }
   )
 
@@ -128,7 +128,7 @@ const templateBillingMethodSchema = z.enum([
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'milestone-based',
+  'goal-based',
 ])
 
 export const templateProjectSettingsSchema = z
@@ -155,7 +155,7 @@ export const templateProjectSettingsSchema = z
 export const templateDefinitionSchema = z.strictObject({
   schemaVersion: z.literal(TEMPLATE_SCHEMA_VERSION),
   project: templateProjectSettingsSchema.optional(),
-  milestones: z.array(templateMilestoneSchema).max(500).optional(),
+  goals: z.array(templateGoalSchema).max(500).optional(),
   taskLists: z.array(templateTaskListSchema).max(500).optional(),
   workItems: z.array(templateWorkItemSchema).max(2000).optional(),
   dependencies: z.array(templateDependencySchema).max(2000).optional(),
@@ -167,7 +167,7 @@ export const templateDefinitionSchema = z.strictObject({
 })
 
 export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>
-export type TemplateMilestone = z.infer<typeof templateMilestoneSchema>
+export type TemplateGoal = z.infer<typeof templateGoalSchema>
 export type TemplateTaskList = z.infer<typeof templateTaskListSchema>
 export type TemplateWorkItem = z.infer<typeof templateWorkItemSchema>
 export type TemplateDependency = z.infer<typeof templateDependencySchema>

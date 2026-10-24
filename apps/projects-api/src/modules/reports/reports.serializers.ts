@@ -241,7 +241,10 @@ export function classifyHealth(input: {
   return 'on-track'
 }
 
-export function progressPercentFor(total: number, closed: number): number | null {
+export function progressPercentFor(
+  total: number,
+  closed: number
+): number | null {
   if (total === 0) return null
   return Math.floor((closed * 100) / total)
 }
@@ -252,7 +255,9 @@ export function capacityMinutesForPeriod(
   minutesPerWeek: number,
   period: ReportPeriod
 ): number {
-  return Math.round((minutesPerWeek * (period.to - period.from)) / SECONDS_PER_WEEK)
+  return Math.round(
+    (minutesPerWeek * (period.to - period.from)) / SECONDS_PER_WEEK
+  )
 }
 
 export function utilisationPercentFor(
@@ -319,7 +324,10 @@ function csvCell(value: string | number | null): string {
   return escapeCsvCell(String(value))
 }
 
-export function toCsv(headers: string[], rows: Array<Array<string | number | null>>): string {
+export function toCsv(
+  headers: string[],
+  rows: Array<Array<string | number | null>>
+): string {
   const lines = [
     headers.map((header) => escapeCsvCell(header)).join(','),
     ...rows.map((row) => row.map(csvCell).join(',')),
@@ -375,7 +383,9 @@ export function timeReportToCsv(report: TimeReport): string {
   )
 }
 
-export function budgetVarianceReportToCsv(report: BudgetVarianceReport): string {
+export function budgetVarianceReportToCsv(
+  report: BudgetVarianceReport
+): string {
   return toCsv(
     [
       'projectId',

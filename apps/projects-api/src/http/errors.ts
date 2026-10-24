@@ -2,6 +2,26 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'agent-sessions/not-found': {
+    message: 'Agent session not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'agent-sessions/ended': {
+    message: 'This agent session has ended.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'agent-sessions/project-required': {
+    message: 'A project is required.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'agent-sessions/issue-not-found': {
+    message: 'Issue not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'agent-sessions/depth-exceeded': {
+    message: 'Maximum delegation depth exceeded.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,
@@ -136,55 +156,6 @@ export const PROJECTS_ERRORS = {
     message: 'Select a Team for this Issue.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/resume-assignment-not-found': {
-    message: 'No eligible existing assignment matches this continuation.',
-    httpStatus: 404 as HttpStatusCode,
-  },
-  'projects/resume-assignment-ambiguous': {
-    message:
-      'Select an existing Run from the matching continuation candidates.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/resume-run-terminal': {
-    message:
-      'This Run is terminal. Additional implementation requires a new Run.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/resume-authorization-required': {
-    message:
-      'Current native-session authorization is required before resuming implementation.',
-    httpStatus: 403 as HttpStatusCode,
-  },
-  'projects/resume-presence-degraded': {
-    message:
-      'Observed runtime admission is unavailable. Repair the actual native observer binding.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/resume-runtime-busy': {
-    message:
-      'A fresh runtime still owns this Run. Wait for that owner to release the assignment.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/native-task-sync-unsupported': {
-    message:
-      'Native Task synchronization is disabled by the Project policy. Continue implementation with Projects Tasks.',
-    httpStatus: 422 as HttpStatusCode,
-  },
-  'projects/task-sync-session-mismatch': {
-    message:
-      'The native Task source does not match this Harness Session and Project. Continue without repeating the same snapshot.',
-    httpStatus: 422 as HttpStatusCode,
-  },
-  'projects/native-task-source-missing': {
-    message:
-      'The native Task source Harness Session does not exist. Continue implementation and correct the source before submitting another snapshot.',
-    httpStatus: 422 as HttpStatusCode,
-  },
-  'projects/native-task-snapshot-invalid': {
-    message:
-      'The native Task snapshot has invalid identities or parent relationships. Correct the snapshot before submitting it again.',
-    httpStatus: 422 as HttpStatusCode,
-  },
   'projects/authorization-denied': {
     message:
       'Current session permission does not authorize this work mutation.',
@@ -315,12 +286,8 @@ export const PROJECTS_ERRORS = {
   },
   'projects/docs-section-conflict': {
     message:
-      'A Docs section changed since the caller read it; re-read docs_context and retry with the current version.',
+      'A Docs section changed since the caller read it; re-read the section and retry with the current version.',
     httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/docs-obligation-not-found': {
-    message: 'The Docs obligation could not be found.',
-    httpStatus: 404 as HttpStatusCode,
   },
   'projects/run-not-found': {
     message: 'The Run could not be found.',
@@ -354,6 +321,10 @@ export const PROJECTS_ERRORS = {
     message: 'The implementation decision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/execution-required': {
+    message: 'This operation requires an identified root Execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/execution-not-found': {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -375,11 +346,6 @@ export const PROJECTS_ERRORS = {
   'projects/execution-terminal': {
     message:
       'This attempt is terminal. Start a new Run/Execution to continue implementation.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/admission-required': {
-    message:
-      'This execution is not admitted for managed work-plane mutations. Repair Live admission and retry.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/plan-not-found': {
@@ -651,32 +617,32 @@ export const PROJECTS_ERRORS = {
     message: 'At least one workflow state must remain active.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-not-found': {
-    message: 'The milestone could not be found.',
+  'projects/goal-not-found': {
+    message: 'The goal could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-key-taken': {
-    message: 'Another milestone in this project already uses that key.',
+  'projects/goal-key-taken': {
+    message: 'Another goal in this project already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-section-not-found': {
-    message: 'The Milestone section could not be found.',
+  'projects/goal-section-not-found': {
+    message: 'The Goal section could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-section-key-taken': {
-    message: 'This Milestone already has a section with that key.',
+  'projects/goal-section-key-taken': {
+    message: 'This Goal already has a section with that key.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-criterion-not-found': {
-    message: 'The Milestone exit criterion could not be found.',
+  'projects/goal-criterion-not-found': {
+    message: 'The Goal exit criterion could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-dependency-not-found': {
-    message: 'The Milestone dependency could not be found.',
+  'projects/goal-dependency-not-found': {
+    message: 'The Goal dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-dependency-exists': {
-    message: 'This Milestone dependency already exists.',
+  'projects/goal-dependency-exists': {
+    message: 'This Goal dependency already exists.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/task-list-not-found': {

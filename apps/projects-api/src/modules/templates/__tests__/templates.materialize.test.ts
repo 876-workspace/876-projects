@@ -11,7 +11,7 @@ import type { TemplateDefinition } from '../templates.schemas.js'
 
 const catalogs: MaterializeCatalogs = {
   workItemTypes: new Map([
-    ['goal', { id: 'wit_goal', hierarchyLevel: 2 }],
+    ['epic', { id: 'wit_epic', hierarchyLevel: 2 }],
     ['task', { id: 'wit_task', hierarchyLevel: 1 }],
     ['subtask', { id: 'wit_sub', hierarchyLevel: 0 }],
   ]),
@@ -32,9 +32,9 @@ function baseDefinition(): TemplateDefinition {
   return {
     schemaVersion: 1,
     project: { description: null, status: 'active', health: 'on-track' },
-    milestones: [
+    goals: [
       {
-        ref: 'milestone-foundations',
+        ref: 'goal-foundations',
         key: 'foundations',
         name: 'Foundations',
         startOffsetDays: 0,
@@ -46,7 +46,7 @@ function baseDefinition(): TemplateDefinition {
       {
         ref: 'task-list-1',
         name: 'Build',
-        milestoneRef: 'milestone-foundations',
+        goalRef: 'goal-foundations',
         position: 0,
       },
     ],
@@ -59,7 +59,7 @@ function baseDefinition(): TemplateDefinition {
         priority: 'high',
         estimate: 3,
         labels: ['frontend'],
-        milestoneRef: 'milestone-foundations',
+        goalRef: 'goal-foundations',
         taskListRef: 'task-list-1',
         startOffsetDays: 1,
         dueOffsetDays: 5,
@@ -94,18 +94,18 @@ function planOf(definition: TemplateDefinition): MaterializePlan {
 }
 
 describe('planMaterialization date maths', () => {
-  it('converts milestone offsets to absolute seconds', () => {
+  it('converts goal offsets to absolute seconds', () => {
     const plan = planOf(baseDefinition())
-    expect(plan.milestones[0]?.start).toBe(START)
-    expect(plan.milestones[0]?.end).toBe(START + 14 * DAY_SECONDS)
+    expect(plan.goals[0]?.start).toBe(START)
+    expect(plan.goals[0]?.end).toBe(START + 14 * DAY_SECONDS)
   })
 
   it('crosses a month boundary with whole-day arithmetic', () => {
     const anchor = Date.UTC(2026, 0, 31) / 1000
     const definition = baseDefinition()
-    definition.milestones = [
+    definition.goals = [
       {
-        ref: 'milestone-x',
+        ref: 'goal-x',
         key: 'x',
         name: 'X',
         startOffsetDays: 0,
@@ -125,8 +125,8 @@ describe('planMaterialization date maths', () => {
       catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
-    expect(result.plan.milestones[0]?.start).toBe(Date.UTC(2026, 0, 31) / 1000)
-    expect(result.plan.milestones[0]?.end).toBe(Date.UTC(2026, 1, 2) / 1000)
+    expect(result.plan.goals[0]?.start).toBe(Date.UTC(2026, 0, 31) / 1000)
+    expect(result.plan.goals[0]?.end).toBe(Date.UTC(2026, 1, 2) / 1000)
   })
 
   it('crosses the leap day boundary', () => {
@@ -191,14 +191,14 @@ describe('planMaterialization date maths', () => {
 
   it('leaves dates null when the definition carries no offsets', () => {
     const definition = baseDefinition()
-    definition.milestones = [{ ref: 'p', key: 'p', name: 'P' }]
+    definition.goals = [{ ref: 'p', key: 'p', name: 'P' }]
     definition.taskLists = []
     definition.workItems = [
       { ref: 'a', title: 'A', typeKey: 'task', stateKey: 'todo' },
     ]
     const plan = planOf(definition)
-    expect(plan.milestones[0]?.start).toBeNull()
-    expect(plan.milestones[0]?.end).toBeNull()
+    expect(plan.goals[0]?.start).toBeNull()
+    expect(plan.goals[0]?.end).toBeNull()
     expect(plan.workItems[0]?.plannedStart).toBeNull()
     expect(plan.workItems[0]?.dueDate).toBeNull()
   })
@@ -239,7 +239,7 @@ describe('planMaterialization ref resolution order', () => {
         stateKey: 'todo',
         parentRef: 'root',
       },
-      { ref: 'root', title: 'Root', typeKey: 'goal', stateKey: 'todo' },
+      { ref: 'root', title: 'Root', typeKey: 'epic', stateKey: 'todo' },
     ]
     const plan = planOf(definition)
     expect(plan.workItems.map((item) => item.ref)).toEqual([
@@ -249,10 +249,10 @@ describe('planMaterialization ref resolution order', () => {
     ])
   })
 
-  it('resolves milestone and task list refs to creation indexes', () => {
+  it('resolves goal and task list refs to creation indexes', () => {
     const plan = planOf(baseDefinition())
-    expect(plan.taskLists[0]?.milestoneIndex).toBe(0)
-    expect(plan.workItems[0]?.milestoneIndex).toBe(0)
+    expect(plan.taskLists[0]?.goalIndex).toBe(0)
+    expect(plan.workItems[0]?.goalIndex).toBe(0)
     expect(plan.workItems[0]?.taskListIndex).toBe(0)
   })
 
@@ -458,9 +458,9 @@ describe('planMaterialization invalid graphs', () => {
     expect(result.message).toContain('Duplicate work item ref')
   })
 
-  it('rejects duplicate milestone keys that would collide on write', () => {
+  it('rejects duplicate goal keys that would collide on write', () => {
     const definition = baseDefinition()
-    definition.milestones = [
+    definition.goals = [
       { ref: 'p-one', key: 'same', name: 'One' },
       { ref: 'p-two', key: 'same', name: 'Two' },
     ]
@@ -514,7 +514,7 @@ describe('planMaterialization invalid graphs', () => {
       {
         ref: 'b',
         title: 'B',
-        typeKey: 'goal',
+        typeKey: 'epic',
         stateKey: 'todo',
         parentRef: 'a',
       },
@@ -599,10 +599,10 @@ describe('planMaterialization invalid graphs', () => {
     expect(result.status).toBe('invalid-refs')
   })
 
-  it('rejects unknown task list milestone refs', () => {
+  it('rejects unknown task list goal refs', () => {
     const definition = baseDefinition()
     definition.taskLists = [
-      { ref: 'task-list-9', name: 'Lost', milestoneRef: 'missing' },
+      { ref: 'task-list-9', name: 'Lost', goalRef: 'missing' },
     ]
     const result = planMaterialization(
       definition,
@@ -635,7 +635,7 @@ describe('planMaterialization include flags', () => {
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.workItems).toHaveLength(0)
     expect(result.plan.dependencies).toHaveLength(0)
-    expect(result.plan.milestones).toHaveLength(1)
+    expect(result.plan.goals).toHaveLength(1)
   })
 
   it('keeps work items while dropping dependencies when excluded', () => {
@@ -660,7 +660,7 @@ describe('planMaterialization include flags', () => {
     expect(result.plan.dependencies).toHaveLength(0)
   })
 
-  it('plans project and milestone budgets with relative periods', () => {
+  it('plans project and goal budgets with relative periods', () => {
     const definition = baseDefinition()
     definition.workItems = []
     definition.budgetDefaults = [
@@ -672,8 +672,8 @@ describe('planMaterialization include flags', () => {
         periodEndOffsetDays: 30,
       },
       {
-        scope: 'milestone',
-        milestoneRef: 'milestone-foundations',
+        scope: 'goal',
+        goalRef: 'goal-foundations',
         hours: 120,
       },
     ]
@@ -691,14 +691,14 @@ describe('planMaterialization include flags', () => {
     expect(result.plan.budgets).toHaveLength(2)
     expect(result.plan.budgets[0]).toMatchObject({
       scope: 'project',
-      milestoneIndex: null,
+      goalIndex: null,
       amountMinor: 50000,
       periodStart: START,
       periodEnd: START + 30 * DAY_SECONDS,
     })
     expect(result.plan.budgets[1]).toMatchObject({
-      scope: 'milestone',
-      milestoneIndex: 0,
+      scope: 'goal',
+      goalIndex: 0,
       hours: 120,
     })
   })

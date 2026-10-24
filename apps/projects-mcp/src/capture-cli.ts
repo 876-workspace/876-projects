@@ -32,7 +32,6 @@ import {
 } from './capture/transcript-redactor.js'
 import { serializeTraceEvent, toTraceEvent } from './capture/trace-writer.js'
 import type { CaptureHookEvent } from './capture/types.js'
-import { refreshSessionPresence } from './capture/session-presence.js'
 
 const POLICY_CACHE_SECONDS = 60
 const CHECKPOINT_SECONDS = 60
@@ -144,17 +143,9 @@ async function ensureState(
     localAgentKey
   )
   if (existing) {
-    const presence = await refreshSessionPresence(
-      client,
-      existing,
-      event,
-      config.defaultUserId
-    )
-    if (presence.error)
-      throw new CaptureFailure('session-presence-refresh-failed')
     const currentRunId = runIdFromEnv()
     const currentExecutionId = child ? null : (executionIdFromEnv() ?? null)
-    let changed = presence.refreshed
+    let changed = false
     if (currentRunId && currentRunId !== existing.runId) {
       existing.runId = currentRunId
       changed = true

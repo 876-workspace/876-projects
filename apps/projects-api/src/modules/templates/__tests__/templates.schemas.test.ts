@@ -75,18 +75,18 @@ describe('templateDefinitionSchema', () => {
     ).toBe(true)
   })
 
-  it('requires milestoneRef exactly for milestone budgets', () => {
+  it('requires goalRef exactly for goal budgets', () => {
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
-        budgetDefaults: [{ scope: 'milestone', hours: 2 }],
+        budgetDefaults: [{ scope: 'goal', hours: 2 }],
       }).success
     ).toBe(false)
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [
-          { scope: 'project', hours: 2, milestoneRef: 'milestone-a' },
+          { scope: 'project', hours: 2, goalRef: 'goal-a' },
         ],
       }).success
     ).toBe(false)

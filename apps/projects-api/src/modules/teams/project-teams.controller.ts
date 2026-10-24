@@ -2,16 +2,16 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { teamContext, teamEndpoint } from './teams.controller.js'
 import * as service from './teams.service.js'
-import { projectTeamInputSchema, projectTeamRoleSchema } from './project-teams.schemas.js'
+import {
+  projectTeamInputSchema,
+  projectTeamRoleSchema,
+} from './project-teams.schemas.js'
 
 export const list = teamEndpoint(async (req: Request, res: Response) => {
   const { principal } = teamContext(res)
   return sendProjectsList(
     res,
-    await service.listProjectTeams(
-      principal,
-      req.params.projectId as string
-    ),
+    await service.listProjectTeams(principal, req.params.projectId as string),
     req.baseUrl
   )
 })

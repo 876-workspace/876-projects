@@ -7,7 +7,7 @@ export type ImportWorkItem = {
   assigneeUserId?: string | null
   projectId?: string | null
   projectKey?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   estimate?: number | null
   dueDate?: number | null
   labels?: string[] | null

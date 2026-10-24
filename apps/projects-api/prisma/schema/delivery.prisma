@@ -77,7 +77,7 @@ model Run {
   trackingPolicySnapshot  String?  @map("tracking_policy_snapshot")
   waitReason              String?  @map("wait_reason")
   waitExpectedUntil       BigInt?  @map("wait_expected_until")
-  summary                 String? // one-line milestone for the run picker and run card
+  summary                 String? // one-line goal for the run picker and run card
   createdAt               BigInt   @map("created_at")
   updatedAt               BigInt   @map("updated_at")
 
@@ -95,7 +95,6 @@ model Run {
   executions         Execution[]
   verifications      Verification[]
   taskAttempts       RunTaskAttempt[]
-  taskSyncStates     RunTaskSyncState[]
   transcripts        AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts     AgentTraceArtifact[]
@@ -150,7 +149,7 @@ model RunTask {
   projectId            String  @map("project_id")
   issueId              String  @map("issue_id")
   planId               String? @map("plan_id")
-  milestoneKey         String? @map("milestone_key")
+  goalKey         String? @map("goal_key")
   parentTaskId         String? @map("parent_task_id")
   key                  String?
   title                String
@@ -181,7 +180,6 @@ model RunTask {
   parent    RunTask?          @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
   children  RunTask[]         @relation("RunTaskTree")
   attempts  RunTaskAttempt[]
-  syncLinks RunTaskSyncLink[]
   // M6: plan pins reference Docs pages by id. No DB relation: pins are
   // validated in service code and nulled when Docs cut over from Wiki.
   creator   Execution?        @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
@@ -220,48 +218,6 @@ model RunTaskAttempt {
   @@index([tenantId, taskId, createdAt])
   @@index([tenantId, executionId])
   @@map("projects_run_task_attempts")
-}
-
-model RunTaskSyncLink {
-  id                   String @id
-  tenantId             String @map("tenant_id")
-  taskId               String @map("task_id")
-  harnessSessionId     String @map("harness_session_id")
-  harnessKey           String @map("provider")
-  externalListId       String @default("") @map("external_list_id")
-  externalTaskId       String @map("external_task_id")
-  lastExternalRevision Int?   @map("last_external_revision")
-  lastSyncedAt         BigInt @map("last_synced_at")
-  metadata             Json?
-
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  task           RunTask        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
-
-  @@unique([harnessSessionId, harnessKey, externalListId, externalTaskId], map: "projects_run_task_sync_session_provider_list_external_key")
-  @@index([tenantId, taskId])
-  @@index([tenantId, harnessSessionId, externalListId, lastExternalRevision])
-  @@map("projects_run_task_sync_links")
-}
-
-model RunTaskSyncState {
-  id               String @id
-  tenantId         String @map("tenant_id")
-  harnessSessionId String @map("harness_session_id")
-  harnessKey       String @map("provider")
-  externalListId   String @default("") @map("external_list_id")
-  runId            String @map("run_id")
-  revision         Int    @default(0)
-  snapshotHash     String @map("snapshot_hash")
-  lastSyncedAt     BigInt @map("last_synced_at")
-
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
-  run            Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
-
-  @@unique([harnessSessionId, harnessKey, externalListId], map: "projects_run_task_sync_states_session_provider_list_")
-  @@index([tenantId, runId, lastSyncedAt])
-  @@map("projects_run_task_sync_states")
 }
 
 model Brief {
@@ -349,6 +305,11 @@ model Decision {
 }
 
 model Execution {
+  sessionTitle String? @map("session_title")
+  sessionStage String? @map("session_stage")
+  sessionNote String? @map("session_note")
+  sessionOutcome String? @map("session_outcome")
+  identitySources Json? @map("identity_sources")
   id                    String  @id
   tenantId              String  @map("tenant_id")
   runId                 String  @map("run_id")
@@ -477,10 +438,10 @@ model RunPlanAdoption {
   @@map("projects_run_plan_adoptions")
 }
 
-model MilestoneReconciliationMapping {
+model GoalReconciliationMapping {
   id                String  @id
   tenantId          String  @map("tenant_id")
-  legacyMilestoneId String  @map("legacy_milestone_id")
+  legacyGoalId String  @map("legacy_goal_id")
   batchId           String  @map("batch_id")
   classification    String
   destinationKind   String? @map("destination_kind")
@@ -495,9 +456,9 @@ model MilestoneReconciliationMapping {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, legacyMilestoneId], map: "projects_milestone_reconciliation_tenant_legacy_key")
-  @@index([tenantId, batchId, status], map: "projects_milestone_reconciliation_tenant_batch_status_idx")
-  @@map("projects_milestone_reconciliation_mappings")
+  @@unique([tenantId, legacyGoalId], map: "projects_goal_reconciliation_tenant_legacy_key")
+  @@index([tenantId, batchId, status], map: "projects_goal_reconciliation_tenant_batch_status_idx")
+  @@map("projects_goal_reconciliation_mappings")
 }
 
 // Token/latency/cost usage reported for one execution. All fields nullable:
@@ -735,8 +696,6 @@ model HarnessSession {
 
   tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   executions     Execution[]
-  taskSyncLinks  RunTaskSyncLink[]
-  taskSyncStates RunTaskSyncState[]
   runs           Run[]
   transcripts    AgentTranscript[]
   traceArtifacts AgentTraceArtifact[]

@@ -38,7 +38,7 @@ const {
       resolveDefaultWorkflowState: vi.fn(),
       resolveWorkItemTypeByKey: vi.fn(),
       resolveDefaultWorkItemType: vi.fn(),
-      resolveMilestoneById: vi.fn(),
+      resolveGoalById: vi.fn(),
       resolveTaskListById: vi.fn(),
       resolveCycleById: vi.fn(),
       listCustomFields: vi.fn(),
@@ -94,7 +94,7 @@ function issueRow(overrides = {}) {
     workflowStateId: 'wfs_todo',
     typeKey: 'task',
     workItemTypeId: 'wit_1',
-    milestoneId: null,
+    goalId: null,
     taskListId: null,
     cycleId: null,
     priority: 'none',
@@ -167,7 +167,7 @@ beforeEach(() => {
     key: 'task',
     hierarchyLevel: 1,
   })
-  workStructure.resolveMilestoneById.mockResolvedValue(null)
+  workStructure.resolveGoalById.mockResolvedValue(null)
   workStructure.resolveTaskListById.mockResolvedValue(null)
   workStructure.resolveCycleById.mockResolvedValue(null)
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })

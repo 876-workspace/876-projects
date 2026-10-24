@@ -17,8 +17,8 @@ returned JSON answers against the rubric in `vocabulary-cases.json`.
 
 These cases encode the full breaking update. There is no legacy alias
 expectation: run-local stages are `steps`, planning results are
-`milestone`, and no `milestones` alias for steps exists. A response
-that uses or expects the alias fails the `run-step-vs-milestone` rubric.
+`goal`, and no `goals` alias for steps exists. A response
+that uses or expects the alias fails the `run-step-vs-goal` rubric.
 
 ## Grading
 

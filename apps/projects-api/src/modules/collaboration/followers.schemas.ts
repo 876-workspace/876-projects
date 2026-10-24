@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const followSubjectTypeSchema = z.enum([
   'project',
-  'milestone',
+  'goal',
   'work-item',
 ])
 

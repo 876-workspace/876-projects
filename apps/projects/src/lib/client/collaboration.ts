@@ -9,8 +9,8 @@ import type { FollowSubjectType } from '@/types/collaboration'
 function followPath(subjectType: FollowSubjectType, subjectId: string): string {
   if (subjectType === 'project')
     return `/api/projects/${encodeURIComponent(subjectId)}/follow`
-  if (subjectType === 'milestone')
-    return `/api/milestones/${encodeURIComponent(subjectId)}/follow`
+  if (subjectType === 'goal')
+    return `/api/goals/${encodeURIComponent(subjectId)}/follow`
   return `/api/issues/${encodeURIComponent(subjectId)}/follow`
 }
 
@@ -144,9 +144,9 @@ export const visibilityClient = {
       }
     )
   },
-  setMilestoneVisibility(milestoneId: string, clientVisible: boolean) {
+  setGoalVisibility(goalId: string, clientVisible: boolean) {
     return request<{ object: string; id: string; clientVisible: boolean }>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}/visibility`,
+      `/api/goals/${encodeURIComponent(goalId)}/visibility`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
@@ -168,13 +168,13 @@ export const visibilityClient = {
       }
     )
   },
-  setMilestoneCommentVisibility(
-    milestoneId: string,
+  setGoalCommentVisibility(
+    goalId: string,
     commentId: string,
     clientVisible: boolean
   ) {
     return request<{ object: string; id: string; clientVisible: boolean }>(
-      `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}/visibility`,
+      `/api/goals/${encodeURIComponent(goalId)}/comments/${encodeURIComponent(commentId)}/visibility`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },

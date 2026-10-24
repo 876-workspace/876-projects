@@ -18,7 +18,9 @@ export type ListRecordsOptions = {
 export async function transaction<T>(
   fn: (client: CustomModuleTransactionClient) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction(async (tx) => fn(tx as CustomModuleTransactionClient))
+  return prisma.$transaction(async (tx) =>
+    fn(tx as CustomModuleTransactionClient)
+  )
 }
 
 export async function listModules(tenantId: string) {
@@ -29,18 +31,27 @@ export async function listModules(tenantId: string) {
 }
 
 export async function retrieveModule(tenantId: string, moduleId: string) {
-  return prisma.customModule.findFirst({ where: { tenantId, id: moduleId, deletedAt: null } })
+  return prisma.customModule.findFirst({
+    where: { tenantId, id: moduleId, deletedAt: null },
+  })
 }
 
 export async function retrieveModuleByKey(tenantId: string, key: string) {
-  return prisma.customModule.findFirst({ where: { tenantId, key, deletedAt: null } })
+  return prisma.customModule.findFirst({
+    where: { tenantId, key, deletedAt: null },
+  })
 }
 
-export async function createModule(data: Parameters<typeof prisma.customModule.create>[0]['data']) {
+export async function createModule(
+  data: Parameters<typeof prisma.customModule.create>[0]['data']
+) {
   return prisma.customModule.create({ data })
 }
 
-export async function updateModule(id: string, data: Parameters<typeof prisma.customModule.update>[0]['data']) {
+export async function updateModule(
+  id: string,
+  data: Parameters<typeof prisma.customModule.update>[0]['data']
+) {
   return prisma.customModule.update({ where: { id }, data })
 }
 
@@ -52,7 +63,9 @@ export async function listModuleFields(moduleId: string) {
 }
 
 export async function retrieveModuleField(moduleId: string, fieldId: string) {
-  return prisma.customModuleField.findFirst({ where: { moduleId, id: fieldId } })
+  return prisma.customModuleField.findFirst({
+    where: { moduleId, id: fieldId },
+  })
 }
 
 export async function retrieveModuleFieldByKey(moduleId: string, key: string) {
@@ -84,7 +97,9 @@ export async function listModuleStatuses(moduleId: string) {
 }
 
 export async function retrieveModuleStatus(moduleId: string, statusId: string) {
-  return prisma.customModuleStatus.findFirst({ where: { moduleId, id: statusId } })
+  return prisma.customModuleStatus.findFirst({
+    where: { moduleId, id: statusId },
+  })
 }
 
 export async function retrieveModuleStatusByKey(moduleId: string, key: string) {
@@ -113,7 +128,9 @@ export async function updateManyModuleStatuses(
       where: { id: update.id, moduleId } as never,
       data: {
         position: update.position,
-        ...(update.isDefault !== undefined ? { isDefault: update.isDefault } : {}),
+        ...(update.isDefault !== undefined
+          ? { isDefault: update.isDefault }
+          : {}),
       },
     })
   }
@@ -123,19 +140,34 @@ export async function deleteModuleStatus(id: string) {
   return prisma.customModuleStatus.delete({ where: { id } })
 }
 
-export async function countRecordsByStatus(moduleId: string, statusKey: string) {
-  return prisma.customModuleRecord.count({ where: { moduleId, statusKey, deletedAt: null } })
+export async function countRecordsByStatus(
+  moduleId: string,
+  statusKey: string
+) {
+  return prisma.customModuleRecord.count({
+    where: { moduleId, statusKey, deletedAt: null },
+  })
 }
 
-function buildRecordWhere(tenantId: string, options: Omit<ListRecordsOptions, 'limit' | 'startingAfter' | 'endingBefore'>) {
-  const where: Record<string, unknown> = { tenantId, moduleId: options.moduleId, deletedAt: null }
+function buildRecordWhere(
+  tenantId: string,
+  options: Omit<ListRecordsOptions, 'limit' | 'startingAfter' | 'endingBefore'>
+) {
+  const where: Record<string, unknown> = {
+    tenantId,
+    moduleId: options.moduleId,
+    deletedAt: null,
+  }
   if (options.status) where.statusKey = options.status
   if (options.projectId) where.projectId = options.projectId
   if (options.q) where.title = { contains: options.q, mode: 'insensitive' }
   return where
 }
 
-export async function listRecords(tenantId: string, options: ListRecordsOptions) {
+export async function listRecords(
+  tenantId: string,
+  options: ListRecordsOptions
+) {
   const where = buildRecordWhere(tenantId, options)
   const cursorId = options.startingAfter ?? options.endingBefore
   return prisma.customModuleRecord.findMany({
@@ -147,18 +179,29 @@ export async function listRecords(tenantId: string, options: ListRecordsOptions)
   })
 }
 
-export async function countRecords(tenantId: string, options: Omit<ListRecordsOptions, 'limit' | 'startingAfter' | 'endingBefore'>) {
-  return prisma.customModuleRecord.count({ where: buildRecordWhere(tenantId, options) })
+export async function countRecords(
+  tenantId: string,
+  options: Omit<ListRecordsOptions, 'limit' | 'startingAfter' | 'endingBefore'>
+) {
+  return prisma.customModuleRecord.count({
+    where: buildRecordWhere(tenantId, options),
+  })
 }
 
-export async function retrieveRecord(tenantId: string, moduleId: string, recordId: string) {
+export async function retrieveRecord(
+  tenantId: string,
+  moduleId: string,
+  recordId: string
+) {
   return prisma.customModuleRecord.findFirst({
     where: { tenantId, moduleId, id: recordId, deletedAt: null },
   })
 }
 
 export async function retrieveRecordById(tenantId: string, recordId: string) {
-  return prisma.customModuleRecord.findFirst({ where: { tenantId, id: recordId, deletedAt: null } })
+  return prisma.customModuleRecord.findFirst({
+    where: { tenantId, id: recordId, deletedAt: null },
+  })
 }
 
 export async function listRecordValues(recordIds: string[]) {
@@ -184,14 +227,26 @@ export async function listLinksForSource(sourceRecordId: string) {
 }
 
 export async function retrieveLink(sourceRecordId: string, linkId: string) {
-  return prisma.customModuleLink.findFirst({ where: { sourceRecordId, id: linkId } })
+  return prisma.customModuleLink.findFirst({
+    where: { sourceRecordId, id: linkId },
+  })
 }
 
-export async function findLink(sourceRecordId: string, targetType: string, targetId: string, relation: string) {
-  return prisma.customModuleLink.findFirst({ where: { sourceRecordId, targetType, targetId, relation } })
+export async function findLink(
+  sourceRecordId: string,
+  targetType: string,
+  targetId: string,
+  relation: string
+) {
+  return prisma.customModuleLink.findFirst({
+    where: { sourceRecordId, targetType, targetId, relation },
+  })
 }
 
-export async function listWidgets(tenantId: string, options: { moduleId?: string; userId?: string }) {
+export async function listWidgets(
+  tenantId: string,
+  options: { moduleId?: string; userId?: string }
+) {
   return prisma.dashboardWidget.findMany({
     where: {
       tenantId,

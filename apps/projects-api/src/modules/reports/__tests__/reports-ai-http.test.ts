@@ -6,14 +6,14 @@ const mocks = vi.hoisted(() => ({
   usage: vi.fn(),
   orchestration: vi.fn(),
   retries: vi.fn(),
-  milestones: vi.fn(),
+  goals: vi.fn(),
 }))
 vi.mock('../reports.service.js', () => ({
   getAiOverview: mocks.overview,
   getAiUsage: mocks.usage,
   getAiOrchestration: mocks.orchestration,
   getAiRetries: mocks.retries,
-  getAiResults: mocks.milestones,
+  getAiResults: mocks.goals,
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
@@ -46,7 +46,7 @@ async function request(path: string, token = 'scoped-test-token') {
 }
 beforeEach(() => {
   vi.resetAllMocks()
-  mocks.milestones.mockResolvedValue({
+  mocks.goals.mockResolvedValue({
     data: { executions: [], reports: [] },
     error: null,
   })

@@ -53,9 +53,7 @@ function asPreview(value: unknown): { rows: PreviewRow[]; notes: string[] } {
   if (typeof value !== 'object' || value === null)
     return { rows: [], notes: [] }
   const record = value as Record<string, unknown>
-  const rows = Array.isArray(record.rows)
-    ? (record.rows as PreviewRow[])
-    : []
+  const rows = Array.isArray(record.rows) ? (record.rows as PreviewRow[]) : []
   const notes = asStringArray(record.notes)
   return { rows, notes }
 }

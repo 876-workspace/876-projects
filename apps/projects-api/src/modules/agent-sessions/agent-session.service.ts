@@ -1,0 +1,492 @@
+import type {
+  AgentSession,
+  AgentSessionStartResult,
+  StartAgentSessionInput,
+  UpdateAgentSessionInput,
+  EndAgentSessionInput,
+  ListAgentSessionsQuery,
+} from '@876/projects/contracts'
+import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { getError, type ProjectsErrorCode } from '../../http/errors.js'
+import type { ServiceResult } from '../../http/result.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  resolveEnabledTenant,
+  createRunInTransaction,
+  createExecutionInTransaction,
+} from '../delivery/index.js'
+import { createIssueInTransaction } from '../issues/index.js'
+import { createRunTaskInTransaction } from '../run-tasks/index.js'
+import * as repository from './agent-session.repository.js'
+import { sessionTree, type SessionRow } from './agent-session.mapper.js'
+
+class SessionError extends Error {
+  constructor(readonly code: ProjectsErrorCode) {
+    super(code)
+  }
+}
+const fail = (code: ProjectsErrorCode): never => {
+  throw new SessionError(code)
+}
+const now = () => BigInt(Math.floor(Date.now() / 1000))
+const normalized = (title: string) =>
+  title.trim().replace(/\s+/g, ' ').toLowerCase()
+
+async function execute<T>(
+  organizationId: string,
+  operation: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>
+): Promise<ServiceResult<T>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  try {
+    return {
+      data: await repository.transaction((tx) => operation(tx, tenant.data.id)),
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof SessionError)
+      return { data: null, error: getError(error.code) }
+    throw error
+  }
+}
+async function lockedSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) {
+  const existing = await repository.retrieve(tx, tenantId, id)
+  if (!existing) return fail('agent-sessions/not-found')
+  // Use the delivery lock order: Issue, Run, then Executions.
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_issues WHERE tenant_id = ${tenantId} AND id = ${existing.run.issueId} FOR UPDATE`
+  )
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_runs WHERE tenant_id = ${tenantId} AND id = ${existing.runId} FOR UPDATE`
+  )
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_executions WHERE tenant_id = ${tenantId} AND run_id = ${existing.runId} ORDER BY id FOR UPDATE`
+  )
+  const row = (await repository.retrieve(tx, tenantId, id))!
+  if (row.finishedAt || row.sessionOutcome) fail('agent-sessions/ended')
+  return row
+}
+function identityPatch(
+  identity: StartAgentSessionInput['identity'],
+  existing?: SessionRow
+): Prisma.ExecutionUpdateInput {
+  if (!identity) return {}
+  const sources = {
+    ...((existing?.identitySources ?? {}) as Record<string, string>),
+  }
+  const data: Prisma.ExecutionUpdateInput = {}
+  const source = identity.source ?? 'reported'
+  const columns = {
+    harness: 'harnessKey',
+    harnessVersion: 'harnessVersion',
+    model: 'rawModelIdentifier',
+    reasoningEffort: 'rawReasoningEffort',
+  } as const
+  for (const key of Object.keys(columns) as (keyof typeof columns)[]) {
+    if (
+      identity[key] !== undefined &&
+      !(sources[key] === 'observed' && source === 'reported')
+    ) {
+      data[columns[key]] = identity[key]
+      sources[key] = source
+    }
+  }
+  if (identity.role !== undefined) data.role = identity.role
+  data.identitySources = sources
+  return data
+}
+async function replaceTasks(
+  tx: Prisma.TransactionClient,
+  row: SessionRow,
+  tasks: NonNullable<UpdateAgentSessionInput['tasks']>,
+  timestamp: bigint
+) {
+  const remaining = [...row.assignedTasks]
+  const kept: string[] = []
+  for (const [position, task] of tasks.entries()) {
+    const index = remaining.findIndex(
+      (old) => normalized(old.title) === normalized(task.title)
+    )
+    const old = index < 0 ? undefined : remaining.splice(index, 1)[0]
+    const status =
+      task.status === 'done'
+        ? 'completed'
+        : task.status === 'in_progress'
+          ? 'in-progress'
+          : task.status
+    const startedAt =
+      status === 'in-progress' || status === 'completed'
+        ? (old?.startedAt ?? timestamp)
+        : null
+    const completedAt = status === 'completed' ? timestamp : null
+    const canceledAt = null
+    if (old) {
+      await tx.runTask.update({
+        where: { id: old.id },
+        data: {
+          title: task.title,
+          status,
+          position,
+          startedAt,
+          completedAt,
+          canceledAt,
+          updatedAt: timestamp,
+          revision: { increment: 1 },
+        },
+      })
+      await tx.runTaskAttempt.updateMany({
+        where: {
+          tenantId: row.tenantId,
+          runId: row.runId,
+          taskId: old.id,
+          executionId: row.id,
+        },
+        data: { status, startedAt, completedAt, updatedAt: timestamp },
+      })
+      kept.push(old.id)
+    } else {
+      const id = generateId('runTask')
+      const created = await createRunTaskInTransaction(
+        {
+          id,
+          tenantId: row.tenantId,
+          projectId: row.run.projectId,
+          issueId: row.run.issueId,
+          planId: null,
+          goalKey: null,
+          parentTaskId: null,
+          key: null,
+          title: task.title,
+          description: '',
+          status,
+          position,
+          priority: 'none',
+          origin: 'projects',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: row.id,
+          assignedExecutionId: row.id,
+          blockingReason: null,
+          startedAt,
+          completedAt,
+          canceledAt,
+          revision: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          runId: row.runId,
+          executionId: row.id,
+        },
+        tx
+      )
+      if (!created) fail('agent-sessions/ended')
+      kept.push(id)
+    }
+  }
+  await tx.runTask.deleteMany({
+    where: {
+      tenantId: row.tenantId,
+      assignedExecutionId: row.id,
+      id: { notIn: kept },
+    },
+  })
+}
+function findSession(
+  roots: AgentSession[],
+  id: string
+): AgentSession | undefined {
+  for (const root of roots) {
+    if (root.id === id) return root
+    const child = findSession(root.children ?? [], id)
+    if (child) return child
+  }
+}
+async function mapped(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) {
+  const result = findSession(
+    sessionTree(await repository.list(tx, tenantId)),
+    id
+  )
+  return result ?? fail('agent-sessions/not-found')
+}
+function workerBrief(id: string, rootId: string): string {
+  return `876 tracking — your session: ${id} (parent ${rootId}).
+If you have the 876-projects MCP: session_update(session="${id}", tasks=[…]) as your steps start/finish; session_end(session="${id}", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
+If you don't: end your final reply with
+876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
+}
+export function start(
+  organizationId: string,
+  input: StartAgentSessionInput
+): Promise<ServiceResult<AgentSessionStartResult>> {
+  return execute(organizationId, async (tx, tenantId) => {
+    const timestamp = now()
+    const parent = input.parentSessionId
+      ? await lockedSession(tx, tenantId, input.parentSessionId)
+      : null
+    if (parent && parent.delegationDepth + 1 > MAX_DELEGATION_DEPTH)
+      fail('agent-sessions/depth-exceeded')
+    let runId = parent?.runId
+    if (!parent) {
+      if (!input.projectId && !input.projectKey)
+        fail('agent-sessions/project-required')
+      const project = await tx.project.findFirst({
+        where: {
+          tenantId,
+          ...(input.projectId
+            ? { id: input.projectId }
+            : { key: input.projectKey }),
+        },
+      })
+      if (!project) return fail('projects/project-not-found')
+      if (
+        input.goalId &&
+        !(await tx.goal.findFirst({
+          where: { tenantId, projectId: project.id, id: input.goalId },
+        }))
+      )
+        fail('projects/invalid-request')
+      let issue: { id: string } | null = input.issueKey
+        ? await tx.issue.findFirst({
+            where: {
+              tenantId,
+              projectId: project.id,
+              identifier: input.issueKey,
+              deletedAt: null,
+            },
+          })
+        : null
+      if (input.issueKey && !issue) fail('agent-sessions/issue-not-found')
+      if (!issue) {
+        const state = await tx.workflowState.findFirst({
+          where: { tenantId, archivedAt: null, isDefault: true },
+          orderBy: { position: 'asc' },
+        })
+        const type = await tx.workItemType.findFirst({
+          where: { tenantId, archivedAt: null, isDefault: true },
+        })
+        if (!state || !type) return fail('projects/invalid-request')
+        issue = await createIssueInTransaction(
+          tx,
+          {
+            id: generateId('issue'),
+            tenantId,
+            projectId: project.id,
+            title: input.title,
+            description: input.summary ?? null,
+            goalId: input.goalId ?? null,
+            status: state.key,
+            workflowStateId: state.id,
+            typeKey: type.key,
+            workItemTypeId: type.id,
+            priority: 'none',
+            position: 0,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          { type: 'agent' }
+        )
+      }
+      const run = await createRunInTransaction(
+        {
+          id: generateId('run'),
+          tenantId,
+          issueId: issue.id,
+          projectId: project.id,
+          title: input.title,
+          strategy: 'direct',
+          baseBranch: null,
+          workingBranch: null,
+          targets: [],
+          sourceRef: null,
+          createdByUserId: null,
+          planId: null,
+          planRevisionId: null,
+          harnessSessionId: null,
+          executionPattern: null,
+          baseRevision: null,
+          result: null,
+          completionSummary: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+        tx
+      )
+      runId = run.id
+      await tx.run.update({
+        where: { id: runId },
+        data: { status: 'implementing', startedAt: timestamp },
+      })
+    }
+    if (parent) {
+      const roots = sessionTree(await repository.list(tx, tenantId))
+      const rootId = findSession(roots, parent.id)!.rootId
+      const root = findSession(roots, rootId)!
+      if (root.identity.role === null)
+        await tx.execution.update({
+          where: { id: rootId },
+          data: { role: 'orchestrator' },
+        })
+    }
+    const id = generateId('execution')
+    const execution = await createExecutionInTransaction(
+      {
+        id,
+        tenantId,
+        runId: runId!,
+        parentExecutionId: parent?.id ?? null,
+        delegationDepth: parent ? parent.delegationDepth + 1 : 0,
+        stepId: null,
+        briefId: null,
+        sourceRef: null,
+        harnessSessionId: null,
+        // Execution.role is non-nullable; an empty role maps to null in the API.
+        role: input.identity?.role ?? (parent ? 'worker' : ''),
+        harnessKey: null,
+        harnessVersion: null,
+        routeKey: null,
+        rawProfile: null,
+        modelKey: null,
+        rawModelIdentifier: null,
+        reasoningEffort: null,
+        rawReasoningEffort: null,
+        status: 'running',
+        startedAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      tx
+    )
+    if (!execution) return fail('agent-sessions/ended')
+    await tx.execution.update({
+      where: { id },
+      data: {
+        sessionTitle: input.title,
+        sessionStage: input.stage ?? 'implementing',
+        lastServerActivityAt: timestamp,
+        ...identityPatch(input.identity),
+      },
+    })
+    const row = (await repository.retrieve(tx, tenantId, id))!
+    await replaceTasks(
+      tx,
+      row,
+      (input.plan ?? []).map((title) => ({ title, status: 'pending' })),
+      timestamp
+    )
+    const session = await mapped(tx, tenantId, id)
+    const origin =
+      process.env.PROJECTS_WEB_URL ??
+      process.env.NEXT_PUBLIC_PROJECTS_URL ??
+      'https://876-projects.vercel.app'
+    return {
+      session,
+      url: `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`,
+      workerBrief: workerBrief(parent ? id : '{sessionId}', session.rootId),
+    }
+  })
+}
+export function retrieve(organizationId: string, id: string) {
+  return execute(organizationId, (tx, tenantId) => mapped(tx, tenantId, id))
+}
+export function update(
+  organizationId: string,
+  id: string,
+  input: UpdateAgentSessionInput
+) {
+  return execute(organizationId, async (tx, tenantId) => {
+    const row = await lockedSession(tx, tenantId, id)
+    const timestamp = now()
+    await tx.execution.update({
+      where: { id },
+      data: {
+        sessionStage: input.stage,
+        sessionNote: input.note,
+        updatedAt: timestamp,
+        ...identityPatch(input.identity, row),
+      },
+    })
+    if (input.tasks) await replaceTasks(tx, row, input.tasks, timestamp)
+    return mapped(tx, tenantId, id)
+  })
+}
+export function end(
+  organizationId: string,
+  id: string,
+  input: EndAgentSessionInput
+) {
+  return execute(organizationId, async (tx, tenantId) => {
+    const row = await lockedSession(tx, tenantId, id)
+    const timestamp = now()
+    const status = input.outcome === 'handed_off' ? 'completed' : input.outcome
+    await tx.execution.update({
+      where: { id },
+      data: {
+        status,
+        finishedAt: timestamp,
+        sessionOutcome: input.outcome,
+        reportSummary: input.summary,
+        ...(input.changedPaths !== undefined
+          ? {
+              runtimeConfiguration: {
+                ...(row.runtimeConfiguration &&
+                typeof row.runtimeConfiguration === 'object' &&
+                !Array.isArray(row.runtimeConfiguration)
+                  ? row.runtimeConfiguration
+                  : {}),
+                changedPaths: [...new Set(input.changedPaths)],
+              },
+            }
+          : {}),
+        updatedAt: timestamp,
+      },
+    })
+    if (!row.parentExecutionId)
+      await tx.run.update({
+        where: { id: row.runId },
+        data: {
+          status: 'completed',
+          completedAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+    return mapped(tx, tenantId, id)
+  })
+}
+export function list(
+  organizationId: string,
+  query: ListAgentSessionsQuery = {}
+) {
+  return execute(organizationId, async (tx, tenantId) => {
+    const roots = sessionTree(await repository.list(tx, tenantId))
+    const matches = (session: AgentSession): boolean =>
+      (!query.projectId || session.projectId === query.projectId) &&
+      (!query.harness || session.identity.harness.value === query.harness) &&
+      (query.state === 'all' ||
+        (query.state === 'ended'
+          ? session.state === 'ended'
+          : session.state !== 'ended'))
+    const prune = (session: AgentSession): AgentSession | null => {
+      const children = (session.children ?? [])
+        .map(prune)
+        .filter((child): child is AgentSession => child !== null)
+      return matches(session) || children.length
+        ? { ...session, children }
+        : null
+    }
+    return {
+      sessions: roots
+        .filter((root) => !query.rootId || root.id === query.rootId)
+        .map(prune)
+        .filter((root): root is AgentSession => root !== null)
+        .slice(0, Math.min(query.limit ?? 50, 200)),
+    }
+  })
+}

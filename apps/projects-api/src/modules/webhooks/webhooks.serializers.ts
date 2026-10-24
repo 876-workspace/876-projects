@@ -85,9 +85,7 @@ export function serializeWebhookDelivery(
     responseCode: row.responseCode,
     errorCode: row.errorCode,
     nextAttemptAt:
-      row.nextAttemptAt === null
-        ? null
-        : fromDbUnixSeconds(row.nextAttemptAt),
+      row.nextAttemptAt === null ? null : fromDbUnixSeconds(row.nextAttemptAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

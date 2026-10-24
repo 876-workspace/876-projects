@@ -27,10 +27,10 @@ const {
     update: vi.fn(),
   },
   workStructure: {
-    listMilestones: vi.fn(),
-    createMilestone: vi.fn(),
-    retrieveMilestone: vi.fn(),
-    updateMilestone: vi.fn(),
+    listGoals: vi.fn(),
+    createGoal: vi.fn(),
+    retrieveGoal: vi.fn(),
+    updateGoal: vi.fn(),
   },
   time: { listTimeEntries: vi.fn(), createTimeEntry: vi.fn() },
   webhooks: {
@@ -196,12 +196,12 @@ describe('integration routes', () => {
     expect(updated.status).toBe(200)
   })
 
-  it('requires a project for milestone listing', async () => {
-    const response = await requestJson('GET', '/v1/integration/milestones', [
+  it('requires a project for goal listing', async () => {
+    const response = await requestJson('GET', '/v1/integration/goals', [
       'projects:read',
     ])
     expect(response.status).toBe(400)
-    expect(workStructure.listMilestones).not.toHaveBeenCalled()
+    expect(workStructure.listGoals).not.toHaveBeenCalled()
   })
 
   it('isolates time entries behind time:read', async () => {

@@ -147,10 +147,10 @@ describe('richdoc block variants', () => {
     [
       'dependency',
       () => ({
-        targetType: 'milestone',
+        targetType: 'goal',
         targetId: 'ms_1',
         kind: 'blocked-by',
-        fallbackTitle: 'Auth milestone',
+        fallbackTitle: 'Auth goal',
         note: richText('Needs sign-off.'),
       }),
     ],
@@ -170,7 +170,7 @@ describe('richdoc block variants', () => {
       'file-reference',
       () => ({
         path: 'docs/plan.md',
-        symbol: 'Milestone A',
+        symbol: 'Goal A',
         fallback: { title: 'Plan excerpt' },
       }),
     ],
@@ -294,7 +294,7 @@ describe('richdoc block variants', () => {
   })
 
   it('accepts every reference target kind', () => {
-    for (const targetType of ['milestone', 'issue', 'software-entity', 'run']) {
+    for (const targetType of ['goal', 'issue', 'software-entity', 'run']) {
       const result = validateRichDoc(
         testDoc([
           testBlock('reference', {

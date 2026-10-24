@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import type { Milestone, Project, TaskList } from '@876/projects/contracts'
+import type { Goal, Project, TaskList } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -67,9 +67,9 @@ const otherProject: Project = {
   slug: 'widgets',
 }
 
-function makeMilestone(overrides: Partial<Milestone>): Milestone {
+function makeGoal(overrides: Partial<Goal>): Goal {
   return {
-    object: 'projects.milestone',
+    object: 'projects.goal',
     id: 'ms_1',
     tenantId: 'tenant_1',
     projectId: project.id,
@@ -92,7 +92,7 @@ const taskList: TaskList = {
   id: 'tl_1',
   tenantId: 'tenant_1',
   projectId: project.id,
-  milestoneId: 'ms_1',
+  goalId: 'ms_1',
   name: 'Backend groundwork',
   description: 'Schema and endpoints.',
   ownerUserId: 'usr_ana',
@@ -117,13 +117,13 @@ describe('TaskListForm', () => {
       <TaskListForm
         mode="create"
         projects={[project]}
-        milestones={[makeMilestone({})]}
+        goals={[makeGoal({})]}
         members={[{ userId: 'usr_ana', label: 'Ana Brown' }]}
       />
     )
 
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
     expect(screen.getByLabelText('Description')).toBeInTheDocument()
     expect(screen.getByLabelText('Owner')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('TaskListForm', () => {
       <TaskListForm
         mode="create"
         projects={[project]}
-        milestones={[]}
+        goals={[]}
         members={[]}
       />
     )
@@ -144,14 +144,14 @@ describe('TaskListForm', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
   })
 
-  it('offers only the milestones of the selected project', () => {
+  it('offers only the goals of the selected project', () => {
     render(
       <TaskListForm
         mode="create"
         projects={[project, otherProject]}
-        milestones={[
-          makeMilestone({ id: 'ms_1', name: 'Release one' }),
-          makeMilestone({
+        goals={[
+          makeGoal({ id: 'ms_1', name: 'Release one' }),
+          makeGoal({
             id: 'ms_2',
             projectId: otherProject.id,
             name: 'Widget parity',
@@ -161,12 +161,12 @@ describe('TaskListForm', () => {
       />
     )
 
-    const milestoneSelect = screen.getByLabelText('Milestone')
+    const goalSelect = screen.getByLabelText('Goal')
     expect(
-      within(milestoneSelect).getByRole('option', { name: 'Release one' })
+      within(goalSelect).getByRole('option', { name: 'Release one' })
     ).toBeInTheDocument()
     expect(
-      within(milestoneSelect).queryByRole('option', { name: 'Widget parity' })
+      within(goalSelect).queryByRole('option', { name: 'Widget parity' })
     ).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Project'), {
@@ -174,10 +174,10 @@ describe('TaskListForm', () => {
     })
 
     expect(
-      within(milestoneSelect).getByRole('option', { name: 'Widget parity' })
+      within(goalSelect).getByRole('option', { name: 'Widget parity' })
     ).toBeInTheDocument()
     expect(
-      within(milestoneSelect).queryByRole('option', { name: 'Release one' })
+      within(goalSelect).queryByRole('option', { name: 'Release one' })
     ).not.toBeInTheDocument()
   })
 
@@ -186,7 +186,7 @@ describe('TaskListForm', () => {
       <TaskListForm
         mode="create"
         projects={[project]}
-        milestones={[makeMilestone({})]}
+        goals={[makeGoal({})]}
         members={[{ userId: 'usr_ana', label: 'Ana Brown' }]}
       />
     )
@@ -194,7 +194,7 @@ describe('TaskListForm', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: '  Backend groundwork  ' },
     })
-    fireEvent.change(screen.getByLabelText('Milestone'), {
+    fireEvent.change(screen.getByLabelText('Goal'), {
       target: { value: 'ms_1' },
     })
     fireEvent.change(screen.getByLabelText('Owner'), {
@@ -207,7 +207,7 @@ describe('TaskListForm', () => {
         projectId: project.id,
         name: 'Backend groundwork',
         description: null,
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         ownerUserId: 'usr_ana',
         startDate: null,
         targetDate: null,
@@ -223,7 +223,7 @@ describe('TaskListForm', () => {
         mode="edit"
         taskList={taskList}
         projects={[project]}
-        milestones={[makeMilestone({})]}
+        goals={[makeGoal({})]}
         members={[{ userId: 'usr_ana', label: 'Ana Brown' }]}
       />
     )
@@ -241,7 +241,7 @@ describe('TaskListForm', () => {
       expect(mocks.update).toHaveBeenCalledWith('tl_1', {
         name: 'Backend',
         description: 'Schema and endpoints.',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         ownerUserId: 'usr_ana',
         startDate: 1699920000,
         targetDate: 1702598400,
@@ -262,7 +262,7 @@ describe('TaskListForm', () => {
       <TaskListForm
         mode="create"
         projects={[project]}
-        milestones={[]}
+        goals={[]}
         members={[]}
       />
     )

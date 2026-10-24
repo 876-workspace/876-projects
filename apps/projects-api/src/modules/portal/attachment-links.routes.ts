@@ -7,9 +7,21 @@ import * as controller from './attachment-links.controller.js'
 export function createAttachmentLinksRouter(): Router {
   const router = Router({ mergeParams: true })
 
-  router.get('/', [requireInternalKey, requireModules('client-portal')], controller.listAttachments)
-  router.post('/', [requireInternalKey, requireModules('client-portal')], controller.createAttachment)
-  router.get('/:attachmentId', [requireInternalKey, requireModules('client-portal')], controller.retrieveAttachment)
+  router.get(
+    '/',
+    [requireInternalKey, requireModules('client-portal')],
+    controller.listAttachments
+  )
+  router.post(
+    '/',
+    [requireInternalKey, requireModules('client-portal')],
+    controller.createAttachment
+  )
+  router.get(
+    '/:attachmentId',
+    [requireInternalKey, requireModules('client-portal')],
+    controller.retrieveAttachment
+  )
   router.patch(
     '/:attachmentId',
     [requireInternalKey, requireModules('client-portal')],

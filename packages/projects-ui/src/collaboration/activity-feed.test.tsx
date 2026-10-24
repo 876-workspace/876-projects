@@ -23,7 +23,7 @@ function makeItem(overrides?: Partial<ActivityItem>): ActivityItem {
 
 const HREF_BASES = {
   project: '/projects',
-  milestone: '/milestones',
+  goal: '/goals',
   'work-item': '/work',
   timesheet: '/timesheets',
   'automation-run': '/runs',

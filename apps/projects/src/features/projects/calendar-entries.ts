@@ -5,7 +5,7 @@ import { DAY_SECONDS } from '@/types/calendar'
 
 export const CALENDAR_KIND_LABELS: Record<CalendarEntryKind, string> = {
   project: 'Project',
-  milestone: 'Milestone',
+  goal: 'Goal',
   'work-item': 'Work item',
   event: 'Event',
   meeting: 'Meeting',
@@ -19,7 +19,7 @@ export const CALENDAR_KIND_STYLES: Record<
     chip: 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300',
     dot: 'bg-purple-500',
   },
-  milestone: {
+  goal: {
     chip: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
     dot: 'bg-cyan-500',
   },
@@ -39,7 +39,7 @@ export const CALENDAR_KIND_STYLES: Record<
 
 export const CALENDAR_LEGEND: readonly CalendarEntryKind[] = [
   'project',
-  'milestone',
+  'goal',
   'work-item',
   'event',
   'meeting',
@@ -50,8 +50,8 @@ export function calendarEntryHref(entry: CalendarEntry): string {
   switch (entry.kind) {
     case 'project':
       return `/projects/${encodeURIComponent(entry.id)}`
-    case 'milestone':
-      return `/milestones/${encodeURIComponent(entry.id)}`
+    case 'goal':
+      return `/goals/${encodeURIComponent(entry.id)}`
     case 'work-item':
       return `/issues/${encodeURIComponent(entry.issueIdentifier ?? entry.id)}`
     case 'event':
@@ -61,7 +61,7 @@ export function calendarEntryHref(entry: CalendarEntry): string {
 }
 
 /**
- * Every day the entry covers. A multi-day entry (a project, milestone or event with
+ * Every day the entry covers. A multi-day entry (a project, goal or event with
  * an end) repeats in each day it spans so the grid never drops the tail. The
  * cap keeps a data error — an end decades away — from filling the grid.
  */

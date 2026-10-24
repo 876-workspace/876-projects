@@ -3,7 +3,7 @@ import {
   cycleCard,
   delegationCard,
   issueCard,
-  milestoneCard,
+  goalCard,
   presenceLossCard,
   resumeCard,
   selectRuntimeCards,
@@ -96,12 +96,12 @@ describe('guidance cards', () => {
   it('builds work-structure cards without commanding the model', () => {
     expect(delegationCard().text).toContain('never inherited as proof')
     expect(issueCard().text).toContain('independently verifiable')
-    expect(milestoneCard().text).toContain('observable outcome')
+    expect(goalCard().text).toContain('observable outcome')
     expect(cycleCard().text).toContain('timebox')
     for (const card of [
       delegationCard(),
       issueCard(),
-      milestoneCard(),
+      goalCard(),
       cycleCard(),
     ])
       expect(card.text.length).toBeLessThan(600)

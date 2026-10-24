@@ -55,9 +55,14 @@ import type {
   UpdateWidgetBody,
 } from './custom-modules.schemas.js'
 
-export type ServiceResult<T> = { data: T; error: null } | { data: null; error: ProjectsError }
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
-export type PaginatedRecords = { items: SerializedCustomRecord[]; hasMore: boolean; totalCount: number | null }
+export type PaginatedRecords = {
+  items: SerializedCustomRecord[]
+  hasMore: boolean
+  totalCount: number | null
+}
 
 /**
  * Interim authorization: the app passes the caller's effective app role keys
@@ -68,7 +73,9 @@ export type PaginatedRecords = { items: SerializedCustomRecord[]; hasMore: boole
  * `projects/custom-module-forbidden`. A future change will resolve role keys
  * server-side from core app access grants instead of trusting the header.
  */
-export function parseRoleKeysHeader(header: string | string[] | undefined): string[] {
+export function parseRoleKeysHeader(
+  header: string | string[] | undefined
+): string[] {
   const raw = Array.isArray(header) ? header.join(',') : (header ?? '')
   return raw
     .split(',')
@@ -76,7 +83,10 @@ export function parseRoleKeysHeader(header: string | string[] | undefined): stri
     .filter((part) => part.length > 0)
 }
 
-function hasModuleAccess(restrictedToRoleKeys: string[], callerRoleKeys: string[]): boolean {
+function hasModuleAccess(
+  restrictedToRoleKeys: string[],
+  callerRoleKeys: string[]
+): boolean {
   if (restrictedToRoleKeys.length === 0) return true
   const caller = new Set(callerRoleKeys)
   return restrictedToRoleKeys.some((key) => caller.has(key))
@@ -88,7 +98,9 @@ function now() {
 
 async function resolveTenant(organizationId: string) {
   const tenant = await tenants.resolveTenant(organizationId)
-  return tenant ? { tenant, error: null } : { tenant: null, error: getError('projects/tenant-not-found') }
+  return tenant
+    ? { tenant, error: null }
+    : { tenant: null, error: getError('projects/tenant-not-found') }
 }
 
 async function resolveModule(tenantId: string, moduleId: string) {
@@ -105,8 +117,12 @@ async function resolveModuleByKey(tenantId: string, key: string) {
     : { module: null, error: getError('projects/custom-module-not-found') }
 }
 
-function forbiddenIfRestricted(module: { restrictedToRoleKeys: string[] }, roleKeys: string[]): ProjectsError | null {
-  if (!hasModuleAccess(module.restrictedToRoleKeys, roleKeys)) return getError('projects/custom-module-forbidden')
+function forbiddenIfRestricted(
+  module: { restrictedToRoleKeys: string[] },
+  roleKeys: string[]
+): ProjectsError | null {
+  if (!hasModuleAccess(module.restrictedToRoleKeys, roleKeys))
+    return getError('projects/custom-module-forbidden')
   return null
 }
 
@@ -117,9 +133,11 @@ async function validateProjectScope(
   recordProjectId: string | null | undefined
 ): Promise<ProjectsError | null> {
   if (module.scope === 'project') {
-    if (!recordProjectId && !module.projectId) return getError('projects/invalid-request')
+    if (!recordProjectId && !module.projectId)
+      return getError('projects/invalid-request')
     const effective = recordProjectId ?? module.projectId
-    if (module.projectId && effective !== module.projectId) return getError('projects/invalid-request')
+    if (module.projectId && effective !== module.projectId)
+      return getError('projects/invalid-request')
     if (effective) {
       const project = await projects.resolveProject(tenantId, effective)
       void organizationId
@@ -150,15 +168,22 @@ function recordLayoutValues(input: {
   const values: Record<string, unknown> = {}
   if (input.title !== undefined) values.title = input.title
   if (input.statusKey !== undefined) values.state = input.statusKey
-  if (input.fields) for (const [key, value] of Object.entries(input.fields)) values[`cf:${key}`] = value
+  if (input.fields)
+    for (const [key, value] of Object.entries(input.fields))
+      values[`cf:${key}`] = value
   return values
 }
 
-export async function listModules(organizationId: string): Promise<ServiceResult<SerializedCustomModule[]>> {
+export async function listModules(
+  organizationId: string
+): Promise<ServiceResult<SerializedCustomModule[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const rows = await repository.listModules(resolved.tenant.id)
-  return { data: rows.map((row) => serializeCustomModule(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeCustomModule(row as never)),
+    error: null,
+  }
 }
 
 export async function createModule(
@@ -170,8 +195,12 @@ export async function createModule(
   if (await repository.retrieveModuleByKey(resolved.tenant.id, body.key))
     return { data: null, error: getError('projects/custom-module-key-taken') }
   if (body.scope === 'project' && body.projectId) {
-    const project = await projects.resolveProject(resolved.tenant.id, body.projectId)
-    if (!project) return { data: null, error: getError('projects/project-not-found') }
+    const project = await projects.resolveProject(
+      resolved.tenant.id,
+      body.projectId
+    )
+    if (!project)
+      return { data: null, error: getError('projects/project-not-found') }
   }
   const timestamp = now()
   const row = await repository.createModule({
@@ -212,22 +241,35 @@ export async function updateModule(
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
   if (body.key !== undefined && body.key !== found.module.key)
-    return { data: null, error: getError('projects/custom-module-key-immutable') }
+    return {
+      data: null,
+      error: getError('projects/custom-module-key-immutable'),
+    }
   const nextScope = body.scope ?? found.module.scope
-  const nextProjectId = body.projectId !== undefined ? body.projectId : found.module.projectId
-  if (nextScope === 'project' && !nextProjectId) return { data: null, error: getError('projects/invalid-request') }
-  if (nextScope === 'org' && nextProjectId) return { data: null, error: getError('projects/invalid-request') }
+  const nextProjectId =
+    body.projectId !== undefined ? body.projectId : found.module.projectId
+  if (nextScope === 'project' && !nextProjectId)
+    return { data: null, error: getError('projects/invalid-request') }
+  if (nextScope === 'org' && nextProjectId)
+    return { data: null, error: getError('projects/invalid-request') }
   if (nextProjectId) {
-    const project = await projects.resolveProject(resolved.tenant.id, nextProjectId)
-    if (!project) return { data: null, error: getError('projects/project-not-found') }
+    const project = await projects.resolveProject(
+      resolved.tenant.id,
+      nextProjectId
+    )
+    if (!project)
+      return { data: null, error: getError('projects/project-not-found') }
   }
   const row = await repository.updateModule(found.module.id, {
     ...(body.scope !== undefined ? { scope: body.scope } : {}),
     ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
-    ...(body.singularName !== undefined ? { singularName: body.singularName } : {}),
+    ...(body.singularName !== undefined
+      ? { singularName: body.singularName }
+      : {}),
     ...(body.pluralName !== undefined ? { pluralName: body.pluralName } : {}),
     ...(body.icon !== undefined ? { icon: body.icon } : {}),
-    ...(body.restrictedToRoleKeys !== undefined && body.restrictedToRoleKeys !== null
+    ...(body.restrictedToRoleKeys !== undefined &&
+    body.restrictedToRoleKeys !== null
       ? { restrictedToRoleKeys: body.restrictedToRoleKeys }
       : {}),
     ...(body.restrictedToRoleKeys === null ? { restrictedToRoleKeys: [] } : {}),
@@ -245,8 +287,14 @@ export async function removeModule(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  await repository.updateModule(found.module.id, { deletedAt: now(), updatedAt: now() })
-  return { data: { object: 'projects.custom-module', id: moduleId, deleted: true }, error: null }
+  await repository.updateModule(found.module.id, {
+    deletedAt: now(),
+    updatedAt: now(),
+  })
+  return {
+    data: { object: 'projects.custom-module', id: moduleId, deleted: true },
+    error: null,
+  }
 }
 
 export async function listModuleFields(
@@ -260,7 +308,10 @@ export async function listModuleFields(
     : await resolveModuleByKey(resolved.tenant.id, moduleIdOrKey)
   if (found.error) return { data: null, error: found.error }
   const rows = await repository.listModuleFields(found.module.id)
-  return { data: rows.map((row) => serializeModuleField(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeModuleField(row as never)),
+    error: null,
+  }
 }
 
 export async function createModuleField(
@@ -273,10 +324,20 @@ export async function createModuleField(
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
   if (await repository.retrieveModuleFieldByKey(found.module.id, body.key))
-    return { data: null, error: getError('projects/custom-module-field-key-taken') }
-  if ((body.fieldType === 'select' || body.fieldType === 'multi-select') && customFieldOptionKeys(body.options).length === 0)
+    return {
+      data: null,
+      error: getError('projects/custom-module-field-key-taken'),
+    }
+  if (
+    (body.fieldType === 'select' || body.fieldType === 'multi-select') &&
+    customFieldOptionKeys(body.options).length === 0
+  )
     return { data: null, error: getError('projects/invalid-request') }
-  if (body.fieldType !== 'select' && body.fieldType !== 'multi-select' && body.options !== undefined)
+  if (
+    body.fieldType !== 'select' &&
+    body.fieldType !== 'multi-select' &&
+    body.options !== undefined
+  )
     return { data: null, error: getError('projects/invalid-request') }
   const timestamp = now()
   const row = await repository.createModuleField({
@@ -305,13 +366,29 @@ export async function updateModuleField(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const existing = await repository.retrieveModuleField(found.module.id, fieldId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-field-not-found') }
+  const existing = await repository.retrieveModuleField(
+    found.module.id,
+    fieldId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-field-not-found'),
+    }
   const nextType = body.fieldType ?? existing.fieldType
-  const nextOptions = body.options ?? (existing.options as Array<{ key: string; label: string }> | undefined)
-  if ((nextType === 'select' || nextType === 'multi-select') && customFieldOptionKeys(nextOptions).length === 0)
+  const nextOptions =
+    body.options ??
+    (existing.options as Array<{ key: string; label: string }> | undefined)
+  if (
+    (nextType === 'select' || nextType === 'multi-select') &&
+    customFieldOptionKeys(nextOptions).length === 0
+  )
     return { data: null, error: getError('projects/invalid-request') }
-  if (nextType !== 'select' && nextType !== 'multi-select' && body.options !== undefined)
+  if (
+    nextType !== 'select' &&
+    nextType !== 'multi-select' &&
+    body.options !== undefined
+  )
     return { data: null, error: getError('projects/invalid-request') }
   const row = await repository.updateModuleField(existing.id, {
     ...(body.label !== undefined ? { label: body.label } : {}),
@@ -328,15 +405,35 @@ export async function removeModuleField(
   organizationId: string,
   moduleId: string,
   fieldId: string
-): Promise<ServiceResult<{ object: 'projects.custom-module-field'; id: string; deleted: true }>> {
+): Promise<
+  ServiceResult<{
+    object: 'projects.custom-module-field'
+    id: string
+    deleted: true
+  }>
+> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const existing = await repository.retrieveModuleField(found.module.id, fieldId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-field-not-found') }
+  const existing = await repository.retrieveModuleField(
+    found.module.id,
+    fieldId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-field-not-found'),
+    }
   await repository.deleteModuleField(existing.id)
-  return { data: { object: 'projects.custom-module-field', id: fieldId, deleted: true }, error: null }
+  return {
+    data: {
+      object: 'projects.custom-module-field',
+      id: fieldId,
+      deleted: true,
+    },
+    error: null,
+  }
 }
 
 export async function listModuleStatuses(
@@ -348,7 +445,10 @@ export async function listModuleStatuses(
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
   const rows = await repository.listModuleStatuses(found.module.id)
-  return { data: rows.map((row) => serializeModuleStatus(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeModuleStatus(row as never)),
+    error: null,
+  }
 }
 
 export async function createModuleStatus(
@@ -361,9 +461,15 @@ export async function createModuleStatus(
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
   if (await repository.retrieveModuleStatusByKey(found.module.id, body.key))
-    return { data: null, error: getError('projects/custom-module-status-key-taken') }
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-key-taken'),
+    }
   if (body.isDefault && body.category !== 'open')
-    return { data: null, error: getError('projects/default-custom-module-status-required') }
+    return {
+      data: null,
+      error: getError('projects/default-custom-module-status-required'),
+    }
   const existing = await repository.listModuleStatuses(found.module.id)
   const timestamp = now()
   const position = body.position ?? existing.length
@@ -381,11 +487,20 @@ export async function createModuleStatus(
   })
   if (row.isDefault) {
     for (const other of existing.filter((status) => status.isDefault)) {
-      await repository.updateModuleStatus(other.id, { isDefault: false, updatedAt: timestamp })
+      await repository.updateModuleStatus(other.id, {
+        isDefault: false,
+        updatedAt: timestamp,
+      })
     }
   }
-  const refreshed = await repository.retrieveModuleStatus(found.module.id, row.id)
-  return { data: serializeModuleStatus((refreshed ?? row) as never), error: null }
+  const refreshed = await repository.retrieveModuleStatus(
+    found.module.id,
+    row.id
+  )
+  return {
+    data: serializeModuleStatus((refreshed ?? row) as never),
+    error: null,
+  }
 }
 
 export async function updateModuleStatus(
@@ -398,23 +513,44 @@ export async function updateModuleStatus(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const existing = await repository.retrieveModuleStatus(found.module.id, statusId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-status-not-found') }
+  const existing = await repository.retrieveModuleStatus(
+    found.module.id,
+    statusId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-not-found'),
+    }
   const nextCategory = body.category ?? existing.category
   const nextDefault = body.isDefault ?? existing.isDefault
   if (nextDefault && nextCategory !== 'open')
-    return { data: null, error: getError('projects/default-custom-module-status-required') }
+    return {
+      data: null,
+      error: getError('projects/default-custom-module-status-required'),
+    }
   const timestamp = now()
   if (body.isDefault === true) {
     const siblings = await repository.listModuleStatuses(found.module.id)
-    for (const sibling of siblings.filter((status) => status.id !== existing.id && status.isDefault)) {
-      await repository.updateModuleStatus(sibling.id, { isDefault: false, updatedAt: timestamp })
+    for (const sibling of siblings.filter(
+      (status) => status.id !== existing.id && status.isDefault
+    )) {
+      await repository.updateModuleStatus(sibling.id, {
+        isDefault: false,
+        updatedAt: timestamp,
+      })
     }
   }
   if (body.isDefault === false) {
     const siblings = await repository.listModuleStatuses(found.module.id)
-    const otherDefault = siblings.some((status) => status.id !== existing.id && status.isDefault)
-    if (!otherDefault) return { data: null, error: getError('projects/default-custom-module-status-required') }
+    const otherDefault = siblings.some(
+      (status) => status.id !== existing.id && status.isDefault
+    )
+    if (!otherDefault)
+      return {
+        data: null,
+        error: getError('projects/default-custom-module-status-required'),
+      }
   }
   const row = await repository.updateModuleStatus(existing.id, {
     ...(body.label !== undefined ? { label: body.label } : {}),
@@ -437,7 +573,10 @@ export async function reorderModuleStatuses(
   if (found.error) return { data: null, error: found.error }
   const existing = await repository.listModuleStatuses(found.module.id)
   const existingIds = new Set(existing.map((status) => status.id))
-  if (body.orderedIds.length !== existing.length || !body.orderedIds.every((id) => existingIds.has(id)))
+  if (
+    body.orderedIds.length !== existing.length ||
+    !body.orderedIds.every((id) => existingIds.has(id))
+  )
     return { data: null, error: getError('projects/invalid-request') }
   if (new Set(body.orderedIds).size !== body.orderedIds.length)
     return { data: null, error: getError('projects/invalid-request') }
@@ -446,25 +585,59 @@ export async function reorderModuleStatuses(
     body.orderedIds.map((id, position) => ({ id, position }))
   )
   const rows = await repository.listModuleStatuses(found.module.id)
-  return { data: rows.map((row) => serializeModuleStatus(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeModuleStatus(row as never)),
+    error: null,
+  }
 }
 
 export async function removeModuleStatus(
   organizationId: string,
   moduleId: string,
   statusId: string
-): Promise<ServiceResult<{ object: 'projects.custom-module-status'; id: string; deleted: true }>> {
+): Promise<
+  ServiceResult<{
+    object: 'projects.custom-module-status'
+    id: string
+    deleted: true
+  }>
+> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const existing = await repository.retrieveModuleStatus(found.module.id, statusId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-status-not-found') }
-  if (existing.isDefault) return { data: null, error: getError('projects/default-custom-module-status-required') }
-  const inUse = await repository.countRecordsByStatus(found.module.id, existing.key)
-  if (inUse > 0) return { data: null, error: getError('projects/custom-module-status-in-use') }
+  const existing = await repository.retrieveModuleStatus(
+    found.module.id,
+    statusId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-not-found'),
+    }
+  if (existing.isDefault)
+    return {
+      data: null,
+      error: getError('projects/default-custom-module-status-required'),
+    }
+  const inUse = await repository.countRecordsByStatus(
+    found.module.id,
+    existing.key
+  )
+  if (inUse > 0)
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-in-use'),
+    }
   await repository.deleteModuleStatus(existing.id)
-  return { data: { object: 'projects.custom-module-status', id: statusId, deleted: true }, error: null }
+  return {
+    data: {
+      object: 'projects.custom-module-status',
+      id: statusId,
+      deleted: true,
+    },
+    error: null,
+  }
 }
 
 type ModuleValueColumns = {
@@ -483,16 +656,31 @@ type ModuleValueWrite =
   | { fieldId: string; clear?: false; columns: ModuleValueColumns }
 
 async function buildValueWrites(
-  fields: Array<{ id: string; key: string; fieldType: string; options: unknown }>,
-  inputs: Array<{ key: string; value: string | number | boolean | string[] | null }>,
+  fields: Array<{
+    id: string
+    key: string
+    fieldType: string
+    options: unknown
+  }>,
+  inputs: Array<{
+    key: string
+    value: string | number | boolean | string[] | null
+  }>,
   actorUserId: string | null
-): Promise<{ writes: ModuleValueWrite[]; error: null } | { writes: null; error: ProjectsError }> {
+): Promise<
+  | { writes: ModuleValueWrite[]; error: null }
+  | { writes: null; error: ProjectsError }
+> {
   const byKey = new Map(fields.map((field) => [field.key, field]))
   const writes: ModuleValueWrite[] = []
   for (const input of inputs) {
     const field = byKey.get(input.key)
-    if (!field) return { writes: null, error: getError('projects/invalid-request') }
-    const built = buildCustomFieldValueData(toFieldDefinition(field), input.value as CustomFieldValue)
+    if (!field)
+      return { writes: null, error: getError('projects/invalid-request') }
+    const built = buildCustomFieldValueData(
+      toFieldDefinition(field),
+      input.value as CustomFieldValue
+    )
     if (built.error) return { writes: null, error: built.error }
     if (built.data === null) {
       writes.push({ fieldId: field.id, clear: true })
@@ -525,7 +713,10 @@ export async function listRecords(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listRecords(resolved.tenant.id, {
@@ -541,9 +732,15 @@ export async function listRecords(
   const paged = hasMore ? rows.slice(0, limit) : rows
   let filtered = paged
   if (query.fieldKey && query.fieldValue !== undefined) {
-    const field = await repository.retrieveModuleFieldByKey(found.module.id, query.fieldKey)
-    if (!field) return { data: { items: [], hasMore: false, totalCount: 0 }, error: null }
-    const values = await repository.listRecordValues(filtered.map((row) => row.id))
+    const field = await repository.retrieveModuleFieldByKey(
+      found.module.id,
+      query.fieldKey
+    )
+    if (!field)
+      return { data: { items: [], hasMore: false, totalCount: 0 }, error: null }
+    const values = await repository.listRecordValues(
+      filtered.map((row) => row.id)
+    )
     const matching = new Set(
       values
         .filter((value) => {
@@ -556,9 +753,14 @@ export async function listRecords(
             dateValue: value.dateValue,
             selectKey: value.selectKey,
             selectKeys: value.selectKeys,
-            field: { fieldType: (value.field as { fieldType: string } | null)?.fieldType ?? 'text' },
+            field: {
+              fieldType:
+                (value.field as { fieldType: string } | null)?.fieldType ??
+                'text',
+            },
           })
-          if (Array.isArray(api)) return api.includes(query.fieldValue as string)
+          if (Array.isArray(api))
+            return api.includes(query.fieldValue as string)
           if (api === null) return false
           return String(api) === query.fieldValue
         })
@@ -572,7 +774,9 @@ export async function listRecords(
     projectId: query.projectId,
     q: query.q,
   })
-  const values = await repository.listRecordValues(filtered.map((row) => row.id))
+  const values = await repository.listRecordValues(
+    filtered.map((row) => row.id)
+  )
   const byRecord = new Map<string, CustomModuleRecordValueRow[]>()
   for (const value of values) {
     const list = byRecord.get(value.recordId) ?? []
@@ -582,7 +786,11 @@ export async function listRecords(
   return {
     data: {
       items: filtered.map((row) =>
-        serializeCustomRecord(row as never, found.module.key, byRecord.get(row.id) ?? [])
+        serializeCustomRecord(
+          row as never,
+          found.module.key,
+          byRecord.get(row.id) ?? []
+        )
       ),
       hasMore,
       totalCount,
@@ -602,7 +810,10 @@ export async function createRecord(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
   const scopeError = await validateProjectScope(
     organizationId,
@@ -612,35 +823,68 @@ export async function createRecord(
   )
   if (scopeError) return { data: null, error: scopeError }
   const statuses = await repository.listModuleStatuses(found.module.id)
-  if (statuses.length === 0) return { data: null, error: getError('projects/default-custom-module-status-required') }
-  const defaultStatus = statuses.find((status) => status.isDefault) ?? statuses[0]
+  if (statuses.length === 0)
+    return {
+      data: null,
+      error: getError('projects/default-custom-module-status-required'),
+    }
+  const defaultStatus =
+    statuses.find((status) => status.isDefault) ?? statuses[0]
   const statusKey = body.statusKey ?? (defaultStatus?.key as string)
   const status = statuses.find((entry) => entry.key === statusKey)
-  if (!status) return { data: null, error: getError('projects/custom-module-status-not-found') }
+  if (!status)
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-not-found'),
+    }
   const fields = await repository.listModuleFields(found.module.id)
   const fieldInputs = body.fields ?? []
-  const unknownField = fieldInputs.find((input) => !fields.some((field) => field.key === input.key))
-  if (unknownField) return { data: null, error: getError('projects/invalid-request') }
+  const unknownField = fieldInputs.find(
+    (input) => !fields.some((field) => field.key === input.key)
+  )
+  if (unknownField)
+    return { data: null, error: getError('projects/invalid-request') }
   const missing = missingRequiredFieldKey(
-    fields.map((field) => ({ id: field.id, key: field.key, required: field.required })),
-    fieldInputs.map((input) => ({ fieldId: fields.find((field) => field.key === input.key)?.id as string, value: input.value as CustomFieldValue })),
+    fields.map((field) => ({
+      id: field.id,
+      key: field.key,
+      required: field.required,
+    })),
+    fieldInputs.map((input) => ({
+      fieldId: fields.find((field) => field.key === input.key)?.id as string,
+      value: input.value as CustomFieldValue,
+    })),
     new Set()
   )
-  if (missing) return { data: null, error: getError('projects/required-custom-field-missing') }
+  if (missing)
+    return {
+      data: null,
+      error: getError('projects/required-custom-field-missing'),
+    }
   const timestamp = now()
   const built = await buildValueWrites(
-    fields as never as Array<{ id: string; key: string; fieldType: string; options: unknown }>,
+    fields as never as Array<{
+      id: string
+      key: string
+      fieldType: string
+      options: unknown
+    }>,
     fieldInputs,
     body.createdBy ?? null
   )
   if (built.error) return { data: null, error: built.error }
   const fieldMap: Record<string, CustomFieldValue> = {}
-  for (const input of fieldInputs) fieldMap[input.key] = input.value as CustomFieldValue
+  for (const input of fieldInputs)
+    fieldMap[input.key] = input.value as CustomFieldValue
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
     entity: layoutEntityFor(found.module.key),
     existing: {},
-    incoming: recordLayoutValues({ title: body.title, statusKey, fields: fieldMap }),
+    incoming: recordLayoutValues({
+      title: body.title,
+      statusKey,
+      fields: fieldMap,
+    }),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
   const recordId = generateId('customModuleRecord')
@@ -681,14 +925,23 @@ export async function createRecord(
         type: 'custom-record.created',
         subjectType: 'custom-record',
         subjectId: recordId,
-        payload: { organizationId, moduleKey: found.module.key, projectId: effectiveProjectId, statusKey },
+        payload: {
+          organizationId,
+          moduleKey: found.module.key,
+          projectId: effectiveProjectId,
+          statusKey,
+        },
         causationDepth: context?.causationDepth ?? 0,
       })
       return record
     })
     const values = await repository.listRecordValues([recordId])
     return {
-      data: serializeCustomRecord(created as never, found.module.key, values as unknown as CustomModuleRecordValueRow[]),
+      data: serializeCustomRecord(
+        created as never,
+        found.module.key,
+        values as unknown as CustomModuleRecordValueRow[]
+      ),
       error: null,
     }
   } catch (error) {
@@ -707,13 +960,28 @@ export async function retrieveRecord(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const row = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!row) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const row = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   const values = await repository.listRecordValues([row.id])
   return {
-    data: serializeCustomRecord(row as never, found.module.key, values as unknown as CustomModuleRecordValueRow[]),
+    data: serializeCustomRecord(
+      row as never,
+      found.module.key,
+      values as unknown as CustomModuleRecordValueRow[]
+    ),
     error: null,
   }
 }
@@ -730,10 +998,21 @@ export async function updateRecord(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const existing = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const existing = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   if (body.projectId !== undefined) {
     const scopeError = await validateProjectScope(
       organizationId,
@@ -744,37 +1023,74 @@ export async function updateRecord(
     if (scopeError) return { data: null, error: scopeError }
   }
   const statuses = await repository.listModuleStatuses(found.module.id)
-  if (body.statusKey !== undefined && !statuses.some((status) => status.key === body.statusKey))
-    return { data: null, error: getError('projects/custom-module-status-not-found') }
+  if (
+    body.statusKey !== undefined &&
+    !statuses.some((status) => status.key === body.statusKey)
+  )
+    return {
+      data: null,
+      error: getError('projects/custom-module-status-not-found'),
+    }
   const fields = await repository.listModuleFields(found.module.id)
   const storedValues = await repository.listRecordValues([existing.id])
-  const storedIds = new Set(storedValues.filter((value) => {
-    const api = readCustomFieldValue({
-      stringValue: value.stringValue,
-      integerValue: value.integerValue,
-      decimalValue: value.decimalValue,
-      booleanValue: value.booleanValue,
-      dateValue: value.dateValue,
-      selectKey: value.selectKey,
-      selectKeys: value.selectKeys,
-      field: { fieldType: (value.field as { fieldType: string } | null)?.fieldType ?? 'text' },
-    })
-    return api !== null && !(Array.isArray(api) && api.length === 0) && api !== ''
-  }).map((value) => value.fieldId))
+  const storedIds = new Set(
+    storedValues
+      .filter((value) => {
+        const api = readCustomFieldValue({
+          stringValue: value.stringValue,
+          integerValue: value.integerValue,
+          decimalValue: value.decimalValue,
+          booleanValue: value.booleanValue,
+          dateValue: value.dateValue,
+          selectKey: value.selectKey,
+          selectKeys: value.selectKeys,
+          field: {
+            fieldType:
+              (value.field as { fieldType: string } | null)?.fieldType ??
+              'text',
+          },
+        })
+        return (
+          api !== null &&
+          !(Array.isArray(api) && api.length === 0) &&
+          api !== ''
+        )
+      })
+      .map((value) => value.fieldId)
+  )
   if (body.fields !== undefined) {
-    const unknownField = body.fields.find((input) => !fields.some((field) => field.key === input.key))
-    if (unknownField) return { data: null, error: getError('projects/invalid-request') }
+    const unknownField = body.fields.find(
+      (input) => !fields.some((field) => field.key === input.key)
+    )
+    if (unknownField)
+      return { data: null, error: getError('projects/invalid-request') }
     const missing = missingRequiredFieldKey(
-      fields.map((field) => ({ id: field.id, key: field.key, required: field.required })),
-      body.fields.map((input) => ({ fieldId: fields.find((field) => field.key === input.key)?.id as string, value: input.value as CustomFieldValue })),
+      fields.map((field) => ({
+        id: field.id,
+        key: field.key,
+        required: field.required,
+      })),
+      body.fields.map((input) => ({
+        fieldId: fields.find((field) => field.key === input.key)?.id as string,
+        value: input.value as CustomFieldValue,
+      })),
       storedIds
     )
-    if (missing) return { data: null, error: getError('projects/required-custom-field-missing') }
+    if (missing)
+      return {
+        data: null,
+        error: getError('projects/required-custom-field-missing'),
+      }
   }
   const timestamp = now()
   const built = body.fields
     ? await buildValueWrites(
-        fields as never as Array<{ id: string; key: string; fieldType: string; options: unknown }>,
+        fields as never as Array<{
+          id: string
+          key: string
+          fieldType: string
+          options: unknown
+        }>,
         body.fields,
         body.updatedBy ?? null
       )
@@ -792,15 +1108,23 @@ export async function updateRecord(
       dateValue: value.dateValue,
       selectKey: value.selectKey,
       selectKeys: value.selectKeys,
-      field: { fieldType: (value.field as { fieldType: string } | null)?.fieldType ?? 'text' },
+      field: {
+        fieldType:
+          (value.field as { fieldType: string } | null)?.fieldType ?? 'text',
+      },
     }) as CustomFieldValue
   }
   const incomingFieldMap: Record<string, CustomFieldValue> = {}
-  for (const input of body.fields ?? []) incomingFieldMap[input.key] = input.value as CustomFieldValue
+  for (const input of body.fields ?? [])
+    incomingFieldMap[input.key] = input.value as CustomFieldValue
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
     entity: layoutEntityFor(found.module.key),
-    existing: recordLayoutValues({ title: existing.title, statusKey: existing.statusKey, fields: existingFieldMap }),
+    existing: recordLayoutValues({
+      title: existing.title,
+      statusKey: existing.statusKey,
+      fields: existingFieldMap,
+    }),
     incoming: recordLayoutValues({
       ...(body.title !== undefined ? { title: body.title } : {}),
       ...(body.statusKey !== undefined ? { statusKey: body.statusKey } : {}),
@@ -808,7 +1132,8 @@ export async function updateRecord(
     }),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
-  const statusChanged = body.statusKey !== undefined && body.statusKey !== existing.statusKey
+  const statusChanged =
+    body.statusKey !== undefined && body.statusKey !== existing.statusKey
   const updated = await repository.transaction(async (client) => {
     const record = await client.customModuleRecord.update({
       where: { id: existing.id },
@@ -822,18 +1147,28 @@ export async function updateRecord(
     })
     for (const write of built.writes ?? []) {
       if (write.clear) {
-        await client.customModuleRecordValue.deleteMany({ where: { recordId: existing.id, fieldId: write.fieldId } })
+        await client.customModuleRecordValue.deleteMany({
+          where: { recordId: existing.id, fieldId: write.fieldId },
+        })
         continue
       }
       const rest = write.columns
       await client.customModuleRecordValue.upsert({
-        where: { projects_cmodrv_record_field_uidx: { recordId: existing.id, fieldId: write.fieldId } } as never,
+        where: {
+          projects_cmodrv_record_field_uidx: {
+            recordId: existing.id,
+            fieldId: write.fieldId,
+          },
+        } as never,
         create: {
           id: generateId('customModuleRecordValue'),
           tenantId: resolved.tenant.id,
           recordId: existing.id,
           fieldId: write.fieldId,
-          ...(rest as Record<string, string | number | boolean | bigint | string[] | null>),
+          ...(rest as Record<
+            string,
+            string | number | boolean | bigint | string[] | null
+          >),
           createdAt: timestamp,
           updatedAt: timestamp,
         } as never,
@@ -845,7 +1180,11 @@ export async function updateRecord(
       type: 'custom-record.updated',
       subjectType: 'custom-record',
       subjectId: existing.id,
-      payload: { organizationId, moduleKey: found.module.key, updatedFields: Object.keys(body) },
+      payload: {
+        organizationId,
+        moduleKey: found.module.key,
+        updatedFields: Object.keys(body),
+      },
       causationDepth: context?.causationDepth ?? 0,
     })
     if (statusChanged) {
@@ -867,7 +1206,11 @@ export async function updateRecord(
   })
   const values = await repository.listRecordValues([existing.id])
   return {
-    data: serializeCustomRecord(updated as never, found.module.key, values as unknown as CustomModuleRecordValueRow[]),
+    data: serializeCustomRecord(
+      updated as never,
+      found.module.key,
+      values as unknown as CustomModuleRecordValueRow[]
+    ),
     error: null,
   }
 }
@@ -882,10 +1225,21 @@ export async function removeRecord(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const existing = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const existing = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   await repository.transaction(async (client) => {
     await client.customModuleRecord.update({
       where: { id: existing.id },
@@ -900,40 +1254,83 @@ export async function removeRecord(
       causationDepth: 0,
     })
   })
-  return { data: { object: 'projects.custom-record', id: recordId, deleted: true }, error: null }
+  return {
+    data: { object: 'projects.custom-record', id: recordId, deleted: true },
+    error: null,
+  }
 }
 
-export async function retrieveRecordForAutomation(organizationId: string, recordId: string) {
+export async function retrieveRecordForAutomation(
+  organizationId: string,
+  recordId: string
+) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const row = await repository.retrieveRecordById(resolved.tenant.id, recordId)
-  if (!row) return { data: null, error: getError('projects/automation-subject-not-found') }
-  const definition = await repository.retrieveModule(resolved.tenant.id, row.moduleId)
-  if (!definition) return { data: null, error: getError('projects/automation-subject-not-found') }
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/automation-subject-not-found'),
+    }
+  const definition = await repository.retrieveModule(
+    resolved.tenant.id,
+    row.moduleId
+  )
+  if (!definition)
+    return {
+      data: null,
+      error: getError('projects/automation-subject-not-found'),
+    }
   const values = await repository.listRecordValues([row.id])
-  const serialized = serializeCustomRecord(row as never, definition.key, values as unknown as CustomModuleRecordValueRow[])
+  const serialized = serializeCustomRecord(
+    row as never,
+    definition.key,
+    values as unknown as CustomModuleRecordValueRow[]
+  )
   return { data: serialized, error: null }
 }
 
 export async function updateRecordFromAutomation(
   organizationId: string,
   recordId: string,
-  patch: { title?: string | null; statusKey?: string; fields?: Array<{ key: string; value: string | number | boolean | string[] | null }> },
+  patch: {
+    title?: string | null
+    statusKey?: string
+    fields?: Array<{
+      key: string
+      value: string | number | boolean | string[] | null
+    }>
+  },
   context: { automationRuleId: string; causationDepth: number }
 ) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const row = await repository.retrieveRecordById(resolved.tenant.id, recordId)
-  if (!row) return { data: null, error: getError('projects/automation-subject-not-found') }
-  const definition = await repository.retrieveModule(resolved.tenant.id, row.moduleId)
-  if (!definition) return { data: null, error: getError('projects/automation-subject-not-found') }
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/automation-subject-not-found'),
+    }
+  const definition = await repository.retrieveModule(
+    resolved.tenant.id,
+    row.moduleId
+  )
+  if (!definition)
+    return {
+      data: null,
+      error: getError('projects/automation-subject-not-found'),
+    }
   const body: UpdateRecordBody = {
-    ...(patch.title !== undefined && patch.title !== null ? { title: patch.title } : {}),
+    ...(patch.title !== undefined && patch.title !== null
+      ? { title: patch.title }
+      : {}),
     ...(patch.statusKey !== undefined ? { statusKey: patch.statusKey } : {}),
     ...(patch.fields !== undefined ? { fields: patch.fields } : {}),
     updatedBy: `automation:${context.automationRuleId}`,
   }
-  return updateRecord(organizationId, definition.id, row.id, body, [], { causationDepth: context.causationDepth + 1 })
+  return updateRecord(organizationId, definition.id, row.id, body, [], {
+    causationDepth: context.causationDepth + 1,
+  })
 }
 
 export async function listLinks(
@@ -946,12 +1343,26 @@ export async function listLinks(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const record = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!record) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const record = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!record)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   const rows = await repository.listLinksForSource(record.id)
-  return { data: rows.map((row) => serializeModuleLink(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeModuleLink(row as never)),
+    error: null,
+  }
 }
 
 export async function createLink(
@@ -965,16 +1376,45 @@ export async function createLink(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const record = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!record) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const record = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!record)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   if (body.targetType === 'record') {
-    if (body.targetId === record.id) return { data: null, error: getError('projects/custom-module-link-invalid') }
-    const target = await repository.retrieveRecordById(resolved.tenant.id, body.targetId)
-    if (!target) return { data: null, error: getError('projects/custom-module-link-invalid') }
+    if (body.targetId === record.id)
+      return {
+        data: null,
+        error: getError('projects/custom-module-link-invalid'),
+      }
+    const target = await repository.retrieveRecordById(
+      resolved.tenant.id,
+      body.targetId
+    )
+    if (!target)
+      return {
+        data: null,
+        error: getError('projects/custom-module-link-invalid'),
+      }
   }
-  if (await repository.findLink(record.id, body.targetType, body.targetId, body.relation))
+  if (
+    await repository.findLink(
+      record.id,
+      body.targetType,
+      body.targetId,
+      body.relation
+    )
+  )
     return { data: null, error: getError('projects/custom-module-link-exists') }
   const timestamp = now()
   const created = await repository.transaction(async (client) => {
@@ -1005,16 +1445,34 @@ export async function removeLink(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const record = await repository.retrieveRecord(resolved.tenant.id, found.module.id, recordId)
-  if (!record) return { data: null, error: getError('projects/custom-module-record-not-found') }
+  const record = await repository.retrieveRecord(
+    resolved.tenant.id,
+    found.module.id,
+    recordId
+  )
+  if (!record)
+    return {
+      data: null,
+      error: getError('projects/custom-module-record-not-found'),
+    }
   const existing = await repository.retrieveLink(record.id, linkId)
-  if (!existing) return { data: null, error: getError('projects/custom-module-link-not-found') }
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/custom-module-link-not-found'),
+    }
   await repository.transaction(async (client) => {
     await client.customModuleLink.delete({ where: { id: existing.id } })
   })
-  return { data: { object: 'projects.custom-module-link', id: linkId, deleted: true }, error: null }
+  return {
+    data: { object: 'projects.custom-module-link', id: linkId, deleted: true },
+    error: null,
+  }
 }
 
 export async function getStatusReport(
@@ -1027,9 +1485,15 @@ export async function getStatusReport(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  const rows = await repository.listRecordsForReport(resolved.tenant.id, found.module.id)
+  const rows = await repository.listRecordsForReport(
+    resolved.tenant.id,
+    found.module.id
+  )
   const statuses = await repository.listModuleStatuses(found.module.id)
   const labels = new Map(statuses.map((status) => [status.key, status.label]))
   const byStatus = countBy(
@@ -1061,14 +1525,28 @@ export async function getFieldReport(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  if (!query.fieldKey) return { data: null, error: getError('projects/invalid-request') }
-  const field = await repository.retrieveModuleFieldByKey(found.module.id, query.fieldKey)
-  if (!field) return { data: null, error: getError('projects/custom-module-field-not-found') }
+  if (!query.fieldKey)
+    return { data: null, error: getError('projects/invalid-request') }
+  const field = await repository.retrieveModuleFieldByKey(
+    found.module.id,
+    query.fieldKey
+  )
+  if (!field)
+    return {
+      data: null,
+      error: getError('projects/custom-module-field-not-found'),
+    }
   if (field.fieldType !== 'select' && field.fieldType !== 'multi-select')
     return { data: null, error: getError('projects/invalid-request') }
-  const rows = await repository.listRecordsForReport(resolved.tenant.id, found.module.id)
+  const rows = await repository.listRecordsForReport(
+    resolved.tenant.id,
+    found.module.id
+  )
   const values = await repository.listRecordValues(rows.map((row) => row.id))
   const keys: string[] = []
   for (const value of values) {
@@ -1086,7 +1564,9 @@ export async function getFieldReport(
     if (typeof api === 'string') keys.push(api)
     else if (Array.isArray(api)) keys.push(...api)
   }
-  const options = Array.isArray(field.options) ? (field.options as Array<{ key: string; label: string }>) : []
+  const options = Array.isArray(field.options)
+    ? (field.options as Array<{ key: string; label: string }>)
+    : []
   const labels = new Map(options.map((option) => [option.key, option.label]))
   const byValue = countBy(keys, labels)
   const report: FieldReport = {
@@ -1114,11 +1594,21 @@ export async function getCreatedReport(
   if (resolved.error) return { data: null, error: resolved.error }
   const found = await resolveModule(resolved.tenant.id, moduleId)
   if (found.error) return { data: null, error: found.error }
-  const forbidden = forbiddenIfRestricted(found.module as never as { restrictedToRoleKeys: string[] }, roleKeys)
+  const forbidden = forbiddenIfRestricted(
+    found.module as never as { restrictedToRoleKeys: string[] },
+    roleKeys
+  )
   if (forbidden) return { data: null, error: forbidden }
-  if (query.from === undefined || query.to === undefined || query.to <= query.from)
+  if (
+    query.from === undefined ||
+    query.to === undefined ||
+    query.to <= query.from
+  )
     return { data: null, error: getError('projects/invalid-period') }
-  const rows = await repository.listRecordsForReport(resolved.tenant.id, found.module.id)
+  const rows = await repository.listRecordsForReport(
+    resolved.tenant.id,
+    found.module.id
+  )
   const createdAt = rows.map((row) => Number(row.createdAt))
   const perDay = createdPerDay(createdAt, query.from, query.to)
   const total = perDay.reduce((sum, row) => sum + row.count, 0)
@@ -1145,7 +1635,10 @@ export async function listWidgets(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const rows = await repository.listWidgets(resolved.tenant.id, query)
-  return { data: rows.map((row) => serializeDashboardWidget(row as never)), error: null }
+  return {
+    data: rows.map((row) => serializeDashboardWidget(row as never)),
+    error: null,
+  }
 }
 
 export async function createWidget(
@@ -1183,7 +1676,11 @@ export async function updateWidget(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const existing = await repository.retrieveWidget(resolved.tenant.id, widgetId)
-  if (!existing) return { data: null, error: getError('projects/dashboard-widget-not-found') }
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/dashboard-widget-not-found'),
+    }
   const row = await repository.transaction(async (client) => {
     return client.dashboardWidget.update({
       where: { id: existing.id },
@@ -1206,9 +1703,16 @@ export async function removeWidget(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const existing = await repository.retrieveWidget(resolved.tenant.id, widgetId)
-  if (!existing) return { data: null, error: getError('projects/dashboard-widget-not-found') }
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/dashboard-widget-not-found'),
+    }
   await repository.transaction(async (client) => {
     await client.dashboardWidget.delete({ where: { id: existing.id } })
   })
-  return { data: { object: 'projects.dashboard-widget', id: widgetId, deleted: true }, error: null }
+  return {
+    data: { object: 'projects.dashboard-widget', id: widgetId, deleted: true },
+    error: null,
+  }
 }

@@ -1,0 +1,124 @@
+export const AGENT_SESSION_STAGES = [
+  'planning',
+  'implementing',
+  'verifying',
+  'reviewing',
+  'blocked',
+  'waiting',
+] as const
+export type AgentSessionStage = (typeof AGENT_SESSION_STAGES)[number]
+export const AGENT_SESSION_OUTCOMES = [
+  'completed',
+  'failed',
+  'cancelled',
+  'handed_off',
+] as const
+export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
+export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
+export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
+export const AGENT_SESSION_IDLE_MS = 15 * 60_000
+export type AgentIdentitySource = 'observed' | 'reported'
+export type AgentSessionTaskStatus =
+  'pending' | 'in_progress' | 'done' | 'skipped'
+
+export interface AgentIdentityField {
+  value: string | null
+  source: AgentIdentitySource | null
+}
+export interface AgentSessionIdentity {
+  harness: AgentIdentityField
+  harnessVersion: AgentIdentityField
+  model: AgentIdentityField
+  reasoningEffort: AgentIdentityField
+  role: string | null
+}
+export interface AgentSessionTask {
+  id: string
+  title: string
+  status: AgentSessionTaskStatus
+  position: number
+}
+export interface AgentSession {
+  id: string
+  rootId: string
+  parentId: string | null
+  depth: number
+  projectId: string
+  issueId: string
+  issueKey: string | null
+  runId: string
+  goalId: string | null
+  title: string
+  stage: AgentSessionStage
+  state: AgentSessionState
+  outcome: AgentSessionOutcome | null
+  summary: string | null
+  note: string | null
+  identity: AgentSessionIdentity
+  taskCounts: { total: number; done: number }
+  currentTask: string | null
+  tasks?: AgentSessionTask[]
+  startedAt: string // ISO
+  lastActivityAt: string | null // ISO
+  endedAt: string | null // ISO
+  changedPaths?: string[]
+  children?: AgentSession[]
+}
+
+/** Pure; used by API and UI. ended if outcome/finishedAt; else by lastActivityAt age. */
+export function agentSessionState(
+  input: {
+    endedAt: string | null
+    lastActivityAt: string | null
+    startedAt: string
+  },
+  now = Date.now()
+): AgentSessionState {
+  if (input.endedAt) return 'ended'
+  const age = now - Date.parse(input.lastActivityAt ?? input.startedAt)
+  if (age < AGENT_SESSION_ACTIVE_MS) return 'active'
+  return age < AGENT_SESSION_IDLE_MS ? 'idle' : 'stalled'
+}
+
+export interface StartAgentSessionInput {
+  title: string // ≤ 200 chars
+  plan?: string[] // ≤ 50 steps, each ≤ 300 chars → RunTasks (pending)
+  stage?: 'planning' | 'implementing' // default 'implementing'
+  projectId?: string
+  projectKey?: string // either; required for a root session
+  issueKey?: string // ONLY when the user explicitly names existing work; otherwise a new Issue is always created
+  goalId?: string // goal id; links the new Issue
+  parentSessionId?: string // child session: no new Issue/Run; nests under parent
+  summary?: string // optional Issue description lead
+  identity?: {
+    harness?: string
+    harnessVersion?: string
+    model?: string
+    reasoningEffort?: string
+    role?: string
+    source?: AgentIdentitySource // default 'reported'
+  }
+}
+export interface UpdateAgentSessionInput {
+  stage?: AgentSessionStage
+  note?: string // ≤ 1000
+  tasks?: { title: string; status: AgentSessionTaskStatus }[] // full replacement; match existing by normalized title to keep ids
+  identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
+}
+export interface EndAgentSessionInput {
+  outcome: AgentSessionOutcome
+  summary: string /* ≤ 2000 */
+  changedPaths?: string[] // ≤ 500 paths, each ≤ 500 chars
+}
+export interface ListAgentSessionsQuery {
+  rootId?: string
+  projectId?: string
+  state?: 'live' | 'ended' | 'all' // live = active|idle|stalled; default 'live'
+  harness?: string
+  limit?: number // roots; default 50, max 200
+}
+export interface AgentSessionStartResult {
+  session: AgentSession
+  url: string // app link to the Agents page focused on this session
+  workerBrief: string // ≤ 600 chars; reusable template for roots
+}

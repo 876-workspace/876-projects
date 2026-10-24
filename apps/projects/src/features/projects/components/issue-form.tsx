@@ -7,7 +7,7 @@ import {
   type CustomField,
   type Issue,
   type Label,
-  type Milestone,
+  type Goal,
   type Project,
   type TaskList,
   type WorkItemType,
@@ -23,7 +23,6 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { issuesClient } from '@/lib/client'
-import { termLabel } from '@876/projects/vocabulary'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -51,7 +50,7 @@ type Props = {
   workflowStates: WorkflowState[]
   projects: Project[]
   teams?: SerializedTeam[]
-  milestones: Milestone[]
+  goals: Goal[]
   customFields: CustomField[]
   taskLists?: TaskList[]
   cycles?: Cycle[]
@@ -141,7 +140,7 @@ function IssueForm({
   workflowStates,
   projects,
   teams = [],
-  milestones,
+  goals,
   customFields,
   taskLists = [],
   cycles = [],
@@ -166,7 +165,7 @@ function IssueForm({
   const [status, setStatus] = useState(
     issue?.status ?? workflowStates.find((state) => state.isDefault)?.key ?? ''
   )
-  const [milestoneId, setMilestoneId] = useState(issue?.milestone?.id ?? '')
+  const [goalId, setGoalId] = useState(issue?.goal?.id ?? '')
   const [taskListId, setTaskListId] = useState(issue?.taskListId ?? '')
   const [cycleId, setCycleId] = useState(issue?.cycleId ?? '')
   const [priority, setPriority] = useState<
@@ -213,9 +212,9 @@ function IssueForm({
     () => workItemTypes.find((type) => type.key === typeKey) ?? null,
     [workItemTypes, typeKey]
   )
-  const availableMilestones = useMemo(
-    () => milestones.filter((milestone) => milestone.projectId === projectId),
-    [milestones, projectId]
+  const availableGoals = useMemo(
+    () => goals.filter((goal) => goal.projectId === projectId),
+    [goals, projectId]
   )
   const availableTaskLists = useMemo(
     () => taskLists.filter((taskList) => taskList.projectId === projectId),
@@ -257,7 +256,7 @@ function IssueForm({
       issueLayoutDescriptors({
         customFields: applicableFields,
         workflowStates,
-        milestones: availableMilestones,
+        goals: availableGoals,
         taskLists: availableTaskLists,
         labels,
         members,
@@ -265,7 +264,7 @@ function IssueForm({
     [
       applicableFields,
       workflowStates,
-      availableMilestones,
+      availableGoals,
       availableTaskLists,
       labels,
       members,
@@ -371,17 +370,17 @@ function IssueForm({
         : formValues.labels
           ? [formValues.labels]
           : [],
-      milestoneId: layoutTextOrNull(formValues.milestone),
+      goalId: layoutTextOrNull(formValues.goal),
       taskListId: layoutTextOrNull(formValues.taskList),
     }
 
     if (issue && (projectId || null) !== issue.projectId) {
       if (
-        !milestones.some(
-          (m) => m.id === system.milestoneId && m.projectId === projectId
+        !goals.some(
+          (m) => m.id === system.goalId && m.projectId === projectId
         )
       )
-        system.milestoneId = null
+        system.goalId = null
       if (
         !taskLists.some(
           (list) =>
@@ -398,7 +397,7 @@ function IssueForm({
           description: system.description,
           typeKey: typeKey || issue.typeKey,
           status: system.status ?? issue.status,
-          milestoneId: system.milestoneId,
+          goalId: system.goalId,
           parentIssueId: parentIssueId || null,
           ...(cycleId !== (issue.cycleId ?? '')
             ? { cycleId: cycleId || null }
@@ -483,7 +482,7 @@ function IssueForm({
           typeKey: typeKey || issue.typeKey,
           workKind: workKind || null,
           status: status || issue.status,
-          milestoneId: milestoneId || null,
+          goalId: goalId || null,
           priority,
           assigneeUserId: assigneeUserId || null,
           parentIssueId: parentIssueId || null,
@@ -510,7 +509,7 @@ function IssueForm({
           typeKey: typeKey || undefined,
           ...(workKind ? { workKind } : {}),
           status: status || undefined,
-          ...(milestoneId ? { milestoneId } : {}),
+          ...(goalId ? { goalId } : {}),
           ...(taskListId ? { taskListId } : {}),
           ...(cycleId ? { cycleId } : {}),
           ...(priority !== 'none' ? { priority } : {}),
@@ -750,7 +749,7 @@ function IssueForm({
           value={projectId}
           onChange={(event) => {
             setProjectId(event.target.value)
-            setMilestoneId('')
+            setGoalId('')
             setTaskListId('')
             setCycleId('')
             setParentIssueId('')
@@ -812,18 +811,18 @@ function IssueForm({
           ))}
         </ProjectsNativeSelect>
       </ProjectsFormRow>
-      <ProjectsFormRow label={termLabel('milestone')} htmlFor="milestone">
+      <ProjectsFormRow label="Goal" htmlFor="goal">
         <ProjectsNativeSelect
-          id="milestone"
-          value={milestoneId}
-          onChange={(event) => setMilestoneId(event.target.value)}
+          id="goal"
+          value={goalId}
+          onChange={(event) => setGoalId(event.target.value)}
           className="w-full"
           disabled={!projectId}
         >
-          <option value="">No milestone</option>
-          {availableMilestones.map((milestone) => (
-            <option key={milestone.id} value={milestone.id}>
-              {milestone.name}
+          <option value="">No goal</option>
+          {availableGoals.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.name}
             </option>
           ))}
         </ProjectsNativeSelect>

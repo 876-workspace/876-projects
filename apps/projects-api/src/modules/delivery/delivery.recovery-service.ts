@@ -45,20 +45,13 @@ export async function getLifecycleDiagnostics(organizationId: string) {
       page.map((run) => run.id)
     )
     for (const run of page) {
-      const live = run.executions.some((execution) => {
-        const metadata = execution.harnessSession?.metadata
-        return (
+      const live = run.executions.some(
+        (execution) =>
           execution.status === 'running' &&
-          execution.harnessSession?.status === 'active' &&
-          metadata &&
-          typeof metadata === 'object' &&
-          !Array.isArray(metadata) &&
-          metadata.leaseExecutionId === execution.id &&
-          typeof metadata.leaseObservedAt === 'number' &&
-          metadata.leaseObservedAt <= timestamp &&
-          metadata.leaseObservedAt >= timestamp - 90
-        )
-      })
+          execution.lastServerActivityAt !== null &&
+          Number(execution.lastServerActivityAt) <= timestamp &&
+          Number(execution.lastServerActivityAt) >= timestamp - 120
+      )
       if (!live && readiness.get(run.id) === 'ready') readyToFinalize += 1
       const clock = runtimeRecoveryClock(
         run.createdAt,

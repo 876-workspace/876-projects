@@ -58,9 +58,9 @@ export async function EventDetailData({
     )
 
   const event = eventResult.data
-  const [milestoneResult, issueResult, projectResult] = await Promise.all([
-    event.milestoneId
-      ? projects.milestones.retrieve(orgId, event.milestoneId)
+  const [goalResult, issueResult, projectResult] = await Promise.all([
+    event.goalId
+      ? projects.goals.retrieve(orgId, event.goalId)
       : Promise.resolve(null),
     event.issueId
       ? projects.issues.retrieve(orgId, event.issueId)
@@ -69,7 +69,7 @@ export async function EventDetailData({
   ])
 
   const linkError =
-    milestoneResult?.error ?? issueResult?.error ?? projectResult.error ?? null
+    goalResult?.error ?? issueResult?.error ?? projectResult.error ?? null
   const loadError = membersResult.error ?? linkError
   const recurrence = describeRecurrence(event.recurrence)
 
@@ -146,13 +146,13 @@ export async function EventDetailData({
                     {projectResult.data?.name ?? event.projectId}
                   </Link>
                 </FactRow>
-                {milestoneResult?.data ? (
-                  <FactRow label="Milestone">
+                {goalResult?.data ? (
+                  <FactRow label="Goal">
                     <Link
-                      href={`/milestones/${encodeURIComponent(milestoneResult.data.id)}`}
+                      href={`/goals/${encodeURIComponent(goalResult.data.id)}`}
                       className={linkClass}
                     >
-                      {milestoneResult.data.name}
+                      {goalResult.data.name}
                     </Link>
                   </FactRow>
                 ) : null}

@@ -45,7 +45,7 @@ function makeIssue(overrides?: Partial<Issue>): Issue {
     typeKey: 'task',
     type: sampleType,
     state: null,
-    milestone: null,
+    goal: null,
     customFields: [],
     priority: 'high',
     assigneeUserId: 'user_ana',
@@ -457,11 +457,11 @@ describe('Issue detail composition', () => {
     expect(screen.queryByText('Sub-items')).not.toBeInTheDocument()
   })
 
-  it('keeps parent and milestone out of the Details card', () => {
+  it('keeps parent and goal out of the Details card', () => {
     render(<IssueMetaRail issue={makeIssue({ parentIssueId: 'parent_1' })} />)
 
     expect(screen.queryByText('Parent')).not.toBeInTheDocument()
-    expect(screen.queryByText('Milestone')).not.toBeInTheDocument()
+    expect(screen.queryByText('Goal')).not.toBeInTheDocument()
     expect(screen.queryByText('parent_1')).not.toBeInTheDocument()
   })
 

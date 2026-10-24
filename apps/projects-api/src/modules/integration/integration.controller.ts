@@ -22,11 +22,11 @@ import {
   listTimeEntriesQuerySchema,
 } from '../time/time.schemas.js'
 import {
-  createMilestoneBodySchema,
-  milestoneListQuerySchema,
-  updateMilestoneBodySchema,
+  createGoalBodySchema,
+  goalListQuerySchema,
+  updateGoalBodySchema,
 } from '../work-structure/work-structure.schemas.js'
-import { milestoneParamsSchema } from './integration.milestones.js'
+import { goalParamsSchema } from './integration.goals.js'
 import {
   createWebhookEndpointBodySchema,
   listDeliveriesQuerySchema,
@@ -127,44 +127,44 @@ export async function updateWorkItem(req: Request, res: Response) {
   )
 }
 
-export async function listMilestones(req: Request, res: Response) {
-  const query = milestoneListQuerySchema.parse(req.query)
-  const result = await workStructure.listMilestones(
+export async function listGoals(req: Request, res: Response) {
+  const query = goalListQuerySchema.parse(req.query)
+  const result = await workStructure.listGoals(
     organizationId(req),
     query.projectId,
     query.status
   )
-  return sendProjectsList(res, result, '/v1/integration/milestones')
+  return sendProjectsList(res, result, '/v1/integration/goals')
 }
 
-export async function createMilestone(req: Request, res: Response) {
-  const body = createMilestoneBodySchema.parse(req.body)
+export async function createGoal(req: Request, res: Response) {
+  const body = createGoalBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await workStructure.createMilestone(organizationId(req), body),
+    await workStructure.createGoal(organizationId(req), body),
     201
   )
 }
 
-export async function retrieveMilestone(req: Request, res: Response) {
-  const params = milestoneParamsSchema.parse(req.params)
+export async function retrieveGoal(req: Request, res: Response) {
+  const params = goalParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await workStructure.retrieveMilestone(
+    await workStructure.retrieveGoal(
       organizationId(req),
-      params.milestoneId
+      params.goalId
     )
   )
 }
 
-export async function updateMilestone(req: Request, res: Response) {
-  const params = milestoneParamsSchema.parse(req.params)
-  const body = updateMilestoneBodySchema.parse(req.body)
+export async function updateGoal(req: Request, res: Response) {
+  const params = goalParamsSchema.parse(req.params)
+  const body = updateGoalBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await workStructure.updateMilestone(
+    await workStructure.updateGoal(
       organizationId(req),
-      params.milestoneId,
+      params.goalId,
       body
     )
   )

@@ -12,15 +12,15 @@ export function createPortalRouter(): Router {
   router.get('/issues/:issueRef', controller.retrieveIssue)
   router.get('/issues/:issueRef/comments', controller.listIssueComments)
   router.post('/issues/:issueRef/comments', controller.createIssueComment)
-  router.get('/milestones', controller.listMilestones)
-  router.get('/milestones/:milestoneId', controller.retrieveMilestone)
+  router.get('/goals', controller.listGoals)
+  router.get('/goals/:goalId', controller.retrieveGoal)
   router.get(
-    '/milestones/:milestoneId/comments',
-    controller.listMilestoneComments
+    '/goals/:goalId/comments',
+    controller.listGoalComments
   )
   router.post(
-    '/milestones/:milestoneId/comments',
-    controller.createMilestoneComment
+    '/goals/:goalId/comments',
+    controller.createGoalComment
   )
   router.get('/discussions', controller.listDiscussions)
   router.get('/discussions/:discussionId', controller.retrieveDiscussion)
@@ -30,7 +30,7 @@ export function createPortalRouter(): Router {
   )
   router.get('/attachments', controller.listAttachments)
   router.get('/activity', controller.listActivity)
-  router.get('/time-by-milestone', controller.getTimeByMilestone)
+  router.get('/time-by-goal', controller.getTimeByGoal)
   router.get('/invoices', controller.listInvoices)
 
   return router

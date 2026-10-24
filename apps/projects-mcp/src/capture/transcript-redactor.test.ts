@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { collectRuntimeSecrets, redactTranscript } from './transcript-redactor'
 
 function redact(value: string, secrets: string[] = []) {
-  return Buffer.from(redactTranscript(Buffer.from(value), secrets)).toString('utf8')
+  return Buffer.from(redactTranscript(Buffer.from(value), secrets)).toString(
+    'utf8'
+  )
 }
 
 describe('transcript redaction', () => {
@@ -17,8 +19,10 @@ describe('transcript redaction', () => {
   })
 
   it('redacts JWTs and private key blocks', () => {
-    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature12345678'
-    const key = '-----BEGIN PRIVATE KEY-----\nprivate-key-material\n-----END PRIVATE KEY-----'
+    const jwt =
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature12345678'
+    const key =
+      '-----BEGIN PRIVATE KEY-----\nprivate-key-material\n-----END PRIVATE KEY-----'
     const result = redact(`${jwt}\n${key}`)
     expect(result).not.toContain(jwt)
     expect(result).not.toContain('private-key-material')
@@ -43,7 +47,10 @@ describe('transcript redaction', () => {
     const runtimeSecret = 'runtime-secret-value-876'
     const collected = collectRuntimeSecrets({ API_TOKEN: runtimeSecret })
     const result = redact(
-      JSON.stringify({ api_key: 'structured-secret-value', output: runtimeSecret }),
+      JSON.stringify({
+        api_key: 'structured-secret-value',
+        output: runtimeSecret,
+      }),
       collected
     )
     expect(result).not.toContain('structured-secret-value')

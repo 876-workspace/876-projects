@@ -29,7 +29,7 @@ export const automationTriggerSchema = z.enum([
   'execution.interrupted',
   'execution.quota-exhausted',
   'execution.killed',
-  'milestone.completed',
+  'goal.completed',
   'due-date.approaching',
   'time-entry.submitted',
   'budget.threshold-reached',
@@ -40,7 +40,7 @@ export const automationTriggerSchema = z.enum([
 
 export const automationSubjectTypeSchema = z.enum([
   'work-item',
-  'milestone',
+  'goal',
   'time-entry',
   'budget',
   'custom-record',

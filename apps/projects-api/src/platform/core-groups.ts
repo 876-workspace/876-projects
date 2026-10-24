@@ -33,8 +33,7 @@ export async function readCoreGroupSnapshot(
   organizationId: string,
   groupId: string
 ): Promise<CoreGroupSnapshot> {
-  const path =
-    `/organizations/${encodeURIComponent(organizationId)}/groups/${encodeURIComponent(groupId)}`
+  const path = `/organizations/${encodeURIComponent(organizationId)}/groups/${encodeURIComponent(groupId)}`
   const group = groupSchema.safeParse(await coreTeamGet(path, organizationId))
   if (
     !group.success ||
@@ -43,7 +42,9 @@ export async function readCoreGroupSnapshot(
     group.data.status !== 'active' ||
     group.data.deleted_at !== null
   )
-    throw new SessionIdentityUnavailable('Core Group is unavailable or inactive.')
+    throw new SessionIdentityUnavailable(
+      'Core Group is unavailable or inactive.'
+    )
 
   const membershipIds: string[] = []
   const seenMemberships = new Set<string>()
@@ -53,17 +54,21 @@ export async function readCoreGroupSnapshot(
     const query = new URLSearchParams({ limit: '100' })
     if (cursor) query.set('starting_after', cursor)
     const response = groupMemberPageSchema.safeParse(
-      await coreTeamGet(
-        `${path}/members?${query.toString()}`,
-        organizationId
-      )
+      await coreTeamGet(`${path}/members?${query.toString()}`, organizationId)
     )
     if (!response.success)
-      throw new SessionIdentityUnavailable('Core Group member snapshot is incomplete.')
+      throw new SessionIdentityUnavailable(
+        'Core Group member snapshot is incomplete.'
+      )
 
     for (const member of response.data.data) {
-      if (member.group_id !== groupId || seenMemberships.has(member.membership_id))
-        throw new SessionIdentityUnavailable('Core Group returned inconsistent members.')
+      if (
+        member.group_id !== groupId ||
+        seenMemberships.has(member.membership_id)
+      )
+        throw new SessionIdentityUnavailable(
+          'Core Group returned inconsistent members.'
+        )
       seenMemberships.add(member.membership_id)
       membershipIds.push(member.membership_id)
     }
@@ -72,9 +77,13 @@ export async function readCoreGroupSnapshot(
 
     const next = response.data.data.at(-1)?.id
     if (!next || seenCursors.has(next))
-      throw new SessionIdentityUnavailable('Core Group pagination is incomplete.')
+      throw new SessionIdentityUnavailable(
+        'Core Group pagination is incomplete.'
+      )
     seenCursors.add(next)
     cursor = next
   }
-  throw new SessionIdentityUnavailable('Core Group exceeded the pagination limit.')
+  throw new SessionIdentityUnavailable(
+    'Core Group exceeded the pagination limit.'
+  )
 }

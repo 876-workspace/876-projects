@@ -8,7 +8,6 @@ import {
   handleExecutionRollupGet,
   handleExecutionTimelineGet,
   handleExecutionTurnsList,
-  handleObserverStatusGet,
 } from './runtime-timeline-tools'
 
 const config: Config = {
@@ -33,16 +32,14 @@ function createClient(overrides: Record<string, unknown> = {}) {
     },
     runtime: {
       timeline: vi.fn(async () => ({
-        data:
-          overrides.timeline ??
-          ({
-            executionId: 'agex_1',
-            runId: 'imprun_1',
-            turns: [],
-            entries: [],
-            nextCursor: null,
-            hasMore: false,
-          }),
+        data: overrides.timeline ?? {
+          executionId: 'agex_1',
+          runId: 'imprun_1',
+          turns: [],
+          entries: [],
+          nextCursor: null,
+          hasMore: false,
+        },
         error: null,
       })),
       turns: vi.fn(async () => ({
@@ -50,9 +47,11 @@ function createClient(overrides: Record<string, unknown> = {}) {
         error: null,
       })),
       items: vi.fn(async () => ({
-        data:
-          overrides.items ??
-          ({ items: [], nextCursor: null, hasMore: false }),
+        data: overrides.items ?? {
+          items: [],
+          nextCursor: null,
+          hasMore: false,
+        },
         error: null,
       })),
       taskRollups: vi.fn(async () => ({
@@ -60,17 +59,15 @@ function createClient(overrides: Record<string, unknown> = {}) {
         error: null,
       })),
       observer: vi.fn(async () => ({
-        data:
-          overrides.observer ??
-          ({
-            object: 'projects.observer-status',
-            executionId: 'agex_1',
-            observer: null,
-            bindingGeneration: null,
-            capabilities: [],
-            recognizedByClass: {},
-            projection: null,
-          }),
+        data: overrides.observer ?? {
+          object: 'projects.observer-status',
+          executionId: 'agex_1',
+          observer: null,
+          bindingGeneration: null,
+          capabilities: [],
+          recognizedByClass: {},
+          projection: null,
+        },
         error: null,
       })),
     },
@@ -155,38 +152,6 @@ describe('execution_rollup_get', () => {
       'org_1',
       'agex_1'
     )
-    expect(client.runtime.taskRollups).toHaveBeenCalledWith(
-      'org_1',
-      'imprun_1'
-    )
-  })
-})
-
-describe('observer_status_get', () => {
-  it('reads observer status for the target execution', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
-    const client = createClient()
-
-    const result = await handleObserverStatusGet(client, config, {
-      executionId: 'agex_1',
-    })
-    const payload = JSON.parse(textOf(result))
-    expect(payload.executionId).toBe('agex_1')
-    expect(client.runtime.observer).toHaveBeenCalledWith('org_1', 'agex_1')
-  })
-
-  it('forbids non-orchestrators from inspecting other executions', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
-    const client = createClient()
-
-    const result = await handleObserverStatusGet(
-      client,
-      { ...config, profile: 'worker' },
-      {
-        executionId: 'agex_2',
-      }
-    )
-    expect(textOf(result)).toContain('auth/forbidden-capability')
-    expect(client.runtime.observer).not.toHaveBeenCalled()
+    expect(client.runtime.taskRollups).toHaveBeenCalledWith('org_1', 'imprun_1')
   })
 })

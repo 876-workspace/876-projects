@@ -25,9 +25,9 @@ async function WorkData({
   planId: string
   memberLabels: ReturnType<typeof loadMemberLabels>
 }) {
-  const [plan, milestones, types] = await Promise.all([
+  const [plan, goals, types] = await Promise.all([
     projects.plans.retrieve(orgId, projectId, planId),
-    projects.milestones.list(orgId, projectId),
+    projects.goals.list(orgId, projectId),
     projects.workItemTypes.list(orgId),
   ])
   if (plan.error)
@@ -37,11 +37,11 @@ async function WorkData({
         description={plan.error.message}
       />
     )
-  if (milestones.error)
+  if (goals.error)
     return (
       <ProjectsNotice
-        title={`${termLabel('milestone', { plural: true })} could not be loaded`}
-        description={milestones.error.message}
+        title={`${termLabel('goal', { plural: true })} could not be loaded`}
+        description={goals.error.message}
       />
     )
   if (types.error)
@@ -56,16 +56,16 @@ async function WorkData({
       projectId={projectId}
 
       initialPlan={plan.data}
-      milestones={milestones.data.data.map((milestone) => ({
-        id: milestone.id,
-        label: milestone.name,
+      goals={goals.data.data.map((goal) => ({
+        id: goal.id,
+        label: goal.name,
       }))}
       workItemTypes={(types.data?.data ?? [])
         .filter((type) => type.archivedAt === null)
         .map((type) => ({ key: type.key, label: type.name }))}
-      milestoneOwnerField={
+      goalOwnerField={
         <Suspense fallback={<ProjectsSkeleton className="h-10" />}>
-          <PlanMilestoneOwnerField members={memberLabels} />
+          <PlanGoalOwnerField members={memberLabels} />
         </Suspense>
       }
     />
@@ -105,7 +105,7 @@ export default async function PlanWorkPage({
   )
 }
 
-async function PlanMilestoneOwnerField({
+async function PlanGoalOwnerField({
   members,
 }: {
   members: ReturnType<typeof loadMemberLabels>
@@ -114,13 +114,13 @@ async function PlanMilestoneOwnerField({
   return (
     <div className="flex flex-col gap-1">
       <label
-        htmlFor="milestone-owner"
+        htmlFor="goal-owner"
         className="text-fg text-small font-medium"
       >
         Owner (optional)
       </label>
       <ProjectsNativeSelect
-        id="milestone-owner"
+        id="goal-owner"
         name="ownerUserId"
         className="w-full"
       >
@@ -133,7 +133,7 @@ async function PlanMilestoneOwnerField({
       </ProjectsNativeSelect>
       {result.error ? (
         <ProjectsNotice
-          title={`${termLabel('milestone')} owner options could not be loaded`}
+          title={`${termLabel('goal')} owner options could not be loaded`}
           description={result.error.message}
         />
       ) : null}

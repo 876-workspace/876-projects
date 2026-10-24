@@ -1,3 +1,5 @@
+import { AGENT_INSTRUCTIONS, WORKER_INSTRUCTIONS } from './agent-instructions'
+import { vocabularyResourceText } from './vocabulary-instructions'
 import { z } from 'zod'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -16,7 +18,6 @@ import type { Config } from './config'
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
-import { registerRuntimeGuidanceTool } from './runtime-guidance'
 
 const resolutions = new Map<
   string,
@@ -113,7 +114,6 @@ export function registerGuidanceTools(
   client: ProjectsOperatorClient,
   config: Config
 ) {
-  registerRuntimeGuidanceTool(server, client, config)
   server.registerTool(
     'guidance_resolve',
     {
@@ -205,6 +205,34 @@ export function registerGuidanceResources(
   client: ProjectsOperatorClient,
   config: Config
 ) {
+  const readGuidance = async (uri: URL, variables: Record<string, string>) => {
+    const slug = z.string().parse(variables.slug)
+    const revision = z.coerce
+      .number()
+      .int()
+      .positive()
+      .parse(variables.revision)
+    const response = await client.guidance.retrieve(
+      config.organizationId,
+      slug,
+      revision,
+      { signal: AbortSignal.timeout(3000) }
+    )
+    if (response.error) throw new Error(response.error.message)
+    const body = response.data.revision
+    if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
+      throw new Error('Guidance integrity violation')
+    return {
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'text/markdown',
+          text: body.bodyMarkdown,
+          _meta: { digest: body.checksum, revisionId: body.id },
+        },
+      ],
+    }
+  }
   server.registerResource(
     'projects-guidance',
     new ResourceTemplate('projects-guidance://system/{slug}/{revision}', {
@@ -216,33 +244,52 @@ export function registerGuidanceResources(
       description:
         'Published immutable revisions; use guidance_resolve to discover slugs and revision numbers.',
     },
-    async (uri, variables) => {
-      const slug = z.string().parse(variables.slug)
-      const revision = z.coerce
-        .number()
-        .int()
-        .positive()
-        .parse(variables.revision)
-      const response = await client.guidance.retrieve(
-        config.organizationId,
-        slug,
-        revision,
-        { signal: AbortSignal.timeout(3000) }
-      )
-      if (response.error) throw new Error(response.error.message)
-      const body = response.data.revision
-      if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
-        throw new Error('Guidance integrity violation')
+    async (uri, variables) =>
+      readGuidance(uri, {
+        slug: String(variables.slug),
+        revision: String(variables.revision),
+      })
+  )
+  const staticResources: Record<string, { text: string; mimeType: string }> = {
+    '876://rules/orchestrator': {
+      text: AGENT_INSTRUCTIONS,
+      mimeType: 'text/plain',
+    },
+    '876://rules/worker': { text: WORKER_INSTRUCTIONS, mimeType: 'text/plain' },
+    '876://vocabulary': {
+      text: vocabularyResourceText(),
+      mimeType: 'text/markdown',
+    },
+  }
+  for (const [uri, entry] of Object.entries(staticResources))
+    server.registerResource(
+      uri,
+      uri,
+      { mimeType: entry.mimeType },
+      async () => ({
+        contents: [{ uri, mimeType: entry.mimeType, text: entry.text }],
+      })
+    )
+  // The contract's numeric URI scheme is rejected by WHATWG URL. Dispatch
+  // these exact identifiers before parsing URLs, preserving legacy resources.
+  server.server.setRequestHandler('resources/read', async (request) => {
+    const raw = request.params.uri
+    if (staticResources[raw])
       return {
         contents: [
           {
-            uri: uri.href,
-            mimeType: 'text/markdown',
-            text: body.bodyMarkdown,
-            _meta: { digest: body.checksum, revisionId: body.id },
+            uri: raw,
+            mimeType: staticResources[raw]!.mimeType,
+            text: staticResources[raw]!.text,
           },
         ],
       }
-    }
-  )
+    const uri = new URL(raw)
+    const match = /^projects-guidance:\/\/system\/([^/]+)\/(\d+)$/.exec(raw)
+    if (!match) throw new Error(`Unknown resource: ${raw}`)
+    return readGuidance(uri, {
+      slug: decodeURIComponent(match[1]!),
+      revision: match[2]!,
+    })
+  })
 }

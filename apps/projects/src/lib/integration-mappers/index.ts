@@ -21,7 +21,7 @@ export const WEBHOOK_EVENT_OPTIONS = [
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
-  'milestone.completed',
+  'goal.completed',
   'time-entry.submitted',
   'budget.threshold-reached',
 ] as const

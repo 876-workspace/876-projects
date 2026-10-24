@@ -43,11 +43,11 @@ async function resolveSubject(
       ? null
       : getError('projects/issue-not-found')
   }
-  const milestone = await workStructure.resolveMilestoneById(
+  const goal = await workStructure.resolveGoalById(
     tenantId,
     subjectId
   )
-  return milestone ? null : getError('projects/milestone-not-found')
+  return goal ? null : getError('projects/goal-not-found')
 }
 
 /**

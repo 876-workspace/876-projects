@@ -14,7 +14,8 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures'
-import { buildServerInstructions } from './vocabulary-instructions'
+import { instructionsForProfile } from './agent-instructions'
+const buildServerInstructions = () => instructionsForProfile('full')
 import { buildProjectsMcpServer } from './server'
 
 describe('protocol era compatibility', () => {

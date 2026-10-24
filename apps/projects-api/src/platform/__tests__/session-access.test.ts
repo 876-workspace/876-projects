@@ -75,8 +75,8 @@ describe('resolveSessionAccess', () => {
       )
       .mockResolvedValueOnce(jsonResponse(200, { data: membership() }))
 
-    const milestone = await resolve()
-    expect(milestone).toEqual({
+    const goal = await resolve()
+    expect(goal).toEqual({
       status: 'ok',
       access: {
         userId: USER,

@@ -38,8 +38,8 @@ const MODULE_OWNED_PAGES: {
     permission: 'settings.edit',
   },
   {
-    file: 'app/(app)/settings/milestone-fields/page.tsx',
-    module: 'milestones',
+    file: 'app/(app)/settings/goal-fields/page.tsx',
+    module: 'goals',
     permission: 'settings.edit',
   },
   {

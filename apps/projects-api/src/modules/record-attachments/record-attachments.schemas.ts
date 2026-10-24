@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const recordAttachmentResourceTypeSchema = z.enum([
   'project',
-  'milestone',
+  'goal',
   'task-list',
   'issue',
   'comment',

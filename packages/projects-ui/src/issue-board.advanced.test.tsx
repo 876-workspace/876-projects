@@ -40,7 +40,7 @@ function makeIssue(overrides?: Partial<Issue>): Issue {
     typeKey: 'task',
     type: sampleType,
     state: null,
-    milestone: null,
+    goal: null,
     customFields: [],
     priority: 'low',
     assigneeUserId: null,

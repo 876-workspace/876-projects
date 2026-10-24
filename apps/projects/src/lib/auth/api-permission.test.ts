@@ -16,7 +16,7 @@ import { requireApiAccess, requireApiPermission } from './api-permission'
 const requirement = {
   module: 'delivery',
   permission: 'delivery.view',
-  feature: 'projects-live-delivery',
+  feature: 'projects-agents',
 }
 let context: AccessContext
 beforeEach(() => {
@@ -24,7 +24,7 @@ beforeEach(() => {
     subject: { userId: 'usr_1' },
     modules: ['delivery'],
     permissions: ['delivery.view', 'settings.edit'],
-    features: ['projects-live-delivery'],
+    features: ['projects-agents'],
     experiments: {},
   }
   mocks.resolve.mockImplementation(async () => ({ status: 'ok', context }))
@@ -70,7 +70,7 @@ describe('independent API access planes', () => {
     'denies absent %s despite an experiment assignment',
     async (plane) => {
       context[plane] = []
-      context.experiments = { 'projects-live-delivery': 'treatment' }
+      context.experiments = { 'projects-agents': 'treatment' }
       expect((await requireApiAccess(requirement)).response?.status).toBe(403)
     }
   )

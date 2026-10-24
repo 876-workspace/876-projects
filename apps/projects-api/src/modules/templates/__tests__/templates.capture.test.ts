@@ -23,7 +23,7 @@ function baseInputs(): CaptureInputs {
       billingCurrency: 'USD',
       billingFixedFeeAmount: null,
     },
-    milestones: [
+    goals: [
       {
         id: 'ms_1',
         key: 'foundations',
@@ -37,7 +37,7 @@ function baseInputs(): CaptureInputs {
     taskLists: [
       {
         id: 'tl_1',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         name: 'Build',
         description: null,
         startDate: ANCHOR + DAY,
@@ -56,7 +56,7 @@ function baseInputs(): CaptureInputs {
         priority: 'high',
         estimate: 3,
         labelNames: ['backend', 'frontend'],
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         taskListId: 'tl_1',
         parentIssueId: null,
         plannedStartDate: ANCHOR + DAY,
@@ -75,7 +75,7 @@ function baseInputs(): CaptureInputs {
         priority: 'none',
         estimate: null,
         labelNames: [],
-        milestoneId: null,
+        goalId: null,
         taskListId: null,
         parentIssueId: 'iss_1',
         plannedStartDate: null,
@@ -96,7 +96,7 @@ function baseInputs(): CaptureInputs {
     budgets: [
       {
         scope: 'project',
-        milestoneId: null,
+        goalId: null,
         amountMinor: 50000,
         hours: null,
         thresholdPercent: 80,
@@ -104,8 +104,8 @@ function baseInputs(): CaptureInputs {
         periodEnd: ANCHOR + 30 * DAY,
       },
       {
-        scope: 'milestone',
-        milestoneId: 'ms_1',
+        scope: 'goal',
+        goalId: 'ms_1',
         amountMinor: null,
         hours: 40,
         thresholdPercent: 90,
@@ -114,7 +114,7 @@ function baseInputs(): CaptureInputs {
       },
       {
         scope: 'user',
-        milestoneId: null,
+        goalId: null,
         amountMinor: null,
         hours: 10,
         thresholdPercent: 80,
@@ -151,7 +151,7 @@ describe('anchorStartFor', () => {
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.milestones,
+        inputs.goals,
         inputs.taskLists,
         inputs.issues,
         inputs.budgets
@@ -165,7 +165,7 @@ describe('anchorStartFor', () => {
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.milestones,
+        inputs.goals,
         inputs.taskLists,
         inputs.issues,
         inputs.budgets
@@ -176,14 +176,14 @@ describe('anchorStartFor', () => {
   it('falls back to now when nothing carries a date', () => {
     const inputs = baseInputs()
     inputs.project.startDate = null
-    inputs.milestones = []
+    inputs.goals = []
     inputs.taskLists = []
     inputs.issues = []
     inputs.budgets = []
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.milestones,
+        inputs.goals,
         inputs.taskLists,
         inputs.issues,
         inputs.budgets,
@@ -210,14 +210,14 @@ describe('captureDefinition', () => {
 
   it('computes relative offsets from the anchor', () => {
     const definition = captureDefinition(baseInputs())
-    expect(definition.milestones?.[0]).toMatchObject({
-      ref: 'milestone-foundations',
+    expect(definition.goals?.[0]).toMatchObject({
+      ref: 'goal-foundations',
       key: 'foundations',
       startOffsetDays: 0,
       durationDays: 14,
     })
     expect(definition.taskLists?.[0]).toMatchObject({
-      milestoneRef: 'milestone-foundations',
+      goalRef: 'goal-foundations',
       startOffsetDays: 1,
       durationDays: 6,
     })
@@ -233,11 +233,11 @@ describe('captureDefinition', () => {
     expect(definition.workItems?.[1]?.durationDays).toBe(2)
   })
 
-  it('maps milestone, task list, and parent ids to local refs', () => {
+  it('maps goal, task list, and parent ids to local refs', () => {
     const definition = captureDefinition(baseInputs())
     const first = definition.workItems?.[0]
     const second = definition.workItems?.[1]
-    expect(first?.milestoneRef).toBe('milestone-foundations')
+    expect(first?.goalRef).toBe('goal-foundations')
     expect(first?.taskListRef).toBe('task-list-1')
     expect(second?.parentRef).toBe(first?.ref)
   })
@@ -286,19 +286,19 @@ describe('captureDefinition', () => {
     })
   })
 
-  it('captures project and milestone budgets but never user budgets', () => {
+  it('captures project and goal budgets but never user budgets', () => {
     const definition = captureDefinition(baseInputs())
     expect(definition.budgetDefaults).toHaveLength(2)
     expect(definition.budgetDefaults?.[0]).toMatchObject({
       scope: 'project',
-      milestoneRef: null,
+      goalRef: null,
       amountMinor: 50000,
       periodStartOffsetDays: 0,
       periodEndOffsetDays: 30,
     })
     expect(definition.budgetDefaults?.[1]).toMatchObject({
-      scope: 'milestone',
-      milestoneRef: 'milestone-foundations',
+      scope: 'goal',
+      goalRef: 'goal-foundations',
       hours: 40,
     })
   })
@@ -326,7 +326,7 @@ describe('captureDefinition', () => {
 
   it('captures an empty project as empty collections', () => {
     const inputs = baseInputs()
-    inputs.milestones = []
+    inputs.goals = []
     inputs.taskLists = []
     inputs.issues = []
     inputs.dependencies = []
@@ -334,7 +334,7 @@ describe('captureDefinition', () => {
     inputs.customFields = []
     const definition = captureDefinition(inputs)
     expect(definition.schemaVersion).toBe(1)
-    expect(definition.milestones).toEqual([])
+    expect(definition.goals).toEqual([])
     expect(definition.taskLists).toEqual([])
     expect(definition.workItems).toEqual([])
     expect(definition.dependencies).toEqual([])

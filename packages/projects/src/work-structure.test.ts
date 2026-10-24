@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canMerge,
   canVerify,
-  checkLiveEligibility,
+  checkWorkAuthorizationEligibility,
   deriveActivity,
   deriveCurrentPermission,
   deriveGettingReady,
@@ -61,7 +61,7 @@ describe('authorization event log', () => {
 
   it('does not admit prohibited implementation to Live', () => {
     expect(
-      checkLiveEligibility({
+      checkWorkAuthorizationEligibility({
         authorizedActions: ['implement'],
         prohibitions: ['implement'],
       }).eligible
@@ -138,34 +138,46 @@ describe('authorization event log', () => {
 describe('Live eligibility', () => {
   it('keeps record-only sessions non-Live', () => {
     expect(
-      checkLiveEligibility({ authorizedActions: ['record'], prohibitions: [] })
+      checkWorkAuthorizationEligibility({
+        authorizedActions: ['record'],
+        prohibitions: [],
+      })
     ).toEqual({ eligible: false, reason: 'record-only' })
   })
 
   it('allows substantive planning without an implementation Run', () => {
     expect(
-      checkLiveEligibility({ authorizedActions: ['plan'], prohibitions: [] })
+      checkWorkAuthorizationEligibility({
+        authorizedActions: ['plan'],
+        prohibitions: [],
+      })
     ).toEqual({ eligible: true, requiresRun: false })
     expect(
-      checkLiveEligibility({
+      checkWorkAuthorizationEligibility({
         authorizedActions: ['investigate'],
         prohibitions: [],
       })
     ).toEqual({ eligible: true, requiresRun: false })
     expect(
-      checkLiveEligibility({ authorizedActions: ['review'], prohibitions: [] })
+      checkWorkAuthorizationEligibility({
+        authorizedActions: ['review'],
+        prohibitions: [],
+      })
     ).toEqual({ eligible: true, requiresRun: false })
   })
 
   it('requires a Run for implement and fix', () => {
     expect(
-      checkLiveEligibility({
+      checkWorkAuthorizationEligibility({
         authorizedActions: ['implement'],
         prohibitions: [],
       })
     ).toEqual({ eligible: true, requiresRun: true })
     expect(
-      checkLiveEligibility({ authorizedActions: ['fix'], prohibitions: [] })
+      checkWorkAuthorizationEligibility({
+        authorizedActions: ['fix'],
+        prohibitions: [],
+      })
     ).toEqual({ eligible: true, requiresRun: true })
   })
 })

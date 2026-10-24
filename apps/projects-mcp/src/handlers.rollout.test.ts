@@ -4,7 +4,7 @@ import type { Config } from './config'
 import {
   config,
   createClient,
-  mockMilestone,
+  mockGoal,
   textOf,
 } from './handlers.test-fixtures'
 import {
@@ -18,8 +18,8 @@ import {
   handleIssueCreate,
   handleIssueUpdate,
   handleLabelCreate,
-  handleMilestoneGet,
-  handleMilestonesList,
+  handleGoalGet,
+  handleGoalsList,
   handleProjectCreate,
   handleProjectUpdate,
   handleReportBudgetVariance,
@@ -68,7 +68,7 @@ const mockTaskList = {
   id: 'tml_1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',
-  milestoneId: null,
+  goalId: null,
   name: 'Backlog',
   description: null,
   ownerUserId: null,
@@ -87,7 +87,7 @@ const mockTimeEntry = {
   tenantId: 'tnt_123',
   projectId: 'prj_console',
   issueId: null,
-  milestoneId: null,
+  goalId: null,
   taskListId: null,
   userId: 'usr_1',
   startedAt: 1788400000,
@@ -204,7 +204,7 @@ const mockTemplate = {
   description: null,
   currentVersion: 2,
   sourceProjectId: null,
-  counts: { milestones: 1, taskLists: 2, workItems: 3, dependencies: 0 },
+  counts: { goals: 1, taskLists: 2, workItems: 3, dependencies: 0 },
   createdAt: 1788400000,
   updatedAt: 1788400000,
 }
@@ -268,18 +268,18 @@ describe('rollout read handlers', () => {
     vi.restoreAllMocks()
   })
 
-  it('milestones_list uses the project filter when provided', async () => {
-    const spy = vi.spyOn(client.milestones, 'list').mockResolvedValue({
+  it('goals_list uses the project filter when provided', async () => {
+    const spy = vi.spyOn(client.goals, 'list').mockResolvedValue({
       data: {
         object: 'list',
-        data: [mockMilestone],
+        data: [mockGoal],
         has_more: false,
         total_count: 1,
         url: '/m',
       },
       error: null,
     })
-    const result = await handleMilestonesList(client, config, {
+    const result = await handleGoalsList(client, config, {
       projectId: 'prj_console',
       status: 'open',
     })
@@ -290,35 +290,35 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Version 1')
   })
 
-  it('milestones_list falls back to organization listing without a project', async () => {
-    const spy = vi.spyOn(client.milestones, 'listAll').mockResolvedValue({
+  it('goals_list falls back to organization listing without a project', async () => {
+    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
-        data: [mockMilestone],
+        data: [mockGoal],
         has_more: false,
         total_count: 1,
         url: '/m',
       },
       error: null,
     })
-    const result = await handleMilestonesList(client, config, {})
+    const result = await handleGoalsList(client, config, {})
     expect(spy).toHaveBeenCalledWith('org_test_123', {})
-    expect(textOf(result)).toContain('1 milestone')
+    expect(textOf(result)).toContain('1 goal')
   })
 
-  it('milestones_list rejects an unknown status', async () => {
-    const spy = vi.spyOn(client.milestones, 'listAll')
-    const result = await handleMilestonesList(client, config, {
+  it('goals_list rejects an unknown status', async () => {
+    const spy = vi.spyOn(client.goals, 'listAll')
+    const result = await handleGoalsList(client, config, {
       status: 'bogus',
     })
     expect(spy).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
   })
 
-  it('milestone_get retrieves one milestone and surfaces API errors', async () => {
+  it('goal_get retrieves one goal and surfaces API errors', async () => {
     const spy = vi
-      .spyOn(client.milestones, 'retrieve')
-      .mockResolvedValue({ data: mockMilestone, error: null })
+      .spyOn(client.goals, 'retrieve')
+      .mockResolvedValue({ data: mockGoal, error: null })
     vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -340,21 +340,21 @@ describe('rollout read handlers', () => {
       },
       error: null,
     })
-    const result = await handleMilestoneGet(client, config, {
-      milestone: 'ms_v1',
+    const result = await handleGoalGet(client, config, {
+      goal: 'ms_v1',
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', 'ms_v1')
     expect(textOf(result)).toContain('Version 1')
 
-    vi.spyOn(client.milestones, 'retrieve').mockResolvedValueOnce({
+    vi.spyOn(client.goals, 'retrieve').mockResolvedValueOnce({
       data: null,
-      error: { code: 'projects/milestone-not-found', message: 'Missing.' },
+      error: { code: 'projects/goal-not-found', message: 'Missing.' },
     })
-    const missing = await handleMilestoneGet(client, config, {
-      milestone: 'ms_missing',
+    const missing = await handleGoalGet(client, config, {
+      goal: 'ms_missing',
     })
     expect(missing.isError).toBe(true)
-    expect(textOf(missing)).toContain('projects/milestone-not-found')
+    expect(textOf(missing)).toContain('projects/goal-not-found')
   })
 
   it('cycles_list forwards project and status filters', async () => {
