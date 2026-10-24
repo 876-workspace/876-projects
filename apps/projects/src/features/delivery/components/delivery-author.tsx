@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { AiBrandIcon } from '@876/ai-branding/react'
 import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
+import { personLabel } from '@/lib/people/display'
 
 function UserMark({
   userId,
@@ -11,7 +12,7 @@ function UserMark({
   userId: string
   userLabels: Readonly<Record<string, string>>
 }) {
-  const name = userLabels[userId] ?? userId
+  const name = personLabel(userLabels, userId, 'Unknown')
   return (
     <span className="inline-flex items-center gap-2">
       <span
@@ -53,7 +54,7 @@ export function DeliveryAuthor({
           />
           <span>via {attribution.harness.name}</span>
         </PopoverTrigger>
-        <PopoverContent align="start" className="gap-1 text-[12.5px]">
+        <PopoverContent align="start" className="text-small gap-1">
           <span>{attribution.model.name}</span>
           {attribution.model.providerKey ? (
             <span>Provider: {attribution.model.providerKey}</span>

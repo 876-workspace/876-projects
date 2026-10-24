@@ -22,7 +22,7 @@ export function ProjectsIntegrationClientList({
   if (clients.length === 0) {
     return (
       <ProjectsTableCard title="Clients">
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small py-12 text-center">
           No integration clients yet
         </p>
       </ProjectsTableCard>
@@ -40,7 +40,7 @@ export function ProjectsIntegrationClientList({
           return (
             <li key={client.id} className="border-line border-b py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-fg text-[12.5px] font-medium">
+                <span className="text-fg text-small font-medium">
                   {client.name}
                 </span>
                 <StatusDot tone={revoked ? 'neutral' : 'positive'}>
@@ -49,19 +49,19 @@ export function ProjectsIntegrationClientList({
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                 {client.scopes.length === 0 ? (
-                  <span className="text-fg-muted text-[11.5px]">No scopes</span>
+                  <span className="text-fg-muted text-caption">No scopes</span>
                 ) : (
                   client.scopes.map((scope) => (
                     <span
                       key={scope}
-                      className="text-fg-muted font-mono text-[11.5px]"
+                      className="text-fg-muted text-caption font-mono"
                     >
                       {scope}
                     </span>
                   ))
                 )}
               </div>
-              <p className="text-fg-muted mt-2 text-[11.5px]">
+              <p className="text-fg-muted text-caption mt-2">
                 Last used{' '}
                 {client.lastUsedAt === null ? (
                   <span>—</span>
@@ -69,11 +69,11 @@ export function ProjectsIntegrationClientList({
                   <span>{formatDay(client.lastUsedAt)}</span>
                 )}
               </p>
-              <p className="text-fg-muted mt-1 text-[11.5px]">
+              <p className="text-fg-muted text-caption mt-1">
                 Created {formatDay(client.createdAt)}
               </p>
               {revoked ? (
-                <p className="text-fg-muted mt-1 text-[11.5px]">
+                <p className="text-fg-muted text-caption mt-1">
                   Revoked {formatDay(client.revokedAt ?? 0)}
                 </p>
               ) : canEdit ? (

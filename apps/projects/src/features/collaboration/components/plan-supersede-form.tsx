@@ -29,7 +29,7 @@ export function PlanSupersedeForm({
   ]
   if (!targets.length || !candidates.length) return null
   return (
-    <details className="text-[12.5px]">
+    <details className="text-small">
       <summary className="text-info cursor-pointer">Supersede plan</summary>
       <form
         className="mt-3 flex flex-col gap-3"

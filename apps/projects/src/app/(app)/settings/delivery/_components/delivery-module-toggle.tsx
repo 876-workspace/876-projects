@@ -43,7 +43,7 @@ export function DeliveryModuleToggle({
         onCheckedChange={update}
       />
       {error ? (
-        <span role="alert" className="text-bad text-[11.5px]">
+        <span role="alert" className="text-bad text-caption">
           {error}
         </span>
       ) : null}

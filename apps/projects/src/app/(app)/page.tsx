@@ -23,11 +23,6 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const access = await requireAppPermission('dashboard.view')
   const { orgName } = await requireProjectsContext()
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  })
 
   const session = await getAuthSession()
   const sessionUser = isSignedSession(session) ? session.user : null
@@ -42,7 +37,7 @@ export default async function HomePage() {
 
   return (
     <div className="projects-page min-w-0">
-      <HomeHeader userName={displayName} today={today} orgName={orgName} />
+      <HomeHeader userName={displayName} orgName={orgName} />
       <Suspense fallback={<HomeSkeleton />}>
         <HomeData
           canViewDelivery={canViewDelivery}

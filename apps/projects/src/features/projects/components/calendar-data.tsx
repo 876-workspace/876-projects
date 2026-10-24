@@ -49,7 +49,7 @@ export function CalendarLegend() {
       {CALENDAR_LEGEND.map((kind) => (
         <li
           key={kind}
-          className="text-fg-muted flex items-center gap-1.5 text-[11.5px]"
+          className="text-fg-muted text-caption flex items-center gap-1.5"
         >
           <span
             aria-hidden="true"
@@ -121,7 +121,7 @@ function DayGrid({
 
   return (
     <ProjectsCard padding={false}>
-      <div className="text-fg-muted border-line grid grid-cols-7 border-b text-[11px] font-medium">
+      <div className="text-fg-muted border-line text-tiny grid grid-cols-7 border-b font-medium">
         {CALENDAR_WEEKDAY_LABELS.map((label) => (
           <div key={label} className="px-3 py-2">
             {label}
@@ -139,7 +139,7 @@ function DayGrid({
               className={`border-line border-b p-2 md:border-r md:border-b-0 md:last:border-r-0 ${weekHeight}`}
             >
               <p
-                className={`text-[11.5px] font-medium ${
+                className={`text-caption font-medium ${
                   calendarDayIsToday(day, today)
                     ? 'bg-primary text-primary-fg inline-flex size-5 items-center justify-center rounded-full tabular-nums'
                     : 'text-fg-muted'
@@ -175,7 +175,7 @@ function CalendarListView({
   const populated = days.filter((day) => (byDay.get(day) ?? []).length > 0)
 
   if (populated.length === 0)
-    return <p className="text-fg-muted text-[12.5px]">Nothing scheduled.</p>
+    return <p className="text-fg-muted text-small">Nothing scheduled.</p>
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -189,7 +189,7 @@ function CalendarListView({
               : 'border-line min-w-0 border-b pb-5'
           }
         >
-          <h3 className="text-fg mb-2 text-[13px] font-medium">
+          <h3 className="text-fg text-small mb-2 font-medium">
             {calendarDayLabel(day)}
           </h3>
           <ul className="space-y-1">
@@ -259,7 +259,7 @@ export async function CalendarData({
         <input type="hidden" name="from" value={String(window.anchor)} />
         <input type="hidden" name="to" value={String(window.to)} />
         <label className="space-y-1">
-          <span className="text-fg-muted block text-[11.5px] font-medium">
+          <span className="text-fg-muted text-caption block font-medium">
             Project
           </span>
           <ProjectsNativeSelect
@@ -285,7 +285,7 @@ export async function CalendarData({
               from: window.anchor,
               to: window.to,
             })}
-            className="text-fg-muted focus-visible:outline-info rounded-sm pb-2 text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-fg-muted focus-visible:outline-info text-small rounded-sm pb-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Clear
           </Link>

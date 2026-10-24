@@ -38,8 +38,8 @@ export function PortalNav({ projectId }: { projectId: string }) {
             aria-current={active ? 'page' : undefined}
             className={
               active
-                ? 'focus-visible:outline-info border-fg text-fg -mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-[12.5px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
-                : 'text-fg-muted hover:text-fg focus-visible:outline-info -mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
+                ? 'focus-visible:outline-info border-fg text-fg text-small -mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
+                : 'text-fg-muted hover:text-fg focus-visible:outline-info text-small -mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2.5 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
             }
           >
             {section.label}

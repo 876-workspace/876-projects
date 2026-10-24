@@ -36,10 +36,7 @@ export function DocsModeToggle({
     }
   }
   return (
-    <nav
-      aria-label="Docs view"
-      className="text-fg-muted flex gap-3 text-[13px]"
-    >
+    <nav aria-label="Docs view" className="text-fg-muted text-small flex gap-3">
       <Link
         href={base}
         onClick={() => remember('reader')}

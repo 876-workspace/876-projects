@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import {
@@ -13,12 +15,19 @@ import { ProjectsSectionHeading } from '@/design-system/primitives/projects-sect
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 
-export const metadata = { title: 'Docs Maintain' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Maintain docs')
+}
 
 type Props = {
   params: Promise<{ projectId: string }>
@@ -47,11 +56,10 @@ export default async function DocsMaintainPage({
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href={base} className="hover:text-fg">
-          Docs
-        </Link>
-      </p>
+      <ProjectBreadcrumb
+        projectId={projectId}
+        section={{ label: 'Docs', href: base }}
+      />
       <ProjectTabs projectId={projectId} />
       <DocsModeToggle base={base} userId={userId} canMaintain mode="maintain" />
       <ProjectsPageHeader
@@ -87,13 +95,13 @@ export default async function DocsMaintainPage({
           className="flex-1"
         />
         <label className="flex flex-col gap-1">
-          <span className="text-fg-muted text-[11.5px] font-medium">
+          <span className="text-fg-muted text-caption font-medium">
             Review state
           </span>
           <select
             name="review_state"
             defaultValue={query.review_state ?? ''}
-            className="border-line bg-surface text-fg h-9 rounded-md border px-2 text-[12.5px]"
+            className="border-line bg-surface text-fg text-small h-9 rounded-md border px-2"
           >
             <option value="">All concepts</option>
             <option value="proposed">Proposed</option>
@@ -162,7 +170,7 @@ async function DocsCoverage({
           title="Coverage"
           detail={`${coverage.counts.total} concepts tracked`}
         />
-        <ul className="text-fg flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
+        <ul className="text-fg text-small flex flex-wrap gap-x-5 gap-y-1">
           {counts.map(([label, count]) => (
             <li key={label}>
               {label}: <strong>{count}</strong>
@@ -171,10 +179,10 @@ async function DocsCoverage({
         </ul>
         {coverage.backfillQueue.length ? (
           <>
-            <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+            <h3 className="text-fg text-small mt-4 font-medium">
               Backfill queue
             </h3>
-            <ul className="mt-1 flex flex-col gap-1 text-[12.5px]">
+            <ul className="text-small mt-1 flex flex-col gap-1">
               {coverage.backfillQueue.slice(0, 8).map((entry) => (
                 <li
                   key={entry.entityId}
@@ -202,14 +210,14 @@ async function DocsCoverage({
         ) : null}
         {coverage.conceptualAdvisories.length ? (
           <>
-            <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+            <h3 className="text-fg text-small mt-4 font-medium">
               Conceptual pages to review
             </h3>
-            <p className="text-fg-muted mt-1 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-1">
               Covered software changed. These advisories do not block
               completion.
             </p>
-            <ul className="mt-1 text-[12.5px]">
+            <ul className="text-small mt-1">
               {coverage.conceptualAdvisories.map((page) => (
                 <li key={page.id}>
                   <Link
@@ -223,11 +231,11 @@ async function DocsCoverage({
             </ul>
           </>
         ) : null}
-        <h3 className="text-fg mt-5 text-[12.5px] font-medium">
+        <h3 className="text-fg text-small mt-5 font-medium">
           Obligations and Docs debt
         </h3>
         {coverage.obligations.length ? (
-          <ul className="mt-1 flex flex-col gap-2 text-[12.5px]">
+          <ul className="text-small mt-1 flex flex-col gap-2">
             {coverage.obligations.map((obligation) => (
               <li
                 key={obligation.id}
@@ -249,12 +257,12 @@ async function DocsCoverage({
             ))}
           </ul>
         ) : (
-          <p className="text-fg-muted mt-1 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-1">
             No open or blocked Docs obligations.
           </p>
         )}
         {coverage.obligations.length === 50 ? (
-          <p className="text-fg-muted mt-1 text-[11.5px]">
+          <p className="text-fg-muted text-caption mt-1">
             Showing the 50 highest-priority open obligations.
           </p>
         ) : null}
@@ -289,11 +297,11 @@ async function SoftwareOverview({
             id="software-about"
             title={overview.project.name}
           />
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             {overview.project.description ||
               'An application overview has not been written yet.'}
           </p>
-          <p className="text-fg mt-3 text-[12.5px]">
+          <p className="text-fg text-small mt-3">
             {overview.totalEntities} documented concepts
           </p>
           {overview.areas.length ? (
@@ -302,7 +310,7 @@ async function SoftwareOverview({
                 <Link
                   key={area.id}
                   href={`${base}/${encodeURIComponent(area.key)}`}
-                  className="border-line focus-visible:outline-info rounded-md border px-2 py-1 text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="border-line focus-visible:outline-info text-small rounded-md border px-2 py-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {area.name}
                 </Link>
@@ -317,7 +325,7 @@ async function SoftwareOverview({
             id="software-attention"
             title="Needs attention"
           />
-          <ul className="text-fg flex flex-col gap-1 text-[12.5px]">
+          <ul className="text-fg text-small flex flex-col gap-1">
             <li>
               {overview.needsAttention.staleBindings} source references may be
               stale
@@ -337,17 +345,17 @@ async function SoftwareOverview({
           {overview.needsAttention.proposedEntities > 0 ? (
             <Link
               href={`${maintainBase}?review_state=proposed`}
-              className={`${linkClass} mt-3 inline-block text-[12.5px]`}
+              className={`${linkClass} text-small mt-3 inline-block`}
             >
               Review proposed names and unmapped sources
             </Link>
           ) : null}
           {overview.recent.length ? (
             <>
-              <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+              <h3 className="text-fg text-small mt-4 font-medium">
                 Recently changed
               </h3>
-              <ul className="mt-1 flex flex-col gap-1 text-[12.5px]">
+              <ul className="text-small mt-1 flex flex-col gap-1">
                 {overview.recent.slice(0, 3).map((entity) => (
                   <li key={entity.id}>
                     <Link
@@ -404,7 +412,7 @@ async function SoftwareList({
           detail={`${entities.length} ${entities.length === 1 ? 'concept' : 'concepts'} on this page`}
         />
         {entities.length === 0 ? (
-          <p className="text-fg-muted py-12 text-[12.5px]">
+          <p className="text-fg-muted text-small py-12">
             No software concepts found. Agents add them gradually as work
             touches each area.
           </p>
@@ -422,7 +430,7 @@ async function SoftwareList({
                 >
                   {entity.name}
                 </Link>
-                <p className="text-fg-muted mt-1 max-w-2xl text-[12.5px]">
+                <p className="text-fg-muted text-small mt-1 max-w-2xl">
                   {entity.summary ?? 'An explanation has not been added yet.'}
                 </p>
               </div>
@@ -437,7 +445,7 @@ async function SoftwareList({
         </ul>
         {result.data.has_more && entities.length ? (
           <Link
-            className={`${linkClass} mt-4 inline-block text-[12.5px]`}
+            className={`${linkClass} text-small mt-4 inline-block`}
             href={`${base}?${new URLSearchParams({ ...(query.q ? { q: query.q } : {}), ...(query.kind ? { kind: query.kind } : {}), starting_after: entities.at(-1)!.id })}`}
           >
             Next page

@@ -107,7 +107,7 @@ export function CustomModuleFieldsManager({
       ) : null}
       {initial.length === 0 ? (
         <ProjectsTableCard title="Fields">
-          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+          <p className="text-fg-muted text-small py-12 text-center">
             No fields yet. Add the first one below.
           </p>
         </ProjectsTableCard>
@@ -125,7 +125,7 @@ export function CustomModuleFieldsManager({
                   className="flex items-center justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-fg truncate text-[12.5px] font-medium">
+                    <p className="text-fg text-small truncate font-medium">
                       {field.label}
                     </p>
                     <p className="text-fg-muted truncate font-mono text-xs">

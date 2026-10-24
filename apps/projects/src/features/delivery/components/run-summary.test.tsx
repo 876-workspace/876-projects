@@ -43,9 +43,10 @@ describe('RunSummary', () => {
     expect(screen.getByText('Raheem')).toBeInTheDocument()
   })
 
-  it('falls back to the owner id and then to not recorded', () => {
+  it('never shows the owner id: unresolved reads as a former member', () => {
     const { rerender } = render(summary(run()))
-    expect(screen.getByText('usr_1')).toBeInTheDocument()
+    expect(screen.getByText('Former member')).toBeInTheDocument()
+    expect(screen.queryByText('usr_1')).not.toBeInTheDocument()
     rerender(summary(run({ createdByUserId: null })))
     expect(screen.getByText('Not recorded')).toBeInTheDocument()
   })

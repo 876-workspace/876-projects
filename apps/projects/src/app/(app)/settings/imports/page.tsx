@@ -68,7 +68,7 @@ export default async function ImportsPage() {
                 <li key={job.id}>
                   <a
                     href={`/settings/imports/${encodeURIComponent(job.id)}`}
-                    className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-caption rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {job.id}
                   </a>

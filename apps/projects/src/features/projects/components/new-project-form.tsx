@@ -168,14 +168,14 @@ function NewProjectLayoutForm({
       {ruleFields.length > 0 ? (
         <ul
           aria-label="Fields to complete"
-          className="text-fg flex flex-col gap-1 text-[12.5px]"
+          className="text-fg text-small flex flex-col gap-1"
         >
           {ruleFields.map((fieldKey) => (
             <li key={fieldKey}>{descriptorLabel(descriptors, fieldKey)}</li>
           ))}
         </ul>
       ) : null}
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         The issue key is derived from the name — CONSOL-1, CONSOL-2 — and cannot
         be changed once issues exist.
       </p>

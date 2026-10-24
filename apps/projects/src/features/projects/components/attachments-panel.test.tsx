@@ -93,7 +93,7 @@ describe('AttachmentsPanel', () => {
   it('shows the name, size, content type and author of each file', () => {
     const { container } = renderPanel()
 
-    expect(container.querySelector('.rounded-card')).not.toBeNull()
+    expect(container.querySelector('.projects-card')).not.toBeNull()
     expect(screen.getByText('plan.pdf')).toBeInTheDocument()
     expect(
       screen.getByText('2 KB · application/pdf · Added by Ada Lovelace')

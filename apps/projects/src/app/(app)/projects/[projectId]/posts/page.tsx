@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -9,9 +9,16 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { PostFeedSkeleton } from '@/features/collaboration/components/post-skeleton'
+import { ProjectBreadcrumb } from '../_components/project-breadcrumb'
 import { ProjectTabs } from '../_components/project-tabs'
 
-export const metadata: Metadata = { title: 'Posts' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Posts')
+}
 
 type Props = { params: Promise<{ projectId: string }> }
 
@@ -24,12 +31,8 @@ export default async function ProjectPostsPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page flex flex-col gap-5">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+    <div className="projects-page">
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
 
       <Suspense fallback={<PostFeedSkeleton />}>

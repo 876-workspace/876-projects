@@ -59,19 +59,19 @@ export function ExecutionRuntimeSnapshot({
   configuration: ExecutionConfiguration | null | undefined
 }) {
   if (!configuration)
-    return <p className="text-fg-muted text-[12.5px]">Not recorded</p>
+    return <p className="text-fg-muted text-small">Not recorded</p>
   const { model, harness, route, options } = configuration
   return (
     <div className="min-w-0">
       <dl className="grid gap-x-8 sm:grid-cols-2">
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
-          <dt className="text-fg-muted shrink-0 text-[11.5px]">Model</dt>
+          <dt className="text-fg-muted text-caption shrink-0">Model</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
             {model.modelKey ?? model.rawIdentifier ?? 'Not recorded'}
           </dd>
         </div>
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
-          <dt className="text-fg-muted shrink-0 text-[11.5px]">Harness</dt>
+          <dt className="text-fg-muted text-caption shrink-0">Harness</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
             {harness.harnessKey ?? 'Not recorded'}
             {harness.version ? ` ${harness.version}` : ''}
@@ -79,14 +79,14 @@ export function ExecutionRuntimeSnapshot({
         </div>
         {harness.controllerHarnessKey ? (
           <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
-            <dt className="text-fg-muted shrink-0 text-[11.5px]">Controller</dt>
+            <dt className="text-fg-muted text-caption shrink-0">Controller</dt>
             <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
               {harness.controllerHarnessKey}
             </dd>
           </div>
         ) : null}
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
-          <dt className="text-fg-muted shrink-0 text-[11.5px]">Route</dt>
+          <dt className="text-fg-muted text-caption shrink-0">Route</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
             {route.routeKey ?? route.rawProfile ?? 'Not recorded'}
           </dd>
@@ -96,7 +96,7 @@ export function ExecutionRuntimeSnapshot({
             key={`${option.semanticKey}:${option.rawKey ?? ''}`}
             className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
           >
-            <dt className="text-fg-muted shrink-0 text-[11.5px]">
+            <dt className="text-fg-muted text-caption shrink-0">
               {prettifyKey(option.semanticKey)}
             </dt>
             <dd className="text-fg min-w-0 text-right text-xs break-words">

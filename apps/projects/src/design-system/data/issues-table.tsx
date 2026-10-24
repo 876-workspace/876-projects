@@ -10,37 +10,12 @@ import {
 } from '@/design-system/data/projects-table'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
+import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
 import {
-  StatusChip,
-  StatusDot,
-  type StatusTone,
-} from '@/design-system/data/status-dot'
+  issuePriorityTone,
+  issueStatusTone,
+} from '@/design-system/data/status-tones'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-
-function statusTone(status: string): StatusTone {
-  switch (status) {
-    case 'completed':
-    case 'done':
-      return 'positive'
-    case 'started':
-    case 'in-progress':
-    case 'in-review':
-      return 'info'
-    default:
-      return 'neutral'
-  }
-}
-
-function priorityTone(priority: string): StatusTone {
-  switch (priority) {
-    case 'urgent':
-      return 'negative'
-    case 'high':
-      return 'warning'
-    default:
-      return 'neutral'
-  }
-}
 
 /**
  * Projects-native issues table: identifier, quiet title, dot statuses.
@@ -144,18 +119,20 @@ export function IssuesTable({
                 </td>
                 <td>
                   <StatusChip
-                    tone={statusTone(issue.state?.category ?? issue.status)}
+                    tone={issueStatusTone(
+                      issue.state?.category ?? issue.status
+                    )}
                   >
                     {issue.state?.name ?? formatIssueStatus(issue.status)}
                   </StatusChip>
                 </td>
                 <td>
-                  <StatusDot tone={priorityTone(issue.priority)}>
+                  <StatusDot tone={issuePriorityTone(issue.priority)}>
                     {formatIssuePriority(issue.priority)}
                   </StatusDot>
                 </td>
                 {showProject ? (
-                  <td className="text-fg-muted font-mono text-[11.5px]">
+                  <td className="text-fg-muted text-caption font-mono">
                     {issue.projectKey || 'No project'}
                   </td>
                 ) : null}
@@ -179,7 +156,7 @@ export function IssuesTable({
       <div className="sm:hidden">
         {issues.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
-            <p className="text-fg text-[13px] font-medium">{emptyTitle}</p>
+            <p className="text-fg text-small font-medium">{emptyTitle}</p>
             {emptyDescription ? (
               <p className="text-fg-muted text-xs">{emptyDescription}</p>
             ) : null}
@@ -201,9 +178,9 @@ export function IssuesTable({
                   />
                 }
                 title={issue.title}
-                titleClassName="text-fg truncate text-[13px] font-medium"
+                titleClassName="text-fg truncate text-small font-medium"
                 metadata={`${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`}
-                metadataClassName="text-fg-muted truncate text-[11.5px]"
+                metadataClassName="text-fg-muted truncate text-caption"
               />
             </Link>
           ))

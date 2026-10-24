@@ -49,7 +49,7 @@ export default async function MemberPermissionsPage({
                   held={membership.effective_permissions}
                 />
               ) : (
-                <p className="text-fg-muted text-[12.5px]">
+                <p className="text-fg-muted text-small">
                   Permission details are not available for this app.
                 </p>
               )}

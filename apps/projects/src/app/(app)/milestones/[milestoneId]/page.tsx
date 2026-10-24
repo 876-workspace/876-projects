@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { milestoneMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -14,9 +15,12 @@ type Props = {
   searchParams: Promise<{ issue?: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { milestoneId } = await params
-  return { title: milestoneId }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ milestoneId: string }>
+}): Promise<Metadata> {
+  return milestoneMetadata(params)
 }
 
 export default async function MilestoneDetailPage({

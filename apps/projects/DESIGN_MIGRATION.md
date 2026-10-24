@@ -20,6 +20,35 @@ memory-capped server and periodic cache clears.
 
 ## Route checklist
 
+### Margin alignment pass (2026-10-24) — current contract
+
+Supersedes the geometry in the recovery pass below. Values are measured
+from the Margin reference at 1280px and sampled for color.
+
+- Full-bleed workspace at every width. The reference's rounded outer frame
+  is presentation, not chrome: no backdrop, app radius, or app shadow.
+- Sidebar 212px (64px collapsed), 34px nav rows, charcoal active pill;
+  workspace inset 24px top / 28px sides (`--projects-workspace-*`).
+- Page header: breadcrumb (`breadcrumbs` prop, parent › current), 40px
+  fluid title at weight 400, 13px description, actions on the header's
+  bottom edge. Project sections use `ProjectBreadcrumb` (Projects › name).
+- Controls are 34px. Secondary buttons, selects, and segmented tracks are
+  filled `--projects-secondary` with no border; chips and round "…" / close
+  buttons are white with a hairline (`outline` variant).
+- Card titles live inside cards. A `ProjectsSection` with exactly one
+  direct card becomes that card (theme/projects.css).
+- Tables: 11.5px muted headers, hairline row separators, ~48px rows; the
+  hovered row lifts into a white tile. Status is a white pill with a dot.
+- Record tabs are underline tabs; view switches are segmented controls.
+- One type scale: `text-tiny/caption/small/body/heading` — no arbitrary
+  px sizes. Shared 876 tokens are mapped to Projects tokens in globals.css.
+- People and records are always named: `personLabel` / `memberDisplayName`
+  (lib/people) and `*Metadata` title helpers (lib/metadata) never fall back
+  to an ID.
+- Visual check: `npx vitest run --config
+verification/design-specimen.browser.config.ts` renders the shell and
+  primitives at 1280/390 in light and dark.
+
 ### Reconciled Margin guidance — recovery pass
 
 Continue the existing `src/design-system/` and `--projects-*` tokens. The

@@ -116,7 +116,7 @@ export function IssueMetaRail({
           {issue.labels.map((label) => (
             <span
               key={label.id}
-              className="text-fg-muted inline-flex items-center gap-1 text-[11px]"
+              className="text-fg-muted text-tiny inline-flex items-center gap-1"
             >
               <span
                 aria-hidden="true"
@@ -150,7 +150,7 @@ export function IssueMetaRail({
     <section data-issue-details-card aria-labelledby={titleId}>
       <h2
         id={titleId}
-        className="text-fg-muted mb-2 px-1 text-[11px] font-medium"
+        className="text-fg-muted text-tiny mb-2 px-1 font-medium"
       >
         Details
       </h2>

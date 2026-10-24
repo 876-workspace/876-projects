@@ -125,7 +125,7 @@ export async function MilestoneListData({
         <div className="sm:hidden">
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
-              <p className="text-fg text-[13px] font-medium">
+              <p className="text-fg text-small font-medium">
                 No milestones in this view
               </p>
               <div className="mt-2.5">
@@ -144,12 +144,12 @@ export async function MilestoneListData({
                 <li key={milestone.id} className="px-4 py-3">
                   <Link
                     href={`/milestones/${encodeURIComponent(milestone.id)}`}
-                    className="focus-visible:outline-info text-fg rounded-sm text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-fg text-small rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {milestone.name}
                   </Link>
                   {milestone.summary ? (
-                    <p className="text-fg-muted mt-1 line-clamp-2 text-[11.5px]">
+                    <p className="text-fg-muted text-caption mt-1 line-clamp-2">
                       {milestone.summary}
                     </p>
                   ) : null}
@@ -157,7 +157,7 @@ export async function MilestoneListData({
                     <StatusDot tone={milestoneTone(milestone.status)}>
                       {milestoneLabel(milestone.status)}
                     </StatusDot>
-                    <span className="text-fg-muted min-w-0 truncate text-[11.5px] whitespace-nowrap">
+                    <span className="text-fg-muted text-caption min-w-0 truncate whitespace-nowrap">
                       {projectNames.get(milestone.projectId) ??
                         milestone.projectId}
                     </span>
@@ -188,12 +188,12 @@ function MilestoneRow({
       <td>
         <Link
           href={`/milestones/${encodeURIComponent(milestone.id)}`}
-          className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info text-fg text-small rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {milestone.name}
         </Link>
         {milestone.summary ? (
-          <div className="text-fg-muted mt-1 line-clamp-1 text-[11.5px]">
+          <div className="text-fg-muted text-caption mt-1 line-clamp-1">
             {milestone.summary}
           </div>
         ) : (
@@ -203,7 +203,7 @@ function MilestoneRow({
         )}
       </td>
       <td>
-        <span className="border-line bg-surface inline-flex h-7 max-w-44 items-center gap-1.5 rounded-lg border pr-2.5 pl-1 text-[12px] font-medium whitespace-nowrap">
+        <span className="border-line bg-surface text-caption inline-flex h-7 max-w-44 items-center gap-1.5 rounded-lg border pr-2.5 pl-1 font-medium whitespace-nowrap">
           <span
             aria-hidden="true"
             className="bg-surface-2 text-fg-muted flex size-4 shrink-0 items-center justify-center rounded text-[8px] font-semibold"
@@ -220,19 +220,19 @@ function MilestoneRow({
       </td>
       <td>
         {owner ? (
-          <span className="text-[12.5px]">{owner}</span>
+          <span className="text-small">{owner}</span>
         ) : (
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className="border-fg-subtle/50 flex size-5 items-center justify-center rounded-full border border-dashed text-[10px]"
             />
-            <span className="text-fg-muted text-[12.5px]">Unassigned</span>
+            <span className="text-fg-muted text-small">Unassigned</span>
           </span>
         )}
       </td>
       {showTarget ? (
-        <td className="text-[12.5px] tabular-nums">
+        <td className="text-small tabular-nums">
           {milestone.targetDate ? (
             formatDate(milestone.targetDate)
           ) : (

@@ -232,7 +232,7 @@ export function ProjectsAutomationRuleEditor({
           </div>
           <label
             htmlFor="automation-rule-enabled"
-            className="text-fg flex h-8 cursor-pointer items-center gap-2 text-[12px] font-medium"
+            className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
           >
             <input
               id="automation-rule-enabled"
@@ -265,7 +265,7 @@ export function ProjectsAutomationRuleEditor({
         </div>
 
         {conditions.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             No conditions. The rule runs on every trigger event.
           </p>
         ) : null}
@@ -363,7 +363,7 @@ export function ProjectsAutomationRuleEditor({
         </div>
 
         {actions.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No actions yet.</p>
+          <p className="text-fg-muted text-small">No actions yet.</p>
         ) : null}
 
         {actions.map((action, index) => (
@@ -416,7 +416,7 @@ export function ProjectsAutomationRuleEditor({
                     <label
                       key={spec.key}
                       htmlFor={id}
-                      className="text-fg flex h-8 cursor-pointer items-center gap-2 text-[12px] font-medium"
+                      className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
                     >
                       <input
                         id={id}
@@ -492,7 +492,7 @@ export function ProjectsAutomationRuleEditor({
             </div>
 
             {action.type === 'call-webhook' ? (
-              <p className="text-fg-muted text-[11.5px]">
+              <p className="text-fg-muted text-caption">
                 The secret is set below. Blank keeps the existing secret.
               </p>
             ) : null}

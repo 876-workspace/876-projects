@@ -11,7 +11,7 @@ export type ReportPeriodNavProps = {
 }
 
 const LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 function periodHref(basePath: string, from: number, to: number): string {
   const separator = basePath.includes('?') ? '&' : '?'
@@ -40,7 +40,7 @@ export function ReportPeriodNav({ basePath, from, to }: ReportPeriodNavProps) {
       aria-label="Report period"
       className="flex flex-wrap items-center justify-between gap-3"
     >
-      <p className="text-fg text-[12.5px] font-medium tabular-nums">
+      <p className="text-fg text-small font-medium tabular-nums">
         {formatDay(from)} – {formatDay(to - 1)}
       </p>
       <div className="flex items-center gap-4">

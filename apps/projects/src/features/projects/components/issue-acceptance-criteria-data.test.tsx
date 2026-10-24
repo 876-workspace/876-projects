@@ -72,7 +72,7 @@ describe('IssueAcceptanceCriteriaData', () => {
 
     const { container } = await renderCriteria()
 
-    expect(container.querySelector('.rounded-card')).not.toBeNull()
+    expect(container.querySelector('.projects-card')).not.toBeNull()
     expect(screen.getByText('1 of 2 verified')).toBeInTheDocument()
     expect(screen.getByText(/Verified by Ana Brown on/)).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute(

@@ -149,7 +149,7 @@ export function LiveDeliverySection({
   }
   const header = (
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-fg text-[15px] font-medium">
+      <h2 className="text-fg text-heading font-medium">
         Live &amp; active work
       </h2>
       <span className="text-fg-muted text-xs">

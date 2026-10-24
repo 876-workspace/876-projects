@@ -2,7 +2,7 @@ import type { Ref, TextareaHTMLAttributes } from 'react'
 import { cn } from '@876/core/utils'
 
 /**
- * Projects-native textarea: quiet border, small radius, compact text.
+ * Projects-native textarea: white field, hairline, 10px radius.
  */
 export function ProjectsTextarea({
   className,
@@ -16,7 +16,7 @@ export function ProjectsTextarea({
     <textarea
       ref={ref}
       className={cn(
-        'focus-visible:outline-info border-line bg-surface text-fg placeholder:text-fg-muted rounded-control text-small hover:border-line-strong min-h-20 w-full min-w-0 border px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50',
+        'focus-visible:outline-info border-line-strong bg-surface text-fg placeholder:text-fg-subtle rounded-control text-small hover:border-fg-subtle/40 min-h-20 w-full min-w-0 border px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 disabled:opacity-50',
         className
       )}
       {...props}

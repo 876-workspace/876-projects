@@ -25,6 +25,7 @@ import {
 } from '@/design-system/primitives/projects-section-header'
 import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
 import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
+import { personLabel } from '@/lib/people/display'
 
 function statusTone(status: string): 'positive' | 'neutral' | 'info' {
   if (status === 'completed') return 'positive'
@@ -75,9 +76,7 @@ export function MilestoneDetailView({
 }) {
   const milestoneNoun = termLabel('milestone')
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
-  const owner = milestone.ownerUserId
-    ? (ownerLabels[milestone.ownerUserId] ?? milestone.ownerUserId)
-    : 'Unassigned'
+  const owner = personLabel(ownerLabels, milestone.ownerUserId, 'Unassigned')
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -95,7 +94,7 @@ export function MilestoneDetailView({
           <div className="min-w-0 flex-[1_1_24rem]">
             <h1 className="projects-page-title">{milestone.name}</h1>
             {milestone.summary ? (
-              <p className="text-fg mt-1.5 max-w-3xl text-[13px] leading-6">
+              <p className="text-fg text-small mt-1.5 max-w-3xl leading-6">
                 {milestone.summary}
               </p>
             ) : null}
@@ -156,7 +155,7 @@ export function MilestoneDetailView({
             />
             <ProjectsCard>
               {issues.length === 0 ? (
-                <p className="text-fg-muted text-[12.5px]">
+                <p className="text-fg-muted text-small">
                   No issues are assigned to this {milestoneNoun.toLowerCase()}{' '}
                   yet.
                 </p>
@@ -166,29 +165,29 @@ export function MilestoneDetailView({
                     <li key={issue.id} className="py-2.5">
                       <Link
                         href={`/milestones/${encodeURIComponent(milestone.id)}?issue=${encodeURIComponent(issue.identifier)}`}
-                        className="text-fg text-[12.5px] font-medium hover:underline"
+                        className="text-fg text-small font-medium hover:underline"
                       >
-                        <span className="text-fg-muted mr-2 font-mono text-[11px]">
+                        <span className="text-fg-muted text-tiny mr-2 font-mono">
                           {issue.identifier}
                         </span>
                         {issue.title}
                       </Link>
                       <Link
                         href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                        className="text-fg-muted ml-2 text-[11px] hover:underline"
+                        className="text-fg-muted text-tiny ml-2 hover:underline"
                       >
                         Open full issue
                       </Link>
                       {issue.summary ? (
-                        <p className="text-fg-muted mt-1 text-[12px]">
+                        <p className="text-fg-muted text-caption mt-1">
                           {issue.summary}
                         </p>
                       ) : null}
-                      <p className="text-fg-muted mt-1 text-[11.5px]">
+                      <p className="text-fg-muted text-caption mt-1">
                         {issue.typeName ? `${issue.typeName} · ` : ''}
                         {issue.stateName ?? issue.status}
                         {issue.assigneeUserId
-                          ? ` · ${ownerLabels[issue.assigneeUserId] ?? issue.assigneeUserId}`
+                          ? ` · ${personLabel(ownerLabels, issue.assigneeUserId, 'Unassigned')}`
                           : ''}
                         {issue.subIssueCount > 0
                           ? ` · ${issue.subIssueCount} child issues`
@@ -211,10 +210,10 @@ export function MilestoneDetailView({
                     key={section.id}
                     className="border-line border-t py-2.5"
                   >
-                    <summary className="text-fg cursor-pointer text-[12.5px] font-medium">
+                    <summary className="text-fg text-small cursor-pointer font-medium">
                       {section.title}
                     </summary>
-                    <p className="text-fg-muted mt-2 text-[12px] whitespace-pre-wrap">
+                    <p className="text-fg-muted text-caption mt-2 whitespace-pre-wrap">
                       {section.bodyMarkdown}
                     </p>
                   </details>
@@ -224,7 +223,7 @@ export function MilestoneDetailView({
                     {planning.exitCriteria.map((criterion) => (
                       <li
                         key={criterion.id}
-                        className="text-fg flex items-center gap-2 text-[12px]"
+                        className="text-fg text-caption flex items-center gap-2"
                       >
                         {criterion.status === 'passed' ? (
                           <CheckCircle
@@ -265,7 +264,7 @@ export function MilestoneDetailView({
                   {fieldValues.map((value) => (
                     <div
                       key={value.id}
-                      className="border-line flex items-center justify-between gap-4 border-t py-2 text-[12.5px] first:border-t-0 first:pt-0 last:pb-0"
+                      className="border-line text-small flex items-center justify-between gap-4 border-t py-2 first:border-t-0 first:pt-0 last:pb-0"
                     >
                       <dt className="text-fg-muted">
                         {fieldLabels.get(value.fieldId) ?? value.fieldKey}
@@ -284,7 +283,7 @@ export function MilestoneDetailView({
             <ProjectsSectionHeader title="Activity" />
             <ProjectsCard>
               {events.length === 0 ? (
-                <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
+                <p className="text-fg-muted text-small">No activity yet.</p>
               ) : (
                 <ol
                   aria-label={`${milestoneNoun} activity`}
@@ -293,7 +292,7 @@ export function MilestoneDetailView({
                   {events.map((event) => (
                     <li
                       key={event.id}
-                      className="relative pb-5 pl-5 text-[12.5px] last:pb-0"
+                      className="text-small relative pb-5 pl-5 last:pb-0"
                     >
                       <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -313,7 +312,7 @@ export function MilestoneDetailView({
                         ) : null}
                       </div>
                       <time
-                        className="text-fg-muted mt-1 block text-[11.5px]"
+                        className="text-fg-muted text-caption mt-1 block"
                         dateTime={new Date(
                           event.createdAt * 1000
                         ).toISOString()}

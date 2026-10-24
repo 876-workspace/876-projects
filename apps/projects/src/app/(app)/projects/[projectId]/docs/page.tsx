@@ -1,4 +1,5 @@
-import Link from 'next/link'
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 import { canAccess } from '@/lib/auth/access-context'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
@@ -6,6 +7,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectBreadcrumb } from '../_components/project-breadcrumb'
 import { ProjectTabs } from '../_components/project-tabs'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import {
@@ -18,7 +20,13 @@ import {
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
 
-export const metadata = { title: 'Docs' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Docs')
+}
 
 export default async function DocsIndexPage({
   params,
@@ -39,12 +47,8 @@ export default async function DocsIndexPage({
 
   if (query.length === 0) {
     return (
-      <div className="projects-page flex flex-col gap-5">
-        <p className="projects-eyebrow">
-          <Link href="/projects" className="hover:text-fg">
-            Projects
-          </Link>
-        </p>
+      <div className="projects-page">
+        <ProjectBreadcrumb projectId={projectId} />
         <ProjectTabs projectId={projectId} />
         <DocsModeToggle
           base={base}
@@ -78,12 +82,8 @@ export default async function DocsIndexPage({
   }
 
   return (
-    <div className="projects-page flex flex-col gap-5">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+    <div className="projects-page">
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-fg text-[22px] font-semibold tracking-tight">
@@ -98,7 +98,7 @@ export default async function DocsIndexPage({
           </Suspense>
         }
       >
-        <h2 className="text-fg text-[17px] font-semibold tracking-tight">
+        <h2 className="text-fg text-heading font-semibold tracking-tight">
           Results for “{query}”
         </h2>
         <div className="mt-4">

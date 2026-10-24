@@ -58,7 +58,7 @@ export default async function ReportsPage({ searchParams }: Props) {
 
         <section aria-labelledby="reports-work" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="reports-work" className="text-fg text-[13.5px] font-medium">
+            <h2 id="reports-work" className="text-fg text-small font-medium">
               Work in this period
             </h2>
             <CsvExportLink

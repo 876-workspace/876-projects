@@ -30,7 +30,7 @@ export async function AiDeliveryFilters({
       <input type="hidden" name="from" value={period.from} />
       <input type="hidden" name="to" value={period.to} />
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">Project</span>
+        <span className="text-fg-muted text-caption font-medium">Project</span>
         <ProjectsNativeSelect
           name="projectId"
           defaultValue={period.projectId ?? ''}

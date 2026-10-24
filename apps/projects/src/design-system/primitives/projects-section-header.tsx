@@ -4,8 +4,10 @@ import { ChevronRightIcon } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 
 /**
- * Workspace section: vertical rhythm only — no background, border, or
- * padding. Pairs one ProjectsSectionHeader with one content card.
+ * Workspace section: pairs one ProjectsSectionHeader with one content
+ * card. With exactly one direct ProjectsCard/ProjectsTableCard child the
+ * section itself becomes the card and the header moves inside it (see
+ * .projects-section in theme/projects.css); otherwise it is rhythm only.
  */
 export function ProjectsSection({
   children,
@@ -26,8 +28,8 @@ export function ProjectsSection({
 }
 
 /**
- * Workspace section header: strong title rendered on the frame above its
- * content card, with an optional quiet detail and an optional action.
+ * Section header: card title with an optional quiet detail and an optional
+ * "See all ›" action.
  * For headings inside a card (forms, settings groups), use
  * ProjectsSectionHeading instead.
  */

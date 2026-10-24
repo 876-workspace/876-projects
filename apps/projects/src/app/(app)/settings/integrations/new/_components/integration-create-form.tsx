@@ -51,7 +51,7 @@ export function IntegrationCreateForm() {
   if (secret !== null) {
     return (
       <div className="flex flex-col gap-4">
-        <p role="status" className="text-fg text-[12.5px]">
+        <p role="status" className="text-fg text-small">
           {clientName === null ? 'Client created.' : `“${clientName}” created.`}{' '}
           Copy the secret now — it will not be shown again.
         </p>

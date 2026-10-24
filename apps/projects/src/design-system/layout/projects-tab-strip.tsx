@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { cn } from '@876/core/utils'
 
 export type ProjectsTab = {
   label: ReactNode
@@ -21,9 +20,11 @@ export function isProjectsTabActive(
 }
 
 /**
- * Record tab rail: one segmented surface with a filled selected tab.
- * Scrolls horizontally on narrow screens, nudges the active tab into view
- * on navigation, and fades the track edges while overflow exists.
+ * Record tabs: quiet underline tabs on a hairline. View switches use
+ * ProjectsSegmentedControl instead; record sections are navigation, not a
+ * mode, so they stay light. Scrolls horizontally on narrow screens, nudges
+ * the active tab into view on navigation, and fades the track edges while
+ * overflow exists.
  */
 export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   const pathname = usePathname()
@@ -65,12 +66,7 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
               href={tab.href}
               ref={active ? activeRef : undefined}
               aria-current={active ? 'page' : undefined}
-              className={cn(
-                'focus-visible:outline-info inline-flex min-h-(--projects-tab-height) shrink-0 items-center rounded-sm px-3.5 text-[13px] whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
-                active
-                  ? 'bg-surface text-fg shadow-raised font-medium'
-                  : 'text-fg-muted hover:text-fg font-medium'
-              )}
+              className="projects-tab focus-visible:outline-info focus-visible:outline-2"
             >
               {tab.label}
             </Link>

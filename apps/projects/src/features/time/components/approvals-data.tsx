@@ -51,7 +51,7 @@ export async function TimesheetApprovalsData({
         />
       ) : null}
       {timesheets.length === 0 ? (
-        <p className="text-fg-muted px-5 py-10 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small px-5 py-10 text-center">
           No timesheets are waiting for approval.
         </p>
       ) : (

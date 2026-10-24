@@ -42,13 +42,13 @@ export function ProjectsAutomationRuleList({
           <tr key={rule.id}>
             <td>
               <Link
-                className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 href={ruleHref(hrefBase, rule.id)}
               >
                 {rule.name}
               </Link>
             </td>
-            <td className="text-fg text-[12.5px]">
+            <td className="text-fg text-small">
               {TRIGGER_LABELS[rule.trigger]}
             </td>
             <td>
@@ -56,11 +56,11 @@ export function ProjectsAutomationRuleList({
                 {rule.enabled ? 'Enabled' : 'Disabled'}
               </StatusDot>
             </td>
-            <td className="text-fg text-[12.5px] tabular-nums">
+            <td className="text-fg text-small tabular-nums">
               {rule.actions.length}{' '}
               {rule.actions.length === 1 ? 'action' : 'actions'}
             </td>
-            <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+            <td className="text-fg-muted text-caption whitespace-nowrap">
               {formatDay(rule.updatedAt)}
             </td>
           </tr>

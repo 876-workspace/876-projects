@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { ProjectDetailData } from './_components/project-detail-data'
@@ -11,9 +12,12 @@ import {
 
 type Props = { params: Promise<{ projectId: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { projectId } = await params
-  return { title: projectId }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params)
 }
 
 export default async function ProjectDetailPage({ params }: Props) {

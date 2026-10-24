@@ -64,7 +64,7 @@ export function CustomModuleStatusesForm({
         />
       ) : null}
       {saved ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Statuses saved.
         </p>
       ) : null}

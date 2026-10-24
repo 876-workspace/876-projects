@@ -22,9 +22,7 @@ export function ProjectsSheetTrigger(
   return <SharedTrigger {...props} />
 }
 
-export function ProjectsSheetClose(
-  props: ComponentProps<typeof SharedClose>
-) {
+export function ProjectsSheetClose(props: ComponentProps<typeof SharedClose>) {
   return <SharedClose {...props} />
 }
 
@@ -48,7 +46,7 @@ export function ProjectsSheetTitle({
 }: ComponentProps<typeof SharedTitle>) {
   return (
     <SharedTitle
-      className={cn('text-fg text-[13.5px] font-medium', className)}
+      className={cn('text-fg text-small font-medium', className)}
       {...props}
     />
   )

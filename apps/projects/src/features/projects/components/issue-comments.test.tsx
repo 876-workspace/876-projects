@@ -87,9 +87,9 @@ describe('IssueComments', () => {
       level: 2,
     })
     expect(headings).toHaveLength(1)
-    expect(headings[0].closest('.rounded-card')).toBeNull()
+    expect(headings[0].closest('.projects-card')).toBeNull()
     expect(
-      screen.getAllByRole('article')[0].closest('.rounded-card')
+      screen.getAllByRole('article')[0].closest('.projects-card')
     ).not.toBeNull()
   })
 

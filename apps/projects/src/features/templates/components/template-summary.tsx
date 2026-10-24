@@ -15,12 +15,12 @@ function Fact({
 }) {
   return (
     <div>
-      <dt className="text-fg-muted text-[11px]">{label}</dt>
+      <dt className="text-fg-muted text-tiny">{label}</dt>
       <dd
         className={
           mono
-            ? 'text-fg mt-0.5 font-mono text-[11.5px]'
-            : 'text-fg mt-0.5 text-[12.5px]'
+            ? 'text-fg text-caption mt-0.5 font-mono'
+            : 'text-fg text-small mt-0.5'
         }
       >
         {value}
@@ -32,8 +32,8 @@ function Fact({
 function Count({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <dt className="text-fg-muted text-[11px]">{label}</dt>
-      <dd className="text-fg mt-0.5 text-[12.5px] font-medium tabular-nums">
+      <dt className="text-fg-muted text-tiny">{label}</dt>
+      <dd className="text-fg text-small mt-0.5 font-medium tabular-nums">
         {value}
       </dd>
     </div>
@@ -52,7 +52,7 @@ export function ProjectsTemplateSummary({
         title={template.name}
         detail={`v${template.currentVersion}`}
       />
-      <p className="text-fg-muted mt-1 text-[12px]">
+      <p className="text-fg-muted text-caption mt-1">
         {template.description ?? '—'}
       </p>
 

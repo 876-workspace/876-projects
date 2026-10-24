@@ -6,7 +6,7 @@ import { reportHref } from '../report-query'
 import { REPORT_LINKS } from '@/types/reporting'
 
 const LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 /**
  * Links between the report pages. The page being read renders as text with
@@ -41,7 +41,7 @@ export function ReportLinks({
           <span
             key={link.key}
             aria-current="page"
-            className="text-fg text-[12.5px] font-semibold"
+            className="text-fg text-small font-semibold"
           >
             {link.label}
           </span>

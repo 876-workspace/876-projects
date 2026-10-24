@@ -1,4 +1,5 @@
-import Link from 'next/link'
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 import { plansQuerySchema } from '@876/projects/contracts'
 import { PlanFilterBar } from '@/features/collaboration/components/plan-filter-bar'
@@ -15,9 +16,16 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectBreadcrumb } from '../_components/project-breadcrumb'
 import { ProjectTabs } from '../_components/project-tabs'
 
-export const metadata = { title: 'Plans' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Plans')
+}
 export default async function PlansPage({
   params,
   searchParams,
@@ -50,12 +58,8 @@ export default async function PlansPage({
   }
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
   return (
-    <div className="projects-page flex flex-col gap-5">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+    <div className="projects-page">
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <ProjectsPageHeader
         title="Plans"

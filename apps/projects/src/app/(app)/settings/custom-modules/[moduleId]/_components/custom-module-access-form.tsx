@@ -72,7 +72,7 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
         />
       ) : null}
       {saved ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Module updated.
         </p>
       ) : null}

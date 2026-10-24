@@ -89,7 +89,7 @@ export default async function DocsProvenancePage({
         Publication: {detail.publication?.boundary ?? 'Historical publication'}{' '}
         {detail.publication?.revision ?? ''}
       </p>
-      <pre className="text-[12px] whitespace-pre-wrap">
+      <pre className="text-caption whitespace-pre-wrap">
         {JSON.stringify(detail.publication?.evidence ?? null, null, 2)}
       </pre>
       {detail.sections
@@ -128,7 +128,7 @@ export default async function DocsProvenancePage({
           <p>
             Version {section.version} · {section.owner}
           </p>
-          <pre className="mt-3 overflow-auto text-[12px] whitespace-pre-wrap">
+          <pre className="text-caption mt-3 overflow-auto whitespace-pre-wrap">
             {JSON.stringify(
               {
                 provenance: section.provenance ?? null,

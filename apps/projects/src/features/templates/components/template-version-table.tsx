@@ -29,10 +29,10 @@ export function TemplateVersionTable({
         ) : (
           versions.map((version) => (
             <tr key={version.id}>
-              <td className="text-fg text-[12.5px] tabular-nums">
+              <td className="text-fg text-small tabular-nums">
                 {`v${version.version}`}
               </td>
-              <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+              <td className="text-fg-muted text-caption whitespace-nowrap">
                 {formatDay(version.createdAt)}
               </td>
             </tr>

@@ -66,9 +66,7 @@ export async function EditTaskListData({
       />
       <Suspense
         fallback={
-          <div className="text-fg-muted text-[12.5px]">
-            Loading attachments…
-          </div>
+          <div className="text-fg-muted text-small">Loading attachments…</div>
         }
       >
         <AttachmentsData

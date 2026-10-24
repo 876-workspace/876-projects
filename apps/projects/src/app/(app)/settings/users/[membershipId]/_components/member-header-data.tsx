@@ -16,7 +16,7 @@ export async function MemberHeaderData({
   if (error)
     return (
       <div className="flex flex-col gap-2">
-        <h2 className="text-fg text-[16px] font-medium">User unavailable</h2>
+        <h2 className="text-fg text-heading font-medium">User unavailable</h2>
         <ProjectsNotice
           title="User could not be loaded"
           description={error.message}

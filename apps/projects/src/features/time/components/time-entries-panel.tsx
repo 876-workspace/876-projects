@@ -79,7 +79,7 @@ export function TimeEntriesPanel({
   if (rows.length === 0 && !createOpen && !editingEntry)
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-fg-muted text-[12.5px]">{emptyTitle}</p>
+        <p className="text-fg-muted text-small">{emptyTitle}</p>
       </div>
     )
 

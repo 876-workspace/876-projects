@@ -100,7 +100,7 @@ export function WebhookEditForm({
           />
         ) : null}
         {saved ? (
-          <p role="status" className="text-good text-[12.5px] font-medium">
+          <p role="status" className="text-good text-small font-medium">
             Endpoint saved.
           </p>
         ) : null}
@@ -124,7 +124,7 @@ export function WebhookEditForm({
           />
           <label
             htmlFor="webhook-edit-enabled"
-            className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+            className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
           >
             <input
               id="webhook-edit-enabled"
@@ -150,7 +150,7 @@ export function WebhookEditForm({
       </form>
       <ProjectsCard className="flex flex-col gap-3">
         <ProjectsSectionHeading title="Signing secret" />
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           Rotation replaces the signing secret immediately. The new value is
           shown once — update the receiver before rotating.
         </p>

@@ -103,7 +103,7 @@ async function RunPanelData({
           {canViewDocs ? (
             <Suspense
               fallback={
-                <p role="status" className="text-fg-muted text-[12.5px]">
+                <p role="status" className="text-fg-muted text-small">
                   Loading linked documents…
                 </p>
               }
@@ -217,7 +217,7 @@ async function RunPanelData({
     case 'transcripts': {
       if (!canViewTranscripts)
         return (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             Your role does not allow transcript archive access.
           </p>
         )

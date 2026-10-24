@@ -13,6 +13,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SoftwareReviewActions } from '@/features/software/components/software-review-actions'
 import { SourceReviewActions } from '@/features/software/components/source-review-actions'
+import { ProjectBreadcrumb } from '../../../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../../../_components/project-tabs'
 import { softwareKindLabel } from '@876/projects/software-vocabulary'
 import { termLabel } from '@876/projects/vocabulary'
@@ -32,11 +33,10 @@ export default async function SoftwareEntityPage({ params }: Props) {
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href={base} className="hover:text-fg">
-          Docs Maintain
-        </Link>
-      </p>
+      <ProjectBreadcrumb
+        projectId={projectId}
+        section={{ label: 'Docs', href: base }}
+      />
       <ProjectTabs projectId={projectId} />
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <SoftwareEntityData
@@ -95,10 +95,10 @@ async function SoftwareEntityData({
           ) : null}
         </div>
         <h1 className="projects-page-title">{entity.name}</h1>
-        <p className="text-fg mt-3 max-w-3xl text-[13.5px]">
+        <p className="text-fg text-small mt-3 max-w-3xl">
           {entity.summary ?? 'An overview has not been written yet.'}
         </p>
-        <p className="text-fg-muted mt-2 text-[12.5px]">
+        <p className="text-fg-muted text-small mt-2">
           {entity.verificationState} · {entity.confidence} confidence ·{' '}
           {entity.docDepth} documentation
         </p>
@@ -118,7 +118,7 @@ async function SoftwareEntityData({
             id="software-documentation"
             title="Understand"
           />
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             A detailed explanation has not been written yet.
           </p>
         </ProjectsCard>
@@ -130,13 +130,13 @@ async function SoftwareEntityData({
             title="Source and reference"
           />
           {bindings.length === 0 ? (
-            <p className="text-fg-muted text-[12.5px]">
+            <p className="text-fg-muted text-small">
               No source bindings recorded.
             </p>
           ) : (
             <ul className="divide-line divide-y">
               {bindings.map((link) => (
-                <li key={link.id} className="py-3 text-[12.5px]">
+                <li key={link.id} className="text-small py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusDot tone="neutral">{link.role}</StatusDot>
                     <span className="text-fg">
@@ -146,7 +146,7 @@ async function SoftwareEntityData({
                     </span>
                     <StatusDot tone="neutral">{link.freshness}</StatusDot>
                   </div>
-                  <p className="text-fg-muted mt-1 font-mono text-[11.5px] break-all">
+                  <p className="text-fg-muted text-caption mt-1 font-mono break-all">
                     {link.binding.locator}
                     {link.binding.symbolName
                       ? ` · ${link.binding.symbolName}`
@@ -198,11 +198,11 @@ async function SoftwareEntityData({
             title="Relationships"
           />
           {relations.length === 0 ? (
-            <p className="text-fg-muted text-[12.5px]">
+            <p className="text-fg-muted text-small">
               No relationships recorded.
             </p>
           ) : (
-            <ul className="text-fg flex flex-col gap-2 text-[12.5px]">
+            <ul className="text-fg text-small flex flex-col gap-2">
               {relations.map((relation) => (
                 <li key={relation.id}>
                   {relation.type}{' '}
@@ -223,11 +223,11 @@ async function SoftwareEntityData({
         <ProjectsCard>
           <ProjectsSectionHeading id="software-delivery" title="Delivery" />
           {links.length === 0 ? (
-            <p className="text-fg-muted text-[12.5px]">
+            <p className="text-fg-muted text-small">
               No linked delivery records yet.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2 text-[12.5px]">
+            <ul className="text-small flex flex-col gap-2">
               {links.map((link) => (
                 <li key={link.id} className="flex flex-wrap items-center gap-2">
                   <StatusDot tone="neutral">{link.relation}</StatusDot>
@@ -263,7 +263,7 @@ async function SoftwareEntityData({
       </section>
       <section aria-label="Freshness">
         <ProjectsCard>
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             <strong className="text-fg">Freshness: {freshness}.</strong> Based
             on changes recorded by tracked Runs. Commits outside Projects may
             not be observed.

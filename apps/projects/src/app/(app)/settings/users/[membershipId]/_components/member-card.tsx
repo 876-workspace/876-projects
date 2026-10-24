@@ -23,7 +23,7 @@ export function MemberCard({
     <section aria-label="User details" className="flex min-w-0 flex-col gap-4">
       <Link
         href="/settings/users"
-        className="focus-visible:outline-info w-fit rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+        className="focus-visible:outline-info text-caption w-fit rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
       >
         ← Users
       </Link>
@@ -46,14 +46,14 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
       <MemberAvatar member={member} size="lg" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-fg text-[16px] font-medium">
+          <h2 className="text-fg text-heading font-medium">
             {memberName(member)}
           </h2>
           <StatusDot tone={member.status === 'active' ? 'positive' : 'warning'}>
             <span className="capitalize">{member.status}</span>
           </StatusDot>
         </div>
-        <p className="text-fg-muted mt-0.5 truncate text-[12.5px]">
+        <p className="text-fg-muted text-small mt-0.5 truncate">
           {member.email ?? `@${member.user_id}`}
         </p>
       </div>

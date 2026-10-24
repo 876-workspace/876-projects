@@ -51,7 +51,7 @@ export function SoftwareReviewActions({
         </ProjectsButton>
       ) : null}
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">Name</span>
+        <span className="text-fg-muted text-caption font-medium">Name</span>
         <ProjectsInput
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -67,7 +67,7 @@ export function SoftwareReviewActions({
         Rename
       </ProjectsButton>
       {error ? (
-        <p role="alert" className="text-bad w-full text-[12.5px]">
+        <p role="alert" className="text-bad text-small w-full">
           {error}
         </p>
       ) : null}

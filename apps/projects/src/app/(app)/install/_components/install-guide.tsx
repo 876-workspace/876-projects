@@ -77,7 +77,7 @@ export function InstallGuide() {
 
   if (installed) {
     return (
-      <p role="status" className="text-fg text-[12.5px]">
+      <p role="status" className="text-fg text-small">
         876 Projects is installed.
       </p>
     )
@@ -98,7 +98,7 @@ export function InstallGuide() {
       <section>
         <ProjectsCard>
           <ProjectsSectionHeading title="After you install" />
-          <ul className="text-fg-muted flex list-disc flex-col gap-2 pl-5 text-[13px]">
+          <ul className="text-fg-muted text-small flex list-disc flex-col gap-2 pl-5">
             <li>Opens without browser chrome.</li>
             <li>Keeps you signed in.</li>
             <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
@@ -115,7 +115,7 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
       <section>
         <ProjectsCard>
           <ProjectsSectionHeading title="iPhone / iPad (Safari)" />
-          <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+          <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
             <li>
               Open 876 Projects in Safari; Chrome on iOS cannot install a web
               app.
@@ -135,7 +135,7 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
       <section>
         <ProjectsCard>
           <ProjectsSectionHeading title="Android (Chrome)" />
-          <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+          <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
             <li>Open the ⋮ menu.</li>
             <li>
               Tap <em>Add to Home screen</em> or <em>Install app</em>.
@@ -151,7 +151,7 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
     <section>
       <ProjectsCard>
         <ProjectsSectionHeading title="Desktop (Chrome / Edge)" />
-        <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+        <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
           <li>
             Click the install icon in the address bar, or open the ⋮ menu.
           </li>

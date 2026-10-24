@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
 
 import { PlanForm } from '@/features/collaboration/components/plan-form'
@@ -7,7 +9,13 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
-export const metadata = { title: 'New plan' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'New plan')
+}
 export default async function NewPlanPage({
   params,
 }: {

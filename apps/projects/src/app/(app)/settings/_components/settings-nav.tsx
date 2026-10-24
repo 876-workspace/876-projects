@@ -63,7 +63,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                     <span
                       aria-disabled="true"
                       title="Planned"
-                      className="text-fg-subtle flex h-8 cursor-not-allowed items-center gap-2 rounded-lg px-2 text-[12.5px] whitespace-nowrap md:w-full"
+                      className="text-fg-subtle text-small flex h-8 cursor-not-allowed items-center gap-2 rounded-lg px-2 whitespace-nowrap md:w-full"
                     >
                       <Icon aria-hidden="true" className="size-4 shrink-0" />
                       {item.label}
@@ -79,8 +79,8 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                     aria-current={active ? 'page' : undefined}
                     className={
                       active
-                        ? 'bg-primary text-primary-fg flex h-8 items-center gap-2 rounded-lg px-2 text-[12.5px] font-medium whitespace-nowrap md:w-full'
-                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-info flex h-8 items-center gap-2 rounded-lg px-2 text-[12.5px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 md:w-full'
+                        ? 'bg-primary text-primary-fg text-small flex h-8 items-center gap-2 rounded-lg px-2 font-medium whitespace-nowrap md:w-full'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-info text-small flex h-8 items-center gap-2 rounded-lg px-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 md:w-full'
                     }
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />

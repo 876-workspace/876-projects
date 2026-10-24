@@ -65,7 +65,7 @@ export async function IssueLinksData({
     issueResult.error ?? relationsResult.error ?? dependenciesResult.error
   if (error || !issueResult.data)
     return (
-      <p role="alert" className="text-fg-muted px-4 py-3 text-[11.5px]">
+      <p role="alert" className="text-fg-muted text-caption px-4 py-3">
         Couldn&apos;t load relationships or dependencies.{' '}
         <a href="" className="text-info hover:underline">
           Retry

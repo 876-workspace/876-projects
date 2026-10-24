@@ -43,21 +43,17 @@ export function DraftBanner({
       {draft ? (
         <ProjectsCard>
           <div role="status" data-slot="draft-recovery">
-            <p className="text-fg text-[12.5px] font-medium">
+            <p className="text-fg text-small font-medium">
               Unsaved draft from {formatTime(draft.savedAt)}
               {stale ? ' (based on an older revision)' : ''}
             </p>
-            <p className="text-fg-muted mt-1 text-[11.5px]">
+            <p className="text-fg-muted text-caption mt-1">
               {stale
                 ? 'The page moved on since this draft was kept. Restoring applies your draft text with the current revision token.'
                 : 'Restoring replaces the current form contents with the draft.'}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <ProjectsButton
-                type="button"
-                size="sm"
-                onClick={onRestore}
-              >
+              <ProjectsButton type="button" size="sm" onClick={onRestore}>
                 Restore draft
               </ProjectsButton>
               <ProjectsButton
@@ -73,12 +69,12 @@ export function DraftBanner({
         </ProjectsCard>
       ) : null}
       {status === 'error' && error ? (
-        <p role="alert" className="text-bad text-[11.5px]">
+        <p role="alert" className="text-bad text-caption">
           {error}
         </p>
       ) : null}
       {status === 'saved' && savedAt ? (
-        <p className="text-fg-muted text-[11.5px]">
+        <p className="text-fg-muted text-caption">
           Draft kept locally · {formatTime(savedAt)}
         </p>
       ) : null}

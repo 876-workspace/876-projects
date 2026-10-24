@@ -10,7 +10,6 @@ import { Suspense } from 'react'
 import { ProjectsData } from '@/features/projects/components/projects-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
@@ -40,21 +39,15 @@ export default async function ProjectsPage({ searchParams }: Props) {
       ? 'Every project in this organization, whatever its state.'
       : `${statusLabel} projects in this organization.`
 
-  const segments =
-    selectedStatus === 'active' || selectedStatus === 'all'
-      ? [
-          { value: 'active', label: 'Active', href: statusHref('active') },
-          { value: 'all', label: 'All', href: statusHref('all') },
-        ]
-      : [
-          { value: 'active', label: 'Active', href: statusHref('active') },
-          {
-            value: selectedStatus,
-            label: statusLabel,
-            href: statusHref(selectedStatus),
-          },
-          { value: 'all', label: 'All', href: statusHref('all') },
-        ]
+  // One view switch for status: Active first (the default), All last.
+  const segments = [
+    ...PROJECT_STATUS_OPTIONS.filter((option) => option.value !== 'all'),
+    { value: 'all', label: 'All' },
+  ].map((option) => ({
+    value: option.value,
+    label: option.label,
+    href: statusHref(option.value),
+  }))
 
   return (
     <div className="projects-page">
@@ -68,18 +61,6 @@ export default async function ProjectsPage({ searchParams }: Props) {
               value={selectedStatus}
               ariaLabel="Project status"
             />
-            <ProjectsFilterSelect
-              options={PROJECT_STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label:
-                  option.value === 'all'
-                    ? 'Status: All'
-                    : `Status: ${option.label}`,
-                href: statusHref(option.value),
-              }))}
-              value={selectedStatus}
-              ariaLabel="Filter by project status"
-            />
             <ProjectsButton href="/projects/new">
               <Plus aria-hidden="true" />
               New project
@@ -87,17 +68,15 @@ export default async function ProjectsPage({ searchParams }: Props) {
           </>
         }
       />
-      <div className="mt-4">
-        <Suspense
-          fallback={
-            <ProjectsCard padding={false}>
-              <ProjectsTableSkeleton rows={5} columns={5} />
-            </ProjectsCard>
-          }
-        >
-          <ProjectsData status={selectedStatus} />
-        </Suspense>
-      </div>
+      <Suspense
+        fallback={
+          <ProjectsCard padding={false} className="p-3">
+            <ProjectsTableSkeleton rows={5} columns={5} />
+          </ProjectsCard>
+        }
+      >
+        <ProjectsData status={selectedStatus} />
+      </Suspense>
     </div>
   )
 }

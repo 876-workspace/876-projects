@@ -7,6 +7,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
@@ -57,7 +58,7 @@ export default async function DocsPageDetailPage({
   if (result.error?.code === 'projects/docs-page-not-found') notFound()
   if (result.error)
     return (
-      <div className="projects-page flex flex-col gap-5">
+      <div className="projects-page">
         <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs page unavailable"
@@ -67,17 +68,13 @@ export default async function DocsPageDetailPage({
     )
   const detail = result.data
   return (
-    <div className="projects-page flex flex-col gap-5">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+    <div className="projects-page">
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <nav
           aria-label="Breadcrumb"
-          className="text-fg-muted min-w-0 truncate text-[13px]"
+          className="text-fg-muted text-small min-w-0 truncate"
         >
           <Link href={base} className="hover:text-fg">
             Docs
@@ -125,7 +122,7 @@ export default async function DocsPageDetailPage({
             />
           </Suspense>
         ) : null}
-        <p className="mt-8 text-[13px]">
+        <p className="text-small mt-8">
           <Link
             href={docsPageHref(`${base}/revisions`, detail.page.key)}
             className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"

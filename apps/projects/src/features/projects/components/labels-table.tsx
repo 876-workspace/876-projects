@@ -28,7 +28,7 @@ export function ProjectsLabelsTable({ labels }: { labels: readonly Label[] }) {
           labels.map((label) => (
             <tr key={label.id}>
               <td>
-                <span className="text-fg inline-flex items-center gap-1.5 text-[12.5px] font-medium whitespace-nowrap">
+                <span className="text-fg text-small inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
                   <span
                     className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: label.color }}
@@ -37,10 +37,10 @@ export function ProjectsLabelsTable({ labels }: { labels: readonly Label[] }) {
                   {label.name}
                 </span>
               </td>
-              <td className="text-fg-muted font-mono text-[11.5px]">
+              <td className="text-fg-muted text-caption font-mono">
                 {label.color}
               </td>
-              <td className="text-fg-muted text-[11.5px]">
+              <td className="text-fg-muted text-caption">
                 {label.description || '—'}
               </td>
             </tr>

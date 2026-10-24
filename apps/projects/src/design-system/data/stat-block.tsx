@@ -19,17 +19,21 @@ export function StatBlock({
   value: ReactNode
   muted?: boolean
   href?: string
-  /** lg renders the 28px strip value; sm the 15px summary value. */
+  /** lg renders the 24px stat value; sm the 17px summary value. */
   size?: 'lg' | 'sm'
   className?: string
 }) {
   const body = (
     <>
-      <span className="text-fg-muted text-caption block truncate">{label}</span>
+      <span className="text-fg-subtle text-caption block truncate">
+        {label}
+      </span>
       <span
         className={cn(
-          'block font-medium tracking-tight tabular-nums',
-          size === 'lg' ? 'text-stat leading-none' : 'text-[15px] leading-snug',
+          'block tracking-tight tabular-nums',
+          size === 'lg'
+            ? 'text-stat leading-none'
+            : 'text-heading leading-snug',
           muted ? 'text-fg-subtle' : 'text-fg'
         )}
       >

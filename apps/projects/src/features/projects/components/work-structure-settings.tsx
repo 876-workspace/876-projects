@@ -297,7 +297,7 @@ export function WorkStructureSettings(props: Props) {
                   {props.workItemTypes.map((type) => (
                     <label
                       key={type.id}
-                      className="text-fg flex cursor-pointer items-center gap-2 text-[12.5px]"
+                      className="text-fg text-small flex cursor-pointer items-center gap-2"
                     >
                       <input
                         type="checkbox"
@@ -352,7 +352,7 @@ export function WorkStructureSettings(props: Props) {
       >
         <div className="divide-line divide-y">
           {props.items.length === 0 ? (
-            <p className="text-fg-muted py-12 text-center text-[12.5px]">
+            <p className="text-fg-muted text-small py-12 text-center">
               No {title.toLowerCase()} yet.
             </p>
           ) : (
@@ -362,7 +362,7 @@ export function WorkStructureSettings(props: Props) {
                 className="flex items-center justify-between gap-4 py-3"
               >
                 <div>
-                  <p className="text-fg text-[12.5px] font-medium">
+                  <p className="text-fg text-small font-medium">
                     {'label' in item ? item.label : item.name}
                   </p>
                   <p className="text-fg-muted text-xs">{item.key}</p>

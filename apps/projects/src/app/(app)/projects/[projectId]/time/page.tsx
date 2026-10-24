@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { ProjectTimeData } from '@/features/time/components/project-time-data'
@@ -15,9 +15,16 @@ import {
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectBreadcrumb } from '../_components/project-breadcrumb'
 import { ProjectTabs } from '../_components/project-tabs'
 
-export const metadata: Metadata = { title: 'Time' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Time')
+}
 
 type Props = {
   params: Promise<{ projectId: string }>
@@ -35,11 +42,7 @@ export default async function ProjectTimePage({ params, searchParams }: Props) {
 
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <ProjectsPageHeader
         title="Time"

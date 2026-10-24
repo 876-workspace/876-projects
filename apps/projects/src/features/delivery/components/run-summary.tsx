@@ -10,6 +10,7 @@ import { StatBlock } from '@/design-system/data/stat-block'
 import { VerificationBar } from '@/design-system/data/hatch-bar'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ExecutionAttribution } from './execution-attribution'
+import { UNKNOWN_PERSON } from '@/lib/people/display'
 
 export function VerificationSummary({
   checks,
@@ -76,7 +77,9 @@ export function RunSummary({
     run.startedAt === null
       ? null
       : Math.max(0, (run.completedAt ?? now) - run.startedAt)
-  const owner = ownerLabel ?? run.createdByUserId
+  // The owner label is resolved by the caller; an unresolved creator still
+  // reads as a person, never as a user ID.
+  const owner = ownerLabel ?? (run.createdByUserId ? UNKNOWN_PERSON : null)
   const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
     ? (run.result ?? run.status)
     : run.status
@@ -88,7 +91,7 @@ export function RunSummary({
     <div className="flex flex-col gap-4">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-fg min-w-0 text-[17px] font-medium tracking-tight [overflow-wrap:anywhere] break-words">
+          <h2 className="text-fg text-heading min-w-0 font-medium tracking-tight [overflow-wrap:anywhere] break-words">
             Run #{run.number} · {run.title}
           </h2>
           <StatusDot tone={runStatusTone(displayStatus)}>
@@ -181,7 +184,7 @@ export function RunSummary({
             {checks ? (
               <VerificationSummary checks={checks} />
             ) : (
-              <span className="text-fg-subtle block text-[15px] leading-snug font-medium tracking-tight">
+              <span className="text-fg-subtle text-heading block leading-snug font-medium tracking-tight">
                 Unavailable
               </span>
             )}
@@ -189,7 +192,7 @@ export function RunSummary({
         </div>
         {orchestrators.length ? (
           <div className="mt-4 flex flex-col gap-2">
-            <h3 className="text-fg text-[12.5px] font-medium">Orchestrators</h3>
+            <h3 className="text-fg text-small font-medium">Orchestrators</h3>
             {orchestrators.map((e) => (
               <ExecutionAttribution key={e.id} execution={e} />
             ))}

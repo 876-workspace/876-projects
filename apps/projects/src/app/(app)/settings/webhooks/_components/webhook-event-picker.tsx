@@ -10,12 +10,10 @@ export function ProjectsWebhookEventPicker({
 }) {
   return (
     <fieldset>
-      <legend className="text-fg text-[12.5px] font-medium">Event types</legend>
+      <legend className="text-fg text-small font-medium">Event types</legend>
       <div data-slot="webhook-event-picker" className="mt-2">
         {options.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">
-            No event types available
-          </p>
+          <p className="text-fg-muted text-small">No event types available</p>
         ) : (
           <div className="flex flex-col gap-2">
             {options.map((option) => (
@@ -31,7 +29,7 @@ export function ProjectsWebhookEventPicker({
                   defaultChecked={defaultSelected.includes(option)}
                   className="border-line-strong accent-primary size-4 shrink-0 cursor-pointer rounded"
                 />
-                <span className="text-fg font-mono text-[12px]">{option}</span>
+                <span className="text-fg text-caption font-mono">{option}</span>
               </label>
             ))}
           </div>

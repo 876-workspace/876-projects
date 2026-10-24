@@ -51,14 +51,19 @@ describe('ProjectsTabStrip', () => {
     }
   })
 
-  it('gives the active tab the selected surface', () => {
+  it('renders underline tabs keyed off aria-current', () => {
     render(<ProjectsTabStrip tabs={tabs} />)
 
-    expect(screen.getByRole('link', { name: 'Plans' })).toHaveClass(
-      'bg-surface'
+    // The underline is drawn by .projects-tab[aria-current='page']::after,
+    // so every tab shares one class and only the current one is marked.
+    for (const name of ['Plans', 'Activity'])
+      expect(screen.getByRole('link', { name })).toHaveClass('projects-tab')
+    expect(screen.getByRole('link', { name: 'Plans' })).toHaveAttribute(
+      'aria-current',
+      'page'
     )
-    expect(screen.getByRole('link', { name: 'Activity' })).not.toHaveClass(
-      'bg-surface'
+    expect(screen.getByRole('link', { name: 'Activity' })).not.toHaveAttribute(
+      'aria-current'
     )
   })
 

@@ -10,6 +10,7 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
+import { personLabel } from '@/lib/people/display'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -55,7 +56,7 @@ export function EventAttendeesPanel({
   )
 
   function nameOf(userId: string) {
-    return memberNames[userId] ?? userId
+    return personLabel(memberNames, userId, 'Unknown')
   }
 
   async function respond(userId: string, response: AttendeeResponse) {
@@ -87,13 +88,13 @@ export function EventAttendeesPanel({
         ) : null}
 
         {attendees.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
+          <p className="text-fg-muted text-small">Nobody invited yet.</p>
         ) : (
           <ul aria-label="Attendees" className="divide-line divide-y">
             {attendees.map((attendee) => (
               <li
                 key={attendee.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-2 text-[12.5px] first:pt-0 last:pb-0"
+                className="text-small flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
               >
                 <span className="text-fg flex items-center gap-2">
                   {nameOf(attendee.userId)}

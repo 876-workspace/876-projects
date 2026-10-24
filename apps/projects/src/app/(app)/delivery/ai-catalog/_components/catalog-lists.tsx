@@ -73,17 +73,17 @@ function EntryRow({
     <li className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
       {href ? (
         <Link
-          className={`${linkClass} text-fg min-w-0 truncate text-[12.5px] font-medium`}
+          className={`${linkClass} text-fg text-small min-w-0 truncate font-medium`}
           href={href}
         >
           {name}
         </Link>
       ) : (
-        <span className="text-fg min-w-0 truncate text-[12.5px] font-medium">
+        <span className="text-fg text-small min-w-0 truncate font-medium">
           {name}
         </span>
       )}
-      <span className="text-fg-muted flex shrink-0 items-center gap-2 text-[11.5px]">
+      <span className="text-fg-muted text-caption flex shrink-0 items-center gap-2">
         {detail ? <span className="max-w-48 truncate">{detail}</span> : null}
         {badge ? <LifecycleBadge value={badge} /> : null}
       </span>

@@ -171,7 +171,7 @@ export function ProjectsTimeEntryTable({
             <span className="capitalize">{entry.approvalStatus}</span>
           </StatusDot>
           {entry.locked ? (
-            <span className="text-fg-muted text-[11.5px]">Locked</span>
+            <span className="text-fg-muted text-caption">Locked</span>
           ) : null}
         </span>
       ),

@@ -26,7 +26,7 @@ export function ProjectsIntegrationScopePicker({
 }) {
   return (
     <fieldset>
-      <legend className="text-fg text-[12.5px] font-medium">Scopes</legend>
+      <legend className="text-fg text-small font-medium">Scopes</legend>
       <div
         data-slot="integration-scope-picker"
         className="mt-2 flex flex-col gap-2.5"
@@ -45,10 +45,10 @@ export function ProjectsIntegrationScopePicker({
               className="border-line-strong accent-primary mt-0.5 size-4 shrink-0 cursor-pointer rounded"
             />
             <span className="min-w-0">
-              <span className="text-fg block font-mono text-[12px]">
+              <span className="text-fg text-caption block font-mono">
                 {scope}
               </span>
-              <span className="text-fg-muted block text-[11.5px]">
+              <span className="text-fg-muted text-caption block">
                 {SCOPE_DESCRIPTIONS[scope]}
               </span>
             </span>

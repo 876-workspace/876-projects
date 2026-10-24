@@ -43,7 +43,7 @@ export async function ReportDetailData({
     <article className="flex min-w-0 flex-col gap-6">
       <nav
         aria-label="Report provenance"
-        className="text-fg flex flex-wrap gap-3 text-[12.5px]"
+        className="text-fg text-small flex flex-wrap gap-3"
       >
         {project?.data ? (
           <Link className={linkClass} href={`/projects/${project.data.slug}`}>
@@ -82,18 +82,18 @@ export async function ReportDetailData({
             <span className="capitalize">{report.status}</span>
           </StatusDot>
         </div>
-        <p className="text-fg-muted text-[12.5px] capitalize">
+        <p className="text-fg-muted text-small capitalize">
           {report.kind} · {report.result ?? 'Result unknown'}
         </p>
         {execution ? <ExecutionAttribution execution={execution} /> : null}
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           Submitted {new Date(report.submittedAt * 1000).toISOString()}
           {report.finalizedAt === null
             ? ''
             : ` · Finalized ${new Date(report.finalizedAt * 1000).toISOString()}`}
         </p>
         {execution ? (
-          <p className="text-fg text-[12.5px]">
+          <p className="text-fg text-small">
             {execution.accepted
               ? 'Execution accepted'
               : 'Execution not accepted'}{' '}
@@ -110,7 +110,7 @@ export async function ReportDetailData({
       {execution ? (
         <nav
           aria-label="Related delivery evidence"
-          className="text-fg flex flex-wrap gap-4 text-[12.5px]"
+          className="text-fg text-small flex flex-wrap gap-4"
         >
           {execution.parentExecutionId ? (
             <Link
@@ -158,7 +158,7 @@ export async function ReportDetailData({
         <Markdown content={report.bodyMarkdown} />
       </div>
       {report.supersedesReportId ? (
-        <p className="text-fg text-[12.5px]">
+        <p className="text-fg text-small">
           Supersedes{' '}
           <Link
             className={linkClass}
@@ -170,7 +170,7 @@ export async function ReportDetailData({
         </p>
       ) : null}
       <section className="flex flex-col gap-3">
-        <h2 className="text-fg text-[13.5px] font-medium">Report history</h2>
+        <h2 className="text-fg text-small font-medium">Report history</h2>
         {history?.error ? (
           <ProjectsNotice
             title="Report history unavailable"
@@ -178,13 +178,13 @@ export async function ReportDetailData({
           />
         ) : history?.data ? (
           <>
-            <p className="text-fg-muted text-[12.5px]">
+            <p className="text-fg-muted text-small">
               Earlier partial reports remain part of the delivery record. Final
               and superseded states describe each version.
             </p>
             <ol className="flex flex-col gap-2">
               {history.data.data.map((version) => (
-                <li key={version.id} className="text-fg text-[12.5px]">
+                <li key={version.id} className="text-fg text-small">
                   <Link
                     className={linkClass}
                     aria-current={version.id === report.id ? 'page' : undefined}
@@ -204,7 +204,7 @@ export async function ReportDetailData({
             </ol>
             <nav
               aria-label="Report history pagination"
-              className="flex gap-4 text-[12.5px]"
+              className="text-small flex gap-4"
             >
               {query.reportCursor ? (
                 <Link
@@ -225,7 +225,7 @@ export async function ReportDetailData({
             </nav>
           </>
         ) : (
-          <p className="text-fg text-[12.5px]">History context unavailable.</p>
+          <p className="text-fg text-small">History context unavailable.</p>
         )}
       </section>
     </article>

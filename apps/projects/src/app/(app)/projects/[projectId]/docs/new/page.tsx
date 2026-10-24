@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
@@ -12,7 +14,13 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { docsPageHref } from '@/features/docs/docs-tree'
 
-export const metadata = { title: 'Create documentation' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'New doc')
+}
 
 export default async function NewDocsPage({
   params,

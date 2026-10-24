@@ -41,12 +41,13 @@ describe('CapacityListData', () => {
     expect(screen.getByText('40h')).toBeInTheDocument()
   })
 
-  it('falls back to the member id when the directory has no name', async () => {
+  it('never shows the member id when the directory has no name', async () => {
     mocks.labels.mockResolvedValue({ labels: {}, error: null })
 
     render(await CapacityListData({ orgId: 'org_1' }))
 
-    expect(screen.getByText('usr_1')).toBeInTheDocument()
+    expect(screen.getByText('Former member')).toBeInTheDocument()
+    expect(screen.queryByText('usr_1')).not.toBeInTheDocument()
   })
 
   it('banners a directory that could not be read and keeps the table', async () => {

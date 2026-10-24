@@ -83,7 +83,7 @@ export function ProjectsRecordList({
             <tr key={record.id}>
               <td>
                 <Link
-                  className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   href={recordHref(hrefBase, record.id)}
                 >
                   {record.title}
@@ -95,11 +95,11 @@ export function ProjectsRecordList({
                 </StatusDot>
               </td>
               {visibleColumns.map((column) => (
-                <td key={column.fieldKey} className="text-fg text-[12.5px]">
+                <td key={column.fieldKey} className="text-fg text-small">
                   {formatRecordValue(record.values[column.fieldKey])}
                 </td>
               ))}
-              <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+              <td className="text-fg-muted text-caption whitespace-nowrap">
                 {formatDay(record.updatedAt)}
               </td>
             </tr>

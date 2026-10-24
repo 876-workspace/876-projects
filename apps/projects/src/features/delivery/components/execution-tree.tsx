@@ -31,7 +31,7 @@ function ExecutionNode({
     <li className="min-w-0">
       <div className="border-line flex flex-col gap-2 rounded-[10px] border p-3">
         <ExecutionAttribution execution={execution} />
-        <div className="text-fg-muted flex flex-wrap items-center gap-2 text-[11.5px]">
+        <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
           <StatusDot
             tone={
               execution.status === 'failed' ||
@@ -72,7 +72,7 @@ function ExecutionNode({
             </time>
           ) : null}
         </div>
-        <div className="text-fg flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
+        <div className="text-fg text-caption flex flex-wrap gap-x-3 gap-y-1">
           <Link
             className={linkClass}
             href={`/delivery/executions/${execution.id}`}
@@ -101,7 +101,7 @@ function ExecutionNode({
       </div>
       {node.children.length ? (
         <details open className="mt-2">
-          <summary className="text-fg cursor-pointer text-[12.5px]">
+          <summary className="text-fg text-small cursor-pointer">
             {node.children.length} delegated execution
             {node.children.length === 1 ? '' : 's'}
           </summary>
@@ -140,9 +140,7 @@ export function ExecutionTree({
   const roots = buildExecutionTree(executions, reports, checks)
   if (!roots.length)
     return (
-      <p className="text-fg-muted text-[12.5px]">
-        No agent executions recorded.
-      </p>
+      <p className="text-fg-muted text-small">No agent executions recorded.</p>
     )
   return (
     <ul aria-label="Agent executions" className="flex flex-col gap-4">

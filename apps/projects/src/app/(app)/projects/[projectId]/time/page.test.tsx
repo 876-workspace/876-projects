@@ -8,6 +8,19 @@ const mocks = vi.hoisted(() => ({
   requireContext: vi.fn(),
 }))
 
+// The breadcrumb is an async server component that resolves the project
+// name; the page tests render client-side, so it is stubbed.
+vi.mock('../_components/project-breadcrumb', async () => {
+  const { default: Link } = await import('next/link')
+  return {
+    ProjectBreadcrumb: () => (
+      <nav aria-label="Breadcrumb">
+        <Link href="/projects">Projects</Link>
+      </nav>
+    ),
+  }
+})
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/projects/prj_1/time',
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),

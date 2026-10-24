@@ -40,12 +40,12 @@ export default async function SettingsPage() {
                     href={item.href}
                     className="focus-visible:outline-info group flex items-center justify-between gap-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    <span className="text-fg text-[13px] font-medium group-hover:underline">
+                    <span className="text-fg text-small font-medium group-hover:underline">
                       {item.label}
                     </span>
                     <span
                       aria-hidden="true"
-                      className="text-fg-subtle text-[13px]"
+                      className="text-fg-subtle text-small"
                     >
                       →
                     </span>
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
                   key={item.label}
                   className="flex items-center justify-between gap-3 py-2.5"
                 >
-                  <span className="text-fg-subtle text-[13px]">
+                  <span className="text-fg-subtle text-small">
                     {item.label}
                   </span>
                   <StatusDot tone="neutral">Planned</StatusDot>

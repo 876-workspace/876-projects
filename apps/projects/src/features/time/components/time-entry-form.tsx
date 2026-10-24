@@ -126,7 +126,7 @@ export function TimeEntryForm({
       aria-label={editing ? 'Edit time entry' : 'Add time entry'}
       className="min-w-0"
     >
-      <h2 className="text-fg mb-3 text-[13.5px] font-medium">
+      <h2 className="text-fg text-small mb-3 font-medium">
         {editing ? 'Edit entry' : 'Add entry'}
       </h2>
       {error ? (

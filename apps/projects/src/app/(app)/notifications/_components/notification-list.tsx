@@ -30,7 +30,7 @@ export function ProjectsNotificationList({
     return (
       <p
         data-slot="notification-list-empty"
-        className="text-fg-muted py-12 text-center text-[12.5px]"
+        className="text-fg-muted text-small py-12 text-center"
       >
         No notifications yet
       </p>
@@ -60,8 +60,8 @@ export function ProjectsNotificationList({
                   href={href}
                   className={
                     notification.read
-                      ? 'text-fg-muted focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
-                      : 'text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
+                      ? 'text-fg-muted focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
+                      : 'text-fg focus-visible:outline-info text-small rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
                   }
                 >
                   {notification.title}
@@ -70,8 +70,8 @@ export function ProjectsNotificationList({
                 <span
                   className={
                     notification.read
-                      ? 'text-fg-muted text-[12.5px]'
-                      : 'text-fg text-[12.5px] font-medium'
+                      ? 'text-fg-muted text-small'
+                      : 'text-fg text-small font-medium'
                   }
                 >
                   {notification.title}
@@ -81,7 +81,7 @@ export function ProjectsNotificationList({
                 {notification.read ? null : (
                   <StatusDot tone="info">Unread</StatusDot>
                 )}
-                <span className="text-fg-muted text-[11.5px] whitespace-nowrap">
+                <span className="text-fg-muted text-caption whitespace-nowrap">
                   {formatDay(notification.createdAt)}
                 </span>
               </span>
@@ -90,8 +90,8 @@ export function ProjectsNotificationList({
               <p
                 className={
                   notification.read
-                    ? 'text-fg-muted mt-1 text-[11.5px]'
-                    : 'text-fg mt-1 text-[11.5px]'
+                    ? 'text-fg-muted text-caption mt-1'
+                    : 'text-fg text-caption mt-1'
                 }
               >
                 {notification.body}

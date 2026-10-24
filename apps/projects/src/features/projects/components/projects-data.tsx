@@ -10,73 +10,63 @@ import { Plus } from '@876/ui/icons'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { personLabel, type PersonLabels } from '@/lib/people/display'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { StatusChip } from '@/design-system/data/status-dot'
+import {
+  projectHealthTone,
+  projectStatusTone,
+} from '@/design-system/data/status-tones'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-function statusTone(status: Project['status']): StatusTone {
-  switch (status) {
-    case 'active':
-      return 'info'
-    case 'paused':
-      return 'warning'
-    case 'completed':
-      return 'positive'
-    default:
-      return 'neutral'
-  }
+function projectMeta(project: Project): string {
+  return project.description
+    ? `${project.key} · ${project.description}`
+    : project.key
 }
 
-function healthTone(health: Project['health']): StatusTone {
-  switch (health) {
-    case 'on-track':
-      return 'positive'
-    case 'at-risk':
-      return 'warning'
-    case 'off-track':
-      return 'negative'
-    default:
-      return 'neutral'
-  }
-}
-
-function ProjectRow({ project }: { project: Project }) {
+function ProjectRow({
+  project,
+  people,
+}: {
+  project: Project
+  people: PersonLabels
+}) {
   const href = `/projects/${project.id}`
   return (
     <ProjectsTableRow href={href}>
-      <td>
+      <td className="max-w-0 min-w-56">
         <Link
           href={href}
-          className="focus-visible:outline-info text-fg text-body block min-w-0 rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="projects-cell-title focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {project.name}
         </Link>
-        <p className="text-fg-muted mt-0.5 max-w-md truncate text-[11px]">
-          {project.key}
-          {project.description ? ` · ${project.description}` : ''}
-        </p>
+        <span className="projects-cell-meta">{projectMeta(project)}</span>
       </td>
-      <td className="text-fg-muted font-mono text-[11.5px]">
-        {project.leadUserId ?? <span className="text-fg-subtle">—</span>}
+      <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
+        {personLabel(people, project.leadUserId, 'No lead')}
       </td>
       <td>
-        <StatusChip tone={statusTone(project.status)}>
+        <StatusChip tone={projectStatusTone(project.status)}>
           {formatProjectStatus(project.status)}
         </StatusChip>
       </td>
       <td>
-        <StatusChip tone={healthTone(project.health)}>
+        <StatusChip tone={projectHealthTone(project.health)}>
           {formatProjectHealth(project.health)}
         </StatusChip>
       </td>
-      <td className="projects-numeric text-fg-muted text-xs">
-        {formatDate(project.targetDate)}
+      <td className="projects-numeric text-fg-body">
+        {project.targetDate ? formatDate(project.targetDate) : '—'}
       </td>
     </ProjectsTableRow>
   )
@@ -86,18 +76,25 @@ function ProjectMobileRow({ project }: { project: Project }) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="border-line focus-visible:outline-info block border-b px-4 py-3 last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+      className="projects-list-row focus-visible:outline-info focus-visible:outline-2 focus-visible:-outline-offset-2"
     >
-      <span className="text-fg block truncate text-[13px] font-medium">
-        {project.name}
+      <span className="min-w-0 flex-1">
+        <span className="projects-cell-title">{project.name}</span>
+        <span className="projects-cell-meta">
+          {project.key} · {formatProjectStatus(project.status)}
+          {project.targetDate ? ` · ${formatDate(project.targetDate)}` : ''}
+        </span>
       </span>
-      <span className="text-fg-muted mt-0.5 block truncate text-[11.5px]">
-        {project.key} · {formatProjectStatus(project.status)} ·{' '}
+      <StatusChip tone={projectHealthTone(project.health)}>
         {formatProjectHealth(project.health)}
-        {project.targetDate ? ` · ${formatDate(project.targetDate)}` : ''}
-      </span>
+      </StatusChip>
     </Link>
   )
+}
+
+function countLabel(count: number, hasMore: boolean): string {
+  const noun = count === 1 ? 'project' : 'projects'
+  return hasMore ? `First ${count} ${noun}` : `${count} ${noun}`
 }
 
 export async function ProjectsData({
@@ -106,15 +103,25 @@ export async function ProjectsData({
   status: ProjectFilterStatus
 }) {
   const { orgId } = await requireProjectsContext()
-  const result = await projects.projects.list(orgId, {
-    status: status === 'all' ? undefined : status,
-    limit: 100,
-    signal: AbortSignal.timeout(10_000),
-  })
+  const [result, members] = await Promise.all([
+    projects.projects.list(orgId, {
+      status: status === 'all' ? undefined : status,
+      limit: 100,
+      signal: AbortSignal.timeout(10_000),
+    }),
+    loadMemberLabels(orgId),
+  ])
   const rows = result.data?.data ?? []
+  const hasMore = result.data?.has_more ?? false
+  const emptyAction = (
+    <ProjectsButton href="/projects/new" size="sm">
+      <Plus aria-hidden="true" />
+      New project
+    </ProjectsButton>
+  )
 
   return (
-    <div className="flex flex-col gap-3">
+    <>
       {result.error ? (
         <ProjectsNotice
           title="Some project data could not be loaded"
@@ -123,14 +130,14 @@ export async function ProjectsData({
       ) : null}
       <ProjectsTableCard
         ariaLabel="Projects"
-        description={`${rows.length} projects in this view`}
+        description={`${countLabel(rows.length, hasMore)} in this view`}
         footer={
-          result.data?.has_more
+          hasMore
             ? 'More projects are available. Narrow the view to find a project.'
-            : `${rows.length} projects`
+            : undefined
         }
       >
-        <div className="hidden overflow-x-auto sm:block">
+        <div className="hidden sm:block">
           <ProjectsTable
             caption="Projects"
             columns={[
@@ -138,7 +145,11 @@ export async function ProjectsData({
               { key: 'lead', header: 'Lead' },
               { key: 'status', header: 'Status' },
               { key: 'health', header: 'Health' },
-              { key: 'target', header: 'Target' },
+              {
+                key: 'target',
+                header: 'Target',
+                className: 'projects-numeric',
+              },
             ]}
           >
             {rows.length === 0 ? (
@@ -146,34 +157,26 @@ export async function ProjectsData({
                 colSpan={5}
                 title="No projects yet"
                 description="Create a project to start organizing work."
-                action={
-                  <ProjectsButton href="/projects/new" size="sm">
-                    <Plus aria-hidden="true" />
-                    New project
-                  </ProjectsButton>
-                }
+                action={emptyAction}
               />
             ) : (
               rows.map((project) => (
-                <ProjectRow key={project.id} project={project} />
+                <ProjectRow
+                  key={project.id}
+                  project={project}
+                  people={members.labels}
+                />
               ))
             )}
           </ProjectsTable>
         </div>
-        <div className="divide-line border-line divide-y border-y sm:hidden">
+        <div className="projects-list-rows sm:hidden">
           {rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
-              <p className="text-fg text-[13px] font-medium">No projects yet</p>
-              <p className="text-fg-muted text-xs">
-                Create a project to start organizing work.
-              </p>
-              <div className="mt-2.5">
-                <ProjectsButton href="/projects/new" size="sm">
-                  <Plus aria-hidden="true" />
-                  New project
-                </ProjectsButton>
-              </div>
-            </div>
+            <ProjectsEmptyState
+              title="No projects yet"
+              description="Create a project to start organizing work."
+              action={emptyAction}
+            />
           ) : (
             rows.map((project) => (
               <ProjectMobileRow key={project.id} project={project} />
@@ -181,6 +184,6 @@ export async function ProjectsData({
           )}
         </div>
       </ProjectsTableCard>
-    </div>
+    </>
   )
 }

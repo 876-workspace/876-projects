@@ -62,16 +62,16 @@ export async function MyWorkIssues({
       {issues.map((issue) => (
         <li
           key={issue.id}
-          className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-[12.5px]"
+          className="text-small flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5"
         >
           <Link
             href={`/issues/${encodeURIComponent(issue.identifier)}`}
-            className="focus-visible:outline-info shrink-0 rounded-sm font-mono text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="focus-visible:outline-info text-caption shrink-0 rounded-sm font-mono hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {issue.identifier}
           </Link>
           <span className="text-fg min-w-0 flex-1 truncate">{issue.title}</span>
-          <span className="text-fg-muted shrink-0 text-[11.5px]">
+          <span className="text-fg-muted text-caption shrink-0">
             {issue.dueDate === null
               ? issue.status
               : `Due ${formatDate(issue.dueDate)}`}
@@ -100,7 +100,7 @@ export async function MyWorkEvents({
       {events.map((event) => (
         <li
           key={event.id}
-          className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-[12.5px]"
+          className="text-small flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5"
         >
           <Link
             href={`/calendar/events/${encodeURIComponent(event.id)}`}
@@ -108,7 +108,7 @@ export async function MyWorkEvents({
           >
             {event.title}
           </Link>
-          <span className="text-fg-muted shrink-0 text-[11.5px]">
+          <span className="text-fg-muted text-caption shrink-0">
             {event.allDay
               ? formatDate(event.startsAt)
               : formatDateTime(event.startsAt)}
@@ -135,9 +135,9 @@ export async function MyWorkReminders({
   return (
     <ul aria-label="Reminders due" className="divide-line divide-y">
       {reminders.map((reminder) => (
-        <li key={reminder.id} className="space-y-0.5 py-1.5 text-[12.5px]">
+        <li key={reminder.id} className="text-small space-y-0.5 py-1.5">
           <p className="text-fg">{formatReminderTiming(reminder)}</p>
-          <p className="text-fg-muted text-[11.5px]">
+          <p className="text-fg-muted text-caption">
             {formatDateTime(reminder.dueAt)}
           </p>
         </li>

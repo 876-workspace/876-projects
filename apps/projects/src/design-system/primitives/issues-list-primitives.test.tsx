@@ -17,7 +17,7 @@ describe('Issues list primitives', () => {
 
     expect(markup).toContain('aria-label="Search issues"')
     expect(markup).toContain('data-testid="search-icon"')
-    expect(markup).toContain('h-8')
+    expect(markup).toContain('h-control')
   })
 
   it('renders a removable filter chip linking to the cleared URL', () => {

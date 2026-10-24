@@ -77,13 +77,13 @@ export default async function ModuleReportPage({ params }: Props) {
               {(byStatus.data?.byStatus ?? []).map((row) => (
                 <li
                   key={row.key}
-                  className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                  className="text-small flex items-baseline justify-between gap-3 py-2"
                 >
                   <span className="text-fg font-medium">{row.label}</span>
                   <span className="text-fg tabular-nums">{row.count}</span>
                 </li>
               ))}
-              <li className="flex items-baseline justify-between gap-3 py-2 text-[12.5px] font-medium">
+              <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
                 <span className="text-fg">Total</span>
                 <span className="text-fg tabular-nums">
                   {byStatus.data?.total ?? 0}
@@ -112,13 +112,13 @@ export default async function ModuleReportPage({ params }: Props) {
               {(created.data?.perDay ?? []).map((row) => (
                 <li
                   key={row.day}
-                  className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                  className="text-small flex items-baseline justify-between gap-3 py-2"
                 >
                   <span className="text-fg font-medium">{row.day}</span>
                   <span className="text-fg tabular-nums">{row.count}</span>
                 </li>
               ))}
-              <li className="flex items-baseline justify-between gap-3 py-2 text-[12.5px] font-medium">
+              <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
                 <span className="text-fg">Total</span>
                 <span className="text-fg tabular-nums">
                   {created.data?.total ?? 0}

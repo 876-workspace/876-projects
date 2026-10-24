@@ -103,7 +103,7 @@ export async function ExecutionDetailData({
     <div className="flex flex-col gap-6">
       <ExecutionAttribution execution={execution} />
       <nav
-        className="text-fg flex flex-wrap gap-4 text-[12.5px]"
+        className="text-fg text-small flex flex-wrap gap-4"
         aria-label="Execution context"
       >
         <Link className={linkClass} href={`/delivery/runs/${execution.runId}`}>
@@ -135,9 +135,7 @@ export async function ExecutionDetailData({
                 key={label}
                 className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
               >
-                <dt className="text-fg-muted shrink-0 text-[11.5px]">
-                  {label}
-                </dt>
+                <dt className="text-fg-muted text-caption shrink-0">{label}</dt>
                 <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
                   {value}
                 </dd>
@@ -166,13 +164,13 @@ export async function ExecutionDetailData({
             <>
               {execution.parentExecutionId ? (
                 <Link
-                  className={`${linkClass} text-[12.5px]`}
+                  className={`${linkClass} text-small`}
                   href={`/delivery/executions/${execution.parentExecutionId}`}
                 >
                   Parent execution
                 </Link>
               ) : (
-                <p className="text-fg text-[12.5px]">Root execution</p>
+                <p className="text-fg text-small">Root execution</p>
               )}
               <ul className="flex flex-col gap-3">
                 {executions.data.data
@@ -187,9 +185,7 @@ export async function ExecutionDetailData({
                       >
                         <ExecutionAttribution execution={child} />
                       </Link>
-                      <p className="text-fg-muted text-[12.5px]">
-                        {child.status}
-                      </p>
+                      <p className="text-fg-muted text-small">{child.status}</p>
                     </li>
                   ))}
               </ul>
@@ -211,7 +207,7 @@ export async function ExecutionDetailData({
               <Markdown content={step.data.descriptionMarkdown} />
             </div>
           ) : (
-            <p className="text-fg text-[12.5px]">No step assigned.</p>
+            <p className="text-fg text-small">No step assigned.</p>
           )}
           {brief?.error ? (
             <ProjectsNotice
@@ -220,13 +216,13 @@ export async function ExecutionDetailData({
             />
           ) : brief?.data ? (
             <details>
-              <summary className="text-fg cursor-pointer text-[12.5px]">
+              <summary className="text-fg text-small cursor-pointer">
                 {brief.data.title}
               </summary>
               <Markdown content={brief.data.bodyMarkdown} />
             </details>
           ) : (
-            <p className="text-fg text-[12.5px]">No brief assigned.</p>
+            <p className="text-fg text-small">No brief assigned.</p>
           )}
         </ProjectsCard>
       </section>
@@ -249,21 +245,19 @@ export async function ExecutionDetailData({
                     >
                       {report.title}
                     </Link>
-                    <p className="text-fg-muted text-[12.5px]">
+                    <p className="text-fg-muted text-small">
                       #{report.sequence} · {report.kind} · {report.status} ·{' '}
                       {report.result ?? 'Result unknown'}
                     </p>
-                    <p className="text-fg text-[12.5px]">{report.summary}</p>
+                    <p className="text-fg text-small">{report.summary}</p>
                   </li>
                 ))}
               </ul>
               {!reports.data.data.length ? (
-                <p className="text-fg text-[12.5px]">
-                  No reports on this page.
-                </p>
+                <p className="text-fg text-small">No reports on this page.</p>
               ) : null}
               <nav
-                className="flex gap-4 text-[12.5px]"
+                className="text-small flex gap-4"
                 aria-label="Execution report pagination"
               >
                 {query.reportCursor ? (
@@ -301,13 +295,13 @@ export async function ExecutionDetailData({
                 .filter((check) => check.executionId === execution.id)
                 .map((check) => (
                   <li key={check.id}>
-                    <p className="text-fg text-[12.5px] font-medium">
+                    <p className="text-fg text-small font-medium">
                       {check.name} · {check.status}
                     </p>
-                    <code className="text-fg block overflow-x-auto text-[11.5px]">
+                    <code className="text-fg text-caption block overflow-x-auto">
                       {check.command}
                     </code>
-                    <p className="text-fg text-[12.5px]">{check.summary}</p>
+                    <p className="text-fg text-small">{check.summary}</p>
                   </li>
                 ))}
             </ul>
@@ -336,7 +330,7 @@ export async function ExecutionDetailData({
               }}
             />
           ) : (
-            <p className="text-fg text-[12.5px]">Run context unavailable.</p>
+            <p className="text-fg text-small">Run context unavailable.</p>
           )}
         </ProjectsCard>
       </section>

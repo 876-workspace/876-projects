@@ -54,7 +54,7 @@ export function IntegrationClientsManager({ clients }: Props) {
           data-slot="integration-client-manage-row"
           className="border-line flex flex-wrap items-center gap-2 rounded-[14px] border px-4 py-2.5"
         >
-          <span className="text-fg min-w-0 flex-1 truncate text-[12.5px] font-medium">
+          <span className="text-fg text-small min-w-0 flex-1 truncate font-medium">
             {client.name}
           </span>
           <ProjectsButton

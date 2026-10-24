@@ -50,12 +50,12 @@ export function ProjectsCustomModuleList({
             <tr key={module.id}>
               <td>
                 <Link
-                  className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   href={moduleHref(hrefBase, module.id)}
                 >
                   {module.pluralName}
                 </Link>
-                <p className="text-fg-muted mt-0.5 font-mono text-[11.5px]">
+                <p className="text-fg-muted text-caption mt-0.5 font-mono">
                   {module.key}
                 </p>
               </td>
@@ -64,15 +64,15 @@ export function ProjectsCustomModuleList({
                   {formatScope(module.scope)}
                 </StatusDot>
               </td>
-              <td className="text-fg text-[12.5px] tabular-nums">
+              <td className="text-fg text-small tabular-nums">
                 {module.fieldCount}{' '}
                 {module.fieldCount === 1 ? 'field' : 'fields'}
               </td>
-              <td className="text-fg text-[12.5px] tabular-nums">
+              <td className="text-fg text-small tabular-nums">
                 {module.recordCount}{' '}
                 {module.recordCount === 1 ? 'record' : 'records'}
               </td>
-              <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+              <td className="text-fg-muted text-caption whitespace-nowrap">
                 {formatDay(module.updatedAt)}
               </td>
             </tr>

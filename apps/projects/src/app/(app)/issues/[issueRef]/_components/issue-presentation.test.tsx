@@ -120,7 +120,7 @@ describe('IssueOverview', () => {
     expect(markup).toContain('Description')
     expect(markup).toContain('production')
     expect(markup).toContain('Criteria panel')
-    expect(markup).toContain('rounded-card')
+    expect(markup).toContain('projects-card')
   })
 
   it('renders container progress for container types', () => {

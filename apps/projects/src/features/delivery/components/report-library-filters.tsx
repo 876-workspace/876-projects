@@ -47,7 +47,7 @@ export async function ReportLibraryFilters({
         { key: 'to', label: 'Submitted through (UTC)', type: 'date' },
       ].map((field) => (
         <label key={field.key} className="flex flex-col gap-1">
-          <span className="text-fg-muted text-[11.5px] font-medium">
+          <span className="text-fg-muted text-caption font-medium">
             {field.label}
           </span>
           <ProjectsInput
@@ -64,7 +64,7 @@ export async function ReportLibraryFilters({
         </label>
       ))}
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">Project</span>
+        <span className="text-fg-muted text-caption font-medium">Project</span>
         <ProjectsNativeSelect
           name="projectId"
           defaultValue={value('projectId')}
@@ -115,7 +115,7 @@ export async function ReportLibraryFilters({
         { key: 'result', label: 'Result', options: REPORT_RESULTS },
       ].map((field) => (
         <label key={field.key} className="flex flex-col gap-1">
-          <span className="text-fg-muted text-[11.5px] font-medium">
+          <span className="text-fg-muted text-caption font-medium">
             {field.label}
           </span>
           <ProjectsNativeSelect
@@ -135,7 +135,7 @@ export async function ReportLibraryFilters({
       <div className="flex items-end gap-4">
         <ProjectsButton type="submit">Apply filters</ProjectsButton>
         <Link
-          className="focus-visible:outline-info rounded-sm pb-2 text-[12.5px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info text-small rounded-sm pb-2 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/reports/delivery"
         >
           Clear

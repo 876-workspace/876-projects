@@ -37,7 +37,7 @@ export function ProjectsMetricsSummaryPanel({
   if (summary.windows.length === 0) {
     return (
       <ProjectsCard>
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small py-12 text-center">
           No metrics yet
         </p>
       </ProjectsCard>
@@ -58,7 +58,7 @@ export function ProjectsMetricsSummaryPanel({
               return (
                 <div
                   key={section.key}
-                  className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                  className="text-small flex items-baseline justify-between gap-3 py-2"
                 >
                   <dt className="text-fg font-medium">{section.label}</dt>
                   <dd className="text-fg-muted tabular-nums">

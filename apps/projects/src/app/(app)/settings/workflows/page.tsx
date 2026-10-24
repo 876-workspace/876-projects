@@ -34,7 +34,7 @@ export default async function WorkflowsPage() {
         footer={`${types.length} types in this view`}
       >
         {types.length === 0 && !result.error ? (
-          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+          <p className="text-fg-muted text-small py-12 text-center">
             No work item types yet
           </p>
         ) : (
@@ -44,12 +44,12 @@ export default async function WorkflowsPage() {
                 key={type.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5"
               >
-                <span className="text-fg text-[12.5px] font-medium">
+                <span className="text-fg text-small font-medium">
                   {type.name}
                 </span>
                 <Link
                   href={`/settings/workflows/${encodeURIComponent(type.id)}`}
-                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="focus-visible:outline-info text-caption rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   Edit blueprint
                 </Link>

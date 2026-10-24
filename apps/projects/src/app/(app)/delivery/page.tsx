@@ -38,11 +38,11 @@ export default async function DeliveryLandingPage() {
       <section aria-labelledby="delivery-active">
         <h2
           id="delivery-active"
-          className="text-fg mb-1 text-[13.5px] font-medium"
+          className="text-fg text-small mb-1 font-medium"
         >
           Delivery attempts
         </h2>
-        <p className="text-fg-muted mb-3 text-[12.5px]">
+        <p className="text-fg-muted text-small mb-3">
           Live work requires a fresh observed runtime. Unfinished attempts
           without a signal remain visible for recovery.
         </p>

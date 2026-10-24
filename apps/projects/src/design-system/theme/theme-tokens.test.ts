@@ -91,9 +91,10 @@ describe('Projects design tokens', () => {
     expect(tokens).toContain('--projects-primary: #2b2b2d;')
     expect(tokens).toContain('--projects-radius-card: 20px;')
     expect(tokens).toContain('--projects-negative: #e5338a;')
-    expect(tokens).toContain('--projects-backdrop: #dadada;')
     expect(tokens).toContain('--projects-card: #f8f8f8;')
-    expect(tokens).toContain('--projects-radius-shell: 28px;')
+    // The app is never framed: no outer backdrop or shell radius tokens.
+    expect(tokens).not.toContain('--projects-backdrop')
+    expect(tokens).not.toContain('--projects-radius-shell')
     expect(tokens).toContain('--projects-frame: #f2f2f2;')
   })
 
@@ -107,7 +108,7 @@ describe('Projects design tokens', () => {
     expect(theme).toContain('--shadow-raised: var(--projects-shadow-raised);')
     expect(theme).toContain('--shadow-pop: var(--projects-shadow-pop);')
     expect(theme).toContain('--text-display: 56px;')
-    expect(theme).toContain('--text-display--font-weight: 500;')
+    expect(theme).toContain('--text-display--font-weight: 400;')
   })
 
   it('keeps dark working under both theme triggers until the cutover', () => {

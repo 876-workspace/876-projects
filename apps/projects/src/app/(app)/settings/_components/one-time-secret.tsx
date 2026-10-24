@@ -23,13 +23,13 @@ export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
       className="border-line bg-card flex flex-col gap-3 rounded-[18px] border p-5"
       aria-label="New client secret"
     >
-      <h3 className="text-fg text-[13px] font-medium">Client secret created</h3>
-      <p className="text-fg-muted text-[12.5px]">
+      <h3 className="text-fg text-small font-medium">Client secret created</h3>
+      <p className="text-fg-muted text-small">
         Copy the secret now — it will not be shown again.
       </p>
       <code
         data-slot="one-time-secret-value"
-        className="bg-surface-2 text-fg block rounded-[9px] px-3 py-2 font-mono text-[12.5px] break-all"
+        className="bg-surface-2 text-fg text-small block rounded-[9px] px-3 py-2 font-mono break-all"
       >
         {secret}
       </code>

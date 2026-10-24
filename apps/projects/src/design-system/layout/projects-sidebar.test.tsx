@@ -204,8 +204,8 @@ describe('ProjectsSidebar', () => {
     const avatar = document.querySelector(
       'aside img[src="https://example.com/avatar.png"]'
     )
-    expect(avatar).toHaveAttribute('width', '28')
-    expect(avatar).toHaveAttribute('height', '28')
+    expect(avatar).toHaveAttribute('width', '36')
+    expect(avatar).toHaveAttribute('height', '36')
   })
 
   it('opens the account menu with orgs, install, and sign out', () => {

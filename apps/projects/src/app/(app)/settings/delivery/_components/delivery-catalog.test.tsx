@@ -8,11 +8,9 @@ describe('DeliveryCatalog', () => {
     render(<DeliveryCatalog />)
 
     for (const title of ['Providers', 'Harnesses', 'Models']) {
-      expect(
-        screen.getByRole('heading', { name: title })
-      ).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
     }
-    const cards = document.querySelectorAll('.rounded-card')
+    const cards = document.querySelectorAll('.projects-card')
     expect(cards.length).toBeGreaterThanOrEqual(3)
   })
 })

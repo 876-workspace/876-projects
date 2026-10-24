@@ -98,10 +98,10 @@ export function TimesheetCard({
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-fg text-[13px] font-medium tabular-nums">
+            <p className="text-fg text-small font-medium tabular-nums">
               {timesheet.periodStart} – {timesheet.periodEnd}
             </p>
-            <p className="text-fg-muted text-[11.5px]">
+            <p className="text-fg-muted text-caption">
               {entries.length} {entries.length === 1 ? 'entry' : 'entries'} ·{' '}
               {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
               {submittedBy ? ` · by ${submittedBy}` : ''}
@@ -113,11 +113,11 @@ export function TimesheetCard({
               <span className="capitalize">{status}</span>
             </StatusDot>
             {locked ? (
-              <span className="text-fg-muted text-[11.5px]">Locked</span>
+              <span className="text-fg-muted text-caption">Locked</span>
             ) : null}
           </span>
         </div>
-        <ul className="divide-line divide-y text-[12.5px]">
+        <ul className="divide-line text-small divide-y">
           {entries.map((entry) => (
             <li
               key={entry.id}

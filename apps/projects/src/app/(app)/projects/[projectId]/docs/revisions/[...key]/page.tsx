@@ -6,6 +6,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../../_components/project-tabs'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
@@ -39,7 +40,7 @@ export default async function DocsRevisionsPage({
   if (detail.error?.code === 'projects/docs-page-not-found') notFound()
   if (detail.error)
     return (
-      <div className="projects-page flex flex-col gap-5">
+      <div className="projects-page">
         <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs page unavailable"
@@ -49,17 +50,13 @@ export default async function DocsRevisionsPage({
     )
   const page = detail.data.page
   return (
-    <div className="projects-page flex flex-col gap-5">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+    <div className="projects-page">
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <nav
           aria-label="Breadcrumb"
-          className="text-fg-muted min-w-0 truncate text-[13px]"
+          className="text-fg-muted text-small min-w-0 truncate"
         >
           <Link href={base} className="hover:text-fg">
             Docs

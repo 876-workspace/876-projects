@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { milestoneMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { EditMilestoneData } from '@/features/projects/components/edit-milestone-data'
@@ -11,7 +12,13 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ milestoneId: string }> }
 
-export const metadata: Metadata = { title: 'Edit milestone' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ milestoneId: string }>
+}): Promise<Metadata> {
+  return milestoneMetadata(params, 'Edit')
+}
 
 export default async function EditMilestonePage({ params }: Props) {
   await requireAppAccess({ module: 'milestones', permission: 'projects.edit' })

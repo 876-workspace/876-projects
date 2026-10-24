@@ -33,7 +33,7 @@ export function PlanActions({
     else router.refresh()
   }
   return (
-    <div className="flex flex-col gap-3 text-[12.5px]">
+    <div className="text-small flex flex-col gap-3">
       {error ? (
         <ProjectsNotice
           title="The plan was not updated"

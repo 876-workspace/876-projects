@@ -45,7 +45,7 @@ export function IssueDevelopmentLinksPanel({
                   : link.url)}
             </a>
             {link.state ? (
-              <span className="text-fg-muted shrink-0 text-[11px] capitalize">
+              <span className="text-fg-muted text-tiny shrink-0 capitalize">
                 {link.state}
               </span>
             ) : null}

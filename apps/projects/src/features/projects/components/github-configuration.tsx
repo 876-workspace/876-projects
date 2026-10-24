@@ -143,7 +143,7 @@ export function GitHubConfiguration({
         className="border-line flex flex-col gap-4 rounded-[14px] border p-4"
       >
         <legend>Project repositories</legend>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Existing repository
           <ProjectsNativeSelect
             value={associatedRepository}
@@ -168,7 +168,7 @@ export function GitHubConfiguration({
         >
           Associate repository
         </ProjectsButton>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           New repository name
           <ProjectsInput
             value={newRepositoryName}
@@ -176,7 +176,7 @@ export function GitHubConfiguration({
             placeholder="owner/repository"
           />
         </label>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Default branch
           <ProjectsInput
             value={defaultBranch}
@@ -200,7 +200,7 @@ export function GitHubConfiguration({
         className="border-line flex flex-col gap-4 rounded-[14px] border p-4"
       >
         <legend>Publication policy and mappings</legend>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Publication policy
           <ProjectsNativeSelect
             value={policy}
@@ -221,7 +221,7 @@ export function GitHubConfiguration({
           Manual and Suggest require an explicit Publish action. Automatic
           publication is reserved for a later rollout.
         </p>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Primary repository
           <ProjectsNativeSelect
             value={primary}
@@ -236,7 +236,7 @@ export function GitHubConfiguration({
           </ProjectsNativeSelect>
         </label>
         {workItemTypes.map((item) => (
-          <label className="grid gap-1.5 text-[12.5px]" key={item.key}>
+          <label className="text-small grid gap-1.5" key={item.key}>
             {item.name}
             <ProjectsNativeSelect
               value={mappings[item.key] ?? ''}
@@ -256,7 +256,7 @@ export function GitHubConfiguration({
             </ProjectsNativeSelect>
           </label>
         ))}
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Public label mappings
           <ProjectsTextarea
             value={labels}
@@ -289,7 +289,7 @@ export function GitHubConfiguration({
             first.
           </p>
         )}
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           Projects repository
           <ProjectsNativeSelect
             value={repository}
@@ -303,7 +303,7 @@ export function GitHubConfiguration({
             ))}
           </ProjectsNativeSelect>
         </label>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           GitHub installation ID
           <ProjectsInput
             inputMode="numeric"
@@ -311,7 +311,7 @@ export function GitHubConfiguration({
             onChange={(event) => setInstallation(event.target.value)}
           />
         </label>
-        <label className="grid gap-1.5 text-[12.5px]">
+        <label className="text-small grid gap-1.5">
           GitHub repository ID
           <ProjectsInput
             inputMode="numeric"

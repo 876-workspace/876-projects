@@ -552,7 +552,7 @@ function IssueForm({
           />
         ) : null}
         {ruleFields.length > 0 ? (
-          <ul aria-label="Fields to complete" className="text-fg text-[12.5px]">
+          <ul aria-label="Fields to complete" className="text-fg text-small">
             {ruleFields.map((fieldKey) => (
               <li key={fieldKey}>
                 {descriptorLabel(layoutDescriptors, fieldKey)}
@@ -934,7 +934,7 @@ function IssueForm({
             {labels.map((label) => (
               <label
                 key={label.id}
-                className="text-fg flex items-center gap-2 text-[12.5px]"
+                className="text-fg text-small flex items-center gap-2"
               >
                 <input
                   type="checkbox"
@@ -1046,7 +1046,7 @@ function CustomFieldControl({
           {options.map((option) => (
             <label
               key={option.key}
-              className="text-fg flex items-center gap-2 text-[12.5px]"
+              className="text-fg text-small flex items-center gap-2"
             >
               <input
                 type="checkbox"

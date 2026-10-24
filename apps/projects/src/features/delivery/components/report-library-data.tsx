@@ -44,7 +44,7 @@ export async function ReportLibraryData({
     )
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         Newest submissions first · {result.data.data.length} reports on this
         page
       </p>

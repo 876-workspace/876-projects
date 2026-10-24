@@ -78,23 +78,23 @@ export function CycleHeader({
         ) : null}
       </div>
       <ProjectsCard>
-        <dl className="grid gap-4 text-[12.5px] sm:grid-cols-2">
+        <dl className="text-small grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-fg-muted text-[11.5px]">Focus</dt>
+            <dt className="text-fg-muted text-caption">Focus</dt>
             <dd className="text-fg">{cycle.focus ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-[11.5px]">Project</dt>
+            <dt className="text-fg-muted text-caption">Project</dt>
             <dd>{projectName ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-[11.5px]">Dates</dt>
+            <dt className="text-fg-muted text-caption">Dates</dt>
             <dd>
               {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
             </dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-[11.5px]">Progress</dt>
+            <dt className="text-fg-muted text-caption">Progress</dt>
             <dd>
               {cycle.progress.completed}/{cycle.progress.total} ·{' '}
               {cycle.progress.completedEstimatePoints}/
@@ -102,12 +102,12 @@ export function CycleHeader({
             </dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-[11.5px]">Throughput</dt>
+            <dt className="text-fg-muted text-caption">Throughput</dt>
             <dd>{cycle.throughput.completedInWindow} completed in window</dd>
           </div>
         </dl>
         {cycle.description ? (
-          <div className="text-fg-muted mt-4 text-[12.5px]">
+          <div className="text-fg-muted text-small mt-4">
             {cycle.description}
           </div>
         ) : null}

@@ -22,18 +22,18 @@ export function ProjectsSectionHeading({
       <div className="flex min-w-0 items-baseline gap-2">
         <h2
           id={id}
-          className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]"
+          className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]"
         >
           {title}
         </h2>
         {detail ? (
-          <span className="text-fg-muted truncate text-[11px]">{detail}</span>
+          <span className="text-fg-muted text-tiny truncate">{detail}</span>
         ) : null}
       </div>
       {href ? (
         <Link
           href={href}
-          className="text-fg-muted hover:text-fg shrink-0 text-[11.5px] font-medium"
+          className="text-fg-muted hover:text-fg text-caption shrink-0 font-medium"
         >
           See all
         </Link>

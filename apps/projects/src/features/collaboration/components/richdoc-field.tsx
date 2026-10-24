@@ -105,7 +105,7 @@ export function ReferencePicker({
     >
       <div className="bg-surface border-line shadow-modal flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] sm:max-w-lg sm:rounded-[18px]">
         <div className="flex items-center justify-between">
-          <h2 className="text-fg text-[13.5px] font-medium">
+          <h2 className="text-fg text-small font-medium">
             Pick a project reference
           </h2>
           <ProjectsButton
@@ -126,7 +126,7 @@ export function ReferencePicker({
         <div className="flex flex-col gap-1">
           <label
             htmlFor="rd-ref-type"
-            className="text-fg text-[12.5px] font-medium"
+            className="text-fg text-small font-medium"
           >
             Target type
           </label>
@@ -152,7 +152,7 @@ export function ReferencePicker({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="rd-ref-search"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Search issues
             </label>
@@ -185,7 +185,7 @@ export function ReferencePicker({
                   <li key={match.id}>
                     <button
                       type="button"
-                      className="hover:bg-surface-2 text-fg w-full rounded px-2 py-1 text-left text-[12.5px]"
+                      className="hover:bg-surface-2 text-fg text-small w-full rounded px-2 py-1 text-left"
                       onClick={() => selectMatch(match)}
                     >
                       {match.identifier} · {match.title}
@@ -197,10 +197,7 @@ export function ReferencePicker({
           </div>
         ) : null}
         <div className="flex flex-col gap-1">
-          <label
-            htmlFor="rd-ref-id"
-            className="text-fg text-[12.5px] font-medium"
-          >
+          <label htmlFor="rd-ref-id" className="text-fg text-small font-medium">
             Target ID
           </label>
           <div className="flex gap-2">
@@ -225,13 +222,13 @@ export function ReferencePicker({
             ) : null}
           </div>
           {status ? (
-            <p className="text-fg-muted text-[11.5px]">Status: {status}</p>
+            <p className="text-fg-muted text-caption">Status: {status}</p>
           ) : null}
         </div>
         <div className="flex flex-col gap-1">
           <label
             htmlFor="rd-ref-title"
-            className="text-fg text-[12.5px] font-medium"
+            className="text-fg text-small font-medium"
           >
             Fallback title
           </label>

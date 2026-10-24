@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown } from '@876/ui/icons'
 
 /**
- * Compact filter select. By default each option navigates to its fixed href.
+ * Filter select, styled as a filled secondary control (Last 12 months in
+ * the reference). By default each option navigates to its fixed href.
  * With `paramKey` set, options instead set that query param while preserving
  * the other current params (and clearing pagination cursors); `defaultValue`
  * is expressed as an absent param.
@@ -56,7 +57,7 @@ export function ProjectsFilterSelect<T extends string>({
           )
           if (next) router.push(next.href)
         }}
-        className="focus-visible:outline-info border-line bg-surface text-fg rounded-control text-small hover:border-line-strong h-8 max-w-full min-w-0 cursor-pointer appearance-none border pr-7 pl-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info bg-secondary text-fg rounded-control text-small hover:bg-secondary-hover h-control max-w-full min-w-0 cursor-pointer appearance-none pr-8 pl-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -66,7 +67,7 @@ export function ProjectsFilterSelect<T extends string>({
       </select>
       <ChevronDown
         aria-hidden="true"
-        className="text-fg-muted pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2"
+        className="text-fg-muted pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2"
       />
     </span>
   )

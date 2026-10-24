@@ -34,9 +34,7 @@ export function ActivityTimeline({
   )
   if (!events.length)
     return (
-      <p className="text-fg-muted text-[12.5px]">
-        No delivery activity recorded.
-      </p>
+      <p className="text-fg-muted text-small">No delivery activity recorded.</p>
     )
   return (
     <ol className="flex flex-col gap-4">
@@ -67,10 +65,7 @@ export function ActivityTimeline({
         const linkClass =
           'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
         return (
-          <li
-            key={event.id}
-            className="border-line border-l-2 pl-3 text-[12.5px]"
-          >
+          <li key={event.id} className="border-line text-small border-l-2 pl-3">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               <Link
                 href={subjectHref(event)}

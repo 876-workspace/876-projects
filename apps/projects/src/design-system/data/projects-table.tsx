@@ -59,12 +59,12 @@ export function ProjectsTableEmpty({
   return (
     <tr>
       <td colSpan={colSpan}>
-        <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
-          <p className="text-fg text-[13px] font-medium">{title}</p>
+        <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+          <p className="text-fg text-small font-medium">{title}</p>
           {description ? (
-            <p className="text-fg-muted max-w-sm text-xs">{description}</p>
+            <p className="text-fg-muted text-caption max-w-sm">{description}</p>
           ) : null}
-          {action ? <div className="mt-2.5">{action}</div> : null}
+          {action ? <div className="mt-3">{action}</div> : null}
         </div>
       </td>
     </tr>
@@ -79,11 +79,11 @@ export function ProjectsTableSkeleton({
   columns: number
 }) {
   return (
-    <div aria-hidden="true" className="px-4 py-2">
+    <div aria-hidden="true" className="px-2.5 py-1">
       {Array.from({ length: rows }, (_, row) => (
         <div
           key={row}
-          className="border-line flex items-center gap-3 border-b py-3 last:border-b-0"
+          className="border-line flex h-12 items-center gap-3 border-b last:border-b-0"
         >
           <div className="bg-fg/[0.06] h-3 w-1/4 animate-pulse rounded" />
           {Array.from({ length: columns - 1 }, (_, column) => (

@@ -28,14 +28,14 @@ function StatusBreakdownView({
   const largest = rows.reduce((top, row) => Math.max(top, row.count), 0)
 
   if (rows.length === 0) {
-    return <p className="text-fg-muted text-[12.5px]">No items</p>
+    return <p className="text-fg-muted text-small">No items</p>
   }
 
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((row) => (
         <li key={row.statusKey} className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+          <div className="text-small flex items-baseline justify-between gap-3">
             <span className="text-fg font-medium">{row.label}</span>
             <span className="text-fg tabular-nums">{row.count}</span>
           </div>
@@ -61,7 +61,7 @@ function RecentRecordsView({
   records: { id: string; title: string; statusKey: string; updatedAt: number }[]
 }) {
   if (records.length === 0) {
-    return <p className="text-fg-muted text-[12.5px]">No items</p>
+    return <p className="text-fg-muted text-small">No items</p>
   }
 
   return (
@@ -70,12 +70,12 @@ function RecentRecordsView({
         <li
           key={record.id}
           data-slot="widget-recent-record"
-          className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+          className="text-small flex items-baseline justify-between gap-3 py-2"
         >
           <span className="text-fg min-w-0 flex-1 truncate font-medium">
             {record.title}
           </span>
-          <span className="text-fg-muted shrink-0 text-[11.5px]">
+          <span className="text-fg-muted text-caption shrink-0">
             {record.statusKey} · {formatDay(record.updatedAt)}
           </span>
         </li>
@@ -98,8 +98,8 @@ export function ProjectsDashboardWidget({
         data-slot="dashboard-widget"
         className="border-line bg-card flex flex-col gap-1 rounded-[18px] border p-5"
       >
-        <h3 className="text-fg text-[13px] font-medium">{widget.title}</h3>
-        <p className="text-fg-muted text-[12.5px]">Widget data mismatch</p>
+        <h3 className="text-fg text-small font-medium">{widget.title}</h3>
+        <p className="text-fg-muted text-small">Widget data mismatch</p>
       </section>
     )
   }
@@ -109,7 +109,7 @@ export function ProjectsDashboardWidget({
       data-slot="dashboard-widget"
       className="border-line bg-card flex flex-col gap-3 rounded-[18px] border p-5"
     >
-      <h3 className="text-fg text-[13px] font-medium">{widget.title}</h3>
+      <h3 className="text-fg text-small font-medium">{widget.title}</h3>
       {data.kind === 'record-count' ? (
         <RecordCountView count={data.count} />
       ) : data.kind === 'status-breakdown' ? (

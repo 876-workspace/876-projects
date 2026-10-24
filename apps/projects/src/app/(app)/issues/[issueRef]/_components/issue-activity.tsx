@@ -37,7 +37,7 @@ export function IssueActivityTimeline({
                 className="relative grid gap-1 pb-5 pl-5 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
               >
                 <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                <p className="text-fg min-w-0 text-[12.5px]">
+                <p className="text-fg text-small min-w-0">
                   <span className="font-medium">
                     {event.actorType === 'agent'
                       ? `${event.actorId ?? 'Agent'} (AI)`
@@ -72,7 +72,7 @@ export function IssueActivityTimeline({
                   ) : null}
                 </p>
                 <time
-                  className="text-fg-muted text-[11.5px] sm:text-right"
+                  className="text-fg-muted text-caption sm:text-right"
                   dateTime={new Date(event.createdAt * 1000).toISOString()}
                 >
                   {formatDateTime(event.createdAt)}
@@ -81,7 +81,7 @@ export function IssueActivityTimeline({
             ))}
           </ol>
         ) : (
-          <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
+          <p className="text-fg-muted text-small">No activity yet.</p>
         )}
       </ProjectsCard>
     </ProjectsSection>

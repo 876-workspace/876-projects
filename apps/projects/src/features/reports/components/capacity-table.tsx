@@ -36,16 +36,14 @@ export function CapacityTable({ rows }: { rows: CapacityRow[] }) {
         ) : (
           rows.map((row) => (
             <tr key={row.id}>
-              <td className="text-fg text-[12.5px] font-medium">
-                {row.member}
-              </td>
-              <td className="text-fg text-right text-[12.5px] tabular-nums">
+              <td className="text-fg text-small font-medium">{row.member}</td>
+              <td className="text-fg text-small text-right tabular-nums">
                 {`${formatMinutesAsHours(row.minutesPerWeek)}h`}
               </td>
-              <td className="text-fg text-[12.5px]">
+              <td className="text-fg text-small">
                 {formatDay(row.effectiveFrom)}
               </td>
-              <td className="text-fg text-[12.5px]">
+              <td className="text-fg text-small">
                 {row.effectiveTo === null ? (
                   <span className="text-fg-muted">—</span>
                 ) : (
@@ -54,7 +52,7 @@ export function CapacityTable({ rows }: { rows: CapacityRow[] }) {
               </td>
               <td className="text-right">
                 <Link
-                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="focus-visible:outline-info text-caption rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   href={editHref(row.id)}
                 >
                   Edit

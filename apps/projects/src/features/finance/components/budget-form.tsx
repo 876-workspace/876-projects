@@ -130,12 +130,14 @@ export function BudgetForm(props: Props) {
       editing && budget
         ? await financeClient.updateBudget(props.projectId, budget.id, {
             ...payload,
-            milestoneId: scope === 'milestone' ? milestoneId.trim() || null : null,
+            milestoneId:
+              scope === 'milestone' ? milestoneId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
           })
         : await financeClient.createBudget(props.projectId, {
             scope,
-            milestoneId: scope === 'milestone' ? milestoneId.trim() || null : null,
+            milestoneId:
+              scope === 'milestone' ? milestoneId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
             ...payload,
           })
@@ -209,7 +211,7 @@ export function BudgetForm(props: Props) {
 
       <ProjectsFormRow label="Type" htmlFor="budget-kind-amount" required>
         <div className="flex gap-4">
-          <label className="text-fg flex items-center gap-2 text-[12.5px]">
+          <label className="text-fg text-small flex items-center gap-2">
             <input
               id="budget-kind-amount"
               type="radio"
@@ -220,7 +222,7 @@ export function BudgetForm(props: Props) {
             />
             Amount
           </label>
-          <label className="text-fg flex items-center gap-2 text-[12.5px]">
+          <label className="text-fg text-small flex items-center gap-2">
             <input
               id="budget-kind-hours"
               type="radio"

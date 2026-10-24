@@ -156,7 +156,7 @@ export function ProjectsLayoutRenderer({
                 <label
                   key={option.value}
                   htmlFor={optionId}
-                  className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+                  className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
                 >
                   <input
                     id={optionId}
@@ -243,7 +243,7 @@ export function ProjectsLayoutRenderer({
           data-slot="layout-section"
           className="flex flex-col gap-3"
         >
-          <h3 className="text-fg text-[13px] font-medium">{section.title}</h3>
+          <h3 className="text-fg text-small font-medium">{section.title}</h3>
           <div
             data-columns={section.columns}
             className={cn(

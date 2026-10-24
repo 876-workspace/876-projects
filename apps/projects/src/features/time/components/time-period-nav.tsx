@@ -25,7 +25,7 @@ export function TimePeriodNav({
         Previous
       </ProjectsButton>
       <span
-        className="text-fg text-[12.5px] font-medium tabular-nums"
+        className="text-fg text-small font-medium tabular-nums"
         data-period-range
       >
         {formatTimePeriod(period)}
@@ -39,7 +39,7 @@ export function TimePeriodNav({
       {onCurrentPeriod ? null : (
         <Link
           href={timePeriodHref(current)}
-          className="focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           This week
         </Link>

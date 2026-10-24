@@ -80,7 +80,7 @@ export function WebhookCreateForm({ eventOptions }: Props) {
         <ProjectsWebhookEventPicker options={eventOptions} />
         <label
           htmlFor="webhook-endpoint-enabled"
-          className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+          className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
         >
           <input
             id="webhook-endpoint-enabled"

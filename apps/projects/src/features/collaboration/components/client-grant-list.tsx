@@ -22,7 +22,7 @@ export function ClientGrantList({
 
   if (grants.length === 0) {
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No client grants yet
       </p>
     )
@@ -45,12 +45,10 @@ export function ClientGrantList({
           className="border-line rounded-[10px] border px-4 py-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-fg text-[12.5px] font-medium">
+            <span className="text-fg text-small font-medium">
               {grant.userLabel}
             </span>
-            <StatusDot
-              tone={grant.revokedAt === null ? 'positive' : 'neutral'}
-            >
+            <StatusDot tone={grant.revokedAt === null ? 'positive' : 'neutral'}>
               {grant.revokedAt === null ? 'Active' : 'Revoked'}
             </StatusDot>
           </div>

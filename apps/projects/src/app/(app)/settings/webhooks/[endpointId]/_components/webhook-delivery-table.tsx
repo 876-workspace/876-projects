@@ -51,7 +51,7 @@ export function ProjectsWebhookDeliveryTable({
       ) : (
         deliveries.map((delivery) => (
           <tr key={delivery.id}>
-            <td className="text-fg font-mono text-[11.5px]">
+            <td className="text-fg text-caption font-mono">
               {delivery.eventType}
             </td>
             <td>
@@ -59,17 +59,17 @@ export function ProjectsWebhookDeliveryTable({
                 {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
               </StatusDot>
             </td>
-            <td className="text-fg-muted text-right text-[12.5px] tabular-nums">
+            <td className="text-fg-muted text-small text-right tabular-nums">
               {delivery.responseCode === null ? (
                 <span>—</span>
               ) : (
                 <span>{delivery.responseCode}</span>
               )}
             </td>
-            <td className="text-fg text-right text-[12.5px] tabular-nums">
+            <td className="text-fg text-small text-right tabular-nums">
               {delivery.attempt}
             </td>
-            <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+            <td className="text-fg-muted text-caption whitespace-nowrap">
               {delivery.nextAttemptAt === null ? (
                 <span>—</span>
               ) : (

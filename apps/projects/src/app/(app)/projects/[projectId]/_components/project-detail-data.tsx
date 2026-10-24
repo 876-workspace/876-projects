@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import type { Project } from '@876/projects/contracts'
@@ -8,8 +7,6 @@ import {
   formatProjectHealth,
   formatProjectStatus,
 } from '@876/projects-ui/status-badges'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon } from '@876/ui/icons'
 
 import { FollowData } from '@/features/collaboration/components/follow-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
@@ -17,7 +14,6 @@ import { ProjectCustomFieldsPanel } from '@/features/projects/components/project
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { projectsButtonClass } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   ProjectsSection,
@@ -26,40 +22,22 @@ import {
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { IssuesTable } from '@/design-system/data/issues-table'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { StatusChip } from '@/design-system/data/status-dot'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
+  projectHealthTone,
+  projectStatusTone,
+} from '@/design-system/data/status-tones'
+import { personLabel } from '@/lib/people/display'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectTabsData } from './project-tabs'
-import { ProjectIdentityControls } from '@/features/projects/components/project-identity-controls'
+import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
 
-function statusTone(status: Project['status']): StatusTone {
-  switch (status) {
-    case 'active':
-      return 'info'
-    case 'paused':
-      return 'warning'
-    case 'completed':
-      return 'positive'
-    default:
-      return 'neutral'
-  }
-}
-
-function healthTone(health: Project['health']): StatusTone {
-  switch (health) {
-    case 'on-track':
-      return 'positive'
-    case 'at-risk':
-      return 'warning'
-    case 'off-track':
-      return 'negative'
-    default:
-      return 'neutral'
-  }
+/** The key, then the description when there is one — never filler text. */
+function projectSummary(project: Project): string {
+  return project.description
+    ? `${project.key} · ${project.description}`
+    : project.key
 }
 
 export async function ProjectDetailData({
@@ -115,13 +93,14 @@ export async function ProjectDetailData({
   const completion =
     total === 0 ? 0 : Math.min(100, Math.round((completed / total) * 100))
 
-  const leadLabel = project.leadUserId
-    ? (membersResult.labels[project.leadUserId] ?? null)
-    : null
+  const leadLabel = personLabel(
+    membersResult.labels,
+    project.leadUserId,
+    'No lead assigned'
+  )
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {canEdit ? <ProjectIdentityControls project={project} /> : null}
       {enrichmentError ? (
         <ProjectsNotice
           title="Some project details could not be loaded"
@@ -130,18 +109,12 @@ export async function ProjectDetailData({
       ) : null}
 
       <ProjectsPageHeader
-        eyebrow={
-          <>
-            <Link href="/projects" className="hover:text-fg hover:underline">
-              Projects
-            </Link>{' '}
-            / {project.key}
-          </>
-        }
+        breadcrumbs={[
+          { label: 'Projects', href: '/projects' },
+          { label: 'Overview' },
+        ]}
         title={project.name}
-        description={
-          project.description ?? 'No project description has been added.'
-        }
+        description={projectSummary(project)}
         actions={
           <>
             <FollowData
@@ -150,30 +123,7 @@ export async function ProjectDetailData({
               subjectType="project"
               subjectId={project.id}
             />
-            {canEdit ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label="More project actions"
-                  className={projectsButtonClass('secondary', 'icon')}
-                >
-                  <MoreHorizontalIcon aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <ProjectsMenuContent align="end">
-                  <ProjectsMenuItem
-                    render={
-                      <Link href={`/projects/${encodedId}/save-as-template`} />
-                    }
-                  >
-                    Save as template
-                  </ProjectsMenuItem>
-                  <ProjectsMenuItem
-                    render={<Link href={`/projects/${encodedId}/clone`} />}
-                  >
-                    Clone
-                  </ProjectsMenuItem>
-                </ProjectsMenuContent>
-              </DropdownMenu>
-            ) : null}
+            {canEdit ? <ProjectActionsMenu project={project} /> : null}
           </>
         }
       />
@@ -214,7 +164,7 @@ export async function ProjectDetailData({
                   ['Work items', total],
                 ].map(([label, value]) => (
                   <div key={label as string} className="flex min-w-0 flex-col">
-                    <dt className="text-fg-muted order-2 text-[11px]">
+                    <dt className="text-fg-muted text-tiny order-2">
                       {label as string}
                     </dt>
                     <dd className="text-fg order-1 text-[18px] leading-6 font-medium tabular-nums">
@@ -224,7 +174,7 @@ export async function ProjectDetailData({
                 ))}
               </dl>
               {issuesResult.data?.has_more ? (
-                <p className="text-fg-muted mt-3 text-[11px]">
+                <p className="text-fg-muted text-tiny mt-3">
                   Detailed work counts are hidden because this project has more
                   work items than the current workspace page loaded.
                 </p>
@@ -248,24 +198,22 @@ export async function ProjectDetailData({
         <FactRail>
           <dl>
             <FactRow label="Status">
-              <StatusDot tone={statusTone(project.status)}>
+              <StatusChip tone={projectStatusTone(project.status)}>
                 {formatProjectStatus(project.status)}
-              </StatusDot>
+              </StatusChip>
             </FactRow>
             <FactRow label="Health">
-              <StatusDot tone={healthTone(project.health)}>
+              <StatusChip tone={projectHealthTone(project.health)}>
                 {formatProjectHealth(project.health)}
-              </StatusDot>
+              </StatusChip>
             </FactRow>
-            <FactRow label="Lead">
-              {leadLabel ?? project.leadUserId ?? 'No lead assigned'}
-            </FactRow>
+            <FactRow label="Lead">{leadLabel}</FactRow>
             <FactRow label="Members">
               {project.memberCount}{' '}
               {project.memberCount === 1 ? 'member' : 'members'}
             </FactRow>
             <FactRow label="Customer">
-              {project.customerId ?? 'No customer linked'}
+              {project.customerId ? 'Linked customer' : 'No customer linked'}
             </FactRow>
             <FactRow label="Start">
               {project.startDate ? formatDate(project.startDate) : '—'}

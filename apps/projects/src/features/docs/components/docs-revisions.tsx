@@ -39,14 +39,14 @@ export async function DocsRevisionsData({
           key={revision.id}
           className="border-fg/10 flex flex-col gap-0.5 rounded-md border px-3 py-2"
         >
-          <p className="text-fg text-[13.5px] font-medium">
+          <p className="text-fg text-small font-medium">
             {revision.state}
             {revision.branch ? ` · ${revision.branch}` : ''}
             {revision.mergeRevision
               ? ` · ${revision.mergeRevision.slice(0, 7)}`
               : ''}
           </p>
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             {formatDateTime(revision.createdAt)}
             {revision.runId ? ` · run ${revision.runId}` : ''}
             {revision.pullRequestUrl ? (
@@ -62,11 +62,9 @@ export async function DocsRevisionsData({
             ) : null}
           </p>
           {revision.reason ? (
-            <p className="text-fg-muted mt-0.5 text-[12.5px]">
-              {revision.reason}
-            </p>
+            <p className="text-fg-muted text-small mt-0.5">{revision.reason}</p>
           ) : null}
-          <p className="text-fg-muted text-[11.5px]">
+          <p className="text-fg-muted text-caption">
             drafted by {revision.draftedBy.kind}
             {revision.draftedBy.kind === 'execution' && revision.draftedBy.id
               ? ` ${revision.draftedBy.id}`
@@ -108,10 +106,10 @@ export async function DocsDraftReview({
   const { revision, diff } = result.data
   return (
     <section aria-label="Draft under review" className="mt-8">
-      <h2 className="text-fg text-[17px] font-semibold tracking-tight">
+      <h2 className="text-fg text-heading font-semibold tracking-tight">
         Draft under review
       </h2>
-      <p className="text-fg-muted mt-1 text-[12.5px]">
+      <p className="text-fg-muted text-small mt-1">
         Run {revision.runId}
         {revision.branch ? ` · ${revision.branch}` : ''} · drafted{' '}
         {formatDateTime(revision.createdAt)}
@@ -134,7 +132,7 @@ function DocsDiffEntry({ entry }: { entry: DocsDraftDiff }) {
       </p>
       {entry.change !== 'added' && entry.beforeBody ? (
         <div className="border-fg/15 mt-2 border-l-2 pl-3">
-          <p className="text-fg-muted text-[12px] tracking-wide uppercase">
+          <p className="text-fg-muted text-caption tracking-wide uppercase">
             Before
           </p>
           <Markdown content={normalizeDocumentNewlines(entry.beforeBody)} />
@@ -142,7 +140,7 @@ function DocsDiffEntry({ entry }: { entry: DocsDraftDiff }) {
       ) : null}
       {entry.change !== 'removed' && entry.afterBody ? (
         <div className="border-fg/25 mt-2 border-l-2 pl-3">
-          <p className="text-fg-muted text-[12px] tracking-wide uppercase">
+          <p className="text-fg-muted text-caption tracking-wide uppercase">
             After
           </p>
           <Markdown content={normalizeDocumentNewlines(entry.afterBody)} />

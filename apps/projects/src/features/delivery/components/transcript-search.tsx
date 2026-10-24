@@ -43,7 +43,7 @@ export function TranscriptSearch({
 
   return (
     <details className="w-full">
-      <summary className="text-fg cursor-pointer text-[12.5px] underline underline-offset-4">
+      <summary className="text-fg text-small cursor-pointer underline underline-offset-4">
         Search transcript
       </summary>
       <form
@@ -66,13 +66,13 @@ export function TranscriptSearch({
         </ProjectsButton>
       </form>
       {error ? (
-        <p role="alert" className="text-bad mt-2 text-[12.5px]">
+        <p role="alert" className="text-bad text-small mt-2">
           {error}
         </p>
       ) : null}
       {result ? (
         <div className="mt-3 space-y-2" aria-live="polite">
-          <p className="text-fg-muted text-[11.5px]">
+          <p className="text-fg-muted text-caption">
             {result.results.length} matching messages (maximum 20)
           </p>
           {result.results.length ? (
@@ -80,9 +80,9 @@ export function TranscriptSearch({
               {result.results.map((item) => (
                 <li
                   key={item.messageIndex}
-                  className="bg-surface-2 rounded-md p-3 text-[12.5px]"
+                  className="bg-surface-2 text-small rounded-md p-3"
                 >
-                  <p className="text-fg-muted mb-1 text-[11.5px]">
+                  <p className="text-fg-muted text-caption mb-1">
                     Message {item.messageIndex}
                     {item.timestamp !== null
                       ? ` · ${new Date(item.timestamp * 1000).toLocaleString()}`
@@ -96,7 +96,7 @@ export function TranscriptSearch({
               ))}
             </ol>
           ) : (
-            <p className="text-fg-muted text-[12.5px]">No matches.</p>
+            <p className="text-fg-muted text-small">No matches.</p>
           )}
         </div>
       ) : null}

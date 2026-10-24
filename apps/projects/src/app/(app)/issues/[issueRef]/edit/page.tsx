@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { issueMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { EditIssueData } from '@/features/projects/components/edit-issue-data'
@@ -8,9 +9,12 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ issueRef: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { issueRef } = await params
-  return { title: `Edit ${decodeURIComponent(issueRef).toUpperCase()}` }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ issueRef: string }>
+}): Promise<Metadata> {
+  return issueMetadata(params, 'Edit')
 }
 
 export default async function EditIssuePage({ params }: Props) {

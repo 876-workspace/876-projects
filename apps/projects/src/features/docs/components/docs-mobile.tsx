@@ -11,7 +11,7 @@ export function DocsMobileSections({ detail }: { detail: DocsPageDetail }) {
   if (detail.sections.length === 0) return null
   return (
     <details className="group mb-6 xl:hidden">
-      <summary className="text-fg-muted cursor-pointer list-none text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="text-fg-muted text-small cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
         <span
           aria-hidden="true"
           className="mr-1 inline-block transition-transform group-open:rotate-90"
@@ -26,7 +26,7 @@ export function DocsMobileSections({ detail }: { detail: DocsPageDetail }) {
             <li key={section.id}>
               <a
                 href={`#${section.key}`}
-                className="text-fg-muted hover:text-fg block rounded-md px-2 py-1 text-[13px]"
+                className="text-fg-muted hover:text-fg text-small block rounded-md px-2 py-1"
               >
                 {section.title}
               </a>

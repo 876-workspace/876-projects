@@ -65,7 +65,7 @@ export async function IssuesData({
                 : 'Create an issue to track a problem, request, or investigation.'
             }
           />
-          <p className="text-fg-muted border-line mt-2 border-t pt-2.5 text-[12px]">
+          <p className="text-fg-muted border-line text-caption mt-2 border-t pt-2.5">
             {groupBy === 'none'
               ? `${rows.length} issues in this view`
               : '0 issues in this view'}

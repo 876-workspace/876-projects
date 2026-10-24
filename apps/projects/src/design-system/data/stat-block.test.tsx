@@ -26,7 +26,7 @@ describe('StatBlock', () => {
   it('renders the compact summary size', () => {
     render(<StatBlock label="Owner" value="Raheem" size="sm" />)
 
-    expect(screen.getByText('Raheem')).toHaveClass('text-[15px]')
+    expect(screen.getByText('Raheem')).toHaveClass('text-heading')
     expect(screen.getByText('Raheem')).not.toHaveClass('text-stat')
   })
 

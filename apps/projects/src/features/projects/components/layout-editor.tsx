@@ -366,7 +366,7 @@ export function ProjectsLayoutEditor({
         <div className="flex items-center justify-between gap-2">
           <h3
             id="layout-editor-sections"
-            className="text-fg text-[13px] font-medium"
+            className="text-fg text-small font-medium"
           >
             Sections
           </h3>
@@ -381,7 +381,7 @@ export function ProjectsLayoutEditor({
         </div>
 
         {sections.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No sections yet.</p>
+          <p className="text-fg-muted text-small">No sections yet.</p>
         ) : null}
 
         {sections.map((section, index) => (
@@ -444,7 +444,7 @@ export function ProjectsLayoutEditor({
                   data-slot="layout-editor-field"
                   className="flex flex-wrap items-end gap-2"
                 >
-                  <span className="text-fg min-w-32 flex-1 text-[12.5px]">
+                  <span className="text-fg text-small min-w-32 flex-1">
                     {availableFields.find(
                       (candidate) => candidate.fieldKey === field.fieldKey
                     )?.label ?? field.fieldKey}
@@ -491,7 +491,7 @@ export function ProjectsLayoutEditor({
                   >
                     Move down
                   </ProjectsButton>
-                  <label className="flex h-8 cursor-pointer items-center gap-2 text-[12px]">
+                  <label className="text-caption flex h-8 cursor-pointer items-center gap-2">
                     <input
                       id={domId(section.key, field.fieldKey, 'visible')}
                       type="checkbox"
@@ -503,7 +503,7 @@ export function ProjectsLayoutEditor({
                     />
                     <span className="text-fg font-medium">Visible</span>
                   </label>
-                  <label className="flex h-8 cursor-pointer items-center gap-2 text-[12px]">
+                  <label className="text-caption flex h-8 cursor-pointer items-center gap-2">
                     <input
                       id={domId(section.key, field.fieldKey, 'width')}
                       type="checkbox"
@@ -574,7 +574,7 @@ export function ProjectsLayoutEditor({
         <div className="flex items-center justify-between gap-2">
           <h3
             id="layout-editor-rules"
-            className="text-fg text-[13px] font-medium"
+            className="text-fg text-small font-medium"
           >
             Rules
           </h3>
@@ -589,7 +589,7 @@ export function ProjectsLayoutEditor({
         </div>
 
         {rules.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No rules yet.</p>
+          <p className="text-fg-muted text-small">No rules yet.</p>
         ) : null}
 
         {rules.map((rule) => (
@@ -602,9 +602,7 @@ export function ProjectsLayoutEditor({
               data-slot="layout-editor-rule-header"
               className="flex items-center justify-between gap-2"
             >
-              <span className="text-fg text-[12.5px] font-medium">
-                {rule.key}
-              </span>
+              <span className="text-fg text-small font-medium">{rule.key}</span>
               <ProjectsButton
                 type="button"
                 variant="secondary"
@@ -616,7 +614,7 @@ export function ProjectsLayoutEditor({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-[11px] font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
                 When
               </span>
               {rule.when.map((condition, index) => (
@@ -691,7 +689,7 @@ export function ProjectsLayoutEditor({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-[11px] font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
                 Then
               </span>
               {rule.then.map((effect, index) => (

@@ -3,6 +3,7 @@ import 'server-only'
 import { cache } from 'react'
 
 import { getWorkspace } from '@/lib/clients/workspace'
+import { memberDisplayName } from '@/lib/people/display'
 
 type MemberLabelResult = {
   avatars?: Readonly<Record<string, string | null>>
@@ -16,14 +17,15 @@ export const loadMemberLabels = cache(
     const result = await workspace.members.list(orgId)
     if (result.error) return { labels: {}, error: result.error }
 
+    // Keyed by both user ID and membership ID: older records reference the
+    // user, newer ones (leads, collaborators) the organization membership.
     const labels = Object.fromEntries(
-      (result.data?.data ?? []).map((member) => {
-        const name =
-          [member.first_name, member.last_name].filter(Boolean).join(' ') ||
-          member.email ||
-          member.user_id
-
-        return [member.user_id, name]
+      (result.data?.data ?? []).flatMap((member) => {
+        const name = memberDisplayName(member)
+        return [
+          [member.user_id, name],
+          [member.id, name],
+        ]
       })
     )
 

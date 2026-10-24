@@ -20,7 +20,7 @@ function missingGroups(missing: TemplatePreview['missing']): MissingGroup[] {
 
 function DateCell({ value }: { value: number | null }) {
   return (
-    <td className="text-fg text-[12.5px] whitespace-nowrap tabular-nums">
+    <td className="text-fg text-small whitespace-nowrap tabular-nums">
       {value === null ? (
         <span className="text-fg-muted">—</span>
       ) : (
@@ -42,7 +42,7 @@ export function ProjectsTemplatePreviewTable({
     <div className="flex flex-col gap-5">
       {missing.length > 0 ? (
         <ProjectsNotice title="Some references are missing here">
-          <ul className="text-fg-muted ml-4 flex list-disc flex-col gap-1 text-[12px]">
+          <ul className="text-fg-muted text-caption ml-4 flex list-disc flex-col gap-1">
             {missing.map((group) => (
               <li key={group.label}>
                 {`${group.label}: ${group.keys.join(', ')}`}
@@ -52,7 +52,7 @@ export function ProjectsTemplatePreviewTable({
         </ProjectsNotice>
       ) : null}
 
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         {`Starts ${formatDay(preview.startDate)}`}
       </p>
 
@@ -73,7 +73,7 @@ export function ProjectsTemplatePreviewTable({
           ) : (
             preview.milestones.map((milestone) => (
               <tr key={milestone.ref}>
-                <td className="text-fg text-[12.5px] font-medium">
+                <td className="text-fg text-small font-medium">
                   {milestone.name}
                 </td>
                 <DateCell value={milestone.start} />
@@ -101,9 +101,7 @@ export function ProjectsTemplatePreviewTable({
           ) : (
             preview.workItems.map((item) => (
               <tr key={item.ref}>
-                <td className="text-fg text-[12.5px] font-medium">
-                  {item.title}
-                </td>
+                <td className="text-fg text-small font-medium">{item.title}</td>
                 <DateCell value={item.start} />
                 <DateCell value={item.due} />
               </tr>

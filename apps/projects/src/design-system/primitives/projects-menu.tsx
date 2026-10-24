@@ -25,10 +25,15 @@ export function ProjectsMenuContent({
   )
 }
 
+/**
+ * Base UI items activate through `onClick`. The DOM `onSelect` (text
+ * selection) is omitted so a Radix-style `onSelect` handler — which never
+ * fires on activation — fails to compile instead of silently doing nothing.
+ */
 export function ProjectsMenuItem({
   className,
   ...props
-}: ComponentProps<typeof SharedItem>) {
+}: Omit<ComponentProps<typeof SharedItem>, 'onSelect'>) {
   return (
     <SharedItem
       className={cn(

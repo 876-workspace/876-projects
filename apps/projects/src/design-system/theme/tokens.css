@@ -1,15 +1,13 @@
 /* ─────────────────────────────────────────────────────────────────────────
    Projects design system: runtime tokens. Projects-owned; no other app
-   imports this directory. Values come from the Margin upstream paste;
-   every custom property lives under the --projects-* namespace so shared
-   876 tokens (--primary, --info, ...) show through untouched wherever
-   legacy components still reference them.
+   imports this directory. Values are calibrated against the Margin
+   reference (sampled, not estimated). Every custom property lives under the
+   --projects-* namespace so shared 876 tokens never collide.
    ───────────────────────────────────────────────────────────────────────── */
 :root {
-  /* surfaces: one neutral hue, three steps. White (--projects-surface) is
-     raised-only: inputs, selected rows, active tabs/segments, popovers,
-     modals. Static content sits on --projects-card. */
-  --projects-backdrop: #dadada;
+  /* surfaces: one neutral hue, three steps. The frame is the workspace and
+     sidebar; cards sit on it; white (--projects-surface) is raised-only:
+     inputs, chips, selected rows, active segments, popovers, dialogs. */
   --projects-frame: #f2f2f2;
   --projects-canvas: var(--projects-frame);
   --projects-shell: var(--projects-frame);
@@ -17,15 +15,20 @@
   --projects-surface: #ffffff;
   --projects-surface-subtle: #ececec;
   --projects-sunken: #e8e8e8;
-  --projects-hover: rgb(0 0 0 / 0.05);
+  /* Filled secondary controls: buttons, selects, segmented tracks. */
+  --projects-secondary: #ebebeb;
+  --projects-secondary-hover: #e3e3e3;
+  --projects-hover: rgb(0 0 0 / 0.04);
   --projects-border: rgb(0 0 0 / 0.06);
   --projects-border-strong: rgb(0 0 0 / 0.1);
+  --projects-overlay: rgb(0 0 0 / 0.25);
+  --projects-scrollbar: rgb(0 0 0 / 0.15);
 
   /* text */
   --projects-fg: #0f0f10;
-  --projects-fg-body: #454548;
+  --projects-fg-body: #3d3d40;
   --projects-fg-muted: #5f5f64;
-  /* Subtle holds 4.5:1 on card (#f8f8f8) and frame (#f2f2f2) for small captions. */
+  /* Subtle holds 4.5:1 on card (#f8f8f8) and frame (#f2f2f2) for captions. */
   --projects-fg-subtle: #6b6b71;
   --projects-fg-inverse: #ffffff;
 
@@ -33,117 +36,122 @@
   --projects-primary: #2b2b2d;
   --projects-primary-fg: #ffffff;
 
-  /* semantic: pink = below target, green = on target, blue = neutral data, orange = brand/warn */
+  /* semantic: color carries meaning only — pink below target, green on
+     target, blue neutral data and toggles, orange attention. */
   --projects-negative: #e5338a;
   --projects-negative-soft: #fde8f2;
   --projects-positive: #1f9d57;
   --projects-positive-soft: #e3f5ec;
-  --projects-info: #3b6fe0;
+  --projects-info: #2563eb;
   --projects-info-soft: #e7eefc;
   --projects-warning: #ee8a2b;
-  --projects-warning-soft: #fdeedd;
+  --projects-warning-soft: #feecd4;
+  --projects-warning-fg: #b45f12;
 
   /* shape */
-  --projects-radius-shell: 28px;
   --projects-radius-card: 20px;
-  --projects-radius-control: 10px;
+  --projects-radius-panel: 16px;
   --projects-radius-tile: 12px;
+  --projects-radius-control: 10px;
   --projects-radius-sm: 8px;
   --projects-radius-pill: 999px;
 
-  --projects-text-title: clamp(30px, 2.7vw, 40px);
-  --projects-text-section-title: 18px;
+  /* type */
+  --projects-text-title: clamp(28px, 2.4vw + 10px, 40px);
+  --projects-text-card-title: 17px;
+  --projects-text-section-title: 17px;
   --projects-text-body: 14px;
   --projects-text-small: 13px;
   --projects-text-micro: 12px;
-  --projects-card-padding: 20px;
+  --projects-text-tiny: 11px;
 
-  /* workspace section rhythm: headings sit on the frame above their card */
-  --projects-section-gap: 24px;
-  --projects-section-header-gap: 10px;
+  /* geometry */
+  --projects-control-height: 34px;
+  --projects-control-height-sm: 30px;
+  --projects-card-padding: 22px;
+  --projects-sidebar-width: 212px;
+  --projects-sidebar-collapsed-width: 64px;
+  --projects-workspace-pad-top: 24px;
+  --projects-workspace-pad-x: 28px;
+  --projects-workspace-pad-bottom: 40px;
+  --projects-stack-gap: 16px;
+  --projects-section-gap: 16px;
+  --projects-section-header-gap: 14px;
   --projects-tab-height: 40px;
 
-  /* elevation: keep shadows nearly invisible; borders do the work */
+  /* elevation: borders do the work; shadows only lift raised objects */
   --projects-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
   --projects-shadow-raised:
-    0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 1px var(--projects-border);
-  --projects-shadow-shell:
-    0 1px 2px rgb(0 0 0 / 0.04), 0 24px 60px rgb(0 0 0 / 0.08);
+    0 1px 3px rgb(0 0 0 / 0.07), 0 0 0 1px var(--projects-border);
+  --projects-shadow-primary:
+    0 1px 2px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.1);
   --projects-shadow-pop:
-    0 2px 8px rgb(0 0 0 / 0.12), 0 0 0 1px var(--projects-border);
-  --projects-shadow-modal: 0 20px 60px rgb(0 0 0 / 0.3);
+    0 8px 24px rgb(0 0 0 / 0.1), 0 0 0 1px var(--projects-border);
+  --projects-shadow-modal:
+    0 24px 64px rgb(0 0 0 / 0.18), 0 0 0 1px var(--projects-border);
 
   /* hatch pattern */
   --projects-hatch-step: 4px;
-  --projects-hatch-track: rgb(0 0 0 / 0.06);
+  --projects-hatch-track: rgb(0 0 0 / 0.07);
 
   /* 876 integration: the app loads Geist through next/font, which exposes
-     --font-geist-sans on <html>; lead with it so the stack resolves. */
+     --font-geist-sans on <html>. The var() carries its own fallback: an
+     undefined variable would otherwise invalidate the whole stack and drop
+     the page to the browser's serif default. */
   --projects-font-sans:
-    var(--font-geist-sans), 'Inter', system-ui, -apple-system, 'Segoe UI',
-    sans-serif;
+    var(--font-geist-sans, 'Geist'), 'Inter', system-ui, -apple-system,
+    'Segoe UI', sans-serif;
 }
 
-/* Dark: explicit toggle wins, otherwise follow the OS.
-   876 bridge: `:root.dark` / `:not(.light)` mirror the app's current
-   class-based theme trigger (@876/ui ThemeScript) until the root layout
-   cuts over to data-theme. */
+/* Dark. The pre-paint ThemeScript always resolves "system" to a concrete
+   `.dark`/`.light` class on <html>, and ThemeProvider follows OS changes,
+   so one class-keyed block covers both the explicit toggle and the OS. */
 :root[data-theme='dark'],
 :root.dark {
-  --projects-backdrop: #0b0b0c;
-  --projects-frame: #151517;
-  --projects-shell: #151517;
-  --projects-card: #1c1c20;
-  --projects-surface: #1a1a1d;
+  --projects-frame: #141416;
+  --projects-shell: #141416;
+  --projects-card: #1b1b1e;
+  --projects-surface: #242428;
   --projects-surface-subtle: #232326;
   --projects-sunken: #101012;
-  --projects-hover: rgb(255 255 255 / 0.06);
-  --projects-border: #2a2a2e;
-  --projects-border-strong: #38383d;
+  --projects-secondary: #26262a;
+  --projects-secondary-hover: #2e2e33;
+  --projects-hover: rgb(255 255 255 / 0.05);
+  --projects-border: rgb(255 255 255 / 0.08);
+  --projects-border-strong: rgb(255 255 255 / 0.14);
+  --projects-overlay: rgb(0 0 0 / 0.55);
+  --projects-scrollbar: rgb(255 255 255 / 0.16);
   --projects-fg: #f2f2f3;
-  --projects-fg-body: #c6c6ca;
+  --projects-fg-body: #cfcfd3;
   --projects-fg-muted: #a1a1a8;
   --projects-fg-subtle: #8a8a90;
   --projects-fg-inverse: #141414;
   --projects-primary: #f2f2f3;
   --projects-primary-fg: #141414;
+  --projects-negative: #f0569f;
   --projects-negative-soft: #3a1426;
+  --projects-positive: #34b46c;
   --projects-positive-soft: #10281a;
+  --projects-info: #5b8cf5;
   --projects-info-soft: #17224a;
+  --projects-warning: #f29a45;
   --projects-warning-soft: #3a2410;
-  --projects-hatch-track: rgb(255 255 255 / 0.14);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not(.light) {
-    --projects-backdrop: #0b0b0c;
-    --projects-frame: #151517;
-    --projects-shell: #151517;
-    --projects-card: #1c1c20;
-    --projects-surface: #1a1a1d;
-    --projects-surface-subtle: #232326;
-    --projects-sunken: #101012;
-    --projects-hover: rgb(255 255 255 / 0.06);
-    --projects-border: #2a2a2e;
-    --projects-border-strong: #38383d;
-    --projects-fg: #f2f2f3;
-    --projects-fg-body: #c6c6ca;
-    --projects-fg-muted: #a1a1a8;
-    --projects-fg-subtle: #8a8a90;
-    --projects-fg-inverse: #141414;
-    --projects-primary: #f2f2f3;
-    --projects-primary-fg: #141414;
-    --projects-negative-soft: #3a1426;
-    --projects-positive-soft: #10281a;
-    --projects-info-soft: #17224a;
-    --projects-warning-soft: #3a2410;
-    --projects-hatch-track: rgb(255 255 255 / 0.14);
-  }
+  --projects-warning-fg: #f6b578;
+  --projects-shadow-raised:
+    0 1px 3px rgb(0 0 0 / 0.4), 0 0 0 1px var(--projects-border);
+  --projects-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
+  --projects-shadow-pop:
+    0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px var(--projects-border);
+  --projects-shadow-modal:
+    0 24px 64px rgb(0 0 0 / 0.6), 0 0 0 1px var(--projects-border);
+  --projects-hatch-track: rgb(255 255 255 / 0.12);
 }
 
-@media (min-width: 40rem) {
+@media (max-width: 39.99rem) {
   :root {
-    --projects-text-section-title: 20px;
-    --projects-section-gap: 30px;
+    --projects-card-padding: 18px;
+    --projects-radius-card: 18px;
+    --projects-stack-gap: 14px;
   }
 }
 
@@ -182,18 +190,4 @@ html {
   width: 2px;
   background: var(--projects-fg);
   opacity: 0.7;
-}
-
-/* Gradient insight surface */
-.insight-surface {
-  background:
-    radial-gradient(circle at 90% 95%, rgb(245 158 66 / 0.6), transparent 45%),
-    linear-gradient(160deg, #0d1838, #2a4687 70%, #3a5aa0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
-  }
 }

@@ -30,7 +30,7 @@ export async function PlanLineageData({
   return (
     <section className="flex flex-col gap-3">
       {history.data.data.map((lineage) => (
-        <div key={lineage.id} className="text-fg-muted text-[12.5px]">
+        <div key={lineage.id} className="text-fg-muted text-small">
           {lineage.predecessorIds.includes(plan.id) ? (
             <>
               Superseded by{' '}

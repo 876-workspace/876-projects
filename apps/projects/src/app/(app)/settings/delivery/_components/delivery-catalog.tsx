@@ -43,9 +43,9 @@ function CatalogItem({
     <li className="border-line bg-surface flex items-center gap-3 rounded-[14px] border px-3 py-2">
       <AiMark iconKey={iconKey} name={name} className="size-5" />
       <div className="min-w-0">
-        <p className="text-fg truncate text-[12.5px] font-medium">{name}</p>
+        <p className="text-fg text-small truncate font-medium">{name}</p>
         {detail ? (
-          <p className="text-fg-muted truncate text-[11.5px]">{detail}</p>
+          <p className="text-fg-muted text-caption truncate">{detail}</p>
         ) : null}
       </div>
     </li>

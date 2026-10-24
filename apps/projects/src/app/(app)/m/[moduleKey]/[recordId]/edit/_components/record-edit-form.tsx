@@ -122,7 +122,7 @@ export function RecordEditForm({
         />
       ) : null}
       {saved ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Record saved.
         </p>
       ) : null}

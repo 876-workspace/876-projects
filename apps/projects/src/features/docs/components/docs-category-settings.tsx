@@ -72,11 +72,11 @@ export function DocsCategorySettings({
     >
       <h2
         id="docs-category-settings"
-        className="text-fg text-[15px] font-semibold"
+        className="text-fg text-heading font-semibold"
       >
         Documentation categories
       </h2>
-      <p className="text-fg-muted mt-1 text-[12.5px]">
+      <p className="text-fg-muted text-small mt-1">
         Choose the application shapes this project documents. Their category
         defaults compose into one project-owned set.
       </p>
@@ -85,7 +85,7 @@ export function DocsCategorySettings({
         {DOCS_ARCHETYPES.map((archetype) => (
           <label
             key={archetype}
-            className="text-fg flex items-start gap-2 text-[12.5px]"
+            className="text-fg text-small flex items-start gap-2"
           >
             <input
               type="checkbox"
@@ -99,7 +99,7 @@ export function DocsCategorySettings({
           </label>
         ))}
       </fieldset>
-      <p className="text-fg-muted mt-3 text-[12px]">
+      <p className="text-fg-muted text-caption mt-3">
         Categories: {uniqueGroups.length ? uniqueGroups.join(' · ') : 'none'}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -107,12 +107,12 @@ export function DocsCategorySettings({
           {busy ? 'Saving…' : 'Save categories'}
         </ProjectsButton>
         {message ? (
-          <p role="status" className="text-fg-muted text-[12px]">
+          <p role="status" className="text-fg-muted text-caption">
             {message}
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-bad text-[12px]">
+          <p role="alert" className="text-bad text-caption">
             {error}
           </p>
         ) : null}

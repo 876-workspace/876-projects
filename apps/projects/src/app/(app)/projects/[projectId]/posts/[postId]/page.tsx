@@ -1,7 +1,6 @@
 import { projects } from '@/lib/clients/projects'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { PostThreadData } from '@/features/collaboration/components/discussion-data'
@@ -11,6 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { PostFeedSkeleton } from '@/features/collaboration/components/post-skeleton'
+import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../_components/project-tabs'
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -33,14 +33,13 @@ export default async function PostThreadPage({ params }: Props) {
 
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link
-          href={`/projects/${encodeURIComponent(projectId)}/posts`}
-          className="hover:text-fg"
-        >
-          ‹ Posts
-        </Link>
-      </p>
+      <ProjectBreadcrumb
+        projectId={projectId}
+        section={{
+          label: 'Posts',
+          href: `/projects/${encodeURIComponent(projectId)}/posts`,
+        }}
+      />
       <ProjectTabs projectId={projectId} />
       <Suspense fallback={<PostFeedSkeleton />}>
         <PostThreadData

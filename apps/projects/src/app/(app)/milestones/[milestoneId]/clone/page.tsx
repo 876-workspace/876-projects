@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { milestoneMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { CloneMilestoneData } from '@/features/projects/components/clone-milestone-data'
@@ -11,10 +12,19 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ milestoneId: string }> }
 
-export const metadata: Metadata = { title: 'Clone milestone' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ milestoneId: string }>
+}): Promise<Metadata> {
+  return milestoneMetadata(params, 'Clone')
+}
 
 export default async function CloneMilestonePage({ params }: Props) {
-  await requireAppAccess({ module: 'milestones', permission: 'projects.create' })
+  await requireAppAccess({
+    module: 'milestones',
+    permission: 'projects.create',
+  })
   const { orgId } = await requireProjectsContext()
   const { milestoneId } = await params
 

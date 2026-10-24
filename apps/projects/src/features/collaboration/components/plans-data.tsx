@@ -157,7 +157,7 @@ export async function PlansData({
         <span>{result.data.data.length} plans on this page</span>
         {result.data.has_more ? (
           <Link
-            className={`${linkClass} inline-block py-4 text-[12.5px]`}
+            className={`${linkClass} text-small inline-block py-4`}
             href={plansListHref(base, query, result.data.data.at(-1)!.id)}
           >
             Next plans
@@ -231,11 +231,11 @@ export async function PlanData({
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
-        <p className="text-fg-muted mb-2 text-[11px] tracking-wide uppercase">
+        <p className="text-fg-muted text-tiny mb-2 tracking-wide uppercase">
           {planKindLabel(plan.kind)}
         </p>
         <h1 className="projects-page-title mb-3">{plan.title}</h1>
-        <div className="mb-6 flex flex-col gap-2 text-[12.5px]">
+        <div className="text-small mb-6 flex flex-col gap-2">
           <div className="text-fg-muted">
             <DeliveryAuthor
               execution={authorExecution?.data ?? null}
@@ -259,7 +259,7 @@ export async function PlanData({
         )}
       </article>
       <aside
-        className="border-line flex flex-col gap-6 border-t pt-6 text-[12.5px] lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pl-6"
+        className="border-line text-small flex flex-col gap-6 border-t pt-6 lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pl-6"
         aria-label="Plan context"
       >
         <div>
@@ -282,7 +282,7 @@ export async function PlanData({
                 if (!links.length) return null
                 return (
                   <div key={group.key}>
-                    <h3 className="text-fg-muted mb-1 text-[11.5px] font-medium">
+                    <h3 className="text-fg-muted text-caption mb-1 font-medium">
                       {group.heading}
                     </h3>
                     <ul className="flex flex-col gap-3">
@@ -293,7 +293,7 @@ export async function PlanData({
                           `${link.targetType} unavailable (${link.targetId})`
                         return (
                           <li key={JSON.stringify(link)}>
-                            <p className="text-fg-muted text-[11.5px]">
+                            <p className="text-fg-muted text-caption">
                               {link.targetType} ·{' '}
                               {link.relation.replaceAll('_', ' ')}
                             </p>
@@ -329,7 +329,7 @@ export async function PlanData({
                   >
                     {run.id}
                   </Link>
-                  <p className="text-fg-muted text-[11.5px] break-all">
+                  <p className="text-fg-muted text-caption break-all">
                     {run.planRevisionId}
                   </p>
                 </li>
@@ -349,7 +349,7 @@ export async function PlanData({
               {history.data.data.map((revision) => (
                 <li key={revision.id} className="text-fg">
                   <p>{revision.title}</p>
-                  <p className="text-fg-muted text-[11.5px]">
+                  <p className="text-fg-muted text-caption">
                     {revision.authorUserId
                       ? (members.labels[revision.authorUserId] ??
                         revision.authorUserId)
@@ -369,7 +369,7 @@ export async function PlanData({
                       ? 'Unknown editor'
                       : null}
                   </p>
-                  <p className="text-fg-muted text-[11.5px]">
+                  <p className="text-fg-muted text-caption">
                     {new Date(revision.createdAt * 1000).toLocaleString(
                       'en-GB',
                       { timeZone: 'UTC' }
