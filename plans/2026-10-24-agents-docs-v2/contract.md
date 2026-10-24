@@ -291,3 +291,70 @@ MCP: add `goal_*` tool names (`goals_list`, `goal_get`, `goal_create`,
 `goal_update`) as the canonical names in the `agent` profile; keep the
 `milestone_*` names only in `full`. Tool descriptions say Goal. Do not rename
 Prisma models, API routes, SDK methods, permission namespaces or URLs.
+
+## Addendum A (2026-10-24): roles, worker brief, harness integration
+
+### Roles
+
+- **Orchestrator** (root session). Calls `session_start` with the plan. Before
+  delegating, it **pre-creates each worker's session**: `session_start` with
+  `parent=<root>`, `title`, `role: 'worker'` and the worker's harness/model/effort
+  (`identity.source: 'reported'`). It pastes the returned `workerBrief` into the
+  worker's task prompt. When a worker finishes, the orchestrator updates/ends
+  the worker session from the worker's reply if the worker did not. At the end
+  it runs `docs_check` / `docs_write` once over all changed paths, then
+  `session_end`.
+- **Worker**. Never calls `session_start` when it was given a session id. Uses
+  `session_update(session=<id>)` and `session_end(session=<id>, …, changedPaths)`.
+  Does not write docs unless its brief says so. Without MCP access it ends its
+  final reply with the plain-text trailer from the brief.
+
+### Contract changes
+
+- `AgentSessionStartResult.workerHint` is replaced by `workerBrief: string`
+  (≤ 600 chars), built by the API for **child** sessions (root sessions return a
+  brief template the orchestrator can reuse with `{sessionId}`):
+
+  ```
+  876 tracking — your session: <childId> (parent <rootId>).
+  If you have the 876-projects MCP: session_update(session="<childId>", tasks=[…]) as your steps start/finish; session_end(session="<childId>", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
+  If you don't: end your final reply with
+  876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>
+  ```
+
+- `EndAgentSessionInput.changedPaths?: string[]` (≤ 500, each ≤ 500 chars),
+  stored in `Execution.runtimeConfiguration.changedPaths` (merge, no migration).
+  `AgentSession.changedPaths?: string[]` returned on retrieve.
+- `StartAgentSessionInput.identity.role`: `'orchestrator' | 'worker' | string`;
+  a root start defaults to `orchestrator` only when the root later gets a
+  child; otherwise null.
+- MCP profiles: `agent` (default, single agent or orchestrator) and `worker`
+  (`session_update`, `session_end`, `sessions_list` limited to own subtree,
+  `docs_check`). Instruction sources: one file with an `agent` section (≤ 300
+  words, includes the orchestrator rules) and a `worker` section (≤ 120 words).
+- MCP resources `876://rules/orchestrator` and `876://rules/worker` expose the
+  same text for users who want to reference it from AGENTS.md / CLAUDE.md.
+- Tool results carry at most one `next:` hint line (e.g. after `session_start`:
+  `next: keep using your own todo tool; send plan progress with session_update`).
+- Input leniency (all `session_*` and `docs_*` tools): accept a single string
+  where an array is expected, numeric strings for numbers, case-insensitive
+  enums, and `snake_case` aliases of camelCase keys. Validation errors name the
+  field and list accepted values in one line.
+- `sessions_list` text output parses worker trailers? No — trailer parsing is
+  done by the orchestrator agent, not the server.
+
+### W6 harness integration (after W1 + W2)
+
+`packages/agent-runtime` (`876` CLI): `876 setup` (discover installed harnesses,
+ask which, write MCP entry + hooks), `876 login` (device flow; until a device
+flow endpoint exists, prompt for a platform key and validate it by token
+exchange), `876 doctor`. Shared credential file
+`~/.config/876/credentials.json` (0600: `{ apiKey, apiUrl, projectsApiUrl,
+organizationId, userId }`), read by the MCP config loader when env vars are
+absent. Hooks (Claude Code, Codex, OpenCode, Cursor, Gemini CLI where the
+harness supports them): SessionStart → observed identity; PostToolUse on the
+native todo tool → `session_update(tasks)` for the bound session (or start one
+from the todo list if none); PostToolUse on `session_start` → bind native
+session id ↔ 876 session in `~/.876/sessions/<nativeId>.json`; SubagentStart /
+SubagentStop → child session start/end; Pre/PostCompact → re-inject one line;
+SessionEnd → end if still open. Hooks never block and time out in ≤ 2 s.
