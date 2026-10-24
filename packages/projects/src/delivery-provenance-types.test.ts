@@ -102,7 +102,7 @@ describe('delivery provenance contracts', () => {
     )
   })
 
-  it('preserves unknown historical milestones', () => {
+  it('preserves unknown historical goals', () => {
     expect(
       executionReportSchema.parse({ ...report, result: null }).result
     ).toBeNull()

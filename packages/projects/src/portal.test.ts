@@ -14,8 +14,8 @@ import {
   portalDiscussionDetailSchema,
   portalInvoiceArraySchema,
   portalIssueListSchema,
-  portalMilestoneCommentSchema,
-  portalMilestoneHoursArraySchema,
+  portalGoalCommentSchema,
+  portalGoalHoursArraySchema,
 } from './types'
 
 describe('portal client', () => {
@@ -65,13 +65,13 @@ describe('portal client', () => {
       portalActivityFeedSchema
     )
 
-    await client.getTimeByMilestone('org_1', 'prj_1')
+    await client.getTimeByGoal('org_1', 'prj_1')
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        path: '/portal/organizations/org_1/projects/prj_1/time-by-milestone',
+        path: '/portal/organizations/org_1/projects/prj_1/time-by-goal',
       }),
-      portalMilestoneHoursArraySchema
+      portalGoalHoursArraySchema
     )
 
     await client.listInvoices('org_1', 'prj_1')
@@ -101,20 +101,20 @@ describe('portal client', () => {
     )
   })
 
-  it('creates a milestone comment with method, path, user header and schema', async () => {
-    await client.createMilestoneComment('org_1', 'prj_1', 'mls_1', {
-      body: 'Milestone note',
+  it('creates a goal comment with method, path, user header and schema', async () => {
+    await client.createGoalComment('org_1', 'prj_1', 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         method: 'POST',
-        path: '/portal/organizations/org_1/projects/prj_1/milestones/mls_1/comments',
-        body: { body: 'Milestone note' },
+        path: '/portal/organizations/org_1/projects/prj_1/goals/mls_1/comments',
+        body: { body: 'Goal note' },
         headers: { 'x-user-id': 'usr_client' },
       }),
-      portalMilestoneCommentSchema
+      portalGoalCommentSchema
     )
   })
 

@@ -15,7 +15,7 @@ describe('vocabulary manifest coverage', () => {
     expect(keys).toEqual(
       expect.arrayContaining([
         'project',
-        'milestone',
+        'goal',
         'issue',
         'plan',
         'cycle',
@@ -65,8 +65,8 @@ describe('vocabulary manifest coverage', () => {
 
 describe('termLabel', () => {
   it('returns singular and plural forms', () => {
-    expect(termLabel('milestone')).toBe('Goal')
-    expect(termLabel('milestone', { plural: true })).toBe('Goals')
+    expect(termLabel('goal')).toBe('Goal')
+    expect(termLabel('goal', { plural: true })).toBe('Goals')
     expect(termLabel('executionReport')).toBe('Report')
     expect(termLabel('executionReport', { qualified: true })).toBe(
       'Execution Report'
@@ -79,7 +79,7 @@ describe('generated docs', () => {
   it('generates the terminology table from the manifest', () => {
     const table = generateTerminologyTable()
     expect(table).toContain('| Goal |')
-    expect(table).not.toContain('| Milestone |')
+    expect(table.match(/\| Goal \|/g)).toHaveLength(1)
   })
 
   it('generates a versioned agent instruction block', () => {
@@ -92,9 +92,9 @@ describe('generated docs', () => {
   it('pins compact-context fields and state wording in the block', () => {
     const block = agentVocabularyBlock()
     expect(block).toContain('`steps`')
-    expect(block).toContain('`milestone`')
-    expect(block).not.toContain('`projectMilestone`')
-    expect(block).toContain('no\n    `milestones` alias field')
+    expect(block).toContain('`goal`')
+    expect(block).not.toContain('`projectGoal`')
+    expect(block).toContain('no\n    `goals` alias field')
     expect(block).toContain('completed, partial, blocked, failed,')
     expect(block).toContain('passed, failed, or skipped')
   })

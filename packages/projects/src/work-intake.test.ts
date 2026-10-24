@@ -6,13 +6,13 @@ describe('work shapes', () => {
     expect(workShapeSchema.parse('multi-issue-work')).toBe('multi-issue-work')
   })
 
-  it('accepts a milestone-scoped work intent', () => {
+  it('accepts a goal-scoped work intent', () => {
     expect(
       workIntentSchema.parse({
         shape: 'feature',
         summary: 'Ship it.',
-        milestoneId: 'ms_1',
-      }).milestoneId
+        goalId: 'ms_1',
+      }).goalId
     ).toBe('ms_1')
   })
 

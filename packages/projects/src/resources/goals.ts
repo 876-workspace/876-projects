@@ -1,51 +1,51 @@
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {
-  milestoneCommentListSchema,
-  milestoneCommentSchema,
-  milestoneCustomFieldListSchema,
-  milestoneCustomFieldSchema,
-  milestoneCustomFieldValueListSchema,
-  milestoneDetailListSchema,
-  milestoneDetailSchema,
-  milestoneEventListSchema,
-  milestoneSummarySchema,
-  milestonePlanningSchema,
-  milestoneWorkspaceSchema,
-  milestoneSectionSchema,
-  milestoneAcceptanceCriterionSchema,
-  milestoneDependencySchema,
-  type CreateMilestoneSectionInput,
-  type UpdateMilestoneSectionInput,
-  type CreateMilestoneAcceptanceCriterionInput,
-  type UpdateMilestoneAcceptanceCriterionInput,
-  type CreateMilestoneDependencyInput,
-  type CloneMilestoneInput,
-  type CreateMilestoneCommentInput,
-  type CreateMilestoneCustomFieldInput,
-  type CreateMilestoneWithActorInput,
-  type SetMilestoneCustomFieldsInput,
-  type UpdateMilestoneCommentInput,
-  type UpdateMilestoneCustomFieldInput,
-  type UpdateMilestoneWithActorInput,
-} from '../milestone-details'
+  goalCommentListSchema,
+  goalCommentSchema,
+  goalCustomFieldListSchema,
+  goalCustomFieldSchema,
+  goalCustomFieldValueListSchema,
+  goalDetailListSchema,
+  goalDetailSchema,
+  goalEventListSchema,
+  goalSummarySchema,
+  goalPlanningSchema,
+  goalWorkspaceSchema,
+  goalSectionSchema,
+  goalAcceptanceCriterionSchema,
+  goalDependencySchema,
+  type CreateGoalSectionInput,
+  type UpdateGoalSectionInput,
+  type CreateGoalAcceptanceCriterionInput,
+  type UpdateGoalAcceptanceCriterionInput,
+  type CreateGoalDependencyInput,
+  type CloneGoalInput,
+  type CreateGoalCommentInput,
+  type CreateGoalCustomFieldInput,
+  type CreateGoalWithActorInput,
+  type SetGoalCustomFieldsInput,
+  type UpdateGoalCommentInput,
+  type UpdateGoalCustomFieldInput,
+  type UpdateGoalWithActorInput,
+} from '../goal-details'
 import {
   deletedSchema,
-  type MilestoneListParams,
+  type GoalListParams,
   type RequestOptions,
 } from '../types'
 
 function root(organizationId: string) {
-  return `/v1/organizations/${encodeURIComponent(organizationId)}/milestones`
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/goals`
 }
 
 function fieldsRoot(organizationId: string) {
-  return `/v1/organizations/${encodeURIComponent(organizationId)}/milestone-custom-fields`
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/goal-custom-fields`
 }
 
 function toQueryString(
   projectId: string,
-  options: Omit<MilestoneListParams, 'projectId'>
+  options: Omit<GoalListParams, 'projectId'>
 ) {
   const search = new URLSearchParams({ projectId })
   if (options.status) search.set('status', options.status)
@@ -57,12 +57,12 @@ function allQueryString(status?: 'open' | 'completed' | 'canceled') {
   return `?${new URLSearchParams({ status }).toString()}`
 }
 
-export function createMilestonesResource(runtime: Runtime) {
+export function createGoalsResource(runtime: Runtime) {
   return {
     list(
       organizationId: string,
       projectId: string,
-      options: Omit<MilestoneListParams, 'projectId'> & RequestOptions = {}
+      options: Omit<GoalListParams, 'projectId'> & RequestOptions = {}
     ) {
       return request(
         runtime,
@@ -71,7 +71,7 @@ export function createMilestonesResource(runtime: Runtime) {
           path: `${root(organizationId)}${toQueryString(projectId, options)}`,
           signal: options.signal,
         },
-        milestoneDetailListSchema
+        goalDetailListSchema
       )
     },
     listAll(
@@ -88,12 +88,12 @@ export function createMilestonesResource(runtime: Runtime) {
           path: `${root(organizationId)}/all${allQueryString(options.status)}`,
           signal: options.signal,
         },
-        milestoneDetailListSchema
+        goalDetailListSchema
       )
     },
     create(
       organizationId: string,
-      input: CreateMilestoneWithActorInput,
+      input: CreateGoalWithActorInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -104,7 +104,7 @@ export function createMilestonesResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        milestoneDetailSchema
+        goalDetailSchema
       )
     },
     retrieve(organizationId: string, id: string, options: RequestOptions = {}) {
@@ -115,13 +115,13 @@ export function createMilestonesResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           signal: options.signal,
         },
-        milestoneDetailSchema
+        goalDetailSchema
       )
     },
     update(
       organizationId: string,
       id: string,
-      input: UpdateMilestoneWithActorInput,
+      input: UpdateGoalWithActorInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -132,7 +132,7 @@ export function createMilestonesResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        milestoneDetailSchema
+        goalDetailSchema
       )
     },
     delete(organizationId: string, id: string, options: RequestOptions = {}) {
@@ -159,7 +159,7 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/summary`,
             signal: options.signal,
           },
-          milestoneSummarySchema
+          goalSummarySchema
         )
       },
     },
@@ -181,7 +181,7 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/workspace${suffix}`,
             signal: query.signal,
           },
-          milestoneWorkspaceSchema
+          goalWorkspaceSchema
         )
       },
     },
@@ -198,14 +198,14 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/planning`,
             signal: options.signal,
           },
-          milestonePlanningSchema
+          goalPlanningSchema
         )
       },
       sections: {
         create(
           organizationId: string,
           id: string,
-          input: CreateMilestoneSectionInput,
+          input: CreateGoalSectionInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -216,14 +216,14 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneSectionSchema
+            goalSectionSchema
           )
         },
         update(
           organizationId: string,
           id: string,
           sectionId: string,
-          input: UpdateMilestoneSectionInput,
+          input: UpdateGoalSectionInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -234,7 +234,7 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneSectionSchema
+            goalSectionSchema
           )
         },
         del(
@@ -258,7 +258,7 @@ export function createMilestonesResource(runtime: Runtime) {
         create(
           organizationId: string,
           id: string,
-          input: CreateMilestoneAcceptanceCriterionInput,
+          input: CreateGoalAcceptanceCriterionInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -269,14 +269,14 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneAcceptanceCriterionSchema
+            goalAcceptanceCriterionSchema
           )
         },
         update(
           organizationId: string,
           id: string,
           criterionId: string,
-          input: UpdateMilestoneAcceptanceCriterionInput,
+          input: UpdateGoalAcceptanceCriterionInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -287,7 +287,7 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneAcceptanceCriterionSchema
+            goalAcceptanceCriterionSchema
           )
         },
         del(
@@ -311,7 +311,7 @@ export function createMilestonesResource(runtime: Runtime) {
         create(
           organizationId: string,
           id: string,
-          input: CreateMilestoneDependencyInput,
+          input: CreateGoalDependencyInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -322,7 +322,7 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneDependencySchema
+            goalDependencySchema
           )
         },
         del(
@@ -352,13 +352,13 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/comments`,
             signal: options.signal,
           },
-          milestoneCommentListSchema
+          goalCommentListSchema
         )
       },
       create(
         organizationId: string,
         id: string,
-        input: CreateMilestoneCommentInput,
+        input: CreateGoalCommentInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -369,14 +369,14 @@ export function createMilestonesResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          milestoneCommentSchema
+          goalCommentSchema
         )
       },
       update(
         organizationId: string,
         id: string,
         commentId: string,
-        input: UpdateMilestoneCommentInput,
+        input: UpdateGoalCommentInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -387,7 +387,7 @@ export function createMilestonesResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          milestoneCommentSchema
+          goalCommentSchema
         )
       },
       delete(
@@ -418,7 +418,7 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/events`,
             signal: options.signal,
           },
-          milestoneEventListSchema
+          goalEventListSchema
         )
       },
     },
@@ -431,12 +431,12 @@ export function createMilestonesResource(runtime: Runtime) {
             path: fieldsRoot(organizationId),
             signal: options.signal,
           },
-          milestoneCustomFieldListSchema
+          goalCustomFieldListSchema
         )
       },
       create(
         organizationId: string,
-        input: CreateMilestoneCustomFieldInput,
+        input: CreateGoalCustomFieldInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -447,13 +447,13 @@ export function createMilestonesResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          milestoneCustomFieldSchema
+          goalCustomFieldSchema
         )
       },
       update(
         organizationId: string,
         fieldId: string,
-        input: UpdateMilestoneCustomFieldInput,
+        input: UpdateGoalCustomFieldInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -464,7 +464,7 @@ export function createMilestonesResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          milestoneCustomFieldSchema
+          goalCustomFieldSchema
         )
       },
       delete(
@@ -491,13 +491,13 @@ export function createMilestonesResource(runtime: Runtime) {
               path: `${root(organizationId)}/${encodeURIComponent(id)}/custom-field-values`,
               signal: options.signal,
             },
-            milestoneCustomFieldValueListSchema
+            goalCustomFieldValueListSchema
           )
         },
         set(
           organizationId: string,
           id: string,
-          input: SetMilestoneCustomFieldsInput,
+          input: SetGoalCustomFieldsInput,
           options: RequestOptions = {}
         ) {
           return request(
@@ -508,7 +508,7 @@ export function createMilestonesResource(runtime: Runtime) {
               body: input,
               signal: options.signal,
             },
-            milestoneCustomFieldValueListSchema
+            goalCustomFieldValueListSchema
           )
         },
       },
@@ -516,7 +516,7 @@ export function createMilestonesResource(runtime: Runtime) {
     clone(
       organizationId: string,
       id: string,
-      input: CloneMilestoneInput,
+      input: CloneGoalInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -527,7 +527,7 @@ export function createMilestonesResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        milestoneDetailSchema
+        goalDetailSchema
       )
     },
   }

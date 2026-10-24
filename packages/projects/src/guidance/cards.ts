@@ -18,7 +18,7 @@ export type GuidanceCardId =
   | 'todo-degraded'
   | 'delegation'
   | 'issue'
-  | 'milestone'
+  | 'goal'
   | 'cycle'
 
 export type GuidanceCard = {
@@ -122,11 +122,11 @@ export function issueCard(): GuidanceCard {
   }
 }
 
-export function milestoneCard(): GuidanceCard {
+export function goalCard(): GuidanceCard {
   return {
-    id: 'milestone',
+    id: 'goal',
     text: [
-      'Milestone = observable outcome spanning multiple Issues.',
+      'Goal = observable outcome spanning multiple Issues.',
       'Do not create one for plan headings, implementation phases, agent waves,',
       'chronological steps, or because several assignments happen in one session.',
     ].join('\n'),

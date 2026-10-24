@@ -81,7 +81,7 @@ export interface ListPlanSummariesQuery {
 export const planKindSchema = z.enum([
   'exploration',
   'project',
-  'milestone-plan',
+  'goal-plan',
   'implementation',
 ])
 export const planStatusSchema = z.enum([
@@ -93,7 +93,7 @@ export const planStatusSchema = z.enum([
 export const documentLinkSchema = z.strictObject({
   targetType: z.enum([
     'project',
-    'milestone',
+    'goal',
     'issue',
     'run',
     'software-entity',
@@ -183,13 +183,13 @@ export const planUpdateSchema = z
     { message: 'Provide a plan change.' }
   )
 export const plansQuerySchema = z.strictObject({
-  milestoneId: z
+  goalId: z
     .string()
     .trim()
     .min(1)
     .optional()
     .describe(
-      'Optional existing Milestone ID; filter linked plans before pagination.'
+      'Optional existing Goal ID; filter linked plans before pagination.'
     ),
   status: planStatusSchema
     .optional()
@@ -318,7 +318,7 @@ export const planningCapabilities = {
   associationTargets: {
     readable: [
       'project',
-      'milestone',
+      'goal',
       'issue',
       'run',
       'capture',
@@ -326,7 +326,7 @@ export const planningCapabilities = {
     ],
     writable: [
       'project',
-      'milestone',
+      'goal',
       'issue',
       'run',
       'capture',
@@ -354,11 +354,11 @@ export const planWorkSchema = z.discriminatedUnion('action', [
       )
       .min(1)
       .max(20),
-    milestoneId: z.string().trim().min(1).nullable().optional(),
+    goalId: z.string().trim().min(1).nullable().optional(),
     parentIssueId: z.string().trim().min(1).nullable().optional(),
   }),
   z.strictObject({
-    action: z.literal('create-milestone'),
+    action: z.literal('create-goal'),
     key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().nullable().optional(),

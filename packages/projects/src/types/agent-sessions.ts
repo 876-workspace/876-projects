@@ -87,7 +87,7 @@ export interface StartAgentSessionInput {
   projectId?: string
   projectKey?: string // either; required for a root session
   issueKey?: string // ONLY when the user explicitly names existing work; otherwise a new Issue is always created
-  goalId?: string // milestone id; links the new Issue
+  goalId?: string // goal id; links the new Issue
   parentSessionId?: string // child session: no new Issue/Run; nests under parent
   summary?: string // optional Issue description lead
   identity?: {

@@ -91,7 +91,7 @@ export function createPlansResource(runtime: Runtime) {
       for (const key of [
         'status',
         'kind',
-        'milestoneId',
+        'goalId',
         'q',
         'limit',
         'starting_after',

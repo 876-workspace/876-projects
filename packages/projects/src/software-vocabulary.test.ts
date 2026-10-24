@@ -31,7 +31,7 @@ describe('Software Entity vocabulary', () => {
     const block = softwareVocabularyBlock()
 
     expect(block).toContain('Goals organize substantial work')
-    expect(block).toContain('Milestones describe observable results')
+    expect(block).toContain('Goals describe observable results')
     expect(block).toContain('Steps divide Runs')
     expect(block).toContain('Feature Issue')
     expect(block).not.toContain('Project Phase')

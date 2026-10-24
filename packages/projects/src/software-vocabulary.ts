@@ -131,14 +131,14 @@ export function softwareVocabularyBlock(): string {
 
   return `## Progressive software understanding
 
-Software Entities describe what the application is. Goals organize substantial work; Milestones describe observable results; Issues describe coherent changes; Plans describe intended work; Runs are implementation attempts; Steps divide Runs; Executions record agent participation; Reports record what Executions did; Verification records evidence; Cycles describe when work is scheduled.
+Software Entities describe what the application is. Goals describe observable results pursued through related Issues; Issues describe coherent changes; Plans describe intended work; Runs are implementation attempts; Steps divide Runs; Executions record agent participation; Reports record what Executions did; Verification records evidence; Cycles describe when work is scheduled.
 
 ${entries.join('\n')}
 
 Rules
 1. Interpret the software as it exists. Do not impose a preferred architecture.
 2. Search existing Software Entities before creating one and reuse the same durable concept.
-3. Create entities for durable product or architectural concepts, not every file, folder, class, component, Issue, Goal, Milestone, or implementation task.
+3. Create entities for durable product or architectural concepts, not every file, folder, class, component, Issue, Goal, or implementation task.
 4. Use behavior and multiple sources of evidence. Folder names alone do not prove an architectural boundary.
 5. Create the smallest useful stub for a new durable concept. Enrich it only with reliable evidence discovered during relevant work.
 6. Do not scan unrelated repository areas during ordinary implementation. A whole-application baseline is separate explicit work.

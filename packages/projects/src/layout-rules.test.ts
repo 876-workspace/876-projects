@@ -58,7 +58,7 @@ describe('layout system field keys', () => {
       'startDate',
       'estimate',
       'labels',
-      'milestone',
+      'goal',
       'taskList',
     ])
   })

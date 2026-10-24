@@ -8,7 +8,7 @@ export const LAYOUT_SYSTEM_FIELD_KEYS = [
   'startDate',
   'estimate',
   'labels',
-  'milestone',
+  'goal',
   'taskList',
 ] as const
 
@@ -50,7 +50,7 @@ export type LayoutRule = {
 }
 
 export type LayoutEntity =
-  'project' | 'milestone' | 'work-item' | `custom-module:${string}`
+  'project' | 'goal' | 'work-item' | `custom-module:${string}`
 
 export type Layout = {
   object: 'projects.layout'

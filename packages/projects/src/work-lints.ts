@@ -34,7 +34,7 @@ export const BOOKKEEPING_PATTERNS = [
   'register execution',
   'create run',
   'create issue',
-  'create milestone',
+  'create goal',
   'upload plan',
   'sync todos',
   'sync tasks',
@@ -367,41 +367,41 @@ export function lintIssue(input: IssueLintInput): WorkLint[] {
 }
 
 // ---------------------------------------------------------------------------
-// Milestone lints
+// Goal lints
 // ---------------------------------------------------------------------------
 
-export type MilestoneLintInput = {
+export type GoalLintInput = {
   name: string
   contributingIssueCount: number
   duplicatesSingleIssue?: boolean
 }
 
-export function lintMilestone(input: MilestoneLintInput): WorkLint[] {
+export function lintGoal(input: GoalLintInput): WorkLint[] {
   const lints: WorkLint[] = []
   const name = input.name.trim()
 
   if (hasStructuralTaskWrapper(name))
     lints.push({
-      code: 'MILESTONE_LOOKS_LIKE_PHASE',
+      code: 'GOAL_LOOKS_LIKE_PHASE',
       severity: 'warning',
       message:
-        'Milestone name looks like a plan phase. Name the observable outcome instead.',
+        'Goal name looks like a plan phase. Name the observable outcome instead.',
     })
 
   if (input.contributingIssueCount < 2)
     lints.push({
-      code: 'MILESTONE_SINGLE_ISSUE',
+      code: 'GOAL_SINGLE_ISSUE',
       severity: 'warning',
       message:
-        'Milestone has fewer than two contributing Issues. Milestones group multiple Issues delivering one outcome.',
+        'Goal has fewer than two contributing Issues. Goals group multiple Issues delivering one outcome.',
     })
 
   if (input.duplicatesSingleIssue)
     lints.push({
-      code: 'MILESTONE_DUPLICATES_ISSUE',
+      code: 'GOAL_DUPLICATES_ISSUE',
       severity: 'warning',
       message:
-        'Milestone duplicates a single Issue. Use the Issue alone unless more Issues contribute to the outcome.',
+        'Goal duplicates a single Issue. Use the Issue alone unless more Issues contribute to the outcome.',
     })
 
   return lints

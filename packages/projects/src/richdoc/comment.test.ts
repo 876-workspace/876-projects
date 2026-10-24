@@ -41,7 +41,7 @@ describe('richdoc comment profile', () => {
         fallback: { title: 'T' },
       }),
       testBlock('reference', {
-        targetType: 'milestone',
+        targetType: 'goal',
         targetId: 'ms_1',
         fallback: { title: 'P' },
       }),

@@ -47,7 +47,7 @@ describe('task-lists resource', () => {
   })
 
   it('creates a task list under a project', async () => {
-    const input = { name: 'Backend', milestoneId: 'ms_1' }
+    const input = { name: 'Backend', goalId: 'ms_1' }
     await resource.create('org 1', 'prj_1', input)
 
     expect(requestMock).toHaveBeenCalledWith(

@@ -274,8 +274,8 @@ export {
   workItemTypeListSchema,
   workflowStateSchema,
   workflowStateListSchema,
-  milestoneSchema,
-  milestoneListSchema,
+  goalSchema,
+  goalListSchema,
   taskListSchema,
   taskListListSchema,
   taskListProgressSchema,
@@ -286,7 +286,7 @@ export {
   workBreakdownSchema,
   workBreakdownIssueSchema,
   workBreakdownTaskListSchema,
-  workBreakdownMilestoneSchema,
+  workBreakdownGoalSchema,
   customFieldSchema,
   customFieldListSchema,
   customFieldValueSchema,
@@ -472,8 +472,8 @@ export type {
   WorkItemTypeList,
   WorkflowState,
   WorkflowStateList,
-  Milestone,
-  MilestoneList,
+  Goal,
+  GoalList,
   TaskList,
   TaskListList,
   TaskListProgress,
@@ -484,7 +484,7 @@ export type {
   WorkBreakdown,
   WorkBreakdownIssue,
   WorkBreakdownTaskList,
-  WorkBreakdownMilestone,
+  WorkBreakdownGoal,
   CustomField,
   CustomFieldList,
   CustomFieldValue,
@@ -552,9 +552,9 @@ export type {
   UpdateWorkItemTypeInput,
   CreateWorkflowStateInput,
   UpdateWorkflowStateInput,
-  CreateMilestoneInput,
-  UpdateMilestoneInput,
-  MilestoneListParams,
+  CreateGoalInput,
+  UpdateGoalInput,
+  GoalListParams,
   TaskListListParams,
   CreateTaskListInput,
   UpdateTaskListInput,
@@ -673,7 +673,7 @@ export type {
   RunHandoff,
 } from './types'
 export * from './layout-rules'
-export * from './milestone-details'
+export * from './goal-details'
 export * from './home-dashboard'
 export type {
   RunStatus,

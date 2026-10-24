@@ -249,8 +249,8 @@ export const workflowStateSchema = z.object({
 })
 export type WorkflowState = z.infer<typeof workflowStateSchema>
 
-export const milestoneSchema = z.object({
-  object: z.literal('projects.milestone'),
+export const goalSchema = z.object({
+  object: z.literal('projects.goal'),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
@@ -266,7 +266,7 @@ export const milestoneSchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
 })
-export type Milestone = z.infer<typeof milestoneSchema>
+export type Goal = z.infer<typeof goalSchema>
 
 export const taskListProgressSchema = z.object({
   total: z.number(),
@@ -279,7 +279,7 @@ export const taskListSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   name: z.string(),
   description: z.string().nullable(),
   ownerUserId: z.string().nullable(),
@@ -334,7 +334,7 @@ export const workBreakdownIssueSchema = z.object({
   title: z.string(),
   status: z.string(),
   taskListId: z.string().nullable(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   parentIssueId: z.string().nullable(),
   subIssueCount: z.number(),
 })
@@ -346,19 +346,19 @@ export const workBreakdownTaskListSchema = z.object({
 })
 export type WorkBreakdownTaskList = z.infer<typeof workBreakdownTaskListSchema>
 
-export const workBreakdownMilestoneSchema = z.object({
-  milestone: milestoneSchema,
+export const workBreakdownGoalSchema = z.object({
+  goal: goalSchema,
   taskLists: z.array(workBreakdownTaskListSchema),
   unlistedIssues: z.array(workBreakdownIssueSchema),
 })
-export type WorkBreakdownMilestone = z.infer<
-  typeof workBreakdownMilestoneSchema
+export type WorkBreakdownGoal = z.infer<
+  typeof workBreakdownGoalSchema
 >
 
 export const workBreakdownSchema = z.object({
   object: z.literal('work-breakdown'),
   projectId: z.string(),
-  milestones: z.array(workBreakdownMilestoneSchema),
+  goals: z.array(workBreakdownGoalSchema),
   ungroupedTaskLists: z.array(workBreakdownTaskListSchema),
   unlistedIssues: z.array(workBreakdownIssueSchema),
 })
@@ -443,12 +443,12 @@ export type ProjectCustomFieldValue = z.infer<
   typeof projectCustomFieldValueSchema
 >
 
-const baseLayoutEntitySchema = z.enum(['project', 'milestone', 'work-item'])
+const baseLayoutEntitySchema = z.enum(['project', 'goal', 'work-item'])
 const customModuleLayoutEntitySchema = z
   .string()
   .regex(/^custom-module:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 export type LayoutEntity =
-  'project' | 'milestone' | 'work-item' | `custom-module:${string}`
+  'project' | 'goal' | 'work-item' | `custom-module:${string}`
 export const layoutEntitySchema = z.union([
   baseLayoutEntitySchema,
   customModuleLayoutEntitySchema,
@@ -558,7 +558,7 @@ export const issueSchema = z.object({
   workKind: workKindSchema.nullable().optional(),
   type: workItemTypeSchema.nullable(),
   state: workflowStateSchema.nullable(),
-  milestone: milestoneSchema.nullable(),
+  goal: goalSchema.nullable(),
   taskListId: z.string().nullable(),
   cycleId: z.string().nullable(),
   customFields: z.array(customFieldValueSchema),
@@ -730,7 +730,7 @@ export const ganttZoomSchema = z.enum(GANTT_ZOOMS)
 export type GanttZoom = z.infer<typeof ganttZoomSchema>
 
 export const GANTT_ROW_KINDS = [
-  'milestone',
+  'goal',
   'task-list',
   'work-item',
   'sub-item',
@@ -926,8 +926,8 @@ export type WorkItemTypeList = z.infer<typeof workItemTypeListSchema>
 export const workflowStateListSchema = createListSchema(workflowStateSchema)
 export type WorkflowStateList = z.infer<typeof workflowStateListSchema>
 
-export const milestoneListSchema = createListSchema(milestoneSchema)
-export type MilestoneList = z.infer<typeof milestoneListSchema>
+export const goalListSchema = createListSchema(goalSchema)
+export type GoalList = z.infer<typeof goalListSchema>
 
 export const taskListListSchema = createListSchema(taskListSchema)
 export type TaskListList = z.infer<typeof taskListListSchema>
@@ -999,7 +999,7 @@ export const automationTriggerSchema = z.enum([
   'execution.interrupted',
   'execution.quota-exhausted',
   'execution.killed',
-  'milestone.completed',
+  'goal.completed',
   'due-date.approaching',
   'time-entry.submitted',
   'budget.threshold-reached',
@@ -1179,7 +1179,7 @@ export interface ListIssuesQuery {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   teamId?: string
-  milestoneId?: string
+  goalId?: string
   workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
@@ -1207,7 +1207,7 @@ export interface CreateIssueInput {
   status?: WorkflowStateKey
   typeKey?: string
   workKind?: WorkKind | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
   priority?: IssuePriority
@@ -1234,7 +1234,7 @@ export interface UpdateIssueInput {
   status?: WorkflowStateKey
   typeKey?: string
   workKind?: WorkKind | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
   priority?: IssuePriority
@@ -1362,7 +1362,7 @@ export interface UpdateWorkflowStateInput {
   position?: number
 }
 
-export interface CreateMilestoneInput {
+export interface CreateGoalInput {
   projectId: string
   key: string
   name: string
@@ -1374,7 +1374,7 @@ export interface CreateMilestoneInput {
   position?: number
 }
 
-export interface UpdateMilestoneInput {
+export interface UpdateGoalInput {
   name?: string
   summary?: string | null
   description?: string | null
@@ -1384,7 +1384,7 @@ export interface UpdateMilestoneInput {
   position?: number
 }
 
-export interface MilestoneListParams {
+export interface GoalListParams {
   projectId: string
   status?: 'open' | 'completed' | 'canceled'
 }
@@ -1396,7 +1396,7 @@ export interface TaskListListParams {
 export interface CreateTaskListInput {
   name: string
   description?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   ownerUserId?: string | null
   startDate?: number | null
   targetDate?: number | null
@@ -1407,7 +1407,7 @@ export interface CreateTaskListInput {
 export interface UpdateTaskListInput {
   name?: string
   description?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   ownerUserId?: string | null
   startDate?: number | null
   targetDate?: number | null
@@ -1651,7 +1651,7 @@ export const projectEventSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   issueId: z.string().nullable(),
   kind: z.string(),
   title: z.string(),
@@ -1672,7 +1672,7 @@ export const reminderSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   issueId: z.string().nullable(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   eventId: z.string().nullable(),
   remindAt: z.number().nullable(),
   offsetMinutesBeforeDue: z.number().nullable(),
@@ -1692,7 +1692,7 @@ export type DueReminder = z.infer<typeof dueReminderSchema>
 
 export const CALENDAR_ENTRY_KINDS = [
   'project',
-  'milestone',
+  'goal',
   'work-item',
   'event',
   'meeting',
@@ -1774,7 +1774,7 @@ export interface ListEventsQuery {
 
 export interface CreateEventInput {
   projectId: string
-  milestoneId?: string | null
+  goalId?: string | null
   issueId?: string | null
   kind?: EventKind
   title: string
@@ -1789,7 +1789,7 @@ export interface CreateEventInput {
 }
 
 export interface UpdateEventInput {
-  milestoneId?: string | null
+  goalId?: string | null
   issueId?: string | null
   kind?: EventKind
   title?: string
@@ -1813,7 +1813,7 @@ export interface RespondEventAttendeeInput {
 
 export interface CreateReminderInput {
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   eventId?: string | null
   remindAt?: number | null
   offsetMinutesBeforeDue?: number | null
@@ -1825,7 +1825,7 @@ export interface CreateReminderInput {
 
 export interface UpdateReminderInput {
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   eventId?: string | null
   remindAt?: number | null
   offsetMinutesBeforeDue?: number | null
@@ -1873,7 +1873,7 @@ export const timeEntrySchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   issueId: z.string().nullable(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   taskListId: z.string().nullable(),
   userId: z.string(),
   startedAt: z.number(),
@@ -1981,7 +1981,7 @@ export interface CreateTimeEntryInput {
   userId: string
   projectId: string
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   startedAt: number
   endedAt: number
@@ -1994,7 +1994,7 @@ export interface CreateTimeEntryInput {
 export interface UpdateTimeEntryInput {
   projectId?: string
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   startedAt?: number
   endedAt?: number | null
@@ -2007,7 +2007,7 @@ export interface StartTimerInput {
   userId: string
   projectId: string
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   note?: string | null
   billable?: boolean
@@ -2056,12 +2056,12 @@ export const BILLING_METHODS = [
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'milestone-based',
+  'goal-based',
 ] as const
 export const billingMethodSchema = z.enum(BILLING_METHODS)
 export type BillingMethod = z.infer<typeof billingMethodSchema>
 
-export const BUDGET_SCOPES = ['project', 'milestone', 'user'] as const
+export const BUDGET_SCOPES = ['project', 'goal', 'user'] as const
 export const budgetScopeSchema = z.enum(BUDGET_SCOPES)
 export type BudgetScope = z.infer<typeof budgetScopeSchema>
 
@@ -2089,7 +2089,7 @@ export const budgetSchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   scope: budgetScopeSchema,
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   userId: z.string().nullable(),
   amountMinor: z.number().nullable(),
   hours: z.number().nullable(),
@@ -2188,7 +2188,7 @@ export interface PutProjectBillingInput {
 
 export interface CreateBudgetInput {
   scope: BudgetScope
-  milestoneId?: string | null
+  goalId?: string | null
   userId?: string | null
   amountMinor?: number | null
   hours?: number | null
@@ -2203,7 +2203,7 @@ export interface UpdateBudgetInput {
   thresholdPercent?: number
   periodStart?: number | null
   periodEnd?: number | null
-  milestoneId?: string | null
+  goalId?: string | null
   userId?: string | null
 }
 
@@ -2422,7 +2422,7 @@ export const templateDefinitionSchema = z.object({
       fixedFeeAmount: z.number().nullable().optional(),
     })
     .optional(),
-  milestones: z
+  goals: z
     .array(
       z.object({
         ref: z.string(),
@@ -2441,7 +2441,7 @@ export const templateDefinitionSchema = z.object({
         ref: z.string(),
         name: z.string(),
         description: z.string().nullable().optional(),
-        milestoneRef: z.string().nullable().optional(),
+        goalRef: z.string().nullable().optional(),
         startOffsetDays: z.number().optional(),
         durationDays: z.number().nullable().optional(),
         position: z.number().optional(),
@@ -2459,7 +2459,7 @@ export const templateDefinitionSchema = z.object({
         priority: issuePrioritySchema.optional(),
         estimate: z.number().nullable().optional(),
         labels: z.array(z.string()).optional(),
-        milestoneRef: z.string().nullable().optional(),
+        goalRef: z.string().nullable().optional(),
         taskListRef: z.string().nullable().optional(),
         parentRef: z.string().nullable().optional(),
         startOffsetDays: z.number().optional(),
@@ -2497,7 +2497,7 @@ export const templateDefinitionSchema = z.object({
     .array(
       z.object({
         scope: z.string(),
-        milestoneRef: z.string().nullable().optional(),
+        goalRef: z.string().nullable().optional(),
         amountMinor: z.number().nullable().optional(),
         hours: z.number().nullable().optional(),
         thresholdPercent: z.number().optional(),
@@ -2510,7 +2510,7 @@ export const templateDefinitionSchema = z.object({
 export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>
 
 export const templateCountsSchema = z.object({
-  milestones: z.number(),
+  goals: z.number(),
   taskLists: z.number(),
   workItems: z.number(),
   dependencies: z.number(),
@@ -2555,7 +2555,7 @@ export type ProjectTemplateVersionList = z.infer<
 export const templatePreviewSchema = z.object({
   object: z.literal('projects.template-preview'),
   startDate: z.number(),
-  milestones: z.array(
+  goals: z.array(
     z.object({
       ref: z.string(),
       name: z.string(),
@@ -2748,7 +2748,7 @@ export const attachmentLinkSchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   issueId: z.string().nullable(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   url: z.string(),
   name: z.string().nullable(),
   clientVisible: z.boolean(),
@@ -2768,20 +2768,20 @@ export const visibilityResultSchema = z.object({
 export type VisibilityResult = z.infer<typeof visibilityResultSchema>
 
 export interface FollowInput {
-  subjectType: 'project' | 'milestone' | 'work-item'
+  subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
   userId: string
 }
 
 export interface ListFollowersQuery {
-  subjectType: 'project' | 'milestone' | 'work-item'
+  subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
   limit?: number
   startingAfter?: string
 }
 
 export interface UnfollowInput {
-  subjectType: 'project' | 'milestone' | 'work-item'
+  subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
   userId: string
 }
@@ -2847,7 +2847,7 @@ export interface CreateAttachmentLinkInput {
   url: string
   name?: string
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   createdBy?: string
 }
 
@@ -2865,7 +2865,7 @@ export const portalIssueSchema = z.object({
   description: z.string().nullable(),
   status: z.string(),
   priority: z.string(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -2873,8 +2873,8 @@ export type PortalIssue = z.infer<typeof portalIssueSchema>
 export const portalIssueListSchema = createListSchema(portalIssueSchema)
 export type PortalIssueList = z.infer<typeof portalIssueListSchema>
 
-export const portalMilestoneSchema = z.object({
-  object: z.literal('portal.milestone'),
+export const portalGoalSchema = z.object({
+  object: z.literal('portal.goal'),
   id: z.string(),
   projectId: z.string(),
   key: z.string(),
@@ -2887,9 +2887,9 @@ export const portalMilestoneSchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
 })
-export type PortalMilestone = z.infer<typeof portalMilestoneSchema>
-export const portalMilestoneListSchema = createListSchema(portalMilestoneSchema)
-export type PortalMilestoneList = z.infer<typeof portalMilestoneListSchema>
+export type PortalGoal = z.infer<typeof portalGoalSchema>
+export const portalGoalListSchema = createListSchema(portalGoalSchema)
+export type PortalGoalList = z.infer<typeof portalGoalListSchema>
 
 export const portalCommentSchema = z.object({
   object: z.literal('portal.comment'),
@@ -2904,23 +2904,23 @@ export type PortalComment = z.infer<typeof portalCommentSchema>
 export const portalCommentListSchema = createListSchema(portalCommentSchema)
 export type PortalCommentList = z.infer<typeof portalCommentListSchema>
 
-export const portalMilestoneCommentSchema = z.object({
-  object: z.literal('portal.milestone-comment'),
+export const portalGoalCommentSchema = z.object({
+  object: z.literal('portal.goal-comment'),
   id: z.string(),
-  milestoneId: z.string(),
+  goalId: z.string(),
   authorUserId: z.string().nullable(),
   body: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
-export type PortalMilestoneComment = z.infer<
-  typeof portalMilestoneCommentSchema
+export type PortalGoalComment = z.infer<
+  typeof portalGoalCommentSchema
 >
-export const portalMilestoneCommentListSchema = createListSchema(
-  portalMilestoneCommentSchema
+export const portalGoalCommentListSchema = createListSchema(
+  portalGoalCommentSchema
 )
-export type PortalMilestoneCommentList = z.infer<
-  typeof portalMilestoneCommentListSchema
+export type PortalGoalCommentList = z.infer<
+  typeof portalGoalCommentListSchema
 >
 
 export const portalDiscussionSchema = z.object({
@@ -2967,7 +2967,7 @@ export const portalAttachmentSchema = z.object({
   object: z.literal('portal.attachment'),
   id: z.string(),
   issueId: z.string().nullable(),
-  milestoneId: z.string().nullable(),
+  goalId: z.string().nullable(),
   url: z.string(),
   name: z.string().nullable(),
   createdAt: z.number(),
@@ -2996,13 +2996,13 @@ export const portalActivityFeedSchema = z.object({
 })
 export type PortalActivityFeed = z.infer<typeof portalActivityFeedSchema>
 
-export const portalMilestoneHoursSchema = z.object({
-  object: z.literal('portal.milestone-hours'),
-  milestoneId: z.string().nullable(),
-  milestoneName: z.string().nullable(),
+export const portalGoalHoursSchema = z.object({
+  object: z.literal('portal.goal-hours'),
+  goalId: z.string().nullable(),
+  goalName: z.string().nullable(),
   hours: z.number(),
 })
-export type PortalMilestoneHours = z.infer<typeof portalMilestoneHoursSchema>
+export type PortalGoalHours = z.infer<typeof portalGoalHoursSchema>
 
 export const portalInvoiceSchema = z.object({
   object: z.literal('portal.invoice'),
@@ -3016,18 +3016,18 @@ export type PortalInvoice = z.infer<typeof portalInvoiceSchema>
 export const portalCommentArraySchema = z.array(portalCommentSchema)
 export type PortalCommentArray = z.infer<typeof portalCommentArraySchema>
 
-export const portalMilestoneCommentArraySchema = z.array(
-  portalMilestoneCommentSchema
+export const portalGoalCommentArraySchema = z.array(
+  portalGoalCommentSchema
 )
-export type PortalMilestoneCommentArray = z.infer<
-  typeof portalMilestoneCommentArraySchema
+export type PortalGoalCommentArray = z.infer<
+  typeof portalGoalCommentArraySchema
 >
 
-export const portalMilestoneHoursArraySchema = z.array(
-  portalMilestoneHoursSchema
+export const portalGoalHoursArraySchema = z.array(
+  portalGoalHoursSchema
 )
-export type PortalMilestoneHoursArray = z.infer<
-  typeof portalMilestoneHoursArraySchema
+export type PortalGoalHoursArray = z.infer<
+  typeof portalGoalHoursArraySchema
 >
 
 export const portalInvoiceArraySchema = z.array(portalInvoiceSchema)
@@ -3159,7 +3159,7 @@ export const customModuleLinkSchema = z.object({
   object: z.literal('projects.custom-module-link'),
   id: z.string(),
   sourceRecordId: z.string(),
-  targetType: z.enum(['record', 'work-item', 'project', 'milestone']),
+  targetType: z.enum(['record', 'work-item', 'project', 'goal']),
   targetId: z.string(),
   relation: z.string(),
   createdBy: z.string().nullable(),
@@ -3313,7 +3313,7 @@ export interface ListCustomRecordsQuery {
 }
 
 export interface CreateCustomModuleLinkInput {
-  targetType: 'record' | 'work-item' | 'project' | 'milestone'
+  targetType: 'record' | 'work-item' | 'project' | 'goal'
   targetId: string
   relation: string
   createdBy?: string | null
@@ -3865,7 +3865,7 @@ export const runTaskSchema = z.object({
   projectId: z.string(),
   issueId: z.string(),
   planId: z.string().nullable(),
-  milestoneKey: z.string().nullable(),
+  goalKey: z.string().nullable(),
   parentTaskId: z.string().nullable(),
   key: z.string().nullable(),
   title: z.string(),
@@ -3901,7 +3901,7 @@ export type CreateRunTaskInput = {
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
   planId?: string | null
-  milestoneKey?: string | null
+  goalKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>
   position?: number
@@ -3924,7 +3924,7 @@ export type UpdateRunTaskInput = {
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
   planId?: string | null
-  milestoneKey?: string | null
+  goalKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>
   position?: number

@@ -151,7 +151,7 @@ describe('client / runtime', () => {
       'issues',
       'labels',
       'layouts',
-      'milestones',
+      'goals',
       'modules',
       'myWork',
       'notifications',

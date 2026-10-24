@@ -122,7 +122,7 @@ export const softwareLinkRoleSchema = z.enum([
 export const softwareLinkSubjectSchema = z.enum([
   'issue',
   'run',
-  'milestone',
+  'goal',
   'docs-page',
   'decision',
   'report',
