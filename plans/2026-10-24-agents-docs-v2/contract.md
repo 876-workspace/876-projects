@@ -342,10 +342,13 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 ### W6 harness integration (after W1 + W2)
 
-`packages/agent-runtime` (`876` CLI): `876 setup` (discover installed harnesses,
-ask which, write MCP entry + hooks), `876 login` (device flow; until a device
+`packages/agent-runtime`, published as the npm package **`eight76`** with bin
+`eight76` (npm names cannot start with a digit; keep the internal workspace
+name `@876/agent-runtime` and the existing `876` bin as a local alias):
+`eight76 setup` (discover installed harnesses,
+ask which, write MCP entry + hooks), `eight76 login` (device flow; until a device
 flow endpoint exists, prompt for a platform key and validate it by token
-exchange), `876 doctor`. Shared credential file
+exchange), `eight76 doctor`. Shared credential file
 `~/.config/876/credentials.json` (0600: `{ apiKey, apiUrl, projectsApiUrl,
 organizationId, userId }`), read by the MCP config loader when env vars are
 absent. Hooks (Claude Code, Codex, OpenCode, Cursor, Gemini CLI where the
