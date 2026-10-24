@@ -39,7 +39,7 @@ export default async function UsersLayout({
     <UsersShell
       list={
         <Suspense fallback={<UsersListSkeleton />}>
-          <UsersListData orgId={context.orgId} />
+          <UsersListData orgId={context.orgId} userId={context.userId} />
         </Suspense>
       }
     >

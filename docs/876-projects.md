@@ -285,8 +285,8 @@ the Projects operator workspace.
 
 | Variable                                            | Required    | Purpose                                                                            |
 | --------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
-| `PROJECTS_DATABASE_URL`                             | yes         | Neon **pooled** connection                                                         |
-| `PROJECTS_DIRECT_DATABASE_URL`                      | yes         | Neon **direct** endpoint, migrations only                                          |
+| `PROJECTS_DATABASE_URL`                             | yes         | Supabase shared **transaction-mode** pooler for runtime queries                    |
+| `PROJECTS_DIRECT_DATABASE_URL`                      | yes         | Supabase shared **session-mode** pooler for migrations                             |
 | `PROJECTS_INTERNAL_KEY`                             | yes, secret | every `/v1` route requires it as `x-internal-key`; empty means every route rejects |
 | `PORT`, `ENVIRONMENT`, `LOG_LEVEL`, `DELETION_MODE` | no          | defaults in code                                                                   |
 
@@ -307,8 +307,9 @@ compares the app against the API and is run by every `dev:*` script.
 
 ## Migrations
 
-Migrations use the **direct** endpoint: Neon's pooler is transaction-mode
-PgBouncer and cannot hold the advisory locks `prisma migrate` takes.
+Runtime queries use Supabase’s shared transaction-mode pooler. Migrations use
+the shared session-mode pooler so Prisma can hold the session advisory locks
+required by `prisma migrate`.
 
 ```bash
 pnpm --filter @876/projects-api db:deploy    # apply committed migrations

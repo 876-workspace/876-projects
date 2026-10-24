@@ -16,12 +16,23 @@ export function createTeamsRouter(
       permission: 'projects.view',
     })
   )
+  router.get(
+    '/people',
+    controller.resolvePeopleContext,
+    controller.peopleProjection
+  )
   router.use(controller.resolveTeamContext)
+  router.get('/manageable', controller.listManageable)
   router.get('/', controller.list)
   router.post('/', controller.create(resolveEntitlements))
   router.get('/ownerless', controller.ownerless)
   router.get('/:teamId', controller.retrieve)
-  router.patch('/:teamId', controller.update)
+  router.patch('/:teamId', controller.update(resolveEntitlements))
+  router.post(
+    '/:teamId/parent-preview',
+    controller.previewParentChange(resolveEntitlements)
+  )
+  router.put('/:teamId/parent', controller.changeParent(resolveEntitlements))
   router.post('/:teamId/retire', controller.retire(true))
   router.post('/:teamId/restore', controller.retire(false))
   router.get('/:teamId/members', controller.listMembers)
@@ -34,5 +45,19 @@ export function createTeamsRouter(
   router.post('/:teamId/join', controller.join)
   router.post('/:teamId/leave', controller.removeMember(true))
   router.post('/:teamId/claim-ownership', controller.claim)
+  router.get('/:teamId/group-bindings', controller.listGroupBindings)
+  router.post(
+    '/:teamId/group-bindings',
+    controller.createGroupBinding(resolveEntitlements)
+  )
+  router.post(
+    '/:teamId/group-bindings/:bindingId/sync',
+    controller.syncGroupBinding
+  )
+  router.get(
+    '/:teamId/group-bindings/:bindingId/unbind-preview',
+    controller.previewGroupUnbind
+  )
+  router.delete('/:teamId/group-bindings/:bindingId', controller.unbindGroup)
   return router
 }

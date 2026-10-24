@@ -3,7 +3,14 @@ import { create876WorkspaceServiceClient } from '@876/workspace/service'
 import { serviceCredential } from '../../platform/service-credential.js'
 
 /** Implemented by the shared Core billing/entitlement adapter, never local plan data. */
-export type TeamEntitlements = { maxTeams: number | null }
+export type TeamEntitlements = {
+  maxTeams: number | null
+  groupSync?: boolean
+  privateTeams?: boolean
+  maxHierarchyDepth?: number | null
+  perTeamPolicy?: boolean
+  privateTeamspaces?: boolean
+}
 export type TeamEntitlementResolver = (
   organizationId: string
 ) => Promise<TeamEntitlements | null>
@@ -35,10 +42,36 @@ export const resolveCoreTeamEntitlements: TeamEntitlementResolver = async (
   )
     return null
   const maxTeams = parsed.data.entitlements['teams.max']
+  const rawDepth = parsed.data.entitlements['teams.hierarchyDepth']
   if (
     maxTeams !== null &&
     (typeof maxTeams !== 'number' || !Number.isSafeInteger(maxTeams))
   )
     return null
-  return { maxTeams }
+  if (
+    rawDepth !== undefined &&
+    rawDepth !== null &&
+    (typeof rawDepth !== 'number' ||
+      !Number.isSafeInteger(rawDepth) ||
+      rawDepth < 0)
+  )
+    return null
+  return {
+    maxTeams,
+    ...(typeof parsed.data.entitlements['teams.groupSync'] === 'boolean'
+      ? { groupSync: parsed.data.entitlements['teams.groupSync'] }
+      : {}),
+    ...(typeof parsed.data.entitlements['teams.private'] === 'boolean'
+      ? { privateTeams: parsed.data.entitlements['teams.private'] }
+      : {}),
+    ...(rawDepth !== undefined
+      ? { maxHierarchyDepth: rawDepth as number | null }
+      : {}),
+    ...(typeof parsed.data.entitlements['teams.perTeamPolicy'] === 'boolean'
+      ? { perTeamPolicy: parsed.data.entitlements['teams.perTeamPolicy'] }
+      : {}),
+    ...(typeof parsed.data.entitlements['teamspaces.private'] === 'boolean'
+      ? { privateTeamspaces: parsed.data.entitlements['teamspaces.private'] }
+      : {}),
+  }
 }

@@ -4,6 +4,7 @@ import { cache } from 'react'
 import { getWorkspace } from '@/lib/clients/workspace'
 
 import type { AppMembership, OrgMember } from '@/types/users'
+import { projects } from '@/lib/clients/projects'
 
 type ErrorValue = { code: string; message: string }
 
@@ -45,3 +46,10 @@ export const loadMemberAppMemberships = cache(
     return { memberships: result.data?.data ?? [], error: result.error }
   }
 )
+
+export const loadProjectsPeople = cache(async (orgId: string, userId: string, roster: OrgMember[]) => {
+  const memberships = roster.filter((row) => row.user_id === userId && row.status === 'active')
+  if (memberships.length !== 1) return { people: [], error: { code: 'identity/unresolved', message: 'Your organization Membership could not be resolved.' } }
+  const result = await projects.teams.people(orgId, { actorMembershipId: memberships[0].id })
+  return { people: result.data?.data ?? [], error: result.error }
+})

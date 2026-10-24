@@ -20,12 +20,20 @@ function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
 }
 
-export function UsersList({ members }: { members: OrgMember[] }) {
+type PeopleRow = { membershipId:string; projectsAccess:boolean; memberType:'member'|'guest'|'unknown'; teams:Array<{id:string;name:string;key:string;role:string;sources:{sourceType:string;sourceId:string}[]}>; projects:Array<{id:string;name:string;role:string}> }
+
+export function UsersList({ members, people = [] }: { members: OrgMember[]; people?: PeopleRow[] }) {
   const params = useParams()
   const searchParams = useSearchParams()
+  const peopleByMembership = useMemo(() => new Map(people.map(person => [person.membershipId, person])), [people])
   const selectedId =
     typeof params?.membershipId === 'string' ? params.membershipId : null
   const status = resolveUserStatus(searchParams.get('status'))
+  const accessFilter = searchParams.get('projects_access') ?? 'all'
+  const typeFilter = searchParams.get('member_type') ?? 'all'
+  const roleFilter = searchParams.get('role') ?? 'all'
+  const teamFilter = searchParams.get('team') ?? 'all'
+  const teamOptions = useMemo(() => { const teams = new Map<string,string>(); for (const person of people) for (const team of person.teams) teams.set(team.id, team.name); return [...teams].sort((a,b)=>a[1].localeCompare(b[1])) }, [people])
   // A layout receives no `searchParams`, so the filter is read here on the
   // client, where it stays current across navigations. Active is the default;
   // `all` is the explicit opt-out that keeps every row.
@@ -36,13 +44,29 @@ export function UsersList({ members }: { members: OrgMember[] }) {
         : members.filter((member) => member.status === status),
     [members, status]
   )
+  const filteredRows = useMemo(() => rows.filter(member => {
+    const person = peopleByMembership.get(member.id)
+    if (accessFilter === 'yes' && !person?.projectsAccess) return false
+    if (accessFilter === 'no' && (!person || person.projectsAccess)) return false
+    if (typeFilter === 'guest' && person?.memberType !== 'guest') return false
+    if (roleFilter !== 'all' && member.role !== roleFilter) return false
+    if (teamFilter !== 'all' && !person?.teams.some(team => team.id === teamFilter)) return false
+    return true
+  }), [rows, peopleByMembership, accessFilter, typeFilter, roleFilter, teamFilter])
 
   if (!selectedId) {
     return (
       <ProjectsTableCard
         title="Users"
-        footer={`${rows.length} users in this view`}
+        footer={`${filteredRows.length} users in this view`}
       >
+        <form method="get" className="mb-3 flex flex-wrap gap-2">
+          <input type="hidden" name="status" value={searchParams.get('status') ?? 'active'} />
+          <label className="text-fg-muted text-caption">Projects access<select name="projects_access" defaultValue={accessFilter} onChange={event=>event.currentTarget.form?.requestSubmit()} className="rounded-control border-line bg-surface ml-2 border px-2 py-1"><option value="all">All</option><option value="yes">Projects users</option><option value="no">No Projects access</option></select></label>
+          <label className="text-fg-muted text-caption">Type<select name="member_type" defaultValue={typeFilter} onChange={event=>event.currentTarget.form?.requestSubmit()} className="rounded-control border-line bg-surface ml-2 border px-2 py-1"><option value="all">All types</option><option value="guest">Guests</option></select></label>
+          <label className="text-fg-muted text-caption">Role<select name="role" defaultValue={roleFilter} onChange={event=>event.currentTarget.form?.requestSubmit()} className="rounded-control border-line bg-surface ml-2 border px-2 py-1"><option value="all">All roles</option>{[...new Set(members.map(member=>member.role))].sort().map(role=><option key={role} value={role}>{role}</option>)}</select></label>
+          <label className="text-fg-muted text-caption">Team<select name="team" defaultValue={teamFilter} onChange={event=>event.currentTarget.form?.requestSubmit()} className="rounded-control border-line bg-surface ml-2 border px-2 py-1"><option value="all">All Teams</option>{teamOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+        </form>
         <ProjectsTable
           caption="Users"
           columns={[
@@ -51,13 +75,17 @@ export function UsersList({ members }: { members: OrgMember[] }) {
             { key: 'position', header: 'Position' },
             { key: 'role', header: 'Organization role' },
             { key: 'status', header: 'Status' },
+            { key: 'projectsAccess', header: 'Projects access' },
+            { key: 'teams', header: 'Teams' },
+            { key: 'projects', header: 'Project collaborations' },
           ]}
         >
-          {rows.length === 0 ? (
-            <ProjectsTableEmpty colSpan={5} title="No users" />
+          {filteredRows.length === 0 ? (
+            <ProjectsTableEmpty colSpan={8} title="No users" />
           ) : (
-            rows.map((member) => {
+            filteredRows.map((member) => {
               const name = memberName(member)
+              const projectsPerson = peopleByMembership.get(member.id)
               return (
                 <tr key={member.id}>
                   <td>
@@ -95,6 +123,9 @@ export function UsersList({ members }: { members: OrgMember[] }) {
                       <span className="capitalize">{member.status}</span>
                     </StatusDot>
                   </td>
+                  <td className="text-fg-muted text-[12.5px]">{projectsPerson ? (projectsPerson.projectsAccess ? 'Active' : 'No access') : 'Unavailable'}{projectsPerson?.memberType === 'guest' ? ' · Guest' : ''}</td>
+                  <td className="text-fg-muted text-[12.5px]">{projectsPerson?.teams.length ? projectsPerson.teams.map(team => `${team.name} (${team.role})`).join(', ') : '—'}</td>
+                  <td className="text-fg-muted text-[12.5px]">{projectsPerson?.projects.length ? projectsPerson.projects.map(project => `${project.name} (${project.role})`).join(', ') : '—'}</td>
                 </tr>
               )
             })
@@ -106,12 +137,12 @@ export function UsersList({ members }: { members: OrgMember[] }) {
 
   return (
     <nav aria-label="Users" className="flex min-w-0 flex-col gap-0.5">
-      {rows.length === 0 ? (
+      {filteredRows.length === 0 ? (
         <p className="text-fg-muted text-small py-12 text-center">
           No users match this view
         </p>
       ) : (
-        rows.map((member) => {
+        filteredRows.map((member) => {
           const selected = member.id === selectedId
           return (
             <Link

@@ -1,17 +1,17 @@
 // Session-scoped, append-only evidence; independent of MCP process lifetime.
 model WorkAuthorizationEvent {
-  id                String @id
-  sequence          BigInt @default(autoincrement())
-  tenantId          String @map("tenant_id")
-  sessionId         String @map("session_id")
-  issueId           String @map("issue_id")
-  sourceRef         String @map("source_ref")
-  occurredAt        BigInt @map("occurred_at")
+  id                String   @id
+  sequence          BigInt   @default(autoincrement())
+  tenantId          String   @map("tenant_id")
+  sessionId         String   @map("session_id")
+  issueId           String   @map("issue_id")
+  sourceRef         String   @map("source_ref")
+  occurredAt        BigInt   @map("occurred_at")
   authorizedActions String[] @map("authorized_actions")
   revokes           String[]
   prohibitions      String[]
   liftProhibitions  String[] @map("lift_prohibitions")
-  evidenceQuote     String @map("evidence_quote")
+  evidenceQuote     String   @map("evidence_quote")
   source            String
 
   @@unique([tenantId, sessionId, sourceRef], map: "work_authorization_event_source")

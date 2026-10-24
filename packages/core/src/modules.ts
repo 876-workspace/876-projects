@@ -150,6 +150,11 @@ export const PROJECTS_MODULES = {
     label: 'Issues',
     description: 'Track project issues, status, priority, and delivery work.',
   },
+  teams: {
+    key: 'teams',
+    label: 'Teams',
+    description: 'Organize work ownership and Team membership.',
+  },
   milestones: {
     key: 'milestones',
     label: 'Milestones',
@@ -351,6 +356,7 @@ export const PROJECTS_MODULE_REGISTRY = defineAppModuleRegistry({
   modules: [
     PROJECTS_MODULES.projects,
     PROJECTS_MODULES.issues,
+    PROJECTS_MODULES.teams,
     PROJECTS_MODULES.milestones,
     PROJECTS_MODULES.cycles,
     PROJECTS_MODULES.calendar,
@@ -437,6 +443,7 @@ export const BILLING_COMMERCIAL_MODULE_KEYS = [
 export const PROJECTS_COMMERCIAL_MODULE_KEYS = [
   'projects',
   'issues',
+  'teams',
   'milestones',
   'cycles',
   'calendar',

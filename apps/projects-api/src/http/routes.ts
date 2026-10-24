@@ -39,6 +39,8 @@ import {
 } from '../modules/custom-fields/index.js'
 import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
 import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
+import { createTeamsInternalRouter } from '../modules/teams/teams.internal-routes.js'
+import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
 import { createExportsRouter } from '../modules/exports/index.js'
 import { createImportsRouter } from '../modules/imports/index.js'
 import {
@@ -70,6 +72,7 @@ import {
   createTeamsRouter,
   type TeamEntitlementResolver,
 } from '../modules/teams/index.js'
+import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
 
 export function buildRoutes(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
@@ -78,6 +81,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/teams',
     createTeamsRouter(options.teamEntitlements)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/docs/teamspaces',
+    createDocsTeamspacesRouter(options.teamEntitlements)
   )
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
   router.use(createReconciliationRouter())
@@ -176,6 +183,8 @@ export function buildRoutes(
     createPortalRouter()
   )
   router.use('/internal', createAutomationInternalRouter())
+  router.use('/internal', createTeamsInternalRouter())
+  router.use('/internal', createDocsTeamspacesInternalRouter())
   router.use('/internal', createDeliveryRecoveryInternalRouter())
   router.use('/internal', createIntegrationInternalRouter())
   router.use('/internal', createWebhooksInternalRouter())

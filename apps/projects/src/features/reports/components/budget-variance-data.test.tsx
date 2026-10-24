@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ budgetVariance: vi.fn() }))
+const mocks = vi.hoisted(() => ({ budgetVariance: vi.fn(), actor: vi.fn() }))
+
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { budgetVariance: mocks.budgetVariance } },
@@ -31,20 +35,34 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.budgetVariance.mockResolvedValue({ data: REPORT, error: null })
+  mocks.actor.mockResolvedValue('mem_1')
 })
 
 describe('BudgetVarianceData', () => {
   it('reads the variance over the period the page asked for', async () => {
-    render(await BudgetVarianceData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await BudgetVarianceData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(mocks.budgetVariance).toHaveBeenCalledWith('org_1', {
       from: PERIOD.from,
       to: PERIOD.to,
+      actorMembershipId: 'mem_1',
     })
   })
 
   it('renders the variance as money', async () => {
-    render(await BudgetVarianceData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await BudgetVarianceData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(screen.getByText('-US$250.00')).toBeInTheDocument()
   })
@@ -58,7 +76,13 @@ describe('BudgetVarianceData', () => {
       },
     })
 
-    render(await BudgetVarianceData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await BudgetVarianceData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(
       screen.getByText('The budget variance report could not be loaded')

@@ -240,6 +240,7 @@ describe('format', () => {
       slug: 'console-app',
       description: null,
       leadUserId: null,
+      leadMembershipId: null,
       status: 'active',
       health: 'on-track',
       startDate: null,

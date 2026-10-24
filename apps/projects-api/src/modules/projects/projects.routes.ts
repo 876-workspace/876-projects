@@ -6,6 +6,8 @@ import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as baselinesController from './baselines.controller.js'
 import * as ganttController from './gantt.controller.js'
 import * as controller from './projects.controller.js'
+import { createProjectTeamsRouter } from '../teams/project-teams.routes.js'
+import { createProjectCollaboratorsRouter } from '../teams/project-collaborators.routes.js'
 
 export function createProjectsRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -18,6 +20,8 @@ export function createProjectsRouter(): Router {
     }),
     controller.list
   )
+  router.use('/:projectId/teams', createProjectTeamsRouter())
+  router.use('/:projectId/collaborators', createProjectCollaboratorsRouter())
   router.post(
     '/',
     [requireInternalKey, requireModules('projects')],

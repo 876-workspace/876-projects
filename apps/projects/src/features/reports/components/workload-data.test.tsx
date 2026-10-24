@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ workload: vi.fn() }))
+const mocks = vi.hoisted(() => ({ workload: vi.fn(), actor: vi.fn() }))
+
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { workload: mocks.workload } },
@@ -30,20 +34,34 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.workload.mockResolvedValue({ data: REPORT, error: null })
+  mocks.actor.mockResolvedValue('mem_1')
 })
 
 describe('WorkloadReportData', () => {
   it('reads the workload over the period the page asked for', async () => {
-    render(await WorkloadReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkloadReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(mocks.workload).toHaveBeenCalledWith('org_1', {
       from: PERIOD.from,
       to: PERIOD.to,
+      actorMembershipId: 'mem_1',
     })
   })
 
   it('leaves utilisation unstated for a member with no capacity', async () => {
-    render(await WorkloadReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkloadReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(screen.getByText('Ada')).toBeInTheDocument()
     expect(screen.getByText('No capacity')).toBeInTheDocument()
@@ -58,7 +76,13 @@ describe('WorkloadReportData', () => {
       },
     })
 
-    render(await WorkloadReportData({ orgId: 'org_1', period: PERIOD }))
+    render(
+      await WorkloadReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+      })
+    )
 
     expect(
       screen.getByText('The workload report could not be loaded')

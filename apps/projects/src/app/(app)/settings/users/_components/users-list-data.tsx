@@ -1,10 +1,11 @@
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-import { loadUsers } from '../_data'
+import { loadProjectsPeople, loadUsers } from '../_data'
 import { UsersList } from './users-list'
 
-export async function UsersListData({ orgId }: { orgId: string }) {
+export async function UsersListData({ orgId, userId }: { orgId: string; userId: string }) {
   const result = await loadUsers(orgId)
+  const peopleResult = await loadProjectsPeople(orgId, userId, result.members)
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {result.error ? (
@@ -13,7 +14,10 @@ export async function UsersListData({ orgId }: { orgId: string }) {
           description={result.error.message}
         />
       ) : null}
-      <UsersList members={result.members} />
+      {peopleResult.error ? (
+        <ProjectsNotice title="Projects access could not be loaded" description={peopleResult.error.message} />
+      ) : null}
+      <UsersList members={result.members} people={peopleResult.people} />
     </div>
   )
 }

@@ -91,6 +91,19 @@ describe('POST /api/issues', () => {
     expect(response.status).toBe(201)
   })
 
+  it('passes the selected Team to the owning issue service', async () => {
+    const response = await POST(
+      request({ title: 'Team backlog item', projectId: 'prj_1', teamId: 'team_1' })
+    )
+    expect(mocks.create).toHaveBeenCalledWith('org_1', {
+      title: 'Team backlog item',
+      projectId: 'prj_1',
+      teamId: 'team_1',
+      creatorUserId: 'usr_1',
+    })
+    expect(response.status).toBe(201)
+  })
+
   it('passes the selected cycle straight to the owning create', async () => {
     const response = await POST(
       request({ title: 'Wire the API', cycleId: 'cyc_1' })

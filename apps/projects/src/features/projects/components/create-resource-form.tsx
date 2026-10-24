@@ -12,6 +12,7 @@ import { useState, type FormEvent } from 'react'
 import type { ClientResult } from '@/types/client'
 
 type CreatedResource = { id: string }
+type TeamOption = { id: string; name: string; key: string }
 
 export type CreateResourceFormProps = {
   /** Label for the single required field, e.g. "Name" or "Title". */
@@ -22,7 +23,9 @@ export type CreateResourceFormProps = {
   submit: (params: {
     name: string
     description: string | null
+    leadTeamId?: string
   }) => Promise<ClientResult<CreatedResource>>
+  leadTeams?: readonly TeamOption[]
   hint?: string
 }
 
@@ -38,10 +41,12 @@ export function CreateResourceForm({
   redirectTo,
   submit,
   hint,
+  leadTeams = [],
 }: CreateResourceFormProps) {
   const router = useRouter()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [leadTeamId, setLeadTeamId] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
 
@@ -54,6 +59,7 @@ export function CreateResourceForm({
     const result = await submit({
       name: name.trim(),
       description: description.trim() || null,
+      ...(leadTeamId ? { leadTeamId } : {}),
     })
     setPending(false)
 
@@ -85,6 +91,26 @@ export function CreateResourceForm({
           autoFocus
         />
       </ProjectsFormRow>
+
+      {leadTeams.length > 0 ? (
+        <ProjectsFormRow label="Lead Team" htmlFor="leadTeamId" required>
+          <select
+            id="leadTeamId"
+            name="leadTeamId"
+            required
+            value={leadTeamId}
+            onChange={(event) => setLeadTeamId(event.target.value)}
+            className="border-line bg-surface text-fg rounded-control min-h-9 w-full border px-3 text-small"
+          >
+            <option value="">Choose a lead Team</option>
+            {leadTeams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name} ({team.key})
+              </option>
+            ))}
+          </select>
+        </ProjectsFormRow>
+      ) : null}
 
       <ProjectsFormRow label="Description" htmlFor="description">
         <ProjectsTextarea

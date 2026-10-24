@@ -44,6 +44,7 @@ function project(): Project {
     slug: 'apollo',
     description: null,
     leadUserId: null,
+    leadMembershipId: null,
     status: 'active',
     health: 'on-track',
     startDate: null,

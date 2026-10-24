@@ -59,7 +59,7 @@ model Run {
   completedAt             BigInt?  @map("completed_at")
   createdByUserId         String?  @map("created_by_user_id")
   sourceRef               String?  @map("source_ref")
-  planId              String?  @map("plan_id")
+  planId                  String?  @map("plan_id")
   planRevisionId          String?  @map("plan_revision_id")
   harnessSessionId        String?  @map("harness_session_id")
   executionPattern        String?  @map("execution_pattern")
@@ -149,7 +149,7 @@ model RunTask {
   tenantId             String  @map("tenant_id")
   projectId            String  @map("project_id")
   issueId              String  @map("issue_id")
-  planId           String? @map("plan_id")
+  planId               String? @map("plan_id")
   milestoneKey         String? @map("milestone_key")
   parentTaskId         String? @map("parent_task_id")
   key                  String?
@@ -457,7 +457,7 @@ model RunPlanAdoption {
   tenantId             String  @map("tenant_id")
   runId                String  @map("run_id")
   sequence             Int
-  planId           String  @map("plan_id")
+  planId               String  @map("plan_id")
   planRevisionId       String  @map("plan_revision_id")
   relation             String
   reason               String?
@@ -467,9 +467,9 @@ model RunPlanAdoption {
   adoptedByExecutionId String? @map("adopted_by_execution_id")
   adoptedAt            BigInt  @map("adopted_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
-  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
   planRevision PlanRevision @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
 
   @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")

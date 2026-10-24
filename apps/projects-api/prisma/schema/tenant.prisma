@@ -1,6 +1,6 @@
 model Tenant {
-  teams Team[]
-  docsAreaSessions DocsAreaSession[]
+  teams                  Team[]
+  docsAreaSessions       DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
   projectSources      ProjectSource[]
@@ -65,6 +65,7 @@ model Tenant {
   discussionPosts                 DiscussionPost[]
   discussionPostEdits             DiscussionPostEdit[]
   docsPages                       DocsPage[]
+  docsTeamspaces                  DocsTeamspace[]
   docsProjectConfigs              DocsProjectConfig[]
   docsSections                    DocsSection[]
   docsRevisions                   DocsRevision[]

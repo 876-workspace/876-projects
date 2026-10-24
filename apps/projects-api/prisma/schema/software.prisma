@@ -1,39 +1,39 @@
 model SoftwareEntity {
-  id                   String  @id
-  tenantId             String  @map("tenant_id")
-  projectId            String  @map("project_id")
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  projectId            String   @map("project_id")
   key                  String
   name                 String
   aliases              String[] @default([])
   kind                 String
-  profile              String  @default("generic")
+  profile              String   @default("generic")
   summary              String?
-  lifecycle            String  @default("active")
-  docDepth             String  @default("stub") @map("doc_depth")
-  reviewState          String  @default("accepted") @map("review_state")
-  origin               String  @default("manual")
-  evidenceSource       String  @default("human") @map("evidence_source")
-  confidence           String  @default("medium")
-  verificationState    String  @default("inferred") @map("verification_state")
-  parentEntityId       String? @map("parent_entity_id")
-  docPageId            String? @map("doc_page_id")
+  lifecycle            String   @default("active")
+  docDepth             String   @default("stub") @map("doc_depth")
+  reviewState          String   @default("accepted") @map("review_state")
+  origin               String   @default("manual")
+  evidenceSource       String   @default("human") @map("evidence_source")
+  confidence           String   @default("medium")
+  verificationState    String   @default("inferred") @map("verification_state")
+  parentEntityId       String?  @map("parent_entity_id")
+  docPageId            String?  @map("doc_page_id")
   attributes           Json?
-  clientVisible        Boolean @default(false) @map("client_visible")
-  revision             Int     @default(1)
-  createdByUserId      String? @map("created_by_user_id")
-  createdByExecutionId String? @map("created_by_execution_id")
-  archivedAt           BigInt? @map("archived_at")
-  createdAt            BigInt  @map("created_at")
-  updatedAt            BigInt  @map("updated_at")
+  clientVisible        Boolean  @default(false) @map("client_visible")
+  revision             Int      @default(1)
+  createdByUserId      String?  @map("created_by_user_id")
+  createdByExecutionId String?  @map("created_by_execution_id")
+  archivedAt           BigInt?  @map("archived_at")
+  createdAt            BigInt   @map("created_at")
+  updatedAt            BigInt   @map("updated_at")
 
-  tenant               Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project              Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent               SoftwareEntity? @relation("SoftwareEntityTree", fields: [parentEntityId], references: [id], onDelete: SetNull)
-  children             SoftwareEntity[] @relation("SoftwareEntityTree")
-  outgoingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
-  incomingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationTo")
-  links                SoftwareEntityLink[]
-  docsPages            DocsPage[]
+  tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project           Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent            SoftwareEntity?          @relation("SoftwareEntityTree", fields: [parentEntityId], references: [id], onDelete: SetNull)
+  children          SoftwareEntity[]         @relation("SoftwareEntityTree")
+  outgoingRelations SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
+  incomingRelations SoftwareEntityRelation[] @relation("SoftwareRelationTo")
+  links             SoftwareEntityLink[]
+  docsPages         DocsPage[]
 
   @@unique([tenantId, projectId, key])
   @@index([tenantId, projectId, kind])
@@ -43,17 +43,17 @@ model SoftwareEntity {
 }
 
 model SoftwareEntityRelation {
-  id           String @id
-  tenantId     String @map("tenant_id")
-  fromEntityId String @map("from_entity_id")
-  toEntityId   String @map("to_entity_id")
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  fromEntityId String  @map("from_entity_id")
+  toEntityId   String  @map("to_entity_id")
   type         String
   note         String?
-  createdAt    BigInt @map("created_at")
+  createdAt    BigInt  @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   fromEntity SoftwareEntity @relation("SoftwareRelationFrom", fields: [fromEntityId], references: [id], onDelete: Cascade)
-  toEntity SoftwareEntity @relation("SoftwareRelationTo", fields: [toEntityId], references: [id], onDelete: Cascade)
+  toEntity   SoftwareEntity @relation("SoftwareRelationTo", fields: [toEntityId], references: [id], onDelete: Cascade)
 
   @@unique([fromEntityId, toEntityId, type])
   @@index([tenantId, toEntityId])
@@ -61,19 +61,19 @@ model SoftwareEntityRelation {
 }
 
 model SoftwareEntityLink {
-  id                   String @id
-  tenantId             String @map("tenant_id")
-  entityId             String @map("entity_id")
-  subjectType          String @map("subject_type")
-  subjectId            String @map("subject_id")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  entityId             String  @map("entity_id")
+  subjectType          String  @map("subject_type")
+  subjectId            String  @map("subject_id")
   relation             String
   docsStatus           String? @map("docs_status")
   docsReason           String? @map("docs_reason")
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
-  createdAt            BigInt @map("created_at")
+  createdAt            BigInt  @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   entity SoftwareEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
 
   @@unique([entityId, subjectType, subjectId, relation])
@@ -82,62 +82,62 @@ model SoftwareEntityLink {
 }
 
 model SoftwareBinding {
-  id                   String  @id
-  tenantId             String  @map("tenant_id")
-  repositoryId         String? @map("repository_id")
-  kind                 String
-  locator              String
-  identityKey          String  @map("identity_key")
-  symbolName           String? @map("symbol_name")
-  symbolKind           String? @map("symbol_kind")
-  language             String?
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  repositoryId        String? @map("repository_id")
+  kind                String
+  locator             String
+  identityKey         String  @map("identity_key")
+  symbolName          String? @map("symbol_name")
+  symbolKind          String? @map("symbol_kind")
+  language            String?
   // M10: the observed contract fingerprint (fp1-prefixed) of the contract
   // this binding carries, so the Docs resolver can compare stored versus
   // current without re-deriving the contract.
-  contractFingerprint  String? @map("contract_fingerprint")
-  fingerprintType      String? @map("fingerprint_type")
-  fingerprintSource    String? @map("fingerprint_source")
-  createdAt            BigInt  @map("created_at")
+  contractFingerprint String? @map("contract_fingerprint")
+  fingerprintType     String? @map("fingerprint_type")
+  fingerprintSource   String? @map("fingerprint_source")
+  createdAt           BigInt  @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  links SoftwareBindingLink[]
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository Repository?           @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  links      SoftwareBindingLink[]
 
-  @@index([tenantId, repositoryId, kind, locator])
   @@unique([tenantId, identityKey])
+  @@index([tenantId, repositoryId, kind, locator])
   @@map("projects_software_bindings")
 }
 
 model SoftwareBindingLink {
-  id                    String @id
-  tenantId              String @map("tenant_id")
-  projectId             String @map("project_id")
-  bindingId             String @map("binding_id")
-  ownerType             String @map("owner_type")
-  ownerId               String @map("owner_id")
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  projectId             String  @map("project_id")
+  bindingId             String  @map("binding_id")
+  ownerType             String  @map("owner_type")
+  ownerId               String  @map("owner_id")
   role                  String
   label                 String?
-  position              Int @default(0)
-  rangeStart            Int? @map("range_start")
-  rangeEnd              Int? @map("range_end")
-  evidenceSource        String @default("agent-inference") @map("evidence_source")
-  confidence            String @default("medium")
-  verificationState     String @default("inferred") @map("verification_state")
+  position              Int     @default(0)
+  rangeStart            Int?    @map("range_start")
+  rangeEnd              Int?    @map("range_end")
+  evidenceSource        String  @default("agent-inference") @map("evidence_source")
+  confidence            String  @default("medium")
+  verificationState     String  @default("inferred") @map("verification_state")
   observedRevision      String? @map("observed_revision")
   observedContentHash   String? @map("observed_content_hash")
   verifiedAt            BigInt? @map("verified_at")
   verifiedByKind        String? @map("verified_by_kind")
   verifiedByUserId      String? @map("verified_by_user_id")
   verifiedByExecutionId String? @map("verified_by_execution_id")
-  freshness             String @default("unverified")
+  freshness             String  @default("unverified")
   freshnessReason       String? @map("freshness_reason")
   freshnessRunId        String? @map("freshness_run_id")
   suggestedNewLocator   String? @map("suggested_new_locator")
-  createdAt             BigInt @map("created_at")
-  updatedAt             BigInt @map("updated_at")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   binding SoftwareBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
 
   @@unique([ownerType, ownerId, bindingId, role])
@@ -147,20 +147,20 @@ model SoftwareBindingLink {
 }
 
 model RepositoryChange {
-  id           String @id
-  tenantId     String @map("tenant_id")
-  repositoryId String @map("repository_id")
-  source       String
-  runId        String? @map("run_id")
-  baseRevision String? @map("base_revision")
-  headRevision String? @map("head_revision")
-  sourceRef    String @map("source_ref")
-  truncated    Boolean @default(false)
-  observedAt   BigInt @map("observed_at")
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  repositoryId  String  @map("repository_id")
+  source        String
+  runId         String? @map("run_id")
+  baseRevision  String? @map("base_revision")
+  headRevision  String? @map("head_revision")
+  sourceRef     String  @map("source_ref")
+  truncated     Boolean @default(false)
+  observedAt    BigInt  @map("observed_at")
   invalidatedAt BigInt? @map("invalidated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository   Repository              @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   changedPaths RepositoryChangedPath[]
 
   @@unique([tenantId, sourceRef])
@@ -169,16 +169,16 @@ model RepositoryChange {
 }
 
 model RepositoryChangedPath {
-  id           String @id
-  tenantId     String @map("tenant_id")
-  changeId     String @map("change_id")
-  repositoryId String @map("repository_id")
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  changeId     String  @map("change_id")
+  repositoryId String  @map("repository_id")
   path         String
   oldPath      String? @map("old_path")
   status       String
-  observedAt   BigInt @map("observed_at")
+  observedAt   BigInt  @map("observed_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   change RepositoryChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, repositoryId, path, observedAt])
