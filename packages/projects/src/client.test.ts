@@ -167,6 +167,7 @@ describe('client / runtime', () => {
       'runtime',
       'software',
       'taskLists',
+      'teams',
       'tenants',
       'timeEntries',
       'timesheets',

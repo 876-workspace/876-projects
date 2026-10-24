@@ -31,6 +31,7 @@ import { createPlatformAuthResource } from './resources/auth'
 import { createPlatformFeaturesResource } from './resources/features'
 import { createPlatformGeoResource } from './resources/geo'
 import { createPlatformMembershipsResource } from './resources/memberships'
+import { createAppResourceEntitlementsResource } from './resources/app-resource-entitlements'
 import { createPlatformOnboardingResource } from './resources/onboarding'
 import { createPlatformOrgsResource } from './resources/orgs'
 import { createPlatformProvisioningResource } from './resources/provisioning'
@@ -39,6 +40,10 @@ import type { Platform876ClientOptions } from './types'
 
 export * from './types'
 export * from './experiments'
+export {
+  appResourceEntitlementsSchema,
+  type AppResourceEntitlements,
+} from './resources/app-resource-entitlements'
 
 /**
  * Creates the server-only platform bootstrap client.
@@ -47,9 +52,7 @@ export * from './experiments'
  * const $876 = create876PlatformClient({ credential })
  * const memberships = await $876.memberships.listRouting({ userId })
  */
-export function create876PlatformClient(
-  options: Platform876ClientOptions
-) {
+export function create876PlatformClient(options: Platform876ClientOptions) {
   const runtime = buildPlatformRuntime(options)
   const { getRoutingMemberships } = createPlatformAuthResource(runtime)
   const { listCurrencies, listCountries, listRegions } =
@@ -60,6 +63,7 @@ export function create876PlatformClient(
     createPlatformOrgsResource(runtime)
 
   return {
+    appResourceEntitlements: createAppResourceEntitlementsResource(runtime),
     provisioning: createPlatformProvisioningResource(runtime),
     features: createPlatformFeaturesResource(runtime),
     memberships: {

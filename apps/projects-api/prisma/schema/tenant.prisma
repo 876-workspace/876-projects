@@ -1,4 +1,5 @@
 model Tenant {
+  teams Team[]
   docsAreaSessions DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]

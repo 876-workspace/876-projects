@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 export const ENTITY_PREFIXES = {
+  team: 'team_',
+  teamMembership: 'tmem_',
+  teamMembershipSource: 'tmsrc_',
+  teamAuditEvent: 'taev_',
+  projectTeam: 'prjteam_',
+  projectCollaborator: 'prjcol_',
+  issueIdentifierAlias: 'ialias_',
   docsAreaSession: 'dars_',
   docsPublicationBatch: 'dpbt_',
   projectSource: 'psrc_',

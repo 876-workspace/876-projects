@@ -1,4 +1,8 @@
 model Issue {
+  teamId String? @map("team_id")
+  assigneeMembershipId String? @map("assignee_membership_id")
+  team Team? @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  identifierAliases IssueIdentifierAlias[]
   id             String  @id
   tenantId       String  @map("tenant_id")
   projectId      String? @map("project_id")
@@ -66,6 +70,8 @@ model Issue {
   externalWorkItems ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
 
+  @@unique([tenantId, id])
+  @@index([tenantId, teamId, status])
   @@unique([tenantId, identifier])
   // Number belongs to the original prefix, even after a move.
   @@unique([id, tenantId])

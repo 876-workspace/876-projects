@@ -52,6 +52,8 @@ export type PlatformMembership = {
   role: string
   role_id: string | null
   status: string
+  /** Absent on older Core deployments. Consumers must not infer ordinary membership. */
+  member_type?: 'member' | 'guest'
   created_at: number
   updated_at: number
 }

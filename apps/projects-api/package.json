@@ -5,6 +5,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "teams:identity-audit": "tsx -C react-server --env-file-if-exists=.env scripts/audit-team-identities.ts",
+    "teams:test-db": "tsx -C react-server scripts/test-teams-foundation.ts",
+    "teams:migration-plan": "tsx -C react-server --env-file-if-exists=.env scripts/plan-team-migration.ts",
     "guidance:seed": "tsx -C react-server --env-file-if-exists=.env scripts/sync-guidance.ts",
     "dev": "tsx watch -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local src/server.ts",
     "prebuild": "node scripts/prisma-generate.mjs",

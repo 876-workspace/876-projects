@@ -1379,6 +1379,9 @@ importers:
       '@876/account':
         specifier: workspace:*
         version: link:../account
+      '@876/core':
+        specifier: workspace:*
+        version: link:../core
       '@876/platform':
         specifier: workspace:*
         version: link:../platform
