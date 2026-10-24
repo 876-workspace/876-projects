@@ -1,5 +1,6 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import {
   listProjectMilestones,
@@ -11,6 +12,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   const { orgId, userId } = await requireProjectsContext()
+  const teamActorId = await resolveTeamActorMembershipId(orgId, userId)
   const [
     types,
     states,
@@ -21,6 +23,7 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
     members,
     cycles,
     parentIssue,
+    teams,
   ] = await Promise.all([
     projects.workItemTypes.list(orgId),
     projects.workflowStates.list(orgId),
@@ -32,6 +35,9 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
     projects.cycles.list(orgId),
     parentRef
       ? projects.issues.retrieve(orgId, parentRef)
+      : Promise.resolve({ data: null, error: null }),
+    teamActorId
+      ? projects.teams.list(orgId, {}, { actorMembershipId: teamActorId })
       : Promise.resolve({ data: null, error: null }),
   ])
   const projectItems = projectList.data?.data ?? []
@@ -89,6 +95,7 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
           label,
         }))}
         layout={layoutResult.data ?? null}
+        teams={teams.data?.data ?? []}
       />
     </div>
   )

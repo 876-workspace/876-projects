@@ -7,6 +7,8 @@
   "private": false,
   "sideEffects": false,
   "exports": {
+    "./teams": "./src/teams/index.ts",
+    "./teamspaces": "./src/teamspaces/index.ts",
     "./post-display-title": "./src/post-display-title.ts",
     "./software-detection": "./src/software-detection.ts",
     "./docs-reflex": "./src/docs-reflex.ts",

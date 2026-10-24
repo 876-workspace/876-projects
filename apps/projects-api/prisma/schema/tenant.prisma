@@ -1,17 +1,18 @@
 model Tenant {
-  docsAreaSessions DocsAreaSession[]
+  teams                  Team[]
+  docsAreaSessions       DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
-  docsErrorAnnotations DocsErrorAnnotation[]
-  projectSources      ProjectSource[]
-  docsReflexStates    DocsReflexState[]
-  aiModelObservations AiModelObservation[]
-  aiModelAliases      AiModelAlias[]
-  id                  String               @id
-  organizationId      String               @unique @map("organization_id")
-  triageProjectId     String?              @map("triage_project_id")
-  presetKey           String               @default("software-development") @map("preset_key")
-  createdAt           BigInt               @map("created_at")
-  updatedAt           BigInt               @map("updated_at")
+  docsErrorAnnotations   DocsErrorAnnotation[]
+  projectSources         ProjectSource[]
+  docsReflexStates       DocsReflexState[]
+  aiModelObservations    AiModelObservation[]
+  aiModelAliases         AiModelAlias[]
+  id                     String                 @id
+  organizationId         String                 @unique @map("organization_id")
+  triageProjectId        String?                @map("triage_project_id")
+  presetKey              String                 @default("software-development") @map("preset_key")
+  createdAt              BigInt                 @map("created_at")
+  updatedAt              BigInt                 @map("updated_at")
 
   projects                        Project[]
   issues                          Issue[]
@@ -61,6 +62,7 @@ model Tenant {
   discussionPosts                 DiscussionPost[]
   discussionPostEdits             DiscussionPostEdit[]
   docsPages                       DocsPage[]
+  docsTeamspaces                  DocsTeamspace[]
   docsProjectConfigs              DocsProjectConfig[]
   docsSections                    DocsSection[]
   docsRevisions                   DocsRevision[]

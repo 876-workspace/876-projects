@@ -16,6 +16,7 @@ import {
 import { WORK_ITEM_ICON_REGISTRY } from '@876/projects/work-item-icons'
 import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
+import type { SerializedTeam } from '@876/projects/teams'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -48,6 +49,7 @@ type Props = {
   workItemTypes: WorkItemType[]
   workflowStates: WorkflowState[]
   projects: Project[]
+  teams?: SerializedTeam[]
   milestones: Milestone[]
   customFields: CustomField[]
   taskLists?: TaskList[]
@@ -137,6 +139,7 @@ function IssueForm({
   workItemTypes,
   workflowStates,
   projects,
+  teams = [],
   milestones,
   customFields,
   taskLists = [],
@@ -154,6 +157,7 @@ function IssueForm({
   const [summary, setSummary] = useState(issue?.summary ?? '')
   const [description, setDescription] = useState(issue?.description ?? '')
   const [projectId, setProjectId] = useState(issue?.projectId ?? '')
+  const [teamId, setTeamId] = useState(issue?.teamId ?? '')
   const [typeKey, setTypeKey] = useState(
     issue?.typeKey ?? workItemTypes.find((type) => type.isDefault)?.key ?? ''
   )
@@ -374,6 +378,7 @@ function IssueForm({
       ? await issuesClient.update(issue.identifier, {
           ...system,
           projectId: projectId || issue.projectId,
+          ...(teamId !== (issue.teamId ?? '') ? { teamId } : {}),
           description: system.description,
           typeKey: typeKey || issue.typeKey,
           status: system.status ?? issue.status,
@@ -389,6 +394,7 @@ function IssueForm({
       : await issuesClient.create({
           ...system,
           projectId: projectId || undefined,
+          ...(teamId ? { teamId } : {}),
           typeKey: typeKey || undefined,
           ...(cycleId ? { cycleId } : {}),
           ...(parentIssueId ? { parentIssueId } : {}),
@@ -563,6 +569,30 @@ function IssueForm({
             ))}
           </ProjectsNativeSelect>
         </ProjectsFormRow>
+        {!editing || teams.length > 0 ? (
+          <ProjectsFormRow label="Owning Team" htmlFor="issue-team">
+            <ProjectsNativeSelect
+              id="issue-team"
+              value={teamId}
+              onChange={(event) => setTeamId(event.target.value)}
+              className="w-full"
+            >
+              {!issue?.teamId ? (
+                <option value="">{editing ? 'Leave unassigned' : 'Use the Project lead Team'}</option>
+              ) : !teams.some((team) => team.id === issue.teamId) ? (
+                <option value={issue.teamId}>Current Team ({issue.teamId})</option>
+              ) : null}
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name} ({team.key})
+                </option>
+              ))}
+            </ProjectsNativeSelect>
+            <p className="text-fg-muted text-caption mt-1">
+              {editing ? 'Moving an Issue keeps its identifier and requires the destination Team to be attached to this Project. Issues with parent or child Issues must move as a subtree.' : 'The Team must be attached to the selected Project.'}
+            </p>
+          </ProjectsFormRow>
+        ) : null}
         <ProjectsFormRow label="Type" htmlFor="type">
           <ProjectsNativeSelect
             id="type"

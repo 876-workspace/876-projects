@@ -1,0 +1,153 @@
+import express from 'express'
+import request from 'supertest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  flags: vi.fn(),
+  tenant: vi.fn(),
+  people: vi.fn(),
+  principal: vi.fn(),
+  readableTeams: vi.fn(),
+  canRead: vi.fn(),
+  canEdit: vi.fn(),
+  canComment: vi.fn(),
+  canCreate: vi.fn(),
+  canMove: vi.fn(),
+  issue: vi.fn(),
+  project: vi.fn(),
+  leadTeam: vi.fn(),
+}))
+
+vi.mock('../../../platform/team-identity.js', () => ({
+  resolveTeamFlags: mocks.flags,
+  loadCoreTeamPeople: mocks.people,
+  teamPrincipal: mocks.principal,
+}))
+vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
+vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
+vi.mock('../../../db/index.js', () => ({
+  prisma: { projectTeam: { findFirst: mocks.leadTeam } },
+}))
+vi.mock('../../teams/index.js', () => ({
+  listReadableTeamIds: mocks.readableTeams,
+  canReadTeamIssue: mocks.canRead,
+  canEditTeamIssue: mocks.canEdit,
+  canCommentTeamIssue: mocks.canComment,
+  canCreateIssueForTeam: mocks.canCreate,
+  canMoveTeamIssue: mocks.canMove,
+  TeamOperationError: class TeamOperationError extends Error {
+    constructor(public code: string) {
+      super(code)
+    }
+  },
+}))
+vi.mock('../issues.service.js', () => ({ resolveIssue: mocks.issue }))
+
+const { issueTeamAuthorization } =
+  await import('../issue-team-authorization.js')
+const { errorHandler } = await import('../../../http/error-handler.js')
+
+const person = {
+  membershipId: 'm1',
+  userId: 'u1',
+  organizationRole: 'staff',
+  status: 'active',
+  memberType: 'member',
+  projectsAccess: true,
+  permissions: ['issues.view'],
+}
+
+function appFor() {
+  const app = express()
+  app.use(express.json())
+  app.use((req, res, next) => {
+    res.locals.session = {
+      userId: 'u1',
+      organizationId: 'org1',
+      permissions: [],
+      modules: [],
+    }
+    next()
+  })
+  app.get(
+    '/v1/organizations/:organizationId/issues',
+    issueTeamAuthorization(),
+    (_req, res) => res.json(res.locals.issueTeamAccess ?? {})
+  )
+  app.get(
+    '/v1/organizations/:organizationId/issues/:issueRef',
+    issueTeamAuthorization(),
+    (_req, res) => res.json({ visible: true })
+  )
+  // Mounted like issues.routes.ts so req.path is relative to the collection.
+  const router = express.Router({ mergeParams: true })
+  router.post('/', issueTeamAuthorization(), (_req, res) =>
+    res.status(201).json({ created: true })
+  )
+  app.use('/v1/organizations/:organizationId/issues', router)
+  app.use(errorHandler)
+  return app
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.flags.mockResolvedValue(new Set(['projects_team_access_enforcement']))
+  mocks.tenant.mockResolvedValue({ id: 'tenant1' })
+  mocks.people.mockResolvedValue([person])
+  mocks.principal.mockReturnValue({ tenantId: 'tenant1', membershipId: 'm1' })
+  mocks.readableTeams.mockResolvedValue(['team-readable'])
+  mocks.canRead.mockResolvedValue(true)
+  mocks.canEdit.mockResolvedValue(true)
+  mocks.canComment.mockResolvedValue(true)
+  mocks.canCreate.mockResolvedValue(true)
+  mocks.canMove.mockResolvedValue(true)
+  mocks.issue.mockResolvedValue({ id: 'issue1', teamId: 'team-readable' })
+  mocks.project.mockResolvedValue({ id: 'prj1' })
+  mocks.leadTeam.mockResolvedValue({ teamId: 'team-lead' })
+})
+
+describe('Issue Team authorization middleware', () => {
+  it('resolves the readable Team scope for list queries', async () => {
+    const response = await request(appFor())
+      .get('/v1/organizations/org1/issues')
+      .expect(200)
+    expect(response.body).toEqual({ readableTeamIds: ['team-readable'] })
+    expect(mocks.readableTeams).toHaveBeenCalledOnce()
+  })
+
+  it('returns not-found for an Issue owned by an unreadable Team', async () => {
+    mocks.canRead.mockResolvedValue(false)
+    await request(appFor())
+      .get('/v1/organizations/org1/issues/SEC-4')
+      .expect(404)
+    expect(mocks.issue).toHaveBeenCalledWith('tenant1', 'SEC-4')
+  })
+
+  it('checks the lead Team when an Issue is created without a teamId', async () => {
+    mocks.canCreate.mockResolvedValue(false)
+    await request(appFor())
+      .post('/v1/organizations/org1/issues')
+      .send({ projectId: 'prj1', title: 'Untargeted' })
+      .expect(404)
+    expect(mocks.canCreate).toHaveBeenCalledWith(
+      { tenantId: 'tenant1', membershipId: 'm1' },
+      'team-lead'
+    )
+  })
+
+  it('maps Team operation errors instead of failing with a 500', async () => {
+    const { TeamOperationError } = await import('../../teams/index.js')
+    mocks.canCreate.mockRejectedValue(
+      new TeamOperationError('projects/team-not-found')
+    )
+    await request(appFor())
+      .post('/v1/organizations/org1/issues')
+      .send({ projectId: 'prj1', teamId: 'team_bogus' })
+      .expect(404)
+  })
+
+  it('fails closed when the Core directory is unavailable', async () => {
+    mocks.people.mockRejectedValue(new Error('Core unavailable'))
+    await request(appFor()).get('/v1/organizations/org1/issues').expect(500)
+  })
+})

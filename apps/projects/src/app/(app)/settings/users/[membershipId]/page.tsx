@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { buildAccessEntries } from '@876/access-ui/entries'
 import { loadMember, loadMemberAppMemberships, loadUsers } from '../_data'
@@ -15,13 +17,19 @@ export default async function MemberOverviewPage({
 }) {
   const { membershipId } = await params
   const context = await requireProjectsContext()
-  const [memberResult, roster, appMemberships, employeesResult] =
-    await Promise.all([
-      loadMember(context.orgId, membershipId),
-      loadUsers(context.orgId),
-      loadMemberAppMemberships(context.orgId, membershipId),
-      loadEmployees(context.orgId),
-    ])
+  const [
+    memberResult,
+    roster,
+    appMemberships,
+    employeesResult,
+    actorMembershipId,
+  ] = await Promise.all([
+    loadMember(context.orgId, membershipId),
+    loadUsers(context.orgId),
+    loadMemberAppMemberships(context.orgId, membershipId),
+    loadEmployees(context.orgId),
+    resolveTeamActorMembershipId(context.orgId, context.userId),
+  ])
   if (memberResult.error)
     return (
       <ProjectsNotice
@@ -31,6 +39,19 @@ export default async function MemberOverviewPage({
     )
   if (!memberResult.member) notFound()
 
+  const [peopleProjection, manageableTeams] = actorMembershipId
+    ? await Promise.all([
+        projects.teams.people(context.orgId, { actorMembershipId }),
+        projects.teams.manageable(context.orgId, { actorMembershipId }),
+      ])
+    : [null, null]
+  const personProjects = peopleProjection?.data?.data.find(
+    (row) => row.membershipId === membershipId
+  )
+  const teamError = peopleProjection?.error ?? manageableTeams?.error ?? null
+  // Teams answer not-found while the organization's Teams schema flag is off.
+  const showTeams =
+    actorMembershipId !== null && teamError?.code !== 'projects/not-found'
   const profile =
     employeesResult.data?.data.find(
       (employee) => employee.membership_id === membershipId
@@ -43,6 +64,11 @@ export default async function MemberOverviewPage({
       employeeError={employeesResult.error}
       accessError={appMemberships.error}
       accessEntries={buildAccessEntries(appMemberships.memberships, new Map())}
+      teamMemberships={personProjects?.teams ?? []}
+      manageableTeams={manageableTeams?.data?.data ?? []}
+      teamManagementError={teamError}
+      membershipId={membershipId}
+      showTeams={showTeams}
     />
   )
 }

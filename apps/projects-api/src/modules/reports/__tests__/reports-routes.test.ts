@@ -43,6 +43,11 @@ const { layoutsRepo, projectCustomFieldsRepo, tenantsRepo, repository } =
   }))
 
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
+vi.mock('../../issues/issue-team-authorization.js', () => ({
+  issueTeamAuthorization:
+    () => (_req: unknown, _res: unknown, next: () => void) =>
+      next(),
+}))
 vi.mock('../../projects/projects.repository.js', () => ({
   list: vi.fn(),
   count: vi.fn(),

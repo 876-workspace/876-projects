@@ -23,7 +23,7 @@ describe('module-state service', () => {
   it('lists every canonical module enabled by default for a fresh tenant', async () => {
     const result = await service.listModuleStates('org_1')
     expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(14)
+    expect(result.data).toHaveLength(15)
     expect(result.data?.map((row) => row.module)).toEqual([
       'projects',
       'issues',

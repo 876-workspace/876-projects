@@ -1,10 +1,12 @@
 import { prisma } from '../../db/index.js'
+import { generateId } from '../../platform/ids.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 
 export type ListIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  team?: string
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
@@ -20,11 +22,13 @@ export type ListIssuesOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  readableTeamIds?: readonly string[]
 }
 
 export type CountIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  team?: string
   milestoneId?: string
   typeKey?: string
   workKind?: string[]
@@ -36,12 +40,14 @@ export type CountIssuesOptions = {
   q?: string
   updatedSince?: number
   includeDeleted: boolean
+  readableTeamIds?: readonly string[]
 }
 
 export type CreateIssueParams = {
   id: string
   tenantId: string
   projectId: string
+  teamId?: string | null
   number: number
   identifier: string
   title: string
@@ -80,11 +86,13 @@ export type CreateEventParams = {
   type: string
   fromValue?: string | null
   toValue?: string | null
+  metadata?: Prisma.InputJsonValue
   createdAt: bigint
 }
 
 export type UpdateIssueParams = {
   projectId?: string
+  teamId?: string
   title?: string
   summary?: string | null
   description?: string | null
@@ -114,6 +122,7 @@ export type UpdateIssueParams = {
 
 export type IssueNumberAllocation = {
   projectId: string
+  teamId?: string
   key: string
   number: number
 }
@@ -125,11 +134,15 @@ export type IssueTransactionClient = Omit<
 
 export type TransactionRepo = {
   transactionClient: IssueTransactionClient
-  allocateIssueNumber: (projectId: string) => Promise<IssueNumberAllocation>
+  allocateIssueNumber: (
+    projectId: string,
+    teamId?: string
+  ) => Promise<IssueNumberAllocation | null>
   createIssue: (params: CreateIssueParams) => Promise<IssueRow>
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
   updateIssue: (issueId: string, params: UpdateIssueParams) => Promise<IssueRow>
+  teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
 export function buildWhereClause(
@@ -137,6 +150,7 @@ export function buildWhereClause(
   options: {
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
+    team?: string
     milestoneId?: string
     typeKey?: string
     workKind?: string[]
@@ -148,6 +162,7 @@ export function buildWhereClause(
     q?: string
     updatedSince?: number
     includeDeleted?: boolean
+    readableTeamIds?: readonly string[]
   }
 ) {
   const where: Record<string, unknown> = { tenantId }
@@ -177,6 +192,7 @@ export function buildWhereClause(
       }
     }
   }
+  if (options.team) where.teamId = options.team
 
   if (options.status && options.status.length > 0)
     where.status = { in: options.status }
@@ -221,6 +237,9 @@ export function buildWhereClause(
     })
   }
 
+  if (options.readableTeamIds !== undefined) {
+    andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
+  }
   if (andConditions.length > 0) where.AND = andConditions
   return where
 }
@@ -320,6 +339,7 @@ export async function retrieve(
         include: { label: true },
         orderBy: { label: { name: 'asc' } },
       },
+      _count: { select: { children: true } },
     },
   })
   return row as unknown as IssueRow | null
@@ -329,7 +349,7 @@ export async function retrieveByIdentifier(
   tenantId: string,
   identifier: string
 ): Promise<IssueRow | null> {
-  const row = await prisma.issue.findUnique({
+  const canonical = await prisma.issue.findUnique({
     where: { tenantId_identifier: { tenantId, identifier } },
     include: {
       externalWorkItems: {
@@ -347,9 +367,15 @@ export async function retrieveByIdentifier(
         include: { label: true },
         orderBy: { label: { name: 'asc' } },
       },
+      _count: { select: { children: true } },
     },
   })
-  return row as unknown as IssueRow | null
+  if (canonical) return canonical as unknown as IssueRow
+  const alias = await prisma.issueIdentifierAlias.findUnique({
+    where: { tenantId_identifier: { tenantId, identifier } },
+    select: { issueId: true },
+  })
+  return alias ? retrieve(tenantId, alias.issueId) : null
 }
 
 export async function retrieveByRef(
@@ -481,7 +507,48 @@ export function createIssueTransaction(
   const transactionClient = txPrisma as IssueTransactionClient
   const txRepo: TransactionRepo = {
     transactionClient,
-    allocateIssueNumber: async (projectId: string) => {
+    allocateIssueNumber: async (
+      projectId: string,
+      requestedTeamId?: string
+    ) => {
+      await txPrisma.$queryRaw`SELECT id FROM projects_projects WHERE id = ${projectId} FOR UPDATE`
+      const project = await txPrisma.project.findUnique({
+        where: { id: projectId },
+        select: { tenantId: true },
+      })
+      if (!project) return null
+      const association = await txPrisma.projectTeam.findFirst({
+        where: {
+          tenantId: project.tenantId,
+          projectId,
+          ...(requestedTeamId ? { teamId: requestedTeamId } : { role: 'lead' }),
+        },
+        select: { teamId: true },
+      })
+      if (requestedTeamId && !association) return null
+      if (association) {
+        const increment = await txPrisma.team.updateMany({
+          where: {
+            tenantId: project.tenantId,
+            id: association.teamId,
+            status: 'active',
+          },
+          data: { nextIssueNumber: { increment: 1 } },
+        })
+        if (increment.count !== 1) return null
+        const updated = await txPrisma.team.findUnique({
+          where: { id: association.teamId },
+          select: { id: true, key: true, nextIssueNumber: true },
+        })
+        if (!updated) return null
+        return {
+          projectId,
+          teamId: updated.id,
+          key: updated.key,
+          number: updated.nextIssueNumber - 1,
+        }
+      }
+      if (requestedTeamId) return null
       const updated = await txPrisma.project.update({
         where: { id: projectId },
         data: { nextIssueNumber: { increment: 1 } },
@@ -497,6 +564,18 @@ export function createIssueTransaction(
       const row = await txPrisma.issue.create({
         data: params,
         include: { project: { select: { key: true } } },
+      })
+      // Canonical identifiers and future aliases share one lookup path. Keep
+      // the canonical name in the alias table for every new Issue, including
+      // legacy Project-owned Issues during the migration bridge.
+      await txPrisma.issueIdentifierAlias.create({
+        data: {
+          id: generateId('issueIdentifierAlias'),
+          tenantId: params.tenantId,
+          issueId: params.id,
+          identifier: params.identifier,
+          createdAt: params.createdAt,
+        },
       })
       return row as unknown as IssueRow
     },
@@ -519,6 +598,32 @@ export function createIssueTransaction(
         include: { project: { select: { key: true } } },
       })
       return row as unknown as IssueRow
+    },
+    teamIsActiveOnProject: async (projectId: string, teamId: string) => {
+      await txPrisma.$queryRaw`SELECT id FROM projects_projects WHERE id = ${projectId} FOR UPDATE`
+      const project = await txPrisma.project.findUnique({
+        where: { id: projectId },
+        select: { tenantId: true },
+      })
+      if (!project) return false
+      await txPrisma.$queryRaw`SELECT id FROM projects_teams WHERE tenant_id = ${project.tenantId} AND id = ${teamId} FOR UPDATE`
+      const [team, association] = await Promise.all([
+        txPrisma.team.findFirst({
+          where: {
+            tenantId: project.tenantId,
+            id: teamId,
+            status: 'active',
+            accessMode: 'open',
+            parentTeamId: null,
+          },
+          select: { id: true },
+        }),
+        txPrisma.projectTeam.findUnique({
+          where: { projectId_teamId: { projectId, teamId } },
+          select: { id: true },
+        }),
+      ])
+      return Boolean(team && association)
     },
   }
   return txRepo

@@ -63,7 +63,10 @@ export async function deriveUniqueKey(
   let candidate = base
   let suffix = 2
 
-  while (await repository.retrieveByKey(tenantId, candidate)) {
+  while (
+    (await repository.retrieveByKey(tenantId, candidate)) ||
+    (await repository.teamKeyExists(tenantId, candidate))
+  ) {
     const suffixStr = String(suffix)
     const prefixLength = Math.min(base.length, 10 - suffixStr.length)
     candidate = `${base.slice(0, prefixLength)}${suffixStr}`
@@ -341,7 +344,7 @@ export async function create(
     if (!KEY_REGEX.test(body.key))
       return { data: null, error: getError('projects/invalid-project-key') }
     const existingKey = await repository.retrieveByKey(tenant.id, body.key)
-    if (existingKey)
+    if (existingKey || (await repository.teamKeyExists(tenant.id, body.key)))
       return { data: null, error: getError('projects/project-key-taken') }
     key = body.key
   } else {
@@ -370,7 +373,11 @@ export async function create(
     position: body.position ?? 0,
     createdAt: now,
     updatedAt: now,
+    ...(body.leadTeamId ? { leadTeamId: body.leadTeamId } : {}),
   })
+
+  if (!created)
+    return { data: null, error: getError('projects/team-not-found') }
 
   return { data: serializeProject(created, 0, []), error: null }
 }
@@ -413,7 +420,10 @@ export async function update(
     if (!KEY_REGEX.test(body.key))
       return { data: null, error: getError('projects/invalid-project-key') }
     const colliding = await repository.retrieveByKey(tenant.id, body.key)
-    if (colliding && colliding.id !== projectId)
+    if (
+      (colliding && colliding.id !== projectId) ||
+      (await repository.teamKeyExists(tenant.id, body.key))
+    )
       return { data: null, error: getError('projects/project-key-taken') }
   }
 

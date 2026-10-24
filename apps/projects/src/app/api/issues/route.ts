@@ -14,6 +14,7 @@ export const runtime = 'nodejs'
 const createIssueSchema = z.strictObject({
   title: z.string().trim().min(1).max(300),
   projectId: z.string().trim().min(1).optional(),
+  teamId: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   status: z
     .string()

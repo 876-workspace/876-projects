@@ -26,6 +26,10 @@ vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: mocks.memberLabels,
 }))
 
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: vi.fn(async () => null),
+}))
+
 vi.mock('@/features/projects/components/work-breakdown-data', () => ({
   WorkBreakdownData: () => <div>Work breakdown</div>,
 }))
@@ -52,6 +56,7 @@ const PROJECT = {
   status: 'active',
   health: 'on-track',
   leadUserId: 'user_1',
+  leadMembershipId: null,
   memberCount: 3,
   customerId: null,
   startDate: null,

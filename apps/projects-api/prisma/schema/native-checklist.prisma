@@ -1,12 +1,12 @@
 model NativeChecklistSnapshot {
-  id String @id
-  tenantId String @map("tenant_id")
-  runId String @map("run_id")
-  sessionId String @map("session_id")
+  id           String @id
+  tenantId     String @map("tenant_id")
+  runId        String @map("run_id")
+  sessionId    String @map("session_id")
   snapshotHash String @map("snapshot_hash")
-  items Json
-  syncStatus String @map("sync_status")
-  createdAt BigInt @map("created_at")
+  items        Json
+  syncStatus   String @map("sync_status")
+  createdAt    BigInt @map("created_at")
 
   @@unique([tenantId, runId, sessionId, snapshotHash], map: "native_checklist_snapshot_identity")
   @@index([tenantId, runId, createdAt], map: "native_checklist_snapshot_history")

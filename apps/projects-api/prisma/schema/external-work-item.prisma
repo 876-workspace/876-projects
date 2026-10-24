@@ -1,31 +1,32 @@
 model ExternalWorkItemLink {
-  id String @id
-  tenantId String @map("tenant_id")
-  workItemId String @map("work_item_id")
-  provider String
-  kind String
-  repositoryId String? @map("repository_id")
-  externalId String @map("external_id")
-  externalNumber Int? @map("external_number")
-  externalNodeId String? @map("external_node_id")
-  url String
-  repositoryName String? @map("repository_name")
-  titleSnapshot String @map("title_snapshot")
-  externalType String? @map("external_type")
-  externalState String @map("external_state")
-  publicationToken String? @unique @map("publication_token")
-  renderedBodyHash String? @map("rendered_body_hash")
-  formalDocument Json? @map("formal_document")
-  metadata Json?
-  origin String
-  availability String @default("available")
-  externalUpdatedAt BigInt @map("external_updated_at")
-  lastSyncedAt BigInt @map("last_synced_at")
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workItem Issue @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+  id                String      @id
+  tenantId          String      @map("tenant_id")
+  workItemId        String      @map("work_item_id")
+  provider          String
+  kind              String
+  repositoryId      String?     @map("repository_id")
+  externalId        String      @map("external_id")
+  externalNumber    Int?        @map("external_number")
+  externalNodeId    String?     @map("external_node_id")
+  url               String
+  repositoryName    String?     @map("repository_name")
+  titleSnapshot     String      @map("title_snapshot")
+  externalType      String?     @map("external_type")
+  externalState     String      @map("external_state")
+  publicationToken  String?     @unique @map("publication_token")
+  renderedBodyHash  String?     @map("rendered_body_hash")
+  formalDocument    Json?       @map("formal_document")
+  metadata          Json?
+  origin            String
+  availability      String      @default("available")
+  externalUpdatedAt BigInt      @map("external_updated_at")
+  lastSyncedAt      BigInt      @map("last_synced_at")
+  createdAt         BigInt      @map("created_at")
+  updatedAt         BigInt      @map("updated_at")
+  tenant            Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workItem          Issue       @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  repository        Repository? @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, provider, externalId])
   @@unique([tenantId, workItemId, provider, repositoryId])
   @@index([tenantId, workItemId])
@@ -33,74 +34,79 @@ model ExternalWorkItemLink {
 }
 
 model ExternalPublication {
-  id String @id
-  tenantId String @map("tenant_id")
-  workItemId String @map("work_item_id")
-  repositoryId String @map("repository_id")
-  token String @unique
-  status String @default("reserved")
-  formalDocument Json @map("formal_document")
-  remoteIssueNumber Int? @map("remote_issue_number")
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workItem Issue @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+  id                String     @id
+  tenantId          String     @map("tenant_id")
+  workItemId        String     @map("work_item_id")
+  repositoryId      String     @map("repository_id")
+  token             String     @unique
+  status            String     @default("reserved")
+  formalDocument    Json       @map("formal_document")
+  remoteIssueNumber Int?       @map("remote_issue_number")
+  createdAt         BigInt     @map("created_at")
+  updatedAt         BigInt     @map("updated_at")
+  tenant            Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workItem          Issue      @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  repository        Repository @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, workItemId, repositoryId])
   @@map("projects_external_publications")
 }
 
 model GitHubWorkspaceInstallation {
-  installationId String @id @map("installation_id")
-  tenantId String @map("tenant_id")
-  accountId String @map("account_id")
-  accountLogin String @map("account_login")
-  createdAt BigInt @map("created_at")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repositories GitHubRepositoryConnection[]
+  installationId String                       @id @map("installation_id")
+  tenantId       String                       @map("tenant_id")
+  accountId      String                       @map("account_id")
+  accountLogin   String                       @map("account_login")
+  createdAt      BigInt                       @map("created_at")
+  tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repositories   GitHubRepositoryConnection[]
+
   @@index([tenantId])
   @@map("projects_github_workspace_installations")
 }
 
 model GitHubRepositoryConnection {
-  repositoryId String @id @map("repository_id")
-  tenantId String @map("tenant_id")
-  installationId String @map("installation_id")
-  githubRepositoryId String @map("github_repository_id")
-  installation GitHubWorkspaceInstallation @relation(fields: [installationId], references: [installationId], onDelete: Restrict)
-  fullName String @map("full_name")
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryId       String                      @id @map("repository_id")
+  tenantId           String                      @map("tenant_id")
+  installationId     String                      @map("installation_id")
+  githubRepositoryId String                      @map("github_repository_id")
+  installation       GitHubWorkspaceInstallation @relation(fields: [installationId], references: [installationId], onDelete: Restrict)
+  fullName           String                      @map("full_name")
+  createdAt          BigInt                      @map("created_at")
+  updatedAt          BigInt                      @map("updated_at")
+  tenant             Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository         Repository                  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
   @@unique([tenantId, githubRepositoryId])
   @@map("projects_github_repository_connections")
 }
 
 model GitHubProjectConfig {
-  projectId String @id @map("project_id")
-  tenantId String @map("tenant_id")
-  publicationPolicy String @default("suggest") @map("publication_policy")
+  projectId           String  @id @map("project_id")
+  tenantId            String  @map("tenant_id")
+  publicationPolicy   String  @default("suggest") @map("publication_policy")
   primaryRepositoryId String? @map("primary_repository_id")
-  typeMappings Json @default("{}") @map("type_mappings")
-  labelMappings Json @default("{}") @map("label_mappings")
-  updatedAt BigInt @map("updated_at")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  typeMappings        Json    @default("{}") @map("type_mappings")
+  labelMappings       Json    @default("{}") @map("label_mappings")
+  updatedAt           BigInt  @map("updated_at")
+  tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
   @@map("projects_github_project_configs")
 }
 
 model GitHubWebhookReceipt {
-  eventKind String @default("issues") @map("event_kind")
-  payload Json?
-  deliveryId String @id @map("delivery_id")
-  installationId String @map("installation_id")
+  eventKind          String @default("issues") @map("event_kind")
+  payload            Json?
+  deliveryId         String @id @map("delivery_id")
+  installationId     String @map("installation_id")
   githubRepositoryId String @map("github_repository_id")
-  externalId String @map("external_id")
-  status String @default("pending")
-  attempts Int @default(0)
-  nextAttemptAt BigInt @map("next_attempt_at")
-  createdAt BigInt @map("created_at")
+  externalId         String @map("external_id")
+  status             String @default("pending")
+  attempts           Int    @default(0)
+  nextAttemptAt      BigInt @map("next_attempt_at")
+  createdAt          BigInt @map("created_at")
+
   @@index([status, nextAttemptAt])
   @@map("projects_github_webhook_receipts")
 }

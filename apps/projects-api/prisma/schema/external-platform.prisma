@@ -28,7 +28,7 @@ model WebhookEndpoint {
   createdAt           BigInt   @map("created_at")
   updatedAt           BigInt   @map("updated_at")
 
-  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   deliveries WebhookDelivery[]
 
   @@index([tenantId, enabled], map: "projects_whep_tenant_enabled_idx")
@@ -82,17 +82,17 @@ model ImportJob {
 }
 
 model ImportJobRow {
-  id        String  @id
-  tenantId  String  @map("tenant_id")
-  jobId     String  @map("job_id")
-  rowIndex  Int     @map("row_index")
-  kind      String
-  status    String  @default("pending")
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  jobId       String  @map("job_id")
+  rowIndex    Int     @map("row_index")
+  kind        String
+  status      String  @default("pending")
   externalRef String? @map("external_ref")
-  createdId String? @map("created_id")
-  error     Json?
-  createdAt BigInt  @map("created_at")
-  updatedAt BigInt  @map("updated_at")
+  createdId   String? @map("created_id")
+  error       Json?
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   job    ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)

@@ -78,6 +78,31 @@ describe('NewProjectForm with a resolved layout', () => {
     expect(mocks.push).toHaveBeenCalledWith('/projects/project_1')
   })
 
+  it('submits the selected lead Team with the new Project', async () => {
+    render(
+      <NewProjectForm
+        layout={layout}
+        customFields={[]}
+        leadTeams={[{ id: 'team_platform', name: 'Platform', key: 'PLAT' }]}
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Console Revamp' },
+    })
+    fireEvent.change(screen.getByLabelText('Lead Team'), {
+      target: { value: 'team_platform' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    await waitFor(() =>
+      expect(mocks.createProject).toHaveBeenCalledWith({
+        name: 'Console Revamp',
+        description: null,
+        leadTeamId: 'team_platform',
+      })
+    )
+  })
+
   it('keeps entered values when the create fails', async () => {
     mocks.createProject.mockResolvedValue({
       data: null,

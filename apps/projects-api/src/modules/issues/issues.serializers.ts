@@ -24,6 +24,7 @@ export type IssueRow = {
   id: string
   tenantId: string
   projectId: string
+  teamId?: string | null
   number: number
   identifier: string
   title: string
@@ -74,6 +75,7 @@ export type IssueEventRow = {
   type: string
   fromValue: string | null
   toValue: string | null
+  metadata?: Record<string, unknown> | null
   createdAt: bigint | number
 }
 
@@ -83,6 +85,7 @@ export type SerializedIssue = {
   id: string
   tenantId: string
   projectId: string
+  teamId?: string
   projectKey: string
   number: number
   identifier: string
@@ -135,6 +138,7 @@ export type SerializedIssueEvent = {
   type: string
   fromValue: string | null
   toValue: string | null
+  metadata?: Record<string, unknown> | null
   createdAt: number
 }
 
@@ -184,6 +188,7 @@ export function serializeIssue(
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,
+    ...(row.teamId ? { teamId: row.teamId } : {}),
     projectKey,
     number: row.number,
     identifier: row.identifier,
@@ -232,6 +237,7 @@ export function serializeIssueEvent(row: IssueEventRow): SerializedIssueEvent {
     type: row.type,
     fromValue: row.fromValue,
     toValue: row.toValue,
+    ...(row.metadata ? { metadata: row.metadata } : {}),
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
 }

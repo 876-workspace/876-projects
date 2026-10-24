@@ -43,6 +43,7 @@ const project: Project = {
   slug: 'console',
   description: null,
   leadUserId: null,
+  leadMembershipId: null,
   status: 'active',
   health: 'on-track',
   startDate: null,

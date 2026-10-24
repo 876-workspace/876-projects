@@ -3,6 +3,7 @@
 import { ProjectsLayoutRenderer } from './layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import type { ProjectCustomField } from '@876/projects/contracts'
+import type { SerializedTeam } from '@876/projects/teams'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -28,10 +29,12 @@ import {
 export function NewProjectForm({
   layout = null,
   customFields = [],
+  leadTeams = [],
 }: {
   /** Server-resolved layout; when present the fields render through it. */
   layout?: Layout | null
   customFields?: readonly ProjectCustomField[]
+  leadTeams?: readonly Pick<SerializedTeam, 'id' | 'name' | 'key'>[]
 }) {
   if (layout === null) {
     return (
@@ -39,28 +42,42 @@ export function NewProjectForm({
         nameLabel="Name"
         namePlaceholder="Console Revamp"
         hint="The issue key is derived from the name — CONSOL-1, CONSOL-2 — and cannot be changed once issues exist."
-        submit={({ name, description }) =>
-          projectsClient.create({ name, description })
+        leadTeams={leadTeams}
+        submit={({ name, description, leadTeamId }) =>
+          projectsClient.create({
+            name,
+            description,
+            ...(leadTeamId ? { leadTeamId } : {}),
+          })
         }
         redirectTo={(created) => `/projects/${created.id}`}
       />
     )
   }
 
-  return <NewProjectLayoutForm layout={layout} customFields={customFields} />
+  return (
+    <NewProjectLayoutForm
+      layout={layout}
+      customFields={customFields}
+      leadTeams={leadTeams}
+    />
+  )
 }
 
 function NewProjectLayoutForm({
   layout,
   customFields,
+  leadTeams,
 }: {
   layout: Layout
   customFields: readonly ProjectCustomField[]
+  leadTeams: readonly Pick<SerializedTeam, 'id' | 'name' | 'key'>[]
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
   const [ruleFields, setRuleFields] = useState<string[]>([])
+  const [leadTeamId, setLeadTeamId] = useState('')
 
   const descriptors = useMemo(
     () => projectLayoutDescriptors(customFields),
@@ -99,6 +116,7 @@ function NewProjectLayoutForm({
     const result = await projectsClient.create({
       name: formName,
       description: layoutTextOrNull(formValues.description),
+      ...(leadTeamId ? { leadTeamId } : {}),
     })
 
     if (result.error || !result.data) {
@@ -179,6 +197,25 @@ function NewProjectLayoutForm({
         The issue key is derived from the name — CONSOL-1, CONSOL-2 — and cannot
         be changed once issues exist.
       </p>
+      {leadTeams.length > 0 ? (
+        <label className="text-fg flex flex-col gap-1 text-small">
+          <span>Lead Team</span>
+          <select
+            name="leadTeamId"
+            required
+            value={leadTeamId}
+            onChange={(event) => setLeadTeamId(event.target.value)}
+            className="border-line bg-surface text-fg rounded-control min-h-9 w-full border px-3 text-small"
+          >
+            <option value="">Choose a lead Team</option>
+            {leadTeams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name} ({team.key})
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <ProjectsLayoutRenderer
         layout={layout}
         fields={descriptors}

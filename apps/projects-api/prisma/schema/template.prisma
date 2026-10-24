@@ -1,20 +1,20 @@
 model ProjectTemplate {
-  id              String   @id
-  tenantId        String   @map("tenant_id")
+  id              String  @id
+  tenantId        String  @map("tenant_id")
   key             String
   name            String
   description     String?
-  currentVersion  Int      @default(1) @map("current_version")
+  currentVersion  Int     @default(1) @map("current_version")
   definition      Json
-  sourceProjectId String?  @map("source_project_id")
-  deletedAt       BigInt?  @map("deleted_at")
-  deletedBy       String?  @map("deleted_by")
-  deletionReason  String?  @map("deletion_reason")
-  createdAt       BigInt   @map("created_at")
-  updatedAt       BigInt   @map("updated_at")
+  sourceProjectId String? @map("source_project_id")
+  deletedAt       BigInt? @map("deleted_at")
+  deletedBy       String? @map("deleted_by")
+  deletionReason  String? @map("deletion_reason")
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
 
-  tenant         Tenant                           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sourceProject  Project?                         @relation("TemplateSourceProject", fields: [sourceProjectId], references: [id], onDelete: SetNull)
+  tenant         Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sourceProject  Project?                       @relation("TemplateSourceProject", fields: [sourceProjectId], references: [id], onDelete: SetNull)
   versions       ProjectTemplateVersion[]
   instantiations ProjectTemplateInstantiation[]
 

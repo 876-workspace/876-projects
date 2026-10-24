@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('server-only', () => ({}))
+
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
   budgetVariance: vi.fn(),
+  actor: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
+}))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { budgetVariance: mocks.budgetVariance } },
@@ -44,6 +50,7 @@ beforeEach(() => {
     orgId: 'org_1',
     userId: 'usr_1',
   })
+  mocks.actor.mockResolvedValue('mem_1')
   mocks.budgetVariance.mockResolvedValue({ data: REPORT, error: null })
 })
 
@@ -63,6 +70,7 @@ describe('GET /api/reports/budget-variance', () => {
     expect(mocks.budgetVariance).toHaveBeenCalledWith('org_1', {
       from: 1788220800,
       to: 1790812800,
+      actorMembershipId: 'mem_1',
     })
     expect(await response.json()).toEqual({ data: REPORT, error: null })
   })
@@ -85,6 +93,7 @@ describe('GET /api/reports/budget-variance', () => {
     expect(mocks.budgetVariance).toHaveBeenCalledWith('org_1', {
       from: 1788220800,
       to: 1790812800,
+      actorMembershipId: 'mem_1',
       format: 'csv',
     })
     expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8')

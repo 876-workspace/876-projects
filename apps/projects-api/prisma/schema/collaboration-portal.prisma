@@ -22,16 +22,16 @@ model Discussion {
   pinned        Boolean @default(false)
   locked        Boolean @default(false)
   clientVisible Boolean @default(false) @map("client_visible")
-  requestKey String? @unique @map("request_key")
-  actor Json?
+  requestKey    String? @unique @map("request_key")
+  actor         Json?
   authorUserId  String? @map("author_user_id")
   deletedAt     BigInt? @map("deleted_at")
   createdAt     BigInt  @map("created_at")
   updatedAt     BigInt  @map("updated_at")
 
-  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  posts   DiscussionPost[]
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  posts      DiscussionPost[]
   issueLinks DiscussionIssueLink[]
 
   @@index([tenantId, projectId])
@@ -40,12 +40,12 @@ model Discussion {
 }
 
 model DiscussionIssueLink {
-  tenantId String @map("tenant_id")
-  discussionId String @map("discussion_id")
-  issueId String @map("issue_id")
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  discussion Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
-  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  tenantId     String     @map("tenant_id")
+  discussionId String     @map("discussion_id")
+  issueId      String     @map("issue_id")
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  issue        Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
 
   @@id([discussionId, issueId])
   @@index([tenantId, issueId])
@@ -56,8 +56,8 @@ model DiscussionPost {
   id                   String  @id
   tenantId             String  @map("tenant_id")
   discussionId         String  @map("discussion_id")
-  requestKey String? @unique @map("request_key")
-  actor Json?
+  requestKey           String? @unique @map("request_key")
+  actor                Json?
   authorUserId         String? @map("author_user_id")
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")

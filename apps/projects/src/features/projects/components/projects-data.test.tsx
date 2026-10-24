@@ -30,6 +30,7 @@ const ALPHA = {
   key: 'ALP',
   description: 'First project',
   leadUserId: null,
+  leadMembershipId: null,
   status: 'active',
   health: 'on-track',
   targetDate: null,

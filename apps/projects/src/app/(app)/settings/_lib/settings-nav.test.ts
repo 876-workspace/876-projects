@@ -77,6 +77,8 @@ describe('settings navigation registry', () => {
       '/settings/custom-modules',
       '/settings/dashboard',
       '/settings/templates',
+      '/settings/teams',
+      '/settings/docs-teamspaces',
       '/settings/automation',
       '/settings/modules',
       '/settings/users',
@@ -105,10 +107,14 @@ describe('settings navigation registry', () => {
     }
   })
 
-  it('no longer advertises teams, categories or priorities as built', () => {
+  it('advertises Teams and keeps unfinished settings planned', () => {
     const items = SETTINGS_GROUPS.flatMap((group) => group.items)
 
-    for (const label of ['Teams', 'Categories', 'Priorities']) {
+    const teams = items.find((candidate) => candidate.label === 'Teams')
+    expect(teams?.availability).toBe('available')
+    expect(teams?.href).toBe('/settings/teams')
+
+    for (const label of ['Categories', 'Priorities']) {
       const item = items.find((candidate) => candidate.label === label)
       expect(item, `${label} is missing from the registry`).toBeDefined()
       expect(item?.availability).toBe('planned')

@@ -45,6 +45,12 @@ export const PROJECTS_SURFACES: readonly ProjectsSurface[] = [
     available: true,
   },
   {
+    key: 'teams',
+    label: 'Teams',
+    description: 'Projects work Teams and their access controls.',
+    available: true,
+  },
+  {
     ...PROJECTS_MODULES.reports,
     available: false,
   },

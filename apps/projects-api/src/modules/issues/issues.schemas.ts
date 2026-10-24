@@ -47,6 +47,8 @@ export const listIssuesQuerySchema = z
   .strictObject({
     github: z.enum(['linked', 'not-linked', 'open', 'closed']).optional(),
     project: z.string().trim().min(1).optional(),
+    team: z.string().trim().min(1).optional(),
+    team_id: z.string().trim().min(1).optional(),
     milestoneId: z.string().trim().min(1).optional(),
     typeKey: z.string().trim().min(1).optional(),
     workKind: z.string().trim().min(1).optional(),
@@ -69,6 +71,7 @@ export const listIssuesQuerySchema = z
 
 export const createIssueBodySchema = z.strictObject({
   projectId: z.string().trim().min(1).optional(),
+  teamId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),
   summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
@@ -101,6 +104,7 @@ export type IssueVisibilityBody = z.infer<typeof issueVisibilityBodySchema>
 export const updateIssueBodySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
+    teamId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(300).optional(),
     summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),

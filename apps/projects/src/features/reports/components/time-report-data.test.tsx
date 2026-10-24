@@ -1,7 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ time: vi.fn() }))
+const mocks = vi.hoisted(() => ({ time: vi.fn(), actor: vi.fn() }))
+
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: { reports: { time: mocks.time } },
@@ -23,24 +27,36 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.time.mockResolvedValue({ data: REPORT, error: null })
+  mocks.actor.mockResolvedValue('mem_1')
 })
 
 describe('TimeReportData', () => {
   it('groups the report by the dimension the page asked for', async () => {
     render(
-      await TimeReportData({ orgId: 'org_1', period: PERIOD, groupBy: 'user' })
+      await TimeReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        groupBy: 'user',
+      })
     )
 
     expect(mocks.time).toHaveBeenCalledWith('org_1', {
       groupBy: 'user',
       from: PERIOD.from,
       to: PERIOD.to,
+      actorMembershipId: 'mem_1',
     })
   })
 
   it('renders the grouped rows', async () => {
     render(
-      await TimeReportData({ orgId: 'org_1', period: PERIOD, groupBy: 'user' })
+      await TimeReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        groupBy: 'user',
+      })
     )
 
     const row = screen.getByText('Ada').closest('tr') as HTMLElement
@@ -57,7 +73,12 @@ describe('TimeReportData', () => {
     })
 
     render(
-      await TimeReportData({ orgId: 'org_1', period: PERIOD, groupBy: 'user' })
+      await TimeReportData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        groupBy: 'user',
+      })
     )
 
     expect(

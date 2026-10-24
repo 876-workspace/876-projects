@@ -1,24 +1,24 @@
 model CustomModule {
-  id                  String   @id
-  tenantId            String   @map("tenant_id")
-  scope               String   // org|project
-  projectId           String?  @map("project_id")
-  key                 String
-  singularName        String   @map("singular_name")
-  pluralName          String   @map("plural_name")
-  icon                String?
-  version             Int      @default(1)
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  scope                String // org|project
+  projectId            String?  @map("project_id")
+  key                  String
+  singularName         String   @map("singular_name")
+  pluralName           String   @map("plural_name")
+  icon                 String?
+  version              Int      @default(1)
   restrictedToRoleKeys String[] @default([]) @map("restricted_to_role_keys")
-  deletedAt           BigInt?  @map("deleted_at")
-  deletedBy           String?  @map("deleted_by")
-  createdAt           BigInt   @map("created_at")
-  updatedAt           BigInt   @map("updated_at")
+  deletedAt            BigInt?  @map("deleted_at")
+  deletedBy            String?  @map("deleted_by")
+  createdAt            BigInt   @map("created_at")
+  updatedAt            BigInt   @map("updated_at")
 
-  tenant  Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  fields  CustomModuleField[]
+  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fields   CustomModuleField[]
   statuses CustomModuleStatus[]
-  records CustomModuleRecord[]
-  widgets DashboardWidget[]
+  records  CustomModuleRecord[]
+  widgets  DashboardWidget[]
 
   @@unique([tenantId, key], map: "projects_cmod_tenant_key_uidx")
   @@index([tenantId, scope], map: "projects_cmod_tenant_scope_idx")
@@ -38,8 +38,8 @@ model CustomModuleField {
   createdAt BigInt  @map("created_at")
   updatedAt BigInt  @map("updated_at")
 
-  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module CustomModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  tenant Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  module CustomModule              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   values CustomModuleRecordValue[]
 
   @@unique([moduleId, key], map: "projects_cmodf_module_key_uidx")
@@ -53,7 +53,7 @@ model CustomModuleStatus {
   moduleId  String  @map("module_id")
   key       String
   label     String
-  category  String  // open|in-progress|done
+  category  String // open|in-progress|done
   position  Int     @default(0)
   isDefault Boolean @default(false) @map("is_default")
   createdAt BigInt  @map("created_at")
@@ -81,10 +81,10 @@ model CustomModuleRecord {
   createdAt BigInt  @map("created_at")
   updatedAt BigInt  @map("updated_at")
 
-  tenant Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module CustomModule            @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  values CustomModuleRecordValue[]
-  sourceLinks CustomModuleLink[] @relation("LinkSource")
+  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  module      CustomModule              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  values      CustomModuleRecordValue[]
+  sourceLinks CustomModuleLink[]        @relation("LinkSource")
 
   @@index([tenantId, moduleId], map: "projects_cmodr_tenant_module_idx")
   @@index([tenantId, moduleId, statusKey], map: "projects_cmodr_module_status_idx")
@@ -99,7 +99,7 @@ model CustomModuleRecordValue {
   fieldId      String   @map("field_id")
   stringValue  String?  @map("string_value")
   integerValue Int?     @map("integer_value")
-  decimalValue Decimal? @db.Decimal(20, 6) @map("decimal_value")
+  decimalValue Decimal? @map("decimal_value") @db.Decimal(20, 6)
   booleanValue Boolean? @map("boolean_value")
   dateValue    BigInt?  @map("date_value")
   selectKey    String?  @map("select_key")
@@ -118,14 +118,14 @@ model CustomModuleRecordValue {
 }
 
 model CustomModuleLink {
-  id             String @id
-  tenantId       String @map("tenant_id")
-  sourceRecordId String @map("source_record_id")
-  targetType     String @map("target_type") // record|work-item|project|milestone
-  targetId       String @map("target_id")
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  sourceRecordId String  @map("source_record_id")
+  targetType     String  @map("target_type") // record|work-item|project|milestone
+  targetId       String  @map("target_id")
   relation       String
   createdBy      String? @map("created_by")
-  createdAt      BigInt @map("created_at")
+  createdAt      BigInt  @map("created_at")
 
   tenant Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   source CustomModuleRecord @relation("LinkSource", fields: [sourceRecordId], references: [id], onDelete: Cascade)
@@ -140,7 +140,7 @@ model DashboardWidget {
   id        String  @id
   tenantId  String  @map("tenant_id")
   userId    String? @map("user_id")
-  kind      String  // record-count|status-breakdown|recent-records
+  kind      String // record-count|status-breakdown|recent-records
   moduleId  String  @map("module_id")
   config    Json    @default("{}")
   position  Int     @default(0)

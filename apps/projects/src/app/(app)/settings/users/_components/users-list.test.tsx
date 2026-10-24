@@ -8,12 +8,16 @@ import { UsersList } from './users-list'
 const route = vi.hoisted(() => ({
   membershipId: null as string | null,
   status: null as string | null,
+  projectsAccess: null as string | null,
+  memberType: null as string | null,
+  role: null as string | null,
+  team: null as string | null,
 }))
 vi.mock('next/navigation', () => ({
   useParams: () =>
     route.membershipId ? { membershipId: route.membershipId } : {},
   useSearchParams: () =>
-    new URLSearchParams(route.status ? `status=${route.status}` : ''),
+    new URLSearchParams(Object.entries({ status: route.status, projects_access: route.projectsAccess, member_type: route.memberType, role: route.role, team: route.team }).filter((entry): entry is [string,string] => entry[1] !== null).map(([key,value])=>`${key}=${value}`).join('&')),
 }))
 
 function member(overrides: Partial<OrgMember> = {}): OrgMember {
@@ -38,6 +42,10 @@ describe('UsersList', () => {
   beforeEach(() => {
     route.membershipId = null
     route.status = null
+    route.projectsAccess = null
+    route.memberType = null
+    route.role = null
+    route.team = null
   })
 
   it('renders the full table when no member is selected', () => {
@@ -45,6 +53,30 @@ describe('UsersList', () => {
     expect(
       screen.getByRole('columnheader', { name: 'Member' })
     ).toBeInTheDocument()
+  })
+  it('shows Projects access and Team roles from the Projects projection', () => {
+    render(<UsersList members={[member()]} people={[{
+      membershipId: 'mem_1',
+      projectsAccess: true,
+      memberType: 'guest',
+      teams: [{ id: 'team_1', name: 'Platform', key: 'PLAT', role: 'member', sources: [] }],
+      projects: [{ id: 'p1', name: 'Launch', role: 'editor' }],
+    }]} />)
+    expect(screen.getByRole('columnheader', { name: 'Projects access' })).toBeInTheDocument()
+    expect(screen.getByText('Active · Guest')).toBeInTheDocument()
+    expect(screen.getByText('Platform (member)')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Project collaborations' })).toBeInTheDocument()
+    expect(screen.getByText('Launch (editor)')).toBeInTheDocument()
+  })
+  it('filters by Projects access and Team without changing Core roster ownership', () => {
+    route.projectsAccess = 'yes'
+    route.team = 'team_1'
+    render(<UsersList members={[member(), member({ id:'mem_2', user_id:'usr_2', first_name:'Grace', last_name:'Hopper' })]} people={[
+      { membershipId:'mem_1', projectsAccess:true, memberType:'member', teams:[{id:'team_1',name:'Platform',key:'PLAT',role:'member',sources:[]}], projects:[{id:'p1',name:'Launch',role:'editor'}] },
+      { membershipId:'mem_2', projectsAccess:true, memberType:'member', teams:[{id:'team_2',name:'Console',key:'CON',role:'owner',sources:[]}], projects:[] },
+    ]} />)
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByText('Grace Hopper')).toBeNull()
   })
   it('renders the condensed pane when a member is selected', () => {
     route.membershipId = 'mem_1'
@@ -130,7 +162,7 @@ describe('UsersList', () => {
   })
   it('renders an em dash for a missing position', () => {
     render(<UsersList members={[member({ position: null })]} />)
-    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.getAllByText('—')).toHaveLength(3)
   })
   it('renders without throwing when email is missing', () => {
     render(<UsersList members={[member({ email: null })]} />)

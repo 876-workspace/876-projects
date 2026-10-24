@@ -12,11 +12,18 @@ import {
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
+import type { IssueTeamAccessContext } from './issue-team-authorization.js'
 
 export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = listIssuesQuerySchema.parse(req.query)
-  const result = await service.list(params.organizationId, query)
+  const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
+    IssueTeamAccessContext | undefined
+  const result = await service.list(
+    params.organizationId,
+    query,
+    scope?.readableTeamIds
+  )
   return sendProjectsList(
     res,
     result,

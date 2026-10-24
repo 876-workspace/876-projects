@@ -251,7 +251,8 @@ function entryInputFor(entry: ReportTimeEntryRow): PricedEntryInput {
 
 export async function getWorkReport(
   organizationId: string,
-  query: WorkReportQuery
+  query: WorkReportQuery,
+  readableTeamIds?: string[]
 ): Promise<ServiceResult<WorkReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -264,7 +265,8 @@ export async function getWorkReport(
   if (query.projectId) {
     const project = await repository.retrieveReportProject(
       resolved.tenant.id,
-      query.projectId
+      query.projectId,
+      readableTeamIds
     )
     if (!project)
       return { data: null, error: getError('projects/project-not-found') }
@@ -272,7 +274,11 @@ export async function getWorkReport(
   }
 
   const issues = liveIssues(
-    await repository.listReportIssues(resolved.tenant.id, { projectId })
+    await repository.listReportIssues(
+      resolved.tenant.id,
+      { projectId },
+      readableTeamIds
+    )
   )
   const now = nowUnixSeconds()
   const stateLabels = new Map(
@@ -310,7 +316,8 @@ export async function getWorkReport(
 }
 
 export async function getHealthReport(
-  organizationId: string
+  organizationId: string,
+  readableTeamIds?: string[]
 ): Promise<ServiceResult<HealthReport>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -318,9 +325,9 @@ export async function getHealthReport(
   const tenantId = resolved.tenant.id
 
   const [projects, issues, entries, budgets, rateRows] = await Promise.all([
-    repository.listReportProjects(tenantId),
-    repository.listReportIssues(tenantId, {}),
-    repository.listReportTimeEntries(tenantId, {}),
+    repository.listReportProjects(tenantId, readableTeamIds),
+    repository.listReportIssues(tenantId, {}, readableTeamIds),
+    repository.listReportTimeEntries(tenantId, {}, readableTeamIds),
     repository.listReportBudgets(tenantId, {}),
     repository.listReportRates(tenantId, {}),
   ])
@@ -401,7 +408,8 @@ export async function getHealthReport(
 
 export async function getTimeReport(
   organizationId: string,
-  query: TimeReportQuery
+  query: TimeReportQuery,
+  readableTeamIds?: string[]
 ): Promise<ServiceResult<TimeReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -415,7 +423,8 @@ export async function getTimeReport(
   if (query.projectId) {
     const project = await repository.retrieveReportProject(
       tenantId,
-      query.projectId
+      query.projectId,
+      readableTeamIds
     )
     if (!project)
       return { data: null, error: getError('projects/project-not-found') }
@@ -423,13 +432,17 @@ export async function getTimeReport(
   }
 
   const [entries, projects, issues] = await Promise.all([
-    repository.listReportTimeEntries(tenantId, {
-      projectId,
-      from: checked.period.from,
-      to: checked.period.to,
-    }),
-    repository.listReportProjects(tenantId),
-    repository.listReportIssues(tenantId, { projectId }),
+    repository.listReportTimeEntries(
+      tenantId,
+      {
+        projectId,
+        from: checked.period.from,
+        to: checked.period.to,
+      },
+      readableTeamIds
+    ),
+    repository.listReportProjects(tenantId, readableTeamIds),
+    repository.listReportIssues(tenantId, { projectId }, readableTeamIds),
   ])
   const live = liveEntries(entries)
   const projectNames = new Map(
@@ -487,7 +500,8 @@ export async function getTimeReport(
 
 export async function getBudgetVarianceReport(
   organizationId: string,
-  query: BudgetVarianceQuery
+  query: BudgetVarianceQuery,
+  readableTeamIds?: string[]
 ): Promise<ServiceResult<BudgetVarianceReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -498,11 +512,15 @@ export async function getBudgetVarianceReport(
   const tenantId = resolved.tenant.id
 
   const [projects, entries, budgets, rateRows] = await Promise.all([
-    repository.listReportProjects(tenantId),
-    repository.listReportTimeEntries(tenantId, {
-      from: checked.period.from,
-      to: checked.period.to,
-    }),
+    repository.listReportProjects(tenantId, readableTeamIds),
+    repository.listReportTimeEntries(
+      tenantId,
+      {
+        from: checked.period.from,
+        to: checked.period.to,
+      },
+      readableTeamIds
+    ),
     repository.listReportBudgets(tenantId, {}),
     repository.listReportRates(tenantId, {}),
   ])
@@ -571,7 +589,8 @@ export async function getBudgetVarianceReport(
 
 export async function getWorkloadReport(
   organizationId: string,
-  query: WorkloadQuery
+  query: WorkloadQuery,
+  readableTeamIds?: string[]
 ): Promise<ServiceResult<WorkloadReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -586,7 +605,8 @@ export async function getWorkloadReport(
   if (query.projectId) {
     const project = await repository.retrieveReportProject(
       tenantId,
-      query.projectId
+      query.projectId,
+      readableTeamIds
     )
     if (!project)
       return { data: null, error: getError('projects/project-not-found') }
@@ -594,12 +614,16 @@ export async function getWorkloadReport(
   }
 
   const [issues, entries, capacities] = await Promise.all([
-    repository.listReportIssues(tenantId, { projectId }),
-    repository.listReportTimeEntries(tenantId, {
-      projectId,
-      from: period.from,
-      to: period.to,
-    }),
+    repository.listReportIssues(tenantId, { projectId }, readableTeamIds),
+    repository.listReportTimeEntries(
+      tenantId,
+      {
+        projectId,
+        from: period.from,
+        to: period.to,
+      },
+      readableTeamIds
+    ),
     repository.listCapacities(tenantId, {}),
   ])
   const open = liveIssues(issues).filter(isOpenIssue)

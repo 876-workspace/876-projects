@@ -17,6 +17,9 @@ import { ProjectCustomFieldsPanel } from '@/features/projects/components/project
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { getWorkspace } from '@/lib/clients/workspace'
+import { ProjectCollaboratorsManager } from '@/features/projects/components/project-collaborators-manager'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projectsButtonClass } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
@@ -35,6 +38,7 @@ import {
 
 import { ProjectTabsData } from './project-tabs'
 import { ProjectIdentityControls } from '@/features/projects/components/project-identity-controls'
+import { ProjectTeamsManager } from '@/features/projects/components/project-teams-manager'
 
 function statusTone(status: Project['status']): StatusTone {
   switch (status) {
@@ -75,13 +79,19 @@ export async function ProjectDetailData({
   canEdit: boolean
   roleKeys: readonly string[]
 }) {
-  const [projectResult, issuesResult, membersResult, projectFieldsResult] =
-    await Promise.all([
-      projects.projects.retrieve(orgId, projectId),
-      projects.issues.list(orgId, { project: projectId, limit: 100 }),
-      loadMemberLabels(orgId),
-      projects.projectCustomFields.list(orgId),
-    ])
+  const [
+    teamActorId,
+    projectResult,
+    issuesResult,
+    membersResult,
+    projectFieldsResult,
+  ] = await Promise.all([
+    resolveTeamActorMembershipId(orgId, userId),
+    projects.projects.retrieve(orgId, projectId),
+    projects.issues.list(orgId, { project: projectId, limit: 100 }),
+    loadMemberLabels(orgId),
+    projects.projectCustomFields.list(orgId),
+  ])
 
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data)
@@ -96,6 +106,35 @@ export async function ProjectDetailData({
 
   const enrichmentError = issuesResult.error ?? membersResult.error
   const project = projectResult.data
+  const projectTeamsResult = teamActorId
+    ? await projects.projectTeams.list(orgId, project.id, {
+        actorMembershipId: teamActorId,
+      })
+    : null
+  const projectTeams = projectTeamsResult?.data?.data ?? []
+  const [collaboratorsResult, workspaceMembersResult] = teamActorId
+    ? await Promise.all([
+        projects.projectCollaborators.list(orgId, project.id, {
+          actorMembershipId: teamActorId,
+        }),
+        getWorkspace().then((workspace) => workspace.members.list(orgId)),
+      ])
+    : [null, null]
+  const collaborators = collaboratorsResult?.data?.data ?? []
+  const collaboratorMembers =
+    workspaceMembersResult?.data?.data
+      .filter((member) => member.status === 'active')
+      .map((member) => ({
+        id: member.id,
+        name:
+          [member.first_name, member.last_name].filter(Boolean).join(' ') ||
+          member.email ||
+          member.user_id,
+        email: member.email,
+      })) ?? []
+  const teamsResult = teamActorId
+    ? await projects.teams.list(orgId, {}, { actorMembershipId: teamActorId })
+    : null
   const issues = issuesResult.data?.data ?? []
   const encodedId = encodeURIComponent(project.id)
 
@@ -115,9 +154,13 @@ export async function ProjectDetailData({
   const completion =
     total === 0 ? 0 : Math.min(100, Math.round((completed / total) * 100))
 
-  const leadLabel = project.leadUserId
-    ? (membersResult.labels[project.leadUserId] ?? null)
-    : null
+  const leadLabel = project.leadMembershipId
+    ? (collaboratorMembers.find(
+        (member) => member.id === project.leadMembershipId
+      )?.name ?? project.leadMembershipId)
+    : project.leadUserId
+      ? (membersResult.labels[project.leadUserId] ?? null)
+      : null
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -183,6 +226,39 @@ export async function ProjectDetailData({
         orgId={orgId}
         roleKeys={roleKeys}
       />
+
+      {collaboratorsResult?.error ? (
+        <ProjectsNotice
+          title="Project collaborators could not be loaded"
+          description={collaboratorsResult.error.message}
+        />
+      ) : collaboratorsResult?.data ? (
+        <ProjectCollaboratorsManager
+          projectId={project.id}
+          collaborators={collaborators}
+          members={collaboratorMembers}
+          canEdit={canEdit}
+        />
+      ) : null}
+
+      {projectTeamsResult?.error ? (
+        <ProjectsNotice
+          title="Team ownership could not be loaded"
+          description={projectTeamsResult.error.message}
+        />
+      ) : teamActorId && projectTeamsResult?.data ? (
+        <ProjectTeamsManager
+          projectId={project.id}
+          associations={projectTeams.map((association) => ({
+            id: association.id,
+            teamId: association.teamId,
+            role: association.role,
+            team: { name: association.team.name, key: association.team.key },
+          }))}
+          teams={teamsResult?.data?.data ?? []}
+          canEdit={canEdit}
+        />
+      ) : null}
 
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
