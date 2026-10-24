@@ -8,7 +8,7 @@ import { readCustomFieldValue } from '../custom-fields/field-values.js'
 type Timestamp = bigint | number
 type DecimalString = { toString(): string }
 
-export type MilestoneCustomFieldRow = {
+export type GoalCustomFieldRow = {
   id: string
   tenantId: string
   key: string
@@ -23,10 +23,10 @@ export type MilestoneCustomFieldRow = {
   updatedAt: Timestamp
 }
 
-export type MilestoneCommentRow = {
+export type GoalCommentRow = {
   id: string
   tenantId: string
-  milestoneId: string
+  goalId: string
   authorUserId: string | null
   body: string
   clientVisible: boolean
@@ -34,9 +34,9 @@ export type MilestoneCommentRow = {
   updatedAt: Timestamp
 }
 
-export type MilestoneEventRow = {
+export type GoalEventRow = {
   id: string
-  milestoneId: string
+  goalId: string
   actorUserId: string | null
   type: string
   fromValue: string | null
@@ -44,10 +44,10 @@ export type MilestoneEventRow = {
   createdAt: Timestamp
 }
 
-export type MilestoneCustomFieldValueRow = {
+export type GoalCustomFieldValueRow = {
   id: string
   tenantId: string
-  milestoneId: string
+  goalId: string
   fieldId: string
   stringValue: string | null
   integerValue: number | null
@@ -59,12 +59,12 @@ export type MilestoneCustomFieldValueRow = {
   updatedBy: string | null
   createdAt: Timestamp
   updatedAt: Timestamp
-  field: MilestoneCustomFieldRow
+  field: GoalCustomFieldRow
 }
 
-export function serializeMilestoneCustomField(row: MilestoneCustomFieldRow) {
+export function serializeGoalCustomField(row: GoalCustomFieldRow) {
   return {
-    object: 'projects.milestone-custom-field' as const,
+    object: 'projects.goal-custom-field' as const,
     id: row.id,
     tenantId: row.tenantId,
     key: row.key,
@@ -80,11 +80,11 @@ export function serializeMilestoneCustomField(row: MilestoneCustomFieldRow) {
   }
 }
 
-export function serializeMilestoneComment(row: MilestoneCommentRow) {
+export function serializeGoalComment(row: GoalCommentRow) {
   return {
-    object: 'projects.milestone-comment' as const,
+    object: 'projects.goal-comment' as const,
     id: row.id,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     authorUserId: row.authorUserId,
     body: row.body,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -92,11 +92,11 @@ export function serializeMilestoneComment(row: MilestoneCommentRow) {
   }
 }
 
-export function serializeMilestoneEvent(row: MilestoneEventRow) {
+export function serializeGoalEvent(row: GoalEventRow) {
   return {
-    object: 'projects.milestone-event' as const,
+    object: 'projects.goal-event' as const,
     id: row.id,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     actorUserId: row.actorUserId,
     type: row.type,
     fromValue: row.fromValue,
@@ -105,13 +105,13 @@ export function serializeMilestoneEvent(row: MilestoneEventRow) {
   }
 }
 
-export function serializeMilestoneCustomFieldValue(
-  row: MilestoneCustomFieldValueRow
+export function serializeGoalCustomFieldValue(
+  row: GoalCustomFieldValueRow
 ) {
   return {
-    object: 'projects.milestone-custom-field-value' as const,
+    object: 'projects.goal-custom-field-value' as const,
     id: row.id,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     fieldId: row.fieldId,
     fieldKey: row.field.key,
     fieldType: row.field.fieldType,

@@ -99,7 +99,7 @@ function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
     'typeKey',
     'workItemTypeId',
     'workKind',
-    'milestoneId',
+    'goalId',
     'taskListId',
     'cycleId',
     'priority',
@@ -152,7 +152,7 @@ function issueLayoutIncoming(
     incoming.startDate = body.plannedStartDate
   if (body.estimate !== undefined) incoming.estimate = body.estimate
   if (body.labelIds !== undefined) incoming.labels = body.labelIds
-  if (body.milestoneId !== undefined) incoming.milestone = body.milestoneId
+  if (body.goalId !== undefined) incoming.goal = body.goalId
   if (body.taskListId !== undefined) incoming.taskList = body.taskListId
   return incoming
 }
@@ -306,7 +306,7 @@ export async function list(
   const options: repository.ListIssuesOptions = {
     project: query.project,
     team: query.team ?? query.team_id,
-    milestoneId: query.milestoneId,
+    goalId: query.goalId,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -341,7 +341,7 @@ export async function list(
   const totalCount = await repository.count(tenant.id, {
     project: query.project,
     team: query.team ?? query.team_id,
-    milestoneId: query.milestoneId,
+    goalId: query.goalId,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -455,14 +455,14 @@ export async function create(
   )
     return { data: null, error: getError('projects/invalid-request') }
 
-  const milestone = body.milestoneId
-    ? await workStructure.resolveMilestoneById(tenant.id, body.milestoneId)
+  const goal = body.goalId
+    ? await workStructure.resolveGoalById(tenant.id, body.goalId)
     : null
   if (
-    body.milestoneId &&
-    (!milestone || milestone.projectId !== targetProject?.id)
+    body.goalId &&
+    (!goal || goal.projectId !== targetProject?.id)
   )
-    return { data: null, error: getError('projects/milestone-not-found') }
+    return { data: null, error: getError('projects/goal-not-found') }
 
   const taskList = body.taskListId
     ? await workStructure.resolveTaskListById(tenant.id, body.taskListId)
@@ -550,7 +550,7 @@ export async function create(
         typeKey,
         workItemTypeId: workItemType.id,
         workKind: body.workKind ?? null,
-        milestoneId: milestone?.id ?? null,
+        goalId: goal?.id ?? null,
         taskListId: taskList?.id ?? null,
         cycleId: cycle?.id ?? null,
         priority,
@@ -828,16 +828,16 @@ export async function update(
   )
     return { data: null, error: getError('projects/invalid-request') }
 
-  const targetMilestone =
-    body.milestoneId === undefined || body.milestoneId === null
+  const targetGoal =
+    body.goalId === undefined || body.goalId === null
       ? null
-      : await workStructure.resolveMilestoneById(tenant.id, body.milestoneId)
+      : await workStructure.resolveGoalById(tenant.id, body.goalId)
   if (
-    body.milestoneId !== undefined &&
-    body.milestoneId !== null &&
-    (!targetMilestone || targetMilestone.projectId !== targetProjectId)
+    body.goalId !== undefined &&
+    body.goalId !== null &&
+    (!targetGoal || targetGoal.projectId !== targetProjectId)
   )
-    return { data: null, error: getError('projects/milestone-not-found') }
+    return { data: null, error: getError('projects/goal-not-found') }
 
   const targetTaskList =
     body.taskListId === undefined || body.taskListId === null
@@ -897,7 +897,7 @@ export async function update(
     estimate: existing.estimate,
     labels:
       layoutEnrichment.get(existing.id)?.labels?.map((label) => label.id) ?? [],
-    milestone: existing.milestoneId,
+    goal: existing.goalId,
     taskList: existing.taskListId ?? null,
     ...storedCustomFields,
   }
@@ -979,7 +979,7 @@ export async function update(
   }
   if (newProjectId !== undefined && newProjectId !== existing.projectId) {
     // Existing project-specific structure cannot follow an Issue to another scope.
-    if (body.milestoneId === undefined) body = { ...body, milestoneId: null }
+    if (body.goalId === undefined) body = { ...body, goalId: null }
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
   }
@@ -1089,13 +1089,13 @@ export async function update(
   }
 
   if (
-    body.milestoneId !== undefined &&
-    (existing.milestoneId ?? null) !== (targetMilestone?.id ?? null)
+    body.goalId !== undefined &&
+    (existing.goalId ?? null) !== (targetGoal?.id ?? null)
   ) {
     eventsToWrite.push({
-      type: 'milestone-changed',
-      fromValue: existing.milestoneId ?? null,
-      toValue: targetMilestone?.id ?? null,
+      type: 'goal-changed',
+      fromValue: existing.goalId ?? null,
+      toValue: targetGoal?.id ?? null,
     })
   }
 
@@ -1187,8 +1187,8 @@ export async function update(
     updateParams.workItemTypeId = targetType?.id ?? null
   }
   if (body.workKind !== undefined) updateParams.workKind = body.workKind
-  if (body.milestoneId !== undefined)
-    updateParams.milestoneId = targetMilestone?.id ?? null
+  if (body.goalId !== undefined)
+    updateParams.goalId = targetGoal?.id ?? null
   if (body.taskListId !== undefined)
     updateParams.taskListId = targetTaskList?.id ?? null
   if (body.cycleId !== undefined) updateParams.cycleId = targetCycle?.id ?? null
@@ -1827,7 +1827,7 @@ export async function createIssueInTransaction(
 export async function assignIssueStructure(
   tenantId: string,
   issueIds: string[],
-  fields: Pick<UpdateIssueBody, 'cycleId' | 'taskListId' | 'milestoneId'>,
+  fields: Pick<UpdateIssueBody, 'cycleId' | 'taskListId' | 'goalId'>,
   actorUserId: string | null,
   expected: { projectId?: string | null; cycleId?: string }
 ): Promise<{ error: ProjectsError | null }> {
@@ -1861,7 +1861,7 @@ export async function assignIssueStructure(
           fromValue: string | null
           toValue: string | null
         }> = []
-        for (const field of ['cycleId', 'taskListId', 'milestoneId'] as const) {
+        for (const field of ['cycleId', 'taskListId', 'goalId'] as const) {
           const value = fields[field]
           if (value === undefined || value === (issue[field] ?? null)) continue
           if (value) {
@@ -1891,7 +1891,7 @@ export async function assignIssueStructure(
                   getError('projects/task-list-not-found')
                 )
             } else if (
-              !(await tx.transactionClient.milestone.findFirst({
+              !(await tx.transactionClient.goal.findFirst({
                 where: {
                   tenantId,
                   id: value,
@@ -1901,7 +1901,7 @@ export async function assignIssueStructure(
               }))
             )
               throw new IssueMutationError(
-                getError('projects/milestone-not-found')
+                getError('projects/goal-not-found')
               )
           }
           params[field] = value
@@ -1911,7 +1911,7 @@ export async function assignIssueStructure(
                 ? 'cycle-changed'
                 : field === 'taskListId'
                   ? 'task-list-changed'
-                  : 'milestone-changed',
+                  : 'goal-changed',
             fromValue: issue[field] ?? null,
             toValue: value,
           })

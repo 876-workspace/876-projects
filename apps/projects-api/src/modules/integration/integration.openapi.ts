@@ -17,9 +17,9 @@ import {
   listTimeEntriesQuerySchema,
 } from '../time/time.schemas.js'
 import {
-  createMilestoneBodySchema,
-  milestoneListQuerySchema,
-  updateMilestoneBodySchema,
+  createGoalBodySchema,
+  goalListQuerySchema,
+  updateGoalBodySchema,
 } from '../work-structure/work-structure.schemas.js'
 import {
   createWebhookEndpointBodySchema,
@@ -27,7 +27,7 @@ import {
   updateWebhookEndpointBodySchema,
   webhookEndpointParamsSchema,
 } from '../webhooks/webhooks.schemas.js'
-import { milestoneParamsSchema } from './integration.milestones.js'
+import { goalParamsSchema } from './integration.goals.js'
 import type { IntegrationScope } from './integration.schemas.js'
 
 export type IntegrationOperation = {
@@ -109,37 +109,37 @@ export const INTEGRATION_OPERATIONS: IntegrationOperation[] = [
     body: updateIssueBodySchema,
   },
   {
-    operationId: 'integration.listMilestones',
+    operationId: 'integration.listGoals',
     method: 'get',
-    path: '/v1/integration/milestones',
-    summary: 'List milestones (milestones) for a project.',
+    path: '/v1/integration/goals',
+    summary: 'List goals (goals) for a project.',
     scopes: ['projects:read'],
-    query: milestoneListQuerySchema,
+    query: goalListQuerySchema,
   },
   {
-    operationId: 'integration.createMilestone',
+    operationId: 'integration.createGoal',
     method: 'post',
-    path: '/v1/integration/milestones',
-    summary: 'Create a milestone (milestone).',
+    path: '/v1/integration/goals',
+    summary: 'Create a goal (goal).',
     scopes: ['projects:write'],
-    body: createMilestoneBodySchema,
+    body: createGoalBodySchema,
   },
   {
-    operationId: 'integration.retrieveMilestone',
+    operationId: 'integration.retrieveGoal',
     method: 'get',
-    path: '/v1/integration/milestones/{milestoneId}',
-    summary: 'Retrieve a milestone (milestone).',
+    path: '/v1/integration/goals/{goalId}',
+    summary: 'Retrieve a goal (goal).',
     scopes: ['projects:read'],
-    params: milestoneParamsSchema,
+    params: goalParamsSchema,
   },
   {
-    operationId: 'integration.updateMilestone',
+    operationId: 'integration.updateGoal',
     method: 'patch',
-    path: '/v1/integration/milestones/{milestoneId}',
-    summary: 'Update a milestone (milestone).',
+    path: '/v1/integration/goals/{goalId}',
+    summary: 'Update a goal (goal).',
     scopes: ['projects:write'],
-    params: milestoneParamsSchema,
-    body: updateMilestoneBodySchema,
+    params: goalParamsSchema,
+    body: updateGoalBodySchema,
   },
   {
     operationId: 'integration.listTimeEntries',

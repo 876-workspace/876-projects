@@ -3,9 +3,9 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import * as cycles from './cycles.controller.js'
-import * as milestoneDetails from './milestone-details.controller.js'
-import * as milestonePlanning from './milestone-planning.controller.js'
-import { listOrganizationMilestonesController } from './milestone-list.controller.js'
+import * as goalDetails from './goal-details.controller.js'
+import * as goalPlanning from './goal-planning.controller.js'
+import { listOrganizationGoalsController } from './goal-list.controller.js'
 import * as taskLists from './task-lists.controller.js'
 import * as controller from './work-structure.controller.js'
 
@@ -63,160 +63,160 @@ export function createWorkStructureRouter(): Router {
   )
 
   router.get(
-    '/milestones',
-    [requireInternalKey, requireModules('milestones')],
-    controller.listMilestones
+    '/goals',
+    [requireInternalKey, requireModules('goals')],
+    controller.listGoals
   )
   router.get(
-    '/milestones/all',
-    [requireInternalKey, requireModules('milestones')],
-    listOrganizationMilestonesController
+    '/goals/all',
+    [requireInternalKey, requireModules('goals')],
+    listOrganizationGoalsController
   )
   router.post(
-    '/milestones',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.createMilestone
+    '/goals',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.createGoal
   )
   router.get(
-    '/milestones/:id',
-    [requireInternalKey, requireModules('milestones')],
-    controller.retrieveMilestone
+    '/goals/:id',
+    [requireInternalKey, requireModules('goals')],
+    controller.retrieveGoal
   )
   router.patch(
-    '/milestones/:id',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.updateMilestone
+    '/goals/:id',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.updateGoal
   )
   router.delete(
-    '/milestones/:id',
-    [requireInternalKey, requireModules('milestones')],
-    controller.removeMilestone
+    '/goals/:id',
+    [requireInternalKey, requireModules('goals')],
+    controller.removeGoal
   )
   router.patch(
-    '/milestones/:id/client-visibility',
-    [requireInternalKey, requireModules('milestones')],
-    controller.setMilestoneVisibility
+    '/goals/:id/client-visibility',
+    [requireInternalKey, requireModules('goals')],
+    controller.setGoalVisibility
   )
   router.get(
-    '/milestones/:id/summary',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.retrieveSummary
+    '/goals/:id/summary',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.retrieveSummary
   )
   router.get(
-    '/milestones/:id/workspace',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.retrieveWorkspace
+    '/goals/:id/workspace',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.retrieveWorkspace
   )
   router.get(
-    '/milestones/:id/planning',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.retrievePlanning
+    '/goals/:id/planning',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.retrievePlanning
   )
   router.post(
-    '/milestones/:id/sections',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.createSection
+    '/goals/:id/sections',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.createSection
   )
   router.patch(
-    '/milestones/:id/sections/:sectionId',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.updateSection
+    '/goals/:id/sections/:sectionId',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.updateSection
   )
   router.delete(
-    '/milestones/:id/sections/:sectionId',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.deleteSection
+    '/goals/:id/sections/:sectionId',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.deleteSection
   )
   router.post(
-    '/milestones/:id/exit-criteria',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.createCriterion
+    '/goals/:id/exit-criteria',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.createCriterion
   )
   router.patch(
-    '/milestones/:id/exit-criteria/:criterionId',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.updateCriterion
+    '/goals/:id/exit-criteria/:criterionId',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.updateCriterion
   )
   router.delete(
-    '/milestones/:id/exit-criteria/:criterionId',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.deleteCriterion
+    '/goals/:id/exit-criteria/:criterionId',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.deleteCriterion
   )
   router.post(
-    '/milestones/:id/dependencies',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.createDependency
+    '/goals/:id/dependencies',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.createDependency
   )
   router.delete(
-    '/milestones/:id/dependencies/:dependencyId',
-    [requireInternalKey, requireModules('milestones')],
-    milestonePlanning.deleteDependency
+    '/goals/:id/dependencies/:dependencyId',
+    [requireInternalKey, requireModules('goals')],
+    goalPlanning.deleteDependency
   )
   router.get(
-    '/milestones/:id/comments',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.listComments
+    '/goals/:id/comments',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.listComments
   )
   router.post(
-    '/milestones/:id/comments',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.createComment
+    '/goals/:id/comments',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.createComment
   )
   router.patch(
-    '/milestones/:id/comments/:commentId',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.updateComment
+    '/goals/:id/comments/:commentId',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.updateComment
   )
   router.delete(
-    '/milestones/:id/comments/:commentId',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.removeComment
+    '/goals/:id/comments/:commentId',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.removeComment
   )
   router.patch(
-    '/milestones/:id/comments/:commentId/client-visibility',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.setCommentVisibility
+    '/goals/:id/comments/:commentId/client-visibility',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.setCommentVisibility
   )
   router.get(
-    '/milestones/:id/events',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.listEvents
+    '/goals/:id/events',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.listEvents
   )
   router.get(
-    '/milestones/:id/custom-field-values',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.listCustomFieldValues
+    '/goals/:id/custom-field-values',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.listCustomFieldValues
   )
   router.put(
-    '/milestones/:id/custom-field-values',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.setCustomFieldValues
+    '/goals/:id/custom-field-values',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.setCustomFieldValues
   )
   router.post(
-    '/milestones/:id/clone',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.cloneMilestone
+    '/goals/:id/clone',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.cloneGoal
   )
 
   router.get(
-    '/milestone-custom-fields',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.listCustomFields
+    '/goal-custom-fields',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.listCustomFields
   )
   router.post(
-    '/milestone-custom-fields',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.createCustomField
+    '/goal-custom-fields',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.createCustomField
   )
   router.patch(
-    '/milestone-custom-fields/:fieldId',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.updateCustomField
+    '/goal-custom-fields/:fieldId',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.updateCustomField
   )
   router.delete(
-    '/milestone-custom-fields/:fieldId',
-    [requireInternalKey, requireModules('milestones')],
-    milestoneDetails.removeCustomField
+    '/goal-custom-fields/:fieldId',
+    [requireInternalKey, requireModules('goals')],
+    goalDetails.removeCustomField
   )
 
   router.get('/custom-fields', requireInternalKey, controller.listCustomFields)

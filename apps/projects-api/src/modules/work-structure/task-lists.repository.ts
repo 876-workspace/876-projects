@@ -70,7 +70,7 @@ type TaskListLike = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
 }
 
 export async function listProjectIssuesForBreakdown(
@@ -85,7 +85,7 @@ export async function listProjectIssuesForBreakdown(
       title: true,
       status: true,
       taskListId: true,
-      milestoneId: true,
+      goalId: true,
       parentIssueId: true,
     },
     orderBy: [{ position: 'asc' }, { identifier: 'asc' }],
@@ -106,7 +106,7 @@ export async function assignIssuesToTaskList(
     issueIds,
     {
       taskListId: taskList.id,
-      ...(taskList.milestoneId ? { milestoneId: taskList.milestoneId } : {}),
+      ...(taskList.goalId ? { goalId: taskList.goalId } : {}),
     },
     actorUserId,
     { projectId: taskList.projectId }

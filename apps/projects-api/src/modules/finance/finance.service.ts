@@ -102,7 +102,7 @@ function rateVisibleInProject(rate: RateRow, projectId: string): boolean {
 
 function checkMergedBudget(
   scope: string,
-  milestoneId: string | null,
+  goalId: string | null,
   userId: string | null,
   amountMinor: number | null,
   hours: number | null
@@ -111,15 +111,15 @@ function checkMergedBudget(
     return getError('projects/invalid-request', {
       description: 'Exactly one of amountMinor or hours must be set.',
     })
-  if (scope === 'milestone' && milestoneId === null)
+  if (scope === 'goal' && goalId === null)
     return getError('projects/invalid-request', {
-      param: 'milestoneId',
-      description: 'milestoneId is required when scope is milestone.',
+      param: 'goalId',
+      description: 'goalId is required when scope is goal.',
     })
-  if (scope !== 'milestone' && milestoneId !== null)
+  if (scope !== 'goal' && goalId !== null)
     return getError('projects/invalid-request', {
-      param: 'milestoneId',
-      description: 'milestoneId is only allowed when scope is milestone.',
+      param: 'goalId',
+      description: 'goalId is only allowed when scope is goal.',
     })
   if (scope === 'user' && userId === null)
     return getError('projects/invalid-request', {
@@ -222,7 +222,7 @@ export async function createBudget(
     tenantId: resolved.tenant.id,
     projectId: project.id,
     scope: body.scope,
-    milestoneId: body.milestoneId ?? null,
+    goalId: body.goalId ?? null,
     userId: body.userId ?? null,
     amountMinor: body.amountMinor ?? null,
     hours: body.hours ?? null,
@@ -277,13 +277,13 @@ export async function updateBudget(
     amountMinor:
       body.amountMinor === undefined ? existing.amountMinor : body.amountMinor,
     hours: body.hours === undefined ? existing.hours : body.hours,
-    milestoneId:
-      body.milestoneId === undefined ? existing.milestoneId : body.milestoneId,
+    goalId:
+      body.goalId === undefined ? existing.goalId : body.goalId,
     userId: body.userId === undefined ? existing.userId : body.userId,
   }
   const invalid = checkMergedBudget(
     existing.scope,
-    merged.milestoneId,
+    merged.goalId,
     merged.userId,
     merged.amountMinor,
     merged.hours
@@ -305,9 +305,9 @@ export async function updateBudget(
     ...(body.periodEnd === undefined
       ? {}
       : { periodEnd: nullableToDbUnixSeconds(body.periodEnd) }),
-    ...(body.milestoneId === undefined
+    ...(body.goalId === undefined
       ? {}
-      : { milestoneId: body.milestoneId }),
+      : { goalId: body.goalId }),
     ...(body.userId === undefined ? {} : { userId: body.userId }),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
@@ -585,11 +585,11 @@ export async function getFinancialSummary(
 }
 
 function matchScopedEntry(
-  entry: { milestoneId: string | null; userId: string },
+  entry: { goalId: string | null; userId: string },
   budget: BudgetRow
 ): boolean {
-  if (budget.scope === 'milestone')
-    return entry.milestoneId === budget.milestoneId
+  if (budget.scope === 'goal')
+    return entry.goalId === budget.goalId
   if (budget.scope === 'user') return entry.userId === budget.userId
   return true
 }
@@ -597,7 +597,7 @@ function matchScopedEntry(
 function consumeBudget(
   budget: BudgetRow,
   entries: Array<{
-    milestoneId: string | null
+    goalId: string | null
     userId: string
     durationMinutes: number | null
     billable: boolean

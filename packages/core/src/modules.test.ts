@@ -98,7 +98,7 @@ describe('canonical application module registry', () => {
   it('registers Projects around product capabilities rather than every permission domain', () => {
     const keys = PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)
 
-    expect(keys).toEqual(['projects', 'issues', 'teams', 'milestones', 'cycles', 'calendar', 'time-tracking', 'reports', 'delivery', 'automation', 'integrations', 'documentation', 'project-finance', 'client-portal', 'custom-data'])
+    expect(keys).toEqual(['projects', 'issues', 'teams', 'goals', 'cycles', 'calendar', 'time-tracking', 'reports', 'delivery', 'automation', 'integrations', 'documentation', 'project-finance', 'client-portal', 'custom-data'])
     for (const key of [
       'dashboard',
       'comments',

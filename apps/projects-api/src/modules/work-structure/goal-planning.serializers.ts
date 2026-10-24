@@ -1,16 +1,16 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import type {
-  MilestoneAcceptanceCriterion,
-  MilestoneDependency,
-  MilestoneSection,
+  GoalAcceptanceCriterion,
+  GoalDependency,
+  GoalSection,
 } from '../../db/generated/prisma/client.js'
 
-export function serializeMilestoneSection(row: MilestoneSection) {
+export function serializeGoalSection(row: GoalSection) {
   return {
-    object: 'projects.milestone-section' as const,
+    object: 'projects.goal-section' as const,
     id: row.id,
     tenantId: row.tenantId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     key: row.key,
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
@@ -20,12 +20,12 @@ export function serializeMilestoneSection(row: MilestoneSection) {
   }
 }
 
-export function serializeMilestoneCriterion(row: MilestoneAcceptanceCriterion) {
+export function serializeGoalCriterion(row: GoalAcceptanceCriterion) {
   return {
-    object: 'projects.milestone-acceptance-criterion' as const,
+    object: 'projects.goal-acceptance-criterion' as const,
     id: row.id,
     tenantId: row.tenantId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     description: row.description,
     position: row.position,
     status: row.status,
@@ -38,13 +38,13 @@ export function serializeMilestoneCriterion(row: MilestoneAcceptanceCriterion) {
   }
 }
 
-export function serializeMilestoneDependency(row: MilestoneDependency) {
+export function serializeGoalDependency(row: GoalDependency) {
   return {
-    object: 'projects.milestone-dependency' as const,
+    object: 'projects.goal-dependency' as const,
     id: row.id,
     tenantId: row.tenantId,
-    predecessorMilestoneId: row.predecessorMilestoneId,
-    successorMilestoneId: row.successorMilestoneId,
+    predecessorGoalId: row.predecessorGoalId,
+    successorGoalId: row.successorGoalId,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
 }

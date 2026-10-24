@@ -32,7 +32,7 @@ beforeEach(() => {
         approvalStatus: 'draft',
         timesheetId: null,
         note: null,
-        milestoneId: null,
+        goalId: null,
         taskListId: null,
         issueId: null,
         createdBy: 'user_1',

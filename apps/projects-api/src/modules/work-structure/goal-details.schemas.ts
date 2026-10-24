@@ -1,11 +1,11 @@
 import { z } from 'zod'
 
 import {
-  createMilestoneBodySchema,
+  createGoalBodySchema,
   customFieldOptionSchema,
   customFieldTypeSchema,
   customFieldValueInputSchema,
-  milestoneStatusSchema,
+  goalStatusSchema,
 } from './work-structure.schemas.js'
 
 const kebabKeySchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
@@ -13,29 +13,29 @@ const nonEmptyUpdate = (data: Record<string, unknown>) =>
   Object.keys(data).length > 0
 const actorUserIdSchema = z.string().trim().min(1).nullable().optional()
 
-export const milestoneDetailParamsSchema = z.strictObject({
+export const goalDetailParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   id: z.string().trim().min(1),
 })
 
-export const milestoneCommentParamsSchema = milestoneDetailParamsSchema.extend({
+export const goalCommentParamsSchema = goalDetailParamsSchema.extend({
   commentId: z.string().trim().min(1),
 })
 
-export const milestoneFieldParamsSchema = z.strictObject({
+export const goalFieldParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   fieldId: z.string().trim().min(1),
 })
 
-export const createMilestoneWithActorBodySchema =
-  createMilestoneBodySchema.extend({
+export const createGoalWithActorBodySchema =
+  createGoalBodySchema.extend({
     actorUserId: actorUserIdSchema,
   })
-export const updateMilestoneWithActorBodySchema = z
+export const updateGoalWithActorBodySchema = z
   .strictObject({
     name: z.string().trim().min(1).max(100).optional(),
     description: z.string().trim().nullable().optional(),
-    status: milestoneStatusSchema.optional(),
+    status: goalStatusSchema.optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),
@@ -43,20 +43,20 @@ export const updateMilestoneWithActorBodySchema = z
     actorUserId: actorUserIdSchema,
   })
   .refine((data) => Object.keys(data).some((key) => key !== 'actorUserId'), {
-    message: 'At least one milestone field must be provided.',
+    message: 'At least one goal field must be provided.',
   })
 
-export const milestoneCommentBodySchema = z.strictObject({
+export const goalCommentBodySchema = z.strictObject({
   body: z.string().trim().min(1).max(10_000),
   authorUserId: z.string().trim().min(1),
 })
 
-export const milestoneCommentUpdateBodySchema = z.strictObject({
+export const goalCommentUpdateBodySchema = z.strictObject({
   body: z.string().trim().min(1).max(10_000),
   actorUserId: z.string().trim().min(1),
 })
 
-export const milestoneCommentDeleteQuerySchema = z.strictObject({
+export const goalCommentDeleteQuerySchema = z.strictObject({
   actorUserId: z.string().trim().min(1),
 })
 
@@ -99,7 +99,7 @@ function validateFieldOptions(
     })
 }
 
-export const createMilestoneCustomFieldBodySchema = z
+export const createGoalCustomFieldBodySchema = z
   .strictObject({
     key: kebabKeySchema,
     label: fieldMutableFields.label,
@@ -111,7 +111,7 @@ export const createMilestoneCustomFieldBodySchema = z
   })
   .superRefine(validateFieldOptions)
 
-export const updateMilestoneCustomFieldBodySchema = z
+export const updateGoalCustomFieldBodySchema = z
   .strictObject({
     label: fieldMutableFields.label.optional(),
     fieldType: fieldMutableFields.fieldType.optional(),
@@ -133,38 +133,38 @@ export const updateMilestoneCustomFieldBodySchema = z
     }
   })
 
-export const setMilestoneCustomFieldsBodySchema = z.strictObject({
+export const setGoalCustomFieldsBodySchema = z.strictObject({
   customFields: z.array(customFieldValueInputSchema),
   updatedBy: z.string().trim().min(1).nullable().optional(),
 })
 
-export const cloneMilestoneBodySchema = z.strictObject({
+export const cloneGoalBodySchema = z.strictObject({
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
   actorUserId: actorUserIdSchema,
 })
 
-export type CreateMilestoneWithActorBody = z.infer<
-  typeof createMilestoneWithActorBodySchema
+export type CreateGoalWithActorBody = z.infer<
+  typeof createGoalWithActorBodySchema
 >
-export type UpdateMilestoneWithActorBody = z.infer<
-  typeof updateMilestoneWithActorBodySchema
+export type UpdateGoalWithActorBody = z.infer<
+  typeof updateGoalWithActorBodySchema
 >
-export type CreateMilestoneCustomFieldBody = z.infer<
-  typeof createMilestoneCustomFieldBodySchema
+export type CreateGoalCustomFieldBody = z.infer<
+  typeof createGoalCustomFieldBodySchema
 >
-export type UpdateMilestoneCustomFieldBody = z.infer<
-  typeof updateMilestoneCustomFieldBodySchema
+export type UpdateGoalCustomFieldBody = z.infer<
+  typeof updateGoalCustomFieldBodySchema
 >
-export type SetMilestoneCustomFieldsBody = z.infer<
-  typeof setMilestoneCustomFieldsBodySchema
+export type SetGoalCustomFieldsBody = z.infer<
+  typeof setGoalCustomFieldsBodySchema
 >
-export type CloneMilestoneBody = z.infer<typeof cloneMilestoneBodySchema>
+export type CloneGoalBody = z.infer<typeof cloneGoalBodySchema>
 
-export const milestoneCommentVisibilityBodySchema = z.strictObject({
+export const goalCommentVisibilityBodySchema = z.strictObject({
   clientVisible: z.boolean(),
 })
 
-export type MilestoneCommentVisibilityBody = z.infer<
-  typeof milestoneCommentVisibilityBodySchema
+export type GoalCommentVisibilityBody = z.infer<
+  typeof goalCommentVisibilityBodySchema
 >

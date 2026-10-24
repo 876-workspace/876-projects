@@ -52,10 +52,10 @@ function planKindPredicateForRawKind(kind: string | null) {
   if (kind === null) return { kind: { in: [] as string[] } }
   if (kind === 'plan')
     return {
-      kind: { in: ['plan', 'exploration', 'project', 'milestone-plan'] },
+      kind: { in: ['plan', 'exploration', 'project', 'goal-plan'] },
     }
   if (kind === 'implementation') return { kind: 'issue-plan' }
-  if (kind === 'exploration' || kind === 'project' || kind === 'milestone-plan')
+  if (kind === 'exploration' || kind === 'project' || kind === 'goal-plan')
     return { kind }
   // Only canonical folded/raw kinds and the canonical contract kinds may
   // filter; anything else matches nothing instead of an unchecked equality.
@@ -252,7 +252,7 @@ export type ListPlansOptions = {
   startingAfter?: string
   status?: string
   kind?: string
-  milestoneId?: string
+  goalId?: string
   q?: string
 }
 
@@ -261,19 +261,19 @@ export async function listPlans(
   projectId: string,
   options: ListPlansOptions
 ): Promise<Plan[]> {
-  const { status, kind, milestoneId, q } = options
+  const { status, kind, goalId, q } = options
   return prisma.plan.findMany({
     where: {
       tenantId,
       projectId,
-      ...(milestoneId
+      ...(goalId
         ? {
             links: {
               some: {
                 tenantId,
                 projectId,
-                targetType: 'milestone',
-                targetId: milestoneId,
+                targetType: 'goal',
+                targetId: goalId,
               },
             },
           }
@@ -307,7 +307,7 @@ export async function listPlans(
                     }
                   : {
                       kind: {
-                        in: ['exploration', 'project', 'milestone-plan'],
+                        in: ['exploration', 'project', 'goal-plan'],
                       },
                     }),
                 ...(status ? { status } : {}),

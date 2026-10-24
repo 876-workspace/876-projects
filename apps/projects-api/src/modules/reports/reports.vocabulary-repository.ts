@@ -4,13 +4,13 @@ export type VocabularyIssueRow = {
   id: string
   projectId: string | null
   typeKey: string
-  milestoneId: string | null
+  goalId: string | null
   cycleId: string | null
   createdAt: bigint | number
   deletedAt: bigint | number | null
 }
 
-export type VocabularyMilestoneRow = {
+export type VocabularyGoalRow = {
   id: string
   projectId: string
   createdAt: bigint | number
@@ -30,7 +30,7 @@ export async function listVocabularyIssues(
       id: true,
       projectId: true,
       typeKey: true,
-      milestoneId: true,
+      goalId: true,
       cycleId: true,
       createdAt: true,
       deletedAt: true,
@@ -40,11 +40,11 @@ export async function listVocabularyIssues(
   return rows
 }
 
-export async function listVocabularyMilestones(
+export async function listVocabularyGoals(
   tenantId: string,
   filter: { projectId?: string }
-): Promise<VocabularyMilestoneRow[]> {
-  const rows = await prisma.milestone.findMany({
+): Promise<VocabularyGoalRow[]> {
+  const rows = await prisma.goal.findMany({
     where: {
       tenantId,
       ...(filter.projectId ? { projectId: filter.projectId } : {}),

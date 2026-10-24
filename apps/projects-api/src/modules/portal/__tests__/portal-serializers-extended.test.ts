@@ -6,8 +6,8 @@ import {
   serializePortalDiscussion,
   serializePortalDiscussionPost,
   serializePortalIssue,
-  serializePortalMilestone,
-  serializePortalMilestoneComment,
+  serializePortalGoal,
+  serializePortalGoalComment,
 } from '../portal.serializers.js'
 
 describe('portal issue serializer hardening', () => {
@@ -24,7 +24,7 @@ describe('portal issue serializer hardening', () => {
       workflowStateId: 'wfs_doing',
       typeKey: 'task',
       workItemTypeId: 'wit_task',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       taskListId: 'tl_1',
       cycleId: 'cyc_1',
       priority: 'urgent',
@@ -54,13 +54,13 @@ describe('portal issue serializer hardening', () => {
       description: 'Details',
       status: 'doing',
       priority: 'urgent',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       createdAt: 1787767200,
       updatedAt: 1787767300,
     })
   })
 
-  it('maps null descriptions and milestones without leaking internals', () => {
+  it('maps null descriptions and goals without leaking internals', () => {
     const serialized = serializePortalIssue({
       id: 'iss_2',
       tenantId: 'ten_alpha',
@@ -73,7 +73,7 @@ describe('portal issue serializer hardening', () => {
       workflowStateId: null,
       typeKey: 'task',
       workItemTypeId: null,
-      milestoneId: null,
+      goalId: null,
       priority: 'none',
       assigneeUserId: null,
       creatorUserId: null,
@@ -91,21 +91,21 @@ describe('portal issue serializer hardening', () => {
     })
 
     expect(serialized.description).toBeNull()
-    expect(serialized.milestoneId).toBeNull()
+    expect(serialized.goalId).toBeNull()
     expect(serialized).not.toHaveProperty('estimate')
     expect(serialized).not.toHaveProperty('number')
   })
 })
 
-describe('portal milestone serializer hardening', () => {
-  it('drops every internal milestone field while mapping dates exactly', () => {
-    const serialized = serializePortalMilestone({
+describe('portal goal serializer hardening', () => {
+  it('drops every internal goal field while mapping dates exactly', () => {
+    const serialized = serializePortalGoal({
       id: 'mls_1',
       tenantId: 'ten_alpha',
       projectId: 'prj_alpha',
-      key: 'milestone-1',
-      name: 'Milestone 1',
-      description: 'First milestone',
+      key: 'goal-1',
+      name: 'Goal 1',
+      description: 'First goal',
       status: 'active',
       ownerUserId: 'usr_owner',
       startDate: 1787767200n,
@@ -119,12 +119,12 @@ describe('portal milestone serializer hardening', () => {
     })
 
     expect(serialized).toEqual({
-      object: 'portal.milestone',
+      object: 'portal.goal',
       id: 'mls_1',
       projectId: 'prj_alpha',
-      key: 'milestone-1',
-      name: 'Milestone 1',
-      description: 'First milestone',
+      key: 'goal-1',
+      name: 'Goal 1',
+      description: 'First goal',
       status: 'active',
       startDate: 1787767200,
       targetDate: 1787853600,
@@ -161,25 +161,25 @@ describe('portal comment serializer hardening', () => {
     })
   })
 
-  it('maps milestone comments with null authors exactly', () => {
+  it('maps goal comments with null authors exactly', () => {
     const source = {
       id: 'mcm_1',
       tenantId: 'ten_alpha',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       authorUserId: null,
-      body: 'Milestone update',
+      body: 'Goal update',
       clientVisible: true,
       createdAt: 1787767200n,
       updatedAt: 1787767200n,
     }
-    const serialized = serializePortalMilestoneComment(source)
+    const serialized = serializePortalGoalComment(source)
 
     expect(serialized).toEqual({
-      object: 'portal.milestone-comment',
+      object: 'portal.goal-comment',
       id: 'mcm_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       authorUserId: null,
-      body: 'Milestone update',
+      body: 'Goal update',
       createdAt: 1787767200,
       updatedAt: 1787767200,
     })
@@ -256,7 +256,7 @@ describe('portal attachment serializer hardening', () => {
       tenantId: 'ten_alpha',
       projectId: 'prj_alpha',
       issueId: 'iss_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       url: 'https://files.example/spec.pdf',
       name: null,
       clientVisible: true,
@@ -269,7 +269,7 @@ describe('portal attachment serializer hardening', () => {
       object: 'portal.attachment',
       id: 'att_1',
       issueId: 'iss_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       url: 'https://files.example/spec.pdf',
       name: null,
       createdAt: 1787767200,

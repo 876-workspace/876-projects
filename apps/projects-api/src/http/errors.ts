@@ -617,32 +617,32 @@ export const PROJECTS_ERRORS = {
     message: 'At least one workflow state must remain active.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-not-found': {
-    message: 'The milestone could not be found.',
+  'projects/goal-not-found': {
+    message: 'The goal could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-key-taken': {
-    message: 'Another milestone in this project already uses that key.',
+  'projects/goal-key-taken': {
+    message: 'Another goal in this project already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-section-not-found': {
-    message: 'The Milestone section could not be found.',
+  'projects/goal-section-not-found': {
+    message: 'The Goal section could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-section-key-taken': {
-    message: 'This Milestone already has a section with that key.',
+  'projects/goal-section-key-taken': {
+    message: 'This Goal already has a section with that key.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/milestone-criterion-not-found': {
-    message: 'The Milestone exit criterion could not be found.',
+  'projects/goal-criterion-not-found': {
+    message: 'The Goal exit criterion could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-dependency-not-found': {
-    message: 'The Milestone dependency could not be found.',
+  'projects/goal-dependency-not-found': {
+    message: 'The Goal dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/milestone-dependency-exists': {
-    message: 'This Milestone dependency already exists.',
+  'projects/goal-dependency-exists': {
+    message: 'This Goal dependency already exists.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/task-list-not-found': {

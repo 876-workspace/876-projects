@@ -29,12 +29,12 @@ const {
   },
   timeMod: { listTimeEntries: vi.fn() },
   workStructureMod: {
-    listVisibleMilestones: vi.fn(),
-    retrieveVisibleMilestone: vi.fn(),
-    milestoneDetails: {
-      listVisibleMilestoneComments: vi.fn(),
+    listVisibleGoals: vi.fn(),
+    retrieveVisibleGoal: vi.fn(),
+    goalDetails: {
+      listVisibleGoalComments: vi.fn(),
       createComment: vi.fn(),
-      setMilestoneCommentVisibility: vi.fn(),
+      setGoalCommentVisibility: vi.fn(),
     },
   },
   attachmentsMod: { listAttachmentLinks: vi.fn() },
@@ -95,7 +95,7 @@ function visibleIssue() {
     description: 'Details',
     status: 'doing',
     priority: 'high',
-    milestoneId: null,
+    goalId: null,
     clientVisible: true,
     deletedAt: null,
     createdAt: 1787767200n,
@@ -103,14 +103,14 @@ function visibleIssue() {
   }
 }
 
-function visibleMilestone() {
+function visibleGoal() {
   return {
     id: 'mls_1',
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
-    key: 'milestone-1',
-    name: 'Milestone 1',
-    description: 'First milestone',
+    key: 'goal-1',
+    name: 'Goal 1',
+    description: 'First goal',
     status: 'active',
     ownerUserId: 'usr_owner',
     startDate: 1787767200n,
@@ -306,28 +306,28 @@ describe('portal issue comment writes', () => {
   })
 })
 
-describe('portal milestone comment writes', () => {
-  function arrangeMilestoneSuccess() {
-    workStructureMod.retrieveVisibleMilestone.mockResolvedValue({
-      data: visibleMilestone(),
+describe('portal goal comment writes', () => {
+  function arrangeGoalSuccess() {
+    workStructureMod.retrieveVisibleGoal.mockResolvedValue({
+      data: visibleGoal(),
       error: null,
     })
-    workStructureMod.milestoneDetails.createComment.mockResolvedValue({
+    workStructureMod.goalDetails.createComment.mockResolvedValue({
       data: {
-        object: 'projects.milestone-comment',
+        object: 'projects.goal-comment',
         id: 'mcm_1',
-        milestoneId: 'mls_1',
+        goalId: 'mls_1',
         authorUserId: 'usr_client',
-        body: 'Milestone note',
+        body: 'Goal note',
         createdAt: 1787767400,
         updatedAt: 1787767400,
       },
       error: null,
     })
-    workStructureMod.milestoneDetails.setMilestoneCommentVisibility.mockResolvedValue(
+    workStructureMod.goalDetails.setGoalCommentVisibility.mockResolvedValue(
       {
         data: {
-          object: 'projects.milestone-comment',
+          object: 'projects.goal-comment',
           id: 'mcm_1',
           clientVisible: true,
         },
@@ -336,45 +336,45 @@ describe('portal milestone comment writes', () => {
     )
   }
 
-  it('creates the milestone comment with the portal user as author', async () => {
-    arrangeMilestoneSuccess()
+  it('creates the goal comment with the portal user as author', async () => {
+    arrangeGoalSuccess()
 
-    const result = await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(scope, 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(result.error).toBeNull()
-    expect(workStructureMod.retrieveVisibleMilestone).toHaveBeenCalledWith(
+    expect(workStructureMod.retrieveVisibleGoal).toHaveBeenCalledWith(
       'org_alpha',
       'prj_alpha',
       'mls_1'
     )
     expect(
-      workStructureMod.milestoneDetails.createComment
+      workStructureMod.goalDetails.createComment
     ).toHaveBeenCalledWith('org_alpha', 'mls_1', {
-      body: 'Milestone note',
+      body: 'Goal note',
       authorUserId: 'usr_client',
     })
     expect(result.data?.authorUserId).toBe('usr_client')
   })
 
-  it('marks the created milestone comment client-visible', async () => {
-    arrangeMilestoneSuccess()
+  it('marks the created goal comment client-visible', async () => {
+    arrangeGoalSuccess()
 
-    await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Milestone note',
+    await service.createGoalComment(scope, 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(
-      workStructureMod.milestoneDetails.setMilestoneCommentVisibility
+      workStructureMod.goalDetails.setGoalCommentVisibility
     ).toHaveBeenCalledWith('org_alpha', 'mls_1', 'mcm_1', true)
   })
 
-  it('returns the exact portal.milestone-comment key set', async () => {
-    arrangeMilestoneSuccess()
+  it('returns the exact portal.goal-comment key set', async () => {
+    arrangeGoalSuccess()
 
-    const result = await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(scope, 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(result.error).toBeNull()
@@ -384,87 +384,87 @@ describe('portal milestone comment writes', () => {
         'body',
         'createdAt',
         'id',
-        'milestoneId',
+        'goalId',
         'object',
         'updatedAt',
       ].sort()
     )
     expect(result.data).toEqual({
-      object: 'portal.milestone-comment',
+      object: 'portal.goal-comment',
       id: 'mcm_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       authorUserId: 'usr_client',
-      body: 'Milestone note',
+      body: 'Goal note',
       createdAt: 1787767400,
       updatedAt: 1787767400,
     })
   })
 
-  it('reads a non-visible milestone as 404 without writing', async () => {
-    workStructureMod.retrieveVisibleMilestone.mockResolvedValue({
+  it('reads a non-visible goal as 404 without writing', async () => {
+    workStructureMod.retrieveVisibleGoal.mockResolvedValue({
       data: null,
-      error: notFound('projects/milestone-not-found'),
+      error: notFound('projects/goal-not-found'),
     })
 
-    const result = await service.createMilestoneComment(scope, 'mls_hidden', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(scope, 'mls_hidden', {
+      body: 'Goal note',
     })
 
     expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/milestone-not-found')
+    expect(result.error?.code).toBe('projects/goal-not-found')
     expect(result.error?.httpStatus).toBe(404)
     expect(
-      workStructureMod.milestoneDetails.createComment
+      workStructureMod.goalDetails.createComment
     ).not.toHaveBeenCalled()
   })
 
-  it('reads a milestone from another project as 404 without writing', async () => {
-    workStructureMod.retrieveVisibleMilestone.mockResolvedValue({
+  it('reads a goal from another project as 404 without writing', async () => {
+    workStructureMod.retrieveVisibleGoal.mockResolvedValue({
       data: null,
-      error: notFound('projects/milestone-not-found'),
+      error: notFound('projects/goal-not-found'),
     })
 
-    const result = await service.createMilestoneComment(scope, 'mls_other', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(scope, 'mls_other', {
+      body: 'Goal note',
     })
 
-    expect(workStructureMod.retrieveVisibleMilestone).toHaveBeenCalledWith(
+    expect(workStructureMod.retrieveVisibleGoal).toHaveBeenCalledWith(
       'org_alpha',
       'prj_alpha',
       'mls_other'
     )
-    expect(result.error?.code).toBe('projects/milestone-not-found')
+    expect(result.error?.code).toBe('projects/goal-not-found')
     expect(
-      workStructureMod.milestoneDetails.createComment
+      workStructureMod.goalDetails.createComment
     ).not.toHaveBeenCalled()
   })
 
   it('reads a revoked grant as 404 without writing', async () => {
     const revoked = makeScope({ revokedAt: 1787767500n })
 
-    const result = await service.createMilestoneComment(revoked, 'mls_1', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(revoked, 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/client-grant-not-found')
-    expect(workStructureMod.retrieveVisibleMilestone).not.toHaveBeenCalled()
+    expect(workStructureMod.retrieveVisibleGoal).not.toHaveBeenCalled()
     expect(
-      workStructureMod.milestoneDetails.createComment
+      workStructureMod.goalDetails.createComment
     ).not.toHaveBeenCalled()
   })
 
-  it('denies milestone comments when the grant flag is off', async () => {
+  it('denies goal comments when the grant flag is off', async () => {
     const denied = makeScope({ allowComments: false })
 
-    const result = await service.createMilestoneComment(denied, 'mls_1', {
-      body: 'Milestone note',
+    const result = await service.createGoalComment(denied, 'mls_1', {
+      body: 'Goal note',
     })
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')
     expect(
-      workStructureMod.milestoneDetails.createComment
+      workStructureMod.goalDetails.createComment
     ).not.toHaveBeenCalled()
   })
 })

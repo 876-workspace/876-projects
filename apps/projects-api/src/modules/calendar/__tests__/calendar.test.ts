@@ -26,8 +26,8 @@ const {
   tenantsRepo,
   projectsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   typeAccess,
@@ -82,26 +82,26 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -178,7 +178,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttGoals: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -211,11 +211,11 @@ const {
     updateAttendee: vi.fn(),
     deleteAttendee: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
-    retrieveMilestoneTargetDate: vi.fn(),
+    retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
   },
   workReminders: {
@@ -251,12 +251,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -319,7 +319,7 @@ function eventRow(overrides: Record<string, unknown> = {}) {
     id: 'prjev_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: null,
+    goalId: null,
     issueId: null,
     kind: 'event',
     title: 'Sprint planning',
@@ -359,7 +359,7 @@ function eventLink(overrides: Record<string, unknown> = {}) {
     eventId: 'prjev_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: null,
+    goalId: null,
     issueId: null,
     kind: 'event',
     createdAt: 1787900000n,
@@ -509,7 +509,7 @@ beforeEach(() => {
   calendarRepo.retrieveAttendee.mockResolvedValue(null)
   calendarRepo.listAttendeesByUser.mockResolvedValue([])
   calendarRepo.listCalendarProjects.mockResolvedValue([])
-  calendarRepo.listCalendarMilestones.mockResolvedValue([])
+  calendarRepo.listCalendarGoals.mockResolvedValue([])
   calendarRepo.listCalendarIssues.mockResolvedValue([])
   calendarRepo.listAssignedIssues.mockResolvedValue([])
   workClient.mockReturnValue({
@@ -1061,7 +1061,7 @@ describe('reminders', () => {
       id: 'prjrem_1',
       tenantId: tenant.id,
       issueId: 'iss_cal_a',
-      milestoneId: null,
+      goalId: null,
       eventId: null,
       remindAt: 1788000000,
       offsetMinutesBeforeDue: null,
@@ -1146,7 +1146,7 @@ describe('reminders', () => {
       'POST',
       '/v1/organizations/org_cal_1/reminders',
       {
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         offsetMinutesBeforeDue: 60,
         createdBy: 'usr_1',
       }
@@ -1155,7 +1155,7 @@ describe('reminders', () => {
     expect(workReminders.create).toHaveBeenCalledWith(
       'org_cal_1',
       expect.objectContaining({
-        context: { service: 'projects', resource: 'milestone', id: 'ms_1' },
+        context: { service: 'projects', resource: 'goal', id: 'ms_1' },
         remindAt: null,
         offsetMinutesBeforeDue: 60,
       })
@@ -1250,12 +1250,12 @@ describe('reminders', () => {
     const response = await requestJson(
       'PATCH',
       '/v1/organizations/org_cal_1/reminders/prjrem_1?userId=usr_1',
-      { milestoneId: 'ms_9', active: false }
+      { goalId: 'ms_9', active: false }
     )
     expect(response.status).toBe(200)
     expect(workReminders.update).toHaveBeenCalledTimes(1)
     expect(workReminders.update).toHaveBeenCalledWith('org_cal_1', 'prjrem_1', {
-      context: { service: 'projects', resource: 'milestone', id: 'ms_9' },
+      context: { service: 'projects', resource: 'goal', id: 'ms_9' },
       status: 'CANCELLED',
     })
   })
@@ -1486,11 +1486,11 @@ describe('calendar read model', () => {
         targetDate: BigInt(WINDOW_START + 5 * DAY),
       },
     ])
-    calendarRepo.listCalendarMilestones.mockResolvedValue([
+    calendarRepo.listCalendarGoals.mockResolvedValue([
       {
         id: 'ms_1',
         projectId: 'prj_cal_1',
-        name: 'Milestone one',
+        name: 'Goal one',
         startDate: BigInt(WINDOW_START + DAY),
         targetDate: BigInt(WINDOW_START + 2 * DAY),
       },
@@ -1542,7 +1542,7 @@ describe('calendar read model', () => {
     )
   }
 
-  it('merges projects, milestones, work items, events and meetings', async () => {
+  it('merges projects, goals, work items, events and meetings', async () => {
     seedMergeWindow()
     const response = await requestJson(
       'GET',
@@ -1556,7 +1556,7 @@ describe('calendar read model', () => {
     }>
     const kinds = new Set(entries.map((entry) => entry.kind))
     expect(kinds).toEqual(
-      new Set(['project', 'milestone', 'work-item', 'event', 'meeting'])
+      new Set(['project', 'goal', 'work-item', 'event', 'meeting'])
     )
     const workItems = entries.filter((entry) => entry.kind === 'work-item')
     expect(workItems).toHaveLength(2)

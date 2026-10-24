@@ -1,4 +1,4 @@
 export const workStructureDocs = {
   summary:
-    'Configurable work item types, workflow states, milestones, and custom fields.',
+    'Configurable work item types, workflow states, goals, and custom fields.',
 } as const

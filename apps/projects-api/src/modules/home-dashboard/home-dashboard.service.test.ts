@@ -43,7 +43,7 @@ const work = {
     assigneeUserId: 'user_1',
   },
   project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
-  milestone: null,
+  goal: null,
   cycle: null,
   run: {
     id: 'imprun_1',

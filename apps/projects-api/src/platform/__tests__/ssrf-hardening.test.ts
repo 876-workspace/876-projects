@@ -103,27 +103,27 @@ describe('secure lookup guard', () => {
   }
 
   it('rejects when any resolved address is blocked', async () => {
-    const milestone = await runLookup('hooks.example.com', async () => [
+    const goal = await runLookup('hooks.example.com', async () => [
       { address: '93.184.216.34', family: 4 },
       { address: '10.0.0.1', family: 4 },
     ])
-    expect(milestone.err).not.toBeNull()
+    expect(goal.err).not.toBeNull()
   })
 
   it('rejects single blocked resolution', async () => {
-    const milestone = await runLookup('hooks.example.com', async () => [
+    const goal = await runLookup('hooks.example.com', async () => [
       { address: '169.254.169.254', family: 4 },
     ])
-    expect(milestone.err).not.toBeNull()
+    expect(goal.err).not.toBeNull()
   })
 
   it('returns the first allowed address when all resolve public', async () => {
-    const milestone = await runLookup('hooks.example.com', async () => [
+    const goal = await runLookup('hooks.example.com', async () => [
       { address: '93.184.216.34', family: 4 },
       { address: '1.1.1.1', family: 4 },
     ])
-    expect(milestone.err).toBeNull()
-    const addresses = milestone.value as Array<{
+    expect(goal.err).toBeNull()
+    const addresses = goal.value as Array<{
       address: string
       family: number
     }>
@@ -131,8 +131,8 @@ describe('secure lookup guard', () => {
   })
 
   it('rejects empty resolutions', async () => {
-    const milestone = await runLookup('hooks.example.com', async () => [])
-    expect(milestone.err).not.toBeNull()
+    const goal = await runLookup('hooks.example.com', async () => [])
+    expect(goal.err).not.toBeNull()
   })
 })
 

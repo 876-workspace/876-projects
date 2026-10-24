@@ -1,7 +1,7 @@
 import { prisma } from '../../db/index.js'
 
-export async function milestoneProgress(tenantId: string, milestoneId: string) {
-  const where = { tenantId, milestoneId, deletedAt: null }
+export async function goalProgress(tenantId: string, goalId: string) {
+  const where = { tenantId, goalId, deletedAt: null }
   const [total, completed] = await Promise.all([
     prisma.issue.count({ where }),
     prisma.issue.count({
@@ -15,12 +15,12 @@ export async function milestoneProgress(tenantId: string, milestoneId: string) {
   return { total, completed }
 }
 
-export async function listMilestoneWorkspaceIssues(
+export async function listGoalWorkspaceIssues(
   tenantId: string,
-  milestoneId: string,
+  goalId: string,
   options: { limit: number; startingAfter?: string }
 ) {
-  const where = { tenantId, milestoneId, deletedAt: null }
+  const where = { tenantId, goalId, deletedAt: null }
   const rows = await prisma.issue.findMany({
     where,
     orderBy: [{ position: 'asc' }, { id: 'asc' }],
@@ -64,122 +64,122 @@ export async function listMilestoneWorkspaceIssues(
   }
 }
 
-export async function listMilestoneComments(
+export async function listGoalComments(
   tenantId: string,
-  milestoneId: string
+  goalId: string
 ) {
-  return prisma.milestoneComment.findMany({
-    where: { tenantId, milestoneId, deletedAt: null },
+  return prisma.goalComment.findMany({
+    where: { tenantId, goalId, deletedAt: null },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
 }
 
-export async function retrieveMilestoneComment(
+export async function retrieveGoalComment(
   tenantId: string,
-  milestoneId: string,
+  goalId: string,
   id: string
 ) {
-  return prisma.milestoneComment.findFirst({
-    where: { tenantId, milestoneId, id, deletedAt: null },
+  return prisma.goalComment.findFirst({
+    where: { tenantId, goalId, id, deletedAt: null },
   })
 }
 
-export async function createMilestoneComment(
-  data: Parameters<typeof prisma.milestoneComment.create>[0]['data']
+export async function createGoalComment(
+  data: Parameters<typeof prisma.goalComment.create>[0]['data']
 ) {
-  return prisma.milestoneComment.create({ data })
+  return prisma.goalComment.create({ data })
 }
 
-export async function updateMilestoneComment(
+export async function updateGoalComment(
   id: string,
   body: string,
   updatedAt: bigint
 ) {
-  return prisma.milestoneComment.update({
+  return prisma.goalComment.update({
     where: { id },
     data: { body, updatedAt },
   })
 }
 
-export async function deleteMilestoneComment(id: string, deletedAt: bigint) {
-  return prisma.milestoneComment.update({
+export async function deleteGoalComment(id: string, deletedAt: bigint) {
+  return prisma.goalComment.update({
     where: { id },
     data: { deletedAt, updatedAt: deletedAt },
   })
 }
 
-export async function listMilestoneEvents(
+export async function listGoalEvents(
   tenantId: string,
-  milestoneId: string
+  goalId: string
 ) {
-  return prisma.milestoneEvent.findMany({
-    where: { tenantId, milestoneId },
+  return prisma.goalEvent.findMany({
+    where: { tenantId, goalId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
 }
 
-export async function createMilestoneEvent(
-  data: Parameters<typeof prisma.milestoneEvent.create>[0]['data']
+export async function createGoalEvent(
+  data: Parameters<typeof prisma.goalEvent.create>[0]['data']
 ) {
-  return prisma.milestoneEvent.create({ data })
+  return prisma.goalEvent.create({ data })
 }
 
-export async function listMilestoneCustomFields(tenantId: string) {
-  return prisma.milestoneCustomField.findMany({
+export async function listGoalCustomFields(tenantId: string) {
+  return prisma.goalCustomField.findMany({
     where: { tenantId, archivedAt: null },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })
 }
 
-export async function retrieveMilestoneCustomField(
+export async function retrieveGoalCustomField(
   tenantId: string,
   id: string
 ) {
-  return prisma.milestoneCustomField.findFirst({
+  return prisma.goalCustomField.findFirst({
     where: { tenantId, id, archivedAt: null },
   })
 }
 
-export async function retrieveMilestoneCustomFieldByKey(
+export async function retrieveGoalCustomFieldByKey(
   tenantId: string,
   key: string
 ) {
-  return prisma.milestoneCustomField.findFirst({
+  return prisma.goalCustomField.findFirst({
     where: { tenantId, key, archivedAt: null },
   })
 }
 
-export async function createMilestoneCustomField(
-  data: Parameters<typeof prisma.milestoneCustomField.create>[0]['data']
+export async function createGoalCustomField(
+  data: Parameters<typeof prisma.goalCustomField.create>[0]['data']
 ) {
-  return prisma.milestoneCustomField.create({ data })
+  return prisma.goalCustomField.create({ data })
 }
 
-export async function updateMilestoneCustomField(
+export async function updateGoalCustomField(
   id: string,
-  data: Parameters<typeof prisma.milestoneCustomField.update>[0]['data']
+  data: Parameters<typeof prisma.goalCustomField.update>[0]['data']
 ) {
-  return prisma.milestoneCustomField.update({ where: { id }, data })
+  return prisma.goalCustomField.update({ where: { id }, data })
 }
 
-export async function archiveMilestoneCustomField(
+export async function archiveGoalCustomField(
   id: string,
   archivedAt: bigint
 ) {
-  return prisma.milestoneCustomField.update({
+  return prisma.goalCustomField.update({
     where: { id },
     data: { archivedAt, updatedAt: archivedAt },
   })
 }
 
-export async function listMilestoneCustomFieldValues(
+export async function listGoalCustomFieldValues(
   tenantId: string,
-  milestoneId: string
+  goalId: string
 ) {
-  return prisma.milestoneCustomFieldValue.findMany({
+  return prisma.goalCustomFieldValue.findMany({
     where: {
       tenantId,
-      milestoneId,
+      goalId,
       field: { is: { archivedAt: null } },
     },
     include: { field: true },
@@ -187,10 +187,10 @@ export async function listMilestoneCustomFieldValues(
   })
 }
 
-export async function upsertMilestoneCustomFieldValue(data: {
+export async function upsertGoalCustomFieldValue(data: {
   id: string
   tenantId: string
-  milestoneId: string
+  goalId: string
   fieldId: string
   stringValue: string | null
   integerValue: number | null
@@ -203,10 +203,10 @@ export async function upsertMilestoneCustomFieldValue(data: {
   createdAt: bigint
   updatedAt: bigint
 }) {
-  return prisma.milestoneCustomFieldValue.upsert({
+  return prisma.goalCustomFieldValue.upsert({
     where: {
-      milestoneId_fieldId: {
-        milestoneId: data.milestoneId,
+      goalId_fieldId: {
+        goalId: data.goalId,
         fieldId: data.fieldId,
       },
     },
@@ -226,22 +226,22 @@ export async function upsertMilestoneCustomFieldValue(data: {
   })
 }
 
-export async function clearMilestoneCustomFieldValue(
+export async function clearGoalCustomFieldValue(
   tenantId: string,
-  milestoneId: string,
+  goalId: string,
   fieldId: string
 ) {
-  await prisma.milestoneCustomFieldValue.deleteMany({
-    where: { tenantId, milestoneId, fieldId },
+  await prisma.goalCustomFieldValue.deleteMany({
+    where: { tenantId, goalId, fieldId },
   })
 }
 
-export async function setMilestoneCommentVisibility(
+export async function setGoalCommentVisibility(
   id: string,
   clientVisible: boolean,
   updatedAt: bigint
 ) {
-  return prisma.milestoneComment.update({
+  return prisma.goalComment.update({
     where: { id },
     data: { clientVisible, updatedAt },
   })

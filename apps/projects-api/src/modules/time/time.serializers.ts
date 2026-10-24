@@ -10,7 +10,7 @@ export type TimeEntryRow = {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   taskListId: string | null
   userId: string
   startedAt: Timestamp
@@ -60,7 +60,7 @@ export type SerializedTimeEntry = {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   taskListId: string | null
   userId: string
   startedAt: number
@@ -145,7 +145,7 @@ export function serializeTimeEntry(row: TimeEntryRow): SerializedTimeEntry {
     tenantId: row.tenantId,
     projectId: row.projectId,
     issueId: row.issueId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     taskListId: row.taskListId,
     userId: row.userId,
     startedAt: fromDbUnixSeconds(row.startedAt),

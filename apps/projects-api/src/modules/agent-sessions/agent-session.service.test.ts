@@ -57,7 +57,7 @@ function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
       id: 'run',
       projectId: 'project',
       issueId: 'issue',
-      issue: { id: 'issue', identifier: 'PRJ-1', milestoneId: null },
+      issue: { id: 'issue', identifier: 'PRJ-1', goalId: null },
     },
     ...extra,
   } as unknown as SessionRow
@@ -66,7 +66,7 @@ let rows: SessionRow[]
 const tx = {
   $queryRaw: vi.fn(),
   project: { findFirst: vi.fn() },
-  milestone: { findFirst: vi.fn() },
+  goal: { findFirst: vi.fn() },
   issue: { findFirst: vi.fn() },
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },

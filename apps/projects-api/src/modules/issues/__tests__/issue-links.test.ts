@@ -11,8 +11,8 @@ const {
   labelsRepo,
   commentsRepo,
   workStructureRepo,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
   taskListsRepo,
   cyclesRepo,
   repository,
@@ -83,33 +83,33 @@ const {
       retrieveWorkItemType: vi.fn(),
       retrieveWorkItemTypeByKey: vi.fn(),
       retrieveDefaultWorkItemType: vi.fn(),
-      retrieveMilestone: vi.fn(),
+      retrieveGoal: vi.fn(),
       listCustomFields: vi.fn(),
       listCustomFieldValues: vi.fn(),
       retrieveCustomField: vi.fn(),
       upsertCustomFieldValue: vi.fn(),
       clearCustomFieldValue: vi.fn(),
     },
-    milestoneDetailsRepo: {
-      milestoneProgress: vi.fn(),
-      listMilestoneComments: vi.fn(),
-      retrieveMilestoneComment: vi.fn(),
-      createMilestoneComment: vi.fn(),
-      updateMilestoneComment: vi.fn(),
-      deleteMilestoneComment: vi.fn(),
-      listMilestoneEvents: vi.fn(),
-      createMilestoneEvent: vi.fn(),
-      listMilestoneCustomFields: vi.fn(),
-      retrieveMilestoneCustomField: vi.fn(),
-      retrieveMilestoneCustomFieldByKey: vi.fn(),
-      createMilestoneCustomField: vi.fn(),
-      updateMilestoneCustomField: vi.fn(),
-      archiveMilestoneCustomField: vi.fn(),
-      listMilestoneCustomFieldValues: vi.fn(),
-      upsertMilestoneCustomFieldValue: vi.fn(),
-      clearMilestoneCustomFieldValue: vi.fn(),
+    goalDetailsRepo: {
+      goalProgress: vi.fn(),
+      listGoalComments: vi.fn(),
+      retrieveGoalComment: vi.fn(),
+      createGoalComment: vi.fn(),
+      updateGoalComment: vi.fn(),
+      deleteGoalComment: vi.fn(),
+      listGoalEvents: vi.fn(),
+      createGoalEvent: vi.fn(),
+      listGoalCustomFields: vi.fn(),
+      retrieveGoalCustomField: vi.fn(),
+      retrieveGoalCustomFieldByKey: vi.fn(),
+      createGoalCustomField: vi.fn(),
+      updateGoalCustomField: vi.fn(),
+      archiveGoalCustomField: vi.fn(),
+      listGoalCustomFieldValues: vi.fn(),
+      upsertGoalCustomFieldValue: vi.fn(),
+      clearGoalCustomFieldValue: vi.fn(),
     },
-    milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+    goalListRepo: { listOrganizationGoals: vi.fn() },
     taskListsRepo: {
       listTaskLists: vi.fn(),
       retrieveTaskList: vi.fn(),
@@ -170,7 +170,7 @@ const {
     workflows: { checkTransition: vi.fn() },
     txMock: tx,
     ganttRepo: {
-      listGanttMilestones: vi.fn(),
+      listGanttGoals: vi.fn(),
       listGanttTaskLists: vi.fn(),
       listGanttIssues: vi.fn(),
       listGanttDependencies: vi.fn(),
@@ -197,12 +197,12 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
-  () => milestoneDetailsRepo
+  '../../work-structure/goal-details.repository.js',
+  () => goalDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
-  () => milestoneListRepo
+  '../../work-structure/goal-list.repository.js',
+  () => goalListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -263,18 +263,18 @@ const mockTriageProject = {
 
 function issueRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: 'iss_milestone4_a',
+    id: 'iss_goal4_a',
     tenantId: tenant.id,
     projectId: mockProjectRow.id,
     number: 101,
     identifier: 'CONSOLE-101',
-    title: 'Milestone four anchor',
+    title: 'Goal four anchor',
     description: null,
     status: 'todo',
     workflowStateId: 'wfs_todo_1',
     typeKey: 'task',
     workItemTypeId: 'wit_task_1',
-    milestoneId: null,
+    goalId: null,
     taskListId: null,
     cycleId: null,
     priority: 'none',
@@ -301,17 +301,17 @@ function issueRow(overrides: Record<string, unknown> = {}) {
 
 const issueA = issueRow()
 const issueB = issueRow({
-  id: 'iss_milestone4_b',
+  id: 'iss_goal4_b',
   number: 102,
   identifier: 'CONSOLE-102',
-  title: 'Milestone four blocker',
+  title: 'Goal four blocker',
   status: 'in-progress',
   plannedStartDate: 1787900000n,
   plannedFinishDate: 1787950000n,
   plannedDurationMinutes: 800,
 })
 const issueC = issueRow({
-  id: 'iss_milestone4_c',
+  id: 'iss_goal4_c',
   projectId: mockTriageProject.id,
   number: 1,
   identifier: 'TRI-1',
@@ -319,7 +319,7 @@ const issueC = issueRow({
   project: { key: 'TRI' },
 })
 const doneIssue = issueRow({
-  id: 'iss_milestone4_done',
+  id: 'iss_goal4_done',
   number: 103,
   identifier: 'CONSOLE-103',
   title: 'Finished issue',
@@ -327,7 +327,7 @@ const doneIssue = issueRow({
 })
 
 const schedIssue = issueRow({
-  id: 'iss_milestone4_sched',
+  id: 'iss_goal4_sched',
   number: 104,
   identifier: 'CONSOLE-104',
   title: 'Scheduled successor',
@@ -526,7 +526,7 @@ beforeEach(() => {
     async (_tenantId: string, key: string) => ({ ...taskType, key })
   )
   workStructureRepo.retrieveDefaultWorkItemType.mockResolvedValue(taskType)
-  workStructureRepo.retrieveMilestone.mockResolvedValue(null)
+  workStructureRepo.retrieveGoal.mockResolvedValue(null)
   workStructureRepo.listCustomFields.mockResolvedValue([])
   workStructureRepo.listCustomFieldValues.mockResolvedValue([])
 
@@ -1266,7 +1266,7 @@ describe('issue dependencies', () => {
   it('allows a diamond that converges without cycling', async () => {
     // ARRANGE — A -> B, A -> C, B -> D, C -> D; requesting B -> C is acyclic
     const issueD = issueRow({
-      id: 'iss_milestone4_d',
+      id: 'iss_goal4_d',
       identifier: 'CONSOLE-104',
     })
     issuesById[issueD.id] = issueD
@@ -1750,7 +1750,7 @@ describe('dependency schedule suggestions', () => {
   it('derives only the start when the duration is unknown', async () => {
     // ARRANGE — successor without a duration, one finish-to-start edge
     const undated = issueRow({
-      id: 'iss_milestone4_nostart',
+      id: 'iss_goal4_nostart',
       identifier: 'CONSOLE-105',
       plannedDurationMinutes: null,
     })
@@ -1776,7 +1776,7 @@ describe('dependency schedule suggestions', () => {
   it('derives only the finish for finish-to-finish without a duration', async () => {
     // ARRANGE — successor without a duration, one finish-to-finish edge
     const undated = issueRow({
-      id: 'iss_milestone4_nodur',
+      id: 'iss_goal4_nodur',
       plannedDurationMinutes: null,
     })
     issuesById[undated.id] = undated

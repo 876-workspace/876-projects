@@ -251,9 +251,9 @@ export async function subjectBelongsToProject(
           select: { id: true },
         })
       )
-    case 'milestone':
+    case 'goal':
       return Boolean(
-        await prisma.milestone.findFirst({
+        await prisma.goal.findFirst({
           where: { ...where, deletedAt: null },
           select: { id: true },
         })

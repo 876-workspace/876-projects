@@ -20,7 +20,7 @@ export type CaptureProjectInput = {
   billingFixedFeeAmount?: number | null
 }
 
-export type CaptureMilestoneInput = {
+export type CaptureGoalInput = {
   id: string
   key: string
   name: string
@@ -32,7 +32,7 @@ export type CaptureMilestoneInput = {
 
 export type CaptureTaskListInput = {
   id: string
-  milestoneId: string | null
+  goalId: string | null
   name: string
   description: string | null
   startDate: number | null
@@ -50,7 +50,7 @@ export type CaptureIssueInput = {
   priority: string
   estimate: number | null
   labelNames: string[]
-  milestoneId: string | null
+  goalId: string | null
   taskListId: string | null
   parentIssueId: string | null
   plannedStartDate: number | null
@@ -69,7 +69,7 @@ export type CaptureDependencyInput = {
 
 export type CaptureBudgetInput = {
   scope: string
-  milestoneId: string | null
+  goalId: string | null
   amountMinor: number | null
   hours: number | null
   thresholdPercent: number
@@ -89,7 +89,7 @@ export type CaptureCustomFieldInput = {
 
 export type CaptureInputs = {
   project: CaptureProjectInput
-  milestones: CaptureMilestoneInput[]
+  goals: CaptureGoalInput[]
   taskLists: CaptureTaskListInput[]
   issues: CaptureIssueInput[]
   dependencies: CaptureDependencyInput[]
@@ -113,7 +113,7 @@ function spanDays(
 
 export function anchorStartFor(
   project: CaptureProjectInput,
-  milestones: CaptureMilestoneInput[],
+  goals: CaptureGoalInput[],
   taskLists: CaptureTaskListInput[],
   issues: CaptureIssueInput[],
   budgets: CaptureBudgetInput[],
@@ -121,8 +121,8 @@ export function anchorStartFor(
 ): number {
   if (project.startDate !== null) return project.startDate
   const candidates: number[] = []
-  for (const milestone of milestones) {
-    if (milestone.startDate !== null) candidates.push(milestone.startDate)
+  for (const goal of goals) {
+    if (goal.startDate !== null) candidates.push(goal.startDate)
   }
   for (const list of taskLists) {
     if (list.startDate !== null) candidates.push(list.startDate)
@@ -163,31 +163,31 @@ function toProjectSettings(
 export function captureDefinition(inputs: CaptureInputs): TemplateDefinition {
   const anchor = anchorStartFor(
     inputs.project,
-    inputs.milestones,
+    inputs.goals,
     inputs.taskLists,
     inputs.issues,
     inputs.budgets,
     inputs.now
   )
 
-  const orderedMilestones = [...inputs.milestones].sort(
+  const orderedGoals = [...inputs.goals].sort(
     (a, b) => a.position - b.position || (a.key < b.key ? -1 : 1)
   )
-  const milestoneRefById = new Map<string, string>()
-  const milestones = orderedMilestones.map((milestone) => {
-    const ref = `milestone-${milestone.key}`
-    milestoneRefById.set(milestone.id, ref)
+  const goalRefById = new Map<string, string>()
+  const goals = orderedGoals.map((goal) => {
+    const ref = `goal-${goal.key}`
+    goalRefById.set(goal.id, ref)
     return {
       ref,
-      key: milestone.key,
-      name: milestone.name,
-      description: milestone.description,
+      key: goal.key,
+      name: goal.name,
+      description: goal.description,
       startOffsetDays:
-        milestone.startDate === null
+        goal.startDate === null
           ? undefined
-          : offsetDays(anchor, milestone.startDate),
-      durationDays: spanDays(anchor, milestone.startDate, milestone.targetDate),
-      position: milestone.position,
+          : offsetDays(anchor, goal.startDate),
+      durationDays: spanDays(anchor, goal.startDate, goal.targetDate),
+      position: goal.position,
     }
   })
 
@@ -202,8 +202,8 @@ export function captureDefinition(inputs: CaptureInputs): TemplateDefinition {
       ref,
       name: list.name,
       description: list.description,
-      milestoneRef: list.milestoneId
-        ? (milestoneRefById.get(list.milestoneId) ?? null)
+      goalRef: list.goalId
+        ? (goalRefById.get(list.goalId) ?? null)
         : null,
       startOffsetDays:
         list.startDate === null
@@ -230,8 +230,8 @@ export function captureDefinition(inputs: CaptureInputs): TemplateDefinition {
     priority: issue.priority as TemplateWorkItem['priority'],
     estimate: issue.estimate,
     labels: [...issue.labelNames].sort(),
-    milestoneRef: issue.milestoneId
-      ? (milestoneRefById.get(issue.milestoneId) ?? null)
+    goalRef: issue.goalId
+      ? (goalRefById.get(issue.goalId) ?? null)
       : null,
     taskListRef: issue.taskListId
       ? (taskListRefById.get(issue.taskListId) ?? null)
@@ -285,19 +285,19 @@ export function captureDefinition(inputs: CaptureInputs): TemplateDefinition {
 
   const budgetDefaults: TemplateBudgetDefault[] = inputs.budgets
     .filter(
-      (budget) => budget.scope === 'project' || budget.scope === 'milestone'
+      (budget) => budget.scope === 'project' || budget.scope === 'goal'
     )
     .filter((budget) =>
       budget.scope === 'project'
         ? true
-        : budget.milestoneId !== null &&
-          milestoneRefById.has(budget.milestoneId)
+        : budget.goalId !== null &&
+          goalRefById.has(budget.goalId)
     )
     .map((budget) => ({
       scope: budget.scope as TemplateBudgetDefault['scope'],
-      milestoneRef:
-        budget.scope === 'milestone' && budget.milestoneId !== null
-          ? (milestoneRefById.get(budget.milestoneId) ?? null)
+      goalRef:
+        budget.scope === 'goal' && budget.goalId !== null
+          ? (goalRefById.get(budget.goalId) ?? null)
           : null,
       amountMinor: budget.amountMinor,
       hours: budget.hours,
@@ -313,7 +313,7 @@ export function captureDefinition(inputs: CaptureInputs): TemplateDefinition {
   return {
     schemaVersion: 1,
     project: toProjectSettings(inputs.project),
-    milestones,
+    goals,
     taskLists,
     workItems,
     dependencies,

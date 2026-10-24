@@ -75,7 +75,7 @@ export async function list(
     starting_after: query.starting_after,
     status: query.status,
     kind: query.kind,
-    milestone_id: query.milestoneId,
+    goal_id: query.goalId,
     q: query.q,
   })
 }
@@ -463,8 +463,8 @@ export async function createWork(
       authorUserId
     )
   }
-  if (body.action === 'create-milestone') {
-    const milestone = await workStructure.milestoneDetails.createMilestone(
+  if (body.action === 'create-goal') {
+    const goal = await workStructure.goalDetails.createGoal(
       organizationId,
       {
         projectId: plan.projectId,
@@ -477,7 +477,7 @@ export async function createWork(
         actorUserId: authorUserId,
       }
     )
-    if (milestone.error) return milestone
+    if (goal.error) return goal
     return linksUpdate(
       organizationId,
       projectRef,
@@ -485,8 +485,8 @@ export async function createWork(
       [
         ...plan.associations,
         {
-          targetType: 'milestone',
-          targetId: milestone.data.id,
+          targetType: 'goal',
+          targetId: goal.data.id,
           relation: 'plans',
         },
       ],
@@ -494,34 +494,34 @@ export async function createWork(
     )
   }
 
-  const linkedMilestoneIds = plan.associations
+  const linkedGoalIds = plan.associations
     .filter(
-      (link) => link.targetType === 'milestone' && link.relation === 'plans'
+      (link) => link.targetType === 'goal' && link.relation === 'plans'
     )
     .map((link) => link.targetId)
-  let milestoneId = body.milestoneId
-  if (milestoneId === undefined) {
-    if (linkedMilestoneIds.length > 1)
+  let goalId = body.goalId
+  if (goalId === undefined) {
+    if (linkedGoalIds.length > 1)
       return {
         data: null,
         error: getError('projects/invalid-request', {
           description:
-            'Choose one linked Milestone or explicitly select No Milestone before creating Issues from this Plan.',
+            'Choose one linked Goal or explicitly select No Goal before creating Issues from this Plan.',
         }),
       }
-    milestoneId = linkedMilestoneIds[0] ?? null
+    goalId = linkedGoalIds[0] ?? null
   }
-  if (milestoneId) {
-    const milestones = await workStructure.listMilestones(
+  if (goalId) {
+    const goals = await workStructure.listGoals(
       organizationId,
       plan.projectId
     )
-    if (milestones.error) return milestones
-    if (!milestones.data.some((milestone) => milestone.id === milestoneId))
+    if (goals.error) return goals
+    if (!goals.data.some((goal) => goal.id === goalId))
       return {
         data: null,
         error: getError('projects/invalid-request', {
-          description: 'The selected Milestone must belong to this Project.',
+          description: 'The selected Goal must belong to this Project.',
         }),
       }
   }
@@ -562,7 +562,7 @@ export async function createWork(
       }`,
       typeKey: item.typeKey,
       priority: item.priority,
-      milestoneId,
+      goalId,
       parentIssueId,
       creatorUserId: authorUserId,
     })
@@ -884,7 +884,7 @@ export async function listPlans(
     starting_after?: string
     status?: string
     kind?: string
-    milestone_id?: string
+    goal_id?: string
     q?: string
   }
 ) {
@@ -898,7 +898,7 @@ export async function listPlans(
       startingAfter: query.starting_after,
       status: query.status,
       kind: query.kind,
-      milestoneId: query.milestone_id,
+      goalId: query.goal_id,
       q: query.q,
     }
   )

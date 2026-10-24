@@ -32,8 +32,8 @@ const KNOWN_HEADERS = new Set([
   'project',
   'projectid',
   'projectkey',
-  'milestone',
-  'milestoneid',
+  'goal',
+  'goalid',
   'estimate',
   'duedate',
   'due',
@@ -144,7 +144,7 @@ export function mapGenericCsv(text: string): MapperResult {
         projectId: project.startsWith('prj_') ? project : null,
         projectKey:
           project !== '' && !project.startsWith('prj_') ? project : null,
-        milestoneId: pick(record, 'milestone', 'milestoneid') || null,
+        goalId: pick(record, 'goal', 'goalid') || null,
         estimate:
           cell(record, 'estimate') !== ''
             ? parseInteger(cell(record, 'estimate'))

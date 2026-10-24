@@ -28,7 +28,7 @@ export type ProjectTemplateVersionRow = {
 }
 
 export type TemplateCounts = {
-  milestones: number
+  goals: number
   taskLists: number
   workItems: number
   dependencies: number
@@ -61,7 +61,7 @@ export type SerializedProjectTemplateTombstone = {
   deleted: true
 }
 
-export type SerializedTemplatePreviewMilestone = {
+export type SerializedTemplatePreviewGoal = {
   ref: string
   name: string
   start: number | null
@@ -84,7 +84,7 @@ export type SerializedTemplatePreviewMissing = {
 export type SerializedTemplatePreview = {
   object: 'projects.template-preview'
   startDate: number
-  milestones: SerializedTemplatePreviewMilestone[]
+  goals: SerializedTemplatePreviewGoal[]
   workItems: SerializedTemplatePreviewWorkItem[]
   missing: SerializedTemplatePreviewMissing
 }
@@ -95,11 +95,11 @@ function countArray(value: unknown): number {
 
 export function definitionCounts(definition: unknown): TemplateCounts {
   if (typeof definition !== 'object' || definition === null) {
-    return { milestones: 0, taskLists: 0, workItems: 0, dependencies: 0 }
+    return { goals: 0, taskLists: 0, workItems: 0, dependencies: 0 }
   }
   const record = definition as Record<string, unknown>
   return {
-    milestones: countArray(record.milestones),
+    goals: countArray(record.goals),
     taskLists: countArray(record.taskLists),
     workItems: countArray(record.workItems),
     dependencies: countArray(record.dependencies),
@@ -137,14 +137,14 @@ export function serializeProjectTemplateVersion(
 
 export function serializeTemplatePreview(params: {
   startDate: number
-  milestones: SerializedTemplatePreviewMilestone[]
+  goals: SerializedTemplatePreviewGoal[]
   workItems: SerializedTemplatePreviewWorkItem[]
   missing: SerializedTemplatePreviewMissing
 }): SerializedTemplatePreview {
   return {
     object: 'projects.template-preview',
     startDate: params.startDate,
-    milestones: params.milestones,
+    goals: params.goals,
     workItems: params.workItems,
     missing: {
       workItemTypes: [...params.missing.workItemTypes].sort(),

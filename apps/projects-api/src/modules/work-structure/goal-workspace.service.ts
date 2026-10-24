@@ -1,8 +1,8 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { milestonePlanningSchema } from '@876/projects/contracts'
-import * as milestoneDetails from './milestone-details.service.js'
-import * as planning from './milestone-planning.service.js'
-import * as repository from './milestone-details.repository.js'
+import { goalPlanningSchema } from '@876/projects/contracts'
+import * as goalDetails from './goal-details.service.js'
+import * as planning from './goal-planning.service.js'
+import * as repository from './goal-details.repository.js'
 import * as core from './work-structure.service.js'
 
 type ServiceResult<T> =
@@ -10,33 +10,33 @@ type ServiceResult<T> =
 
 export async function retrieve(
   organizationId: string,
-  milestoneId: string,
+  goalId: string,
   options: { limit: number; startingAfter?: string }
 ): Promise<ServiceResult<unknown>> {
-  const milestone = await core.retrieveMilestone(organizationId, milestoneId)
-  if (milestone.error || !milestone.data)
+  const goal = await core.retrieveGoal(organizationId, goalId)
+  if (goal.error || !goal.data)
     return {
       data: null,
-      error: milestone.error ?? getError('projects/milestone-not-found'),
+      error: goal.error ?? getError('projects/goal-not-found'),
     }
 
   const [summary, planningResult, issues] = await Promise.all([
-    milestoneDetails.milestoneSummary(organizationId, milestone.data.id),
-    planning.retrieveMilestonePlanning(organizationId, milestone.data.id),
-    repository.listMilestoneWorkspaceIssues(
-      milestone.data.tenantId,
-      milestone.data.id,
+    goalDetails.goalSummary(organizationId, goal.data.id),
+    planning.retrieveGoalPlanning(organizationId, goal.data.id),
+    repository.listGoalWorkspaceIssues(
+      goal.data.tenantId,
+      goal.data.id,
       options
     ),
   ])
   const failed = summary.error ?? planningResult.error
   if (failed) return { data: null, error: failed }
-  const planningData = milestonePlanningSchema.parse(planningResult.data)
+  const planningData = goalPlanningSchema.parse(planningResult.data)
 
   return {
     data: {
-      object: 'projects.milestone-workspace',
-      milestone: milestone.data,
+      object: 'projects.goal-workspace',
+      goal: goal.data,
       summary: summary.data,
       planning: {
         ...planningData,
@@ -49,7 +49,7 @@ export async function retrieve(
         })),
       },
       issues,
-      updatedAt: milestone.data.updatedAt,
+      updatedAt: goal.data.updatedAt,
     },
     error: null,
   }

@@ -28,7 +28,7 @@ describe('module-state service', () => {
       'projects',
       'issues',
       'teams',
-      'milestones',
+      'goals',
       'cycles',
       'calendar',
       'time-tracking',

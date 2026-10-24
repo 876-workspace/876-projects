@@ -57,24 +57,24 @@ export function createIntegrationRouter(): Router {
   )
 
   router.get(
-    '/milestones',
+    '/goals',
     requireIntegrationScope('projects:read'),
-    controller.listMilestones
+    controller.listGoals
   )
   router.post(
-    '/milestones',
+    '/goals',
     requireIntegrationScope('projects:write'),
-    controller.createMilestone
+    controller.createGoal
   )
   router.get(
-    '/milestones/:milestoneId',
+    '/goals/:goalId',
     requireIntegrationScope('projects:read'),
-    controller.retrieveMilestone
+    controller.retrieveGoal
   )
   router.patch(
-    '/milestones/:milestoneId',
+    '/goals/:goalId',
     requireIntegrationScope('projects:write'),
-    controller.updateMilestone
+    controller.updateGoal
   )
 
   router.get(

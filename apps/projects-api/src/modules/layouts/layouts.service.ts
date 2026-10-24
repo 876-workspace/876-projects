@@ -101,9 +101,9 @@ async function customFieldCatalog(
       error: null,
     }
   }
-  if (entity === 'milestone') {
+  if (entity === 'goal') {
     const result =
-      await workStructure.milestoneDetails.listCustomFields(organizationId)
+      await workStructure.goalDetails.listCustomFields(organizationId)
     if (result.error) return { data: null, error: result.error }
     return {
       data: result.data.map((field) => ({

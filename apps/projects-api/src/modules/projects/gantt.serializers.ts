@@ -5,7 +5,7 @@ import {
 
 type Timestamp = bigint | number
 
-export type GanttMilestoneRow = {
+export type GanttGoalRow = {
   id: string
   tenantId: string
   projectId: string
@@ -20,7 +20,7 @@ export type GanttTaskListRow = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   name: string
   startDate: Timestamp | null
   targetDate: Timestamp | null
@@ -35,7 +35,7 @@ export type GanttIssueRow = {
   title: string
   status: string
   taskListId: string | null
-  milestoneId: string | null
+  goalId: string | null
   parentIssueId: string | null
   plannedStartDate: Timestamp | null
   plannedFinishDate: Timestamp | null
@@ -54,7 +54,7 @@ export type GanttDependencyRow = {
   lagMinutes: number
 }
 
-export type GanttRowKind = 'milestone' | 'task-list' | 'work-item' | 'sub-item'
+export type GanttRowKind = 'goal' | 'task-list' | 'work-item' | 'sub-item'
 
 export type SerializedGanttRow = {
   object: 'gantt-row'
@@ -114,8 +114,8 @@ export function serializeGanttEdge(
   }
 }
 
-export function milestoneRowId(milestoneId: string): string {
-  return `milestone:${milestoneId}`
+export function goalRowId(goalId: string): string {
+  return `goal:${goalId}`
 }
 
 export function taskListRowId(taskListId: string): string {
@@ -138,11 +138,11 @@ export function toFinish(value: Timestamp | null): number | null {
   return nullableFromDbUnixSeconds(value)
 }
 
-export function fromMilestoneStart(row: GanttMilestoneRow): number | null {
+export function fromGoalStart(row: GanttGoalRow): number | null {
   return nullableFromDbUnixSeconds(row.startDate)
 }
 
-export function fromMilestoneTarget(row: GanttMilestoneRow): number | null {
+export function fromGoalTarget(row: GanttGoalRow): number | null {
   return nullableFromDbUnixSeconds(row.targetDate)
 }
 

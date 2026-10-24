@@ -237,7 +237,7 @@ describe('createLinkBodySchema', () => {
       'record',
       'work-item',
       'project',
-      'milestone',
+      'goal',
     ] as const) {
       expect(
         createLinkBodySchema.parse({

@@ -7,7 +7,7 @@ export type ListIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
-  milestoneId?: string
+  goalId?: string
   typeKey?: string
   workKind?: string[]
   statusIds?: string[]
@@ -32,7 +32,7 @@ export type CountIssuesOptions = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
-  milestoneId?: string
+  goalId?: string
   typeKey?: string
   workKind?: string[]
   statusIds?: string[]
@@ -64,7 +64,7 @@ export type CreateIssueParams = {
   typeKey: string
   workItemTypeId?: string | null
   workKind?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
   priority: string
@@ -112,7 +112,7 @@ export type UpdateIssueParams = {
   typeKey?: string
   workItemTypeId?: string | null
   workKind?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
   priority?: string
@@ -172,7 +172,7 @@ export function buildWhereClause(
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
     team?: string
-    milestoneId?: string
+    goalId?: string
     typeKey?: string
     workKind?: string[]
     statusIds?: string[]
@@ -224,7 +224,7 @@ export function buildWhereClause(
     where.workflowStateId = { in: options.statusIds }
   if (options.status && options.status.length > 0)
     where.status = { in: options.status }
-  if (options.milestoneId) where.milestoneId = options.milestoneId
+  if (options.goalId) where.goalId = options.goalId
   if (options.typeKey) where.typeKey = options.typeKey
   if (options.workKind && options.workKind.length > 0)
     where.workKind = { in: options.workKind }

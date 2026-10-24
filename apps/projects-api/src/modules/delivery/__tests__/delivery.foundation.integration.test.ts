@@ -17,7 +17,7 @@ import {
 } from '../delivery.policy-service.js'
 import * as executions from '../delivery.execution-service.js'
 import * as reports from '../delivery.report-service.js'
-import * as milestones from '../delivery.plan-service.js'
+import * as goals from '../delivery.plan-service.js'
 import * as tasks from '../../run-tasks/index.js'
 import * as sessions from '../../harness-sessions/index.js'
 import {
@@ -613,7 +613,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       data(
-        await milestones.createStep(organizationId, runId, {
+        await goals.createStep(organizationId, runId, {
           key: 'build',
           title: 'Build',
           kind: 'gate',
@@ -718,7 +718,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       const brief = data(
-        await milestones.createBrief(organizationId, runId, {
+        await goals.createBrief(organizationId, runId, {
           key: 'child',
           title: 'Child task',
           bodyMarkdown: 'Implement the scoped child task',
@@ -797,7 +797,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         ).status
       ).toBe('completed')
       expect(
-        data(await milestones.retrieveBrief(organizationId, brief.id)).status
+        data(await goals.retrieveBrief(organizationId, brief.id)).status
       ).toBe('completed')
     })
 
@@ -856,7 +856,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
     })
 
-    it('serializes result creation against completion without terminal-run active milestones', async () => {
+    it('serializes result creation against completion without terminal-run active goals', async () => {
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const [completion, result] = await Promise.all([
         runs.completeRun(
@@ -868,7 +868,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           },
           'user'
         ),
-        milestones.createStep(organizationId, runId, {
+        goals.createStep(organizationId, runId, {
           key: 'concurrent',
           title: 'Concurrent result',
           kind: 'gate',

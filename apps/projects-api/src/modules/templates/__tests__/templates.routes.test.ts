@@ -36,7 +36,7 @@ const template = {
   description: null,
   currentVersion: 1,
   sourceProjectId: null,
-  counts: { milestones: 1, taskLists: 0, workItems: 1, dependencies: 0 },
+  counts: { goals: 1, taskLists: 0, workItems: 1, dependencies: 0 },
   createdAt: 1000,
   updatedAt: 2000,
 }
@@ -105,7 +105,7 @@ beforeEach(() => {
     data: {
       object: 'projects.template-preview',
       startDate: 100,
-      milestones: [],
+      goals: [],
       workItems: [],
       missing: { workItemTypes: [], workflowStates: [], labels: [] },
     },

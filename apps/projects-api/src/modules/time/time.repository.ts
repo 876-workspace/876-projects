@@ -11,7 +11,7 @@ export type CreateTimeEntryParams = {
   tenantId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   taskListId: string | null
   userId: string
   startedAt: bigint
@@ -29,7 +29,7 @@ export type CreateTimeEntryParams = {
 export type UpdateTimeEntryParams = {
   projectId?: string
   issueId?: string | null
-  milestoneId?: string | null
+  goalId?: string | null
   taskListId?: string | null
   startedAt?: bigint
   endedAt?: bigint | null
@@ -65,7 +65,7 @@ export type StartTimerParams = {
   userId: string
   projectId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   taskListId: string | null
   billable: boolean
   note: string | null
@@ -281,7 +281,7 @@ export async function startTimerAtomic(params: StartTimerParams): Promise<{
         tenantId: params.tenantId,
         projectId: params.projectId,
         issueId: params.issueId,
-        milestoneId: params.milestoneId,
+        goalId: params.goalId,
         taskListId: params.taskListId,
         userId: params.userId,
         startedAt: params.startedAt,

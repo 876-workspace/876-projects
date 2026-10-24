@@ -19,7 +19,7 @@ import type {
   ReorderTaskListsBody,
   UpdateTaskListBody,
 } from './task-lists.schemas.js'
-import { serializeMilestone } from './work-structure.serializers.js'
+import { serializeGoal } from './work-structure.serializers.js'
 import * as workStructureRepository from './work-structure.repository.js'
 
 export type ServiceResult<T> =
@@ -84,15 +84,15 @@ export async function createTaskList(
   if (project.error || !project.project)
     return { data: null, error: project.error }
 
-  let milestoneId: string | null = null
-  if (body.milestoneId !== undefined && body.milestoneId !== null) {
-    const milestone = await workStructureRepository.retrieveMilestone(
+  let goalId: string | null = null
+  if (body.goalId !== undefined && body.goalId !== null) {
+    const goal = await workStructureRepository.retrieveGoal(
       resolved.tenant.id,
-      body.milestoneId
+      body.goalId
     )
-    if (!milestone || milestone.projectId !== project.project.id)
-      return { data: null, error: getError('projects/milestone-not-found') }
-    milestoneId = milestone.id
+    if (!goal || goal.projectId !== project.project.id)
+      return { data: null, error: getError('projects/goal-not-found') }
+    goalId = goal.id
   }
 
   const timestamp = now()
@@ -106,7 +106,7 @@ export async function createTaskList(
     id: generateId('taskList'),
     tenantId: resolved.tenant.id,
     projectId: project.project.id,
-    milestoneId,
+    goalId,
     name: body.name,
     description: body.description ?? null,
     ownerUserId: body.ownerUserId ?? null,
@@ -144,18 +144,18 @@ export async function updateTaskList(
   if (!existing)
     return { data: null, error: getError('projects/task-list-not-found') }
 
-  let milestoneId: string | null | undefined
-  if (body.milestoneId !== undefined) {
-    if (body.milestoneId === null) {
-      milestoneId = null
+  let goalId: string | null | undefined
+  if (body.goalId !== undefined) {
+    if (body.goalId === null) {
+      goalId = null
     } else {
-      const milestone = await workStructureRepository.retrieveMilestone(
+      const goal = await workStructureRepository.retrieveGoal(
         resolved.tenant.id,
-        body.milestoneId
+        body.goalId
       )
-      if (!milestone || milestone.projectId !== existing.projectId)
-        return { data: null, error: getError('projects/milestone-not-found') }
-      milestoneId = milestone.id
+      if (!goal || goal.projectId !== existing.projectId)
+        return { data: null, error: getError('projects/goal-not-found') }
+      goalId = goal.id
     }
   }
 
@@ -165,7 +165,7 @@ export async function updateTaskList(
     ...(body.description !== undefined
       ? { description: body.description }
       : {}),
-    ...(milestoneId !== undefined ? { milestoneId } : {}),
+    ...(goalId !== undefined ? { goalId } : {}),
     ...(body.ownerUserId !== undefined
       ? { ownerUserId: body.ownerUserId }
       : {}),
@@ -312,7 +312,7 @@ export type WorkBreakdownIssue = {
   title: string
   status: string
   taskListId: string | null
-  milestoneId: string | null
+  goalId: string | null
   parentIssueId: string | null
   subIssueCount: number
 }
@@ -322,8 +322,8 @@ export type WorkBreakdownTaskList = {
   issues: WorkBreakdownIssue[]
 }
 
-export type WorkBreakdownMilestone = {
-  milestone: ReturnType<typeof serializeMilestone>
+export type WorkBreakdownGoal = {
+  goal: ReturnType<typeof serializeGoal>
   taskLists: WorkBreakdownTaskList[]
   unlistedIssues: WorkBreakdownIssue[]
 }
@@ -331,7 +331,7 @@ export type WorkBreakdownMilestone = {
 export type WorkBreakdown = {
   object: 'work-breakdown'
   projectId: string
-  milestones: WorkBreakdownMilestone[]
+  goals: WorkBreakdownGoal[]
   ungroupedTaskLists: WorkBreakdownTaskList[]
   unlistedIssues: WorkBreakdownIssue[]
 }
@@ -347,8 +347,8 @@ export async function workBreakdown(
   if (project.error || !project.project)
     return { data: null, error: project.error }
 
-  const [milestoneRows, taskListRows, issues] = await Promise.all([
-    workStructureRepository.listMilestones(
+  const [goalRows, taskListRows, issues] = await Promise.all([
+    workStructureRepository.listGoals(
       resolved.tenant.id,
       project.project.id
     ),
@@ -375,7 +375,7 @@ export async function workBreakdown(
     title: string
     status: string
     taskListId: string | null
-    milestoneId: string | null
+    goalId: string | null
     parentIssueId: string | null
   }): WorkBreakdownIssue => ({
     id: issue.id,
@@ -383,7 +383,7 @@ export async function workBreakdown(
     title: issue.title,
     status: issue.status,
     taskListId: issue.taskListId,
-    milestoneId: issue.milestoneId,
+    goalId: issue.goalId,
     parentIssueId: issue.parentIssueId,
     subIssueCount: childCounts.get(issue.id) ?? 0,
   })
@@ -415,19 +415,19 @@ export async function workBreakdown(
     }
   }
 
-  const milestones: WorkBreakdownMilestone[] = milestoneRows.map(
-    (milestone) => {
+  const goals: WorkBreakdownGoal[] = goalRows.map(
+    (goal) => {
       const lists = taskListRows.filter(
-        (row) => row.milestoneId === milestone.id
+        (row) => row.goalId === goal.id
       )
       const unlisted = rootIssues
         .filter(
           (issue) =>
-            issue.milestoneId === milestone.id && issue.taskListId === null
+            issue.goalId === goal.id && issue.taskListId === null
         )
         .map(toBreakdownIssue)
       return {
-        milestone: serializeMilestone(milestone),
+        goal: serializeGoal(goal),
         taskLists: lists.map(toTaskListNode),
         unlistedIssues: unlisted,
       }
@@ -435,18 +435,18 @@ export async function workBreakdown(
   )
 
   const ungroupedTaskLists = taskListRows
-    .filter((row) => row.milestoneId === null)
+    .filter((row) => row.goalId === null)
     .map(toTaskListNode)
 
   const unlistedIssues = rootIssues
-    .filter((issue) => issue.taskListId === null && issue.milestoneId === null)
+    .filter((issue) => issue.taskListId === null && issue.goalId === null)
     .map(toBreakdownIssue)
 
   return {
     data: {
       object: 'work-breakdown',
       projectId: project.project.id,
-      milestones,
+      goals,
       ungroupedTaskLists,
       unlistedIssues,
     },

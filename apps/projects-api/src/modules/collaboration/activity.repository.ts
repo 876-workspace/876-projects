@@ -53,10 +53,10 @@ export async function listActivity(
     take,
   })
 
-  const milestoneEvents = await prisma.milestoneEvent.findMany({
+  const goalEvents = await prisma.goalEvent.findMany({
     where: {
       tenantId,
-      ...(projectId ? { milestone: { projectId } } : {}),
+      ...(projectId ? { goal: { projectId } } : {}),
       ...beforeBound(bound),
     },
     orderBy: [...pageOrder],
@@ -184,11 +184,11 @@ export async function listActivity(
       toValue: event.toValue,
       createdAt: event.createdAt,
     })),
-    ...milestoneEvents.map((event): ActivitySourceRow => ({
-      id: `milestone-event:${event.id}`,
-      kind: 'milestone-event',
-      subjectType: 'milestone',
-      subjectId: event.milestoneId,
+    ...goalEvents.map((event): ActivitySourceRow => ({
+      id: `goal-event:${event.id}`,
+      kind: 'goal-event',
+      subjectType: 'goal',
+      subjectId: event.goalId,
       actorUserId: event.actorUserId,
       type: event.type,
       fromValue: event.fromValue,

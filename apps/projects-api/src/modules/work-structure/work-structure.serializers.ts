@@ -37,7 +37,7 @@ export type WorkflowStateRow = {
   createdAt: Timestamp
   updatedAt: Timestamp
 }
-export type MilestoneRow = {
+export type GoalRow = {
   id: string
   tenantId: string
   projectId: string
@@ -120,8 +120,8 @@ export type SerializedWorkflowState = {
   createdAt: number
   updatedAt: number
 }
-export type SerializedMilestone = {
-  object: 'projects.milestone'
+export type SerializedGoal = {
+  object: 'projects.goal'
   id: string
   tenantId: string
   projectId: string
@@ -209,9 +209,9 @@ export function serializeWorkflowState(
   }
 }
 
-export function serializeMilestone(row: MilestoneRow): SerializedMilestone {
+export function serializeGoal(row: GoalRow): SerializedGoal {
   return {
-    object: 'projects.milestone',
+    object: 'projects.goal',
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,

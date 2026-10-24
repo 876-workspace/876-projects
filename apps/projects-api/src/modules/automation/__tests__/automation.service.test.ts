@@ -34,7 +34,7 @@ const {
   projects: { list: vi.fn() },
   finance: { getFinancialSummary: vi.fn(), retrieveBudget: vi.fn() },
   time: { retrieveTimeEntry: vi.fn() },
-  workStructure: { retrieveMilestone: vi.fn() },
+  workStructure: { retrieveGoal: vi.fn() },
 }))
 
 vi.mock('../../tenants/index.js', () => tenants)
@@ -80,7 +80,7 @@ function issueData(overrides = {}) {
     plannedStartDate: null,
     estimate: null,
     labels: [],
-    milestone: null,
+    goal: null,
     taskListId: null,
     ...overrides,
   }

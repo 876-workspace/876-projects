@@ -38,16 +38,16 @@ export async function associationTitles(
     links
       .filter((link) => link.targetType === type)
       .map((link) => link.targetId)
-  const [issues, milestones, runs, captures, projects] = await Promise.all([
+  const [issues, goals, runs, captures, projects] = await Promise.all([
     prisma.issue.findMany({
       where: { tenantId, projectId, id: { in: ids('issue') }, deletedAt: null },
       select: { id: true, title: true },
     }),
-    prisma.milestone.findMany({
+    prisma.goal.findMany({
       where: {
         tenantId,
         projectId,
-        id: { in: ids('milestone') },
+        id: { in: ids('goal') },
         deletedAt: null,
       },
       select: { id: true, name: true },
@@ -71,7 +71,7 @@ export async function associationTitles(
   ])
   return new Map([
     ...issues.map((row) => [row.id, row.title] as const),
-    ...milestones.map((row) => [row.id, row.name] as const),
+    ...goals.map((row) => [row.id, row.name] as const),
     ...runs.map((row) => [row.id, row.title] as const),
     ...captures.map((row) => [row.id, row.title] as const),
     ...projects.map((row) => [row.id, row.name] as const),
@@ -227,7 +227,7 @@ export async function updatePlan(
   input: {
     title?: string
     summary?: string | null
-    kind?: 'exploration' | 'project' | 'milestone-plan'
+    kind?: 'exploration' | 'project' | 'goal-plan'
     status?: 'draft' | 'active' | 'superseded' | 'completed'
     authorUserId?: string | null
     authorExecutionId?: string | null

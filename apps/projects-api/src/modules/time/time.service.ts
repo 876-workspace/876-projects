@@ -166,7 +166,7 @@ export async function createTimeEntry(
       tenantId: resolved.tenant.id,
       projectId: project.id,
       issueId: body.issueId ?? null,
-      milestoneId: body.milestoneId ?? null,
+      goalId: body.goalId ?? null,
       taskListId: body.taskListId ?? null,
       userId: body.userId,
       startedAt: toDbUnixSeconds(body.startedAt),
@@ -292,8 +292,8 @@ export async function updateTimeEntry(
     row = await repository.updateTimeEntry(resolved.tenant.id, timeEntryId, {
       projectId,
       ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
-      ...(body.milestoneId !== undefined
-        ? { milestoneId: body.milestoneId }
+      ...(body.goalId !== undefined
+        ? { goalId: body.goalId }
         : {}),
       ...(body.taskListId !== undefined ? { taskListId: body.taskListId } : {}),
       ...(body.startedAt !== undefined
@@ -397,7 +397,7 @@ export async function startTimer(
       userId: body.userId,
       projectId: project.id,
       issueId: body.issueId ?? null,
-      milestoneId: body.milestoneId ?? null,
+      goalId: body.goalId ?? null,
       taskListId: body.taskListId ?? null,
       billable: body.billable ?? false,
       note: body.note ?? null,

@@ -218,7 +218,7 @@ export async function retrieveAiOrchestration(
   return totals
 }
 
-export function buildAiMilestoneQuery(
+export function buildAiGoalQuery(
   tenantId: string,
   query: AiDeliveryReportQuery,
   subject: 'executions' | 'reports'
@@ -255,10 +255,10 @@ export async function retrieveAiResults(
 ) {
   const [executions, reports] = await Promise.all([
     prisma.$queryRaw<AiDeliveryResultReport['executions']>(
-      buildAiMilestoneQuery(tenantId, query, 'executions')
+      buildAiGoalQuery(tenantId, query, 'executions')
     ),
     prisma.$queryRaw<AiDeliveryResultReport['reports']>(
-      buildAiMilestoneQuery(tenantId, query, 'reports')
+      buildAiGoalQuery(tenantId, query, 'reports')
     ),
   ])
   return { executions, reports }

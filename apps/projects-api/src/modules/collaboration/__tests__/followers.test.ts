@@ -11,7 +11,7 @@ const {
   tenantsMod: { resolveTenant: vi.fn() },
   projectsMod: { resolveProject: vi.fn() },
   issuesMod: { resolveIssue: vi.fn() },
-  workStructureMod: { resolveMilestoneById: vi.fn() },
+  workStructureMod: { resolveGoalById: vi.fn() },
   automationMod: { createNotificationRecord: vi.fn() },
   repository: {
     upsertFollows: vi.fn(),

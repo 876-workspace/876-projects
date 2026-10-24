@@ -289,11 +289,11 @@ export async function getCompactRunContext(
             ),
           }
         : null,
-      milestone: issue.milestone
+      goal: issue.goal
         ? {
-            id: issue.milestone.id,
-            key: issue.milestone.key,
-            name: issue.milestone.name,
+            id: issue.goal.id,
+            key: issue.goal.key,
+            name: issue.goal.name,
           }
         : null,
       ...(workIntent.success ? { workIntent: workIntent.data } : {}),

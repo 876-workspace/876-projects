@@ -12,14 +12,14 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       listIssues: vi.fn(),
       retrieveIssue: vi.fn(),
       listIssueComments: vi.fn(),
-      listMilestones: vi.fn(),
-      retrieveMilestone: vi.fn(),
-      listMilestoneComments: vi.fn(),
+      listGoals: vi.fn(),
+      retrieveGoal: vi.fn(),
+      listGoalComments: vi.fn(),
       listDiscussions: vi.fn(),
       retrieveDiscussion: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
-      getTimeByMilestone: vi.fn(),
+      getTimeByGoal: vi.fn(),
       listInvoices: vi.fn(),
     },
   })
@@ -102,12 +102,12 @@ beforeEach(() => {
     error: null,
   })
   portalService.listIssueComments.mockResolvedValue({ data: [], error: null })
-  portalService.listMilestones.mockResolvedValue(okList())
-  portalService.retrieveMilestone.mockResolvedValue({
+  portalService.listGoals.mockResolvedValue(okList())
+  portalService.retrieveGoal.mockResolvedValue({
     data: { id: 'mls_1' },
     error: null,
   })
-  portalService.listMilestoneComments.mockResolvedValue({
+  portalService.listGoalComments.mockResolvedValue({
     data: [],
     error: null,
   })
@@ -121,7 +121,7 @@ beforeEach(() => {
     data: { items: [], nextCursor: null, hasMore: false },
     error: null,
   })
-  portalService.getTimeByMilestone.mockResolvedValue({ data: [], error: null })
+  portalService.getTimeByGoal.mockResolvedValue({ data: [], error: null })
   portalService.listInvoices.mockResolvedValue({ data: [], error: null })
 })
 
@@ -194,18 +194,18 @@ describe.each([
   ['issues', `${BASE}/issues`, 'listIssues'],
   ['issue detail', `${BASE}/issues/ALPHA-1`, 'retrieveIssue'],
   ['issue comments', `${BASE}/issues/ALPHA-1/comments`, 'listIssueComments'],
-  ['milestones', `${BASE}/milestones`, 'listMilestones'],
-  ['milestone detail', `${BASE}/milestones/mls_1`, 'retrieveMilestone'],
+  ['goals', `${BASE}/goals`, 'listGoals'],
+  ['goal detail', `${BASE}/goals/mls_1`, 'retrieveGoal'],
   [
-    'milestone comments',
-    `${BASE}/milestones/mls_1/comments`,
-    'listMilestoneComments',
+    'goal comments',
+    `${BASE}/goals/mls_1/comments`,
+    'listGoalComments',
   ],
   ['discussions', `${BASE}/discussions`, 'listDiscussions'],
   ['discussion detail', `${BASE}/discussions/dsc_1`, 'retrieveDiscussion'],
   ['attachments', `${BASE}/attachments`, 'listAttachments'],
   ['activity', `${BASE}/activity`, 'listActivity'],
-  ['time by milestone', `${BASE}/time-by-milestone`, 'getTimeByMilestone'],
+  ['time by goal', `${BASE}/time-by-goal`, 'getTimeByGoal'],
   ['invoices', `${BASE}/invoices`, 'listInvoices'],
 ] as Array<[string, string, keyof typeof portalService]>)(
   'portal route %s',

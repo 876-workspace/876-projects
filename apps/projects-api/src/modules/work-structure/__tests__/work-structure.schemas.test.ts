@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest'
 import {
   applyPresetBodySchema,
   createCustomFieldBodySchema,
-  createMilestoneBodySchema,
+  createGoalBodySchema,
   createWorkItemTypeBodySchema,
   createWorkflowStateBodySchema,
   customFieldValueInputSchema,
-  milestoneListQuerySchema,
+  goalListQuerySchema,
   organizationParamsSchema,
   setCustomFieldValueBodySchema,
   updateCustomFieldBodySchema,
-  updateMilestoneBodySchema,
+  updateGoalBodySchema,
   updateWorkItemTypeBodySchema,
   updateWorkflowStateBodySchema,
 } from '../work-structure.schemas.js'
@@ -203,18 +203,18 @@ describe('updateWorkflowStateBodySchema', () => {
   })
 })
 
-describe('milestoneListQuerySchema', () => {
-  it('requires the project id every milestone listing filters on', () => {
+describe('goalListQuerySchema', () => {
+  it('requires the project id every goal listing filters on', () => {
     expect(
-      milestoneListQuerySchema.safeParse({ projectId: 'prj_1' }).success
+      goalListQuerySchema.safeParse({ projectId: 'prj_1' }).success
     ).toBe(true)
-    expect(milestoneListQuerySchema.safeParse({}).success).toBe(false)
+    expect(goalListQuerySchema.safeParse({}).success).toBe(false)
   })
 
-  it('accepts each milestone status filter', () => {
+  it('accepts each goal status filter', () => {
     for (const status of ['open', 'completed', 'canceled']) {
       expect(
-        milestoneListQuerySchema.safeParse({ projectId: 'prj_1', status })
+        goalListQuerySchema.safeParse({ projectId: 'prj_1', status })
           .success
       ).toBe(true)
     }
@@ -222,15 +222,15 @@ describe('milestoneListQuerySchema', () => {
 
   it('rejects an unknown status filter', () => {
     expect(
-      milestoneListQuerySchema.safeParse({ projectId: 'prj_1', status: 'late' })
+      goalListQuerySchema.safeParse({ projectId: 'prj_1', status: 'late' })
         .success
     ).toBe(false)
   })
 })
 
-describe('createMilestoneBodySchema', () => {
+describe('createGoalBodySchema', () => {
   it('defaults an omitted status on the service side by accepting its absence', () => {
-    const parsed = createMilestoneBodySchema.safeParse({
+    const parsed = createGoalBodySchema.safeParse({
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1',
@@ -241,7 +241,7 @@ describe('createMilestoneBodySchema', () => {
   })
 
   it('accepts unix-second start and target dates', () => {
-    const parsed = createMilestoneBodySchema.safeParse({
+    const parsed = createGoalBodySchema.safeParse({
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1',
@@ -253,7 +253,7 @@ describe('createMilestoneBodySchema', () => {
   })
 
   it('rejects fractional dates that are not unix seconds', () => {
-    const parsed = createMilestoneBodySchema.safeParse({
+    const parsed = createGoalBodySchema.safeParse({
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1',
@@ -264,7 +264,7 @@ describe('createMilestoneBodySchema', () => {
   })
 
   it('rejects unknown fields to keep the contract closed', () => {
-    const parsed = createMilestoneBodySchema.safeParse({
+    const parsed = createGoalBodySchema.safeParse({
       projectId: 'prj_1',
       key: 'v1',
       name: 'Version 1',
@@ -275,25 +275,25 @@ describe('createMilestoneBodySchema', () => {
   })
 })
 
-describe('updateMilestoneBodySchema', () => {
+describe('updateGoalBodySchema', () => {
   it('accepts a status-only transition to completed', () => {
     expect(
-      updateMilestoneBodySchema.safeParse({ status: 'completed' }).success
+      updateGoalBodySchema.safeParse({ status: 'completed' }).success
     ).toBe(true)
   })
 
   it('rejects an empty update with no fields', () => {
-    expect(updateMilestoneBodySchema.safeParse({}).success).toBe(false)
+    expect(updateGoalBodySchema.safeParse({}).success).toBe(false)
   })
 
   it('rejects a project change through the update schema', () => {
     expect(
-      updateMilestoneBodySchema.safeParse({ projectId: 'prj_2' }).success
+      updateGoalBodySchema.safeParse({ projectId: 'prj_2' }).success
     ).toBe(false)
   })
 
   it('rejects a key change through the update schema', () => {
-    expect(updateMilestoneBodySchema.safeParse({ key: 'v2' }).success).toBe(
+    expect(updateGoalBodySchema.safeParse({ key: 'v2' }).success).toBe(
       false
     )
   })

@@ -6,7 +6,7 @@ const { tenantsApi, issuesApi, projectsApi, workStructureApi, commentsApi } =
     issuesApi: { resolveIssue: vi.fn() },
     projectsApi: { resolveProject: vi.fn() },
     workStructureApi: {
-      resolveMilestoneById: vi.fn(),
+      resolveGoalById: vi.fn(),
       resolveTaskListById: vi.fn(),
     },
     commentsApi: { list: vi.fn(), retrieveById: vi.fn() },
@@ -277,25 +277,25 @@ describe('record attachment listing', () => {
     expect(result.data?.truncated).toBe(false)
   })
 
-  it('resolves milestones through the work-structure module', async () => {
-    workStructureApi.resolveMilestoneById.mockResolvedValue({ id: 'ms_1' })
+  it('resolves goals through the work-structure module', async () => {
+    workStructureApi.resolveGoalById.mockResolvedValue({ id: 'ms_1' })
     const listLinks = vi.fn(async () => ({ data: [], error: null }))
     const storage = storageStub({ listLinks })
 
     const result = await list(
       'org_1',
-      { resourceType: 'milestone', resourceId: 'ms_1' },
+      { resourceType: 'goal', resourceId: 'ms_1' },
       null,
       storage
     )
 
     expect(result.error).toBeNull()
-    expect(workStructureApi.resolveMilestoneById).toHaveBeenCalledWith(
+    expect(workStructureApi.resolveGoalById).toHaveBeenCalledWith(
       'tnt_1',
       'ms_1'
     )
     expect(listLinks).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceType: 'milestone', resourceId: 'ms_1' })
+      expect.objectContaining({ resourceType: 'goal', resourceId: 'ms_1' })
     )
   })
 
@@ -340,21 +340,21 @@ describe('record attachment listing', () => {
     expect(listLinks).not.toHaveBeenCalled()
   })
 
-  it('rejects a deleted milestone without touching storage', async () => {
-    workStructureApi.resolveMilestoneById.mockResolvedValue(null)
+  it('rejects a deleted goal without touching storage', async () => {
+    workStructureApi.resolveGoalById.mockResolvedValue(null)
     const listLinks = vi.fn()
     const storage = storageStub({ listLinks })
 
     const result = await list(
       'org_1',
-      { resourceType: 'milestone', resourceId: 'ms_gone' },
+      { resourceType: 'goal', resourceId: 'ms_gone' },
       null,
       storage
     )
 
     expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/milestone-not-found')
-    expect(workStructureApi.resolveMilestoneById).toHaveBeenCalledWith(
+    expect(result.error?.code).toBe('projects/goal-not-found')
+    expect(workStructureApi.resolveGoalById).toHaveBeenCalledWith(
       'tnt_1',
       'ms_gone'
     )

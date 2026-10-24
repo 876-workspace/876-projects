@@ -155,10 +155,10 @@ export const PROJECTS_MODULES = {
     label: 'Teams',
     description: 'Organize work ownership and Team membership.',
   },
-  milestones: {
-    key: 'milestones',
-    label: 'Milestones',
-    description: 'Plan milestones, acceptance criteria, and milestone lifecycle.',
+  goals: {
+    key: 'goals',
+    label: 'Goals',
+    description: 'Plan goals, acceptance criteria, and goal lifecycle.',
   },
   cycles: {
     key: 'cycles',
@@ -357,7 +357,7 @@ export const PROJECTS_MODULE_REGISTRY = defineAppModuleRegistry({
     PROJECTS_MODULES.projects,
     PROJECTS_MODULES.issues,
     PROJECTS_MODULES.teams,
-    PROJECTS_MODULES.milestones,
+    PROJECTS_MODULES.goals,
     PROJECTS_MODULES.cycles,
     PROJECTS_MODULES.calendar,
     PROJECTS_MODULES.timeTracking,
@@ -444,7 +444,7 @@ export const PROJECTS_COMMERCIAL_MODULE_KEYS = [
   'projects',
   'issues',
   'teams',
-  'milestones',
+  'goals',
   'cycles',
   'calendar',
   'time-tracking',

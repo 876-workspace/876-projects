@@ -5,7 +5,7 @@ export type CreateEventLinkParams = {
   eventId: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   issueId: string | null
   kind: string
   createdAt: bigint
@@ -13,7 +13,7 @@ export type CreateEventLinkParams = {
 }
 
 export type UpdateEventLinkParams = {
-  milestoneId?: string | null
+  goalId?: string | null
   issueId?: string | null
   kind?: string
   updatedAt: bigint
@@ -26,7 +26,7 @@ export type CalendarProjectRow = {
   targetDate: bigint | number | null
 }
 
-export type CalendarMilestoneRow = {
+export type CalendarGoalRow = {
   id: string
   projectId: string
   name: string
@@ -106,11 +106,11 @@ export async function listCalendarProjects(
   return rows as unknown as CalendarProjectRow[]
 }
 
-export async function listCalendarMilestones(
+export async function listCalendarGoals(
   tenantId: string,
   projectId?: string
-): Promise<CalendarMilestoneRow[]> {
-  const rows = await prisma.milestone.findMany({
+): Promise<CalendarGoalRow[]> {
+  const rows = await prisma.goal.findMany({
     where: {
       tenantId,
       deletedAt: null,
@@ -125,7 +125,7 @@ export async function listCalendarMilestones(
     },
     orderBy: { id: 'asc' },
   })
-  return rows as unknown as CalendarMilestoneRow[]
+  return rows as unknown as CalendarGoalRow[]
 }
 
 export async function listCalendarIssues(
@@ -190,12 +190,12 @@ export async function retrieveIssueDueDate(
   return row as unknown as { dueDate: bigint | number | null } | null
 }
 
-export async function retrieveMilestoneTargetDate(
+export async function retrieveGoalTargetDate(
   tenantId: string,
-  milestoneId: string
+  goalId: string
 ): Promise<{ targetDate: bigint | number | null } | null> {
-  const row = await prisma.milestone.findFirst({
-    where: { tenantId, id: milestoneId, deletedAt: null },
+  const row = await prisma.goal.findFirst({
+    where: { tenantId, id: goalId, deletedAt: null },
     select: { targetDate: true },
   })
   return row as unknown as { targetDate: bigint | number | null } | null

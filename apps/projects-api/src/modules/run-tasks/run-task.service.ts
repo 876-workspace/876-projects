@@ -275,7 +275,7 @@ export async function createTask(
       projectId: context.projectId,
       issueId: context.issueId,
       planId: body.planId ?? null,
-      milestoneKey: body.milestoneKey ?? null,
+      goalKey: body.goalKey ?? null,
       parentTaskId: body.parentTaskId ?? null,
       key: body.key ?? null,
       title: body.title,
@@ -429,8 +429,8 @@ export async function updateTask(
     taskId,
     {
       ...(body.planId !== undefined ? { planId: body.planId } : {}),
-      ...(body.milestoneKey !== undefined
-        ? { milestoneKey: body.milestoneKey }
+      ...(body.goalKey !== undefined
+        ? { goalKey: body.goalKey }
         : {}),
       ...(body.parentTaskId !== undefined
         ? { parentTaskId: body.parentTaskId }

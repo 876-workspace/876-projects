@@ -19,7 +19,7 @@ const project = { id: 'prj_alpha' }
 function row(
   id: string,
   createdAt: bigint,
-  kind: 'issue-event' | 'milestone-event' = 'issue-event'
+  kind: 'issue-event' | 'goal-event' = 'issue-event'
 ) {
   return {
     id,
@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('activity feed', () => {
   it('unions source tables preserving newest-first order', async () => {
     repository.listActivity.mockResolvedValue([
-      row('evt_3', 1787767300n, 'milestone-event'),
+      row('evt_3', 1787767300n, 'goal-event'),
       row('evt_2', 1787767250n),
       row('evt_1', 1787767200n),
     ])
@@ -58,7 +58,7 @@ describe('activity feed', () => {
     ])
     expect(result.data?.items[0]).toMatchObject({
       object: 'projects.activity-item',
-      kind: 'milestone-event',
+      kind: 'goal-event',
     })
   })
 

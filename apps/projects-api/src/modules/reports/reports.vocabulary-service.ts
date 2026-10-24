@@ -4,7 +4,7 @@ import * as repository from './reports.repository.js'
 import * as vocabularyRepository from './reports.vocabulary-repository.js'
 import type {
   VocabularyIssueRow,
-  VocabularyMilestoneRow,
+  VocabularyGoalRow,
 } from './reports.vocabulary-repository.js'
 
 type ServiceResult<T> =
@@ -22,9 +22,9 @@ export type VocabularyMetricsReport = {
   object: 'projects.vocabulary-metrics'
   window: VocabularyMetricsWindow
   scope: { tenantId: string; projectId: string | null }
-  goals: { createdInWindow: number; windowTotalIssues: number }
-  issues: { total: number; withMilestone: number; withoutMilestone: number }
-  milestones: {
+  issues: { total: number; withGoal: number; withoutGoal: number }
+  goals: {
+    createdInWindow: number
     total: number
     withZeroIssues: number
     withSingleIssue: number
@@ -42,14 +42,14 @@ export type VocabularyMetricsReport = {
 }
 
 const AGENT_CORRECTIONS_UNAVAILABLE_REASON =
-  'IssueEvent and MilestoneEvent rows carry only actorUserId with no execution linkage, ' +
+  'IssueEvent and GoalEvent rows carry only actorUserId with no execution linkage, ' +
   'so agent structure correction counts cannot be derived reliably.'
 
 function isLiveIssue(row: VocabularyIssueRow): boolean {
   return row.deletedAt === null || row.deletedAt === undefined
 }
 
-function isLiveMilestone(row: VocabularyMilestoneRow): boolean {
+function isLiveGoal(row: VocabularyGoalRow): boolean {
   return row.deletedAt === null || row.deletedAt === undefined
 }
 
@@ -63,36 +63,29 @@ function createdInWindow(
 
 export function buildVocabularyMetrics(
   issues: VocabularyIssueRow[],
-  milestones: VocabularyMilestoneRow[],
+  goals: VocabularyGoalRow[],
   window: VocabularyMetricsWindow
 ): Omit<VocabularyMetricsReport, 'object' | 'window' | 'scope'> {
   const liveIssues = issues.filter(isLiveIssue)
-  const liveMilestones = milestones.filter(isLiveMilestone)
+  const liveGoals = goals.filter(isLiveGoal)
 
-  const windowIssues = liveIssues.filter((issue) =>
-    createdInWindow(issue.createdAt, window)
-  )
-  const goalsCreatedInWindow = windowIssues.filter(
-    (issue) => issue.typeKey === 'goal'
+  const withGoal = liveIssues.filter(
+    (issue) => issue.goalId !== null
   ).length
 
-  const withMilestone = liveIssues.filter(
-    (issue) => issue.milestoneId !== null
-  ).length
-
-  const issuesByMilestone = new Map<string, number>()
+  const issuesByGoal = new Map<string, number>()
   for (const issue of liveIssues) {
-    if (issue.milestoneId === null) continue
-    issuesByMilestone.set(
-      issue.milestoneId,
-      (issuesByMilestone.get(issue.milestoneId) ?? 0) + 1
+    if (issue.goalId === null) continue
+    issuesByGoal.set(
+      issue.goalId,
+      (issuesByGoal.get(issue.goalId) ?? 0) + 1
     )
   }
   let withZeroIssues = 0
   let withSingleIssue = 0
   let withMultipleIssues = 0
-  for (const milestone of liveMilestones) {
-    const count = issuesByMilestone.get(milestone.id) ?? 0
+  for (const goal of liveGoals) {
+    const count = issuesByGoal.get(goal.id) ?? 0
     if (count === 0) withZeroIssues += 1
     else if (count === 1) withSingleIssue += 1
     else withMultipleIssues += 1
@@ -108,17 +101,16 @@ export function buildVocabularyMetrics(
   ).size
 
   return {
-    goals: {
-      createdInWindow: goalsCreatedInWindow,
-      windowTotalIssues: windowIssues.length,
-    },
     issues: {
       total: liveIssues.length,
-      withMilestone,
-      withoutMilestone: liveIssues.length - withMilestone,
+      withGoal,
+      withoutGoal: liveIssues.length - withGoal,
     },
-    milestones: {
-      total: liveMilestones.length,
+    goals: {
+      createdInWindow: liveGoals.filter((goal) =>
+        createdInWindow(goal.createdAt, window)
+      ).length,
+      total: liveGoals.length,
       withZeroIssues,
       withSingleIssue,
       withMultipleIssues,
@@ -181,16 +173,16 @@ export async function getVocabularyMetricsForTenant(
     projectId = project.id
   }
 
-  // Aggregates only: linkage (milestoneId/cycleId) and creation timestamps
-  // reuse the existing Issue/Milestone rows maintained through the
-  // IssueEvent/MilestoneEvent pipeline. No new telemetry table, no raw
+  // Aggregates only: linkage (goalId/cycleId) and creation timestamps
+  // reuse the existing Issue/Goal rows maintained through the
+  // IssueEvent/GoalEvent pipeline. No new telemetry table, no raw
   // query logging, no provider calls.
-  const [issues, milestones] = await Promise.all([
+  const [issues, goals] = await Promise.all([
     vocabularyRepository.listVocabularyIssues(
       tenantId,
       projectId ? { projectId } : {}
     ),
-    vocabularyRepository.listVocabularyMilestones(
+    vocabularyRepository.listVocabularyGoals(
       tenantId,
       projectId ? { projectId } : {}
     ),
@@ -202,7 +194,7 @@ export async function getVocabularyMetricsForTenant(
       object: 'projects.vocabulary-metrics',
       window,
       scope: { tenantId, projectId },
-      ...buildVocabularyMetrics(issues, milestones, window),
+      ...buildVocabularyMetrics(issues, goals, window),
     },
     error: null,
   }

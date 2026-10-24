@@ -10,14 +10,14 @@ export const listAttachmentsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),
   issueId: z.string().trim().min(1).optional(),
-  milestoneId: z.string().trim().min(1).optional(),
+  goalId: z.string().trim().min(1).optional(),
 })
 
 export const createAttachmentBodySchema = z.strictObject({
   url: z.string().trim().min(1).max(2000),
   name: z.string().trim().min(1).max(300).optional(),
   issueId: z.string().trim().min(1).nullable().optional(),
-  milestoneId: z.string().trim().min(1).nullable().optional(),
+  goalId: z.string().trim().min(1).nullable().optional(),
   createdBy: z.string().trim().min(1).optional(),
 })
 

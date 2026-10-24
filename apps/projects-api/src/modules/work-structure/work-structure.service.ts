@@ -19,26 +19,26 @@ import * as taskListsRepository from './task-lists.repository.js'
 import * as repository from './work-structure.repository.js'
 import type {
   CreateCustomFieldBody,
-  CreateMilestoneBody,
+  CreateGoalBody,
   CreateWorkItemTypeBody,
   CreateWorkflowStateBody,
   CustomFieldValueInput,
   UpdateCustomFieldBody,
-  UpdateMilestoneBody,
+  UpdateGoalBody,
   UpdateWorkItemTypeBody,
   UpdateWorkflowStateBody,
 } from './work-structure.schemas.js'
 import {
   serializeCustomField,
   serializeCustomFieldValue,
-  serializeMilestone,
+  serializeGoal,
   serializeWorkItemType,
   serializeWorkflowState,
   type CustomFieldValueRow,
   type SerializedCustomField,
   type SerializedCustomFieldValue,
-  type MilestoneRow,
-  type SerializedMilestone,
+  type GoalRow,
+  type SerializedGoal,
   type SerializedWorkItemType,
   type SerializedWorkflowState,
 } from './work-structure.serializers.js'
@@ -232,8 +232,8 @@ export async function resolveDefaultWorkItemType(tenantId: string) {
   return repository.retrieveDefaultWorkItemType(tenantId)
 }
 
-export async function resolveMilestoneById(tenantId: string, id: string) {
-  return repository.retrieveMilestone(tenantId, id)
+export async function resolveGoalById(tenantId: string, id: string) {
+  return repository.retrieveGoal(tenantId, id)
 }
 
 export async function resolveTaskListById(tenantId: string, id: string) {
@@ -371,46 +371,46 @@ async function resolveProject(tenantId: string, projectId: string) {
     : { project: null, error: getError('projects/project-not-found') }
 }
 
-export async function listMilestones(
+export async function listGoals(
   organizationId: string,
   projectId: string,
   status?: string
-): Promise<ServiceResult<SerializedMilestone[]>> {
+): Promise<ServiceResult<SerializedGoal[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const project = await resolveProject(resolved.tenant.id, projectId)
   if (project.error) return { data: null, error: project.error }
   return {
     data: (
-      await repository.listMilestones(
+      await repository.listGoals(
         resolved.tenant.id,
         project.project.id,
         status
       )
-    ).map(serializeMilestone),
+    ).map(serializeGoal),
     error: null,
   }
 }
 
-export async function createMilestone(
+export async function createGoal(
   organizationId: string,
-  body: CreateMilestoneBody
-): Promise<ServiceResult<SerializedMilestone>> {
+  body: CreateGoalBody
+): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const project = await resolveProject(resolved.tenant.id, body.projectId)
   if (project.error) return { data: null, error: project.error }
   if (
-    await repository.retrieveMilestoneByKey(
+    await repository.retrieveGoalByKey(
       resolved.tenant.id,
       project.project.id,
       body.key
     )
   )
-    return { data: null, error: getError('projects/milestone-key-taken') }
+    return { data: null, error: getError('projects/goal-key-taken') }
   const timestamp = now()
-  const row = await repository.createMilestone({
-    id: generateId('milestone'),
+  const row = await repository.createGoal({
+    id: generateId('goal'),
     tenantId: resolved.tenant.id,
     projectId: project.project.id,
     key: body.key,
@@ -424,32 +424,32 @@ export async function createMilestone(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  return { data: serializeMilestone(row), error: null }
+  return { data: serializeGoal(row), error: null }
 }
 
-export async function retrieveMilestone(
+export async function retrieveGoal(
   organizationId: string,
   id: string
-): Promise<ServiceResult<SerializedMilestone>> {
+): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveMilestone(resolved.tenant.id, id)
+  const row = await repository.retrieveGoal(resolved.tenant.id, id)
   return row
-    ? { data: serializeMilestone(row), error: null }
-    : { data: null, error: getError('projects/milestone-not-found') }
+    ? { data: serializeGoal(row), error: null }
+    : { data: null, error: getError('projects/goal-not-found') }
 }
 
-export async function updateMilestone(
+export async function updateGoal(
   organizationId: string,
   id: string,
-  body: UpdateMilestoneBody,
+  body: UpdateGoalBody,
   options?: { client?: repository.WorkStructureTransaction }
-): Promise<ServiceResult<SerializedMilestone>> {
+): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await repository.retrieveMilestone(resolved.tenant.id, id)
+  const existing = await repository.retrieveGoal(resolved.tenant.id, id)
   if (!existing)
-    return { data: null, error: getError('projects/milestone-not-found') }
+    return { data: null, error: getError('projects/goal-not-found') }
   const timestamp = now()
   const updateData = {
     ...body,
@@ -470,24 +470,24 @@ export async function updateMilestone(
     updatedAt: timestamp,
   }
   const row = options?.client
-    ? await options.client.milestone.update({ where: { id }, data: updateData })
-    : await repository.updateMilestone(resolved.tenant.id, id, updateData)
-  return { data: serializeMilestone(row), error: null }
+    ? await options.client.goal.update({ where: { id }, data: updateData })
+    : await repository.updateGoal(resolved.tenant.id, id, updateData)
+  return { data: serializeGoal(row), error: null }
 }
 
-export async function removeMilestone(
+export async function removeGoal(
   organizationId: string,
   id: string
 ): Promise<
-  ServiceResult<{ object: 'projects.milestone'; id: string; deleted: true }>
+  ServiceResult<{ object: 'projects.goal'; id: string; deleted: true }>
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  if (!(await repository.retrieveMilestone(resolved.tenant.id, id)))
-    return { data: null, error: getError('projects/milestone-not-found') }
-  await repository.deleteMilestone(resolved.tenant.id, id, now())
+  if (!(await repository.retrieveGoal(resolved.tenant.id, id)))
+    return { data: null, error: getError('projects/goal-not-found') }
+  await repository.deleteGoal(resolved.tenant.id, id, now())
   return {
-    data: { object: 'projects.milestone', id, deleted: true },
+    data: { object: 'projects.goal', id, deleted: true },
     error: null,
   }
 }
@@ -727,19 +727,19 @@ export async function getIssueStructure(
     workflowStateId: string | null
     typeKey: string
     workItemTypeId: string | null
-    milestoneId: string | null
+    goalId: string | null
     id: string
   }
 ) {
-  const [state, type, milestone, customFieldRows] = await Promise.all([
+  const [state, type, goal, customFieldRows] = await Promise.all([
     issue.workflowStateId
       ? repository.retrieveWorkflowState(tenantId, issue.workflowStateId)
       : repository.retrieveWorkflowStateByKey(tenantId, issue.status),
     issue.workItemTypeId
       ? repository.retrieveWorkItemType(tenantId, issue.workItemTypeId)
       : repository.retrieveWorkItemTypeByKey(tenantId, issue.typeKey),
-    issue.milestoneId
-      ? repository.retrieveMilestone(tenantId, issue.milestoneId)
+    issue.goalId
+      ? repository.retrieveGoal(tenantId, issue.goalId)
       : null,
     repository.listCustomFieldValues(tenantId, issue.id),
   ])
@@ -749,7 +749,7 @@ export async function getIssueStructure(
   return {
     state: state ? serializeWorkflowState(state) : null,
     type: type ? serializeWorkItemType(type) : null,
-    milestone: milestone ? serializeMilestone(milestone) : null,
+    goal: goal ? serializeGoal(goal) : null,
     customFields,
   }
 }
@@ -923,43 +923,43 @@ export async function applyPreset(
   return { data: null, error: null }
 }
 
-export async function listVisibleMilestones(
+export async function listVisibleGoals(
   organizationId: string,
   projectIdOrKey: string,
   query: { limit?: number; starting_after?: string }
-): Promise<ServiceResult<MilestoneRow[]>> {
+): Promise<ServiceResult<GoalRow[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const project = await resolveProject(resolved.tenant.id, projectIdOrKey)
   if (project.error) return { data: null, error: project.error }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
-  const rows = await repository.listVisibleMilestones(
+  const rows = await repository.listVisibleGoals(
     resolved.tenant.id,
     project.project.id,
     { limit, startingAfter: query.starting_after }
   )
-  return { data: rows as MilestoneRow[], error: null }
+  return { data: rows as GoalRow[], error: null }
 }
 
-export async function retrieveVisibleMilestone(
+export async function retrieveVisibleGoal(
   organizationId: string,
   projectId: string,
   id: string
-): Promise<ServiceResult<MilestoneRow>> {
+): Promise<ServiceResult<GoalRow>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveMilestone(resolved.tenant.id, id)
+  const row = await repository.retrieveGoal(resolved.tenant.id, id)
   if (
     !row ||
     row.projectId !== projectId ||
-    !(row as MilestoneRow).clientVisible
+    !(row as GoalRow).clientVisible
   )
-    return { data: null, error: getError('projects/milestone-not-found') }
-  return { data: row as MilestoneRow, error: null }
+    return { data: null, error: getError('projects/goal-not-found') }
+  return { data: row as GoalRow, error: null }
 }
 
-export async function setMilestoneVisibility(
+export async function setGoalVisibility(
   organizationId: string,
   id: string,
   clientVisible: boolean
@@ -968,19 +968,19 @@ export async function setMilestoneVisibility(
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await repository.retrieveMilestone(resolved.tenant.id, id)
+  const existing = await repository.retrieveGoal(resolved.tenant.id, id)
   if (!existing)
-    return { data: null, error: getError('projects/milestone-not-found') }
-  const updated = await repository.setMilestoneVisibility(
+    return { data: null, error: getError('projects/goal-not-found') }
+  const updated = await repository.setGoalVisibility(
     existing.id,
     clientVisible,
     now()
   )
   return {
     data: {
-      object: 'projects.milestone',
+      object: 'projects.goal',
       id: updated.id,
-      clientVisible: (updated as MilestoneRow).clientVisible,
+      clientVisible: (updated as GoalRow).clientVisible,
     },
     error: null,
   }

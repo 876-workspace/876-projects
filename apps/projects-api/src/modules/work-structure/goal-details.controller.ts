@@ -2,60 +2,60 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
-  cloneMilestoneBodySchema,
-  createMilestoneCustomFieldBodySchema,
-  createMilestoneWithActorBodySchema,
-  milestoneCommentBodySchema,
-  milestoneCommentDeleteQuerySchema,
-  milestoneCommentVisibilityBodySchema,
-  milestoneCommentParamsSchema,
-  milestoneCommentUpdateBodySchema,
-  milestoneDetailParamsSchema,
-  milestoneFieldParamsSchema,
-  setMilestoneCustomFieldsBodySchema,
-  updateMilestoneCustomFieldBodySchema,
-  updateMilestoneWithActorBodySchema,
-} from './milestone-details.schemas.js'
-import * as service from './milestone-details.service.js'
-import * as workspaceService from './milestone-workspace.service.js'
+  cloneGoalBodySchema,
+  createGoalCustomFieldBodySchema,
+  createGoalWithActorBodySchema,
+  goalCommentBodySchema,
+  goalCommentDeleteQuerySchema,
+  goalCommentVisibilityBodySchema,
+  goalCommentParamsSchema,
+  goalCommentUpdateBodySchema,
+  goalDetailParamsSchema,
+  goalFieldParamsSchema,
+  setGoalCustomFieldsBodySchema,
+  updateGoalCustomFieldBodySchema,
+  updateGoalWithActorBodySchema,
+} from './goal-details.schemas.js'
+import * as service from './goal-details.service.js'
+import * as workspaceService from './goal-workspace.service.js'
 import { organizationParamsSchema } from './work-structure.schemas.js'
-import { milestoneWorkspaceQuerySchema } from './work-structure.schemas.js'
+import { goalWorkspaceQuerySchema } from './work-structure.schemas.js'
 
-export async function createMilestone(req: Request, res: Response) {
+export async function createGoal(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.createMilestone(
+    await service.createGoal(
       organizationId,
-      createMilestoneWithActorBodySchema.parse(req.body)
+      createGoalWithActorBodySchema.parse(req.body)
     ),
     201
   )
 }
 
-export async function updateMilestone(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+export async function updateGoal(req: Request, res: Response) {
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.updateMilestone(
+    await service.updateGoal(
       organizationId,
       id,
-      updateMilestoneWithActorBodySchema.parse(req.body)
+      updateGoalWithActorBodySchema.parse(req.body)
     )
   )
 }
 
 export async function retrieveSummary(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.milestoneSummary(organizationId, id)
+    await service.goalSummary(organizationId, id)
   )
 }
 
 export async function retrieveWorkspace(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
-  const query = milestoneWorkspaceQuerySchema.parse(req.query)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
+  const query = goalWorkspaceQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
     await workspaceService.retrieve(organizationId, id, {
@@ -66,29 +66,29 @@ export async function retrieveWorkspace(req: Request, res: Response) {
 }
 
 export async function listComments(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
     await service.listComments(organizationId, id),
-    `/v1/organizations/${organizationId}/milestones/${id}/comments`
+    `/v1/organizations/${organizationId}/goals/${id}/comments`
   )
 }
 
 export async function createComment(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
     await service.createComment(
       organizationId,
       id,
-      milestoneCommentBodySchema.parse(req.body)
+      goalCommentBodySchema.parse(req.body)
     ),
     201
   )
 }
 
 export async function updateComment(req: Request, res: Response) {
-  const { organizationId, id, commentId } = milestoneCommentParamsSchema.parse(
+  const { organizationId, id, commentId } = goalCommentParamsSchema.parse(
     req.params
   )
   return sendProjectsResult(
@@ -97,16 +97,16 @@ export async function updateComment(req: Request, res: Response) {
       organizationId,
       id,
       commentId,
-      milestoneCommentUpdateBodySchema.parse(req.body)
+      goalCommentUpdateBodySchema.parse(req.body)
     )
   )
 }
 
 export async function removeComment(req: Request, res: Response) {
-  const { organizationId, id, commentId } = milestoneCommentParamsSchema.parse(
+  const { organizationId, id, commentId } = goalCommentParamsSchema.parse(
     req.params
   )
-  const { actorUserId } = milestoneCommentDeleteQuerySchema.parse(req.query)
+  const { actorUserId } = goalCommentDeleteQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
     await service.deleteComment(organizationId, id, commentId, actorUserId)
@@ -114,11 +114,11 @@ export async function removeComment(req: Request, res: Response) {
 }
 
 export async function listEvents(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
     await service.listEvents(organizationId, id),
-    `/v1/organizations/${organizationId}/milestones/${id}/events`
+    `/v1/organizations/${organizationId}/goals/${id}/events`
   )
 }
 
@@ -127,7 +127,7 @@ export async function listCustomFields(req: Request, res: Response) {
   return sendProjectsList(
     res,
     await service.listCustomFields(organizationId),
-    `/v1/organizations/${organizationId}/milestone-custom-fields`
+    `/v1/organizations/${organizationId}/goal-custom-fields`
   )
 }
 
@@ -137,14 +137,14 @@ export async function createCustomField(req: Request, res: Response) {
     res,
     await service.createCustomField(
       organizationId,
-      createMilestoneCustomFieldBodySchema.parse(req.body)
+      createGoalCustomFieldBodySchema.parse(req.body)
     ),
     201
   )
 }
 
 export async function updateCustomField(req: Request, res: Response) {
-  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(
+  const { organizationId, fieldId } = goalFieldParamsSchema.parse(
     req.params
   )
   return sendProjectsResult(
@@ -152,13 +152,13 @@ export async function updateCustomField(req: Request, res: Response) {
     await service.updateCustomField(
       organizationId,
       fieldId,
-      updateMilestoneCustomFieldBodySchema.parse(req.body)
+      updateGoalCustomFieldBodySchema.parse(req.body)
     )
   )
 }
 
 export async function removeCustomField(req: Request, res: Response) {
-  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(
+  const { organizationId, fieldId } = goalFieldParamsSchema.parse(
     req.params
   )
   return sendProjectsResult(
@@ -168,48 +168,48 @@ export async function removeCustomField(req: Request, res: Response) {
 }
 
 export async function listCustomFieldValues(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
     await service.listCustomFieldValues(organizationId, id),
-    `/v1/organizations/${organizationId}/milestones/${id}/custom-field-values`
+    `/v1/organizations/${organizationId}/goals/${id}/custom-field-values`
   )
 }
 
 export async function setCustomFieldValues(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
     await service.setCustomFieldValues(
       organizationId,
       id,
-      setMilestoneCustomFieldsBodySchema.parse(req.body)
+      setGoalCustomFieldsBodySchema.parse(req.body)
     ),
-    `/v1/organizations/${organizationId}/milestones/${id}/custom-field-values`
+    `/v1/organizations/${organizationId}/goals/${id}/custom-field-values`
   )
 }
 
-export async function cloneMilestone(req: Request, res: Response) {
-  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+export async function cloneGoal(req: Request, res: Response) {
+  const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.cloneMilestone(
+    await service.cloneGoal(
       organizationId,
       id,
-      cloneMilestoneBodySchema.parse(req.body)
+      cloneGoalBodySchema.parse(req.body)
     ),
     201
   )
 }
 
 export async function setCommentVisibility(req: Request, res: Response) {
-  const { organizationId, id, commentId } = milestoneCommentParamsSchema.parse(
+  const { organizationId, id, commentId } = goalCommentParamsSchema.parse(
     req.params
   )
-  const { clientVisible } = milestoneCommentVisibilityBodySchema.parse(req.body)
+  const { clientVisible } = goalCommentVisibilityBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.setMilestoneCommentVisibility(
+    await service.setGoalCommentVisibility(
       organizationId,
       id,
       commentId,

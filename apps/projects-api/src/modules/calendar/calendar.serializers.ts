@@ -18,7 +18,7 @@ export type ProjectEventLinkRow = {
   eventId: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   issueId: string | null
   kind: string
   createdAt: Timestamp
@@ -27,7 +27,7 @@ export type ProjectEventLinkRow = {
 
 export type WorkReminderTarget = {
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   eventId: string | null
 }
 
@@ -53,8 +53,8 @@ export function workReminderTarget(reminder: WorkReminder): WorkReminderTarget {
   const isProjects = context?.service === 'projects'
   return {
     issueId: isProjects && context?.resource === 'issue' ? context.id : null,
-    milestoneId:
-      isProjects && context?.resource === 'milestone' ? context.id : null,
+    goalId:
+      isProjects && context?.resource === 'goal' ? context.id : null,
     eventId: isProjects && context?.resource === 'event' ? context.id : null,
   }
 }
@@ -139,7 +139,7 @@ export type SerializedEvent = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   issueId: string | null
   kind: string
   title: string
@@ -159,7 +159,7 @@ export type SerializedReminder = {
   id: string
   tenantId: string
   issueId: string | null
-  milestoneId: string | null
+  goalId: string | null
   eventId: string | null
   remindAt: number | null
   offsetMinutesBeforeDue: number | null
@@ -176,7 +176,7 @@ export type SerializedDueReminder = SerializedReminder & {
 }
 
 export type CalendarEntryKind =
-  'project' | 'milestone' | 'work-item' | 'event' | 'meeting'
+  'project' | 'goal' | 'work-item' | 'event' | 'meeting'
 
 export type SerializedCalendarEntry = {
   object: 'calendar-entry'
@@ -292,7 +292,7 @@ export function serializeWorkEvent(
     id: event.id,
     tenantId: link.tenantId,
     projectId: link.projectId,
-    milestoneId: link.milestoneId,
+    goalId: link.goalId,
     issueId: link.issueId,
     kind: link.kind,
     title: event.title,
@@ -321,7 +321,7 @@ export function serializeReminder(
     id: reminder.id,
     tenantId,
     issueId: target.issueId,
-    milestoneId: target.milestoneId,
+    goalId: target.goalId,
     eventId: target.eventId,
     remindAt: reminder.remindAt,
     offsetMinutesBeforeDue: reminder.offsetMinutesBeforeDue,

@@ -13,16 +13,16 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       retrieveIssue: vi.fn(),
       listIssueComments: vi.fn(),
       createIssueComment: vi.fn(),
-      listMilestones: vi.fn(),
-      retrieveMilestone: vi.fn(),
-      listMilestoneComments: vi.fn(),
-      createMilestoneComment: vi.fn(),
+      listGoals: vi.fn(),
+      retrieveGoal: vi.fn(),
+      listGoalComments: vi.fn(),
+      createGoalComment: vi.fn(),
       listDiscussions: vi.fn(),
       retrieveDiscussion: vi.fn(),
       createDiscussionPost: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
-      getTimeByMilestone: vi.fn(),
+      getTimeByGoal: vi.fn(),
       listInvoices: vi.fn(),
     },
   })
@@ -107,13 +107,13 @@ beforeEach(() => {
     },
     error: null,
   })
-  portalService.createMilestoneComment.mockResolvedValue({
+  portalService.createGoalComment.mockResolvedValue({
     data: {
-      object: 'portal.milestone-comment',
+      object: 'portal.goal-comment',
       id: 'mcm_1',
-      milestoneId: 'mls_1',
+      goalId: 'mls_1',
       authorUserId: 'usr_client',
-      body: 'Milestone note',
+      body: 'Goal note',
       createdAt: 1787767400,
       updatedAt: 1787767400,
     },
@@ -177,34 +177,34 @@ describe('portal write routes', () => {
     expect(portalService.createIssueComment).not.toHaveBeenCalled()
   })
 
-  it('creates a milestone comment behind the portal grant with 201', async () => {
+  it('creates a goal comment behind the portal grant with 201', async () => {
     const { status, body } = await requestJson(
       'POST',
-      `${BASE}/milestones/mls_1/comments`,
+      `${BASE}/goals/mls_1/comments`,
       {
-        body: 'Milestone note',
+        body: 'Goal note',
       }
     )
 
     expect(status).toBe(201)
-    expect(portalService.createMilestoneComment).toHaveBeenCalledTimes(1)
-    expect(body.data.object).toBe('portal.milestone-comment')
+    expect(portalService.createGoalComment).toHaveBeenCalledTimes(1)
+    expect(body.data.object).toBe('portal.goal-comment')
     expect(body.data).not.toHaveProperty('tenantId')
   })
 
-  it('rejects portal milestone writes without a live grant', async () => {
+  it('rejects portal goal writes without a live grant', async () => {
     grantsRepo.resolveActiveGrant.mockResolvedValue(null)
 
     const { status } = await requestJson(
       'POST',
-      `${BASE}/milestones/mls_1/comments`,
+      `${BASE}/goals/mls_1/comments`,
       {
-        body: 'Milestone note',
+        body: 'Goal note',
       }
     )
 
     expect(status).toBe(404)
-    expect(portalService.createMilestoneComment).not.toHaveBeenCalled()
+    expect(portalService.createGoalComment).not.toHaveBeenCalled()
   })
 
   it('creates a discussion post behind the portal grant with 201', async () => {

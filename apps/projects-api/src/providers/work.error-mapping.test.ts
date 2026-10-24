@@ -14,7 +14,7 @@ vi.mock('../platform/logger.js', () => ({
 const {
   projectsEventWorkContext,
   projectsIssueWorkContext,
-  projectsMilestoneWorkContext,
+  projectsGoalWorkContext,
   workErrorToProjects,
 } = await import('./work.js')
 
@@ -31,10 +31,10 @@ describe('projects work contexts', () => {
     })
   })
 
-  it('builds the milestone context triple', () => {
-    expect(projectsMilestoneWorkContext('ms_1')).toEqual({
+  it('builds the goal context triple', () => {
+    expect(projectsGoalWorkContext('ms_1')).toEqual({
       service: 'projects',
-      resource: 'milestone',
+      resource: 'goal',
       id: 'ms_1',
     })
   })

@@ -12,8 +12,8 @@ const {
   tenants,
   projects,
   issues,
-  milestoneDetailsRepo,
-  milestoneListRepo,
+  goalDetailsRepo,
+  goalListRepo,
 } = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
@@ -60,38 +60,38 @@ const {
     unassignIssueFromCycle: vi.fn(),
   },
   workStructureRepo: {
-    listMilestones: vi.fn(),
-    retrieveMilestone: vi.fn(),
-    retrieveMilestoneByKey: vi.fn(),
-    createMilestone: vi.fn(),
-    updateMilestone: vi.fn(),
-    deleteMilestone: vi.fn(),
+    listGoals: vi.fn(),
+    retrieveGoal: vi.fn(),
+    retrieveGoalByKey: vi.fn(),
+    createGoal: vi.fn(),
+    updateGoal: vi.fn(),
+    deleteGoal: vi.fn(),
     listCycles: vi.fn(),
     retrieveCycle: vi.fn(),
   },
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
   issues: { resolveIssue: vi.fn() },
-  milestoneDetailsRepo: {
-    milestoneProgress: vi.fn(),
-    listMilestoneComments: vi.fn(),
-    retrieveMilestoneComment: vi.fn(),
-    createMilestoneComment: vi.fn(),
-    updateMilestoneComment: vi.fn(),
-    deleteMilestoneComment: vi.fn(),
-    listMilestoneEvents: vi.fn(),
-    createMilestoneEvent: vi.fn(),
-    listMilestoneCustomFields: vi.fn(),
-    retrieveMilestoneCustomField: vi.fn(),
-    retrieveMilestoneCustomFieldByKey: vi.fn(),
-    createMilestoneCustomField: vi.fn(),
-    updateMilestoneCustomField: vi.fn(),
-    archiveMilestoneCustomField: vi.fn(),
-    listMilestoneCustomFieldValues: vi.fn(),
-    upsertMilestoneCustomFieldValue: vi.fn(),
-    clearMilestoneCustomFieldValue: vi.fn(),
+  goalDetailsRepo: {
+    goalProgress: vi.fn(),
+    listGoalComments: vi.fn(),
+    retrieveGoalComment: vi.fn(),
+    createGoalComment: vi.fn(),
+    updateGoalComment: vi.fn(),
+    deleteGoalComment: vi.fn(),
+    listGoalEvents: vi.fn(),
+    createGoalEvent: vi.fn(),
+    listGoalCustomFields: vi.fn(),
+    retrieveGoalCustomField: vi.fn(),
+    retrieveGoalCustomFieldByKey: vi.fn(),
+    createGoalCustomField: vi.fn(),
+    updateGoalCustomField: vi.fn(),
+    archiveGoalCustomField: vi.fn(),
+    listGoalCustomFieldValues: vi.fn(),
+    upsertGoalCustomFieldValue: vi.fn(),
+    clearGoalCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  goalListRepo: { listOrganizationGoals: vi.fn() },
 }))
 
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
@@ -100,8 +100,8 @@ vi.mock('../work-structure.repository.js', () => workStructureRepo)
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../../projects/index.js', () => projects)
 vi.mock('../../issues/index.js', () => issues)
-vi.mock('../milestone-details.repository.js', () => milestoneDetailsRepo)
-vi.mock('../milestone-list.repository.js', () => milestoneListRepo)
+vi.mock('../goal-details.repository.js', () => goalDetailsRepo)
+vi.mock('../goal-list.repository.js', () => goalListRepo)
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -114,7 +114,7 @@ const { createWorkStructureRouter } =
 const SECOND = 1787767200n
 const tenant = { id: 'prjten_1', organizationId: 'org_1' }
 const project = { id: 'prj_1', tenantId: tenant.id, key: 'CONSOLE' }
-const milestone = {
+const goal = {
   id: 'ms_1',
   tenantId: tenant.id,
   projectId: project.id,
@@ -135,7 +135,7 @@ const taskListRow = {
   id: 'tl_1',
   tenantId: tenant.id,
   projectId: project.id,
-  milestoneId: null,
+  goalId: null,
   name: 'Backend',
   description: null,
   ownerUserId: null,
@@ -148,11 +148,11 @@ const taskListRow = {
   updatedAt: SECOND,
 }
 
-const milestonedTaskListRow = {
+const goaldTaskListRow = {
   ...taskListRow,
   id: 'tl_2',
-  milestoneId: 'ms_1',
-  name: 'Milestoned work',
+  goalId: 'ms_1',
+  name: 'Goald work',
   position: 1,
 }
 
@@ -217,8 +217,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   projects.resolveProject.mockResolvedValue(project)
-  workStructureRepo.listMilestones.mockResolvedValue([])
-  workStructureRepo.retrieveMilestone.mockResolvedValue(null)
+  workStructureRepo.listGoals.mockResolvedValue([])
+  workStructureRepo.retrieveGoal.mockResolvedValue(null)
   taskListsRepo.listTaskLists.mockResolvedValue([])
   taskListsRepo.retrieveTaskList.mockResolvedValue(null)
   taskListsRepo.taskListProgress.mockResolvedValue({ total: 0, completed: 0 })
@@ -229,7 +229,7 @@ beforeEach(() => {
       ownerUserId: null,
       startDate: null,
       targetDate: null,
-      milestoneId: null,
+      goalId: null,
       position: 0,
       archivedAt: null,
       deletedAt: null,
@@ -370,18 +370,18 @@ describe('task-list routes', () => {
     expect(taskListsRepo.createTaskList).not.toHaveBeenCalled()
   })
 
-  it('rejects a task-list create when the milestone belongs to another project', async () => {
-    workStructureRepo.retrieveMilestone.mockResolvedValue({
-      ...milestone,
+  it('rejects a task-list create when the goal belongs to another project', async () => {
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      ...goal,
       projectId: 'prj_other',
     })
     const { status, body } = await requestJson(
       'POST',
       `${ORG}/projects/prj_1/task-lists`,
-      { name: 'Bad milestone', milestoneId: 'ms_1' }
+      { name: 'Bad goal', goalId: 'ms_1' }
     )
     expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/milestone-not-found')
+    expect(body.error.code).toBe('projects/goal-not-found')
   })
 
   it('returns identity-unavailable when creating under an unknown org', async () => {
@@ -518,10 +518,10 @@ describe('task-list routes', () => {
   it('reorders task lists by ordered ids', async () => {
     taskListsRepo.retrieveTaskList
       .mockResolvedValueOnce(taskListRow)
-      .mockResolvedValueOnce(milestonedTaskListRow)
+      .mockResolvedValueOnce(goaldTaskListRow)
     taskListsRepo.listTaskLists.mockResolvedValue([
       taskListRow,
-      milestonedTaskListRow,
+      goaldTaskListRow,
     ])
     const { status, body } = await requestJson(
       'PUT',
@@ -562,8 +562,8 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
-  it('moves issues into a task list and applies the milestone rule', async () => {
-    taskListsRepo.retrieveTaskList.mockResolvedValue(milestonedTaskListRow)
+  it('moves issues into a task list and applies the goal rule', async () => {
+    taskListsRepo.retrieveTaskList.mockResolvedValue(goaldTaskListRow)
     const { status, body } = await requestJson(
       'POST',
       `${ORG}/task-lists/tl_2/issues`,
@@ -572,12 +572,12 @@ describe('task-list routes', () => {
     expect(status).toBe(200)
     expect(taskListsRepo.assignIssuesToTaskList).toHaveBeenCalledWith(
       tenant.id,
-      milestonedTaskListRow,
+      goaldTaskListRow,
       ['iss_1', 'iss_2'],
       null,
       expect.any(BigInt)
     )
-    expect(body.data.milestoneId).toBe('ms_1')
+    expect(body.data.goalId).toBe('ms_1')
   })
 
   it('maps move-issues with an unknown list to 404', async () => {
@@ -590,20 +590,20 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
-  it('returns a work breakdown with milestones, unmilestoned lists, and unlisted items', async () => {
-    workStructureRepo.listMilestones.mockResolvedValue([milestone])
+  it('returns a work breakdown with goals, ungoald lists, and unlisted items', async () => {
+    workStructureRepo.listGoals.mockResolvedValue([goal])
     taskListsRepo.listTaskLists.mockResolvedValue([
       taskListRow,
-      milestonedTaskListRow,
+      goaldTaskListRow,
     ])
     taskListsRepo.listProjectIssuesForBreakdown.mockResolvedValue([
       {
         id: 'iss_1',
         identifier: 'CONSOLE-1',
-        title: 'Root in milestoned list',
+        title: 'Root in goald list',
         status: 'todo',
         taskListId: 'tl_2',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         parentIssueId: null,
       },
       {
@@ -612,7 +612,7 @@ describe('task-list routes', () => {
         title: 'Child of iss_1',
         status: 'todo',
         taskListId: 'tl_2',
-        milestoneId: 'ms_1',
+        goalId: 'ms_1',
         parentIssueId: 'iss_1',
       },
       {
@@ -621,7 +621,7 @@ describe('task-list routes', () => {
         title: 'Unlisted root',
         status: 'todo',
         taskListId: null,
-        milestoneId: null,
+        goalId: null,
         parentIssueId: null,
       },
     ])
@@ -632,9 +632,9 @@ describe('task-list routes', () => {
     expect(status).toBe(200)
     expect(body.data.object).toBe('work-breakdown')
     expect(body.data.projectId).toBe('prj_1')
-    expect(body.data.milestones).toHaveLength(1)
-    expect(body.data.milestones[0].taskLists).toHaveLength(1)
-    expect(body.data.milestones[0].taskLists[0].issues[0]).toMatchObject({
+    expect(body.data.goals).toHaveLength(1)
+    expect(body.data.goals[0].taskLists).toHaveLength(1)
+    expect(body.data.goals[0].taskLists[0].issues[0]).toMatchObject({
       id: 'iss_1',
       subIssueCount: 1,
     })

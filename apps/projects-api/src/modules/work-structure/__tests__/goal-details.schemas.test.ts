@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  cloneMilestoneBodySchema,
-  createMilestoneCustomFieldBodySchema,
-  createMilestoneWithActorBodySchema,
-  milestoneCommentBodySchema,
-  updateMilestoneWithActorBodySchema,
-} from '../milestone-details.schemas.js'
+  cloneGoalBodySchema,
+  createGoalCustomFieldBodySchema,
+  createGoalWithActorBodySchema,
+  goalCommentBodySchema,
+  updateGoalWithActorBodySchema,
+} from '../goal-details.schemas.js'
 
-describe('Milestone detail schemas', () => {
-  it('accepts Milestone create metadata with an opaque owner and server actor', () => {
+describe('Goal detail schemas', () => {
+  it('accepts Goal create metadata with an opaque owner and server actor', () => {
     expect(
-      createMilestoneWithActorBodySchema.parse({
+      createGoalWithActorBodySchema.parse({
         projectId: 'prj_1',
         key: 'launch',
         name: 'Launch',
@@ -25,25 +25,25 @@ describe('Milestone detail schemas', () => {
     })
   })
 
-  it('does not treat actor identity alone as a Milestone update', () => {
+  it('does not treat actor identity alone as a Goal update', () => {
     expect(
-      updateMilestoneWithActorBodySchema.safeParse({ actorUserId: 'usr_actor' })
+      updateGoalWithActorBodySchema.safeParse({ actorUserId: 'usr_actor' })
         .success
     ).toBe(false)
   })
 
-  it('accepts a real Milestone update alongside actor identity', () => {
+  it('accepts a real Goal update alongside actor identity', () => {
     expect(
-      updateMilestoneWithActorBodySchema.safeParse({
+      updateGoalWithActorBodySchema.safeParse({
         status: 'completed',
         actorUserId: 'usr_actor',
       }).success
     ).toBe(true)
   })
 
-  it('requires valid options for select Milestone fields', () => {
+  it('requires valid options for select Goal fields', () => {
     expect(
-      createMilestoneCustomFieldBodySchema.safeParse({
+      createGoalCustomFieldBodySchema.safeParse({
         key: 'risk',
         label: 'Risk',
         fieldType: 'select',
@@ -51,7 +51,7 @@ describe('Milestone detail schemas', () => {
     ).toBe(false)
 
     expect(
-      createMilestoneCustomFieldBodySchema.safeParse({
+      createGoalCustomFieldBodySchema.safeParse({
         key: 'risk',
         label: 'Risk',
         fieldType: 'select',
@@ -65,7 +65,7 @@ describe('Milestone detail schemas', () => {
 
   it('rejects duplicate select option keys', () => {
     expect(
-      createMilestoneCustomFieldBodySchema.safeParse({
+      createGoalCustomFieldBodySchema.safeParse({
         key: 'risk',
         label: 'Risk',
         fieldType: 'select',
@@ -77,21 +77,21 @@ describe('Milestone detail schemas', () => {
     ).toBe(false)
   })
 
-  it('keeps Milestone comments bounded and clone keys normalized', () => {
+  it('keeps Goal comments bounded and clone keys normalized', () => {
     expect(
-      milestoneCommentBodySchema.safeParse({
+      goalCommentBodySchema.safeParse({
         body: 'Ready to ship',
         authorUserId: 'usr_1',
       }).success
     ).toBe(true)
     expect(
-      milestoneCommentBodySchema.safeParse({
+      goalCommentBodySchema.safeParse({
         body: 'x'.repeat(10_001),
         authorUserId: 'usr_1',
       }).success
     ).toBe(false)
     expect(
-      cloneMilestoneBodySchema.safeParse({
+      cloneGoalBodySchema.safeParse({
         key: 'Launch Copy',
         name: 'Launch copy',
       }).success

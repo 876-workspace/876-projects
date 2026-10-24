@@ -11,10 +11,10 @@ export const portalIssueParamsSchema = z.strictObject({
   issueRef: z.string().trim().min(1),
 })
 
-export const portalMilestoneParamsSchema = z.strictObject({
+export const portalGoalParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
-  milestoneId: z.string().trim().min(1),
+  goalId: z.string().trim().min(1),
 })
 
 export const portalDiscussionParamsSchema = z.strictObject({

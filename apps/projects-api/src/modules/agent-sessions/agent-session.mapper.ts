@@ -56,7 +56,7 @@ export function mapSession(
     issueId: row.run.issueId,
     issueKey: row.run.issue.identifier,
     runId: row.runId,
-    goalId: row.run.issue.milestoneId,
+    goalId: row.run.issue.goalId,
     title: row.sessionTitle!,
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state: row.sessionOutcome

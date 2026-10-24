@@ -277,25 +277,25 @@ export async function instantiateInTransaction(
       })
     }
 
-    const milestoneIdByMilestone: Array<string | null> = []
-    for (const plannedMilestone of input.plan.milestones) {
-      const milestone = await tx.milestone.create({
+    const goalIdByGoal: Array<string | null> = []
+    for (const plannedGoal of input.plan.goals) {
+      const goal = await tx.goal.create({
         data: {
-          id: generateId('milestone'),
+          id: generateId('goal'),
           tenantId: input.tenantId,
           projectId,
-          key: plannedMilestone.key,
-          name: plannedMilestone.name,
-          description: plannedMilestone.description,
+          key: plannedGoal.key,
+          name: plannedGoal.name,
+          description: plannedGoal.description,
           status: 'open',
-          startDate: nullableToDbUnixSeconds(plannedMilestone.start),
-          targetDate: nullableToDbUnixSeconds(plannedMilestone.end),
-          position: plannedMilestone.position,
+          startDate: nullableToDbUnixSeconds(plannedGoal.start),
+          targetDate: nullableToDbUnixSeconds(plannedGoal.end),
+          position: plannedGoal.position,
           createdAt: input.now,
           updatedAt: input.now,
         },
       })
-      milestoneIdByMilestone.push(milestone.id)
+      goalIdByGoal.push(goal.id)
     }
 
     const taskListIdByIndex: Array<string | null> = []
@@ -305,10 +305,10 @@ export async function instantiateInTransaction(
           id: generateId('taskList'),
           tenantId: input.tenantId,
           projectId,
-          milestoneId:
-            list.milestoneIndex === null
+          goalId:
+            list.goalIndex === null
               ? null
-              : (milestoneIdByMilestone[list.milestoneIndex] ?? null),
+              : (goalIdByGoal[list.goalIndex] ?? null),
           name: list.name,
           description: list.description,
           startDate: nullableToDbUnixSeconds(list.start),
@@ -336,10 +336,10 @@ export async function instantiateInTransaction(
           workflowStateId: item.workflowStateId,
           typeKey: item.typeKey,
           workItemTypeId: item.workItemTypeId,
-          milestoneId:
-            item.milestoneIndex === null
+          goalId:
+            item.goalIndex === null
               ? null
-              : (milestoneIdByMilestone[item.milestoneIndex] ?? null),
+              : (goalIdByGoal[item.goalIndex] ?? null),
           taskListId:
             item.taskListIndex === null
               ? null
@@ -411,10 +411,10 @@ export async function instantiateInTransaction(
           tenantId: input.tenantId,
           projectId,
           scope: budget.scope,
-          milestoneId:
-            budget.milestoneIndex === null
+          goalId:
+            budget.goalIndex === null
               ? null
-              : (milestoneIdByMilestone[budget.milestoneIndex] ?? null),
+              : (goalIdByGoal[budget.goalIndex] ?? null),
           userId: null,
           amountMinor: budget.amountMinor,
           hours: budget.hours,

@@ -41,12 +41,12 @@ const STATE_RANK: Record<DocsCoverageState, number> = {
 }
 
 // M22 backfill domain priority: Live first, then delivery/Run/Execution,
-// Issues/Goals/Milestones, MCP/runtime tracking, Docs itself, everything
+// Issues/Goals, MCP/runtime tracking, Docs itself, everything
 // else. Matched against the entity key and name.
 const DOMAIN_PATTERNS: Array<{ rank: number; match: RegExp }> = [
   { rank: 0, match: /\blive\b/ },
   { rank: 1, match: /deliver|\brun\b|execut/ },
-  { rank: 2, match: /issue|goal|milestone/ },
+  { rank: 2, match: /issue|goal/ },
   { rank: 3, match: /\bmcp\b|runtime|harness|track/ },
   { rank: 4, match: /docs|guide/ },
 ]

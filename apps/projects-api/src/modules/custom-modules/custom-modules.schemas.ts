@@ -25,7 +25,7 @@ export const CUSTOM_MODULE_LINK_TARGETS = [
   'record',
   'work-item',
   'project',
-  'milestone',
+  'goal',
 ] as const
 export const customModuleLinkTargetSchema = z.enum(CUSTOM_MODULE_LINK_TARGETS)
 

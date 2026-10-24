@@ -126,8 +126,8 @@ async function resolveCatalogs(
 
 function planTargetDate(plan: MaterializePlan): number | null {
   const candidates: number[] = []
-  for (const milestone of plan.milestones) {
-    if (milestone.end !== null) candidates.push(milestone.end)
+  for (const goal of plan.goals) {
+    if (goal.end !== null) candidates.push(goal.end)
   }
   for (const item of plan.workItems) {
     if (item.dueDate !== null) candidates.push(item.dueDate)
@@ -261,15 +261,15 @@ async function captureProjectDefinition(
     targetDate: bigint | number | null
   }
 ): Promise<TemplateDefinition> {
-  const [milestones, taskLists, customFields, budgets, billing] =
+  const [goals, taskLists, customFields, budgets, billing] =
     await Promise.all([
-      workStructure.listMilestones(organizationId, source.id),
+      workStructure.listGoals(organizationId, source.id),
       workStructure.listTaskLists(organizationId, source.id, false),
       workStructure.listCustomFields(organizationId),
       finance.listBudgets(organizationId, source.id),
       finance.getBilling(organizationId, source.id),
     ])
-  if (milestones.error) throw new CaptureError(milestones.error)
+  if (goals.error) throw new CaptureError(goals.error)
   if (taskLists.error) throw new CaptureError(taskLists.error)
   if (customFields.error) throw new CaptureError(customFields.error)
   if (budgets.error) throw new CaptureError(budgets.error)
@@ -300,7 +300,7 @@ async function captureProjectDefinition(
         priority: item.priority,
         estimate: item.estimate,
         labelNames: item.labels.map((label) => label.name),
-        milestoneId: item.milestone?.id ?? null,
+        goalId: item.goal?.id ?? null,
         taskListId: item.taskListId,
         parentIssueId: item.parentIssueId,
         plannedStartDate: item.plannedStartDate,
@@ -334,18 +334,18 @@ async function captureProjectDefinition(
       billingFixedFeeAmount:
         billing.error || !billing.data ? null : billing.data.fixedFeeAmount,
     },
-    milestones: milestones.data.map((milestone) => ({
-      id: milestone.id,
-      key: milestone.key,
-      name: milestone.name,
-      description: milestone.description,
-      startDate: milestone.startDate,
-      targetDate: milestone.targetDate,
-      position: milestone.position,
+    goals: goals.data.map((goal) => ({
+      id: goal.id,
+      key: goal.key,
+      name: goal.name,
+      description: goal.description,
+      startDate: goal.startDate,
+      targetDate: goal.targetDate,
+      position: goal.position,
     })),
     taskLists: taskLists.data.map((list) => ({
       id: list.id,
-      milestoneId: list.milestoneId,
+      goalId: list.goalId,
       name: list.name,
       description: list.description,
       startDate: list.startDate,
@@ -361,7 +361,7 @@ async function captureProjectDefinition(
     })),
     budgets: budgets.data.map((budget) => ({
       scope: budget.scope,
-      milestoneId: budget.milestoneId,
+      goalId: budget.goalId,
       amountMinor: budget.amountMinor,
       hours: budget.hours,
       thresholdPercent: budget.thresholdPercent,
@@ -621,11 +621,11 @@ export async function previewTemplate(
   return {
     data: serializeTemplatePreview({
       startDate: body.startDate,
-      milestones: planned.plan.milestones.map((milestone) => ({
-        ref: milestone.ref,
-        name: milestone.name,
-        start: milestone.start,
-        end: milestone.end,
+      goals: planned.plan.goals.map((goal) => ({
+        ref: goal.ref,
+        name: goal.name,
+        start: goal.start,
+        end: goal.end,
       })),
       workItems: planned.plan.workItems.map((item) => ({
         ref: item.ref,

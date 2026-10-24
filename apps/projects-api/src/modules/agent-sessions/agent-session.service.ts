@@ -158,7 +158,7 @@ async function replaceTasks(
           projectId: row.run.projectId,
           issueId: row.run.issueId,
           planId: null,
-          milestoneKey: null,
+          goalKey: null,
           parentTaskId: null,
           key: null,
           title: task.title,
@@ -248,7 +248,7 @@ export function start(
       if (!project) return fail('projects/project-not-found')
       if (
         input.goalId &&
-        !(await tx.milestone.findFirst({
+        !(await tx.goal.findFirst({
           where: { tenantId, projectId: project.id, id: input.goalId },
         }))
       )
@@ -281,7 +281,7 @@ export function start(
             projectId: project.id,
             title: input.title,
             description: input.summary ?? null,
-            milestoneId: input.goalId ?? null,
+            goalId: input.goalId ?? null,
             status: state.key,
             workflowStateId: state.id,
             typeKey: type.key,

@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import {
   serializeCustomField,
   serializeCustomFieldValue,
-  serializeMilestone,
+  serializeGoal,
   serializeWorkflowState,
   serializeWorkItemType,
   type CustomFieldRow,
   type CustomFieldValueRow,
-  type MilestoneRow,
+  type GoalRow,
   type WorkflowStateRow,
   type WorkItemTypeRow,
 } from '../work-structure.serializers.js'
@@ -56,7 +56,7 @@ function workflowStateRow(
   }
 }
 
-function milestoneRow(overrides: Partial<MilestoneRow> = {}): MilestoneRow {
+function goalRow(overrides: Partial<GoalRow> = {}): GoalRow {
   return {
     id: 'ms_1',
     tenantId: 'prjten_1',
@@ -174,37 +174,37 @@ describe('serializeWorkflowState', () => {
   })
 })
 
-describe('serializeMilestone', () => {
-  it('emits the milestone discriminator with nullable dates as seconds', () => {
-    const serialized = serializeMilestone(milestoneRow())
+describe('serializeGoal', () => {
+  it('emits the goal discriminator with nullable dates as seconds', () => {
+    const serialized = serializeGoal(goalRow())
 
-    expect(serialized.object).toBe('projects.milestone')
+    expect(serialized.object).toBe('projects.goal')
     expect(serialized.ownerUserId).toBeNull()
     expect(serialized.startDate).toBe(SECOND)
     expect(serialized.targetDate).toBe(SECOND + 100000)
     expect(serialized.completedAt).toBeNull()
   })
 
-  it('carries the opaque Milestone owner', () => {
-    const serialized = serializeMilestone(
-      milestoneRow({ ownerUserId: 'usr_milestone_owner' })
+  it('carries the opaque Goal owner', () => {
+    const serialized = serializeGoal(
+      goalRow({ ownerUserId: 'usr_goal_owner' })
     )
 
-    expect(serialized.ownerUserId).toBe('usr_milestone_owner')
+    expect(serialized.ownerUserId).toBe('usr_goal_owner')
   })
 
-  it('renders an undated milestone with null dates', () => {
-    const serialized = serializeMilestone(
-      milestoneRow({ startDate: null, targetDate: null })
+  it('renders an undated goal with null dates', () => {
+    const serialized = serializeGoal(
+      goalRow({ startDate: null, targetDate: null })
     )
 
     expect(serialized.startDate).toBeNull()
     expect(serialized.targetDate).toBeNull()
   })
 
-  it('renders a completed milestone with its completion second', () => {
-    const serialized = serializeMilestone(
-      milestoneRow({ status: 'completed', completedAt: BigInt(SECOND + 200) })
+  it('renders a completed goal with its completion second', () => {
+    const serialized = serializeGoal(
+      goalRow({ status: 'completed', completedAt: BigInt(SECOND + 200) })
     )
 
     expect(serialized.status).toBe('completed')
@@ -213,13 +213,13 @@ describe('serializeMilestone', () => {
 
   it('does not expose a stale completion timestamp after cancel or reopen', () => {
     expect(
-      serializeMilestone(
-        milestoneRow({ status: 'canceled', completedAt: BigInt(SECOND + 200) })
+      serializeGoal(
+        goalRow({ status: 'canceled', completedAt: BigInt(SECOND + 200) })
       ).completedAt
     ).toBeNull()
     expect(
-      serializeMilestone(
-        milestoneRow({ status: 'open', completedAt: BigInt(SECOND + 200) })
+      serializeGoal(
+        goalRow({ status: 'open', completedAt: BigInt(SECOND + 200) })
       ).completedAt
     ).toBeNull()
   })

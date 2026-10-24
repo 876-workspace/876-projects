@@ -11,7 +11,7 @@ describe('integration openapi registry', () => {
     expect(ids).toContain('integration.listProjects')
     expect(ids).toContain('integration.createWorkItem')
     expect(ids).toContain('integration.updateWorkItem')
-    expect(ids).toContain('integration.listMilestones')
+    expect(ids).toContain('integration.listGoals')
     expect(ids).toContain('integration.createTimeEntry')
     expect(ids).toContain('integration.createWebhookEndpoint')
     expect(ids).toContain('integration.deleteWebhookEndpoint')
@@ -24,7 +24,7 @@ describe('integration openapi registry', () => {
     for (const family of [
       '/v1/integration/projects',
       '/v1/integration/work-items',
-      '/v1/integration/milestones',
+      '/v1/integration/goals',
       '/v1/integration/time-entries',
       '/v1/integration/webhook-endpoints',
     ])

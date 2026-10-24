@@ -7,7 +7,7 @@ import type { LabelRow, SerializedLabel } from '../labels/labels.serializers.js'
 import { serializeLabel } from '../labels/labels.serializers.js'
 import type {
   SerializedCustomFieldValue,
-  SerializedMilestone,
+  SerializedGoal,
   SerializedWorkItemType,
   SerializedWorkflowState,
 } from '../work-structure/index.js'
@@ -35,7 +35,7 @@ export type IssueRow = {
   typeKey: string
   workItemTypeId: string | null
   workKind?: string | null
-  milestoneId: string | null
+  goalId: string | null
   taskListId?: string | null
   cycleId?: string | null
   priority: string
@@ -102,7 +102,7 @@ export type SerializedIssue = {
   workKind: string | null
   type: SerializedWorkItemType | null
   state: SerializedWorkflowState | null
-  milestone: SerializedMilestone | null
+  goal: SerializedGoal | null
   taskListId: string | null
   cycleId: string | null
   customFields: SerializedCustomFieldValue[]
@@ -161,7 +161,7 @@ export function serializeIssue(
     subIssueCount?: number
     type?: SerializedWorkItemType | null
     state?: SerializedWorkflowState | null
-    milestone?: SerializedMilestone | null
+    goal?: SerializedGoal | null
     customFields?: SerializedCustomFieldValue[]
     blocked?: boolean
     relationCount?: number
@@ -210,7 +210,7 @@ export function serializeIssue(
     workKind: row.workKind ?? null,
     type: options?.type ?? null,
     state: options?.state ?? null,
-    milestone: options?.milestone ?? null,
+    goal: options?.goal ?? null,
     taskListId: row.taskListId ?? null,
     cycleId: row.cycleId ?? null,
     customFields: options?.customFields ?? [],

@@ -24,14 +24,14 @@ export const customFieldTypeSchema = z.enum([
   'user',
   'url',
 ])
-export const milestoneStatusSchema = z.enum(['open', 'completed', 'canceled'])
+export const goalStatusSchema = z.enum(['open', 'completed', 'canceled'])
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
 })
 export const resourceParamsSchema = organizationParamsSchema.extend({
   id: z.string().trim().min(1),
 })
-export const milestoneWorkspaceQuerySchema = z.strictObject({
+export const goalWorkspaceQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   starting_after: z.string().trim().min(1).optional(),
 })
@@ -87,23 +87,23 @@ export const updateWorkflowStateBodySchema = createWorkflowStateBodySchema
   .omit({ key: true })
   .partial()
   .refine(nonEmptyUpdate)
-export const milestoneListQuerySchema = z.strictObject({
+export const goalListQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1),
-  status: milestoneStatusSchema.optional(),
+  status: goalStatusSchema.optional(),
 })
-export const createMilestoneBodySchema = z.strictObject({
+export const createGoalBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
   summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
-  status: milestoneStatusSchema.optional(),
+  status: goalStatusSchema.optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
   position: z.number().int().optional(),
 })
-export const updateMilestoneBodySchema = createMilestoneBodySchema
+export const updateGoalBodySchema = createGoalBodySchema
   .omit({ projectId: true, key: true })
   .partial()
   .refine(nonEmptyUpdate)
@@ -214,16 +214,16 @@ export type CreateWorkflowStateBody = z.infer<
 export type UpdateWorkflowStateBody = z.infer<
   typeof updateWorkflowStateBodySchema
 >
-export type CreateMilestoneBody = z.infer<typeof createMilestoneBodySchema>
-export type UpdateMilestoneBody = z.infer<typeof updateMilestoneBodySchema>
+export type CreateGoalBody = z.infer<typeof createGoalBodySchema>
+export type UpdateGoalBody = z.infer<typeof updateGoalBodySchema>
 export type CreateCustomFieldBody = z.infer<typeof createCustomFieldBodySchema>
 export type UpdateCustomFieldBody = z.infer<typeof updateCustomFieldBodySchema>
 export type CustomFieldValueInput = z.infer<typeof customFieldValueInputSchema>
 
-export const milestoneVisibilityBodySchema = z.strictObject({
+export const goalVisibilityBodySchema = z.strictObject({
   clientVisible: z.boolean(),
 })
 
-export type MilestoneVisibilityBody = z.infer<
-  typeof milestoneVisibilityBodySchema
+export type GoalVisibilityBody = z.infer<
+  typeof goalVisibilityBodySchema
 >

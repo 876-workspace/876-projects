@@ -9,7 +9,7 @@ export type TaskListRow = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   name: string
   description: string | null
   ownerUserId: string | null
@@ -32,7 +32,7 @@ export type SerializedTaskList = {
   id: string
   tenantId: string
   projectId: string
-  milestoneId: string | null
+  goalId: string | null
   name: string
   description: string | null
   ownerUserId: string | null
@@ -54,7 +54,7 @@ export function serializeTaskList(
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,
-    milestoneId: row.milestoneId,
+    goalId: row.goalId,
     name: row.name,
     description: row.description,
     ownerUserId: row.ownerUserId,

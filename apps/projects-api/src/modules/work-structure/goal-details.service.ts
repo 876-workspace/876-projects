@@ -7,25 +7,25 @@ import {
   missingRequiredFieldKey,
 } from '../custom-fields/field-values.js'
 import * as tenants from '../tenants/index.js'
-import * as details from './milestone-details.repository.js'
+import * as details from './goal-details.repository.js'
 import {
-  serializeMilestoneComment,
-  serializeMilestoneCustomField,
-  serializeMilestoneCustomFieldValue,
-  serializeMilestoneEvent,
-  type MilestoneCommentRow,
-  type MilestoneCustomFieldRow,
-  type MilestoneCustomFieldValueRow,
-  type MilestoneEventRow,
-} from './milestone-details.serializers.js'
+  serializeGoalComment,
+  serializeGoalCustomField,
+  serializeGoalCustomFieldValue,
+  serializeGoalEvent,
+  type GoalCommentRow,
+  type GoalCustomFieldRow,
+  type GoalCustomFieldValueRow,
+  type GoalEventRow,
+} from './goal-details.serializers.js'
 import type {
-  CloneMilestoneBody,
-  CreateMilestoneCustomFieldBody,
-  CreateMilestoneWithActorBody,
-  SetMilestoneCustomFieldsBody,
-  UpdateMilestoneCustomFieldBody,
-  UpdateMilestoneWithActorBody,
-} from './milestone-details.schemas.js'
+  CloneGoalBody,
+  CreateGoalCustomFieldBody,
+  CreateGoalWithActorBody,
+  SetGoalCustomFieldsBody,
+  UpdateGoalCustomFieldBody,
+  UpdateGoalWithActorBody,
+} from './goal-details.schemas.js'
 import * as automation from '../automation/index.js'
 import * as collaboration from '../collaboration/index.js'
 import * as layouts from '../layouts/index.js'
@@ -35,7 +35,7 @@ import * as structureRepository from './work-structure.repository.js'
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
-class MilestoneMutationError extends Error {
+class GoalMutationError extends Error {
   constructor(readonly projectsError: ProjectsError) {
     super(projectsError.message)
   }
@@ -52,28 +52,28 @@ async function resolveTenant(organizationId: string) {
     : { tenant: null, error: getError('projects/tenant-not-found') }
 }
 
-async function resolveMilestone(organizationId: string, id: string) {
-  const result = await core.retrieveMilestone(organizationId, id)
+async function resolveGoal(organizationId: string, id: string) {
+  const result = await core.retrieveGoal(organizationId, id)
   return result.error || !result.data
     ? {
-        milestone: null,
-        error: result.error ?? getError('projects/milestone-not-found'),
+        goal: null,
+        error: result.error ?? getError('projects/goal-not-found'),
       }
-    : { milestone: result.data, error: null }
+    : { goal: result.data, error: null }
 }
 
 async function addEvent(
   tenantId: string,
-  milestoneId: string,
+  goalId: string,
   actorUserId: string | null | undefined,
   type: string,
   fromValue: string | null = null,
   toValue: string | null = null
 ) {
-  return details.createMilestoneEvent({
-    id: generateId('milestoneEvent'),
+  return details.createGoalEvent({
+    id: generateId('goalEvent'),
     tenantId,
-    milestoneId,
+    goalId,
     actorUserId: actorUserId ?? null,
     type,
     fromValue,
@@ -82,8 +82,8 @@ async function addEvent(
   })
 }
 
-function milestoneLayoutIncoming(
-  body: CreateMilestoneWithActorBody | UpdateMilestoneWithActorBody
+function goalLayoutIncoming(
+  body: CreateGoalWithActorBody | UpdateGoalWithActorBody
 ): layouts.LayoutFieldInput {
   const incoming: layouts.LayoutFieldInput = {}
   if (body.name !== undefined) incoming.title = body.name
@@ -95,87 +95,87 @@ function milestoneLayoutIncoming(
   return incoming
 }
 
-export async function createMilestone(
+export async function createGoal(
   organizationId: string,
-  body: CreateMilestoneWithActorBody
+  body: CreateGoalWithActorBody
 ) {
   const { actorUserId, ...input } = body
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
-    entity: 'milestone',
+    entity: 'goal',
     existing: {},
-    incoming: milestoneLayoutIncoming(body),
+    incoming: goalLayoutIncoming(body),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
-  const created = await core.createMilestone(organizationId, input)
+  const created = await core.createGoal(organizationId, input)
   if (created.error || !created.data) return created
 
-  let milestone = created.data
+  let goal = created.data
   if (input.ownerUserId !== undefined) {
-    const withOwner = await core.updateMilestone(organizationId, milestone.id, {
+    const withOwner = await core.updateGoal(organizationId, goal.id, {
       ownerUserId: input.ownerUserId,
     })
     if (withOwner.error || !withOwner.data) return withOwner
-    milestone = withOwner.data
+    goal = withOwner.data
   }
 
   await addEvent(
-    milestone.tenantId,
-    milestone.id,
+    goal.tenantId,
+    goal.id,
     actorUserId,
     'created',
     null,
-    milestone.key
+    goal.key
   )
 
-  const createdMentioned = milestone.description
-    ? collaboration.mentionedUserIds(milestone.description, actorUserId ?? null)
+  const createdMentioned = goal.description
+    ? collaboration.mentionedUserIds(goal.description, actorUserId ?? null)
     : []
-  await collaboration.ensureFollowsForTenant(milestone.tenantId, [
+  await collaboration.ensureFollowsForTenant(goal.tenantId, [
     ...(actorUserId
       ? [
           {
-            subjectType: 'milestone',
-            subjectId: milestone.id,
+            subjectType: 'goal',
+            subjectId: goal.id,
             userId: actorUserId,
           },
         ]
       : []),
-    ...(milestone.ownerUserId
+    ...(goal.ownerUserId
       ? [
           {
-            subjectType: 'milestone',
-            subjectId: milestone.id,
-            userId: milestone.ownerUserId,
+            subjectType: 'goal',
+            subjectId: goal.id,
+            userId: goal.ownerUserId,
           },
         ]
       : []),
     ...createdMentioned.map((userId) => ({
-      subjectType: 'milestone' as const,
-      subjectId: milestone.id,
+      subjectType: 'goal' as const,
+      subjectId: goal.id,
       userId,
     })),
   ])
   await collaboration.notifyMentionedUsers({
-    tenantId: milestone.tenantId,
+    tenantId: goal.tenantId,
     userIds: createdMentioned,
-    subjectType: 'milestone',
-    subjectId: milestone.id,
-    title: `You were mentioned in ${milestone.name}`,
+    subjectType: 'goal',
+    subjectId: goal.id,
+    title: `You were mentioned in ${goal.name}`,
   })
-  return { data: milestone, error: null }
+  return { data: goal, error: null }
 }
 
-export async function updateMilestone(
+export async function updateGoal(
   organizationId: string,
   id: string,
-  body: UpdateMilestoneWithActorBody
+  body: UpdateGoalWithActorBody
 ) {
-  const before = await resolveMilestone(organizationId, id)
-  if (before.error || !before.milestone)
+  const before = await resolveGoal(organizationId, id)
+  if (before.error || !before.goal)
     return {
       data: null,
-      error: before.error ?? getError('projects/milestone-not-found'),
+      error: before.error ?? getError('projects/goal-not-found'),
     }
 
   const { actorUserId, ...input } = body
@@ -186,42 +186,42 @@ export async function updateMilestone(
     storedCustomFields[`cf:${value.fieldKey}`] = value.value
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
-    entity: 'milestone',
+    entity: 'goal',
     existing: {
-      title: before.milestone.name,
-      description: before.milestone.description,
-      state: before.milestone.status,
-      assignee: before.milestone.ownerUserId,
-      startDate: before.milestone.startDate,
-      dueDate: before.milestone.targetDate,
+      title: before.goal.name,
+      description: before.goal.description,
+      state: before.goal.status,
+      assignee: before.goal.ownerUserId,
+      startDate: before.goal.startDate,
+      dueDate: before.goal.targetDate,
       ...storedCustomFields,
     },
-    incoming: milestoneLayoutIncoming(body),
+    incoming: goalLayoutIncoming(body),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
-  let updated: Awaited<ReturnType<typeof core.updateMilestone>>
+  let updated: Awaited<ReturnType<typeof core.updateGoal>>
   try {
     updated = await structureRepository.transaction(async (tx) => {
-      const result = await core.updateMilestone(organizationId, id, input, {
+      const result = await core.updateGoal(organizationId, id, input, {
         client: tx.client,
       })
       if (result.error || !result.data)
-        throw new MilestoneMutationError(
-          result.error ?? getError('projects/milestone-not-found')
+        throw new GoalMutationError(
+          result.error ?? getError('projects/goal-not-found')
         )
       if (
-        before.milestone.status !== 'completed' &&
+        before.goal.status !== 'completed' &&
         result.data.status === 'completed'
       ) {
         await automation.appendOutboxEvent(tx.client, {
           tenantId: result.data.tenantId,
-          type: 'milestone.completed',
-          subjectType: 'milestone',
+          type: 'goal.completed',
+          subjectType: 'goal',
           subjectId: result.data.id,
           payload: {
             organizationId,
             projectId: result.data.projectId,
-            milestoneId: result.data.id,
+            goalId: result.data.id,
           },
           causationDepth: 0,
         })
@@ -229,25 +229,25 @@ export async function updateMilestone(
       return result
     })
   } catch (error) {
-    if (error instanceof MilestoneMutationError)
+    if (error instanceof GoalMutationError)
       return { data: null, error: error.projectsError }
     throw error
   }
   if (updated.error || !updated.data) return updated
 
-  const statusChanged = before.milestone.status !== updated.data.status
+  const statusChanged = before.goal.status !== updated.data.status
   await addEvent(
     updated.data.tenantId,
     updated.data.id,
     actorUserId,
     statusChanged ? 'status-changed' : 'updated',
-    statusChanged ? before.milestone.status : null,
+    statusChanged ? before.goal.status : null,
     statusChanged ? updated.data.status : null
   )
 
   const ownerChanged =
     input.ownerUserId !== undefined &&
-    input.ownerUserId !== before.milestone.ownerUserId
+    input.ownerUserId !== before.goal.ownerUserId
   const updatedMentioned =
     input.description !== undefined && input.description !== null
       ? collaboration.mentionedUserIds(input.description, actorUserId ?? null)
@@ -256,14 +256,14 @@ export async function updateMilestone(
     ...(ownerChanged && input.ownerUserId
       ? [
           {
-            subjectType: 'milestone',
+            subjectType: 'goal',
             subjectId: updated.data.id,
             userId: input.ownerUserId,
           },
         ]
       : []),
     ...updatedMentioned.map((userId) => ({
-      subjectType: 'milestone' as const,
+      subjectType: 'goal' as const,
       subjectId: updated.data.id,
       userId,
     })),
@@ -271,29 +271,29 @@ export async function updateMilestone(
   await collaboration.notifyMentionedUsers({
     tenantId: updated.data.tenantId,
     userIds: updatedMentioned,
-    subjectType: 'milestone',
+    subjectType: 'goal',
     subjectId: updated.data.id,
     title: `You were mentioned in ${updated.data.name}`,
   })
   return updated
 }
 
-export async function milestoneSummary(organizationId: string, id: string) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+export async function goalSummary(organizationId: string, id: string) {
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
 
-  const progress = await details.milestoneProgress(
-    resolved.milestone.tenantId,
-    resolved.milestone.id
+  const progress = await details.goalProgress(
+    resolved.goal.tenantId,
+    resolved.goal.id
   )
   return {
     data: {
-      object: 'projects.milestone-summary' as const,
-      milestoneId: resolved.milestone.id,
+      object: 'projects.goal-summary' as const,
+      goalId: resolved.goal.id,
       issueCount: progress.total,
       completedIssueCount: progress.completed,
       progressPercent:
@@ -306,16 +306,16 @@ export async function milestoneSummary(organizationId: string, id: string) {
 }
 
 export async function listComments(organizationId: string, id: string) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
   return {
     data: (
-      await details.listMilestoneComments(resolved.milestone.tenantId, id)
-    ).map((row) => serializeMilestoneComment(row as MilestoneCommentRow)),
+      await details.listGoalComments(resolved.goal.tenantId, id)
+    ).map((row) => serializeGoalComment(row as GoalCommentRow)),
     error: null,
   }
 }
@@ -325,24 +325,24 @@ export async function createComment(
   id: string,
   body: { body: string; authorUserId: string }
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
   const timestamp = now()
-  const row = await details.createMilestoneComment({
+  const row = await details.createGoalComment({
     id: generateId('comment'),
-    tenantId: resolved.milestone.tenantId,
-    milestoneId: id,
+    tenantId: resolved.goal.tenantId,
+    goalId: id,
     authorUserId: body.authorUserId,
     body: body.body,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
   await addEvent(
-    resolved.milestone.tenantId,
+    resolved.goal.tenantId,
     id,
     body.authorUserId,
     'comment-added'
@@ -351,23 +351,23 @@ export async function createComment(
     body.body,
     body.authorUserId
   )
-  await collaboration.ensureFollowsForTenant(resolved.milestone.tenantId, [
-    { subjectType: 'milestone', subjectId: id, userId: body.authorUserId },
+  await collaboration.ensureFollowsForTenant(resolved.goal.tenantId, [
+    { subjectType: 'goal', subjectId: id, userId: body.authorUserId },
     ...commentMentioned.map((userId) => ({
-      subjectType: 'milestone' as const,
+      subjectType: 'goal' as const,
       subjectId: id,
       userId,
     })),
   ])
   await collaboration.notifyMentionedUsers({
-    tenantId: resolved.milestone.tenantId,
+    tenantId: resolved.goal.tenantId,
     userIds: commentMentioned,
-    subjectType: 'milestone',
+    subjectType: 'goal',
     subjectId: id,
-    title: `You were mentioned in ${resolved.milestone.name}`,
+    title: `You were mentioned in ${resolved.goal.name}`,
   })
   return {
-    data: serializeMilestoneComment(row as MilestoneCommentRow),
+    data: serializeGoalComment(row as GoalCommentRow),
     error: null,
   }
 }
@@ -378,14 +378,14 @@ export async function updateComment(
   commentId: string,
   body: { body: string; actorUserId: string }
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
-  const existing = await details.retrieveMilestoneComment(
-    resolved.milestone.tenantId,
+  const existing = await details.retrieveGoalComment(
+    resolved.goal.tenantId,
     id,
     commentId
   )
@@ -393,15 +393,15 @@ export async function updateComment(
     return { data: null, error: getError('projects/comment-not-found') }
   if (existing.authorUserId !== body.actorUserId)
     return { data: null, error: getError('projects/comment-not-owned') }
-  const row = await details.updateMilestoneComment(commentId, body.body, now())
+  const row = await details.updateGoalComment(commentId, body.body, now())
   await addEvent(
-    resolved.milestone.tenantId,
+    resolved.goal.tenantId,
     id,
     body.actorUserId,
     'comment-updated'
   )
   return {
-    data: serializeMilestoneComment(row as MilestoneCommentRow),
+    data: serializeGoalComment(row as GoalCommentRow),
     error: null,
   }
 }
@@ -412,14 +412,14 @@ export async function deleteComment(
   commentId: string,
   actorUserId: string
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
-  const existing = await details.retrieveMilestoneComment(
-    resolved.milestone.tenantId,
+  const existing = await details.retrieveGoalComment(
+    resolved.goal.tenantId,
     id,
     commentId
   )
@@ -427,16 +427,16 @@ export async function deleteComment(
     return { data: null, error: getError('projects/comment-not-found') }
   if (existing.authorUserId !== actorUserId)
     return { data: null, error: getError('projects/comment-not-owned') }
-  await details.deleteMilestoneComment(commentId, now())
+  await details.deleteGoalComment(commentId, now())
   await addEvent(
-    resolved.milestone.tenantId,
+    resolved.goal.tenantId,
     id,
     actorUserId,
     'comment-deleted'
   )
   return {
     data: {
-      object: 'projects.milestone-comment' as const,
+      object: 'projects.goal-comment' as const,
       id: commentId,
       deleted: true as const,
     },
@@ -445,16 +445,16 @@ export async function deleteComment(
 }
 
 export async function listEvents(organizationId: string, id: string) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
   return {
     data: (
-      await details.listMilestoneEvents(resolved.milestone.tenantId, id)
-    ).map((row) => serializeMilestoneEvent(row as MilestoneEventRow)),
+      await details.listGoalEvents(resolved.goal.tenantId, id)
+    ).map((row) => serializeGoalEvent(row as GoalEventRow)),
     error: null,
   }
 }
@@ -463,8 +463,8 @@ export async function listCustomFields(organizationId: string) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   return {
-    data: (await details.listMilestoneCustomFields(resolved.tenant.id)).map(
-      (row) => serializeMilestoneCustomField(row as MilestoneCustomFieldRow)
+    data: (await details.listGoalCustomFields(resolved.tenant.id)).map(
+      (row) => serializeGoalCustomField(row as GoalCustomFieldRow)
     ),
     error: null,
   }
@@ -472,19 +472,19 @@ export async function listCustomFields(organizationId: string) {
 
 export async function createCustomField(
   organizationId: string,
-  body: CreateMilestoneCustomFieldBody
+  body: CreateGoalCustomFieldBody
 ) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   if (
-    await details.retrieveMilestoneCustomFieldByKey(
+    await details.retrieveGoalCustomFieldByKey(
       resolved.tenant.id,
       body.key
     )
   )
     return { data: null, error: getError('projects/custom-field-key-taken') }
   const timestamp = now()
-  const row = await details.createMilestoneCustomField({
+  const row = await details.createGoalCustomField({
     id: generateId('customField'),
     tenantId: resolved.tenant.id,
     key: body.key,
@@ -498,7 +498,7 @@ export async function createCustomField(
     updatedAt: timestamp,
   })
   return {
-    data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow),
+    data: serializeGoalCustomField(row as GoalCustomFieldRow),
     error: null,
   }
 }
@@ -506,11 +506,11 @@ export async function createCustomField(
 export async function updateCustomField(
   organizationId: string,
   fieldId: string,
-  body: UpdateMilestoneCustomFieldBody
+  body: UpdateGoalCustomFieldBody
 ) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await details.retrieveMilestoneCustomField(
+  const existing = await details.retrieveGoalCustomField(
     resolved.tenant.id,
     fieldId
   )
@@ -523,12 +523,12 @@ export async function updateCustomField(
     return { data: null, error: getError('projects/invalid-request') }
   if (!isOptionType && body.options !== undefined)
     return { data: null, error: getError('projects/invalid-request') }
-  const row = await details.updateMilestoneCustomField(fieldId, {
+  const row = await details.updateGoalCustomField(fieldId, {
     ...body,
     updatedAt: now(),
   })
   return {
-    data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow),
+    data: serializeGoalCustomField(row as GoalCustomFieldRow),
     error: null,
   }
 }
@@ -539,16 +539,16 @@ export async function deleteCustomField(
 ) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await details.retrieveMilestoneCustomField(
+  const existing = await details.retrieveGoalCustomField(
     resolved.tenant.id,
     fieldId
   )
   if (!existing)
     return { data: null, error: getError('projects/custom-field-not-found') }
-  await details.archiveMilestoneCustomField(fieldId, now())
+  await details.archiveGoalCustomField(fieldId, now())
   return {
     data: {
-      object: 'projects.milestone-custom-field' as const,
+      object: 'projects.goal-custom-field' as const,
       id: fieldId,
       deleted: true as const,
     },
@@ -560,20 +560,20 @@ export async function listCustomFieldValues(
   organizationId: string,
   id: string
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
   return {
     data: (
-      await details.listMilestoneCustomFieldValues(
-        resolved.milestone.tenantId,
+      await details.listGoalCustomFieldValues(
+        resolved.goal.tenantId,
         id
       )
     ).map((row) =>
-      serializeMilestoneCustomFieldValue(row as MilestoneCustomFieldValueRow)
+      serializeGoalCustomFieldValue(row as GoalCustomFieldValueRow)
     ),
     error: null,
   }
@@ -582,16 +582,16 @@ export async function listCustomFieldValues(
 export async function setCustomFieldValues(
   organizationId: string,
   id: string,
-  body: SetMilestoneCustomFieldsBody
+  body: SetGoalCustomFieldsBody
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
-  const fields = await details.listMilestoneCustomFields(
-    resolved.milestone.tenantId
+  const fields = await details.listGoalCustomFields(
+    resolved.goal.tenantId
   )
   const byId = new Map(fields.map((field) => [field.id, field]))
   const seen = new Set<string>()
@@ -625,17 +625,17 @@ export async function setCustomFieldValues(
     const parsed = buildCustomFieldValueData(field, input.value)
     if (parsed.error) return parsed
     if (!parsed.data) {
-      await details.clearMilestoneCustomFieldValue(
-        resolved.milestone.tenantId,
+      await details.clearGoalCustomFieldValue(
+        resolved.goal.tenantId,
         id,
         field.id
       )
       continue
     }
-    await details.upsertMilestoneCustomFieldValue({
+    await details.upsertGoalCustomFieldValue({
       id: generateId('customFieldValue'),
-      tenantId: resolved.milestone.tenantId,
-      milestoneId: id,
+      tenantId: resolved.goal.tenantId,
+      goalId: id,
       fieldId: field.id,
       ...parsed.data,
       updatedBy: body.updatedBy ?? null,
@@ -644,7 +644,7 @@ export async function setCustomFieldValues(
     })
   }
   await addEvent(
-    resolved.milestone.tenantId,
+    resolved.goal.tenantId,
     id,
     body.updatedBy,
     'custom-fields-updated'
@@ -652,34 +652,34 @@ export async function setCustomFieldValues(
   return listCustomFieldValues(organizationId, id)
 }
 
-export async function cloneMilestone(
+export async function cloneGoal(
   organizationId: string,
   id: string,
-  body: CloneMilestoneBody
+  body: CloneGoalBody
 ) {
-  const source = await resolveMilestone(organizationId, id)
-  if (source.error || !source.milestone)
+  const source = await resolveGoal(organizationId, id)
+  if (source.error || !source.goal)
     return {
       data: null,
-      error: source.error ?? getError('projects/milestone-not-found'),
+      error: source.error ?? getError('projects/goal-not-found'),
     }
-  const created = await createMilestone(organizationId, {
-    projectId: source.milestone.projectId,
+  const created = await createGoal(organizationId, {
+    projectId: source.goal.projectId,
     key: body.key,
     name: body.name,
-    description: source.milestone.description,
+    description: source.goal.description,
     status: 'open',
-    ownerUserId: source.milestone.ownerUserId,
-    startDate: source.milestone.startDate,
-    targetDate: source.milestone.targetDate,
-    position: source.milestone.position,
+    ownerUserId: source.goal.ownerUserId,
+    startDate: source.goal.startDate,
+    targetDate: source.goal.targetDate,
+    position: source.goal.position,
     actorUserId: body.actorUserId,
   })
   if (created.error || !created.data) return created
 
   const values = await listCustomFieldValues(
     organizationId,
-    source.milestone.id
+    source.goal.id
   )
   if (values.error) return { data: null, error: values.error }
   if (values.data.length > 0) {
@@ -695,27 +695,27 @@ export async function cloneMilestone(
   return created
 }
 
-export async function listVisibleMilestoneComments(
+export async function listVisibleGoalComments(
   organizationId: string,
   id: string
 ) {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
-  const rows = await details.listMilestoneComments(
-    resolved.milestone.tenantId,
+  const rows = await details.listGoalComments(
+    resolved.goal.tenantId,
     id
   )
   return {
-    data: (rows as MilestoneCommentRow[]).filter((row) => row.clientVisible),
+    data: (rows as GoalCommentRow[]).filter((row) => row.clientVisible),
     error: null,
   }
 }
 
-export async function setMilestoneCommentVisibility(
+export async function setGoalCommentVisibility(
   organizationId: string,
   id: string,
   commentId: string,
@@ -723,29 +723,29 @@ export async function setMilestoneCommentVisibility(
 ): Promise<
   ServiceResult<{ object: string; id: string; clientVisible: boolean }>
 > {
-  const resolved = await resolveMilestone(organizationId, id)
-  if (resolved.error || !resolved.milestone)
+  const resolved = await resolveGoal(organizationId, id)
+  if (resolved.error || !resolved.goal)
     return {
       data: null,
-      error: resolved.error ?? getError('projects/milestone-not-found'),
+      error: resolved.error ?? getError('projects/goal-not-found'),
     }
-  const existing = await details.retrieveMilestoneComment(
-    resolved.milestone.tenantId,
+  const existing = await details.retrieveGoalComment(
+    resolved.goal.tenantId,
     id,
     commentId
   )
   if (!existing)
     return { data: null, error: getError('projects/comment-not-found') }
-  const updated = await details.setMilestoneCommentVisibility(
+  const updated = await details.setGoalCommentVisibility(
     existing.id,
     clientVisible,
     now()
   )
   return {
     data: {
-      object: 'projects.milestone-comment',
-      id: (updated as MilestoneCommentRow).id,
-      clientVisible: (updated as MilestoneCommentRow).clientVisible,
+      object: 'projects.goal-comment',
+      id: (updated as GoalCommentRow).id,
+      clientVisible: (updated as GoalCommentRow).clientVisible,
     },
     error: null,
   }

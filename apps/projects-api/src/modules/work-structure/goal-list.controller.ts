@@ -4,15 +4,15 @@ import { z } from 'zod'
 import { sendProjectsList } from '../../http/result.js'
 import {
   organizationParamsSchema,
-  milestoneStatusSchema,
+  goalStatusSchema,
 } from './work-structure.schemas.js'
-import { listOrganizationMilestones } from './milestone-list.service.js'
+import { listOrganizationGoals } from './goal-list.service.js'
 
 const querySchema = z.strictObject({
-  status: milestoneStatusSchema.optional(),
+  status: goalStatusSchema.optional(),
 })
 
-export async function listOrganizationMilestonesController(
+export async function listOrganizationGoalsController(
   req: Request,
   res: Response
 ) {
@@ -21,7 +21,7 @@ export async function listOrganizationMilestonesController(
 
   return sendProjectsList(
     res,
-    await listOrganizationMilestones(organizationId, status),
-    `/v1/organizations/${organizationId}/milestones/all`
+    await listOrganizationGoals(organizationId, status),
+    `/v1/organizations/${organizationId}/goals/all`
   )
 }

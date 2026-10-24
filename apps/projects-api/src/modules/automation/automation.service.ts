@@ -70,7 +70,7 @@ export async function appendOutboxEvent(
     tenantId: string
     type: AutomationTrigger
     subjectType:
-      'work-item' | 'milestone' | 'time-entry' | 'budget' | 'custom-record'
+      'work-item' | 'goal' | 'time-entry' | 'budget' | 'custom-record'
     subjectId: string
     payload: Record<string, unknown>
     causationDepth?: number

@@ -23,7 +23,7 @@ const {
   workStructure: {
     listWorkItemTypes: vi.fn(),
     listWorkflowStates: vi.fn(),
-    listMilestones: vi.fn(),
+    listGoals: vi.fn(),
     listTaskLists: vi.fn(),
     listCustomFields: vi.fn(),
   },
@@ -59,11 +59,11 @@ function definitionFixture(): TemplateDefinition {
   return {
     schemaVersion: 1,
     project: { description: null, status: 'active', health: 'on-track' },
-    milestones: [
+    goals: [
       {
-        ref: 'milestone-a',
+        ref: 'goal-a',
         key: 'a',
-        name: 'Milestone A',
+        name: 'Goal A',
         startOffsetDays: 0,
         durationDays: 7,
       },
@@ -132,7 +132,7 @@ beforeEach(() => {
     data: [{ id: 'wfs_todo', key: 'todo', category: 'unstarted' }],
     error: null,
   })
-  workStructure.listMilestones.mockResolvedValue({ data: [], error: null })
+  workStructure.listGoals.mockResolvedValue({ data: [], error: null })
   workStructure.listTaskLists.mockResolvedValue({ data: [], error: null })
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })
   issues.list.mockResolvedValue({
@@ -303,19 +303,19 @@ describe('instantiateTemplate validation', () => {
     })
     expect(result.error).toBeNull()
     expect(capturedTransaction?.plan.workItems).toHaveLength(0)
-    expect(capturedTransaction?.plan.milestones).toHaveLength(1)
+    expect(capturedTransaction?.plan.goals).toHaveLength(1)
   })
 })
 
 describe('previewTemplate', () => {
-  it('returns dated milestones and work items without writing', async () => {
+  it('returns dated goals and work items without writing', async () => {
     const result = await service.previewTemplate('org_1', 'prjtpl_1', {
       startDate: START,
     })
     expect(result.error).toBeNull()
     expect(result.data?.object).toBe('projects.template-preview')
-    expect(result.data?.milestones[0]).toMatchObject({
-      ref: 'milestone-a',
+    expect(result.data?.goals[0]).toMatchObject({
+      ref: 'goal-a',
       start: START,
     })
     expect(result.data?.workItems[0]).toMatchObject({
@@ -478,7 +478,7 @@ describe('cloneProject', () => {
       priority: 'none',
       estimate: null,
       labels: [],
-      milestone: null,
+      goal: null,
       taskListId: null,
       parentIssueId,
       plannedStartDate: null,

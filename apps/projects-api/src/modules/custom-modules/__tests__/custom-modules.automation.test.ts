@@ -12,7 +12,7 @@ const { customModules, finance, issues, time, workStructure } = vi.hoisted(
     finance: { retrieveBudget: vi.fn() },
     issues: { retrieve: vi.fn() },
     time: { retrieveTimeEntry: vi.fn() },
-    workStructure: { retrieveMilestone: vi.fn() },
+    workStructure: { retrieveGoal: vi.fn() },
   })
 )
 
