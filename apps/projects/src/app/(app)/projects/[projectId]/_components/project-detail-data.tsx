@@ -36,7 +36,6 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectTabsData } from './project-tabs'
 import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
-import { ProjectIdentityControls } from '@/features/projects/components/project-identity-controls'
 import { ProjectTeamsManager } from '@/features/projects/components/project-teams-manager'
 
 /** The key, then the description when there is one — never filler text. */
