@@ -279,7 +279,7 @@ describe('projectRuntimeGuidance Docs obligations', () => {
     },
   })
 
-  it('nudges once at startup for implementing runs without blocking Docs state', () => {
+  it('does not require docs_context at startup', () => {
     const snapshot = projectRuntimeGuidance(
       execution,
       context,
@@ -291,9 +291,7 @@ describe('projectRuntimeGuidance Docs obligations', () => {
     const due = snapshot.obligations.filter(
       (item) => item.code === 'DOCS_CONTEXT_DUE'
     )
-    expect(due).toHaveLength(1)
-    expect(due[0]?.severity).toBe('info')
-    expect(due[0]?.actionTool).toBe('docs_context')
+    expect(due).toHaveLength(0)
     const tool = projectRuntimeGuidance(
       execution,
       context,

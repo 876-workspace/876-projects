@@ -155,3 +155,31 @@ it('keeps concrete observer failure blocking instead of fabricating readiness', 
     nextAction: 'runtime_repair',
   })
 })
+
+it('returns only a docs count when resuming an assigned project', async () => {
+  const ready = envelope('ready')
+  ready.assignment = {
+    project: { id: 'prj_1', name: 'Project' },
+  } as NonNullable<DevelopmentResumeResult['assignment']>
+  vi.spyOn(client.delivery, 'resume').mockResolvedValue({
+    data: ready,
+    error: null,
+  })
+  vi.spyOn(client.docs, 'areaContext').mockResolvedValue({
+    data: {
+      object: 'projects.docs-area-context',
+      topic: 'Project',
+      entities: [],
+      pages: [{ bodyMarkdown: 'do not inject' }] as never,
+      warnings: [],
+    },
+    error: null,
+  })
+  const result = await handleDevelopmentResume(client, config, { ref: 'TRI-2' })
+  expect(result.structuredContent).toMatchObject({
+    docs: 'docs: 1 units cover these paths, 0 missing',
+  })
+  expect(JSON.stringify(result.structuredContent)).not.toContain(
+    'do not inject'
+  )
+})

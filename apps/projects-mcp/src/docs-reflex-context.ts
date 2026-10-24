@@ -1,5 +1,4 @@
 import type { ProjectsOperatorClient } from '@876/projects/operator'
-import type { DocsAreaContext } from '@876/projects/contracts'
 
 export async function relevantDocsForWork(
   client: ProjectsOperatorClient,
@@ -7,7 +6,7 @@ export async function relevantDocsForWork(
   projectId: string,
   topic: string
 ): Promise<{
-  docs?: DocsAreaContext
+  docs?: string
   docsNotice?: string
 }> {
   try {
@@ -19,9 +18,9 @@ export async function relevantDocsForWork(
       return {
         docsNotice: `Docs needs attention (${result.error.code}); implementation can continue.`,
       }
-    return result.data.pages.length || result.data.entities.length
-      ? { docs: result.data }
-      : {}
+    return {
+      docs: `docs: ${result.data.pages.length} units cover these paths, ${result.data.entities.filter((entity) => !entity.docPageId).length} missing`,
+    }
   } catch {
     return {
       docsNotice:

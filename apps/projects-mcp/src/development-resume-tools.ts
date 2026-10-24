@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { docsAreaContextSchema } from '@876/projects/contracts'
 import { relevantDocsForWork } from './docs-reflex-context'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -154,7 +153,7 @@ export function registerDevelopmentResumeTools(
         'Resume known unfinished work in one call. Resolves the existing assignment, restores bounded authoritative context and binds the actual native runtime. After ready, inspect the worktree immediately; do not repeat intake, discovery or presence verification.',
       inputSchema: developmentResumeToolSchema,
       outputSchema: developmentResumeResultSchema.extend({
-        docs: docsAreaContextSchema.optional(),
+        docs: z.string().optional(),
         docsNotice: z.string().optional(),
       }),
       annotations: {

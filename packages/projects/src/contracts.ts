@@ -713,3 +713,7 @@ export * from './task-mirror'
 export * from './types/plan-lineage'
 export * from './types/modules'
 export * from './types/docs'
+
+export * from './docs-templates'
+export * from './docs-classify'
+export * from './types/docs-units'

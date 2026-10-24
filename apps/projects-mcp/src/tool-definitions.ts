@@ -1,3 +1,4 @@
+import { registerDocsUnitTools } from './docs-unit-tools'
 import { registerDiscussionTools } from './discussions-tools'
 import { registerGitHubTools } from './github-tools'
 import { registerRecordAttachmentTools } from './record-attachments-tools'
@@ -364,6 +365,7 @@ export function registerProjectTools(
   registerSoftwareTools(server, client, config)
   registerDocsTools(server, client, config)
   registerDocsAreaTools(server, client, config)
+  registerDocsUnitTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
 
   // 1. workspace_get

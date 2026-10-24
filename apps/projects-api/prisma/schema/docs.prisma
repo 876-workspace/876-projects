@@ -1,4 +1,8 @@
 model DocsPage {
+  unitKind String? @map("unit_kind")
+  unitKey String? @map("unit_key")
+  sourceAnchors Json? @map("source_anchors")
+  unitStatus String? @map("unit_status")
   id                  String  @id
   tenantId            String  @map("tenant_id")
   projectId           String  @map("project_id")
@@ -132,6 +136,8 @@ model DocsErrorAnnotation {
 }
 
 model DocsProjectConfig {
+  profile Json?
+  repoWrites Boolean @default(false) @map("repo_writes")
   id             String   @id
   tenantId       String   @map("tenant_id")
   projectId      String   @unique @map("project_id")

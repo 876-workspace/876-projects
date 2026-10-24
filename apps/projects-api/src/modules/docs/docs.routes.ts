@@ -52,6 +52,16 @@ export function createDocsRouter(): Router {
     [requireInternalKey, requireModules('documentation')],
     controller.apply
   )
+  router.post(
+    '/check',
+    [requireInternalKey, requireModules('documentation')],
+    controller.checkUnits
+  )
+  router.post(
+    '/units',
+    [requireInternalKey, requireModules('documentation')],
+    controller.writeUnits
+  )
   const readDocs = [requireInternalKey, requireModules('documentation')]
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
