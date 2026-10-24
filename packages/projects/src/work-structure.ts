@@ -207,31 +207,31 @@ export function canMerge(permission: CurrentPermission): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Immediate Live presence eligibility (v3 §10)
+// Work authorization eligibility
 // ---------------------------------------------------------------------------
 
-/** Actions whose sessions may be Live without an implementation Run. */
-const LIVE_WITHOUT_RUN: readonly AuthorizedAction[] = [
+/** Actions whose sessions may record authorized work without an implementation Run. */
+const AUTHORIZED_WITHOUT_RUN: readonly AuthorizedAction[] = [
   'plan',
   'investigate',
   'review',
 ]
 
-/** Actions that require an implementation Run to be Live. */
-const LIVE_WITH_RUN: readonly AuthorizedAction[] = [
+/** Actions that require an implementation Run for authorized work. */
+const AUTHORIZED_WITH_RUN: readonly AuthorizedAction[] = [
   'implement',
   'fix',
   'verify',
   'integrate',
 ]
 
-export type LiveEligibility =
+export type WorkAuthorizationEligibility =
   | { eligible: false; reason: 'record-only' | 'no-authorization' }
   | { eligible: true; requiresRun: boolean }
 
-export function checkLiveEligibility(
+export function checkWorkAuthorizationEligibility(
   permission: CurrentPermission
-): LiveEligibility {
+): WorkAuthorizationEligibility {
   const actions = permission.authorizedActions.filter((action) =>
     isActionAuthorized(permission, action)
   )
@@ -241,13 +241,13 @@ export function checkLiveEligibility(
   if (substantive.length === 0)
     return { eligible: false, reason: 'record-only' }
   const needsRun = substantive.some((action) =>
-    (LIVE_WITH_RUN as readonly string[]).includes(action)
+    (AUTHORIZED_WITH_RUN as readonly string[]).includes(action)
   )
-  const liveWithoutRun = substantive.some((action) =>
-    (LIVE_WITHOUT_RUN as readonly string[]).includes(action)
+  const authorizedWithoutRun = substantive.some((action) =>
+    (AUTHORIZED_WITHOUT_RUN as readonly string[]).includes(action)
   )
   if (needsRun) return { eligible: true, requiresRun: true }
-  if (liveWithoutRun) return { eligible: true, requiresRun: false }
+  if (authorizedWithoutRun) return { eligible: true, requiresRun: false }
   return { eligible: false, reason: 'no-authorization' }
 }
 

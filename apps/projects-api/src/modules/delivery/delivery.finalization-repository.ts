@@ -5,7 +5,6 @@ import type {
   CompleteRunInput,
   RunFinalizationSnapshotV1,
 } from '@876/projects/contracts'
-import { listUnaddressedTier1 } from '../docs/index.js'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
 import {
   createIssueTransaction,
@@ -163,19 +162,12 @@ export function withRunCompletionWrite<T>(
             where: { tenantId, runId, status: 'running' },
             include: { harnessSession: true },
           })
-          return executions.some((execution) => {
-            const metadata = execution.harnessSession?.metadata
-            return (
-              execution.harnessSession?.status === 'active' &&
-              metadata &&
-              typeof metadata === 'object' &&
-              !Array.isArray(metadata) &&
-              metadata.leaseExecutionId === execution.id &&
-              typeof metadata.leaseObservedAt === 'number' &&
-              metadata.leaseObservedAt <= timestamp &&
-              metadata.leaseObservedAt >= timestamp - 90
-            )
-          })
+          return executions.some(
+            (execution) =>
+              execution.lastServerActivityAt !== null &&
+              Number(execution.lastServerActivityAt) <= timestamp &&
+              Number(execution.lastServerActivityAt) >= timestamp - 120
+          )
         },
         recoveryEvidence: async (timestamp) => {
           const executions = await tx.execution.findMany({
@@ -202,61 +194,48 @@ export function withRunCompletionWrite<T>(
           )
         },
         state: async () => {
-          const [
-            checks,
-            criteria,
-            executions,
-            steps,
-            taskAttempts,
-            policy,
-            tier1,
-          ] = await Promise.all([
-            tx.verification.findMany({
-              where: { tenantId, runId },
-              select: { id: true, status: true },
-            }),
-            tx.issueAcceptanceCriterion.findMany({
-              where: { tenantId, issueId: run.issueId },
-              select: { id: true, status: true },
-            }),
-            tx.execution.findMany({
-              where: { tenantId, runId },
-              orderBy: { id: 'asc' },
-              select: {
-                id: true,
-                status: true,
-                role: true,
-                parentExecutionId: true,
-              },
-            }),
-            tx.runStep.findMany({
-              where: { tenantId, runId },
-              select: { id: true, status: true },
-            }),
-            tx.runTaskAttempt.findMany({
-              where: { tenantId, runId },
-              orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
-              distinct: ['taskId'],
-              select: {
-                taskId: true,
-                status: true,
-                updatedAt: true,
-                task: { select: { taskClass: true } },
-              },
-            }),
-            tx.projectDevelopmentPolicy.findFirst({
-              where: { tenantId, projectId: run.projectId },
-            }),
-            listUnaddressedTier1(tx, tenantId, run.projectId, runId),
-          ])
+          const [checks, criteria, executions, steps, taskAttempts, policy] =
+            await Promise.all([
+              tx.verification.findMany({
+                where: { tenantId, runId },
+                select: { id: true, status: true },
+              }),
+              tx.issueAcceptanceCriterion.findMany({
+                where: { tenantId, issueId: run.issueId },
+                select: { id: true, status: true },
+              }),
+              tx.execution.findMany({
+                where: { tenantId, runId },
+                orderBy: { id: 'asc' },
+                select: {
+                  id: true,
+                  status: true,
+                  role: true,
+                  parentExecutionId: true,
+                },
+              }),
+              tx.runStep.findMany({
+                where: { tenantId, runId },
+                select: { id: true, status: true },
+              }),
+              tx.runTaskAttempt.findMany({
+                where: { tenantId, runId },
+                orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
+                distinct: ['taskId'],
+                select: {
+                  taskId: true,
+                  status: true,
+                  updatedAt: true,
+                  task: { select: { taskClass: true } },
+                },
+              }),
+              tx.projectDevelopmentPolicy.findFirst({
+                where: { tenantId, projectId: run.projectId },
+              }),
+            ])
           return {
             run: {
               ...run,
-              docsDebt: {
-                blocked: 0,
-                oldestBlockedAt: null,
-                tier1Unresolved: tier1.map((item) => item.id),
-              },
             },
             checks,
             criteria,

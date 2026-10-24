@@ -1164,15 +1164,7 @@ export async function updateExecutionIfStatus(
           include: { harnessSession: true },
         })
         for (const predecessor of predecessors) {
-          const metadata = predecessor.harnessSession?.metadata
-          const observedAt =
-            metadata &&
-            typeof metadata === 'object' &&
-            !Array.isArray(metadata) &&
-            metadata.leaseExecutionId === predecessor.id &&
-            typeof metadata.leaseObservedAt === 'number'
-              ? metadata.leaseObservedAt
-              : 0
+          const observedAt = Number(predecessor.lastServerActivityAt ?? 0)
           if (
             !(
               candidate.harnessSessionId !== null &&
@@ -1284,7 +1276,7 @@ export async function recordExecutionServerActivity(
   `)
 }
 
-export async function touchExecutionPresence(
+export async function touchExecutionActivity(
   tenantId: string,
   executionId: string,
   timestamp: bigint

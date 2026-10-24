@@ -6,8 +6,6 @@ import { request } from '../request'
 import { buildRuntime } from '../runtime'
 import { testCredential } from '../test-credential'
 import {
-  docsApplyResultSchema,
-  docsContextResultSchema,
   docsCoverageSchema,
   docsMergeResultSchema,
   docsPageDetailSchema,
@@ -48,36 +46,6 @@ describe('docs resource', () => {
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
-
-  it('posts apply input to the docs apply route', async () => {
-    await resource.apply('org_1', 'prj_1', {
-      operation: 'attest',
-      runId: 'run_1',
-      obligationId: 'dobl_1',
-      sectionKeys: [],
-      reason: 'No change needed.',
-      sourceRevision: 'sha2',
-      actor: { kind: 'execution', id: 'exe_1' },
-    })
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org_1/projects/prj_1/docs/apply',
-        body: {
-          operation: 'attest',
-          runId: 'run_1',
-          obligationId: 'dobl_1',
-          sectionKeys: [],
-          reason: 'No change needed.',
-          sourceRevision: 'sha2',
-          actor: { kind: 'execution', id: 'exe_1' },
-        },
-        signal: undefined,
-      },
-      docsApplyResultSchema
-    )
-  })
 
   it('reads project coverage from the docs coverage route', async () => {
     await resource.coverage('org_1', 'prj_1')
@@ -167,38 +135,6 @@ describe('docs resource', () => {
       },
       docsMergeResultSchema
     )
-  })
-
-  it('posts context input to the docs context route', async () => {
-    const controller = new AbortController()
-    await resource.context(
-      'org_1',
-      'prj_1',
-      { changedPaths: ['apps/live/presence.ts'], runId: 'run_1' },
-      { signal: controller.signal }
-    )
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org_1/projects/prj_1/docs/context',
-        body: {
-          changedPaths: ['apps/live/presence.ts'],
-          runId: 'run_1',
-        },
-        signal: controller.signal,
-      },
-      docsContextResultSchema
-    )
-  })
-
-  it('rejects oversized paths before dispatch', () => {
-    expect(() =>
-      resource.context('org_1', 'prj_1', {
-        changedPaths: ['x'.repeat(1025)],
-      })
-    ).toThrow()
-    expect(requestMock).not.toHaveBeenCalled()
   })
 })
 

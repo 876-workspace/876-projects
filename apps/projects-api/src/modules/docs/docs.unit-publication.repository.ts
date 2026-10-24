@@ -1,10 +1,7 @@
-import type { z } from 'zod'
-import {
-  docsAreaBatchInputSchema,
-  docsAreaPrepareInputSchema,
-  docsSourceEvidenceSchema,
+import type {
+  DocsApplyPatchInput,
+  DocsSourceEvidence,
 } from '@876/projects/contracts'
-import { fingerprintJsonContract } from '@876/projects/fingerprints'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
@@ -21,54 +18,18 @@ import { publishRevision } from './docs.revisions.repository.js'
 import { lintPatchSections } from './docs.content-contracts.js'
 import * as software from '../software/index.js'
 
-export async function prepareSession(
-  tenantId: string,
-  projectId: string,
-  input: z.infer<typeof docsAreaPrepareInputSchema>
-) {
-  return prisma.$transaction(async (tx) => {
-    await resolvePublicationTx(tx, tenantId, projectId, {
-      source: input.source,
-      sourceId: input.sourceId,
-    })
-    const now = Math.floor(Date.now() / 1000)
-    const fingerprint = fingerprintJsonContract(
-      'docs-source-observation',
-      input.source
-    ).fingerprint
-    const row = await tx.docsAreaSession.create({
-      data: {
-        id: generateId('docsAreaSession'),
-        tenantId,
-        projectId,
-        sourceId: input.sourceId,
-        observation: input.source,
-        fingerprint,
-        topic: input.topic,
-        scope: input.scopeHints,
-        orientation: input.orientation,
-        createdAt: BigInt(now),
-      },
-    })
-    return {
-      id: row.id,
-      sourceId: row.sourceId,
-      source: input.source,
-      fingerprint,
-      topic: row.topic,
-      scopeHints: input.scopeHints,
-      orientation: row.orientation,
-      createdAt: now,
-    }
-  })
+type UnitBatch = {
+  batchId: string
+  sourceId?: string
+  source: DocsSourceEvidence
+  patches: DocsApplyPatchInput[]
 }
 
 async function validateBatch(
   tx: Prisma.TransactionClient,
   tenantId: string,
   projectId: string,
-  input: z.infer<typeof docsAreaBatchInputSchema>,
-  orientation: boolean
+  input: UnitBatch
 ) {
   const targets = new Set<string>()
   const sourceIds = [
@@ -85,7 +46,7 @@ async function validateBatch(
   ]
   if (sourceIds.length > 50)
     throw new PublicationEvidenceError(
-      'Area batch exceeds the source evidence budget.'
+      'Unit batch exceeds the source evidence budget.'
     )
   const ownedSources = new Set(
     (
@@ -98,7 +59,7 @@ async function validateBatch(
   for (const patch of input.patches) {
     if (patch.runId)
       throw new PublicationEvidenceError(
-        'Area learning uses its prepare session, not an implementation Run.'
+        'Unit publication does not use an implementation Run.'
       )
     const page = patch.pageRef
       ? await tx.docsPage.findFirst({
@@ -115,19 +76,6 @@ async function validateBatch(
         'Batch targets must resolve to distinct Project pages.'
       )
     targets.add(key)
-    if (
-      orientation &&
-      (key !== 'start-here' ||
-        !patch.createPage ||
-        patch.sections.some(
-          (s) =>
-            s.provenance?.scope !== 'orientation' ||
-            s.provenance.reviewState !== 'unreviewed'
-        ))
-    )
-      throw new PublicationEvidenceError(
-        'Orientation creates one unreviewed start-here page.'
-      )
     if (
       patch.createPage &&
       (await tx.docsPage.findFirst({ where: { projectId, key } }))
@@ -223,12 +171,10 @@ export async function publishBatch(
   organizationId: string,
   tenantId: string,
   projectId: string,
-  input: z.infer<typeof docsAreaBatchInputSchema>,
+  input: UnitBatch,
   fingerprint: string,
-  unitHooks?: {
-    prepare: (
-      tx: Prisma.TransactionClient
-    ) => Promise<z.infer<typeof docsAreaBatchInputSchema>>
+  unitHooks: {
+    prepare: (tx: Prisma.TransactionClient) => Promise<UnitBatch>
     finalize: (tx: Prisma.TransactionClient) => Promise<Prisma.InputJsonObject>
   }
 ) {
@@ -251,37 +197,17 @@ export async function publishBatch(
           throw new PublicationEvidenceError(
             'Batch ID reused with different semantic content.'
           )
-        return unitHooks
-          ? { ...(replay.result as Prisma.JsonObject), replayed: true }
-          : replay.result
+        return { ...(replay.result as Prisma.JsonObject), replayed: true }
       }
-      if (unitHooks) input = await unitHooks.prepare(tx)
-      const session = await tx.docsAreaSession.findFirst({
-        where: { id: input.areaSessionId, tenantId, projectId },
-      })
-      if (!session)
-        throw new PublicationEvidenceError(
-          'Prepare session does not belong to this Project.'
-        )
-      const examined = docsSourceEvidenceSchema.parse(session.observation)
-      if (examined.key !== input.source.key)
-        throw new PublicationEvidenceError(
-          'Completion workspace differs from the examined source.'
-        )
-      const unchanged =
-        examined.vcs?.revision === input.source.vcs?.revision &&
-        examined.worktree?.clean === true &&
-        input.source.worktree?.clean === true &&
-        examined.worktree.scope === input.source.worktree.scope
+      input = await unitHooks.prepare(tx)
+      const examined = input.source
       const publication = await resolvePublicationTx(tx, tenantId, projectId, {
         source: examined,
-        sourceId: session.sourceId,
-        areaSessionId: session.id,
-        completionSource: input.source,
-        ...(!unchanged ? { requested: 'workspace-observation' as const } : {}),
+        sourceId: input.sourceId,
+        requested: 'workspace-observation',
       })
       await lockDocsHierarchy(tx, tenantId, projectId)
-      await validateBatch(tx, tenantId, projectId, input, session.orientation)
+      await validateBatch(tx, tenantId, projectId, input)
       const drafts = []
       for (const patch of input.patches) {
         const result = await applyPatch(organizationId, projectId, patch, {
@@ -291,7 +217,7 @@ export async function publishBatch(
         })
         if (result.error || result.data.operation !== 'patch')
           throw new PublicationEvidenceError(
-            result.error?.message ?? 'Cannot stage area patch.'
+            result.error?.message ?? 'Cannot stage unit patch.'
           )
         drafts.push(result.data)
       }
@@ -306,8 +232,7 @@ export async function publishBatch(
             publicationBoundary: publication.boundary,
             publicationRevision: publication.revision,
             source: examined,
-            sourceId: session.sourceId,
-            areaSessionId: session.id,
+            sourceId: input.sourceId,
             completionSource: input.source,
             now: BigInt(Math.floor(Date.now() / 1000)),
           },
@@ -315,7 +240,7 @@ export async function publishBatch(
         )
         if (!result)
           throw new PublicationEvidenceError(
-            'Area publication conflict; entire batch rolled back.'
+            'Unit publication conflict; entire batch rolled back.'
           )
         const page = await tx.docsPage.findUniqueOrThrow({
           where: { id: draft.pageId },
@@ -330,16 +255,7 @@ export async function publishBatch(
             tx
           )
       }
-      const result = unitHooks
-        ? await unitHooks.finalize(tx)
-        : {
-            batchId: input.batchId,
-            areaSessionId: session.id,
-            published: drafts.map((d) => d.pageKey),
-            revisions: drafts.map((d) => d.revisionId),
-            boundary: publication.boundary,
-            evidence: publication.evidence,
-          }
+      const result = await unitHooks.finalize(tx)
       await tx.docsPublicationBatch.create({
         data: {
           id: generateId('docsPublicationBatch'),

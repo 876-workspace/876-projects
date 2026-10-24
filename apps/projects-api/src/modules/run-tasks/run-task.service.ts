@@ -26,7 +26,6 @@ import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 import {
   serializeRunTask,
   serializeTaskAttempt,
-  serializeTaskSyncResult,
   type SerializedRunTask,
 } from './run-task.serializers.js'
 import type {
@@ -34,7 +33,7 @@ import type {
   SyncTasksBody,
   UpdateTaskBody,
 } from './run-task.schemas.js'
-import type { RunTaskDeleted, RunTaskSyncResult } from '@876/projects/contracts'
+import type { RunTaskDeleted } from '@876/projects/contracts'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())

@@ -12,7 +12,7 @@ export const FINGERPRINT_TYPES = [
   'error-catalog',
   'collector-snapshot',
   'docs-source-observation',
-  'docs-area-batch',
+  'docs-unit-batch',
   'error-annotation',
   'openapi-operation',
   'mcp-tool',

@@ -12,12 +12,11 @@ export function createDocsRouter(): Router {
     requireModules('documentation'),
     docsTeamAuthorization(),
   ]
-  router.get('/runs/:runId/observation', docsAccess, controller.pending)
   router.post('/references/collect', docsAccess, controller.collect)
   router.put('/errors/:code', docsAccess, controller.annotate)
   router.post('/revisions/:revisionId/publish', docsAccess, controller.publish)
 
-  router.post('/apply', docsAccess, controller.apply)
+  router.post('/pages/patch', docsAccess, controller.patch)
   router.post('/check', docsAccess, controller.checkUnits)
   router.post('/units', docsAccess, controller.writeUnits)
   const readDocs = docsAccess

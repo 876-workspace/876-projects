@@ -9,7 +9,6 @@ import {
 import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 
 export type TaskRow = {
-  nativeRemoved?: boolean
   content?: string | null
   activeForm?: string | null
   taskClass?: string | null
@@ -263,17 +262,4 @@ export async function listAttemptsByRun(
     orderBy: [{ task: { position: 'asc' } }, { attemptNumber: 'asc' }],
   })
   return rows as TaskAttemptWithTaskRow[]
-}
-
-export type NativeTaskSnapshotRow = {
-  content?: string | null
-  activeForm?: string | null
-  taskClass?: string | null
-  id: string
-  externalTaskId: string
-  title: string
-  status: string
-  parentExternalTaskId: string | null
-  position: number
-  metadata: Record<string, unknown> | null
 }

@@ -1,10 +1,8 @@
 model Tenant {
   teams                  Team[]
-  docsAreaSessions       DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
   projectSources      ProjectSource[]
-  docsReflexStates    DocsReflexState[]
   aiModelObservations AiModelObservation[]
   aiModelAliases      AiModelAlias[]
   id                  String               @id
@@ -70,9 +68,6 @@ model Tenant {
   docsSections                    DocsSection[]
   docsRevisions                   DocsRevision[]
   docsAlias                       DocsAlias[]
-  docsObligations                 DocsObligation[]
-  docsAttestations                DocsAttestation[]
-  docsWaivers                     DocsWaiver[]
   docsPublications                DocsPublication[]
   docsGeneratedSources            DocsGeneratedSource[]
   docsSearchDocuments             DocsSearchDocument[]

@@ -1,7 +1,5 @@
 export * from './types/agent-sessions'
 import { externalTrackingReferenceSchema } from './types/external-work-item'
-import type { DocsCheckpointInput } from './types/docs-progressive'
-import { docsCheckpointResultSchema } from './types/docs-progressive'
 import {
   projectIdentitySchema,
   type ManualProjectIdentity,
@@ -3576,7 +3574,6 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
-  docsReflex: docsCheckpointResultSchema.optional(),
   issueLifecycleResolution: z
     .object({
       state: z.literal('completed'),
@@ -3720,7 +3717,6 @@ export const finalizationWaiverSchema = z.object({
   reason: z.string().trim().min(1).max(5000),
 })
 export type CompleteRunInput = {
-  docs?: Omit<DocsCheckpointInput, 'runId' | 'checkpoint'>
   cancelChildren?: boolean
   supersededByRunId?: string
   result: NonNullable<UpdateRunInput['result']>
@@ -3862,37 +3858,7 @@ export const runTaskAttemptSchema = z.object({
 export type RunTaskAttempt = z.infer<typeof runTaskAttemptSchema>
 export const runTaskAttemptListSchema = createListSchema(runTaskAttemptSchema)
 export type RunTaskAttemptList = z.infer<typeof runTaskAttemptListSchema>
-export const runTaskSyncLinkSchema = z
-  .object({
-    object: z.literal('projects.run-task-sync-link'),
-    id: z.string(),
-    tenantId: z.string(),
-    taskId: z.string(),
-    harnessSessionId: z.string(),
-    harnessKey: z.string().optional(),
-    /** @deprecated Use harnessKey; this is a harness/source, not a model provider. */
-    provider: z.string().optional(),
-    externalListId: z.string().nullable(),
-    externalTaskId: z.string(),
-    lastExternalRevision: z.number().int().nullable(),
-    lastSyncedAt: z.number(),
-    metadata: z.record(z.string(), z.unknown()).nullable(),
-  })
-  .transform((row, context) => {
-    const harnessKey = row.harnessKey ?? row.provider
-    if (!harnessKey) {
-      context.addIssue({
-        code: 'custom',
-        message: 'A sync link requires its harness/source key.',
-      })
-      return z.NEVER
-    }
-    return { ...row, harnessKey, provider: harnessKey }
-  })
-export type RunTaskSyncLink = z.infer<typeof runTaskSyncLinkSchema>
-
 export const runTaskSchema = z.object({
-  nativeRemoved: z.boolean().optional(),
   object: z.literal('projects.run-task'),
   id: z.string(),
   tenantId: z.string(),
@@ -3982,25 +3948,6 @@ export type SyncRunTaskInput = {
   position?: number
   metadata?: Record<string, unknown> | null
 }
-export type SyncRunTasksInput = {
-  source: {
-    harnessKey: string
-    sessionId: string
-    listId?: string | null
-  }
-  tasks: SyncRunTaskInput[]
-  revision?: number | null
-  authoritative?: boolean
-}
-export const runTaskSyncResultSchema = z.object({
-  object: z.literal('projects.run-task-sync-result'),
-  created: z.array(z.string()),
-  updated: z.array(z.string()),
-  unchanged: z.array(z.string()),
-  removed: z.array(z.string()),
-  revision: z.number(),
-})
-export type RunTaskSyncResult = z.infer<typeof runTaskSyncResultSchema>
 export const runTaskDeletedSchema = z.object({
   object: z.literal('projects.run-task'),
   id: z.string(),
@@ -4365,7 +4312,6 @@ export const workItemRolesSchema = z.strictObject({
   bug: z.string().trim().min(1).optional(),
   task: z.string().trim().min(1).optional(),
   feature: z.string().trim().min(1).optional(),
-  goal: z.string().trim().min(1).optional(),
   subtask: z.string().trim().min(1).optional(),
 })
 export type WorkItemRoles = z.infer<typeof workItemRolesSchema>

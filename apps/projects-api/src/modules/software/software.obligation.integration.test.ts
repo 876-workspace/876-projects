@@ -75,6 +75,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           runId: 'run-test',
           docsStatus: 'failing',
           docsHealth: 'failing' as const,
+          units: { covered: 0, missing: [], stale: [] },
           obligations: {
             open: 1,
             satisfied: 0,

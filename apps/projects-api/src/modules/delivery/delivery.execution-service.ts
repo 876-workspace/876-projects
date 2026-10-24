@@ -119,18 +119,6 @@ function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
   return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
 }
 
-export function executionRuntimeContinuation(
-  execution: ExecutionRow,
-  runtime: RuntimeSelectionInput
-): 'reuse' | 'refine' | 'successor' {
-  const previous = previousRuntime(execution)
-  const effective = effectiveRuntimeSelection(runtime, previous)
-  if (hasBoundExecutionIdentityChange(previous, effective)) return 'successor'
-  return canonicalRuntimeIntent(previous) === canonicalRuntimeIntent(effective)
-    ? 'reuse'
-    : 'refine'
-}
-
 function executionTransitionEvent(
   fromStatus: string,
   toStatus: string,

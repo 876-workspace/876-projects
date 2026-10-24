@@ -31,16 +31,6 @@ export type SerializedRuntimeObserver = {
   stoppedAt: number | null
 }
 
-export type SerializedObserverStatus = {
-  object: 'projects.observer-status'
-  executionId: string
-  observer: SerializedRuntimeObserver | null
-  bindingGeneration: number | null
-  capabilities: { kind: string; expected: boolean; source: string }[]
-  recognizedByClass: Record<string, number>
-  projection: SerializedRuntimeProjection | null
-}
-
 export function serializeRuntimeObserver(
   row: RuntimeObserverRow
 ): SerializedRuntimeObserver {
@@ -58,52 +48,6 @@ export function serializeRuntimeObserver(
     malformedEventCount: row.malformedEventCount,
     startedAt: Number(row.startedAt),
     stoppedAt: unix(row.stoppedAt),
-  }
-}
-
-export function serializeObserverStatus(
-  executionId: string,
-  observer: RuntimeObserverRow | null,
-  bindingGeneration: number | null,
-  projection: ExecutionRuntimeProjectionRow | null = null
-): SerializedObserverStatus {
-  const capabilities = Array.isArray(observer?.capabilitiesJson)
-    ? (
-        observer?.capabilitiesJson as {
-          kind?: unknown
-          expected?: unknown
-          source?: unknown
-        }[]
-      )
-        .filter(
-          (capability) =>
-            typeof capability.kind === 'string' &&
-            typeof capability.expected === 'boolean' &&
-            typeof capability.source === 'string'
-        )
-        .map((capability) => ({
-          kind: capability.kind as string,
-          expected: capability.expected as boolean,
-          source: capability.source as string,
-        }))
-    : []
-  const counts = observer?.recognizedClassCounts
-  const recognizedByClass: Record<string, number> =
-    counts !== null && typeof counts === 'object' && !Array.isArray(counts)
-      ? Object.fromEntries(
-          Object.entries(counts as Record<string, unknown>)
-            .filter(([, value]) => typeof value === 'number')
-            .map(([key, value]) => [key, value as number])
-        )
-      : {}
-  return {
-    object: 'projects.observer-status',
-    executionId,
-    observer: observer ? serializeRuntimeObserver(observer) : null,
-    bindingGeneration,
-    capabilities,
-    recognizedByClass,
-    projection: projection ? serializeRuntimeProjection(projection) : null,
   }
 }
 

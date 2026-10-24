@@ -756,9 +756,9 @@ export async function updateRun(
             root.status !== 'running' ||
             !['implementer', 'orchestrator'].includes(root.role)
           ) {
-            issueTransitionError = getError('projects/admission-required', {
+            issueTransitionError = getError('projects/execution-required', {
               description:
-                'Starting implementation requires an admitted running root Execution on this Run.',
+                'Starting implementation requires a running root Execution on this Run.',
             })
             return false
           }

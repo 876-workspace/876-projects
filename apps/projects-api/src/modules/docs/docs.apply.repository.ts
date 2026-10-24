@@ -40,16 +40,6 @@ export async function createPage(
   })
 }
 
-export async function getObligation(
-  tenantId: string,
-  projectId: string,
-  obligationId: string
-) {
-  return prisma.docsObligation.findFirst({
-    where: { id: obligationId, tenantId, projectId },
-  })
-}
-
 export type DraftSectionUpsert = Omit<
   Prisma.DocsRevisionSectionUncheckedCreateInput,
   'revisionId'
@@ -260,67 +250,3 @@ export async function upsertDraftSections(
  * open → attested transition. Returns null when the obligation is no
  * longer open.
  */
-export async function attestObligation(
-  tenantId: string,
-  projectId: string,
-  obligationId: string,
-  attestation: Prisma.DocsAttestationUncheckedCreateInput,
-  now: bigint
-) {
-  return prisma.$transaction(async (tx) => {
-    const open = await tx.docsObligation.findFirst({
-      where: { id: obligationId, tenantId, projectId, state: 'open' },
-    })
-    if (!open) return null
-    const created = await tx.docsAttestation.create({ data: attestation })
-    await tx.docsObligation.update({
-      where: { id: open.id },
-      data: { state: 'attested', resolvedAt: now },
-    })
-    return created
-  })
-}
-
-/**
- * Waived is a terminal obligation resolution: open → waived. The waiver row
- * is the audit record: who granted it, why, and when. Returns null when
- * the obligation is no longer open.
- */
-export async function waiveObligation(
-  tenantId: string,
-  projectId: string,
-  obligationId: string,
-  waiver: Prisma.DocsWaiverUncheckedCreateInput,
-  now: bigint
-) {
-  return prisma.$transaction(async (tx) => {
-    const open = await tx.docsObligation.findFirst({
-      where: { id: obligationId, tenantId, projectId, state: 'open' },
-    })
-    if (!open) return null
-    const created = await tx.docsWaiver.create({ data: waiver })
-    await tx.docsObligation.update({
-      where: { id: open.id },
-      data: { state: 'waived', resolvedAt: now },
-    })
-    return created
-  })
-}
-
-/**
- * Blocked is a terminal obligation resolution: open → blocked. The caller
- * creates the Docs-debt Issue carrying the structured block reason.
- * Returns null when the obligation is no longer open.
- */
-export async function blockObligation(
-  tenantId: string,
-  projectId: string,
-  obligationId: string,
-  now: bigint
-): Promise<boolean> {
-  const updated = await prisma.docsObligation.updateMany({
-    where: { id: obligationId, tenantId, projectId, state: 'open' },
-    data: { state: 'blocked', resolvedAt: now },
-  })
-  return updated.count === 1
-}

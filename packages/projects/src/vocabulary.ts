@@ -12,7 +12,6 @@ export const VOCABULARY_VERSION = 4
 
 export type ConceptKey =
   | 'project'
-  | 'goal'
   | 'milestone'
   | 'issue'
   | 'plan'
@@ -52,22 +51,13 @@ export const vocabulary = {
     label: { singular: 'Project', plural: 'Projects' },
     definition:
       'A durable workspace for an independently managed body of work.',
-    agentDefinition: 'A Project owns Goals, Milestones, Cycles, and Issues.',
+    agentDefinition: 'A Project owns Goals, Cycles, and Issues.',
     notToBeConfusedWith: [],
-    since: 3,
-  },
-  goal: {
-    layer: 'planning',
-    label: { singular: 'Goal', plural: 'Goals' },
-    definition: 'A substantial body of work broken down into related Issues.',
-    agentDefinition:
-      'The `goal` work-item type. Say Goal to users; use `goal` in tool calls.',
-    notToBeConfusedWith: ['milestone'],
     since: 3,
   },
   milestone: {
     layer: 'planning',
-    label: { singular: 'Milestone', plural: 'Milestones' },
+    label: { singular: 'Goal', plural: 'Goals' },
     definition:
       'A result the project is pursuing. Groups Issues by purpose, not time.',
     agentDefinition:
@@ -79,8 +69,7 @@ export const vocabulary = {
     layer: 'planning',
     label: { singular: 'Issue', plural: 'Issues' },
     definition: 'The durable, schedulable unit of work.',
-    agentDefinition:
-      'An Issue may belong to a Goal and contribute to a Milestone; neither is required.',
+    agentDefinition: 'An Issue may contribute to a Goal; it is optional.',
     notToBeConfusedWith: [],
     since: 3,
   },
@@ -208,13 +197,11 @@ ${(Object.keys(vocabulary) as ConceptKey[])
   .join('\n')}
 
 Rules
-1. A Goal is work you break down into Issues. A Milestone is a result you can
-   observe once enough work is done. An Issue may belong to a Goal and
-   contribute to a Milestone. Neither is required.
-2. A Milestone is not a Step. Steps are bounded stages inside a Run.
+1. A Goal is an observable result pursued through related Issues. It is the Milestone entity, not an Issue type.
+2. A Goal is not a Step. Steps are bounded stages inside a Run.
 3. A Cycle answers "when." Do not create or assign a Cycle unless the user
    mentions timing or the project already schedules this kind of work in Cycles.
-4. Do not create a Milestone per Issue. Attach to an existing Milestone when one
+4. Do not create a Goal per Issue. Attach to an existing Goal when one
    fits.
 5. Bugs and single changes do not need a Goal.
 6. An agent (for example a coding harness) is not an Execution. An Execution is

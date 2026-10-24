@@ -2,11 +2,9 @@ model Project {
   teams                  ProjectTeam[]
   collaborators          ProjectCollaborator[]
   leadMembershipId       String?                @map("lead_membership_id")
-  docsAreaSessions       DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations   DocsErrorAnnotation[]
   sources                ProjectSource[]
-  docsReflexStates       DocsReflexState[]
   id                     String                 @id
   tenantId               String                 @map("tenant_id")
   name                   String
@@ -51,9 +49,6 @@ model Project {
   docsSections              DocsSection[]
   docsRevisions             DocsRevision[]
   docsAlias                 DocsAlias[]
-  docsObligations           DocsObligation[]
-  docsAttestations          DocsAttestation[]
-  docsWaivers               DocsWaiver[]
   docsPublications          DocsPublication[]
   docsGeneratedSources      DocsGeneratedSource[]
   docsSearchDocuments       DocsSearchDocument[]

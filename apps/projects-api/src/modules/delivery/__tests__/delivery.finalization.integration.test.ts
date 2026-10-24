@@ -603,7 +603,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (await updateRun(organizationId, runId, { status: 'implementing' }))
           .error?.code
-      ).toBe('projects/admission-required')
+      ).toBe('projects/execution-required')
       expect(
         (await prisma.run.findUniqueOrThrow({ where: { id: runId } })).status
       ).toBe('ready')

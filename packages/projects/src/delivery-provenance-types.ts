@@ -22,7 +22,6 @@ import {
   executionDisplayStateDetailSchema,
   executionDisplayStateSchema,
 } from './runtime/display-state'
-import { executionRuntimeDimensionsSchema } from './runtime/projection'
 
 export const EXECUTION_REPORT_KINDS = [
   'orchestration',
@@ -234,25 +233,6 @@ export type DeliveryEvent = z.infer<typeof deliveryEventSchema>
 export const deliveryEventListSchema = createListSchema(deliveryEventSchema)
 export type DeliveryEventList = z.infer<typeof deliveryEventListSchema>
 
-export const executionPresenceStateSchema = z.enum([
-  'live',
-  'recent',
-  'idle',
-  'stale',
-  'offline',
-])
-export type ExecutionPresenceState = z.infer<
-  typeof executionPresenceStateSchema
->
-export const executionPresenceSchema = z.object({
-  state: executionPresenceStateSchema,
-  basis: z.enum(['lease', 'activity', 'none']).optional(),
-  lastActivityAt: z.number().nullable(),
-  ageSeconds: z.number().int().nonnegative().nullable(),
-  expiresAt: z.number().nullable(),
-})
-export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
-
 export const executionAttributionResolutionSchema = z.enum([
   'snapshot',
   'catalogue',
@@ -263,54 +243,6 @@ export type ExecutionAttributionResolution = z.infer<
   typeof executionAttributionResolutionSchema
 >
 
-export const activeExecutionSummarySchema = z.object({
-  id: z.string(),
-  parentExecutionId: z.string().nullable().default(null),
-  delegationDepth: z.number().nullable().default(null),
-  briefId: z.string().nullable().default(null),
-  finishedAt: z.number().nullable().default(null),
-  harnessVersion: z.string().nullable().default(null),
-  controllerHarnessKey: z.string().nullable().default(null),
-  runtimeConfiguration: executionConfigurationSchema.nullable().default(null),
-  leaseObservedAt: z.number().nullable().default(null),
-  lastServerActivityAt: z.number().nullable().default(null),
-  modelName: z.string().nullable().default(null),
-  harnessName: z.string().nullable().default(null),
-  modelIconKey: z.string().nullable().default(null),
-  harnessIconKey: z.string().nullable().default(null),
-  attributionResolution:
-    executionAttributionResolutionSchema.default('unknown'),
-  role: executionRoleSchema,
-  status: executionStatusSchema,
-  modelProviderKey: z.string().nullable().default(null),
-  modelKey: z.string().nullable(),
-  rawModelIdentifier: z.string().nullable(),
-  reasoningEffort: reasoningEffortSchema.nullable().optional(),
-  rawReasoningEffort: z.string().nullable().optional(),
-  harnessKey: z.string().nullable(),
-  routeKey: z.string().nullable(),
-  startedAt: z.number().nullable(),
-  lastActivityAt: z.number(),
-  sessionLastSeenAt: z.number().nullable().optional(),
-  sessionStatus: z.enum(['active', 'completed']).nullable().optional(),
-  presenceFailure: z
-    .object({ code: z.string(), at: z.number() })
-    .nullable()
-    .optional(),
-  presence: executionPresenceSchema.optional(),
-  displayState: executionDisplayStateDetailSchema.optional(),
-  runtime: executionRuntimeDimensionsSchema.optional(),
-  currentActivity: z
-    .object({ activity: z.string(), at: z.number() })
-    .nullable()
-    .optional(),
-  runtimeCoverage: z.number().nullable().optional(),
-  reportStatus: executionReportStatusSchema.nullable(),
-  harnessSessionId: z.string().nullable().default(null),
-})
-export type ActiveExecutionSummary = z.infer<
-  typeof activeExecutionSummarySchema
->
 export const liveTaskPreviewSchema = z.strictObject({
   headlineEligible: z.boolean().optional(),
   lintCodes: z.array(z.string()).optional(),
@@ -345,200 +277,6 @@ export const lifecycleHealthSchema = z.object({
   readyToFinalize: z.number().int().nonnegative(),
   finalizationSnapshotDecodeFailures: z.number().int().nonnegative(),
 })
-
-export const activeDeliveryWorkSchema = z.object({
-  lifecycleView: lifecycleViewSchema.optional(),
-  runtimeState: executionDisplayStateSchema.optional(),
-  activity: z
-    .object({
-      pill: z.string(),
-      detail: z.string().nullable(),
-      github: z.boolean(),
-      source: z.enum(['github', 'step', 'task', 'startup', 'run']),
-    })
-    .optional(),
-  object: z.literal('projects.active-delivery-work'),
-  softwareEntities: z
-    .array(z.object({ id: z.string(), key: z.string(), name: z.string() }))
-    .default([]),
-  issue: z.object({
-    id: z.string(),
-    identifier: z.string(),
-    title: z.string(),
-    summary: z.string().max(280).nullable().optional(),
-    status: z.string(),
-    assigneeUserId: z.string().nullable(),
-  }),
-  project: z.object({
-    id: z.string(),
-    key: z.string(),
-    name: z.string(),
-    identity: projectIdentitySchema.optional(),
-  }),
-  milestone: z
-    .object({
-      id: z.string(),
-      key: z.string(),
-      name: z.string(),
-      summary: z.string().max(280).nullable().optional(),
-      status: z.string(),
-    })
-    .nullable()
-    .default(null),
-  cycle: z
-    .object({
-      id: z.string(),
-      number: z.number().int(),
-      name: z.string(),
-      startsAt: z.number(),
-      endsAt: z.number(),
-    })
-    .nullable()
-    .default(null),
-  run: z
-    .object({
-      id: z.string(),
-      number: z.number().int().positive(),
-      title: z.string(),
-      status: runStatusSchema,
-      strategy: runStrategySchema,
-      startedAt: z.number().nullable(),
-      harnessSessionId: z.string().nullable().default(null),
-      executionPattern: z.string().nullable().default(null),
-      baseRevision: z.string().nullable().default(null),
-      result: runResultSchema.nullable().default(null),
-      completionSummary: z.string().nullable().default(null),
-      issueLifecycleBlocked: z.boolean().optional(),
-      completedAt: z.number().nullable().default(null),
-      declaredWait: z
-        .object({ reason: z.string(), expectedUntil: z.number().int() })
-        .nullable()
-        .optional(),
-    })
-    .nullable(),
-  currentStep: z
-    .object({
-      id: z.string(),
-      key: z.string(),
-      title: z.string(),
-      status: stepStatusSchema,
-      kind: z.string().nullable().optional(),
-      startedAt: z.number().nullable().optional(),
-    })
-    .nullable(),
-  taskPreview: z
-    .object({
-      current: z.array(liveTaskPreviewSchema).max(2),
-      upcoming: z.array(liveTaskPreviewSchema).max(2),
-      recent: z.array(liveTaskPreviewSchema).max(1),
-    })
-    .optional(),
-  stepProgress: z
-    .object({
-      currentIndex: z.number().int().positive(),
-      total: z.number().int().positive(),
-    })
-    .nullable()
-    .optional(),
-  finalizationReadiness: z
-    .enum(['not-ready', 'ready', 'blocked', 'terminal'])
-    .optional(),
-  orchestrator: activeExecutionSummarySchema.nullable(),
-  activeExecutions: z.array(activeExecutionSummarySchema),
-  briefs: z
-    .array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        position: z.number().int(),
-        status: z.string(),
-        assignedExecutionId: z.string().nullable(),
-      })
-    )
-    .default([]),
-  recentEvents: z
-    .array(
-      z.object({
-        id: z.string(),
-        type: z.string(),
-        at: z.number(),
-        summary: z.string(),
-        issueIdentifier: z.string(),
-      })
-    )
-    .optional(),
-  presence: executionPresenceSchema.optional(),
-  branch: z.string().nullable(),
-  latestActivity: z.object({
-    type: deliveryEventTypeSchema.nullable(),
-    at: z.number(),
-  }),
-  taskCounts: z
-    .object({
-      total: z.number().int(),
-      pending: z.number().int(),
-      inProgress: z.number().int(),
-      blocked: z.number().int(),
-      completed: z.number().int(),
-      canceled: z.number().int(),
-      skipped: z.number().int(),
-      failed: z.number().int().default(0),
-    })
-    .default({
-      total: 0,
-      pending: 0,
-      inProgress: 0,
-      blocked: 0,
-      completed: 0,
-      canceled: 0,
-      skipped: 0,
-      failed: 0,
-    }),
-  verification: z
-    .object({
-      githubChecksPending: z.boolean().optional(),
-      githubChecksFailed: z.boolean().optional(),
-      activityAt: z.number().nullable().optional(),
-      passed: z.number().int().nonnegative(),
-      failed: z.number().int().nonnegative(),
-      pending: z.number().int().nonnegative(),
-      skipped: z.number().int().nonnegative(),
-    })
-    .default({ passed: 0, failed: 0, pending: 0, skipped: 0 }),
-  harnessSession: z
-    .object({
-      admittedAt: z.number().nullable().optional(),
-      activity: z.string().nullable().optional(),
-      id: z.string(),
-      harnessKey: z.string().nullable(),
-      status: z.string(),
-      lastSeenAt: z.number(),
-    })
-    .nullable()
-    .default(null),
-  developmentLinks: z
-    .array(
-      z.object({
-        id: z.string(),
-        kind: z.string(),
-        label: z.string().nullable(),
-        url: z.string(),
-        state: z.string().nullable(),
-        repositoryId: z.string().nullable(),
-      })
-    )
-    .default([]),
-  blocked: z.boolean(),
-  untrackedActivityAt: z.number().nullable().optional(),
-  meaningfulActivityAt: z.number().nullable().optional(),
-})
-export type ActiveDeliveryWork = z.infer<typeof activeDeliveryWorkSchema>
-export const activeDeliveryWorkListSchema = createListSchema(
-  activeDeliveryWorkSchema
-)
-export type ActiveDeliveryWorkList = z.infer<
-  typeof activeDeliveryWorkListSchema
->
 
 export const completionBlockerSchema = z.object({
   resolve: z.string().optional(),
@@ -741,17 +479,6 @@ export const compactRunContextOutputSchema = compactRunContextInputSchema
 export const compactRunContextSchema = compactRunContextInputSchema
 
 export type CompactRunContext = z.output<typeof compactRunContextSchema>
-export interface ListActiveDeliveryWorkQuery {
-  projectId?: string
-  issue?: string
-  assigneeUserId?: string
-  milestoneId?: string
-  cycleId?: string
-  liveOnly?: boolean
-  limit?: number
-  startingAfter?: string
-}
-
 const count = z.number().int().nonnegative()
 export const aiDeliveryOverviewSchema = z.object({
   object: z.literal('projects.ai-delivery-overview'),

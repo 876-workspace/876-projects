@@ -14,7 +14,7 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import { publishBatch } from './docs.area-publication.repository.js'
+import { publishBatch } from './docs.unit-publication.repository.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 
 const key = (value: string) =>
@@ -73,7 +73,7 @@ export async function writeBatch(
   input: DocsWriteUnitsInput
 ) {
   const fingerprint = fingerprintJsonContract(
-    'docs-area-batch',
+    'docs-unit-batch',
     input
   ).fingerprint
   const now = Math.floor(Date.now() / 1000)
@@ -89,7 +89,7 @@ export async function writeBatch(
     organizationId,
     tenantId,
     projectId,
-    { batchId: input.batchId, areaSessionId: '', source, patches: [] },
+    { batchId: input.batchId, source, patches: [] },
     fingerprint,
     {
       prepare: async (tx) => {
@@ -108,22 +108,6 @@ export async function writeBatch(
             lastObservedAt: BigInt(now),
           },
           update: { observation: source, lastObservedAt: BigInt(now) },
-        })
-        const session = await tx.docsAreaSession.create({
-          data: {
-            id: generateId('docsAreaSession'),
-            tenantId,
-            projectId,
-            sourceId: src.id,
-            observation: source,
-            fingerprint: fingerprintJsonContract(
-              'docs-source-observation',
-              source
-            ).fingerprint,
-            topic: 'Documentation units',
-            scope: input.units.flatMap((u) => u.sources.map((s) => s.path)),
-            createdAt: BigInt(now),
-          },
         })
         const config = await tx.docsProjectConfig.findFirst({
           where: { tenantId, projectId },
@@ -256,7 +240,7 @@ export async function writeBatch(
         }
         return {
           batchId: input.batchId,
-          areaSessionId: session.id,
+          sourceId: src.id,
           source,
           patches,
         }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   createDeliveryEvent: vi.fn(),
-  touchExecutionPresence: vi.fn(),
+  touchExecutionActivity: vi.fn(),
 }))
 
 vi.mock('../delivery.event-repository.js', () => mocks)
@@ -39,7 +39,7 @@ function row(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.createDeliveryEvent.mockImplementation(async (params) => params)
-  mocks.touchExecutionPresence.mockResolvedValue(undefined)
+  mocks.touchExecutionActivity.mockResolvedValue(undefined)
 })
 
 describe('delivery event writer', () => {
@@ -72,7 +72,7 @@ describe('delivery event writer', () => {
         id: expect.stringMatching(/^delevt_/),
       })
     )
-    expect(mocks.touchExecutionPresence).toHaveBeenCalledWith(
+    expect(mocks.touchExecutionActivity).toHaveBeenCalledWith(
       'tenant_1',
       'agex_1',
       expect.anything()
@@ -92,7 +92,7 @@ describe('delivery event writer', () => {
     })
 
     expect(mocks.createDeliveryEvent).toHaveBeenCalledTimes(1)
-    expect(mocks.touchExecutionPresence).toHaveBeenCalledWith(
+    expect(mocks.touchExecutionActivity).toHaveBeenCalledWith(
       'tenant_1',
       'agex_7',
       expect.anything()

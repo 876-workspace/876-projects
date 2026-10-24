@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../harness-sessions/index.js', () => ({
   currentAuthorization: mocks.authorization,
   retrieveSession: mocks.session,
-  recordWorkAdmission: mocks.admit,
+  recordAuthorizedWork: mocks.admit,
   createOrResumeSession: vi.fn(),
   recordAuthorization: vi.fn(),
 }))
@@ -24,7 +24,7 @@ vi.mock('../runtime.binding.service.js', () => ({
   resolveIngestBinding: mocks.binding,
   claimBindingForExecution: mocks.claim,
 }))
-const service = await import('../runtime.admission.service.js')
+const service = await import('../runtime.work-authorization.service.js')
 const input = {
   projectId: 'project-a',
   harnessSessionId: 'session-a',
@@ -58,7 +58,7 @@ beforeEach(() => {
 
 describe('immediate native session admission', () => {
   it('admits planning without creating or resolving an implementation Run', async () => {
-    const admission = await service.admitObserverWork('org-a', input)
+    const admission = await service.authorizeTelemetryWork('org-a', input)
     expect(admission).toEqual({
       data: {
         sessionId: 'session-a',
@@ -104,7 +104,7 @@ describe('immediate native session admission', () => {
         data: { events: [], permission },
         error: null,
       })
-      expect(await service.admitObserverWork('org-a', input)).toMatchObject({
+      expect(await service.authorizeTelemetryWork('org-a', input)).toMatchObject({
         data: null,
         error: { code: 'projects/authorization-denied' },
       })
@@ -113,7 +113,7 @@ describe('immediate native session admission', () => {
   )
   it('denies native identity mismatches before recording admission', async () => {
     expect(
-      await service.admitObserverWork('org-a', {
+      await service.authorizeTelemetryWork('org-a', {
         ...input,
         externalSessionId: 'other',
       })

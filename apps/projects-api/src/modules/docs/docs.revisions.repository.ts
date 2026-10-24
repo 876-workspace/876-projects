@@ -168,7 +168,6 @@ export async function publishRevision(
     publicationRevision?: string | null
     source?: DocsSourceEvidence
     sourceId?: string
-    areaSessionId?: string
     completionSource?: DocsSourceEvidence
     now: bigint
   },
@@ -214,7 +213,6 @@ export async function publishRevision(
       sourceId: options.sourceId,
       runId: revision.runId,
       providerMergeRevision: options.mergeRevision,
-      areaSessionId: options.areaSessionId,
       completionSource: options.completionSource,
     })
     const sections = await tx.docsRevisionSection.findMany({

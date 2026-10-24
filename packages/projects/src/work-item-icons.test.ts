@@ -7,7 +7,7 @@ describe('resolveWorkItemIcon', () => {
   it('gives structural types their own icon', () => {
     expect(resolveWorkItemIcon({ typeKey: 'bug' })?.emoji).toBe('🐛')
     expect(resolveWorkItemIcon({ typeKey: 'feature' })?.emoji).toBe('✨')
-    expect(resolveWorkItemIcon({ typeKey: 'goal' })?.emoji).toBe('🗺️')
+    expect(resolveWorkItemIcon({ typeKey: 'goal' })).toBeNull()
   })
 
   it('prefers the type icon over any work kind', () => {

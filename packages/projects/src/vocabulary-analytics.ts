@@ -11,12 +11,12 @@ export type VocabularySignal =
     }
   | {
       name: 'structure_created'
-      kind: 'goal' | 'milestone' | 'cycle'
+      kind: 'milestone' | 'cycle'
       via: 'user' | 'agent'
     }
   | {
       name: 'structure_corrected'
-      kind: 'goal' | 'milestone' | 'cycle'
+      kind: 'milestone' | 'cycle'
       /** User edited/deleted agent-created structure within the window. */
       withinWindow: boolean
     }

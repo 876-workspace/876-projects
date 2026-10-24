@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { docsCheckpointInputSchema } from '@876/projects/contracts'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
 import {
@@ -21,7 +20,6 @@ import {
   AI_RAW_MODEL_IDENTIFIER_MAX,
   STEP_KINDS,
 } from '@876/projects/contracts'
-import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -513,9 +511,6 @@ export type AdoptTrackingPolicyVersionBody = z.infer<
 
 // The service requires a truthful result and summary for every finalization.
 export const completeRunBodySchema = z.strictObject({
-  docs: docsCheckpointInputSchema
-    .omit({ runId: true, checkpoint: true })
-    .optional(),
   cancelChildren: z.boolean().optional(),
   supersededByRunId: z.string().trim().min(1).optional(),
   result: runResultSchema.nullable().optional(),
@@ -893,7 +888,6 @@ export const attachExecutionBodySchema = z.strictObject({
     .max(24 * 3600)
     .optional(),
 })
-export type AttachExecutionBody = z.infer<typeof attachExecutionBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>
@@ -901,38 +895,3 @@ export type CreateCheckBody = z.infer<typeof createCheckBodySchema>
 export type UpdateCheckBody = z.infer<typeof updateCheckBodySchema>
 export type CreateCriterionBody = z.infer<typeof createCriterionBodySchema>
 export type UpdateCriterionBody = z.infer<typeof updateCriterionBodySchema>
-
-export const listActiveWorkQuerySchema = z
-  .strictObject({
-    projectId: z.string().trim().min(1).optional(),
-    issue: z.string().trim().min(1).optional(),
-    assigneeUserId: z.string().trim().min(1).optional(),
-    milestoneId: z.string().trim().min(1).optional(),
-    cycleId: z.string().trim().min(1).optional(),
-    liveOnly: z
-      .union([z.boolean(), z.enum(['true', 'false'])])
-      .default(false)
-      .transform((value) => value === true || value === 'true'),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
-    startingAfter: z.string().trim().min(1).optional(),
-    starting_after: z.string().trim().min(1).optional(),
-  })
-  .transform(({ starting_after, ...query }) => ({
-    ...query,
-    startingAfter: query.startingAfter ?? starting_after,
-  }))
-export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>
-
-export const listActiveDeliveryScopesQuerySchema = z.strictObject({
-  projectId: z.string().trim().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  includeAttention: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
-  liveDelivery: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
-})
-export type { ListActiveDeliveryScopesQuery }

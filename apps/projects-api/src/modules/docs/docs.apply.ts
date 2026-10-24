@@ -1,17 +1,11 @@
 import type {
-  DocsApplyAttestInput,
-  DocsApplyBlockedInput,
-  DocsApplyInput,
   DocsApplyPageCreate,
   DocsApplyPatchInput,
-  DocsApplyResult,
-  DocsApplyWaiveInput,
-  DocsBlockReason,
+  DocsApplyPatchResult,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
-import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
@@ -24,14 +18,7 @@ import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
-/**
- * M13 docs_apply: the one normal Docs mutation surface. Patch writes draft
- * section snapshots (never published state), attest records
- * reviewed-no-change, blocked records a structured blocker plus a
- * Docs-debt Issue, and waive records an explicit human grant with an
- * audit row. Waivers are the only resolution that clears an obligation
- * without Docs evidence.
- */
+// Stages section revisions for atomic unit publication.
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
@@ -51,16 +38,6 @@ function invalidRequest(param: string, description: string): ProjectsError {
 
 const GENERATED_OWNER_PREFIX = 'generated-'
 
-const DEBT_RETRY_HINT: Record<DocsBlockReason, string> = {
-  'external-source-unavailable': 'Retry when the external source is reachable.',
-  'generator-failed': 'Retry on the next reconciliation.',
-  'revision-conflict': 'Retry immediately after re-reading docs_context.',
-  'insufficient-authority': 'Escalate to an authorized actor.',
-  'human-policy-review': 'Wait for human policy review.',
-  'source-uncertain': 'Route to human or later-agent review.',
-  'migration-required': 'Retry after the blocking migration lands.',
-}
-
 export async function applyPatch(
   organizationId: string,
   projectRef: string,
@@ -70,7 +47,7 @@ export async function applyPatch(
     project: { id: string }
     transaction: Prisma.TransactionClient
   }
-): Promise<ServiceResult<DocsApplyResult>> {
+): Promise<ServiceResult<DocsApplyPatchResult>> {
   const scope = context
     ? { data: context, error: null }
     : await resolveScope(organizationId, projectRef)
@@ -385,7 +362,7 @@ export async function applyPatch(
         data: null,
         error: invalidRequest(
           'sections.expectedVersion',
-          'Editing an existing section requires its observed version from docs_context.'
+          'Editing an existing section requires its observed version from the current section revision.'
         ),
       }
     if (
@@ -479,249 +456,5 @@ export async function applyPatch(
       warnings: lint.warnings,
     },
     error: null,
-  }
-}
-
-async function applyAttest(
-  organizationId: string,
-  projectRef: string,
-  input: DocsApplyAttestInput
-): Promise<ServiceResult<DocsApplyResult>> {
-  const scope = await resolveScope(organizationId, projectRef)
-  if (!scope.data) return scope
-  const { tenant, project } = scope.data
-  const obligation = await applyRepository.getObligation(
-    tenant.id,
-    project.id,
-    input.obligationId
-  )
-  if (!obligation)
-    return { data: null, error: getError('projects/docs-obligation-not-found') }
-  if (obligation.runId !== input.runId)
-    return {
-      data: null,
-      error: invalidRequest(
-        'runId',
-        'Attestation must come from the Run that incurred the obligation.'
-      ),
-    }
-  if (obligation.state !== 'open')
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is already ${obligation.state}.`
-      ),
-    }
-  const now = BigInt(nowUnixSeconds())
-  const created = await applyRepository.attestObligation(
-    tenant.id,
-    project.id,
-    obligation.id,
-    {
-      id: generateId('docsAttestation'),
-      tenantId: tenant.id,
-      projectId: project.id,
-      obligationId: obligation.id,
-      sectionKeys: input.sectionKeys,
-      reason: input.reason,
-      sourceRevision: input.sourceRevision,
-      fingerprintReviewed: input.fingerprintReviewed ?? null,
-      actorKind: input.actor.kind,
-      actorId: input.actor.id,
-      createdAt: now,
-    },
-    now
-  )
-  if (!created)
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is no longer open.`
-      ),
-    }
-  return {
-    data: {
-      object: 'projects.docs-apply',
-      operation: 'attest',
-      obligationId: obligation.id,
-      attestationId: created.id,
-      state: 'attested',
-    },
-    error: null,
-  }
-}
-
-async function applyBlocked(
-  organizationId: string,
-  projectRef: string,
-  input: DocsApplyBlockedInput
-): Promise<ServiceResult<DocsApplyResult>> {
-  const scope = await resolveScope(organizationId, projectRef)
-  if (!scope.data) return scope
-  const { tenant, project } = scope.data
-  const obligation = await applyRepository.getObligation(
-    tenant.id,
-    project.id,
-    input.obligationId
-  )
-  if (!obligation)
-    return { data: null, error: getError('projects/docs-obligation-not-found') }
-  if (obligation.runId !== input.runId)
-    return {
-      data: null,
-      error: invalidRequest(
-        'runId',
-        'Blocked state must come from the Run that incurred the obligation.'
-      ),
-    }
-  if (obligation.state !== 'open')
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is already ${obligation.state}.`
-      ),
-    }
-  const blocked = await applyRepository.blockObligation(
-    tenant.id,
-    project.id,
-    obligation.id,
-    BigInt(nowUnixSeconds())
-  )
-  if (!blocked)
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is no longer open.`
-      ),
-    }
-  const detail = input.detail ? `\n\n${input.detail}` : ''
-  const debt = await issues.create(organizationId, {
-    projectId: project.id,
-    title:
-      `Docs debt: Tier ${obligation.tier} ${obligation.impactKind} blocked (${input.blockReason})`.slice(
-        0,
-        300
-      ),
-    description:
-      `Docs obligation ${obligation.id} blocked: ${input.blockReason}.\n\n` +
-      `- Originating Run: ${obligation.runId}\n` +
-      `- Originating Issue: ${obligation.issueId ?? 'none'}\n` +
-      `- Entity: ${obligation.entityId}\n` +
-      `- Page: ${obligation.pageId ?? 'none yet'}\n` +
-      `- Sections: ${obligation.sectionKeys.join(', ') || 'none'}\n` +
-      `- Tier: ${obligation.tier} (${obligation.impactKind})\n` +
-      `- Source revision: ${obligation.sourceRevision}\n` +
-      `- Source fingerprint: ${obligation.sourceFingerprint ?? 'none'}\n` +
-      `- Retry: ${DEBT_RETRY_HINT[input.blockReason]}` +
-      detail,
-  })
-  if (debt.error) return { data: null, error: debt.error }
-  return {
-    data: {
-      object: 'projects.docs-apply',
-      operation: 'blocked',
-      obligationId: obligation.id,
-      debtIssueId: debt.data.id,
-      state: 'blocked',
-    },
-    error: null,
-  }
-}
-
-async function applyWaive(
-  organizationId: string,
-  projectRef: string,
-  input: DocsApplyWaiveInput
-): Promise<ServiceResult<DocsApplyResult>> {
-  const scope = await resolveScope(organizationId, projectRef)
-  if (!scope.data) return scope
-  const { tenant, project } = scope.data
-  if (input.grantedBy.kind !== 'user')
-    return {
-      data: null,
-      error: invalidRequest(
-        'grantedBy',
-        'Waivers require a human grant. Executions cannot waive obligations.'
-      ),
-    }
-  const obligation = await applyRepository.getObligation(
-    tenant.id,
-    project.id,
-    input.obligationId
-  )
-  if (!obligation)
-    return { data: null, error: getError('projects/docs-obligation-not-found') }
-  if (obligation.runId !== input.runId)
-    return {
-      data: null,
-      error: invalidRequest(
-        'runId',
-        'Waivers must come from the Run that incurred the obligation.'
-      ),
-    }
-  if (obligation.state !== 'open')
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is already ${obligation.state}.`
-      ),
-    }
-  const now = BigInt(nowUnixSeconds())
-  const created = await applyRepository.waiveObligation(
-    tenant.id,
-    project.id,
-    obligation.id,
-    {
-      id: generateId('docsWaiver'),
-      tenantId: tenant.id,
-      projectId: project.id,
-      obligationId: obligation.id,
-      pageId: obligation.pageId,
-      reason: input.reason,
-      grantedByKind: input.grantedBy.kind,
-      grantedById: input.grantedBy.id,
-      createdAt: now,
-    },
-    now
-  )
-  if (!created)
-    return {
-      data: null,
-      error: invalidRequest(
-        'obligationId',
-        `Obligation ${obligation.id} is no longer open.`
-      ),
-    }
-  return {
-    data: {
-      object: 'projects.docs-apply',
-      operation: 'waive',
-      obligationId: obligation.id,
-      waiverId: created.id,
-      state: 'waived',
-    },
-    error: null,
-  }
-}
-
-export async function applyDocsOperation(
-  organizationId: string,
-  projectRef: string,
-  input: DocsApplyInput
-): Promise<ServiceResult<DocsApplyResult>> {
-  switch (input.operation) {
-    case 'patch':
-      return applyPatch(organizationId, projectRef, input)
-    case 'attest':
-      return applyAttest(organizationId, projectRef, input)
-    case 'blocked':
-      return applyBlocked(organizationId, projectRef, input)
-    case 'waive':
-      return applyWaive(organizationId, projectRef, input)
   }
 }

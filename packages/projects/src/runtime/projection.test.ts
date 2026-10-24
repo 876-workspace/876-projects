@@ -3,9 +3,7 @@ import {
   deriveCoverage,
   deriveRuntimeActivity,
   describeCurrentActivity,
-  projectRuntimeDimensions,
   type RuntimeActivityInput,
-  type RuntimeDimensionsInput,
 } from './projection.js'
 
 function input(overrides: Partial<RuntimeActivityInput> = {}) {
@@ -124,67 +122,5 @@ describe('describeCurrentActivity', () => {
       'Usage exhausted'
     )
     expect(describeCurrentActivity('quiet', null)).toBeNull()
-  })
-})
-
-describe('projectRuntimeDimensions', () => {
-  const admitted = { state: 'admitted', reasonCode: null, level: 'L1' } as const
-  function dimensions(
-    overrides: Partial<RuntimeDimensionsInput> = {}
-  ): RuntimeDimensionsInput {
-    return {
-      verdict: admitted,
-      freshLinks: 0,
-      staleLinks: 0,
-      hasNativeTasks: false,
-      hasProjectsTasks: false,
-      ...overrides,
-    }
-  }
-
-  it('passes the verdict through untouched', () => {
-    expect(
-      projectRuntimeDimensions({
-        ...dimensions(),
-        verdict: {
-          state: 'repair_required',
-          reasonCode: 'observer-not-attached',
-          level: 'L1',
-        },
-      })
-    ).toMatchObject({
-      admission: 'repair_required',
-      admissionReason: 'observer-not-attached',
-      enforcement: 'L1',
-    })
-  })
-
-  it('reports native only with fresh links and no stale links', () => {
-    expect(
-      projectRuntimeDimensions(dimensions({ freshLinks: 3 })).todoSource
-    ).toBe('native')
-  })
-
-  it('reports degraded on any staleness or unlinked native writes', () => {
-    expect(
-      projectRuntimeDimensions(dimensions({ freshLinks: 2, staleLinks: 1 }))
-        .todoSource
-    ).toBe('degraded')
-    expect(
-      projectRuntimeDimensions(dimensions({ staleLinks: 2 })).todoSource
-    ).toBe('degraded')
-    expect(
-      projectRuntimeDimensions(dimensions({ hasNativeTasks: true })).todoSource
-    ).toBe('degraded')
-  })
-
-  it('falls back to projects tasks, then unavailable', () => {
-    expect(
-      projectRuntimeDimensions(dimensions({ hasProjectsTasks: true }))
-        .todoSource
-    ).toBe('projects-fallback')
-    expect(projectRuntimeDimensions(dimensions()).todoSource).toBe(
-      'unavailable'
-    )
   })
 })

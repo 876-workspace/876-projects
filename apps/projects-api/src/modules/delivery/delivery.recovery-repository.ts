@@ -70,11 +70,8 @@ export async function lifecycleDiagnostics(
       SELECT r.*, w.category,
         r.status IN ('completed', 'failed', 'canceled') AS terminal,
         EXISTS (SELECT 1 FROM projects_executions e
-          JOIN projects_harness_sessions s ON s.id = e.harness_session_id AND s.tenant_id = e.tenant_id
-          WHERE e.tenant_id = r.tenant_id AND e.run_id = r.id AND e.status = 'running' AND s.status = 'active'
-            AND s.metadata->>'leaseExecutionId' = e.id
-            AND jsonb_typeof(s.metadata->'leaseObservedAt') = 'number'
-            AND (s.metadata->>'leaseObservedAt')::numeric BETWEEN ${timestamp - 90} AND ${timestamp}) AS live,
+          WHERE e.tenant_id = r.tenant_id AND e.run_id = r.id AND e.status = 'running'
+            AND e.last_server_activity_at BETWEEN ${timestamp - 120} AND ${timestamp}) AS live,
         EXISTS (SELECT 1 FROM projects_executions e WHERE e.tenant_id = r.tenant_id AND e.run_id = r.id
           AND e.parent_execution_id IS NULL AND e.status = 'running') AS running_root,
         EXISTS (SELECT 1 FROM projects_run_task_attempts a JOIN projects_run_tasks t ON t.id = a.task_id AND t.tenant_id = a.tenant_id
@@ -122,6 +119,7 @@ export function listNonterminalRuntime(tenantId: string) {
           id: true,
           createdAt: true,
           startedAt: true,
+          lastServerActivityAt: true,
           status: true,
           harnessSession: { select: { status: true, metadata: true } },
         },

@@ -39,27 +39,18 @@ function protectedMetadata(
 ) {
   if (input === undefined) return existing
   const metadata = { ...existing, ...input }
-  delete metadata.leaseObservedAt
-  delete metadata.leaseTokenHash
-  delete metadata.leaseExecutionId
   delete metadata.authorizationIssueId
-  delete metadata.admittedWork
-  if (existing?.admittedWork !== undefined)
-    metadata.admittedWork = existing.admittedWork
+  delete metadata.authorizedWork
+  if (existing?.authorizedWork !== undefined)
+    metadata.authorizedWork = existing.authorizedWork
   if (existing?.authorizationIssueId !== undefined)
     metadata.authorizationIssueId = existing.authorizationIssueId
-  if (existing?.leaseObservedAt !== undefined)
-    metadata.leaseObservedAt = existing.leaseObservedAt
-  if (existing?.leaseTokenHash !== undefined)
-    metadata.leaseTokenHash = existing.leaseTokenHash
-  if (existing?.leaseExecutionId !== undefined)
-    metadata.leaseExecutionId = existing.leaseExecutionId
   return Object.keys(metadata).length ? metadata : null
 }
 
 // Identity fields: a resume carrying different identity is a different
 // session reusing a sourceRef and must conflict, while harness version and
-// client telemetry may drift across heartbeats and are refreshed on resume.
+// client telemetry may change and are refreshed on resume.
 function sameSessionIntent(
   existing: HarnessSessionRow,
   body: CreateSessionBody
@@ -197,18 +188,6 @@ export async function createOrResumeSession(
   }
 }
 
-/**
- * Tenant-scoped session read for admission gates, including the lease
- * metadata the serialized session omits. Cross-module callers read
- * through this instead of reaching into the module's repository.
- */
-export async function retrieveSessionRow(
-  tenantId: string,
-  sessionId: string
-): Promise<HarnessSessionRow | null> {
-  return repository.retrieveSession(tenantId, sessionId)
-}
-
 export async function retrieveSession(
   organizationId: string,
   sessionId: string
@@ -267,7 +246,7 @@ export async function resolveTenantSession(
   return null
 }
 
-export async function recordWorkAdmission(
+export async function recordAuthorizedWork(
   organizationId: string,
   sessionId: string,
   issueId: string,
@@ -275,7 +254,7 @@ export async function recordWorkAdmission(
 ) {
   const session = await retrieveSession(organizationId, sessionId)
   if (session.error) return session
-  await repository.recordWorkAdmission(
+  await repository.recordAuthorizedWork(
     session.data.tenantId,
     sessionId,
     issueId,

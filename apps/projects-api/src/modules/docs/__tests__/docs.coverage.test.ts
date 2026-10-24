@@ -62,7 +62,6 @@ describe('getProjectDocsCoverage', () => {
     expect(result).toEqual({
       object: 'projects.docs-coverage',
       unboundPages: 0,
-      obligations: [],
       conceptualAdvisories: [],
       counts: {
         total: 0,
@@ -125,39 +124,7 @@ describe('getProjectDocsCoverage', () => {
     expect(byId.get('swent_4')).toMatchObject({ state: 'possibly-stale' })
   })
 
-  it('includes a bounded, prioritized list of open obligations and Docs debt', async () => {
-    mocks.reconcile.listOpenProjectObligations.mockResolvedValue([
-      {
-        id: 'dobl_1',
-        runId: 'run_1',
-        entityId: 'swent_1',
-        tier: 1,
-        impactKind: 'contract',
-        reason: 'Update the public request contract.',
-        state: 'blocked',
-        createdAt: 1792199000n,
-      },
-    ])
-    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
-    expect(mocks.reconcile.listOpenProjectObligations).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1'
-    )
-    expect(result.obligations).toEqual([
-      {
-        id: 'dobl_1',
-        runId: 'run_1',
-        entityId: 'swent_1',
-        tier: 1,
-        impactKind: 'contract',
-        reason: 'Update the public request contract.',
-        state: 'blocked',
-        createdAt: 1792199000,
-      },
-    ])
-  })
-
-  it('orders the backfill queue by severity, domain, and pressure', async () => {
+  it('orders the backfill queue by severity and domain', async () => {
     mocks.software.listEntities.mockResolvedValue([
       entity({
         id: 'swent_docs',
@@ -208,9 +175,6 @@ describe('getProjectDocsCoverage', () => {
       'swent_run',
       'swent_docs',
     ])
-    expect(
-      result.backfillQueue.find((entry) => entry.entityId === 'swent_live')
-    ).toMatchObject({ openObligations: 2 })
   })
 
   it('flags truncation past the entity limit', async () => {
@@ -226,18 +190,5 @@ describe('getProjectDocsCoverage', () => {
     expect(result.backfillQueue.length).toBeLessThanOrEqual(
       coverage.DOCS_BACKFILL_QUEUE_LIMIT
     )
-  })
-})
-
-describe('summarizeCoverageForContext', () => {
-  it('bounds the context summary to five candidates', async () => {
-    const rows = Array.from({ length: 10 }, (_, index) =>
-      entity({ id: `swent_${index}`, key: `area-${index}`, docDepth: 'stub' })
-    )
-    mocks.software.listEntities.mockResolvedValue(rows)
-    const full = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
-    const summary = coverage.summarizeCoverageForContext(full)
-    expect(summary.counts.total).toBe(10)
-    expect(summary.next).toHaveLength(5)
   })
 })

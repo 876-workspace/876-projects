@@ -48,23 +48,6 @@ model DocsPage {
   @@map("projects_docs_pages")
 }
 
-model DocsAreaSession {
-  id          String  @id
-  tenantId    String  @map("tenant_id")
-  projectId   String  @map("project_id")
-  sourceId    String  @map("source_id")
-  observation Json
-  fingerprint String
-  topic       String
-  scope       Json
-  orientation Boolean @default(false)
-  createdAt   BigInt  @map("created_at")
-  tenant      Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, projectId])
-  @@map("projects_docs_area_sessions")
-}
 
 model DocsPublicationBatch {
   id                 String  @id
@@ -81,25 +64,6 @@ model DocsPublicationBatch {
   @@map("projects_docs_publication_batches")
 }
 
-model DocsReflexState {
-  checkpointKeys Json    @default("[]") @map("checkpoint_keys")
-  id             String  @id
-  tenantId       String  @map("tenant_id")
-  projectId      String  @map("project_id")
-  runId          String  @map("run_id")
-  dirty          Boolean @default(false)
-  status         String  @default("pending")
-  observation    Json
-  metrics        Json
-  updatedAt      BigInt  @map("updated_at")
-
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, projectId, runId])
-  @@index([tenantId, projectId, status])
-  @@map("projects_docs_reflex_states")
-}
 
 model DocsCollectorSnapshot {
   id               String  @id
@@ -381,76 +345,8 @@ model DocsAlias {
   @@map("projects_docs_aliases")
 }
 
-model DocsObligation {
-  id                String   @id
-  tenantId          String   @map("tenant_id")
-  projectId         String   @map("project_id")
-  runId             String   @map("run_id")
-  issueId           String?  @map("issue_id")
-  entityId          String   @map("entity_id")
-  pageId            String?  @map("page_id")
-  tier              Int
-  impactKind        String   @map("impact_kind")
-  sectionKeys       String[] @default([]) @map("section_keys")
-  modes             String[] @default([])
-  audiences         String[] @default([])
-  sourceRevision    String   @map("source_revision")
-  sourceFingerprint String?  @map("source_fingerprint")
-  state             String   @default("open")
-  reason            String
-  createdAt         BigInt   @map("created_at")
-  resolvedAt        BigInt?  @map("resolved_at")
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  attestation DocsAttestation?
-  waivers     DocsWaiver[]
 
-  @@index([tenantId, projectId, runId])
-  @@index([tenantId, projectId, state])
-  @@index([tenantId, projectId, entityId])
-  @@map("projects_docs_obligations")
-}
-
-model DocsAttestation {
-  id                  String   @id
-  tenantId            String   @map("tenant_id")
-  projectId           String   @map("project_id")
-  obligationId        String   @map("obligation_id")
-  sectionKeys         String[] @default([]) @map("section_keys")
-  reason              String
-  sourceRevision      String   @map("source_revision")
-  fingerprintReviewed String?  @map("fingerprint_reviewed")
-  actorKind           String   @map("actor_kind")
-  actorId             String?  @map("actor_id")
-  createdAt           BigInt   @map("created_at")
-
-  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  obligation DocsObligation @relation(fields: [obligationId], references: [id], onDelete: Cascade)
-
-  @@unique([obligationId])
-  @@map("projects_docs_attestations")
-}
-
-model DocsWaiver {
-  id            String  @id
-  tenantId      String  @map("tenant_id")
-  projectId     String  @map("project_id")
-  obligationId  String? @map("obligation_id")
-  pageId        String? @map("page_id")
-  reason        String
-  grantedByKind String  @map("granted_by_kind")
-  grantedById   String? @map("granted_by_id")
-  createdAt     BigInt  @map("created_at")
-
-  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  obligation DocsObligation? @relation(fields: [obligationId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, projectId, obligationId])
-  @@map("projects_docs_waivers")
-}
 
 model DocsPublication {
   id              String  @id

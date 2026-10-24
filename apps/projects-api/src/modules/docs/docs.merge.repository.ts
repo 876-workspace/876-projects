@@ -37,3 +37,11 @@ export async function updateBindingFingerprint(
     },
   })
 }
+
+export async function listRunEntityIds(tenantId: string, runId: string) {
+  const links = await prisma.softwareEntityLink.findMany({
+    where: { tenantId, subjectType: 'run', subjectId: runId },
+    select: { entityId: true },
+  })
+  return [...new Set(links.map((link) => link.entityId))]
+}

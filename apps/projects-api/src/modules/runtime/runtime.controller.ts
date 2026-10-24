@@ -3,14 +3,10 @@ import { z } from 'zod'
 
 import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
 import {
-  getExecutionObserverStatus,
   mintObserverCredential,
-  recordObserverHeartbeat,
   registerObserver,
   revokeObserverCredential,
 } from './runtime.observer.service.js'
-import { claimBindingForExecution } from './runtime.binding.service.js'
-import { reconcileScope } from './runtime.reconcile.service.js'
 import { getTaskRollups } from './runtime.rollup.service.js'
 import { ingestRuntimeEvents } from './runtime.ingest.service.js'
 import {
@@ -30,11 +26,8 @@ import {
   receiveOtlp,
 } from './runtime.otlp.service.js'
 import {
-  claimBindingRouteBodySchema,
   ingestEventsBodySchema,
   mintObserverCredentialBodySchema,
-  observerHeartbeatBodySchema,
-  reconcileScopeBodySchema,
   registerObserverBodySchema,
 } from './runtime.schemas.js'
 import type { OtlpSignal } from './runtime.otlp.protobuf.js'
@@ -184,69 +177,6 @@ export async function revokeRuntimeObserverCredential(
  * itself proves process activity; MCP corroboration stays false because
  * this layer cannot observe MCP traffic.
  */
-export async function recordRuntimeObserverHeartbeat(
-  req: Request,
-  res: Response
-) {
-  const params = organizationParamsSchema.parse(req.params)
-  const principal = runtimeObserverPrincipal(res)
-  const body = observerHeartbeatBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await recordObserverHeartbeat(
-      params.organizationId,
-      principal.observerInstanceId,
-      body,
-      { hasMcpActivity: false, hasProcessActivity: true },
-      principal.credentialId
-    ),
-    200
-  )
-}
-
-/**
- * Operator-authorized late-binding claim: associates a native session
- * with an execution through a new immutable binding generation.
- * Automatic triggers (execution↔session link, reconciler healing)
- * belong to PROJ-709; this route is the callable primitive.
- */
-/**
- * Operator-authorized runtime reconciliation over a Run or an explicit
- * execution list. Dry by default: findings are computed and returned,
- * while binding heals and finding events require dryRun: false.
- * Findings never move Projects lifecycle state (P3).
- */
-export async function runRuntimeReconciliation(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const body = reconcileScopeBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await reconcileScope(params.organizationId, {
-      runId: body.runId,
-      executionIds: body.executionIds,
-      dryRun: body.dryRun,
-    }),
-    200
-  )
-}
-
-export async function claimRuntimeBinding(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const body = claimBindingRouteBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await claimBindingForExecution(
-      params.organizationId,
-      body.externalSessionId,
-      {
-        executionId: body.executionId,
-        harnessSessionId: body.harnessSessionId ?? null,
-      }
-    ),
-    200
-  )
-}
-
 export async function readExecutionTimeline(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   const query = timelineQuerySchema.parse(req.query)
@@ -277,15 +207,6 @@ export async function readExecutionTimeline(req: Request, res: Response) {
       },
       error: null,
     },
-    200
-  )
-}
-
-export async function readExecutionObserver(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await getExecutionObserverStatus(params.organizationId, params.executionId),
     200
   )
 }

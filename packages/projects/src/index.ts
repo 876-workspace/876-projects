@@ -4,7 +4,6 @@ export type { ProjectsClient } from './client'
 export * from './delivery-provenance-types'
 export * from './ai-runtime'
 export * from './ai-execution-runtime'
-export * from './active-delivery-scope'
 export * from './milestone-details'
 export type {
   RunStatus,
@@ -111,10 +110,8 @@ export {
   issuePlanRevisionListSchema,
   runTaskAttemptSchema,
   runTaskAttemptListSchema,
-  runTaskSyncLinkSchema,
   runTaskSchema,
   runTaskListSchema,
-  runTaskSyncResultSchema,
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
@@ -402,12 +399,9 @@ export type {
   RunTaskList,
   RunTaskAttempt,
   RunTaskAttemptList,
-  RunTaskSyncLink,
   CreateRunTaskInput,
   UpdateRunTaskInput,
   SyncRunTaskInput,
-  SyncRunTasksInput,
-  RunTaskSyncResult,
   RunTaskDeleted,
   Brief,
   BriefList,

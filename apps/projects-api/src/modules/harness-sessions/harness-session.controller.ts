@@ -7,12 +7,9 @@ import * as authorization from './work-authorization.service.js'
 import { authorizationRecordSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 import {
-  beginPresenceBodySchema,
-  renewPresenceBodySchema,
   createSessionBodySchema,
   organizationSessionParamsSchema,
   sessionParamsSchema,
-  presenceFailureBodySchema,
 } from './harness-session.schemas.js'
 
 export async function recordAuthorization(req: Request, res: Response) {

@@ -10,7 +10,6 @@ import type { ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { evaluateRunDocs } from '../docs/docs.reconcile.js'
-import { resolveDocsImpact } from '../docs/docs.resolver.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
@@ -376,59 +375,8 @@ export async function reconcile(
   // Every repository with known paths resolves separately; contracts and
   // hints still resolve once with no repository scope when no paths are
   // known at all.
-  const calls: Array<{ repositoryId: string | null; paths: string[] }> =
-    pathsByRepository.size > 0
-      ? [...pathsByRepository.entries()].map(([repositoryId, paths]) => ({
-          repositoryId,
-          paths: [...new Set(paths)],
-        }))
-      : declaredByRepository.size > 0
-        ? [...declaredByRepository.keys()].map((repositoryId) => ({
-            repositoryId,
-            paths: [],
-          }))
-        : input.contracts.length + input.behavioralHints.length > 0
-          ? [{ repositoryId: null, paths: [] }]
-          : []
-  let obligated = 0
-  for (const call of calls) {
-    const declared =
-      call.repositoryId === null
-        ? undefined
-        : declaredByRepository.get(call.repositoryId)
-    const impact = await resolveDocsImpact(organizationId, projectRef, {
-      runId: run.id,
-      issueId: run.issueId,
-      repositoryId: call.repositoryId,
-      baseRevision: declared?.baseRevision ?? run.baseRevision,
-      headRevision: declared?.headRevision ?? run.headRevision,
-      changedPaths: call.paths,
-      deletedPaths:
-        call.repositoryId === null
-          ? []
-          : (deletedByRepository.get(call.repositoryId) ?? []),
-      contracts: input.contracts,
-      behavioralHints: input.behavioralHints,
-    })
-    if (!impact.data) return { data: null, error: impact.error }
-    obligated += impact.data.obligations.length
-  }
-
-  // Phase 3: evaluate persisted Docs state into health. Flags with no
-  // resolved impact stay failing: silence is not a resolution.
   const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id)
-  const unresolvedFlags: Array<'new-feature' | 'behavior-change'> =
-    obligated === 0 &&
-    (input.newFeature === true || input.behaviorChange === true)
-      ? [
-          ...(input.newFeature === true ? (['new-feature'] as const) : []),
-          ...(input.behaviorChange === true
-            ? (['behavior-change'] as const)
-            : []),
-        ]
-      : []
-  const health: DocsHealth =
-    unresolvedFlags.length > 0 ? 'failing' : evaluation.health
+  const health: DocsHealth = evaluation.health
 
   // Phase 4: link declared entities with computed Docs states, verify
   // reread references, and record the computed outcome on the Run.
@@ -487,13 +435,9 @@ export async function reconcile(
         }
       }
     }
-    const counts = evaluation.counts
     await repository.updateRunDocs(tx, run.id, {
       docsStatus: health,
-      docsNote:
-        `open ${counts.open} · satisfied ${counts.satisfied} · ` +
-        `attested ${counts.attested} · blocked ${counts.blocked} · ` +
-        `waived ${counts.waived}`,
+      docsNote: `${evaluation.units.covered} covered paths; ${evaluation.units.missing.length} missing; ${evaluation.units.stale.length} stale units`,
       publicContractChanged: input.contracts.length > 0,
       headRevision:
         normalizedChanges.at(-1)?.headRevision ?? lockedRun.headRevision,
@@ -516,10 +460,7 @@ export async function reconcile(
       runId: run.id,
       docsStatus: health,
       docsHealth: health,
-      obligations: evaluation.counts,
-      unresolvedFlags,
-      staleGeneratedSections: evaluation.staleGeneratedSections,
-      possiblyStaleSections: evaluation.possiblyStaleSections,
+      units: evaluation.units,
       linkedEntities: resolvedEntities.length,
       staleBindings,
       warnings,

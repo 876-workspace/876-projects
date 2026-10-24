@@ -14,8 +14,7 @@ export function requiresEntityBinding(mode: string, ancestorTitles: string[]) {
 /**
  * Content contracts and deterministic anti-pollution lint for Docs patches.
  *
- * The single table drives both obligations (via the profile section keys in
- * `./docs.resolver.js`, covered by contract below) and the docs_apply lint,
+ * The single table drives profile section keys and the documentation patch lint,
  * so the two cannot drift: `docs.content-contracts.test.ts` fails when a
  * profile section key lacks a contract or drops a hard pattern.
  *
@@ -514,7 +513,7 @@ function proseOutsideFences(markdown: string): string {
 
 /**
  * Deterministic lint over patch sections. Pure: no database reads, so
- * docs_apply runs it before any write. Titles are checked with heading
+ * The patch engine runs it before any write. Titles are checked with heading
  * patterns since a section title is itself a heading.
  */
 export function lintPatchSections(sections: LintPatchSection[]): LintResult {

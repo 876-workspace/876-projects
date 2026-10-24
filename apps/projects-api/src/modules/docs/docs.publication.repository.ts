@@ -3,7 +3,7 @@ import {
   type DocsPublicationBoundary,
   type DocsSourceEvidence,
 } from '@876/projects/contracts'
-import { resolveDocsPublicationBoundary } from '@876/projects/docs-reflex'
+import { resolveDocsPublicationBoundary } from '@876/projects/docs-publication'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
 import { Prisma } from '../../db/generated/prisma/client.js'
 
@@ -15,7 +15,6 @@ export type PublicationInput = {
   sourceId?: string | null
   runId?: string | null
   providerMergeRevision?: string | null
-  areaSessionId?: string | null
   completionSource?: DocsSourceEvidence
 }
 
@@ -129,7 +128,6 @@ export async function resolvePublicationTx(
           ? Number(run!.completed_at)
           : null,
       providerMergeRevision: boundary === 'provider-merge' ? revision : null,
-      areaSessionId: input.areaSessionId ?? null,
       completionSource,
       sourceStateChanged: changed,
       observationFingerprint: source

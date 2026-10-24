@@ -1,5 +1,5 @@
 import {
-  checkLiveEligibility,
+  checkWorkAuthorizationEligibility,
   isActionAuthorized,
 } from '@876/projects/contracts'
 import {
@@ -7,7 +7,7 @@ import {
   recordAuthorization,
   retrieveSession,
   createOrResumeSession,
-  recordWorkAdmission,
+  recordAuthorizedWork,
 } from '../harness-sessions/index.js'
 import {
   retrieveExecution,
@@ -23,13 +23,13 @@ import {
 import { nativeHarnessKey } from './runtime.identity.js'
 import type { ServiceResult } from '../../http/result.js'
 
-type WorkAdmission = { sessionId: string; issueId: string; activity: string }
+type AuthorizedWork = { sessionId: string; issueId: string; activity: string }
 
 /** Admission binds authorized work before the first native work event. */
-export async function admitObserverWork(
+export async function authorizeTelemetryWork(
   organizationId: string,
   input: RegisterObserverBody
-): Promise<ServiceResult<WorkAdmission | null>> {
+): Promise<ServiceResult<AuthorizedWork | null>> {
   if (!input.executionId && !input.issueId) return { data: null, error: null }
   let sessionId = input.harnessSessionId
   let issueId = input.issueId
@@ -119,7 +119,9 @@ export async function admitObserverWork(
       if (authorization.error) return { data: null, error: authorization.error }
     }
   }
-  const eligibility = checkLiveEligibility(authorization.data.permission)
+  const eligibility = checkWorkAuthorizationEligibility(
+    authorization.data.permission
+  )
   if (!eligibility.eligible || (eligibility.requiresRun && !input.executionId))
     return { data: null, error: getError('projects/authorization-denied') }
   if (bindExecutionSession && input.executionId) {
@@ -141,7 +143,7 @@ export async function bindAdmittedObserver(
   tenantId: string,
   observerId: string,
   input: RegisterObserverBody,
-  admission: WorkAdmission | null
+  admission: AuthorizedWork | null
 ) {
   if (!admission) return null
   const binding = await resolveIngestBinding(
@@ -162,7 +164,7 @@ export async function bindAdmittedObserver(
     )
     if (claim.error) return claim.error
   }
-  const recorded = await recordWorkAdmission(
+  const recorded = await recordAuthorizedWork(
     organizationId,
     admission.sessionId,
     admission.issueId,

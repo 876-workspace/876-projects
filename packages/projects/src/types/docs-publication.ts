@@ -35,7 +35,6 @@ export const docsPublicationEvidenceSchema = z.strictObject({
   worktree: docsSourceEvidenceSchema.shape.worktree,
   runId: z.string().nullable().optional(),
   runCompletedAt: z.number().int().nonnegative().nullable().optional(),
-  areaSessionId: z.string().nullable().optional(),
   providerMergeRevision: z.string().nullable().optional(),
   observationFingerprint: z.string().nullable().optional(),
   completionSource: docsSourceEvidenceSchema.optional(),

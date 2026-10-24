@@ -18,8 +18,6 @@ import {
   executionReportParamsSchema,
   finalizeExecutionReportBodySchema,
   listActivityQuerySchema,
-  listActiveWorkQuerySchema,
-  listActiveDeliveryScopesQuerySchema,
   listExecutionReportsQuerySchema,
   listReportHistoryQuerySchema,
   planHistoryQuerySchema,

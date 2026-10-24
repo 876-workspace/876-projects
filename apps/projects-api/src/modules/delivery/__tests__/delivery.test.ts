@@ -611,7 +611,7 @@ describe('Runs', () => {
       result: 'completed',
       completionSummary: 'Verified and reconciled.',
     })
-    expect(unattributed.error?.code).toBe('projects/admission-required')
+    expect(unattributed.error?.code).toBe('projects/execution-required')
     expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 

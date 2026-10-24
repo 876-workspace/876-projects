@@ -1,5 +1,4 @@
 import { prisma } from '../../db/index.js'
-import { listUnaddressedTier1ForRuns } from '../docs/index.js'
 import { resolveFinalizationReadiness } from './delivery.completion.js'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
 
@@ -7,7 +6,7 @@ import { canonicalTaskAttempts } from '../run-tasks/index.js'
 export async function listRunReadiness(tenantId: string, runIds: string[]) {
   if (!runIds.length)
     return new Map<string, ReturnType<typeof resolveFinalizationReadiness>>()
-  const [runs, obligations] = await Promise.all([
+  const [runs] = await Promise.all([
     prisma.run.findMany({
       where: { tenantId, id: { in: runIds } },
       select: {
@@ -42,7 +41,6 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
         project: { select: { developmentTrackingPolicy: true } },
       },
     }),
-    listUnaddressedTier1ForRuns(tenantId, runIds),
   ])
   return new Map(
     runs.map((run) => {
@@ -54,13 +52,6 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
         resolveFinalizationReadiness({
           run: {
             ...run,
-            docsDebt: {
-              blocked: 0,
-              oldestBlockedAt: null,
-              tier1Unresolved: obligations
-                .filter((obligation) => obligation.runId === run.id)
-                .map((obligation) => obligation.id),
-            },
           },
           executions: run.executions,
           checks: run.verifications,

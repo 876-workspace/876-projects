@@ -1,7 +1,4 @@
-import type {
-  DocsCheckpointInput,
-  DocsPublishInput,
-} from './types/docs-progressive'
+import type { DocsPublishInput } from './types/docs-progressive'
 import type {
   DocsSourceEvidence,
   DocsPublicationBoundary,
@@ -21,18 +18,6 @@ export function resolveDocsPublicationBoundary(input: {
     boundary: input.completedRun ? 'run-completion' : 'workspace-observation',
     revision: null,
   }
-}
-
-export function hasDurableDocsImpact(
-  input: Pick<
-    DocsCheckpointInput,
-    'intent' | 'implemented' | 'changes' | 'paths'
-  >
-): boolean {
-  if (input.intent === 'brainstorm') return false
-  if (input.intent === 'accepted-decision' && !input.implemented) return false
-  if (input.intent === 'explanation') return input.paths.length > 0
-  return input.implemented && input.changes.length > 0
 }
 
 export function localDocsPublicationBoundary(

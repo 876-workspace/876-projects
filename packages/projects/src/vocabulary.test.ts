@@ -15,7 +15,6 @@ describe('vocabulary manifest coverage', () => {
     expect(keys).toEqual(
       expect.arrayContaining([
         'project',
-        'goal',
         'milestone',
         'issue',
         'plan',
@@ -66,8 +65,8 @@ describe('vocabulary manifest coverage', () => {
 
 describe('termLabel', () => {
   it('returns singular and plural forms', () => {
-    expect(termLabel('goal')).toBe('Goal')
-    expect(termLabel('goal', { plural: true })).toBe('Goals')
+    expect(termLabel('milestone')).toBe('Goal')
+    expect(termLabel('milestone', { plural: true })).toBe('Goals')
     expect(termLabel('executionReport')).toBe('Report')
     expect(termLabel('executionReport', { qualified: true })).toBe(
       'Execution Report'
@@ -80,7 +79,7 @@ describe('generated docs', () => {
   it('generates the terminology table from the manifest', () => {
     const table = generateTerminologyTable()
     expect(table).toContain('| Goal |')
-    expect(table).toContain('| Milestone |')
+    expect(table).not.toContain('| Milestone |')
   })
 
   it('generates a versioned agent instruction block', () => {

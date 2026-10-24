@@ -13,7 +13,7 @@ describe('vocabulary analytics', () => {
     const sink: VocabularySink = { record: (s) => seen.push(s) }
     setVocabularySink(sink)
     try {
-      recordVocabularySignal({ name: 'search_resolved', concept: 'goal' })
+      recordVocabularySignal({ name: 'search_resolved', concept: 'milestone' })
       expect(seen).toHaveLength(1)
       expect(seen[0]).not.toHaveProperty('query')
       expect(seen[0]).not.toHaveProperty('text')

@@ -1,15 +1,6 @@
 import { z } from 'zod'
 import { STEP_KINDS_LEGACY, STEP_KINDS_V3 } from './work-structure'
 
-export const LIVE_EXECUTION_TTL_SECONDS = 90
-
-/**
- * Runtime capability revision minted into attach bindings and admission
- * proofs. The broker refuses proofs from a different revision, so bump
- * this when the broker/server runtime contract changes incompatibly.
- */
-export const RUNTIME_CAPABILITY_REVISION = 1
-
 export {
   AUTHORIZED_ACTIONS,
   TASK_CLASSES,
@@ -17,20 +8,6 @@ export {
   taskClassSchema,
 } from './work-structure'
 export type { AuthorizedAction, StepKindV3, TaskClass } from './work-structure'
-
-export const presenceFailureCodeSchema = z.enum([
-  'config',
-  'identity',
-  'lookup',
-  'refresh',
-  'command',
-  'native-observation',
-  'project-mismatch',
-  'lease-owned',
-  'capability',
-  'execution-ended',
-])
-export type PresenceFailureCode = z.infer<typeof presenceFailureCodeSchema>
 
 export const RUN_STATUSES = [
   'proposed',

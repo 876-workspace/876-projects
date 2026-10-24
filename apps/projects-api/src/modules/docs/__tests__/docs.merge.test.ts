@@ -14,7 +14,11 @@ const mocks = vi.hoisted(() => ({
     ),
   },
   resolver: { resolveDocsImpact: vi.fn() },
-  merge: { listDraftsForRun: vi.fn(), updateBindingFingerprint: vi.fn() },
+  merge: {
+    listRunEntityIds: vi.fn(),
+    listDraftsForRun: vi.fn(),
+    updateBindingFingerprint: vi.fn(),
+  },
   revisions: { publishRevision: vi.fn() },
   obligations: { listRunObligations: vi.fn() },
   context: { listPagesByEntityIds: vi.fn() },
@@ -27,20 +31,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../../software/index.js', () => mocks.software)
-vi.mock('../docs.resolver.js', () => mocks.resolver)
 vi.mock('../docs.merge.repository.js', () => mocks.merge)
 vi.mock('../docs.revisions.repository.js', () => mocks.revisions)
-vi.mock('../docs.reconcile.repository.js', () => mocks.obligations)
 vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.generators.js', () => mocks.generators)
 vi.mock('../docs.reconcile.js', () => mocks.reconcile)
-vi.mock('../docs.reflex.js', () => ({ finalizeRunDocs: vi.fn() }))
 vi.mock('../docs.resolver.repository.js', () => mocks.bindings)
 vi.mock('../../integration/integration.snapshot.js', () => mocks.snapshot)
 
 const merge = await import('../docs.merge.js')
 
 function setup() {
+  mocks.merge.listRunEntityIds.mockResolvedValue(['swent_1'])
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1', key: 'demo' })
   mocks.software.findRunForReconcile.mockResolvedValue({
@@ -118,7 +120,7 @@ function setup() {
     },
   ])
   mocks.reconcile.evaluateRunDocs.mockResolvedValue({
-    counts: { open: 0, satisfied: 1, attested: 0, blocked: 0, waived: 0 },
+    units: { covered: 1, missing: [], stale: [] },
     health: 'clean',
     evidence: [],
   })
@@ -171,65 +173,6 @@ describe('reconcilePostMerge', () => {
     expect(result.data?.pendingGeneratedSections).toContain('dsec_g')
   })
 
-  it('resolves, promotes, refreshes, verifies, and records health', async () => {
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1',
-      changedPaths: [],
-      defaultBranch: true,
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
-      'org_1',
-      'demo',
-      expect.objectContaining({
-        runId: 'run_1',
-        baseRevision: 'base',
-        headRevision: 'merge',
-        changedPaths: ['apps/live/presence.ts'],
-      })
-    )
-    expect(mocks.revisions.publishRevision).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'dpg_1',
-      'drv_1',
-      expect.objectContaining({ mergeRevision: 'merge' })
-    )
-    expect(mocks.software.setEntityDocDepth).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'swent_1',
-      'documented',
-      'dpg_1'
-    )
-    expect(mocks.generators.refreshGeneratedSections).toHaveBeenCalledWith(
-      'org_1',
-      'demo',
-      expect.objectContaining({ verifiedSha: 'merge' })
-    )
-    expect(mocks.merge.updateBindingFingerprint).toHaveBeenCalledWith(
-      'swbin_1',
-      expect.objectContaining({ contractFingerprint: 'fp1:new' })
-    )
-    expect(mocks.software.recordRunDocsOutcome).toHaveBeenCalledWith(
-      expect.anything(),
-      'run_1',
-      expect.objectContaining({
-        docsStatus: 'clean',
-        headRevision: 'merge',
-      })
-    )
-    expect(result.data).toMatchObject({
-      object: 'projects.docs-merge',
-      runId: 'run_1',
-      promotedRevisions: ['drv_1'],
-      skippedDrafts: [],
-      refreshedSections: ['dsec_g'],
-      updatedBindings: ['swbin_1'],
-      docsHealth: 'clean',
-    })
-  })
-
   it('skips conflicted drafts without publishing them', async () => {
     mocks.revisions.publishRevision.mockResolvedValue(null)
     mocks.merge.listDraftsForRun.mockResolvedValue([
@@ -276,84 +219,9 @@ describe('reconcilePostMerge', () => {
     expect(result.data!.pendingGeneratedSections).toEqual(['dsec_mcp'])
   })
 
-  it('propagates resolver errors before writing anything', async () => {
-    mocks.resolver.resolveDocsImpact.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/run-not-found', message: 'no run' },
-    })
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1',
-      changedPaths: [],
-      defaultBranch: true,
-    })
-    expect(result.data).toBeNull()
-    expect(result.error).toMatchObject({ code: 'projects/run-not-found' })
-    expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
-    expect(mocks.software.recordRunDocsOutcome).not.toHaveBeenCalled()
-  })
-
   it('returns run-not-found for unknown runs', async () => {
     mocks.software.findRunForReconcile.mockResolvedValue(null)
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error).toMatchObject({ code: 'projects/run-not-found' })
-  })
-
-  it('unions server-observed paths with recorded changes per repository', async () => {
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1',
-      changedPaths: [
-        'apps/live/other.ts',
-        'apps/live/presence.ts',
-        'apps/live/renamed.ts',
-      ],
-    })
-    expect(result.error).toBeNull()
-    // Recorded plus observed, deduplicated: an incomplete agent
-    // declaration cannot hide Docs impact from the merged diff.
-    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
-      'org_1',
-      'demo',
-      expect.objectContaining({
-        repositoryId: 'repo_1',
-        changedPaths: [
-          'apps/live/presence.ts',
-          'apps/live/other.ts',
-          'apps/live/renamed.ts',
-        ],
-      })
-    )
-  })
-
-  it('resolves observed paths when the Run recorded no changes', async () => {
-    mocks.software.listRunChanges.mockResolvedValue([])
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_9',
-      changedPaths: ['apps/live/observed-only.ts'],
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
-      'org_1',
-      'demo',
-      expect.objectContaining({
-        repositoryId: 'repo_9',
-        changedPaths: ['apps/live/observed-only.ts'],
-      })
-    )
-  })
-
-  it('ignores an empty observed set and keeps recorded behavior', async () => {
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1',
-      changedPaths: [],
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
-      'org_1',
-      'demo',
-      expect.objectContaining({
-        repositoryId: 'repo_1',
-        changedPaths: ['apps/live/presence.ts'],
-      })
-    )
   })
 })
