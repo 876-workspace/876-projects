@@ -7,22 +7,15 @@ directly; they invoke this trusted layer instead.
 ## CLI
 
 ```bash
-eight76 projects init --dry-run  # preview managed repository files and MCP registration
-eight76 projects init --harness codex
-eight76 projects doctor --check # contract health; registration is not activation/Live
-eight76 mcp discover   # installed harnesses + Projects MCP registration table
-eight76 mcp status     # compact per-harness registration state
-eight76 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
-eight76 mcp sync       # reconcile installed harnesses with the canonical server
-eight76 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini|agy)
+eight76 login --org <organizationId> --project <projectKey>
+eight76 setup
+eight76 doctor
+eight76 mcp discover
+eight76 mcp sync
+eight76 mcp ensure codex
 ```
 
-Repository setup owns only marker-delimited blocks and the generated
-`.agents/rules/876-projects.md`. It preserves customer content, respects Claude
-imports of AGENTS, and refuses corrupt markers, hand-edited managed content and
-write-through symlinks. `--repo <path>` selects a checkout; `--all-installed`
-reconciles installed adapters. No full guide library or legacy alias is installed
-into a customer repository. See [guidance architecture](../../docs/architecture/projects-guidance.md).
+Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses.
 
 All commands accept `--json` for agent consumption. `discover`/`status`/
 `doctor` are read-only. `sync`/`ensure` merge the canonical registration

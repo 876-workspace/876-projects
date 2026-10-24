@@ -141,7 +141,7 @@ async function commandDoctor(
           canonical: CANONICAL_PROJECTS_MCP,
           detections,
           problems: problems.map((detection) => detection.id),
-          recommendation: problems.length > 0 ? '876 mcp sync' : null,
+          recommendation: problems.length > 0 ? 'eight76 mcp sync' : null,
         },
         null,
         2
@@ -171,7 +171,7 @@ async function commandDoctor(
   out.log('')
   if (problems.length > 0) {
     out.log('Recommended action:')
-    out.log('876 mcp sync')
+    out.log('eight76 mcp sync')
     return 1
   }
   out.log('All installed harnesses have Projects MCP registered.')
@@ -230,7 +230,7 @@ async function commandEnsure(
   const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini', 'agy']
   if (!target || !valid.includes(target)) {
     out.log(
-      `Usage: 876 mcp ensure <${valid.join('|')}> [--dry-run] [--force] [--json]`
+      `Usage: eight76 mcp ensure <${valid.join('|')}> [--dry-run] [--force] [--json]`
     )
     return 2
   }

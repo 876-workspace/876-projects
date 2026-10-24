@@ -26,7 +26,7 @@ function collector(): CliOutput & { lines: string[] } {
   return { lines, log: (message: string) => void lines.push(message) }
 }
 
-describe('876 mcp', () => {
+describe('eight76 mcp', () => {
   it('rejects unknown commands with usage', async () => {
     const out = collector()
     const code = await runCli(['mcp', 'frobnicate'], await emptyEnv(), out)

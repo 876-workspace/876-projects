@@ -2,7 +2,7 @@
  * Canonical 876 Projects MCP server descriptor: the 876-owned source of
  * truth that harness adapters reconcile against. This is NOT a harness
  * configuration file; adapters translate it into each harness's native
- * registration format during `876 mcp sync`.
+ * registration format during `eight76 mcp sync`.
  */
 export const PROJECTS_MCP_SERVER_NAME = '876-projects'
 
