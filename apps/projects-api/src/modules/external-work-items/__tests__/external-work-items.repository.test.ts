@@ -29,6 +29,7 @@ const db = vi.hoisted(() => ({
     findFirst: vi.fn(),
   },
   events: { create: vi.fn() },
+  activityEvents: { create: vi.fn() },
   transaction: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
@@ -77,6 +78,7 @@ beforeEach(() => {
       externalWorkItemLink: db.links,
       externalPublication: db.publication,
       issueEvent: db.events,
+      activityEvent: db.activityEvents,
     })
   )
   db.links.create.mockResolvedValue(row)

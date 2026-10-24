@@ -1,3 +1,4 @@
+import { recordIssueActivity } from '../issues/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
@@ -171,17 +172,15 @@ async function event(
   value: unknown,
   previous?: unknown
 ) {
-  await tx.issueEvent.create({
-    data: {
-      id: generateId('issueEvent'),
-      tenantId,
-      issueId: workItemId,
-      actorUserId: actorUserId ?? null,
-      type,
-      toValue: JSON.stringify(value),
-      fromValue: previous === undefined ? null : JSON.stringify(previous),
-      createdAt: now(),
-    },
+  await recordIssueActivity(tx, {
+    id: generateId('issueEvent'),
+    tenantId,
+    issueId: workItemId,
+    actorUserId: actorUserId ?? null,
+    type,
+    toValue: JSON.stringify(value),
+    fromValue: previous === undefined ? null : JSON.stringify(previous),
+    createdAt: now(),
   })
 }
 

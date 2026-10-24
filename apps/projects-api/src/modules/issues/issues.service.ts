@@ -1,3 +1,8 @@
+import {
+  authorizeIssueMutation,
+  type IssueActor,
+} from './issue-authorization.js'
+import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -24,6 +29,10 @@ export function createIssueTransaction(
 ): TransactionRepo {
   return repository.createIssueTransaction(tx)
 }
+import {
+  createIssueBodySchema,
+  updateIssueBodySchema,
+} from './issues.schemas.js'
 import type {
   CreateIssueBody,
   ListIssuesQuery,
@@ -48,6 +57,8 @@ export type PaginatedIssues = {
 }
 
 export type IssueMutationContext = {
+  actor?: IssueActor
+  organizationId?: string
   permissions?: string[]
   automationRuleId?: string
   causationDepth?: number
@@ -55,11 +66,70 @@ export type IssueMutationContext = {
 
 function mutationActor(
   context: IssueMutationContext | undefined,
-  fallback: string | null
-): string | null {
-  return context?.automationRuleId
-    ? `automation:${context.automationRuleId}`
-    : fallback
+  fallback: string | null,
+  actor?: IssueActor
+): IssueActor {
+  return (
+    context?.actor ??
+    (context?.automationRuleId
+      ? { type: 'system', id: `automation:${context.automationRuleId}` }
+      : (actor ??
+        (fallback ? { type: 'user', id: fallback } : { type: 'system' })))
+  )
+}
+
+function eventActor(actor: IssueActor) {
+  return {
+    actorType: actor.type,
+    actorId: actor.id ?? null,
+    actorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
+  }
+}
+
+class RetryIssueMutation extends Error {}
+
+function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
+  const fields: Array<keyof IssueRow> = [
+    'projectId',
+    'title',
+    'summary',
+    'description',
+    'status',
+    'workflowStateId',
+    'typeKey',
+    'workItemTypeId',
+    'workKind',
+    'milestoneId',
+    'taskListId',
+    'cycleId',
+    'priority',
+    'assigneeUserId',
+    'creatorUserId',
+    'parentIssueId',
+    'estimate',
+    'dueDate',
+    'plannedStartDate',
+    'plannedFinishDate',
+    'plannedDurationMinutes',
+    'position',
+    'startedAt',
+    'completedAt',
+    'canceledAt',
+    'archivedAt',
+    'deletedAt',
+    'updatedAt',
+    'clientVisible',
+  ]
+  const labels = (row: IssueRow) =>
+    (row.labels ?? [])
+      .map((l) => l.label.id)
+      .sort()
+      .join(',')
+  return (
+    fields.every(
+      (field) => String(before[field] ?? '') === String(locked[field] ?? '')
+    ) && labels(before) === labels(locked)
+  )
 }
 
 class IssueMutationError extends Error {
@@ -130,7 +200,7 @@ async function resolveProject(
   tenant: { id: string; triageProjectId: string | null },
   projectIdOrKey?: string
 ) {
-  const target = projectIdOrKey ?? tenant.triageProjectId
+  const target = projectIdOrKey
   if (!target)
     return { project: null, error: getError('projects/project-not-found') }
 
@@ -239,6 +309,14 @@ export async function list(
     workKind,
     github: query.github,
     status,
+    ...(query.status_ids
+      ? {
+          statusIds: query.status_ids
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }
+      : {}),
     priority,
     assignee: query.assignee,
     label,
@@ -246,6 +324,8 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
+    includeArchived: query.include_archived === 'true',
+    creator: query.creator,
     order,
     limit,
     startingAfter: query.starting_after,
@@ -262,6 +342,14 @@ export async function list(
     workKind,
     github: query.github,
     status,
+    ...(query.status_ids
+      ? {
+          statusIds: query.status_ids
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }
+      : {}),
     priority,
     assignee: query.assignee,
     label,
@@ -269,6 +357,8 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
+    includeArchived: query.include_archived === 'true',
+    creator: query.creator,
   })
 
   const issueIds = pagedRows.map((row) => row.id)
@@ -303,15 +393,35 @@ export async function create(
   body: CreateIssueBody,
   context?: IssueMutationContext
 ): Promise<ServiceResult<SerializedIssue>> {
+  const parsed = createIssueBodySchema.safeParse(body)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/invalid-request') }
+  body = parsed.data
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
 
-  const projectResolution = await resolveProject(tenant, body.projectId)
-  if (projectResolution.error !== null)
+  const actor = mutationActor(context, body.creatorUserId ?? null, body.actor)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          assigneeUserId: body.assigneeUserId,
+          permissions: context?.permissions,
+          action: 'create',
+        })
+  if (authorization) return { data: null, error: authorization }
+  if (!body.title.trim())
+    return { data: null, error: getError('projects/invalid-request') }
+  const projectResolution = body.projectId
+    ? await resolveProject(tenant, body.projectId)
+    : null
+  if (projectResolution?.error)
     return { data: null, error: projectResolution.error }
-  const targetProject = projectResolution.project
+  const targetProject = projectResolution?.project ?? null
 
   let resolvedLabelIds: string[] = []
   if (body.labelIds && body.labelIds.length > 0)
@@ -324,7 +434,7 @@ export async function create(
 
   const workItemType = await resolveCreateType(
     tenant.id,
-    targetProject.defaultWorkItemTypeId,
+    targetProject?.defaultWorkItemTypeId,
     body.typeKey
   )
   if (!workItemType)
@@ -345,14 +455,17 @@ export async function create(
     : null
   if (
     body.milestoneId &&
-    (!milestone || milestone.projectId !== targetProject.id)
+    (!milestone || milestone.projectId !== targetProject?.id)
   )
     return { data: null, error: getError('projects/milestone-not-found') }
 
   const taskList = body.taskListId
     ? await workStructure.resolveTaskListById(tenant.id, body.taskListId)
     : null
-  if (body.taskListId && (!taskList || taskList.projectId !== targetProject.id))
+  if (
+    body.taskListId &&
+    (!taskList || taskList.projectId !== targetProject?.id)
+  )
     return { data: null, error: getError('projects/task-list-not-found') }
 
   const cycle = body.cycleId
@@ -360,7 +473,7 @@ export async function create(
     : null
   if (
     body.cycleId &&
-    (!cycle || (cycle.projectId && cycle.projectId !== targetProject.id))
+    (!cycle || (cycle.projectId && cycle.projectId !== targetProject?.id))
   )
     return { data: null, error: getError('projects/cycle-not-found') }
 
@@ -395,12 +508,8 @@ export async function create(
   const priority = body.priority ?? 'none'
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   let startedAt: bigint | null = null
-  let completedAt: bigint | null = null
-  let canceledAt: bigint | null = null
-
+  const { completedAt, canceledAt } = issueLifecycle(state.category, timestamp)
   if (state.category === 'started') startedAt = timestamp
-  else if (state.category === 'completed') completedAt = timestamp
-  else if (state.category === 'canceled') canceledAt = timestamp
 
   const issueId = generateId('issue')
   let createdRow: IssueRow
@@ -413,7 +522,9 @@ export async function create(
 
   try {
     createdRow = await repository.transaction(async (tx) => {
-      const allocation = await tx.allocateIssueNumber(targetProject.id)
+      const allocation = targetProject
+        ? await tx.allocateIssueNumber(targetProject.id)
+        : await tx.allocateWorkspaceIssueNumber(tenant.id)
       const identifier = `${allocation.key}-${allocation.number}`
       const issue = await tx.createIssue({
         id: issueId,
@@ -421,7 +532,7 @@ export async function create(
         projectId: allocation.projectId,
         number: allocation.number,
         identifier,
-        title: body.title,
+        title: body.title.trim(),
         summary: body.summary?.trim() || null,
         description: body.description ?? null,
         status,
@@ -434,9 +545,9 @@ export async function create(
         cycleId: cycle?.id ?? null,
         priority,
         assigneeUserId: body.assigneeUserId ?? null,
-        creatorUserId: body.creatorUserId ?? null,
-        creatorActorType: body.creatorUserId ? 'user' : 'system',
-        creatorActorId: body.creatorUserId ?? null,
+        creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
+        creatorActorType: actor.type,
+        creatorActorId: actor.id ?? null,
         parentIssueId: body.parentIssueId ?? null,
         estimate: body.estimate ?? null,
         dueDate: nullableToDbUnixSeconds(body.dueDate),
@@ -455,7 +566,7 @@ export async function create(
         id: generateId('issueEvent'),
         tenantId: tenant.id,
         issueId: issue.id,
-        actorUserId: mutationActor(context, body.creatorUserId ?? null),
+        ...eventActor(actor),
         type: 'created',
         fromValue: null,
         toValue: identifier,
@@ -522,6 +633,18 @@ export async function create(
   } catch (error) {
     if (error instanceof IssueMutationError)
       return { data: null, error: error.projectsError }
+    if (
+      typeof error === 'object' &&
+      error &&
+      'code' in error &&
+      error.code === 'P2002' &&
+      'meta' in error &&
+      JSON.stringify(error.meta).includes('identifier')
+    )
+      return {
+        data: null,
+        error: getError('projects/issue-identifier-conflict'),
+      }
     throw error
   }
 
@@ -542,7 +665,7 @@ export async function create(
 
   return {
     data: serializeIssue(createdRow, {
-      projectKey: targetProject.key,
+      projectKey: targetProject?.key ?? '',
       labels: details?.labels,
       commentCount: details?.commentCount ?? 0,
       subIssueCount: details?.subIssueCount ?? 0,
@@ -595,22 +718,49 @@ export async function update(
   issueRef: string,
   body: UpdateIssueBody,
   context?: IssueMutationContext,
-  transaction?: repository.TransactionRepo
+  transaction?: repository.TransactionRepo,
+  retry = 0
 ): Promise<ServiceResult<SerializedIssue>> {
+  const parsed = updateIssueBodySchema.safeParse(body)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/invalid-request') }
+  body = parsed.data
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
 
-  const existing = issueRef.startsWith('iss_')
-    ? await repository.retrieve(tenant.id, issueRef)
-    : await repository.retrieveByIdentifier(tenant.id, issueRef.toUpperCase())
+  const existing = transaction
+    ? await transaction.retrieveIssueForUpdate(tenant.id, issueRef)
+    : await resolveIssue(tenant.id, issueRef)
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
 
-  let newProjectId: string | undefined
+  const actor = mutationActor(context, body.actorUserId ?? null, body.actor)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          assigneeUserId: body.assigneeUserId,
+          permissions: context?.permissions,
+          action: 'edit',
+        })
+  if (authorization) return { data: null, error: authorization }
+  if (
+    body.creatorUserId !== undefined &&
+    body.creatorUserId !== existing.creatorUserId
+  )
+    return { data: null, error: getError('projects/invalid-request') }
+  if (body.title !== undefined && !body.title.trim())
+    return { data: null, error: getError('projects/invalid-request') }
+  let newProjectId: string | null | undefined
   let targetProjectKey = existing.project?.key ?? ''
-  if (body.projectId !== undefined) {
+  if (body.projectId === null) {
+    newProjectId = null
+    targetProjectKey = ''
+  } else if (body.projectId !== undefined) {
     const projectResolution = await resolveProject(tenant, body.projectId)
     if (projectResolution.error !== null)
       return { data: null, error: projectResolution.error }
@@ -622,7 +772,8 @@ export async function update(
   if (body.labelIds !== undefined)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
 
-  const targetProjectId = newProjectId ?? existing.projectId
+  const targetProjectId =
+    newProjectId === undefined ? existing.projectId : newProjectId
   const targetStatus =
     body.status === undefined
       ? null
@@ -763,26 +914,12 @@ export async function update(
   let completedAt: bigint | null | undefined
   let canceledAt: bigint | null | undefined
 
-  if (
-    body.status !== undefined &&
-    body.status !== existing.status &&
-    targetStatus
-  ) {
-    if (targetStatus.category === 'started') {
-      completedAt = null
-      canceledAt = null
-      if (existing.startedAt === null || existing.startedAt === undefined)
-        startedAt = timestamp
-    } else if (targetStatus.category === 'completed') {
-      completedAt = timestamp
-      canceledAt = null
-    } else if (targetStatus.category === 'canceled') {
-      canceledAt = timestamp
-      completedAt = null
-    } else {
-      completedAt = null
-      canceledAt = null
-    }
+  if (statusChanged && targetStatus) {
+    const lifecycle = issueLifecycle(targetStatus.category, timestamp)
+    completedAt = lifecycle.completedAt
+    canceledAt = lifecycle.canceledAt
+    if (targetStatus.category === 'started' && existing.startedAt == null)
+      startedAt = timestamp
   }
 
   const eventsToWrite: Array<{
@@ -790,6 +927,39 @@ export async function update(
     fromValue: string | null
     toValue: string | null
   }> = []
+
+  for (const [field, type] of [
+    ['title', 'title-changed'],
+    ['description', 'description-changed'],
+    ['dueDate', 'due-date-changed'],
+  ] as const) {
+    if (
+      body[field] !== undefined &&
+      String(body[field] ?? '') !== String(existing[field] ?? '')
+    ) {
+      eventsToWrite.push({
+        type,
+        fromValue:
+          field === 'description'
+            ? null
+            : existing[field] == null
+              ? null
+              : String(existing[field]),
+        toValue:
+          field === 'description'
+            ? null
+            : body[field] == null
+              ? null
+              : String(body[field]),
+      })
+    }
+  }
+  if (newProjectId !== undefined && newProjectId !== existing.projectId) {
+    // Existing project-specific structure cannot follow an Issue to another scope.
+    if (body.milestoneId === undefined) body = { ...body, milestoneId: null }
+    if (body.taskListId === undefined) body = { ...body, taskListId: null }
+    if (body.cycleId === undefined) body = { ...body, cycleId: null }
+  }
 
   if (body.status !== undefined && body.status !== existing.status) {
     eventsToWrite.push({
@@ -920,7 +1090,7 @@ export async function update(
 
   const updateParams: repository.UpdateIssueParams = { updatedAt: timestamp }
   if (newProjectId !== undefined) updateParams.projectId = newProjectId
-  if (body.title !== undefined) updateParams.title = body.title
+  if (body.title !== undefined) updateParams.title = body.title.trim()
   if (body.summary !== undefined)
     updateParams.summary = body.summary?.trim() || null
   if (body.description !== undefined)
@@ -977,6 +1147,12 @@ export async function update(
           callback(transaction)
       : repository.transaction
     updatedRow = await transact(async (tx) => {
+      if (!transaction) {
+        const locked = await tx.retrieveIssueForUpdate(tenant.id, existing.id)
+        if (!locked || locked.deletedAt !== null)
+          throw new IssueMutationError(getError('projects/issue-not-found'))
+        if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
+      }
       const issue = await tx.updateIssue(existing.id, updateParams)
 
       if (resolvedLabelIds !== undefined)
@@ -987,7 +1163,7 @@ export async function update(
           id: generateId('issueEvent'),
           tenantId: tenant.id,
           issueId: existing.id,
-          actorUserId: mutationActor(context, body.actorUserId ?? null),
+          ...eventActor(actor),
           type: event.type,
           fromValue: event.fromValue,
           toValue: event.toValue,
@@ -1063,6 +1239,19 @@ export async function update(
       return issue
     })
   } catch (error) {
+    if (transaction) throw error
+    if (error instanceof RetryIssueMutation) {
+      if (retry < 64)
+        return update(
+          organizationId,
+          issueRef,
+          body,
+          context,
+          undefined,
+          retry + 1
+        )
+      return { data: null, error: getError('projects/issue-update-conflict') }
+    }
     if (error instanceof IssueMutationError)
       return { data: null, error: error.projectsError }
     throw error
@@ -1122,7 +1311,11 @@ export async function transitionForDelivery(
     )
   )
     return { data: serializeIssue(current as IssueRow), error: null }
-  const policy = current.projectId ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({ where: { projectId: current.projectId } }) : null
+  const policy = current.projectId
+    ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
+        where: { projectId: current.projectId },
+      })
+    : null
   const preferredId =
     category === 'started' ? policy?.startedStateId : policy?.completedStateId
   const preferred = candidates.find((state) => state.id === preferredId)
@@ -1198,25 +1391,40 @@ export async function listDueSoon(
 
 export async function remove(
   organizationId: string,
-  issueRef: string
+  issueRef: string,
+  context?: IssueMutationContext
 ): Promise<ServiceResult<SerializedIssueTombstone>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
 
+  const actor = mutationActor(context, null)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          permissions: context?.permissions,
+          action: 'delete',
+        })
+  if (authorization) return { data: null, error: authorization }
   const existing = issueRef.startsWith('iss_')
     ? await repository.retrieve(tenant.id, issueRef)
     : await repository.retrieveByIdentifier(tenant.id, issueRef.toUpperCase())
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
 
-  const hardDelete = process.env.DELETION_MODE === 'hard'
-  if (hardDelete) await repository.hardDelete(tenant.id, existing.id)
-  else {
-    const timestamp = toDbUnixSeconds(nowUnixSeconds())
-    await repository.softDelete(tenant.id, existing.id, timestamp)
-  }
+  const removed = await repository.deleteIssueWithActivity(
+    tenant.id,
+    existing.id,
+    toDbUnixSeconds(nowUnixSeconds()),
+    process.env.DELETION_MODE === 'hard',
+    eventActor(actor)
+  )
+  if (!removed)
+    return { data: null, error: getError('projects/issue-not-found') }
 
   return {
     data: { object: 'projects.issue', id: existing.id, deleted: true },
@@ -1260,7 +1468,7 @@ export async function listVisibleIssues(
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listVisibleIssues(
     tenant.id,
-    projectResolution.project.id,
+    projectResolution.project!.id,
     { limit, startingAfter: query.starting_after }
   )
   const hasMore = rows.length > limit
@@ -1293,7 +1501,8 @@ export async function retrieveVisibleIssue(
 export async function setIssueVisibility(
   organizationId: string,
   issueRef: string,
-  clientVisible: boolean
+  clientVisible: boolean,
+  context?: IssueMutationContext
 ): Promise<
   ServiceResult<{ object: string; id: string; clientVisible: boolean }>
 > {
@@ -1301,15 +1510,30 @@ export async function setIssueVisibility(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
 
+  const actor = mutationActor(context, null)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          permissions: context?.permissions,
+          action: 'visibility',
+        })
+  if (authorization) return { data: null, error: authorization }
   const existing = await resolveIssue(tenantResolution.tenant.id, issueRef)
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
 
   const updated = await repository.setIssueVisibility(
+    tenantResolution.tenant.id,
     existing.id,
     clientVisible,
-    toDbUnixSeconds(nowUnixSeconds())
+    toDbUnixSeconds(nowUnixSeconds()),
+    eventActor(actor)
   )
+  if (!updated)
+    return { data: null, error: getError('projects/issue-not-found') }
   return {
     data: {
       object: 'projects.issue',
@@ -1318,4 +1542,328 @@ export async function setIssueVisibility(
     },
     error: null,
   }
+}
+
+/** Explicit commands are the API/MCP/automation boundary for core properties. */
+export const createIssue = create
+export const getIssueByIdentifier = retrieve
+export const listIssues = list
+export function updateIssue(
+  organizationId: string,
+  issueRef: string,
+  fields: Pick<UpdateIssueBody, 'title' | 'description'>,
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, fields, context)
+}
+export function changeIssueStatus(
+  organizationId: string,
+  issueRef: string,
+  status: string,
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, { status }, context)
+}
+export function changeIssuePriority(
+  organizationId: string,
+  issueRef: string,
+  priority: UpdateIssueBody['priority'],
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, { priority }, context)
+}
+export function assignIssue(
+  organizationId: string,
+  issueRef: string,
+  assigneeUserId: string | null,
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, { assigneeUserId }, context)
+}
+export function moveIssueToProject(
+  organizationId: string,
+  issueRef: string,
+  projectId: string | null,
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, { projectId }, context)
+}
+export function setIssueDueDate(
+  organizationId: string,
+  issueRef: string,
+  dueDate: number | null,
+  context: IssueMutationContext
+) {
+  return update(organizationId, issueRef, { dueDate }, context)
+}
+
+async function setArchived(
+  organizationId: string,
+  issueRef: string,
+  archived: boolean,
+  context: IssueMutationContext
+): Promise<ServiceResult<SerializedIssue>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const actor = mutationActor(context, null)
+  const authorization =
+    context.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          permissions: context.permissions,
+          action: 'edit',
+        })
+  if (authorization) return { data: null, error: authorization }
+  const error = await repository.transaction(async (tx) => {
+    const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueRef)
+    if (!issue || issue.deletedAt !== null)
+      return getError('projects/issue-not-found')
+    if ((issue.archivedAt != null) === archived) return null
+    const timestamp = toDbUnixSeconds(nowUnixSeconds())
+    await tx.updateIssue(issue.id, {
+      archivedAt: archived ? timestamp : null,
+      updatedAt: timestamp,
+    })
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: issue.id,
+      ...eventActor(actor),
+      type: archived ? 'archived' : 'restored',
+      createdAt: timestamp,
+    })
+    return null
+  })
+  if (error) return { data: null, error }
+  return retrieve(organizationId, issueRef)
+}
+export function archiveIssue(
+  organizationId: string,
+  issueRef: string,
+  context: IssueMutationContext
+) {
+  return setArchived(organizationId, issueRef, true, context)
+}
+export function restoreIssue(
+  organizationId: string,
+  issueRef: string,
+  context: IssueMutationContext
+) {
+  return setArchived(organizationId, issueRef, false, context)
+}
+
+export async function listIssueActivity(
+  organizationId: string,
+  issueRef: string,
+  query: { limit?: number; starting_after?: string } = {}
+): Promise<ServiceResult<{ items: SerializedIssueEvent[]; hasMore: boolean }>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const issue = await resolveIssue(resolved.tenant.id, issueRef)
+  if (!issue || issue.deletedAt !== null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
+  const rows = await repository.listEvents(resolved.tenant.id, issue.id, {
+    ...query,
+    limit,
+  })
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeIssueEvent),
+      hasMore: rows.length > limit,
+    },
+    error: null,
+  }
+}
+
+/** Internal import adapter: participates in the caller's transaction, including new Projects. */
+export async function createIssueInTransaction(
+  tx: Prisma.TransactionClient,
+  params: Omit<repository.CreateIssueParams, 'number' | 'identifier'>,
+  actor: IssueActor
+): Promise<IssueRow> {
+  const state = await tx.workflowState.findFirst({
+    where: {
+      id: params.workflowStateId ?? '',
+      tenantId: params.tenantId,
+      archivedAt: null,
+    },
+  })
+  if (!state || state.key !== params.status || !params.title.trim())
+    throw new IssueMutationError(getError('projects/invalid-request'))
+  if (
+    params.projectId &&
+    !(await tx.project.findFirst({
+      where: { id: params.projectId, tenantId: params.tenantId },
+    }))
+  )
+    throw new IssueMutationError(getError('projects/project-not-found'))
+  const repo = repository.createIssueTransaction(tx)
+  const allocation = params.projectId
+    ? await repo.allocateIssueNumber(params.projectId)
+    : await repo.allocateWorkspaceIssueNumber(params.tenantId)
+  const issue = await repo.createIssue({
+    ...params,
+    creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
+    creatorActorType: actor.type,
+    creatorActorId: actor.id ?? null,
+    ...issueLifecycle(state.category, params.createdAt),
+    startedAt: state.category === 'started' ? params.createdAt : null,
+    number: allocation.number,
+    identifier: `${allocation.key}-${allocation.number}`,
+  })
+  await repo.createEvent({
+    id: generateId('issueEvent'),
+    tenantId: params.tenantId,
+    issueId: issue.id,
+    ...eventActor(actor),
+    type: 'created',
+    toValue: issue.identifier,
+    createdAt: params.createdAt,
+  })
+  return issue
+}
+
+/** Existing cycle/task-list adapters reuse validation, row locking and transactional history. */
+export async function assignIssueStructure(
+  tenantId: string,
+  issueIds: string[],
+  fields: Pick<UpdateIssueBody, 'cycleId' | 'taskListId' | 'milestoneId'>,
+  actorUserId: string | null,
+  expected: { projectId?: string | null; cycleId?: string }
+): Promise<{ error: ProjectsError | null }> {
+  const organizationId = await tenants.resolveOrganizationId(tenantId)
+  if (!organizationId) return { error: getError('projects/tenant-not-found') }
+  const actor = mutationActor(undefined, actorUserId)
+  const authorization = await authorizeIssueMutation({
+    organizationId,
+    actor,
+    action: 'edit',
+  })
+  if (authorization) return { error: authorization }
+  try {
+    await repository.transaction(async (tx) => {
+      // Stable lock order prevents deadlocks between overlapping batches.
+      for (const id of [...new Set(issueIds)].sort()) {
+        const issue = await tx.retrieveIssueForUpdate(tenantId, id)
+        if (
+          !issue ||
+          issue.deletedAt !== null ||
+          (expected.cycleId && issue.cycleId !== expected.cycleId)
+        )
+          throw new IssueMutationError(getError('projects/issue-not-found'))
+        if (expected.projectId && issue.projectId !== expected.projectId)
+          throw new IssueMutationError(getError('projects/invalid-request'))
+        const params: repository.UpdateIssueParams = {
+          updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+        }
+        const events: Array<{
+          type: string
+          fromValue: string | null
+          toValue: string | null
+        }> = []
+        for (const field of ['cycleId', 'taskListId', 'milestoneId'] as const) {
+          const value = fields[field]
+          if (value === undefined || value === (issue[field] ?? null)) continue
+          if (value) {
+            if (field === 'cycleId') {
+              const cycle = await tx.transactionClient.cycle.findFirst({
+                where: { tenantId, id: value, deletedAt: null },
+              })
+              if (
+                !cycle ||
+                (cycle.projectId && cycle.projectId !== issue.projectId)
+              )
+                throw new IssueMutationError(
+                  getError('projects/cycle-not-found')
+                )
+            } else if (field === 'taskListId') {
+              if (
+                !(await tx.transactionClient.taskList.findFirst({
+                  where: {
+                    tenantId,
+                    id: value,
+                    projectId: issue.projectId ?? '',
+                    deletedAt: null,
+                  },
+                }))
+              )
+                throw new IssueMutationError(
+                  getError('projects/task-list-not-found')
+                )
+            } else if (
+              !(await tx.transactionClient.milestone.findFirst({
+                where: {
+                  tenantId,
+                  id: value,
+                  projectId: issue.projectId ?? '',
+                  deletedAt: null,
+                },
+              }))
+            )
+              throw new IssueMutationError(
+                getError('projects/milestone-not-found')
+              )
+          }
+          params[field] = value
+          events.push({
+            type:
+              field === 'cycleId'
+                ? 'cycle-changed'
+                : field === 'taskListId'
+                  ? 'task-list-changed'
+                  : 'milestone-changed',
+            fromValue: issue[field] ?? null,
+            toValue: value,
+          })
+        }
+        if (events.length) {
+          await tx.updateIssue(id, params)
+          for (const event of events)
+            await tx.createEvent({
+              id: generateId('issueEvent'),
+              tenantId,
+              issueId: id,
+              ...eventActor(actor),
+              ...event,
+              createdAt: params.updatedAt,
+            })
+          await automation.appendOutboxEvent(tx.transactionClient, {
+            tenantId,
+            type: 'work-item.updated',
+            subjectType: 'work-item',
+            subjectId: id,
+            payload: {
+              organizationId,
+              projectId: issue.projectId,
+              updatedFields: Object.keys(fields),
+            },
+            causationDepth: 0,
+          })
+        }
+      }
+    })
+    return { error: null }
+  } catch (error) {
+    if (error instanceof IssueMutationError)
+      return { error: error.projectsError }
+    throw error
+  }
+}
+
+export async function backfillIssueTypeReferences(
+  tx: Prisma.TransactionClient,
+  tenantId: string
+) {
+  return repository.backfillIssueTypeReferences(tx, tenantId)
+}
+
+/** Other domains may append Issue history only through this transactional adapter. */
+export function recordIssueActivity(
+  tx: Prisma.TransactionClient,
+  event: repository.CreateEventParams
+) {
+  return repository.createIssueTransaction(tx).createEvent(event)
 }

@@ -23,6 +23,15 @@ export function createProjectsOperatorClient(
 ): ProjectsOperatorClient {
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
+    fetch: (url, options) => {
+      const headers = new Headers(options?.headers)
+      headers.set('x-issue-actor-type', 'agent')
+      headers.set(
+        'x-issue-actor-id',
+        config.principal?.grant.executionId ?? 'mcp-client'
+      )
+      return fetch(url, { ...options, headers })
+    },
     credential: config.delegationToken
       ? {
           headersFor: async () => ({
@@ -40,6 +49,15 @@ export function createCaptureProjectsOperatorClient(
 ): ProjectsOperatorClient {
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
+    fetch: (url, options) => {
+      const headers = new Headers(options?.headers)
+      headers.set('x-issue-actor-type', 'agent')
+      headers.set(
+        'x-issue-actor-id',
+        config.principal?.grant.executionId ?? 'mcp-client'
+      )
+      return fetch(url, { ...options, headers })
+    },
     credential: createServiceCredential({
       secretKey: config.secretKey,
       apiUrl: process.env.API_URL,

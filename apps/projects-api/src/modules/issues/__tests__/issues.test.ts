@@ -25,6 +25,8 @@ const {
   const transactionClient = { transaction: 'projects-test-transaction' }
   const tx = {
     transactionClient,
+    allocateWorkspaceIssueNumber: vi.fn(),
+    retrieveIssueForUpdate: vi.fn(),
     allocateIssueNumber: vi.fn(),
     createIssue: vi.fn(),
     createEvent: vi.fn(),
@@ -70,6 +72,7 @@ const {
       retrieve: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      deleteIssueWithActivity: vi.fn(),
       softDelete: vi.fn(),
       hardDelete: vi.fn(),
     },
@@ -141,6 +144,7 @@ const {
       retrieveByIdentifier: vi.fn(),
       retrieveByRef: vi.fn(),
       listEvents: vi.fn(),
+      deleteIssueWithActivity: vi.fn(),
       softDelete: vi.fn(),
       hardDelete: vi.fn(),
       getBatchEnrichment: vi.fn(),
@@ -454,9 +458,21 @@ beforeEach(() => {
   workStructureRepo.retrieveMilestone.mockResolvedValue(null)
   workStructureRepo.listCustomFields.mockResolvedValue([])
   workStructureRepo.listCustomFieldValues.mockResolvedValue([])
+  repository.deleteIssueWithActivity.mockResolvedValue(true)
   repository.transaction.mockImplementation(
     async (callback: (tx: typeof txMock) => unknown) => callback(txMock)
   )
+  txMock.retrieveIssueForUpdate.mockImplementation(
+    (tenantId: string, ref: string) =>
+      ref.startsWith('iss_')
+        ? repository.retrieve(tenantId, ref)
+        : repository.retrieveByIdentifier(tenantId, ref.toUpperCase())
+  )
+  txMock.allocateWorkspaceIssueNumber.mockResolvedValue({
+    projectId: null,
+    key: 'ISS',
+    number: 1,
+  })
   txMock.allocateIssueNumber.mockResolvedValue({
     projectId: mockProjectRow.id,
     key: mockProjectRow.key,
@@ -528,27 +544,18 @@ describe('issues module', () => {
     )
   })
 
-  it('create falls back to the tenants Triage project when projectId is absent', async () => {
-    txMock.allocateIssueNumber.mockResolvedValueOnce({
-      projectId: mockTriageProject.id,
-      key: mockTriageProject.key,
-      number: mockTriageProject.nextIssueNumber,
-    })
-
+  it('creates a workspace Issue without a synthetic triage project', async () => {
     const result = await service.create('org_test_1', {
-      title: 'Triage fallback test',
+      title: 'Workspace issue',
     })
-
     expect(result.error).toBeNull()
-    expect(projectsRepo.retrieve).toHaveBeenCalledWith(
-      tenant.id,
-      tenant.triageProjectId
-    )
+    expect(projectsRepo.retrieve).not.toHaveBeenCalled()
+    expect(txMock.allocateWorkspaceIssueNumber).toHaveBeenCalledWith(tenant.id)
     expect(txMock.createIssue).toHaveBeenCalledWith(
       expect.objectContaining({
-        projectId: tenant.triageProjectId,
-        identifier: 'TRI-5',
-        number: 5,
+        projectId: null,
+        identifier: 'ISS-1',
+        number: 1,
       })
     )
   })
@@ -680,7 +687,7 @@ describe('issues module', () => {
       httpStatus: 400,
       param: 'environment',
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('create persists custom field values through the same issue transaction', async () => {
@@ -757,7 +764,7 @@ describe('issues module', () => {
       message: 'The project could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('retrieve resolves an iss_-prefixed ref by id', async () => {
@@ -910,6 +917,8 @@ describe('issues module', () => {
     expect(repository.list).toHaveBeenCalledWith(tenant.id, {
       github: undefined,
       workKind: undefined,
+      creator: undefined,
+      includeArchived: false,
       project: undefined,
       milestoneId: undefined,
       typeKey: undefined,
@@ -1018,7 +1027,7 @@ describe('issues module', () => {
     const resultNoChanges = await service.update(
       'org_test_1',
       mockIssueRow.id,
-      { status: 'todo', title: 'Same status new title' }
+      { status: 'todo', title: mockIssueRow.title }
     )
 
     expect(resultNoChanges.error).toBeNull()
@@ -1116,10 +1125,12 @@ describe('issues module', () => {
       id: mockIssueRow.id,
       deleted: true,
     })
-    expect(repository.softDelete).toHaveBeenCalledWith(
+    expect(repository.deleteIssueWithActivity).toHaveBeenCalledWith(
       tenant.id,
       mockIssueRow.id,
-      expect.any(BigInt)
+      expect.any(BigInt),
+      false,
+      expect.objectContaining({ actorType: 'system' })
     )
     expect(repository.hardDelete).not.toHaveBeenCalled()
 
@@ -1135,9 +1146,12 @@ describe('issues module', () => {
       id: mockIssueRow.id,
       deleted: true,
     })
-    expect(repository.hardDelete).toHaveBeenCalledWith(
+    expect(repository.deleteIssueWithActivity).toHaveBeenCalledWith(
       tenant.id,
-      mockIssueRow.id
+      mockIssueRow.id,
+      expect.any(BigInt),
+      true,
+      expect.objectContaining({ actorType: 'system' })
     )
     expect(repository.softDelete).not.toHaveBeenCalled()
   })
@@ -1155,7 +1169,7 @@ describe('issues module', () => {
       message: 'The issue could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('list events returns issue events newest first', async () => {
@@ -1372,7 +1386,7 @@ describe('issues module', () => {
       message: 'The cycle could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('create returns projects/cycle-not-found when the cycle belongs to another project', async () => {
@@ -1394,7 +1408,7 @@ describe('issues module', () => {
       message: 'The cycle could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('create accepts a global cycle with no project for any project', async () => {
@@ -1468,7 +1482,7 @@ describe('issues module', () => {
       message: 'The cycle could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('update returns projects/cycle-not-found when the cycle belongs to another project', async () => {
@@ -1489,7 +1503,7 @@ describe('issues module', () => {
       message: 'The cycle could not be found.',
       httpStatus: 404,
     })
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('update writes a cycle-changed event when the cycle changes', async () => {

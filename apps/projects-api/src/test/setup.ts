@@ -8,13 +8,21 @@ import {
 
 import { setServiceAuthenticatorForTests } from '../http/scoped-auth.js'
 
+vi.mock('../platform/workspace-membership.js', () => ({
+  isWorkspaceMember: vi.fn(async () => true),
+}))
+
 // Domain route tests start with the product's enabled default capability set.
 // Module-access HTTP tests replace these external-read fixtures to prove denial.
 vi.mock('../platform/module-entitlements.js', () => ({
-  resolveCommercialModules: vi.fn(async () => PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)),
+  resolveCommercialModules: vi.fn(async () =>
+    PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)
+  ),
 }))
 vi.mock('../modules/module-state/module-state.repository.js', async () => {
-  const actual = await vi.importActual<typeof import('../modules/module-state/module-state.repository.js')>('../modules/module-state/module-state.repository.js')
+  const actual = await vi.importActual<
+    typeof import('../modules/module-state/module-state.repository.js')
+  >('../modules/module-state/module-state.repository.js')
   if (process.env.PROJECTS_DELIVERY_DB_TESTS === '1') return actual
   return { ...actual, list: vi.fn(async () => []) }
 })

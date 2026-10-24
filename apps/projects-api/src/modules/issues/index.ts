@@ -20,3 +20,6 @@ export {
   summarizeLinks,
   updateDependency,
 } from './issue-links.service.js'
+
+export type { IssueActor } from './issue-authorization.js'
+export type { IssueStatusCategory } from './issue-lifecycle.js'

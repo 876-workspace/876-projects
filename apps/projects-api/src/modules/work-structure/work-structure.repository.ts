@@ -1,3 +1,4 @@
+import { backfillIssueTypeReferences } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -507,15 +508,7 @@ export async function seedMissing(
         update: {},
       })
     }
-    const task = await tx.workItemType.findFirst({
-      where: { tenantId, key: 'task', archivedAt: null },
-      select: { id: true },
-    })
-    if (task)
-      await tx.issue.updateMany({
-        where: { tenantId, typeKey: 'task', workItemTypeId: null },
-        data: { workItemTypeId: task.id },
-      })
+    await backfillIssueTypeReferences(tx, tenantId)
   })
 }
 

@@ -1,3 +1,4 @@
+import { recordIssueActivity } from '../issues/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
   ActorProvenance,
@@ -166,17 +167,23 @@ export async function supersedePlan(
       skipDuplicates: true,
     })
     if (input.targetType === 'issue')
-      await tx.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId,
-          issueId: input.targetId,
-          actorUserId: provenance.principalUserId,
-          type: 'plan.superseded',
-          fromValue: JSON.stringify(input.predecessorIds),
-          toValue: successorId,
-          createdAt: now,
-        },
+      await recordIssueActivity(tx, {
+        id: generateId('issueEvent'),
+        tenantId,
+        issueId: input.targetId,
+        actorUserId: input.authorExecutionId
+          ? null
+          : provenance.principalUserId,
+        actorType: input.authorExecutionId
+          ? 'agent'
+          : provenance.principalUserId
+            ? 'user'
+            : 'system',
+        actorId: input.authorExecutionId ?? provenance.principalUserId,
+        type: 'plan.superseded',
+        fromValue: JSON.stringify(input.predecessorIds),
+        toValue: successorId,
+        createdAt: now,
       })
     return {
       lineage: {

@@ -652,15 +652,30 @@ export async function transaction<T>(
 }
 
 export async function setIssueVisibility(
+  tenantId: string,
   id: string,
   clientVisible: boolean,
-  updatedAt: bigint
-): Promise<IssueRow> {
-  const row = await prisma.issue.update({
-    where: { id },
-    data: { clientVisible, updatedAt },
+  updatedAt: bigint,
+  actor: Pick<CreateEventParams, 'actorType' | 'actorId' | 'actorUserId'>
+): Promise<IssueRow | null> {
+  return prisma.$transaction(async (tx) => {
+    const repo = createIssueTransaction(tx)
+    const issue = await repo.retrieveIssueForUpdate(tenantId, id)
+    if (!issue || issue.deletedAt !== null) return null
+    if (issue.clientVisible === clientVisible) return issue
+    const row = await repo.updateIssue(id, { clientVisible, updatedAt })
+    await repo.createEvent({
+      id: generateId('issueEvent'),
+      tenantId,
+      issueId: id,
+      ...actor,
+      type: 'visibility-changed',
+      fromValue: String(issue.clientVisible),
+      toValue: String(clientVisible),
+      createdAt: updatedAt,
+    })
+    return row
   })
-  return row as IssueRow
 }
 
 export async function listVisibleIssues(
@@ -715,19 +730,4 @@ export async function backfillIssueTypeReferences(
       where: { tenantId, typeKey: 'task', workItemTypeId: null },
       data: { workItemTypeId: task.id },
     })
-}
-
-export async function softDelete(
-  tenantId: string,
-  id: string,
-  deletedAt: bigint
-): Promise<void> {
-  await prisma.issue.update({
-    where: { id },
-    data: { deletedAt, updatedAt: deletedAt },
-  })
-}
-
-export async function hardDelete(tenantId: string, id: string): Promise<void> {
-  await prisma.issue.delete({ where: { id } })
 }

@@ -1,52 +1,67 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenants, projects, labels, layouts, workflows, automation, workStructure, repository, issueLinks } =
-  vi.hoisted(() => {
-    const tx = {
-      transactionClient: { tag: 'test-transaction-client' },
-      allocateIssueNumber: vi.fn(),
-      createIssue: vi.fn(),
-      createEvent: vi.fn(),
-      setLabels: vi.fn(),
-      updateIssue: vi.fn(),
-    }
-    return {
-      tenants: { resolveTenant: vi.fn() },
-      projects: { resolveProject: vi.fn() },
-      labels: { resolveLabel: vi.fn() },
-      layouts: { enforceLayoutRules: vi.fn() },
-      workflows: { checkTransition: vi.fn() },
-      automation: { appendOutboxEvent: vi.fn() },
-      workStructure: {
-        resolveWorkItemTypeById: vi.fn(),
-        resolveWorkflowStateByKey: vi.fn(),
-        resolveDefaultWorkflowState: vi.fn(),
-        resolveWorkItemTypeByKey: vi.fn(),
-        resolveDefaultWorkItemType: vi.fn(),
-        resolveMilestoneById: vi.fn(),
-        resolveTaskListById: vi.fn(),
-        resolveCycleById: vi.fn(),
-        listCustomFields: vi.fn(),
-        validateIssueCustomFieldValues: vi.fn(),
-        setCustomFieldValuesForTenant: vi.fn(),
-        pruneCustomFieldValuesForWorkItemType: vi.fn(),
-        getIssueStructure: vi.fn(),
-        listCustomFieldValuesForTenant: vi.fn(),
-      },
-      repository: {
-        list: vi.fn(),
-        count: vi.fn(),
-        retrieve: vi.fn(),
-        retrieveByIdentifier: vi.fn(),
-        listEvents: vi.fn(),
-        getBatchEnrichment: vi.fn(),
-        listIssuesDueBetween: vi.fn(),
-        transaction: vi.fn(),
-      },
-      issueLinks: { summarizeLinks: vi.fn() },
-      txMock: tx,
-    }
-  })
+const {
+  tenants,
+  projects,
+  labels,
+  layouts,
+  workflows,
+  automation,
+  workStructure,
+  repository,
+  issueLinks,
+} = vi.hoisted(() => {
+  const tx = {
+    transactionClient: { tag: 'test-transaction-client' },
+    retrieveIssueForUpdate: vi
+      .fn()
+      .mockImplementation(() => repository.retrieve('prjten_1', 'iss_1')),
+    allocateWorkspaceIssueNumber: vi
+      .fn()
+      .mockResolvedValue({ projectId: null, key: 'ISS', number: 7 }),
+    allocateIssueNumber: vi.fn(),
+    createIssue: vi.fn(),
+    createEvent: vi.fn(),
+    setLabels: vi.fn(),
+    updateIssue: vi.fn(),
+  }
+  return {
+    tenants: { resolveTenant: vi.fn() },
+    projects: { resolveProject: vi.fn() },
+    labels: { resolveLabel: vi.fn() },
+    layouts: { enforceLayoutRules: vi.fn() },
+    workflows: { checkTransition: vi.fn() },
+    automation: { appendOutboxEvent: vi.fn() },
+    workStructure: {
+      resolveWorkItemTypeById: vi.fn(),
+      resolveWorkflowStateByKey: vi.fn(),
+      resolveDefaultWorkflowState: vi.fn(),
+      resolveWorkItemTypeByKey: vi.fn(),
+      resolveDefaultWorkItemType: vi.fn(),
+      resolveMilestoneById: vi.fn(),
+      resolveTaskListById: vi.fn(),
+      resolveCycleById: vi.fn(),
+      listCustomFields: vi.fn(),
+      validateIssueCustomFieldValues: vi.fn(),
+      setCustomFieldValuesForTenant: vi.fn(),
+      pruneCustomFieldValuesForWorkItemType: vi.fn(),
+      getIssueStructure: vi.fn(),
+      listCustomFieldValuesForTenant: vi.fn(),
+    },
+    repository: {
+      list: vi.fn(),
+      count: vi.fn(),
+      retrieve: vi.fn(),
+      retrieveByIdentifier: vi.fn(),
+      listEvents: vi.fn(),
+      getBatchEnrichment: vi.fn(),
+      listIssuesDueBetween: vi.fn(),
+      transaction: vi.fn(),
+    },
+    issueLinks: { summarizeLinks: vi.fn() },
+    txMock: tx,
+  }
+})
 
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../../projects/index.js', () => projects)
@@ -113,9 +128,11 @@ beforeEach(() => {
     key: 'TST',
     defaultWorkItemTypeId: 'wit_1',
   })
-  labels.resolveLabel.mockImplementation(async (_tenantId: string, input: string) => ({
-    id: input,
-  }))
+  labels.resolveLabel.mockImplementation(
+    async (_tenantId: string, input: string) => ({
+      id: input,
+    })
+  )
   layouts.enforceLayoutRules.mockResolvedValue({ data: null, error: null })
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   workStructure.resolveWorkflowStateByKey.mockImplementation(
@@ -154,7 +171,9 @@ beforeEach(() => {
   workStructure.resolveTaskListById.mockResolvedValue(null)
   workStructure.resolveCycleById.mockResolvedValue(null)
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })
-  workStructure.validateIssueCustomFieldValues.mockResolvedValue({ error: null })
+  workStructure.validateIssueCustomFieldValues.mockResolvedValue({
+    error: null,
+  })
   workStructure.setCustomFieldValuesForTenant.mockResolvedValue({ error: null })
   workStructure.pruneCustomFieldValuesForWorkItemType.mockResolvedValue(null)
   workStructure.getIssueStructure.mockResolvedValue({})
@@ -171,6 +190,12 @@ beforeEach(() => {
   )
   activeTx = {
     transactionClient: { tag: 'test-transaction-client' },
+    retrieveIssueForUpdate: vi
+      .fn()
+      .mockImplementation(() => repository.retrieve('prjten_1', 'iss_1')),
+    allocateWorkspaceIssueNumber: vi
+      .fn()
+      .mockResolvedValue({ projectId: null, key: 'ISS', number: 7 }),
     allocateIssueNumber: vi
       .fn()
       .mockResolvedValue({ projectId: 'prj_1', key: 'TST', number: 7 }),
@@ -208,22 +233,32 @@ describe('issue create outbox', () => {
     )
     const payload = (
       automation.appendOutboxEvent as unknown as {
-        mock: { calls: Array<[unknown, Record<string, Record<string, unknown>>]> }
+        mock: {
+          calls: Array<[unknown, Record<string, Record<string, unknown>>]>
+        }
       }
     ).mock.calls[0][1].payload as Record<string, unknown>
     expect(payload.organizationId).toBe('org_1')
   })
 
   it('carries the automation actor and causation depth forward', async () => {
-    await service.create('org_1', { title: 'New' }, {
-      automationRuleId: 'arl_1',
-      causationDepth: 2,
-    })
+    await service.create(
+      'org_1',
+      { title: 'New' },
+      {
+        automationRuleId: 'arl_1',
+        causationDepth: 2,
+      }
+    )
 
     const createEvent = activeTx.createEvent as unknown as {
       mock: { calls: Array<{ 0: Record<string, unknown> }> }
     }
-    expect(createEvent.mock.calls[0][0].actorUserId).toBe('automation:arl_1')
+    expect(createEvent.mock.calls[0][0]).toMatchObject({
+      actorUserId: null,
+      actorType: 'system',
+      actorId: 'automation:arl_1',
+    })
     expect(automation.appendOutboxEvent).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ causationDepth: 2 })
@@ -246,7 +281,7 @@ describe('issue state-change transitions', () => {
       'org_1',
       'iss_1',
       { status: 'in-progress', comment: 'starting now' },
-      { permissions: ['issues:ship'] }
+      { permissions: ['issues.edit', 'issues:ship'] }
     )
 
     expect(result.error).toBeNull()
@@ -257,7 +292,7 @@ describe('issue state-change transitions', () => {
         fromStateKey: 'todo',
         toStateKey: 'in-progress',
         comment: 'starting now',
-        permissions: ['issues:ship'],
+        permissions: ['issues.edit', 'issues:ship'],
       })
     )
     const fieldValues = (
@@ -297,7 +332,7 @@ describe('issue state-change transitions', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/transition-not-allowed')
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
   })
 
   it('surfaces unmet transition requirements', async () => {
@@ -314,7 +349,7 @@ describe('issue state-change transitions', () => {
     })
 
     expect(result.error?.code).toBe('projects/transition-requirements-unmet')
-    expect(repository.transaction).not.toHaveBeenCalled()
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
   })
 
   it('skips the blueprint check when the status does not change', async () => {

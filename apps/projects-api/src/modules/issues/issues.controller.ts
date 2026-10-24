@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { z } from 'zod'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
@@ -7,6 +8,7 @@ import {
   createIssueBodySchema,
   issueParamsSchema,
   issueVisibilityBodySchema,
+  issueActorSchema,
   listIssuesQuerySchema,
   organizationParamsSchema,
   updateIssueBodySchema,
@@ -24,14 +26,26 @@ export async function list(req: Request, res: Response) {
   )
 }
 
-function mutationContext(req: Request): IssueMutationContext {
+function mutationContext(req: Request, res: Response): IssueMutationContext {
   const raw = req.header('x-actor-permissions')
-  if (!raw) return {}
+  const userId = getSessionUserId(res)
+  const attestedType = req.header('x-issue-actor-type')
+  const attestedId = req.header('x-issue-actor-id')?.trim()
+  const actor: IssueMutationContext['actor'] = userId
+    ? { type: 'user' as const, id: userId }
+    : attestedType === 'agent' || attestedType === 'system'
+      ? { type: attestedType, id: attestedId }
+      : undefined
+  const organizationId =
+    typeof req.params.organizationId === 'string'
+      ? req.params.organizationId
+      : undefined
+  if (!raw) return { actor, organizationId }
   const permissions = raw
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
-  return permissions.length > 0 ? { permissions } : {}
+  return { actor, organizationId, permissions }
 }
 
 export async function create(req: Request, res: Response) {
@@ -41,7 +55,7 @@ export async function create(req: Request, res: Response) {
   const result = await service.create(
     params.organizationId,
     sessionUserId ? { ...body, creatorUserId: sessionUserId } : body,
-    mutationContext(req)
+    mutationContext(req, res)
   )
   return sendProjectsResult(res, result, 201)
 }
@@ -60,22 +74,33 @@ export async function update(req: Request, res: Response) {
     params.organizationId,
     params.issueRef,
     sessionUserId ? { ...body, actorUserId: sessionUserId } : body,
-    mutationContext(req)
+    mutationContext(req, res)
   )
   return sendProjectsResult(res, result)
 }
 
 export async function remove(req: Request, res: Response) {
   const params = issueParamsSchema.parse(req.params)
-  const result = await service.remove(params.organizationId, params.issueRef)
+  const result = await service.remove(
+    params.organizationId,
+    params.issueRef,
+    mutationContext(req, res)
+  )
   return sendProjectsResult(res, result)
 }
 
 export async function listEvents(req: Request, res: Response) {
   const params = issueParamsSchema.parse(req.params)
-  const result = await service.listEvents(
+  const query = z
+    .strictObject({
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      starting_after: z.string().min(1).optional(),
+    })
+    .parse(req.query)
+  const result = await service.listIssueActivity(
     params.organizationId,
-    params.issueRef
+    params.issueRef,
+    query
   )
   return sendProjectsList(
     res,
@@ -92,7 +117,40 @@ export async function setVisibility(req: Request, res: Response) {
     await service.setIssueVisibility(
       params.organizationId,
       params.issueRef,
-      body.clientVisible
+      body.clientVisible,
+      {
+        ...mutationContext(req, res),
+        actor: mutationContext(req, res).actor ?? body.actor,
+      }
     )
+  )
+}
+
+export async function archive(req: Request, res: Response) {
+  const params = issueParamsSchema.parse(req.params)
+  const body = z
+    .strictObject({ actor: issueActorSchema.optional() })
+    .parse(req.body ?? {})
+  return sendProjectsResult(
+    res,
+    await service.archiveIssue(params.organizationId, params.issueRef, {
+      ...body,
+      ...mutationContext(req, res),
+      actor: mutationContext(req, res).actor ?? body.actor,
+    })
+  )
+}
+export async function restore(req: Request, res: Response) {
+  const params = issueParamsSchema.parse(req.params)
+  const body = z
+    .strictObject({ actor: issueActorSchema.optional() })
+    .parse(req.body ?? {})
+  return sendProjectsResult(
+    res,
+    await service.restoreIssue(params.organizationId, params.issueRef, {
+      ...body,
+      ...mutationContext(req, res),
+      actor: mutationContext(req, res).actor ?? body.actor,
+    })
   )
 }

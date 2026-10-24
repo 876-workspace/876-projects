@@ -160,9 +160,11 @@ describe('work item visibility', () => {
       clientVisible: true,
     })
     expect(issuesRepo.setIssueVisibility).toHaveBeenCalledWith(
+      tenant.id,
       'iss_1',
       true,
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ actorType: 'system' })
     )
   })
 

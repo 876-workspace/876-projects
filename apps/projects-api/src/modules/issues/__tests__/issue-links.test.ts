@@ -27,6 +27,8 @@ const {
   const tx = {
     transactionClient,
     allocateIssueNumber: vi.fn(),
+    retrieveIssueForUpdate: vi.fn(),
+    allocateWorkspaceIssueNumber: vi.fn(),
     createIssue: vi.fn(),
     createEvent: vi.fn(),
     setLabels: vi.fn(),
@@ -474,6 +476,9 @@ beforeEach(() => {
         map.set(id, { labels: [], commentCount: 0, subIssueCount: 0 })
       return map
     }
+  )
+  txMock.retrieveIssueForUpdate.mockImplementation(
+    (tenantId: string, ref: string) => repository.retrieve(tenantId, ref)
   )
   repository.transaction.mockImplementation(
     async (callback: (tx: typeof txMock) => unknown) => callback(txMock)
