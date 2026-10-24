@@ -32,7 +32,6 @@ describe('MCP client launch contract', () => {
       if (!existsSync(join(repoRoot, file))) continue
       const instructions = readFileSync(join(repoRoot, file), 'utf8')
       expect(instructions).not.toContain('876-projects-mcp.md')
-      expect(instructions).not.toContain('development_resume')
     }
   })
 

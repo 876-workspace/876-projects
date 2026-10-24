@@ -177,7 +177,10 @@ describe('credentials file', () => {
     write(home, { apiKey: '876_sk_file', organizationId: 'org_file' })
     const config = validateConfig(
       withCredentialsFile(
-        { API_876_SECRET_KEY: '876_sk_env', PROJECTS_ORGANIZATION_ID: 'org_env' },
+        {
+          API_876_SECRET_KEY: '876_sk_env',
+          PROJECTS_ORGANIZATION_ID: 'org_env',
+        },
         home
       )
     )

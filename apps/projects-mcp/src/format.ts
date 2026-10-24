@@ -766,12 +766,6 @@ export function formatRepositoryList(list: RepositoryList): string {
   return list.data.map(formatRepository).join('\n')
 }
 
-export function formatHarnessSession(session: HarnessSession): string {
-  const harness = session.harnessKey ?? 'unknown-harness'
-  const model = session.harnessVersion ?? 'unknown-version'
-  return `${session.id} [${session.status}] ${harness}@${model}`
-}
-
 export function formatRun(run: Run): string {
   const pattern = run.executionPattern ? `, ${run.executionPattern}` : ''
   const session = run.harnessSessionId

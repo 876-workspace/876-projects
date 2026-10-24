@@ -11,7 +11,6 @@ import {
   docsUnitsBatchId,
   registerDocsUnitTools,
 } from './docs-unit-tools'
-import { relevantDocsForWork } from './docs-reflex-context'
 import { config, createClient } from './handlers.test-fixtures'
 const dirs: string[] = []
 afterEach(async () => {
@@ -150,23 +149,6 @@ it('publishes stable batches and rejects more than eight units at the tool bound
     write.mock.calls[1]?.[2].batchId
   )
 })
-it('development context contains a one-line count and no page bodies', async () => {
-  const { client } = createClient()
-  vi.spyOn(client.docs, 'areaContext').mockResolvedValue({
-    data: {
-      object: 'projects.docs-area-context',
-      topic: 'topic',
-      entities: [],
-      pages: [{ secretBody: 'must not leak' }] as never,
-      warnings: [],
-    },
-    error: null,
-  })
-  const result = await relevantDocsForWork(client, 'o', 'p', 'topic')
-  expect(result).toEqual({ docs: 'docs: 1 units cover these paths, 0 missing' })
-  expect(JSON.stringify(result)).not.toContain('must not leak')
-})
-
 it('hashes env examples locally and rejects workspace escapes', async () => {
   const dir = await directory()
   await writeFile(join(dir, '.env.example'), 'TOKEN=placeholder')

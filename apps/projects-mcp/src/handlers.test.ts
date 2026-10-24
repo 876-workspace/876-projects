@@ -31,8 +31,6 @@ import {
   handleProjectsList,
   handleProjectUpdate,
   handleWorkspaceGet,
-  handleHarnessSessionsCreateOrResume,
-  handleDevelopmentSessionStart,
 } from './handlers'
 
 describe('handlers', () => {
@@ -45,194 +43,6 @@ describe('handlers', () => {
       data: mockProject,
       error: null,
     })
-  })
-
-  it.each([handleHarnessSessionsCreateOrResume, handleDevelopmentSessionStart])(
-    'derives session identity from trusted MCP configuration',
-    async (handler) => {
-      const create = vi
-        .spyOn(client.delivery.sessions, 'createOrResume')
-        .mockResolvedValue({
-          data: null,
-          error: { code: 'projects/invalid-request', message: 'Test response' },
-        })
-      await handler(
-        client,
-        { ...config, defaultUserId: 'trusted-user' },
-        { harnessKey: 'codex-cli', userId: 'spoofed-user' }
-      )
-      expect(create).toHaveBeenCalledWith(
-        config.organizationId,
-        expect.objectContaining({ userId: 'trusted-user' })
-      )
-      create.mockClear()
-      await handler(
-        client,
-        { ...config, defaultUserId: undefined },
-        { harnessKey: 'codex-cli', userId: 'spoofed-user' }
-      )
-      expect(create).toHaveBeenCalledWith(
-        config.organizationId,
-        expect.objectContaining({ userId: null })
-      )
-    }
-  )
-
-  it('persists validated work intent and warnings in session metadata', async () => {
-    const create = vi
-      .spyOn(client.delivery.sessions, 'createOrResume')
-      .mockResolvedValue({
-        data: null,
-        error: { code: 'projects/invalid-request', message: 'Test response' },
-      })
-    const workIntent = {
-      shape: 'feature' as const,
-      summary: 'Add Plan Workspace filters.',
-      projectId: mockProject.id,
-      issueId: 'iss_123',
-    }
-    const trackingWarnings = [
-      {
-        code: 'projects/feature-defaulted-to-task',
-        message: 'The selected Issue is a Task.',
-      },
-    ]
-
-    await handleDevelopmentSessionStart(client, config, {
-      projectId: mockProject.id,
-      harnessKey: 'codex-cli',
-      metadata: {
-        source: 'test',
-        workIntent: { shape: 'bug', summary: 'untrusted metadata value' },
-        trackingWarnings: [{ code: 'untrusted', message: 'untrusted' }],
-      },
-      workIntent,
-      trackingWarnings,
-    })
-
-    expect(create).toHaveBeenCalledWith(
-      config.organizationId,
-      expect.objectContaining({
-        metadata: { source: 'test', workIntent, trackingWarnings },
-      })
-    )
-  })
-
-  it('binds the session to the canonical Project from work preparation when the caller omits projectId', async () => {
-    const create = vi
-      .spyOn(client.delivery.sessions, 'createOrResume')
-      .mockResolvedValue({
-        data: null,
-        error: { code: 'projects/invalid-request', message: 'Test response' },
-      })
-    await handleDevelopmentSessionStart(client, config, {
-      harnessKey: 'codex',
-      workIntent: {
-        shape: 'bug',
-        summary: 'Repair presence',
-        projectId: mockProject.id,
-      },
-    })
-    expect(create).toHaveBeenCalledWith(
-      config.organizationId,
-      expect.objectContaining({ projectId: mockProject.id })
-    )
-  })
-
-  it('records a missing Project as a presence degradation even when the caller supplies no warnings', async () => {
-    const create = vi
-      .spyOn(client.delivery.sessions, 'createOrResume')
-      .mockResolvedValue({
-        data: null,
-        error: { code: 'projects/invalid-request', message: 'Test response' },
-      })
-    await handleDevelopmentSessionStart(client, config, {
-      harnessKey: 'codex',
-      trackingWarnings: [],
-    })
-    expect(create).toHaveBeenCalledWith(
-      config.organizationId,
-      expect.objectContaining({
-        metadata: {
-          trackingWarnings: [
-            expect.objectContaining({
-              code: 'projects/presence-project-missing',
-            }),
-          ],
-        },
-      })
-    )
-  })
-
-  it.each(['codex', 'muse-code', 'claude-code', 'opencode', 'cline', 'cursor'])(
-    'resolves a Project key before writing the canonical %s session identity',
-    async (harnessKey) => {
-      const list = vi.spyOn(client.projects, 'list').mockResolvedValue({
-        data: {
-          object: 'list',
-          data: [mockProject],
-          has_more: false,
-          total_count: 1,
-          url: '/projects',
-        },
-        error: null,
-      })
-      vi.spyOn(client.projects, 'retrieve').mockImplementation(
-        async (_org, id) =>
-          id === mockProject.id
-            ? { data: mockProject, error: null }
-            : {
-                data: null,
-                error: {
-                  code: 'projects/project-not-found',
-                  message: 'IDs only.',
-                },
-              }
-      )
-      const create = vi
-        .spyOn(client.delivery.sessions, 'createOrResume')
-        .mockResolvedValue({
-          data: null,
-          error: { code: 'projects/invalid-request', message: 'Test response' },
-        })
-      await handleDevelopmentSessionStart(client, config, {
-        harnessKey,
-        projectId: mockProject.key,
-      })
-      expect(client.projects.retrieve).toHaveBeenCalledWith(
-        config.organizationId,
-        mockProject.id
-      )
-      expect(list).toHaveBeenCalledWith(config.organizationId, {
-        limit: 100,
-        includeArchived: true,
-      })
-      expect(create).toHaveBeenCalledWith(
-        config.organizationId,
-        expect.objectContaining({ projectId: mockProject.id })
-      )
-    }
-  )
-
-  it('does not write an unbound session when Project key resolution fails', async () => {
-    vi.spyOn(client.projects, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: 0,
-        url: '/projects',
-      },
-      error: null,
-    })
-    const create = vi.spyOn(client.delivery.sessions, 'createOrResume')
-    const result = await handleDevelopmentSessionStart(client, config, {
-      harnessKey: 'opencode',
-      projectId: 'missing',
-    })
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('projects/project-not-found')
-    expect(create).not.toHaveBeenCalled()
   })
 
   it('issues_list forwards tenant-configured workflow-state keys', async () => {
@@ -353,7 +163,7 @@ describe('handlers', () => {
     })
   })
 
-  it('milestone_get returns member issues and record attachments', async () => {
+  it('goal_get returns member issues and record attachments', async () => {
     const milestone = {
       object: 'projects.milestone' as const,
       id: 'ms_v1',
@@ -900,7 +710,7 @@ describe('handlers', () => {
     })
   })
 
-  it('milestone_get continues member issues through an explicit cursor', async () => {
+  it('goal_get continues member issues through an explicit cursor', async () => {
     vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.milestone' as const,
@@ -999,7 +809,7 @@ describe('handlers', () => {
     )
   })
 
-  it('milestone_get continues truncated attachments with the exact cursor', async () => {
+  it('goal_get continues truncated attachments with the exact cursor', async () => {
     vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.milestone' as const,
@@ -1054,7 +864,7 @@ describe('handlers', () => {
     })
   })
 
-  it('milestone_get reports an attachment failure as unreviewed evidence', async () => {
+  it('goal_get reports an attachment failure as unreviewed evidence', async () => {
     vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.milestone' as const,

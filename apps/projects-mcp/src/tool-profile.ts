@@ -35,24 +35,6 @@ export function forToolProfile(
         definition: { annotations?: { readOnlyHint?: boolean } },
         ...rest: unknown[]
       ) => {
-        if (
-          (name === 'milestone_get' || name === 'milestones_list') &&
-          profile !== 'worker' &&
-          profile !== 'minimal'
-        ) {
-          register(
-            name === 'milestone_get' ? 'goal_get' : 'goals_list',
-            {
-              ...definition,
-              description:
-                name === 'milestone_get'
-                  ? 'Get a Goal with its current details and progress.'
-                  : 'List Goals for a project with their current progress.',
-            },
-            ...rest
-          )
-          if (profile === 'agent') return
-        }
         const allowed =
           profile === 'full'
             ? true

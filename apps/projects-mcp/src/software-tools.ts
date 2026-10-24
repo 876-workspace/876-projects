@@ -10,14 +10,11 @@ import {
   softwareRelationInputSchema,
   softwareSeedInputSchema,
   softwareWorkLinkInputSchema,
-  softwareReconcileInputSchema,
-  softwareReconcileResultSchema,
 } from '@876/projects/contracts'
 
 import { hasWriteScope, type Config } from './config'
 import { requireWriteCapability } from './authorization'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
-import { prepareWorkReferences } from './docs-reflex-collectors'
 
 const projectId = z
   .string()
@@ -349,63 +346,6 @@ export function registerSoftwareTools(
       return toolSuccess(
         `Seeded ${result.data.created.length} stubs, ${result.data.existing.length} already present, ${result.data.bindingsEnsured} root bindings ensured.`,
         { ...result.data }
-      )
-    })
-  )
-
-  server.registerTool(
-    'development_reconcile',
-    {
-      description:
-        'Reconcile one Run: link touched software, record changed paths, verify reread references, resolve Docs obligations from the server-known diff, and return server-verified Docs health. Idempotent by sourceRef.',
-      inputSchema: z.strictObject({
-        projectId,
-        input: softwareReconcileInputSchema.describe(
-          'One Run reconciliation payload with a stable sourceRef.'
-        ),
-      }),
-      outputSchema: z.object({
-        reconciliation: softwareReconcileResultSchema,
-      }),
-      annotations: write,
-    },
-    withToolErrorBoundary(async (args) => {
-      if (!hasWriteScope(config))
-        return toolError(
-          'projects/forbidden',
-          'projects:write scope is required.'
-        )
-      // Input is schema-parsed by registration; authorize the declared run
-      // against the grant before reconciling durable software relations.
-      const reconcileAuthz = requireWriteCapability(
-        config,
-        'run.reconcile.self',
-        { projectId: args.projectId, runId: args.input.runId }
-      )
-      if (reconcileAuthz) return reconcileAuthz
-      const prepared = await prepareWorkReferences(
-        client,
-        config.organizationId,
-        args.projectId,
-        softwareReconcileInputSchema.parse(args.input)
-      )
-      const result = await client.software.reconcile(
-        config.organizationId,
-        args.projectId,
-        prepared.input
-      )
-      if (result.error) return toolError(result.error)
-      const counts = result.data.obligations
-      result.data.warnings.push(...prepared.warnings)
-      const obligationSummary = counts
-        ? ` Obligations: ${counts.open} open, ${counts.satisfied} satisfied, ${counts.attested} attested, ${counts.blocked} blocked, ${counts.waived} waived.`
-        : ''
-      const docsGuidance = result.data.docsReflex?.dirty
-        ? ' Docs affected. Before completion, reconcile the durable behavior using the evidence already gathered: extend relevant sections, create a minimal semantic page only if needed, and preserve unaffected prose. Generated references refresh at publication; uncertainty stays marked for review.'
-        : ''
-      return toolSuccess(
-        `Run ${result.data.runId}: Docs ${result.data.docsStatus}; ${result.data.staleBindings} stale bindings.${obligationSummary}${docsGuidance} ${result.data.warnings.join(' ')}`,
-        { reconciliation: result.data }
       )
     })
   )

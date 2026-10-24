@@ -140,7 +140,9 @@ function expiredCredentialError(): ToolResult {
  * tool presentation can never escalate a scoped credential.
  */
 export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
-  const profileRole = mcpProfileToAuthorityRole(config.profile === 'agent' ? 'orchestrator' : config.profile)
+  const profileRole = mcpProfileToAuthorityRole(
+    config.profile === 'agent' ? 'orchestrator' : config.profile
+  )
   if (!config.principal) return profileRole
   if (profileRole === 'orchestrator') return 'worker'
   return profileRole

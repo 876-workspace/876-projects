@@ -164,7 +164,10 @@ export function withCredentialsFile(
         ? undefined
         : fill('API_876_SECRET_KEY', 'apiKey', ['PROJECTS_INTERNAL_KEY']),
     ],
-    ['PROJECTS_ORGANIZATION_ID', fill('PROJECTS_ORGANIZATION_ID', 'organizationId')],
+    [
+      'PROJECTS_ORGANIZATION_ID',
+      fill('PROJECTS_ORGANIZATION_ID', 'organizationId'),
+    ],
     ['API_URL', fill('API_URL', 'apiUrl')],
     ['PROJECTS_API_URL', fill('PROJECTS_API_URL', 'projectsApiUrl')],
     ['PROJECTS_DEFAULT_USER_ID', fill('PROJECTS_DEFAULT_USER_ID', 'userId')],

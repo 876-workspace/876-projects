@@ -477,7 +477,7 @@ describe('worker resource scoping', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('scopes reconciliation to the granted project and run', async () => {
+  it('scopes software writes to the granted project', async () => {
     grantEnv()
     const handlers = new Map<string, (args: never) => Promise<unknown>>()
     registerSoftwareTools(
@@ -493,41 +493,9 @@ describe('worker resource scoping', () => {
       client,
       workerConfig
     )
-    const reconcile = vi.spyOn(client.software, 'reconcile').mockResolvedValue({
-      data: {
-        runId: 'run_own',
-        docsStatus: 'ok',
-        staleBindings: 0,
-        warnings: [],
-      } as never,
-      error: null,
-    })
     const upsert = vi.spyOn(client.software, 'upsert')
     const seed = vi.spyOn(client.software, 'seed')
     const observe = vi.spyOn(client.software, 'observeSource')
-    const docsContext = vi.spyOn(client.docs, 'context')
-    const docsApply = vi.spyOn(client.docs, 'apply')
-    const docsCollect = vi.spyOn(client.docs, 'collect')
-
-    const reconcileHandler = handlers.get('development_reconcile')
-    expect(reconcileHandler).toBeDefined()
-    const allowed = await reconcileHandler?.({
-      projectId: 'prj_own',
-      input: { runId: 'run_own', sourceRef: 'test:1' },
-    } as never)
-    expect(errorCode(allowed)).not.toContain('auth/')
-    expect(reconcile).toHaveBeenCalledTimes(1)
-    expect(observe).not.toHaveBeenCalled()
-    expect(docsContext).not.toHaveBeenCalled()
-    expect(docsApply).not.toHaveBeenCalled()
-    expect(docsCollect).not.toHaveBeenCalled()
-
-    const denied = await reconcileHandler?.({
-      projectId: 'prj_own',
-      input: { runId: 'run_other', sourceRef: 'test:2' },
-    } as never)
-    expect(errorCode(denied)).toContain('auth/forbidden-capability')
-    expect(reconcile).toHaveBeenCalledTimes(1)
 
     const upsertHandler = handlers.get('software_entity_upsert')
     expect(upsertHandler).toBeDefined()

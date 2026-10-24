@@ -18,7 +18,6 @@ import type { Config } from './config'
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
-import { registerRuntimeGuidanceTool } from './runtime-guidance'
 
 const resolutions = new Map<
   string,
@@ -115,7 +114,6 @@ export function registerGuidanceTools(
   client: ProjectsOperatorClient,
   config: Config
 ) {
-  registerRuntimeGuidanceTool(server, client, config)
   server.registerTool(
     'guidance_resolve',
     {
@@ -253,7 +251,10 @@ export function registerGuidanceResources(
       })
   )
   const staticResources: Record<string, { text: string; mimeType: string }> = {
-    '876://rules/orchestrator': { text: AGENT_INSTRUCTIONS, mimeType: 'text/plain' },
+    '876://rules/orchestrator': {
+      text: AGENT_INSTRUCTIONS,
+      mimeType: 'text/plain',
+    },
     '876://rules/worker': { text: WORKER_INSTRUCTIONS, mimeType: 'text/plain' },
     '876://vocabulary': {
       text: vocabularyResourceText(),

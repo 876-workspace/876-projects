@@ -15,9 +15,6 @@ const MANAGED_SURFACES = [
   'packages/projects/src/guidance/seed.ts',
   'packages/projects/src/guidance/generated-bootstrap.json',
   'apps/projects-mcp/src/tracking-reminders.ts',
-  'apps/projects-mcp/src/guidance-cli.ts',
-  'apps/projects-mcp/src/runtime-guidance-hook.ts',
-  'apps/projects-mcp/src/capture/native-companion.ts',
   'apps/projects-mcp/src/guidance-instructions.ts',
 ]
 

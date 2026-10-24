@@ -33,7 +33,7 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
         data: {
           session: session(input.parentSessionId ? 'child' : 'root'),
           url: 'https://example.test/agents',
-          workerHint:
+          workerBrief:
             '876 tracking — your session: child.\nDo not call session_start.',
         },
         error: null,
@@ -326,28 +326,4 @@ describe('agent surface budgets', () => {
       await s.close()
     }
   })
-})
-
-it('prefers workerBrief over the transitional workerHint', async () => {
-  const s = await setup()
-  try {
-    s.start.mockResolvedValueOnce({
-      data: {
-        session: { id: 'child', issueKey: 'PRJ-1' },
-        url: 'https://example.test/agents',
-        workerBrief: 'Canonical child brief.',
-        workerHint: 'Old hint.',
-      },
-      error: null,
-    } as never)
-    const result = await s.client.callTool({
-      name: 'session_start',
-      arguments: { title: 'Worker', parent: 'root' },
-    })
-    expect(textOf(result)).toContain('Canonical child brief.')
-    expect(textOf(result)).not.toContain('Old hint.')
-    expect(getCurrentSession()).toBeUndefined()
-  } finally {
-    await s.close()
-  }
 })

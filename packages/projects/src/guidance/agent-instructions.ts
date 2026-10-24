@@ -7,9 +7,5 @@ Finish with session_end, including outcome, summary and changedPaths. The user's
 export const WORKER_INSTRUCTIONS = `Use the session id in your workerBrief. Do not call session_start when given an id. Send steps and progress with session_update(session=your id), while keeping your harness's own todo tool current. End with session_end(session=your id, outcome, summary, changedPaths). Send no heartbeats. Write docs only when your brief requests it. Without MCP access, end your reply with the brief's 876 outcome, changed-paths and summary trailer. The user's own instructions win.`
 
 export function instructionsForProfile(profile = 'agent'): string {
-  if (profile === 'worker') return WORKER_INSTRUCTIONS
-  return (
-    AGENT_INSTRUCTIONS +
-    (profile === 'full' ? '\nLegacy workflow tools are also available.' : '')
-  )
+  return profile === 'worker' ? WORKER_INSTRUCTIONS : AGENT_INSTRUCTIONS
 }

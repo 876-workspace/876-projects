@@ -130,13 +130,11 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   },
   goal_get: read('projects.read', ['agent', 'orchestrator']),
   goals_list: read('projects.read', ['agent', 'orchestrator']),
-  authorization_record: orchestratorWrite('work.prepare'),
   guidance_resolve: read('projects.read', MINIMAL_PROFILES),
   guidance_get: read('projects.read', MINIMAL_PROFILES),
   // ---- Worker surface: reads ----
   planning_capabilities_get: read('projects.read'),
   development_policy_get: read('projects.read'),
-  development_context: read('run.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
   brief_context: read('run.read'),
@@ -144,13 +142,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   run_steps_list: read('run.read', MINIMAL_PROFILES),
   decisions_list: read('run.read', MINIMAL_PROFILES),
   execution_context: read('execution.self.read', MINIMAL_PROFILES),
-  execution_runtime_guidance: read('execution.self.read', MINIMAL_PROFILES),
-  execution_runtime_state_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_timeline_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_turns_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_items_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_rollup_get: read('execution.self.read', MINIMAL_PROFILES),
-  observer_status_get: read('execution.self.read', MINIMAL_PROFILES),
   execution_reports_list: read('run.read'),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),
@@ -161,11 +156,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   software_entities_list: read('software.read'),
   software_entity_get: read('software.read'),
   software_context: read('software.read'),
-  docs_context: read('documentation.read'),
-  docs_document_area: orchestratorWrite(
-    'documentation.manage',
-    'authorize args.projectId against the project grant'
-  ),
+
   docs_collect_reference: orchestratorWrite(
     'documentation.manage',
     'authorize args.projectId against the project grant'
@@ -174,18 +165,11 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'documentation.manage',
     'authorize args.projectId against the project grant'
   ),
-  docs_apply: workerWrite(
-    'documentation.propose',
-    'authorize args.runId against the run grant',
-    MINIMAL_PROFILES
-  ),
+
   change_tour_get: read('run.read'),
 
   // ---- Worker surface: writes (scoped unless noted) ----
-  development_session_start: workerWriteUnscoped(
-    'session.start',
-    'session bootstrap precedes any assignment; no target exists yet'
-  ),
+
   issue_comment: withAgent(
     workerWrite(
       'issue.comment.write',
@@ -236,11 +220,6 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'development_link.create.assigned',
     'resolve args.ref to the authoritative issue id, then authorize the issue dimension'
   ),
-  development_reconcile: workerWrite(
-    'run.reconcile.self',
-    'authorize args.projectId and args.input.runId against the grant',
-    MINIMAL_PROFILES
-  ),
 
   // ---- Orchestrator extras: reads ----
   workspace_get: orchestratorRead('projects.read'),
@@ -248,12 +227,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   project_get: orchestratorRead('projects.read'),
   issues_list: withAgent(orchestratorRead('issue.read')),
   issue_dependencies_list: orchestratorRead('issue.read'),
-  milestone_get: orchestratorRead('projects.read'),
-  milestones_list: orchestratorRead('projects.read'),
   plans_list: orchestratorRead('documentation.read'),
   plan_get: orchestratorRead('documentation.read'),
-  delivery_live_scopes_list: orchestratorRead('run.read'),
-  development_reconciliation_candidates: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -276,8 +251,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'issue.update',
     'structural issue-graph mutation'
   ),
-  milestone_create: orchestratorWrite('milestone.manage'),
-  milestone_update: orchestratorWrite('milestone.manage'),
+  goal_create: orchestratorWrite('milestone.manage'),
+  goal_update: orchestratorWrite('milestone.manage'),
   plan_create: orchestratorWrite(
     'documentation.manage',
     'draft planning documents live over plans, not runs'
@@ -285,14 +260,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_update: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
   plan_supersede: orchestratorWrite('documentation.manage'),
-  development_work_prepare: orchestratorWrite(
-    'work.prepare',
-    'intake may create issues, milestones, and runs'
-  ),
-  development_resume: workerWrite(
-    'execution.self.write',
-    'Authenticated caller execution; server resolves native session assignment and authorization.'
-  ),
+
   runs_create: orchestratorWrite('run.create'),
   runs_update: orchestratorWrite(
     'run.update',

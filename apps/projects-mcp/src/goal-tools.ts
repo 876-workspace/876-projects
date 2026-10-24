@@ -76,16 +76,16 @@ export const milestoneUpdateSchema = z.strictObject({
   ...z.object(fields).partial().shape,
 })
 
-export function registerMilestoneWriteTools(
+export function registerGoalWriteTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config
 ) {
   server.registerTool(
-    'milestone_create',
+    'goal_create',
     {
       description:
-        'Create a Milestone after a bounded milestones_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Milestones. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
+        'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Milestones. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
       inputSchema: milestoneCreateSchema,
       outputSchema: z.object({
         milestone: milestoneDetailSchema,
@@ -142,10 +142,10 @@ export function registerMilestoneWriteTools(
     })
   )
   server.registerTool(
-    'milestone_update',
+    'goal_update',
     {
       description:
-        'Refine the name, dates or owner of an existing Milestone. Issue membership uses issue_update.milestoneId; Milestone completion is separate from Run completion.',
+        'Refine the name, dates or owner of an existing Goal. Issue membership uses issue_update.milestoneId; Milestone completion is separate from Run completion.',
       inputSchema: milestoneUpdateSchema,
       outputSchema: z.object({
         milestone: milestoneDetailSchema,

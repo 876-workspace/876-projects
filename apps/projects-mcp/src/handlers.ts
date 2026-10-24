@@ -1,4 +1,3 @@
-import { prepareCompletionReferences } from './docs-reflex-collectors'
 import type {
   CreateIssueInput,
   CreateProjectInput,
@@ -14,9 +13,7 @@ import {
   validateSemanticTasks,
   normalizePlanTitle,
 } from '@876/projects/contracts'
-import { termLabel } from '@876/projects/vocabulary'
 import { withLintWarnings } from './work-structure-gates'
-import { withFirstUseCards } from './work-structure-cards'
 import { discoverProjectIdentity } from './project-identity-discovery'
 import { z } from 'zod'
 
@@ -48,7 +45,6 @@ import {
   requireWriteCapability,
   requireExecutionWrite,
 } from './authorization'
-import { attachNativePresence } from './capture/native-companion'
 import {
   getTimeOperatorClient,
   toTimeContext,
@@ -70,7 +66,6 @@ import {
   formatCycle,
   formatCycleList,
   formatHealthReport,
-  formatHarnessSession,
   formatBrief,
   formatBriefList,
   formatDecision,
@@ -197,10 +192,6 @@ import {
   executionReportSchema,
   executionReportSubmitSchema,
   executionReportsListSchema,
-  harnessSessionsCreateSchema,
-  developmentSessionStartSchema,
-  harnessSessionsGetSchema,
-  harnessSessionsCompleteSchema,
   verificationCreateSchema,
   verificationUpdateSchema,
   acceptanceCriteriaListSchema,
@@ -208,11 +199,9 @@ import {
   acceptanceCriteriaGetSchema,
   acceptanceCriteriaUpdateSchema,
   acceptanceCriteriaDeleteSchema,
-  developmentContextCompactSchema,
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyUpdateSchema,
-  runTasksSyncSchema,
   runTasksCreateSchema,
   runTasksListSchema,
   issuePlansGetSchema,
@@ -989,16 +978,10 @@ export async function handleIssueCreate(
     description: result.data.description ?? null,
     userSuppliedTitle: parsed.data.titleSource === 'user',
   })
-  return toolSuccess(
-    withFirstUseCards(
-      withLintWarnings(formatIssue(result.data), lints),
-      'issue_create'
-    ),
-    {
-      issue: result.data,
-      lints,
-    }
-  )
+  return toolSuccess(withLintWarnings(formatIssue(result.data), lints), {
+    issue: result.data,
+    lints,
+  })
 }
 
 export async function handleIssueUpdate(
@@ -2211,153 +2194,6 @@ export async function handleRepositoriesGet(
   })
 }
 
-export async function handleHarnessSessionsCreateOrResume(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const sessionAuthz = requireWriteCapability(config, 'session.start')
-  if (sessionAuthz) return sessionAuthz
-  const parsed = harnessSessionsCreateSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.sessions.createOrResume(
-    config.organizationId,
-    {
-      ...parsed.data,
-      userId: config.defaultUserId ?? null,
-      ...(config.principal
-        ? {
-            sourceRef: `delegated:${config.principal.grant.executionId}`,
-            userId: null,
-            parentSessionId: null,
-          }
-        : {}),
-    }
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatHarnessSession(result.data), {
-    session: result.data,
-  })
-}
-
-export async function handleDevelopmentSessionStart(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const sessionAuthz = requireWriteCapability(config, 'session.start')
-  if (sessionAuthz) return sessionAuthz
-  const parsed = developmentSessionStartSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const { workIntent, trackingWarnings, ...sessionInput } = parsed.data
-  const warnings = [...(trackingWarnings ?? [])]
-  const projectRef = sessionInput.projectId ?? workIntent?.projectId
-  let projectId: string | undefined
-  if (projectRef) {
-    const resolved = await resolveProjectId(
-      client,
-      config.organizationId,
-      projectRef
-    )
-    if (resolved.error) return toolError(resolved.error)
-    const project = await client.projects.retrieve(
-      config.organizationId,
-      resolved.id
-    )
-    if (project.error) return toolError(project.error)
-    projectId = project.data.id
-    if (workIntent?.projectId && workIntent.projectId !== projectId)
-      return invalidArguments(
-        new z.ZodError([
-          {
-            code: 'custom',
-            path: ['workIntent', 'projectId'],
-            message: 'Work intent and session must belong to the same Project.',
-          },
-        ])
-      )
-  } else {
-    warnings.push({
-      code: 'projects/presence-project-missing',
-      message:
-        'Session has no resolved Project and cannot hold live presence. Resolve development_work_prepare.intent.projectId or project_get.id; reconcile tracking without delaying implementation.',
-    })
-  }
-  const metadata = { ...(sessionInput.metadata ?? {}) }
-  delete metadata.workIntent
-  delete metadata.trackingWarnings
-  if (workIntent) metadata.workIntent = workIntent
-  metadata.trackingWarnings = warnings
-  const hasWorkMetadata =
-    workIntent !== undefined ||
-    warnings.length > 0 ||
-    trackingWarnings !== undefined
-  const result = await client.delivery.sessions.createOrResume(
-    config.organizationId,
-    {
-      ...sessionInput,
-      ...(projectId ? { projectId } : {}),
-      ...(sessionInput.metadata !== undefined || hasWorkMetadata
-        ? { metadata }
-        : {}),
-      userId: config.defaultUserId ?? null,
-      ...(config.principal
-        ? {
-            sourceRef: `delegated:${config.principal.grant.executionId}`,
-            userId: null,
-            parentSessionId: null,
-          }
-        : {}),
-    }
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(
-    `Session ${result.data.id} [${result.data.status}] (${result.data.harnessKey ?? 'unknown harness'}). Presence requires an observed adapter lease; registration alone is not live.${warnings.length ? ` Tracking warnings: ${warnings.map((warning) => warning.message).join(' ')}` : ''}`,
-    {
-      sessionId: result.data.id,
-      harnessKey: result.data.harnessKey,
-      status: result.data.status,
-      projectId: result.data.projectId,
-      trackingWarnings: warnings,
-    }
-  )
-}
-
-export async function handleHarnessSessionsGet(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = harnessSessionsGetSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.sessions.retrieve(
-    config.organizationId,
-    parsed.data.session
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatHarnessSession(result.data), {
-    session: result.data,
-  })
-}
-
-export async function handleHarnessSessionsComplete(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
-  const parsed = harnessSessionsCompleteSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.sessions.complete(
-    config.organizationId,
-    parsed.data.session
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatHarnessSession(result.data), {
-    session: result.data,
-  })
-}
-
 export async function handleRepositoriesUpdate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -2490,32 +2326,6 @@ export async function handleRunsComplete(
       message:
         'The finalizing root must be the authenticated caller Execution.',
     })
-  let docs = parsed.data.docs
-  let docsNotice = ''
-  if (parsed.data.result === 'completed') {
-    try {
-      const prepared = await prepareCompletionReferences(
-        client,
-        config.organizationId,
-        parsed.data.run,
-        docs
-      )
-      docs = prepared.docs
-      docsNotice = prepared.warnings.join(' ')
-    } catch {
-      docs = {
-        changes: [],
-        topics: [],
-        paths: [],
-        intent: 'implementation',
-        implemented: true,
-        ...docs,
-        referenceFailures: ['*'],
-      }
-      docsNotice =
-        ' Docs source observation needs attention; completion remains intact.'
-    }
-  }
   const result = await client.delivery.runs.complete(
     config.organizationId,
     parsed.data.run,
@@ -2523,7 +2333,6 @@ export async function handleRunsComplete(
     {
       result: parsed.data.result,
       completionSummary: parsed.data.completionSummary,
-      docs,
       finalizingExecutionId: parsed.data.finalizingExecutionId,
       taskResolutions: parsed.data.taskResolutions,
       waivers: parsed.data.waivers,
@@ -2532,10 +2341,7 @@ export async function handleRunsComplete(
     }
   )
   if (result.error !== null) return toolError(result.error)
-  const docsStatus = result.data.docsReflex
-    ? ` Docs: ${result.data.docsReflex.status}.`
-    : ''
-  return toolSuccess(formatRun(result.data) + docsStatus + docsNotice, {
+  return toolSuccess(formatRun(result.data), {
     run: result.data,
     ...(result.data.finalization
       ? {
@@ -2564,102 +2370,6 @@ export async function handleRunContext(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(result.data.markdown, { context: result.data })
-}
-
-export async function handleDevelopmentContextCompact(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = developmentContextCompactSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.runs.compactContext(
-    config.organizationId,
-    parsed.data.run
-  )
-  if (result.error !== null) return toolError(result.error)
-  const context = result.data
-  const currentStep =
-    context.steps.find((item) => item.status === 'running') ??
-    context.steps.find((item) => item.status === 'ready')
-  const lines = [
-    `${termLabel('issue')} ${context.issue.identifier}: ${context.issue.title}`,
-    `${termLabel('run')} #${context.run.number} [${context.run.status}] ${context.run.title}`,
-    ...(context.workIntent
-      ? [
-          `Work intent: ${context.workIntent.shape} — ${context.workIntent.summary}`,
-        ]
-      : []),
-    ...(context.milestone
-      ? [
-          `${termLabel('milestone')}: ${context.milestone.key} — ${context.milestone.name}`,
-        ]
-      : []),
-    ...(context.trackingWarnings ?? []).map(
-      (item) => `Tracking warning [${item.code}]: ${item.message}`
-    ),
-    ...(currentStep
-      ? [
-          `${termLabel('runStep')}: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,
-        ]
-      : []),
-    `Tasks: ${context.taskCounts.completed}/${context.taskCounts.total} completed; ${context.taskCounts.pending} pending; ${context.taskCounts.inProgress} in progress; ${context.taskCounts.blocked} blocked.`,
-    `${termLabel('execution', { plural: true })}: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
-    `Lifecycle termination: ${context.lifecycle.canTerminate ? 'ready' : context.lifecycle.hardBlockers.map((blocker) => `${blocker.kind}:${blocker.ids.length}`).join(', ')}`,
-    `Tracking health: ${context.trackingHealth.status}`,
-    ...context.trackingHealth.requirements
-      .filter(
-        (item) => item.state !== 'satisfied' && item.state !== 'not-required'
-      )
-      .map(
-        (item) =>
-          `Tracking ${item.kind}: ${item.state}${item.reason ? ` — ${item.reason}` : ''}`
-      ),
-    ...context.developmentLinks
-      .slice(0, 5)
-      .map((link) => `${link.kind}: ${link.label ?? link.url} ${link.url}`),
-  ]
-  return toolSuccess(lines.join('\n'), { context })
-}
-
-export async function handleRunTasksSync(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
-  const parsed = runTasksSyncSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const violations = validateSemanticTasks(parsed.data.tasks)
-  if (violations.length > 0)
-    return toolError({
-      code: 'projects/task-structural-wrapper',
-      message: violations.map((item) => item.message).join('\n'),
-    })
-  const { run, ...input } = parsed.data
-  const result = await client.delivery.tasks.sync(
-    config.organizationId,
-    run,
-    input
-  )
-  if (result.error !== null) return toolError(result.error)
-  const snapshot = result.data
-  const lints = lintTaskList(
-    parsed.data.tasks.map((task) => ({
-      title: task.title,
-      activeForm: task.activeForm ?? null,
-    }))
-  )
-  return toolSuccess(
-    withFirstUseCards(
-      withLintWarnings(
-        `Task snapshot revision ${snapshot.revision}: ${snapshot.created.length} created, ${snapshot.updated.length} updated, ${snapshot.unchanged.length} unchanged, ${snapshot.removed.length} removed.`,
-        lints
-      ),
-      'run_tasks_sync'
-    ),
-    { result: snapshot, lints }
-  )
 }
 
 export async function handleIssuePlansGet(
@@ -2817,12 +2527,9 @@ export async function handleRunTasksCreate(
     { title: result.data.title, activeForm: result.data.activeForm ?? null },
   ])
   return toolSuccess(
-    withFirstUseCards(
-      withLintWarnings(
-        `[${result.data.status}] ${result.data.title} (${result.data.id})`,
-        lints
-      ),
-      'run_tasks_create'
+    withLintWarnings(
+      `[${result.data.status}] ${result.data.title} (${result.data.id})`,
+      lints
     ),
     {
       task: result.data,
@@ -3432,13 +3139,9 @@ export async function handleExecutionUpdate(
     input
   )
   if (result.error !== null) return toolError(result.error)
-  const presenceNote = await attachNativePresence(client, config, result.data)
-  return toolSuccess(
-    `${formatExecution(result.data)}${presenceNote ? `\n${presenceNote}` : ''}`,
-    {
-      execution: result.data,
-    }
-  )
+  return toolSuccess(formatExecution(result.data), {
+    execution: result.data,
+  })
 }
 
 function formatCatalogEntries(

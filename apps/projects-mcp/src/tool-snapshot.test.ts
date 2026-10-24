@@ -12,14 +12,12 @@ describe('collectMcpToolSnapshot', () => {
     const snapshot = await collectMcpToolSnapshot(server)
     expect(snapshot.tools.length).toBeGreaterThan(100)
     const names = snapshot.tools.map((tool) => tool.name)
-    expect(names).toContain('docs_context')
-    expect(names).toContain('docs_apply')
-    expect(names).toContain('development_reconcile')
+    expect(names).toContain('docs_check')
+    expect(names).toContain('docs_write')
     expect(new Set(names).size).toBe(names.length)
     const docsContext = snapshot.tools.find(
-      (tool) => tool.name === 'docs_context'
+      (tool) => tool.name === 'docs_check'
     )!
-    expect(docsContext.description).toContain('bounded Docs read')
     expect(docsContext.inputSchema).toMatchObject({ type: 'object' })
   })
 })

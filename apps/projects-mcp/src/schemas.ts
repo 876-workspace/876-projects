@@ -46,8 +46,6 @@ import {
   workflowStateSchema,
   workItemTypeSchema,
   workItemRolesSchema,
-  trackingWarningSchema,
-  workIntentSchema,
   runtimeSelectionInputSchema,
   canonicalReasoningEffortSchema,
   AI_MODEL_KEY_MAX,
@@ -68,7 +66,6 @@ import {
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
   executionReportSchema as executionReportPayloadSchema,
-  compactRunContextOutputSchema as compactRunContextPayloadSchema,
   developmentTrackingPolicySchema as developmentTrackingPolicyPayloadSchema,
   executionReportSummarySchema as executionReportSummaryPayloadSchema,
   executionSchema as executionPayloadSchema,
@@ -82,7 +79,6 @@ import {
   runSchema as runPayloadSchema,
   issuePlanSchema as issuePlanPayloadSchema,
   issuePlanRevisionSchema as issuePlanRevisionPayloadSchema,
-  harnessSessionSchema as harnessSessionPayloadSchema,
   runStepSchema as runStepPayloadSchema,
   runTaskSchema as runTaskPayloadSchema,
   repositorySchema as repositoryPayloadSchema,
@@ -2299,101 +2295,6 @@ export const runContextSchema = z
     run: deliveryRunRef('The Run ID.'),
   })
   .strict()
-export const developmentContextCompactSchema = runContextSchema
-export const runTasksSyncSchema = z
-  .object({
-    run: deliveryRunRef('The Run receiving this task snapshot.'),
-    source: z
-      .object({
-        harnessKey: z.string().trim().min(1).max(100),
-        sessionId: z
-          .string()
-          .trim()
-          .min(1)
-          .max(200)
-          .describe(
-            'Registered Projects HarnessSession ID (hses_...), not the native external session ID.'
-          ),
-        listId: z.string().trim().max(300).nullable().optional(),
-      })
-      .strict()
-      .describe('Harness-native task list identity and session.'),
-    tasks: z
-      .array(
-        z
-          .object({
-            externalTaskId: z.string().trim().min(1).max(300),
-            title: z.string().trim().min(1).max(300),
-            content: z
-              .string()
-              .trim()
-              .min(1)
-              .max(300)
-              .nullable()
-              .optional()
-              .describe(
-                'Imperative native content, e.g. "Map Muse tool events".'
-              ),
-            activeForm: z
-              .string()
-              .trim()
-              .min(1)
-              .max(300)
-              .nullable()
-              .optional()
-              .describe(
-                'Present-continuous headline shown on Live cards, e.g. "Mapping Muse tool events".'
-              ),
-            taskClass: taskClassSchema
-              .nullable()
-              .optional()
-              .describe(
-                'Semantic class: work, verification, integration, or system. Defaults to work.'
-              ),
-            status: z.enum([
-              'pending',
-              'in-progress',
-              'blocked',
-              'completed',
-              'canceled',
-              'skipped',
-            ]),
-            parentExternalTaskId: z
-              .string()
-              .trim()
-              .min(1)
-              .max(300)
-              .nullable()
-              .optional(),
-            position: z.number().int().min(0).optional(),
-            metadata: z.record(z.string(), z.unknown()).nullable().optional(),
-          })
-          .strict()
-      )
-      .max(100)
-      .refine(
-        (tasks) =>
-          tasks.filter((task) => task.status === 'in-progress').length <= 2,
-        { message: 'At most two native tasks may be in progress.' }
-      )
-      .describe(
-        'Complete or partial native task snapshot, up to 100 plain-text task titles.'
-      ),
-    revision: z
-      .number()
-      .int()
-      .positive()
-      .nullable()
-      .optional()
-      .describe('Monotonic source revision when the harness exposes one.'),
-    authoritative: z
-      .boolean()
-      .optional()
-      .describe(
-        'Whether this snapshot completely replaces the linked native list.'
-      ),
-  })
-  .strict()
 export const runTasksListSchema = z
   .object({
     issue: deliveryRunRef(
@@ -2621,127 +2522,6 @@ export const developmentPolicyUpdateSchema = z
       .describe(
         'Map semantic roles (bug, task, feature, goal, subtask) to configured WorkItemType keys.'
       ),
-  })
-  .strict()
-export const harnessSessionsCreateSchema = z
-  .object({
-    projectId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .optional()
-      .describe(
-        'Project ID or key. Prefer development_work_prepare.intent.projectId (prj_...) or project_get.id; required for live presence.'
-      ),
-    repositoryId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .optional()
-      .describe('Repository this session works in, when known.'),
-    userId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .optional()
-      .describe(
-        'Authenticated user. Taken from trusted MCP identity/config only; never inferred.'
-      ),
-    harnessKey: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .nullable()
-      .optional()
-      .describe('Harness key, such as opencode.'),
-    harnessVersion: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .nullable()
-      .optional()
-      .describe('Harness version.'),
-    clientName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .nullable()
-      .optional()
-      .describe('Self-reported MCP client name.'),
-    clientVersion: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .nullable()
-      .optional()
-      .describe('Self-reported MCP client version.'),
-    externalSessionId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .nullable()
-      .optional()
-      .describe(
-        'Harness-native session ID for resume. Null when the harness exposes none.'
-      ),
-    sourceRef: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .nullable()
-      .optional()
-      .describe(
-        'Stable adapter identity for idempotent resume. Repeating a create with the same key returns the existing session.'
-      ),
-    parentSessionId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .nullable()
-      .optional()
-      .describe('Parent harness session for child/sub-agent sessions.'),
-    metadata: z
-      .record(z.string(), z.unknown())
-      .nullable()
-      .optional()
-      .describe('Opaque session metadata.'),
-    startedAt: timestampSchema.describe('Session start time.'),
-  })
-  .strict()
-export const developmentSessionStartSchema = harnessSessionsCreateSchema.extend(
-  {
-    workIntent: workIntentSchema
-      .optional()
-      .describe(
-        'Compact work classification returned by development_work_prepare.'
-      ),
-    trackingWarnings: z
-      .array(trackingWarningSchema)
-      .max(50)
-      .optional()
-      .describe(
-        'Non-blocking Projects tracking warnings from work preparation.'
-      ),
-  }
-)
-export const harnessSessionsGetSchema = z
-  .object({
-    session: deliveryRunRef('The harness session ID.'),
-  })
-  .strict()
-export const harnessSessionsCompleteSchema = z
-  .object({
-    session: deliveryRunRef('The harness session ID to complete.'),
   })
   .strict()
 export const runHandoffSchema = z
@@ -3804,31 +3584,8 @@ export const runOutputSchema = z.object({
     })
     .optional(),
 })
-export const harnessSessionOutputSchema = z.object({
-  session: harnessSessionPayloadSchema,
-})
-export const developmentSessionStartOutputSchema = z.object({
-  sessionId: z.string(),
-  harnessKey: z.string().nullable(),
-  status: z.string(),
-  projectId: z.string().nullable(),
-  trackingWarnings: z.array(trackingWarningSchema),
-})
 export const runContextOutputSchema = z.object({
   context: runContextPayloadSchema,
-})
-export const developmentContextCompactOutputSchema = z.object({
-  context: compactRunContextPayloadSchema,
-})
-export const runTasksSyncOutputSchema = z.object({
-  result: z.object({
-    object: z.literal('projects.run-task-sync-result'),
-    created: z.array(z.string()),
-    updated: z.array(z.string()),
-    unchanged: z.array(z.string()),
-    removed: z.array(z.string()),
-    revision: z.number().int(),
-  }),
 })
 export const runTasksListOutputSchema = z.object({
   tasks: z.array(runTaskPayloadSchema),

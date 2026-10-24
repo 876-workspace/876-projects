@@ -15,7 +15,6 @@ import {
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleRunTasksCreate,
-  handleRunTasksSync,
 } from './handlers'
 
 describe('work-structure MCP handlers', () => {
@@ -37,30 +36,15 @@ describe('work-structure MCP handlers', () => {
     'Pass 1: inspect current behavior',
   ])('rejects %s before any operator write', async (title) => {
     const create = vi.spyOn(client.delivery.tasks, 'createForIssue')
-    const sync = vi.spyOn(client.delivery.tasks, 'sync')
     const created = await handleRunTasksCreate(client, config, {
       issue: 'PROJ-728',
       title,
     })
-    const synced = await handleRunTasksSync(client, config, {
-      run: 'imprun_test',
-      source: { harnessKey: 'muse', sessionId: 'hses_test' },
-      tasks: [
-        {
-          externalTaskId: 'valid',
-          title: 'Add authorization gates',
-          status: 'pending',
-        },
-        { externalTaskId: 'invalid', title, status: 'pending' },
-      ],
-    })
-    for (const result of [created, synced]) {
+    for (const result of [created]) {
       expect(result.isError).toBe(true)
       expect(textOf(result)).toContain('projects/task-structural-wrapper')
     }
-    expect(textOf(synced)).toContain('Task 2 title')
     expect(create).not.toHaveBeenCalled()
-    expect(sync).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

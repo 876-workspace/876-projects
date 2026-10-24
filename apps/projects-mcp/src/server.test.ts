@@ -45,7 +45,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 170 tools', async () => {
+  it('builds server with instructions and registers all 150 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -57,7 +57,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(170)
+    expect(toolsRes.tools.length).toBe(150)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'session_start',
@@ -72,10 +72,7 @@ describe('server', () => {
         'acceptance_criteria_list',
         'acceptance_criteria_update',
         'activity_list',
-        'authorization_record',
         'execution_context',
-        'execution_runtime_guidance',
-        'execution_runtime_state_get',
         'execution_items_list',
         'execution_rollup_get',
         'execution_timeline_get',
@@ -105,24 +102,14 @@ describe('server', () => {
         'cycle_get',
         'cycles_list',
         'change_tour_get',
-        'development_reconcile',
-        'development_context',
         'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
-        'development_work_prepare',
-        'delivery_live_scopes_list',
-        'development_reconciliation_candidates',
-        'development_resume',
-        'development_session_start',
         'discussion_get',
-        'docs_apply',
-        'docs_document_area',
         'docs_check',
         'docs_write',
         'docs_collect_reference',
         'docs_annotate_error',
-        'docs_context',
         'discussion_posts_list',
         'discussions_list',
         'github_issue_get',
@@ -134,9 +121,6 @@ describe('server', () => {
         'github_issue_refresh',
         'github_issue_unlink',
         'github_issue_update',
-        'harness_sessions_complete',
-        'harness_sessions_create_or_resume',
-        'harness_sessions_get',
         'brief_context',
         'briefs_create',
         'briefs_delete',
@@ -164,7 +148,6 @@ describe('server', () => {
         'run_steps_update',
         'run_tasks_create',
         'run_tasks_list',
-        'run_tasks_sync',
         'issue_brief',
         'issue_comment',
         'issue_comments',
@@ -179,12 +162,9 @@ describe('server', () => {
         'issue_update',
         'issues_list',
         'label_create',
+        'goal_create',
+        'goal_update',
         'labels_list',
-        'milestone_create',
-        'milestone_get',
-        'milestone_update',
-        'milestones_list',
-        'observer_status_get',
         'plan_artifact_create',
         'plan_artifact_get',
         'plan_artifact_publish',
@@ -288,9 +268,9 @@ describe('server', () => {
       'labels_list',
       'work_item_types_list',
       'workflow_states_list',
-      'milestones_list',
-      'milestones_list',
-      'milestone_get',
+      'goals_list',
+      'goals_list',
+      'goal_get',
       'cycles_list',
       'cycle_get',
       'task_lists_list',
@@ -437,8 +417,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(170)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(170)
+    expect(toolsRes.tools.length).toBe(150)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(150)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -502,17 +482,7 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    const workPrepare = toolMap.get('development_work_prepare')
-    expect(workPrepare?.annotations?.readOnlyHint).toBe(false)
-    expect(workPrepare?.description).toContain('never creates a Run')
-
     expect(buildServerInstructions()).toContain('Keep using your harness')
-
-    const developmentSessionStart = toolMap.get('development_session_start')
-    const developmentSessionStartProps = (developmentSessionStart?.inputSchema
-      .properties ?? {}) as Record<string, Record<string, unknown>>
-    expect(developmentSessionStartProps.workIntent).toBeDefined()
-    expect(developmentSessionStartProps.trackingWarnings).toBeDefined()
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)
@@ -540,7 +510,7 @@ describe('server', () => {
 
     const workItemTypes = toolMap.get('work_item_types_list')
     const workflowStates = toolMap.get('workflow_states_list')
-    const milestones = toolMap.get('milestones_list')
+    const milestones = toolMap.get('goals_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
     expect(workflowStates?.inputSchema.properties).toEqual({})
     expect(milestones?.inputSchema.properties).toHaveProperty('projectId')

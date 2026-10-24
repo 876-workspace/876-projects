@@ -220,13 +220,7 @@ export function registerAgentSessionTools(
               identityWarning = `Identity: ${reported.error.message.replace(/\n/g, ' ')}`
           }
           const brief =
-            (
-              result.data as unknown as {
-                workerBrief?: string
-                workerHint?: string
-              }
-            ).workerBrief ??
-            (result.data as unknown as { workerHint?: string }).workerHint ??
+            (result.data as unknown as { workerBrief?: string }).workerBrief ??
             ''
           return toolSuccess(
             [
