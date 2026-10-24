@@ -91,8 +91,8 @@ import {
   handleCapturesList,
   handleCapturePromote,
   handleLabelsList,
-  handleMilestonesList,
-  handleMilestoneGet,
+  handleGoalsList,
+  handleGoalGet,
   handleProjectCreate,
   handleProjectGet,
   handleProjectsList,
@@ -249,10 +249,10 @@ import {
   capturePromoteSchema,
   labelsListOutputSchema,
   labelsListSchema,
-  milestonesListOutputSchema,
-  milestonesListSchema,
-  milestoneGetOutputSchema,
-  milestoneGetSchema,
+  goalsListOutputSchema,
+  goalsListSchema,
+  goalGetOutputSchema,
+  goalGetSchema,
   projectCreateOutputSchema,
   projectCreateSchema,
   projectGetOutputSchema,
@@ -425,7 +425,7 @@ export function registerProjectTools(
     'issue_get',
     {
       description:
-        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, milestone, custom-field values, labels, timestamps, and activity counts.',
+        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, goal, custom-field values, labels, timestamps, and activity counts.',
       inputSchema: issueGetSchema,
       outputSchema: issueGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -659,12 +659,12 @@ export function registerProjectTools(
     'goals_list',
     {
       description:
-        'List Milestones with optional project and status filters. Omit projectId to list across the organization. Milestones group Issues by delivery result; Cycles group work by time.',
-      inputSchema: milestonesListSchema,
-      outputSchema: milestonesListOutputSchema,
+        'List Goals with optional project and status filters. Omit projectId to list across the organization. Goals group Issues by delivery result; Cycles group work by time.',
+      inputSchema: goalsListSchema,
+      outputSchema: goalsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) => handleMilestonesList(client, config, args))
+    withToolErrorBoundary((args) => handleGoalsList(client, config, args))
   )
 
   // 19. goal_get
@@ -672,12 +672,12 @@ export function registerProjectTools(
     'goal_get',
     {
       description:
-        'Retrieve one Milestone by ID with member issues and record attachments. A Milestone groups Issues by delivery result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
-      inputSchema: milestoneGetSchema,
-      outputSchema: milestoneGetOutputSchema,
+        'Retrieve one Goal by ID with member issues and record attachments. A Goal groups Issues by delivery result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
+      inputSchema: goalGetSchema,
+      outputSchema: goalGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) => handleMilestoneGet(client, config, args))
+    withToolErrorBoundary((args) => handleGoalGet(client, config, args))
   )
 
   // 20. cycles_list
@@ -895,7 +895,7 @@ export function registerProjectTools(
     'time_entry_create',
     {
       description:
-        'Log a time entry for a project with start, end, and optional issue, milestone, or note. Requires the projects:write scope.',
+        'Log a time entry for a project with start, end, and optional issue, goal, or note. Requires the projects:write scope.',
       inputSchema: timeEntryCreateSchema,
       outputSchema: timeEntryCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1133,7 +1133,7 @@ export function registerProjectTools(
     'issue_plan_upsert',
     {
       description:
-        'Create or revise the Issue-owned implementation approach. Each write creates an immutable revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Milestone to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Goal to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
       inputSchema: issuePlansUpsertSchema,
       outputSchema: issuePlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1175,7 +1175,7 @@ export function registerProjectTools(
     'run_steps_list',
     {
       description:
-        'List Steps (run-local execution stages, never Milestones) for a Run in position order.',
+        'List Steps (run-local execution stages, never Goals) for a Run in position order.',
       inputSchema: runStepsListSchema,
       outputSchema: runStepsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1188,7 +1188,7 @@ export function registerProjectTools(
     'run_steps_create',
     {
       description:
-        'Add an Step (run-local execution stage, never a Milestone) to a Run. Requires the projects:write scope.',
+        'Add an Step (run-local execution stage, never a Goal) to a Run. Requires the projects:write scope.',
       inputSchema: runStepsCreateSchema,
       outputSchema: runStepOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1201,7 +1201,7 @@ export function registerProjectTools(
     'run_steps_get',
     {
       description:
-        'Retrieve one Step (run-local execution stage, never a Milestone) with its status and position.',
+        'Retrieve one Step (run-local execution stage, never a Goal) with its status and position.',
       inputSchema: runStepsGetSchema,
       outputSchema: runStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1214,7 +1214,7 @@ export function registerProjectTools(
     'run_steps_update',
     {
       description:
-        'Update an Step (run-local execution stage, never a Milestone). Requires the projects:write scope.',
+        'Update an Step (run-local execution stage, never a Goal). Requires the projects:write scope.',
       inputSchema: runStepsUpdateSchema,
       outputSchema: runStepOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

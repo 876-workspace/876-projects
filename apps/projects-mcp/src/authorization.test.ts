@@ -74,7 +74,7 @@ describe('requireWriteCapability', () => {
       'run.create',
       'issue.create',
       'issue.update',
-      'milestone.manage',
+      'goal.manage',
       'policy.manage',
       'execution.create',
       'documentation.manage',

@@ -2,9 +2,9 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
-  milestoneDetailSchema,
+  goalDetailSchema,
   trackingWarningSchema,
-  lintMilestone,
+  lintGoal,
 } from '@876/projects/contracts'
 import { hasWriteScope, type Config } from './config'
 import { requireWriteCapability } from './authorization'
@@ -12,7 +12,7 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 import { humanTitleWarnings } from './planning-diagnostics'
 
 const fields = {
-  name: z.string().trim().min(1).max(100).describe('Milestone name.'),
+  name: z.string().trim().min(1).max(100).describe('Goal name.'),
   description: z
     .string()
     .nullable()
@@ -25,13 +25,13 @@ const fields = {
     .max(280)
     .nullable()
     .optional()
-    .describe('Plain-language milestone summary, up to 280 characters.'),
+    .describe('Plain-language goal summary, up to 280 characters.'),
   ownerUserId: z
     .string()
     .min(1)
     .nullable()
     .optional()
-    .describe('Existing user ID owning this milestone.'),
+    .describe('Existing user ID owning this goal.'),
   startDate: z
     .number()
     .int()
@@ -45,7 +45,7 @@ const fields = {
     .optional()
     .describe('Target date as Unix seconds; not a Cycle.'),
 }
-export const milestoneCreateSchema = z.strictObject({
+export const goalCreateSchema = z.strictObject({
   titleSource: z
     .enum(['user', 'agent', 'import'])
     .optional()
@@ -63,7 +63,7 @@ export const milestoneCreateSchema = z.strictObject({
     .describe('Stable kebab-case key within the Project.'),
   ...fields,
 })
-export const milestoneUpdateSchema = z.strictObject({
+export const goalUpdateSchema = z.strictObject({
   titleSource: z
     .enum(['user', 'agent', 'import'])
     .optional()
@@ -72,7 +72,7 @@ export const milestoneUpdateSchema = z.strictObject({
     .boolean()
     .optional()
     .describe('Explicit override of an agent-generated structural name.'),
-  milestone: z.string().min(1).describe('Existing Milestone database ID.'),
+  goal: z.string().min(1).describe('Existing Goal database ID.'),
   ...z.object(fields).partial().shape,
 })
 
@@ -85,10 +85,10 @@ export function registerGoalWriteTools(
     'goal_create',
     {
       description:
-        'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Milestones. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
-      inputSchema: milestoneCreateSchema,
+        'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Goals. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
+      inputSchema: goalCreateSchema,
       outputSchema: z.object({
-        milestone: milestoneDetailSchema,
+        goal: goalDetailSchema,
         trackingWarnings: z.array(trackingWarningSchema),
       }),
       annotations: {
@@ -104,23 +104,23 @@ export function registerGoalWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const milestoneAuthz = requireWriteCapability(config, 'milestone.manage')
-      if (milestoneAuthz) return milestoneAuthz
+      const goalAuthz = requireWriteCapability(config, 'goal.manage')
+      if (goalAuthz) return goalAuthz
       const { titleSource, overrideStructure, ...input } = args
       const lints =
         titleSource === 'user'
           ? []
-          : lintMilestone({ name: args.name, contributingIssueCount: 0 })
+          : lintGoal({ name: args.name, contributingIssueCount: 0 })
       if (
         !overrideStructure &&
-        lints.some((lint) => lint.code === 'MILESTONE_LOOKS_LIKE_PHASE')
+        lints.some((lint) => lint.code === 'GOAL_LOOKS_LIKE_PHASE')
       )
         return toolError({
-          code: 'projects/milestone-structural-wrapper',
+          code: 'projects/goal-structural-wrapper',
           message:
             'Name the observable outcome; plan position belongs in the Issue Plan or Step metadata. Preserve exact user names with titleSource=user.',
         })
-      const result = await client.milestones.create(
+      const result = await client.goals.create(
         config.organizationId,
         input
       )
@@ -136,7 +136,7 @@ export function registerGoalWriteTools(
               })),
             ]
       return toolSuccess(`${result.data.id} — ${result.data.name}`, {
-        milestone: result.data,
+        goal: result.data,
         trackingWarnings,
       })
     })
@@ -145,10 +145,10 @@ export function registerGoalWriteTools(
     'goal_update',
     {
       description:
-        'Refine the name, dates or owner of an existing Goal. Issue membership uses issue_update.milestoneId; Milestone completion is separate from Run completion.',
-      inputSchema: milestoneUpdateSchema,
+        'Refine the name, dates or owner of an existing Goal. Issue membership uses issue_update.goalId; Goal completion is separate from Run completion.',
+      inputSchema: goalUpdateSchema,
       outputSchema: z.object({
-        milestone: milestoneDetailSchema,
+        goal: goalDetailSchema,
         trackingWarnings: z.array(trackingWarningSchema),
       }),
       annotations: {
@@ -164,29 +164,29 @@ export function registerGoalWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const milestoneAuthz = requireWriteCapability(config, 'milestone.manage')
-      if (milestoneAuthz) return milestoneAuthz
-      const { milestone, titleSource, overrideStructure, ...input } = args
+      const goalAuthz = requireWriteCapability(config, 'goal.manage')
+      if (goalAuthz) return goalAuthz
+      const { goal, titleSource, overrideStructure, ...input } = args
       let lints =
         titleSource === 'user' || !input.name
           ? []
-          : lintMilestone({ name: input.name, contributingIssueCount: 0 })
+          : lintGoal({ name: input.name, contributingIssueCount: 0 })
       if (
         !overrideStructure &&
-        lints.some((lint) => lint.code === 'MILESTONE_LOOKS_LIKE_PHASE')
+        lints.some((lint) => lint.code === 'GOAL_LOOKS_LIKE_PHASE')
       )
         return toolError({
-          code: 'projects/milestone-structural-wrapper',
+          code: 'projects/goal-structural-wrapper',
           message:
             'Name the observable outcome; plan position belongs in Plan/Step metadata.',
         })
       if (input.name && titleSource !== 'user') {
         const linked = await client.issues.list(config.organizationId, {
-          milestoneId: milestone,
+          goalId: goal,
           limit: 2,
         })
         if (linked.error) return toolError(linked.error)
-        lints = lintMilestone({
+        lints = lintGoal({
           name: input.name,
           contributingIssueCount:
             linked.data.total_count ?? linked.data.data.length,
@@ -195,14 +195,14 @@ export function registerGoalWriteTools(
             linked.data.data[0]?.title === input.name,
         })
       }
-      const result = await client.milestones.update(
+      const result = await client.goals.update(
         config.organizationId,
-        milestone,
+        goal,
         input
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(`${result.data.id} — ${result.data.name}`, {
-        milestone: result.data,
+        goal: result.data,
         trackingWarnings: lints.map((lint) => ({
           code: lint.code,
           message: lint.message,

@@ -240,7 +240,7 @@ export function registerRecordAttachmentTools(
     'record_attachments_list',
     {
       description:
-        'List file attachments hanging off a record (issue, comment, milestone, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. When attachments remain, the response names the exact call and cursor to continue. Metadata is never inspected content; fetch bytes with record_attachment_get.',
+        'List file attachments hanging off a record (issue, comment, goal, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. When attachments remain, the response names the exact call and cursor to continue. Metadata is never inspected content; fetch bytes with record_attachment_get.',
       inputSchema: recordAttachmentsListSchema,
       outputSchema: recordAttachmentsListOutputSchema,
       annotations: readOnly,

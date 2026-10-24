@@ -12,7 +12,7 @@ import { toolError, type ToolResult } from './format'
 
 /**
  * Transitional identity channels, set by trusted delegation launchers for
- * local stdio MCP processes. Milestone 2 replaces them with server-verified
+ * local stdio MCP processes. Goal 2 replaces them with server-verified
  * delegated claims; until then, worker-scoped writes require them and fail
  * closed when they are absent.
  */

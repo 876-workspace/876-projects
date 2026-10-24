@@ -11,7 +11,7 @@ export function humanTitleWarnings(
       {
         code: 'projects/human-title-sequence',
         message:
-          'This title starts with an execution-order prefix. Consider a recognizable milestone title; store ordering in position, dependencies or Steps. The submitted title was preserved.',
+          'This title starts with an execution-order prefix. Consider a recognizable goal title; store ordering in position, dependencies or Steps. The submitted title was preserved.',
       },
     ]
 
@@ -20,7 +20,7 @@ export function humanTitleWarnings(
       {
         code: 'projects/human-title-history',
         message:
-          'Superseded planning belongs in plan revision history or a canceled Milestone. Preserve the human milestone title. The submitted title was preserved.',
+          'Superseded planning belongs in plan revision history or a canceled Goal. Preserve the human goal title. The submitted title was preserved.',
       },
     ]
 
@@ -29,7 +29,7 @@ export function humanTitleWarnings(
       {
         code: 'projects/human-title-identifier',
         message:
-          'Consider a human milestone title instead of a key or path. Technical identity remains in metadata. The submitted title was preserved.',
+          'Consider a human goal title instead of a key or path. Technical identity remains in metadata. The submitted title was preserved.',
       },
     ]
 

@@ -13,7 +13,7 @@ import {
   developmentPolicyUpdateSchema,
   labelCreateSchema,
   labelsListSchema,
-  milestonesListSchema,
+  goalsListSchema,
   projectCreateSchema,
   projectGetSchema,
   projectsListSchema,
@@ -189,7 +189,7 @@ describe('schemas', () => {
         description: null,
         assigneeUserId: null,
         parentIssue: null,
-        milestoneId: null,
+        goalId: null,
         estimate: null,
         dueDate: null,
       })
@@ -198,7 +198,7 @@ describe('schemas', () => {
         expect(valid.data.description).toBeNull()
         expect(valid.data.assigneeUserId).toBeNull()
         expect(valid.data.parentIssue).toBeNull()
-        expect(valid.data.milestoneId).toBeNull()
+        expect(valid.data.goalId).toBeNull()
         expect(valid.data.estimate).toBeNull()
         expect(valid.data.dueDate).toBeNull()
       }
@@ -308,7 +308,7 @@ describe('schemas', () => {
         { schema: labelCreateSchema, valid: { name: 'bug' } },
         { schema: workItemTypesListSchema, valid: {} },
         { schema: workflowStatesListSchema, valid: {} },
-        { schema: milestonesListSchema, valid: { projectId: 'prj_1' } },
+        { schema: goalsListSchema, valid: { projectId: 'prj_1' } },
       ]
 
       for (const { schema, valid } of schemas) {

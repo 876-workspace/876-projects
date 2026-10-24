@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { collectMilestoneMembers } from './milestone-members'
+import { collectGoalMembers } from './goal-members'
 import { createClient, mockIssue } from './handlers.test-fixtures'
 
-describe('collectMilestoneMembers', () => {
+describe('collectGoalMembers', () => {
   const { client } = createClient()
 
   beforeEach(() => {
@@ -28,7 +28,7 @@ describe('collectMilestoneMembers', () => {
         error: null,
       }))
 
-    const result = await collectMilestoneMembers(
+    const result = await collectGoalMembers(
       client,
       'org_test_123',
       'ms_v1'
@@ -44,7 +44,7 @@ describe('collectMilestoneMembers', () => {
     expect(result.data?.next).toBeNull()
     expect(list).toHaveBeenCalledWith(
       'org_test_123',
-      expect.objectContaining({ milestoneId: 'ms_v1', order: 'created' })
+      expect.objectContaining({ goalId: 'ms_v1', order: 'created' })
     )
   })
 
@@ -60,7 +60,7 @@ describe('collectMilestoneMembers', () => {
       error: null,
     })
 
-    const result = await collectMilestoneMembers(
+    const result = await collectGoalMembers(
       client,
       'org_test_123',
       'ms_v1',
@@ -81,10 +81,10 @@ describe('collectMilestoneMembers', () => {
   it('passes list errors through without partial data', async () => {
     vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: null,
-      error: { code: 'projects/milestone-not-found', message: 'missing' },
+      error: { code: 'projects/goal-not-found', message: 'missing' },
     })
 
-    const result = await collectMilestoneMembers(
+    const result = await collectGoalMembers(
       client,
       'org_test_123',
       'ms_missing'
@@ -92,7 +92,7 @@ describe('collectMilestoneMembers', () => {
 
     expect(result.data).toBeNull()
     expect(result.error).toEqual({
-      code: 'projects/milestone-not-found',
+      code: 'projects/goal-not-found',
       message: 'missing',
     })
   })

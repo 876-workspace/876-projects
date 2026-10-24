@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   config,
   createClient,
-  mockMilestone,
+  mockGoal,
   mockWorkflowState,
   mockWorkItemType,
   textOf,
@@ -11,7 +11,7 @@ import {
 import {
   handleIssueDependenciesList,
   handleIssueDependencyCreate,
-  handleMilestonesList,
+  handleGoalsList,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleRunTasksCreate,
@@ -189,19 +189,19 @@ describe('work-structure MCP handlers', () => {
     expect(textOf(result)).toContain('unstarted')
   })
 
-  it('lists milestones with the requested project and status filters', async () => {
-    const listSpy = vi.spyOn(client.milestones, 'list').mockResolvedValueOnce({
+  it('lists goals with the requested project and status filters', async () => {
+    const listSpy = vi.spyOn(client.goals, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',
-        data: [mockMilestone],
+        data: [mockGoal],
         has_more: false,
         total_count: 1,
-        url: '/v1/organizations/org_test_123/milestones',
+        url: '/v1/organizations/org_test_123/goals',
       },
       error: null,
     })
 
-    const result = await handleMilestonesList(client, config, {
+    const result = await handleGoalsList(client, config, {
       projectId: 'prj_console',
       status: 'open',
     })
@@ -220,7 +220,7 @@ describe('work-structure MCP handlers', () => {
       data: null,
       error: { code: 'projects/tenant-not-found', message: 'Missing.' },
     })
-    vi.spyOn(client.milestones, 'list').mockResolvedValueOnce({
+    vi.spyOn(client.goals, 'list').mockResolvedValueOnce({
       data: null,
       error: { code: 'projects/project-not-found', message: 'Missing.' },
     })
@@ -235,14 +235,14 @@ describe('work-structure MCP handlers', () => {
       config,
       {}
     )
-    const milestonesResult = await handleMilestonesList(client, config, {
+    const goalsResult = await handleGoalsList(client, config, {
       projectId: 'prj_console',
     })
     expect(workItemTypesResult.isError).toBe(true)
     expect(textOf(workItemTypesResult)).toContain('projects/tenant-not-found')
     expect(workflowStatesResult.isError).toBe(true)
     expect(textOf(workflowStatesResult)).toContain('projects/tenant-not-found')
-    expect(milestonesResult.isError).toBe(true)
-    expect(textOf(milestonesResult)).toContain('projects/project-not-found')
+    expect(goalsResult.isError).toBe(true)
+    expect(textOf(goalsResult)).toContain('projects/project-not-found')
   })
 })

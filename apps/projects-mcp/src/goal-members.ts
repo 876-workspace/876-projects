@@ -10,27 +10,27 @@ import {
 } from './cursor-pages'
 
 /**
- * Intake completeness cap for milestone membership. Larger milestones are
+ * Intake completeness cap for goal membership. Larger goals are
  * cut with a resumable cursor instead of silently dropping members.
  */
 export const MAX_INTAKE_MEMBERS = 1000
 
 const MEMBER_PAGE_SIZE = 100
 
-export type CollectedMilestoneMembers = {
+export type CollectedGoalMembers = {
   issues: Issue[]
   startedAfter: string | null
   totalCount: number | null
   stoppedBy: CollectStop
 } & Continuation
 
-export type CollectMilestoneMembersResult =
-  | { data: CollectedMilestoneMembers; error: null }
+export type CollectGoalMembersResult =
+  | { data: CollectedGoalMembers; error: null }
   | { data: null; error: ClientError }
 
 function toCollectedMembers(
   result: CollectCursorPagesResult<Issue>
-): CollectMilestoneMembersResult {
+): CollectGoalMembersResult {
   if (result.error !== null) return result
   return {
     data: {
@@ -46,26 +46,26 @@ function toCollectedMembers(
   }
 }
 
-export type CollectMilestoneMembersOptions = {
+export type CollectGoalMembersOptions = {
   startingAfter?: string
 }
 
 /**
- * Walks a milestone's member issues newest-first up to the intake cap.
+ * Walks a goal's member issues newest-first up to the intake cap.
  * When the cap cuts the membership, `hasMore` carries the exact cursor
  * for the remainder.
  */
-export async function collectMilestoneMembers(
+export async function collectGoalMembers(
   client: ProjectsOperatorClient,
   organizationId: string,
-  milestoneId: string,
-  options: CollectMilestoneMembersOptions = {}
-): Promise<CollectMilestoneMembersResult> {
+  goalId: string,
+  options: CollectGoalMembersOptions = {}
+): Promise<CollectGoalMembersResult> {
   return toCollectedMembers(
     await collectCursorPages({
       fetchPage: (page) =>
         client.issues.list(organizationId, {
-          milestoneId,
+          goalId,
           order: 'created',
           limit: page.limit,
           ...(page.startingAfter !== undefined

@@ -55,7 +55,7 @@ import type {
   Discussion,
   DiscussionPost,
 } from '@876/projects'
-import type { MilestoneDetail } from '@876/projects/contracts'
+import type { GoalDetail } from '@876/projects/contracts'
 
 /**
  * The MCP SDK owns this contract, so it is aliased rather than restated.
@@ -413,30 +413,30 @@ export function formatWorkflowStateList(list: WorkflowStateList): string {
   return [header, ...lines].join('\n')
 }
 
-export function formatMilestone(milestone: MilestoneDetail): string {
+export function formatGoal(goal: GoalDetail): string {
   const lines: string[] = [
-    `${milestone.key}: ${milestone.name}`,
-    `Status: ${milestone.status}`,
+    `${goal.key}: ${goal.name}`,
+    `Status: ${goal.status}`,
   ]
-  if (milestone.description) {
-    lines.push(`\nDescription:\n${milestone.description}`)
+  if (goal.description) {
+    lines.push(`\nDescription:\n${goal.description}`)
   }
-  const targetDate = formatDate(milestone.targetDate)
+  const targetDate = formatDate(goal.targetDate)
   if (targetDate) lines.push(`Target Date: ${targetDate}`)
-  const startDate = formatDate(milestone.startDate)
+  const startDate = formatDate(goal.startDate)
   if (startDate) lines.push(`Start Date: ${startDate}`)
-  if (milestone.ownerUserId) lines.push(`Owner: @${milestone.ownerUserId}`)
+  if (goal.ownerUserId) lines.push(`Owner: @${goal.ownerUserId}`)
   return lines.join('\n')
 }
 
-export function formatMilestoneList(
-  milestones: readonly MilestoneDetail[]
+export function formatGoalList(
+  goals: readonly GoalDetail[]
 ): string {
-  if (milestones.length === 0) return '0 milestones found.'
-  const header = `${milestones.length} milestone${milestones.length === 1 ? '' : 's'}:`
-  const lines = milestones.map((milestone) => {
-    const targetDate = formatDate(milestone.targetDate)
-    return `${milestone.key.padEnd(20)} ${milestone.status.padEnd(10)} ${milestone.name}${targetDate ? `  target:${targetDate}` : ''}`
+  if (goals.length === 0) return '0 goals found.'
+  const header = `${goals.length} goal${goals.length === 1 ? '' : 's'}:`
+  const lines = goals.map((goal) => {
+    const targetDate = formatDate(goal.targetDate)
+    return `${goal.key.padEnd(20)} ${goal.status.padEnd(10)} ${goal.name}${targetDate ? `  target:${targetDate}` : ''}`
   })
   return [header, ...lines].join('\n')
 }
@@ -613,7 +613,7 @@ export function formatProjectTemplate(template: ProjectTemplate): string {
   if (template.description)
     lines.push(`\nDescription:\n${template.description}`)
   lines.push(
-    `Counts: ${template.counts.milestones} milestones, ${template.counts.taskLists} task lists, ${template.counts.workItems} work items`
+    `Counts: ${template.counts.goals} goals, ${template.counts.taskLists} task lists, ${template.counts.workItems} work items`
   )
   return lines.join('\n')
 }
@@ -852,15 +852,15 @@ export function formatExecution(execution: Execution): string {
     execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
   const route = execution.routeKey ?? execution.rawProfile
   const via = route ? ` via ${route}` : ''
-  const milestone = execution.reportResult ? ` (${execution.reportResult})` : ''
-  return `${role} [${status}] ${model}${via}${milestone} (ID: ${execution.id})`
+  const goal = execution.reportResult ? ` (${execution.reportResult})` : ''
+  return `${role} [${status}] ${model}${via}${goal} (ID: ${execution.id})`
 }
 
 export function formatExecutionReport(
   report: ExecutionReport | ExecutionReportSummary
 ): string {
-  const milestone = report.result ? ` (${report.result})` : ''
-  return `[${report.status}] ${report.kind} ${report.title}${milestone} (ID: ${report.id}, seq ${report.sequence})`
+  const goal = report.result ? ` (${report.result})` : ''
+  return `[${report.status}] ${report.kind} ${report.title}${goal} (ID: ${report.id}, seq ${report.sequence})`
 }
 
 export function formatExecutionReportList(

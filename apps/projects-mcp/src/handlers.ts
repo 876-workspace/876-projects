@@ -29,7 +29,7 @@ import {
   formatContinuation,
   truncationReasonLabel,
 } from './continuation'
-import { collectMilestoneMembers } from './milestone-members'
+import { collectGoalMembers } from './goal-members'
 import {
   MAX_DELEGATION_DEPTH,
   ROLE_CAPABILITIES,
@@ -81,8 +81,8 @@ import {
   formatIssueList,
   formatLabel,
   formatLabelList,
-  formatMilestoneList,
-  formatMilestone,
+  formatGoalList,
+  formatGoal,
   formatRecordAttachmentList,
   formatProject,
   formatProjectList,
@@ -129,8 +129,8 @@ import {
   capturesListSchema,
   capturePromoteSchema,
   labelsListSchema,
-  milestonesListSchema,
-  milestoneGetSchema,
+  goalsListSchema,
+  goalGetSchema,
   projectCreateSchema,
   projectGetSchema,
   projectsListSchema,
@@ -796,7 +796,7 @@ export async function handleIssueBrief(
       : null
   const brief = formatAgentBrief({
     issue,
-    milestoneLabel: issue.milestone?.name,
+    goalLabel: issue.goal?.name,
     externalWorkItems: issue.externalWorkItems,
     comments: collectedComments?.comments,
     commentNotice:
@@ -935,8 +935,8 @@ export async function handleIssueCreate(
     ...(parsed.data.workKind !== undefined
       ? { workKind: parsed.data.workKind }
       : {}),
-    ...(parsed.data.milestoneId !== undefined
-      ? { milestoneId: parsed.data.milestoneId }
+    ...(parsed.data.goalId !== undefined
+      ? { goalId: parsed.data.goalId }
       : {}),
     ...(parsed.data.customFields !== undefined
       ? { customFields: parsed.data.customFields }
@@ -1009,8 +1009,8 @@ export async function handleIssueUpdate(
   if (parsed.data.status !== undefined) input.status = parsed.data.status
   if (parsed.data.typeKey !== undefined) input.typeKey = parsed.data.typeKey
   if (parsed.data.workKind !== undefined) input.workKind = parsed.data.workKind
-  if (parsed.data.milestoneId !== undefined)
-    input.milestoneId = parsed.data.milestoneId
+  if (parsed.data.goalId !== undefined)
+    input.goalId = parsed.data.goalId
   if (parsed.data.customFields !== undefined)
     input.customFields = parsed.data.customFields
   if (parsed.data.priority !== undefined) input.priority = parsed.data.priority
@@ -1384,12 +1384,12 @@ export async function handleCapturePromote(
   return toolSuccess(formatIssue(result.data), { issue: result.data })
 }
 
-export async function handleMilestonesList(
+export async function handleGoalsList(
   client: ProjectsOperatorClient,
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  const parsed = milestonesListSchema.safeParse(args ?? {})
+  const parsed = goalsListSchema.safeParse(args ?? {})
   if (!parsed.success)
     return toolError({
       code: 'validation/invalid-arguments',
@@ -1402,25 +1402,25 @@ export async function handleMilestonesList(
     parsed.data.status !== undefined ? { status: parsed.data.status } : {}
   const result =
     parsed.data.projectId !== undefined
-      ? await client.milestones.list(
+      ? await client.goals.list(
           config.organizationId,
           parsed.data.projectId,
           statusFilter
         )
-      : await client.milestones.listAll(config.organizationId, statusFilter)
+      : await client.goals.listAll(config.organizationId, statusFilter)
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatMilestoneList(result.data.data), {
-    milestones: result.data.data,
+  return toolSuccess(formatGoalList(result.data.data), {
+    goals: result.data.data,
   })
 }
 
-export async function handleMilestoneGet(
+export async function handleGoalGet(
   client: ProjectsOperatorClient,
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  const parsed = milestoneGetSchema.safeParse(args)
+  const parsed = goalGetSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
       code: 'validation/invalid-arguments',
@@ -1429,17 +1429,17 @@ export async function handleMilestoneGet(
         .join(', '),
     })
 
-  const result = await client.milestones.retrieve(
+  const result = await client.goals.retrieve(
     config.organizationId,
-    parsed.data.milestone
+    parsed.data.goal
   )
   if (result.error !== null) return toolError(result.error)
 
   const [members, attachments] = await Promise.all([
-    collectMilestoneMembers(
+    collectGoalMembers(
       client,
       config.organizationId,
-      parsed.data.milestone,
+      parsed.data.goal,
       {
         ...(parsed.data.membersStartingAfter !== undefined
           ? { startingAfter: parsed.data.membersStartingAfter }
@@ -1447,7 +1447,7 @@ export async function handleMilestoneGet(
       }
     ),
     client.recordAttachments.list(config.organizationId, {
-      resourceType: 'milestone',
+      resourceType: 'goal',
       resourceId: result.data.id,
     }),
   ])
@@ -1468,7 +1468,7 @@ export async function handleMilestoneGet(
     stoppedBy: members.data.stoppedBy,
     continuation: members.data,
     tool: 'goal_get',
-    args: [{ name: 'milestone', value: parsed.data.milestone }],
+    args: [{ name: 'goal', value: parsed.data.goal }],
     cursorParam: 'membersStartingAfter',
   })
   const attachmentNoticeParts: string[] = []
@@ -1487,12 +1487,12 @@ export async function handleMilestoneGet(
   const attachmentContinuation =
     attachments.error === null
       ? formatAttachmentContinuation(attachments.data, [
-          { name: 'resourceType', value: 'milestone' },
+          { name: 'resourceType', value: 'goal' },
           { name: 'resourceId', value: result.data.id },
         ])
       : null
   const text = [
-    formatMilestone(result.data),
+    formatGoal(result.data),
     '',
     members.data.issues.length > 0
       ? [
@@ -1518,7 +1518,7 @@ export async function handleMilestoneGet(
   ].join('\n')
 
   return toolSuccess(text, {
-    milestone: result.data,
+    goal: result.data,
     memberIssues: members.data.issues,
     memberIssueTotalCount: members.data.totalCount,
     hasMore: members.data.hasMore,
@@ -2071,7 +2071,7 @@ export async function handleTimeEntryCreate(
 
   const timeClient = getTimeOperatorClient(config)
   const hasTimeOnlyFields =
-    parsed.data.milestoneId === undefined &&
+    parsed.data.goalId === undefined &&
     parsed.data.taskListId === undefined &&
     parsed.data.billable === undefined &&
     parsed.data.durationMinutes === undefined
@@ -2108,8 +2108,8 @@ export async function handleTimeEntryCreate(
     ...(parsed.data.issueId !== undefined
       ? { issueId: parsed.data.issueId }
       : {}),
-    ...(parsed.data.milestoneId !== undefined
-      ? { milestoneId: parsed.data.milestoneId }
+    ...(parsed.data.goalId !== undefined
+      ? { goalId: parsed.data.goalId }
       : {}),
     ...(parsed.data.taskListId !== undefined
       ? { taskListId: parsed.data.taskListId }

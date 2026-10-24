@@ -23,7 +23,7 @@ import {
   issueDeliveryProjectionSchema,
   labelSchema,
   captureSchema,
-  milestoneDetailSchema,
+  goalDetailSchema,
   projectHealthSchema,
   projectSchema,
   projectStatusSchema,
@@ -553,13 +553,13 @@ export const issueCreateSchema = z
       .describe(
         'Optional semantic work kind for Task/Subtask engineering intent (cleanup, refactor, documentation, testing, performance, security, infrastructure, migration, design, investigation). Type describes the structural item, work kind describes the engineering intent, labels describe context. Omit when uncertain; never invent new kinds.'
       ),
-    milestoneId: z
+    goalId: z
       .string()
       .trim()
       .min(1)
       .optional()
       .describe(
-        'Optional Milestone ID belonging to the target project. Use goals_list to discover valid IDs.'
+        'Optional Goal ID belonging to the target project. Use goals_list to discover valid IDs.'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -657,14 +657,14 @@ export const issueUpdateSchema = z
       .describe(
         'Updated semantic work kind for Task/Subtask engineering intent. Pass null to clear. Omit when uncertain; never invent new kinds.'
       ),
-    milestoneId: z
+    goalId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
       .describe(
-        'Milestone ID belonging to the target project. Pass JSON null to clear it, never the string "null".'
+        'Goal ID belonging to the target project. Pass JSON null to clear it, never the string "null".'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -863,7 +863,7 @@ export const workItemTypesListSchema = z.object({}).strict()
 
 export const workflowStatesListSchema = z.object({}).strict()
 
-export const milestonesListSchema = z
+export const goalsListSchema = z
   .object({
     projectId: z
       .string()
@@ -871,24 +871,24 @@ export const milestonesListSchema = z
       .min(1)
       .optional()
       .describe(
-        'Project ID scoping the milestone list. Omit to list milestones across the organization.'
+        'Project ID scoping the goal list. Omit to list goals across the organization.'
       ),
     status: z
       .enum(['open', 'completed', 'canceled'])
       .optional()
       .describe(
-        'Optional milestone status filter (open, completed, canceled).'
+        'Optional goal status filter (open, completed, canceled).'
       ),
   })
   .strict()
 
-export const milestoneGetSchema = z
+export const goalGetSchema = z
   .object({
-    milestone: z
+    goal: z
       .string()
       .trim()
       .min(1)
-      .describe('Milestone ID whose details to retrieve.'),
+      .describe('Goal ID whose details to retrieve.'),
     membersStartingAfter: z
       .string()
       .trim()
@@ -984,7 +984,7 @@ export const discussionPostsListSchema = z
 export const recordAttachmentsListSchema = z
   .object({
     resourceType: z
-      .enum(['project', 'milestone', 'task-list', 'issue', 'comment'])
+      .enum(['project', 'goal', 'task-list', 'issue', 'comment'])
       .describe('Record kind the attachments hang off.'),
     resourceId: z
       .string()
@@ -1020,7 +1020,7 @@ export const recordAttachmentsListSchema = z
 export const recordAttachmentGetSchema = z
   .object({
     resourceType: z
-      .enum(['project', 'milestone', 'task-list', 'issue', 'comment'])
+      .enum(['project', 'goal', 'task-list', 'issue', 'comment'])
       .describe('Record kind the attachment hangs off.'),
     resourceId: z
       .string()
@@ -1356,13 +1356,13 @@ export const timeEntryCreateSchema = z
       .nullable()
       .optional()
       .describe('Issue ID the time was spent on.'),
-    milestoneId: z
+    goalId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
-      .describe('Milestone ID the time was spent on.'),
+      .describe('Goal ID the time was spent on.'),
     taskListId: z
       .string()
       .trim()
@@ -1600,12 +1600,12 @@ export const workflowStatesListOutputSchema = z.object({
   workflowStates: z.array(workflowStateSchema),
 })
 
-export const milestonesListOutputSchema = z.object({
-  milestones: z.array(milestoneDetailSchema),
+export const goalsListOutputSchema = z.object({
+  goals: z.array(goalDetailSchema),
 })
 
-export const milestoneGetOutputSchema = z.object({
-  milestone: milestoneDetailSchema,
+export const goalGetOutputSchema = z.object({
+  goal: goalDetailSchema,
   memberIssues: z.array(issueSchema).optional(),
   memberIssueTotalCount: z.number().int().nullable().optional(),
   hasMore: z
@@ -1814,8 +1814,8 @@ export type LabelsListArgs = z.infer<typeof labelsListSchema>
 export type LabelCreateArgs = z.infer<typeof labelCreateSchema>
 export type WorkItemTypesListArgs = z.infer<typeof workItemTypesListSchema>
 export type WorkflowStatesListArgs = z.infer<typeof workflowStatesListSchema>
-export type MilestonesListArgs = z.infer<typeof milestonesListSchema>
-export type MilestoneGetArgs = z.infer<typeof milestoneGetSchema>
+export type GoalsListArgs = z.infer<typeof goalsListSchema>
+export type GoalGetArgs = z.infer<typeof goalGetSchema>
 export type CyclesListArgs = z.infer<typeof cyclesListSchema>
 export type CycleGetArgs = z.infer<typeof cycleGetSchema>
 export type TaskListsListArgs = z.infer<typeof taskListsListSchema>
@@ -2348,14 +2348,14 @@ export const runTasksCreateSchema = z
       .nullable()
       .optional()
       .describe('Owning Plan ID.'),
-    milestoneKey: z
+    goalKey: z
       .string()
       .trim()
       .min(1)
       .max(100)
       .nullable()
       .optional()
-      .describe('Implementation milestone key.'),
+      .describe('Implementation goal key.'),
     parentTaskId: z
       .string()
       .trim()

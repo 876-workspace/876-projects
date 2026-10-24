@@ -495,7 +495,7 @@ describe('server', () => {
       >
       expect(props.status?.enum).toBeUndefined()
       expect(props.typeKey?.type).toBe('string')
-      expect(props.milestoneId).toBeDefined()
+      expect(props.goalId).toBeDefined()
       expect(props.customFields?.type).toBe('array')
     }
 
@@ -513,10 +513,10 @@ describe('server', () => {
 
     const workItemTypes = toolMap.get('work_item_types_list')
     const workflowStates = toolMap.get('workflow_states_list')
-    const milestones = toolMap.get('goals_list')
+    const goals = toolMap.get('goals_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
     expect(workflowStates?.inputSchema.properties).toEqual({})
-    expect(milestones?.inputSchema.properties).toHaveProperty('projectId')
+    expect(goals?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')
     expect(issueComments?.inputSchema.properties).toHaveProperty('issue')

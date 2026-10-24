@@ -5,7 +5,7 @@ it.each([true, false])('returns bounded git metadata only for the owning project
   let handler: (input: unknown) => Promise<any> = async () => null
   const client = {
     projects: { retrieve: vi.fn(async () => ({ data: { id: 'project' }, error: null })) },
-    issues: { retrieve: vi.fn(async () => ({ data: { id: 'issue', projectId: owned ? 'project' : 'other', identifier: 'WEB-1', title: 'Work', milestone: null }, error: null })) },
+    issues: { retrieve: vi.fn(async () => ({ data: { id: 'issue', projectId: owned ? 'project' : 'other', identifier: 'WEB-1', title: 'Work', goal: null }, error: null })) },
     delivery: { runs: { list: vi.fn(async () => ({ data: { data: [{ id: 'run', number: 1, status: 'implementing', workingBranch: 'feature' }] }, error: null })) } },
     developmentLinks: { list: vi.fn(async () => ({ data: { data: [{ kind: 'commit', url: 'https://git.test/commit' }] }, error: null })) },
   }

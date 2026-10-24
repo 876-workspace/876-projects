@@ -188,7 +188,7 @@ describe('time tools Time cutover', () => {
     expect(textOf(result)).toContain('tte_1')
   })
 
-  it('falls back to legacy when milestone/task-list/billable/duration need Projects', async () => {
+  it('falls back to legacy when goal/task-list/billable/duration need Projects', async () => {
     const legacy = vi.spyOn(client.timeEntries, 'create').mockResolvedValue({
       data: { object: 'projects.time-entry', id: 'tme_1' } as never,
       error: null,

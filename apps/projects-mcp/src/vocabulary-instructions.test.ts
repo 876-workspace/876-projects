@@ -18,7 +18,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     )
     expect(composed).not.toContain('projectPhase')
     expect(composed).not.toContain('PhaseSoftwareEntity')
-    expect(composed).not.toContain('projectMilestone')
+    expect(composed).not.toContain('projectGoal')
     expect(composed).toContain('## Progressive software documentation')
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')

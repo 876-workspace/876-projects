@@ -20,7 +20,7 @@ export function registerReconciliationCandidateTools(
     'development_reconciliation_candidates',
     {
       description:
-        'Bounded metadata-only related delivery candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Milestone; no project-wide scans.',
+        'Bounded metadata-only related delivery candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Goal; no project-wide scans.',
       annotations: read,
       inputSchema: z
         .object({
@@ -32,11 +32,11 @@ export function registerReconciliationCandidateTools(
             .string()
             .optional()
             .describe('Known related Issue ID or identifier.'),
-          milestone: z
+          goal: z
             .string()
             .optional()
             .describe(
-              'Known related Milestone ID; required when Issue is absent.'
+              'Known related Goal ID; required when Issue is absent.'
             ),
           limit: z
             .number()
@@ -46,8 +46,8 @@ export function registerReconciliationCandidateTools(
             .default(10)
             .describe('Maximum metadata candidates, at most ten.'),
         })
-        .refine((input) => Boolean(input.issue || input.milestone), {
-          message: 'A related Issue or Milestone is required.',
+        .refine((input) => Boolean(input.issue || input.goal), {
+          message: 'A related Issue or Goal is required.',
         }),
       outputSchema: z.object({
         candidates: z.array(
@@ -64,7 +64,7 @@ export function registerReconciliationCandidateTools(
                 status: z.string(),
               })
               .nullable(),
-            milestone: z
+            goal: z
               .object({ id: z.string(), name: z.string() })
               .nullable(),
             matchingEvidence: z.array(
@@ -96,7 +96,7 @@ export function registerReconciliationCandidateTools(
             }))
         : await client.issues.list(config.organizationId, {
             project: project.data.id,
-            milestoneId: input.milestone,
+            goalId: input.goal,
             limit: input.limit,
           })
       if (issues.error) return toolError(issues.error)
@@ -119,8 +119,8 @@ export function registerReconciliationCandidateTools(
           run: run
             ? { id: run.id, number: run.number, status: run.status }
             : null,
-          milestone: issue.milestone?.id
-            ? { id: issue.milestone?.id, name: issue.milestone!.name }
+          goal: issue.goal?.id
+            ? { id: issue.goal?.id, name: issue.goal!.name }
             : null,
           matchingEvidence: [
             ...(run?.workingBranch ? [{ kind: 'branch', value: run.workingBranch }] : []),
