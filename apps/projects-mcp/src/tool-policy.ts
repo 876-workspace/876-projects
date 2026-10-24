@@ -130,6 +130,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   },
   goal_get: read('projects.read', ['agent', 'orchestrator']),
   goals_list: read('projects.read', ['agent', 'orchestrator']),
+  authorization_record: orchestratorWrite('work.prepare'),
   guidance_resolve: read('projects.read', MINIMAL_PROFILES),
   guidance_get: read('projects.read', MINIMAL_PROFILES),
   // ---- Worker surface: reads ----
@@ -250,6 +251,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   issue_dependency_create: orchestratorWrite(
     'issue.update',
     'structural issue-graph mutation'
+  ),
+  development_reconciliation_candidates: orchestratorRead('run.read'),
+  development_reconcile: workerWrite(
+    'run.reconcile.self',
+    'authorize args.projectId and args.input.runId against the grant',
+    MINIMAL_PROFILES
   ),
   goal_create: orchestratorWrite('milestone.manage'),
   goal_update: orchestratorWrite('milestone.manage'),

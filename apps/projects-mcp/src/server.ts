@@ -1,3 +1,4 @@
+import { createServiceCredential } from '@876/core/service-auth/client'
 import {
   create876ProjectsOperatorClient,
   type ProjectsOperatorClient,
@@ -43,6 +44,28 @@ export function createProjectsOperatorClient(
           }),
         }
       : serviceCredential(config.secretKey),
+  })
+}
+
+/** Capture runtime client; its key is granted capture-specific scopes only. */
+export function createCaptureProjectsOperatorClient(
+  config: Config
+): ProjectsOperatorClient {
+  return create876ProjectsOperatorClient({
+    baseUrl: config.apiUrl,
+    fetch: (url, options) => {
+      const headers = new Headers(options?.headers)
+      headers.set('x-issue-actor-type', 'agent')
+      headers.set(
+        'x-issue-actor-id',
+        config.principal?.grant.executionId ?? 'mcp-client'
+      )
+      return fetch(url, { ...options, headers })
+    },
+    credential: createServiceCredential({
+      secretKey: config.secretKey,
+      apiUrl: process.env.API_URL,
+    }),
   })
 }
 

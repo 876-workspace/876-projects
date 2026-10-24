@@ -5,6 +5,8 @@ import { registerRecordAttachmentTools } from './record-attachments-tools'
 import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerGoalWriteTools } from './goal-tools'
+import { registerWorkAuthorizationTools } from './work-authorization-tools'
+import { registerLiveDeliveryTools } from './live-delivery-tools'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
 import { registerSoftwareTools } from './software-tools'
 import { registerDocsCollectorTools } from './docs-collector-tools'
@@ -327,7 +329,9 @@ export function registerProjectTools(
   client: ProjectsOperatorClient,
   config: Config
 ): void {
+  registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
+  registerLiveDeliveryTools(server, client, config)
   registerPlanningTools(server, client, config)
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)

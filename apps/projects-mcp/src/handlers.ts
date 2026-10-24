@@ -1,3 +1,4 @@
+import { prepareCompletionReferences } from './docs-reflex-collectors'
 import type {
   CreateIssueInput,
   CreateProjectInput,
@@ -2326,6 +2327,32 @@ export async function handleRunsComplete(
       message:
         'The finalizing root must be the authenticated caller Execution.',
     })
+  let docs = parsed.data.docs
+  let docsNotice = ''
+  if (parsed.data.result === 'completed') {
+    try {
+      const prepared = await prepareCompletionReferences(
+        client,
+        config.organizationId,
+        parsed.data.run,
+        docs
+      )
+      docs = prepared.docs
+      docsNotice = prepared.warnings.join(' ')
+    } catch {
+      docs = {
+        changes: [],
+        topics: [],
+        paths: [],
+        intent: 'implementation',
+        implemented: true,
+        ...docs,
+        referenceFailures: ['*'],
+      }
+      docsNotice =
+        ' Docs source observation needs attention; completion remains intact.'
+    }
+  }
   const result = await client.delivery.runs.complete(
     config.organizationId,
     parsed.data.run,
@@ -2333,6 +2360,7 @@ export async function handleRunsComplete(
     {
       result: parsed.data.result,
       completionSummary: parsed.data.completionSummary,
+      docs,
       finalizingExecutionId: parsed.data.finalizingExecutionId,
       taskResolutions: parsed.data.taskResolutions,
       waivers: parsed.data.waivers,
@@ -2341,7 +2369,10 @@ export async function handleRunsComplete(
     }
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatRun(result.data), {
+  const docsStatus = result.data.docsReflex
+    ? ` Docs: ${result.data.docsReflex.status}.`
+    : ''
+  return toolSuccess(formatRun(result.data) + docsStatus + docsNotice, {
     run: result.data,
     ...(result.data.finalization
       ? {

@@ -3,6 +3,7 @@ import { defineConfig } from 'tsup'
 export default defineConfig({
   entry: [
     'src/index.ts',
+    'src/capture-cli.ts',
     'src/doctor-cli.ts',
     'src/identity-backfill-cli.ts',
   ],

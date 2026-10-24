@@ -11,6 +11,8 @@ import { documentWritingWarnings } from '@876/projects/document-quality'
 import { agentTrackingResult } from './tracking-reminders'
 import { issueTargetDefinition, normalizeIssueTarget } from './issue-targets'
 import { callerExecutionId } from './authorization'
+import { authorizeWorkMutation } from './work-authorization'
+import { withWorkSession } from './work-session'
 
 const STARTUP_OR_REPLAY_TOOLS = new Set([
   'runs_create',
@@ -40,118 +42,135 @@ export function withToolAuthorization(
         return register(name, issueTarget.definition, (...args: unknown[]) => {
           if (issueTarget.target === 'issue' || issueTarget.target === 'ref')
             args[0] = normalizeIssueTarget(args[0], issueTarget.target)
-          return withToolErrorBoundary(async (): Promise<ToolResult> => {
-            // Revocation, rotation, and execution termination invalidate a token
-            // before its expiry; startup verification cannot enforce that.
-            if (config.delegationToken) {
-              try {
-                const principal = await resolveDelegationPrincipal(
-                  client,
-                  config
-                )
-                if (!principal)
-                  throw new DelegationError('Missing delegation token')
-                config.principal = principal
-              } catch (error) {
-                if (!(error instanceof DelegationError)) throw error
-                return toolError({
-                  code: 'auth/credential-rejected',
-                  message: 'The delegation credential is no longer valid.',
-                })
-              }
-            }
-            const policy = MCP_TOOL_POLICY[name]
-            if (!policy && effectiveAuthorityRole(config) !== 'orchestrator')
-              return toolError({
-                code: 'auth/forbidden-capability',
-                message: 'This tool has no delegated authority policy.',
-              })
-            if (policy) {
-              const denied = requireToolCapability(
-                config,
-                policy.capability,
-                policy.access
-              )
-              if (denied) return denied
-            }
-            const boundExecutionId =
-              config.principal?.grant.executionId ?? callerExecutionId()
-            const legacyCompletion =
-              name === 'execution_update' &&
-              args[0] &&
-              typeof args[0] === 'object' &&
-              (args[0] as Record<string, unknown>).status === 'completed' &&
-              (args[0] as Record<string, unknown>).execution ===
-                boundExecutionId
-            if (
-              boundExecutionId &&
-              policy?.access === 'write' &&
-              !STARTUP_OR_REPLAY_TOOLS.has(name) &&
-              !name.startsWith('session_') &&
-              (config.profile ?? 'agent') !== 'agent' &&
-              config.profile !== 'worker' &&
-              !legacyCompletion
-            ) {
-              const execution = await client.delivery.executions.retrieve(
-                config.organizationId,
-                boundExecutionId
-              )
-              if (execution.error) return toolError(execution.error)
-              if (!['queued', 'running'].includes(execution.data.status))
-                return toolError({
-                  code: 'EXECUTION_TERMINAL',
-                  nextAction:
-                    'Start a new Run/Execution to continue implementation.',
-                  message:
-                    'Start a new Run/Execution to continue implementation. The bound Execution is terminal.',
-                })
-            }
-            const result = await handler(...args)
-            if (
-              (config.profile ?? 'agent') === 'agent' ||
-              config.profile === 'worker' ||
-              name.startsWith('session_') ||
-              name === 'sessions_list'
-            ) {
-              const write =
-                (
-                  definition as {
-                    annotations?: { readOnlyHint?: boolean }
+          return withWorkSession(
+            args[1],
+            () =>
+              withToolErrorBoundary(async (): Promise<ToolResult> => {
+                // Revocation, rotation, and execution termination invalidate a token
+                // before its expiry; startup verification cannot enforce that.
+                if (config.delegationToken) {
+                  try {
+                    const principal = await resolveDelegationPrincipal(
+                      client,
+                      config
+                    )
+                    if (!principal)
+                      throw new DelegationError('Missing delegation token')
+                    config.principal = principal
+                  } catch (error) {
+                    if (!(error instanceof DelegationError)) throw error
+                    return toolError({
+                      code: 'auth/credential-rejected',
+                      message: 'The delegation credential is no longer valid.',
+                    })
                   }
-                ).annotations?.readOnlyHint !== true
-              return agentTrackingResult(
-                result,
-                write && !getCurrentSession() && name !== 'session_end'
-              )
-            }
-            const root = (
-              args[0] && typeof args[0] === 'object' ? args[0] : {}
-            ) as Record<string, unknown>
-            if (policy?.access !== 'write') return result
-            const record =
-              root.input && typeof root.input === 'object'
-                ? (root.input as Record<string, unknown>)
-                : root
-            const warnings = documentWritingWarnings({
-              title:
-                typeof record.title === 'string' ? record.title : undefined,
-              body: [record.body, record.bodyMarkdown, record.description]
-                .filter((value): value is string => typeof value === 'string')
-                .join('\n'),
-              comment: name.includes('comment'),
-            })
-            if (!warnings.length) return result
-            return {
-              ...result,
-              content: [
-                ...result.content,
-                {
-                  type: 'text',
-                  text: `Writing guidance:\n${warnings.map((warning) => `- ${warning}`).join('\n')}`,
-                },
-              ],
-            }
-          })(args[0])
+                }
+                const policy = MCP_TOOL_POLICY[name]
+                if (
+                  !policy &&
+                  effectiveAuthorityRole(config) !== 'orchestrator'
+                )
+                  return toolError({
+                    code: 'auth/forbidden-capability',
+                    message: 'This tool has no delegated authority policy.',
+                  })
+                if (policy) {
+                  const denied = requireToolCapability(
+                    config,
+                    policy.capability,
+                    policy.access
+                  )
+                  if (denied) return denied
+                }
+                const boundExecutionId =
+                  config.principal?.grant.executionId ?? callerExecutionId()
+                const legacyCompletion =
+                  name === 'execution_update' &&
+                  args[0] &&
+                  typeof args[0] === 'object' &&
+                  (args[0] as Record<string, unknown>).status === 'completed' &&
+                  (args[0] as Record<string, unknown>).execution ===
+                    boundExecutionId
+                if (
+                  boundExecutionId &&
+                  policy?.access === 'write' &&
+                  !STARTUP_OR_REPLAY_TOOLS.has(name) &&
+                  !name.startsWith('session_') &&
+                  (config.profile ?? 'agent') !== 'agent' &&
+                  config.profile !== 'worker' &&
+                  !legacyCompletion
+                ) {
+                  const execution = await client.delivery.executions.retrieve(
+                    config.organizationId,
+                    boundExecutionId
+                  )
+                  if (execution.error) return toolError(execution.error)
+                  if (!['queued', 'running'].includes(execution.data.status))
+                    return toolError({
+                      code: 'EXECUTION_TERMINAL',
+                      nextAction:
+                        'Start a new Run/Execution to continue implementation.',
+                      message:
+                        'Start a new Run/Execution to continue implementation. The bound Execution is terminal.',
+                    })
+                }
+                const workDenied = await authorizeWorkMutation(
+                  client,
+                  config,
+                  name,
+                  args[0]
+                )
+                if (workDenied) return workDenied
+                const result = await handler(...args)
+                if (
+                  (config.profile ?? 'agent') === 'agent' ||
+                  config.profile === 'worker' ||
+                  name.startsWith('session_') ||
+                  name === 'sessions_list'
+                ) {
+                  const write =
+                    (
+                      definition as {
+                        annotations?: { readOnlyHint?: boolean }
+                      }
+                    ).annotations?.readOnlyHint !== true
+                  return agentTrackingResult(
+                    result,
+                    write && !getCurrentSession() && name !== 'session_end'
+                  )
+                }
+                const root = (
+                  args[0] && typeof args[0] === 'object' ? args[0] : {}
+                ) as Record<string, unknown>
+                if (policy?.access !== 'write') return result
+                const record =
+                  root.input && typeof root.input === 'object'
+                    ? (root.input as Record<string, unknown>)
+                    : root
+                const warnings = documentWritingWarnings({
+                  title:
+                    typeof record.title === 'string' ? record.title : undefined,
+                  body: [record.body, record.bodyMarkdown, record.description]
+                    .filter(
+                      (value): value is string => typeof value === 'string'
+                    )
+                    .join('\n'),
+                  comment: name.includes('comment'),
+                })
+                if (!warnings.length) return result
+                return {
+                  ...result,
+                  content: [
+                    ...result.content,
+                    {
+                      type: 'text',
+                      text: `Writing guidance:\n${warnings.map((warning) => `- ${warning}`).join('\n')}`,
+                    },
+                  ],
+                }
+              })(args[0]),
+            config.organizationId
+          )
         })
       }
     },
