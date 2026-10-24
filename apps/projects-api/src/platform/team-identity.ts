@@ -149,7 +149,28 @@ export function teamPrincipal(
     permissions: person.permissions,
   }
 }
+const FLAG_CACHE_TTL_MS = 30_000
+const flagCache = new Map<string, { flags: Set<TeamFlag>; expiresAt: number }>()
+
+/** Only successful evaluations are cached; Core failures still fail closed. */
 export async function resolveTeamFlags(
+  organizationId: string
+): Promise<Set<TeamFlag>> {
+  const cached = flagCache.get(organizationId)
+  if (cached && cached.expiresAt > Date.now()) return new Set(cached.flags)
+  const flags = await evaluateTeamFlags(organizationId)
+  flagCache.set(organizationId, {
+    flags,
+    expiresAt: Date.now() + FLAG_CACHE_TTL_MS,
+  })
+  return new Set(flags)
+}
+
+export function clearTeamFlagCache() {
+  flagCache.clear()
+}
+
+async function evaluateTeamFlags(
   organizationId: string
 ): Promise<Set<TeamFlag>> {
   const core = create876PlatformClient({

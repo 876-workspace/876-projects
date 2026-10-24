@@ -1,6 +1,9 @@
 import 'server-only'
 
 import { getServiceCredential } from './credential'
+import { getProjectsApiContext } from '@/lib/auth/api-context'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { createActorAttestedFetch } from './actor-attested-fetch'
 
 import {
   create876ProjectsServiceClient,
@@ -19,6 +22,15 @@ function getServiceClient() {
   serviceClient = create876ProjectsServiceClient({
     baseUrl,
     credential: getServiceCredential(),
+    fetch: createActorAttestedFetch(async () => {
+      const context = await getProjectsApiContext()
+      if (!context) return null
+      const membershipId = await resolveTeamActorMembershipId(
+        context.orgId,
+        context.userId
+      )
+      return membershipId
+    }),
   })
 
   return serviceClient
@@ -45,6 +57,18 @@ export const projects = {
   },
   get projects() {
     return getServiceClient().projects
+  },
+  get teams() {
+    return getServiceClient().teams
+  },
+  get docsTeamspaces() {
+    return getServiceClient().docsTeamspaces
+  },
+  get projectCollaborators() {
+    return getServiceClient().projectCollaborators
+  },
+  get projectTeams() {
+    return getServiceClient().projectTeams
   },
   get software() {
     return getServiceClient().software

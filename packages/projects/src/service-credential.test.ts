@@ -18,6 +18,7 @@ const sampleProject = {
   slug: 'console-app',
   description: 'Console application project',
   leadUserId: 'usr_lead',
+  leadMembershipId: null,
   status: 'active',
   health: 'on-track',
   startDate: 1680000000,

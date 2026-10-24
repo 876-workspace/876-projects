@@ -12,7 +12,7 @@ model ProjectCustomField {
   createdAt   BigInt  @map("created_at")
   updatedAt   BigInt  @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   values ProjectCustomFieldValue[]
 
   @@unique([tenantId, key], map: "projects_project_cf_tenant_key_uidx")
@@ -27,7 +27,7 @@ model ProjectCustomFieldValue {
   fieldId      String   @map("field_id")
   stringValue  String?  @map("string_value")
   integerValue Int?     @map("integer_value")
-  decimalValue Decimal? @db.Decimal(20, 6) @map("decimal_value")
+  decimalValue Decimal? @map("decimal_value") @db.Decimal(20, 6)
   booleanValue Boolean? @map("boolean_value")
   dateValue    BigInt?  @map("date_value")
   selectKey    String?  @map("select_key")
@@ -48,7 +48,7 @@ model ProjectCustomFieldValue {
 model Layout {
   id             String  @id
   tenantId       String  @map("tenant_id")
-  entity         String  // project|milestone|work-item
+  entity         String // project|milestone|work-item
   workItemTypeId String? @map("work_item_type_id")
   name           String
   definition     Json

@@ -6,6 +6,7 @@ import type {
   ProjectIdentityObservation,
 } from '@876/projects/project-identity'
 import { Prisma } from '../../db/generated/prisma/client.js'
+import { generateId } from '../../platform/ids.js'
 
 export type ListProjectsOptions = {
   status?: string
@@ -91,6 +92,18 @@ export async function retrieve(
   return row as ProjectRow | null
 }
 
+/** Team and Project keys share one Issue identifier namespace per Tenant. */
+export async function teamKeyExists(
+  tenantId: string,
+  key: string
+): Promise<boolean> {
+  const team = await prisma.team.findUnique({
+    where: { tenantId_key: { tenantId, key } },
+    select: { id: true },
+  })
+  return team !== null
+}
+
 export async function retrieveByKey(
   tenantId: string,
   key: string
@@ -146,17 +159,45 @@ export async function create(params: {
   position: number
   createdAt: bigint
   updatedAt: bigint
-}): Promise<ProjectRow> {
-  const row = await prisma.project.create({
-    data: params,
-    include: {
-      _count: {
-        select: { members: true },
-      },
-    },
-  })
+  leadTeamId?: string
+}): Promise<ProjectRow | null> {
+  const { leadTeamId, ...projectData } = params
+  return prisma.$transaction(async (tx) => {
+    if (leadTeamId) {
+      const team = await tx.team.findFirst({
+        where: {
+          id: leadTeamId,
+          tenantId: params.tenantId,
+          status: 'active',
+          accessMode: 'open',
+        },
+        select: { id: true },
+      })
+      if (!team) return null
+    }
 
-  return row as ProjectRow
+    const row = await tx.project.create({
+      data: projectData,
+      include: {
+        _count: {
+          select: { members: true },
+        },
+      },
+    })
+    if (leadTeamId) {
+      await tx.projectTeam.create({
+        data: {
+          id: generateId('projectTeam'),
+          tenantId: params.tenantId,
+          projectId: params.id,
+          teamId: leadTeamId,
+          role: 'lead',
+          createdAt: params.createdAt,
+        },
+      })
+    }
+    return row as ProjectRow
+  })
 }
 
 export async function update(

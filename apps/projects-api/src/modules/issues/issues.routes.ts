@@ -7,12 +7,38 @@ import { createCommentsRouter } from '../comments/comments.routes.js'
 import { createCustomFieldValuesRouter } from '../work-structure/work-structure.routes.js'
 import * as issueLinksController from './issue-links.controller.js'
 import * as controller from './issues.controller.js'
+import { issueTeamAuthorization } from './issue-team-authorization.js'
 
-export function createIssuesRouter(): Router {
+export function createIssuesRouter(
+  teamAuthorization: ReturnType<
+    typeof issueTeamAuthorization
+  > = issueTeamAuthorization()
+): Router {
   const router = Router({ mergeParams: true })
 
-  router.use('/:issueRef/comments', createCommentsRouter())
-  router.use('/:issueRef/custom-field-values', createCustomFieldValuesRouter())
+  router.use(
+    '/:issueRef/comments',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      anyPermission: [
+        'comments.view',
+        'comments.create',
+        'comments.edit',
+        'comments.delete',
+      ],
+    }),
+    teamAuthorization,
+    createCommentsRouter()
+  )
+  router.use(
+    '/:issueRef/custom-field-values',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.view',
+    }),
+    teamAuthorization,
+    createCustomFieldValuesRouter()
+  )
 
   router.get(
     '/',
@@ -20,6 +46,7 @@ export function createIssuesRouter(): Router {
       module: 'issues',
       permission: 'issues.view',
     }),
+    teamAuthorization,
     controller.list
   )
   router.post(
@@ -28,6 +55,7 @@ export function createIssuesRouter(): Router {
       module: 'issues',
       permission: 'issues.create',
     }),
+    teamAuthorization,
     controller.create
   )
   router.get(
@@ -36,6 +64,7 @@ export function createIssuesRouter(): Router {
       module: 'issues',
       permission: 'issues.view',
     }),
+    teamAuthorization,
     controller.retrieve
   )
   router.patch(
@@ -44,6 +73,7 @@ export function createIssuesRouter(): Router {
       module: 'issues',
       permission: 'issues.edit',
     }),
+    teamAuthorization,
     controller.update
   )
   router.post(
@@ -64,57 +94,57 @@ export function createIssuesRouter(): Router {
   )
   router.delete(
     '/:issueRef',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     controller.remove
   )
   router.patch(
     '/:issueRef/client-visibility',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     controller.setVisibility
   )
   router.get(
     '/:issueRef/events',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     controller.listEvents
   )
   router.get(
     '/:issueRef/relations',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.listRelations
   )
   router.post(
     '/:issueRef/relations',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.createRelation
   )
   router.delete(
     '/:issueRef/relations/:id',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.removeRelation
   )
   router.get(
     '/:issueRef/dependencies',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.listDependencies
   )
   router.post(
     '/:issueRef/dependencies',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.createDependency
   )
   router.post(
     '/:issueRef/dependencies/schedule-suggestion',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.suggestSchedule
   )
   router.patch(
     '/:issueRef/dependencies/:id',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.updateDependency
   )
   router.delete(
     '/:issueRef/dependencies/:id',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), teamAuthorization],
     issueLinksController.removeDependency
   )
 

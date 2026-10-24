@@ -21,6 +21,7 @@ export type ProjectRow = {
   slug: string
   description: string | null
   leadUserId: string | null
+  leadMembershipId: string | null
   status: string
   health: string
   startDate: bigint | number | null
@@ -55,6 +56,7 @@ export type SerializedProject = {
   slug: string
   description: string | null
   leadUserId: string | null
+  leadMembershipId: string | null
   status: string
   health: string
   startDate: number | null
@@ -116,6 +118,7 @@ export function serializeProject(
     slug: row.slug,
     description: row.description,
     leadUserId: row.leadUserId,
+    leadMembershipId: row.leadMembershipId,
     status: row.status,
     health: row.health,
     startDate: nullableFromDbUnixSeconds(row.startDate),

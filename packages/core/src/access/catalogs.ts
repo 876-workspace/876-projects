@@ -39,7 +39,10 @@ function modules(drafts: readonly ModuleDraft[]) {
     permissions: draft.actions.map((action, actionIndex) => ({
       action,
       label: `${titleCase(action)} ${draft.label}`,
-      isDangerous: action === 'delete' || action === 'danger-zone',
+      isDangerous:
+        action === 'delete' ||
+        action === 'danger-zone' ||
+        action === 'claim-ownership',
       position: actionIndex,
     })),
   }))
@@ -250,6 +253,13 @@ export const projectsPermissionCatalog: AppPermissionCatalog =
       crud('comments', 'Comments'),
       crud('labels', 'Labels'),
       crud('members', 'Members'),
+      moduleActions(PROJECTS_MODULES.teams, [
+        'view',
+        'create',
+        'edit',
+        'claim-ownership',
+        'manage-hierarchy',
+      ]),
       moduleActions(PROJECTS_MODULES.reports, ['view']),
       { key: 'docs', label: 'Docs', actions: ['maintain'] },
       { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },

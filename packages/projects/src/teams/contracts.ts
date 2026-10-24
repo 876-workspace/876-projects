@@ -65,8 +65,9 @@ export const createTeamSchema = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .nullable()
     .optional(),
-  // Closed/private are deliberately unavailable until every content surface is gated.
-  accessMode: z.literal('open').default('open'),
+  // The API accepts the complete contract, while its server-side feature and
+  // entitlement gates keep Closed/Private unavailable until auth rollout.
+  accessMode: teamAccessModeSchema.default('open'),
   nonMemberAccess: nonMemberAccessSchema.default('contribute'),
   allowGuests: z.boolean().default(false),
   timezone: z.string().max(100).nullable().optional(),
@@ -75,7 +76,7 @@ export const updateTeamSchema = z
   .strictObject({
     ...createTeamSchema.omit({ key: true, slug: true }).shape,
     // Creation defaults must never reset settings on a partial update.
-    accessMode: z.literal('open'),
+    accessMode: teamAccessModeSchema,
     nonMemberAccess: nonMemberAccessSchema,
     allowGuests: z.boolean(),
   })
@@ -90,6 +91,30 @@ export const teamMemberInputSchema = z.strictObject({
 export type CreateTeamInput = z.input<typeof createTeamSchema>
 export type UpdateTeamInput = z.infer<typeof updateTeamSchema>
 
+export const teamHierarchyPreviewSchema = z.object({
+  change: z.object({
+    teamId: z.string(),
+    fromParentTeamId: z.string().nullable(),
+    toParentTeamId: z.string().nullable(),
+    affectedTeamIds: z.array(z.string()),
+    currentDepth: z.number().int(),
+    resultingDepth: z.number().int(),
+  }),
+  teamUpdatedAt: z.number(),
+  membershipEffects: z.object({
+    eligibleDescendantMemberships: z.number().int(),
+    guestMembershipsExempt: z.number().int(),
+    ineligibleMemberships: z.number().int(),
+    parentMembershipSourcesAdded: z.number().int(),
+    parentMembershipSourcesRemoved: z.number().int(),
+  }),
+  inheritedConfigurations: z.object({
+    workflowConflicts: z.array(z.string()),
+    cycleConflicts: z.array(z.string()),
+  }),
+})
+export type TeamHierarchyPreview = z.infer<typeof teamHierarchyPreviewSchema>
+
 export type SerializedTeam = {
   object: 'projects.team'
   id: string
@@ -97,6 +122,7 @@ export type SerializedTeam = {
   name: string
   key: string
   slug: string
+  parentTeamId?: string | null
   description: string | null
   icon: string | null
   color: string | null
@@ -117,6 +143,7 @@ export const serializedTeamSchema = z.object({
   name: z.string(),
   key: z.string(),
   slug: z.string(),
+  parentTeamId: z.string().nullable().optional(),
   description: z.string().nullable(),
   icon: z.string().nullable(),
   color: z.string().nullable(),
@@ -146,6 +173,97 @@ export const serializedTeamMemberSchema = z.object({
       sourceId: z.string(),
       grantedRole: teamRoleSchema,
       createdAt: z.number(),
+    })
+  ),
+})
+
+export const serializedProjectTeamSchema = z.object({
+  object: z.literal('projects.project_team'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  teamId: z.string(),
+  role: z.enum(['lead', 'contributor']),
+  createdAt: z.number(),
+  team: serializedTeamSchema,
+})
+export type SerializedProjectTeam = z.infer<typeof serializedProjectTeamSchema>
+
+export const serializedTeamGroupBindingSchema = z.object({
+  object: z.literal('projects.team_group_binding'),
+  id: z.string(),
+  tenantId: z.string(),
+  teamId: z.string(),
+  orgGroupId: z.string(),
+  syncMode: z.literal('additive'),
+  onUnbind: z.enum(['remove_group_sourced', 'convert_to_direct']),
+  status: z.enum(['active', 'paused']),
+  lastSyncedAt: z.number().nullable(),
+  lastSyncStatus: z.enum(['success', 'failed']).nullable(),
+  lastSyncError: z.string().nullable(),
+  createdByMembershipId: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type SerializedTeamGroupBinding = z.infer<
+  typeof serializedTeamGroupBindingSchema
+>
+
+export const teamGroupSyncResultSchema = z.object({
+  groupId: z.string(),
+  addedMembershipCount: z.number().int().nonnegative(),
+  removedGroupSourceCount: z.number().int().nonnegative(),
+  retainedMembershipCount: z.number().int().nonnegative(),
+  skippedIneligibleCount: z.number().int().nonnegative(),
+  lastSyncedAt: z.number(),
+})
+export const teamGroupUnbindPreviewSchema = z.object({
+  bindingId: z.string(),
+  groupId: z.string(),
+  affectedMemberships: z.number().int().nonnegative(),
+  retainedMemberships: z.number().int().nonnegative(),
+  membershipLosses: z.number().int().nonnegative(),
+  convertibleMemberships: z.number().int().nonnegative(),
+  members: z.array(
+    z.object({
+      membershipId: z.string(),
+      roleBefore: teamRoleSchema,
+      retainedByOtherSource: z.boolean(),
+      roleAfterRemoval: teamRoleSchema.nullable(),
+      wouldConvertToDirect: z.boolean(),
+    })
+  ),
+})
+export const teamGroupUnbindResultSchema = z.object({
+  bindingId: z.string(),
+  groupId: z.string(),
+  choice: z.enum(['remove_group_sourced', 'convert_to_direct']),
+  convertedMembershipCount: z.number().int().nonnegative(),
+  retainedMembershipCount: z.number().int().nonnegative(),
+  removedMembershipCount: z.number().int().nonnegative(),
+})
+
+export const projectsPeopleProjectionSchema = z.object({
+  membershipId: z.string(),
+  status: z.string(),
+  memberType: z.enum(['member', 'guest', 'unknown']),
+  projectsAccess: z.boolean(),
+  teams: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      key: z.string(),
+      role: teamRoleSchema,
+      sources: z.array(
+        z.object({ sourceType: z.string(), sourceId: z.string() })
+      ),
+    })
+  ),
+  projects: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      role: z.enum(['lead', 'editor', 'viewer']),
     })
   ),
 })

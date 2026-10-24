@@ -153,7 +153,7 @@ describe('resources — issues', () => {
     )
   })
 
-  it('list maps updatedSince → updated_since and startingAfter → starting_after', async () => {
+  it('list maps updatedSince, Team filters and startingAfter to the API query', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({
         object: 'list',
@@ -166,13 +166,14 @@ describe('resources — issues', () => {
 
     const result = await client.issues.list('org_1', {
       updatedSince: 1700000000,
+      teamId: 'team_platform',
       startingAfter: 'iss_start_1',
     })
     expect(result.data?.object).toBe('list')
     expect(result.error).toBeNull()
 
     expect(fetch).toHaveBeenCalledWith(
-      'http://projects.test/v1/organizations/org_1/issues?updated_since=1700000000&starting_after=iss_start_1',
+      'http://projects.test/v1/organizations/org_1/issues?team_id=team_platform&updated_since=1700000000&starting_after=iss_start_1',
       {
         method: 'GET',
         headers: {

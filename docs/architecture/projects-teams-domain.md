@@ -19,7 +19,7 @@ Group sources never grant ownership. Direct removal retains Group-derived
 membership. Every mutation locks the Team row before changing owners or sources.
 External offboarding is detected against a fresh Core directory snapshot.
 
-Ownerless recovery requires `projects.team.claim_ownership`. Metadata discovery
+Ownerless recovery requires `teams.claim-ownership`. Metadata discovery
 does not confer content access. Claiming explicitly creates a direct owner source
 and an audit event in one transaction. Recovery also supports retired ownerless
 Teams so their history does not become permanently unmanageable. Notification

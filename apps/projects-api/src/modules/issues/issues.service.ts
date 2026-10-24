@@ -266,7 +266,8 @@ async function resolveCreateType(
 
 export async function list(
   organizationId: string,
-  query: ListIssuesQuery
+  query: ListIssuesQuery,
+  readableTeamIds?: readonly string[]
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -304,6 +305,7 @@ export async function list(
 
   const options: repository.ListIssuesOptions = {
     project: query.project,
+    team: query.team ?? query.team_id,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
     workKind,
@@ -330,6 +332,7 @@ export async function list(
     limit,
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,
+    readableTeamIds,
   }
 
   const rows = await repository.list(tenant.id, options)
@@ -337,6 +340,7 @@ export async function list(
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(tenant.id, {
     project: query.project,
+    team: query.team ?? query.team_id,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
     workKind,
@@ -359,6 +363,7 @@ export async function list(
     includeDeleted,
     includeArchived: query.include_archived === 'true',
     creator: query.creator,
+    readableTeamIds,
   })
 
   const issueIds = pagedRows.map((row) => row.id)
@@ -522,14 +527,19 @@ export async function create(
 
   try {
     createdRow = await repository.transaction(async (tx) => {
+      if (body.teamId && !targetProject)
+        throw new IssueMutationError(getError('projects/team-not-in-project'))
       const allocation = targetProject
-        ? await tx.allocateIssueNumber(targetProject.id)
+        ? await tx.allocateIssueNumber(targetProject.id, body.teamId)
         : await tx.allocateWorkspaceIssueNumber(tenant.id)
+      if (!allocation)
+        throw new IssueMutationError(getError('projects/team-not-in-project'))
       const identifier = `${allocation.key}-${allocation.number}`
       const issue = await tx.createIssue({
         id: issueId,
         tenantId: tenant.id,
         projectId: allocation.projectId,
+        ...(allocation.teamId ? { teamId: allocation.teamId } : {}),
         number: allocation.number,
         identifier,
         title: body.title.trim(),
@@ -774,6 +784,18 @@ export async function update(
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
+  const targetTeamId = body.teamId ?? existing.teamId ?? undefined
+  const teamChanged =
+    body.teamId !== undefined && body.teamId !== (existing.teamId ?? undefined)
+  const validateTeamAssociation = Boolean(
+    targetTeamId &&
+    (body.teamId !== undefined || targetProjectId !== existing.projectId)
+  )
+  if (
+    teamChanged &&
+    (existing.parentIssueId || (existing._count?.children ?? 0) > 0)
+  )
+    return { data: null, error: getError('projects/invalid-request') }
   const targetStatus =
     body.status === undefined
       ? null
@@ -926,6 +948,7 @@ export async function update(
     type: string
     fromValue: string | null
     toValue: string | null
+    metadata?: Prisma.InputJsonValue
   }> = []
 
   for (const [field, type] of [
@@ -1038,6 +1061,33 @@ export async function update(
     })
   }
 
+  if (teamChanged && body.teamId) {
+    eventsToWrite.push({
+      type: 'issue.team_changed',
+      fromValue: existing.teamId ?? null,
+      toValue: body.teamId,
+      metadata: {
+        fromTeamId: existing.teamId ?? null,
+        toTeamId: body.teamId,
+        statusBefore: existing.status,
+        statusAfter: body.status ?? existing.status,
+        cycleBefore: existing.cycleId ?? null,
+        cycleAfter:
+          body.cycleId === undefined
+            ? (existing.cycleId ?? null)
+            : body.cycleId,
+        removedLabels: [],
+        assigneeBefore: existing.assigneeUserId,
+        assigneeAfter:
+          body.assigneeUserId === undefined
+            ? existing.assigneeUserId
+            : body.assigneeUserId,
+        projectBefore: existing.projectId,
+        projectAfter: targetProjectId,
+      },
+    })
+  }
+
   if (
     body.milestoneId !== undefined &&
     (existing.milestoneId ?? null) !== (targetMilestone?.id ?? null)
@@ -1124,6 +1174,7 @@ export async function update(
 
   const updateParams: repository.UpdateIssueParams = { updatedAt: timestamp }
   if (newProjectId !== undefined) updateParams.projectId = newProjectId
+  if (teamChanged && body.teamId) updateParams.teamId = body.teamId
   if (body.title !== undefined) updateParams.title = body.title.trim()
   if (body.summary !== undefined)
     updateParams.summary = body.summary?.trim() || null
@@ -1187,6 +1238,14 @@ export async function update(
           throw new IssueMutationError(getError('projects/issue-not-found'))
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
       }
+      // Team-owned Issues must stay on a Project that the Team is attached to.
+      if (
+        validateTeamAssociation &&
+        targetTeamId &&
+        (!targetProjectId ||
+          !(await tx.teamIsActiveOnProject(targetProjectId, targetTeamId)))
+      )
+        throw new IssueMutationError(getError('projects/team-not-in-project'))
       const issue = await tx.updateIssue(existing.id, updateParams)
 
       if (resolvedLabelIds !== undefined)
@@ -1201,6 +1260,7 @@ export async function update(
           type: event.type,
           fromValue: event.fromValue,
           toValue: event.toValue,
+          ...(event.metadata ? { metadata: event.metadata } : {}),
           createdAt: timestamp,
         })
       }
@@ -1738,6 +1798,8 @@ export async function createIssueInTransaction(
   const allocation = params.projectId
     ? await repo.allocateIssueNumber(params.projectId)
     : await repo.allocateWorkspaceIssueNumber(params.tenantId)
+  if (!allocation)
+    throw new IssueMutationError(getError('projects/team-not-in-project'))
   const issue = await repo.createIssue({
     ...params,
     creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
@@ -1745,6 +1807,7 @@ export async function createIssueInTransaction(
     creatorActorId: actor.id ?? null,
     ...issueLifecycle(state.category, params.createdAt),
     startedAt: state.category === 'started' ? params.createdAt : null,
+    ...(allocation.teamId ? { teamId: allocation.teamId } : {}),
     number: allocation.number,
     identifier: `${allocation.key}-${allocation.number}`,
   })

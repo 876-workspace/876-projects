@@ -8,7 +8,7 @@ describe('projectsPermissionCatalog', () => {
     expect(projectsPermissionCatalog.app).toBe('876-projects')
   })
 
-  it('declares exactly the ten permission groups in declaration order', () => {
+  it('declares permission groups in stable order', () => {
     expect(
       projectsPermissionCatalog.modules.map((module) => module.key)
     ).toEqual([
@@ -19,6 +19,7 @@ describe('projectsPermissionCatalog', () => {
       'comments',
       'labels',
       'members',
+      'teams',
       'reports',
       'docs',
       'settings',
@@ -65,8 +66,8 @@ describe('projectsPermissionCatalog', () => {
 
   it('declares unique permission keys across the whole catalog', () => {
     const keys = projectsPermissionCatalog.permissions.map((p) => p.key)
-    expect(keys).toHaveLength(32)
-    expect(new Set(keys).size).toBe(32)
+    expect(keys).toHaveLength(37)
+    expect(new Set(keys).size).toBe(37)
   })
 
   it('gates Docs maintenance behind docs.maintain, separate from reading', () => {
@@ -78,6 +79,13 @@ describe('projectsPermissionCatalog', () => {
     expect(keys.has('docs.view')).toBe(false)
   })
 
+  it('grants hierarchy changes a dedicated organization-level permission', () => {
+    const keys = new Set(
+      projectsPermissionCatalog.permissions.map((permission) => permission.key)
+    )
+    expect(keys.has('teams.manage-hierarchy')).toBe(true)
+  })
+
   it('flags destructive delete permissions as isDangerous', () => {
     const dangerousKeys = [
       'projects.delete',
@@ -85,6 +93,7 @@ describe('projectsPermissionCatalog', () => {
       'comments.delete',
       'labels.delete',
       'members.delete',
+      'teams.claim-ownership',
     ]
 
     for (const key of dangerousKeys) {
@@ -115,7 +124,7 @@ describe('projectsPermissionCatalog', () => {
     const positions = projectsPermissionCatalog.modules.map(
       (module) => module.position
     )
-    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   })
 
   it('registers projectsPermissionCatalog in appPermissionCatalogs under 876-projects', () => {

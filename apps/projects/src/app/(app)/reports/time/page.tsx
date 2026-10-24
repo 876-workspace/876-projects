@@ -36,7 +36,7 @@ export default async function TimeReportPage({ searchParams }: Props) {
     module: ['reports', 'time-tracking'],
     permission: 'projects.view',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const query = await searchParams
   const period = resolvePeriod(query)
   const groupBy = parseReportGroup(query.groupBy)
@@ -95,7 +95,12 @@ export default async function TimeReportPage({ searchParams }: Props) {
             </ProjectsCard>
           }
         >
-          <TimeReportData orgId={orgId} period={period} groupBy={groupBy} />
+          <TimeReportData
+            orgId={orgId}
+            userId={userId}
+            period={period}
+            groupBy={groupBy}
+          />
         </Suspense>
       </div>
     </div>

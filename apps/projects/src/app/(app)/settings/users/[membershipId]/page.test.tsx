@@ -22,6 +22,10 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 vi.mock('@/lib/clients/workspace', () => ({
   getWorkspace: mocks.getWorkspace,
 }))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: vi.fn(async () => null),
+}))
+vi.mock('@/lib/clients/projects', () => ({ projects: { teams: {} } }))
 vi.mock('../_data', () => ({
   loadMember: mocks.loadMember,
   loadUsers: mocks.loadUsers,

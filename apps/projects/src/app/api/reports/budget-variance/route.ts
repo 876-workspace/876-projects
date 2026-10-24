@@ -10,6 +10,7 @@ import {
 } from '@/app/api/_lib/reporting-api'
 import { reportFormatSchema, unixSecondsSchema } from '@/types/reporting'
 import { requireApiAccess } from '@/lib/auth/api-permission'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
@@ -28,6 +29,16 @@ export async function GET(request: Request) {
   })
   if (auth.response) return auth.response
 
+  const actorMembershipId = await resolveTeamActorMembershipId(
+    auth.orgId,
+    auth.userId
+  )
+  if (!actorMembershipId)
+    return apiJson(
+      { error: 'Your organization Membership could not be verified.' },
+      { status: 503 }
+    )
+
   const parsed = budgetVarianceQuerySchema.safeParse(searchParamsOf(request))
   if (!parsed.success || parsed.data.to <= parsed.data.from)
     return apiJson({ error: 'Enter a valid report period.' }, { status: 422 })
@@ -38,6 +49,7 @@ export async function GET(request: Request) {
     const csv = await projects.reports.budgetVariance(auth.orgId, {
       from,
       to,
+      actorMembershipId,
       format: 'csv',
     })
     if (csv.error || csv.data === null)
@@ -48,7 +60,11 @@ export async function GET(request: Request) {
     return csvDownload(csv.data, 'budget-variance-report.csv')
   }
 
-  const result = await projects.reports.budgetVariance(auth.orgId, { from, to })
+  const result = await projects.reports.budgetVariance(auth.orgId, {
+    from,
+    to,
+    actorMembershipId,
+  })
   if (result.error || !result.data)
     return serviceFailure(
       result.error,

@@ -31,10 +31,10 @@ model AiOrganization {
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
-  providers        AiProvider[]
-  harnesses        AiHarness[]
-  modelLinks       AiModelOrganization[]
-  developedModels  AiModel[]             @relation("ModelDeveloper")
+  providers       AiProvider[]
+  harnesses       AiHarness[]
+  modelLinks      AiModelOrganization[]
+  developedModels AiModel[]             @relation("ModelDeveloper")
 
   @@map("projects_ai_organizations")
 }
@@ -47,56 +47,56 @@ model AiProvider {
   organizationKey  String? @map("organization_key")
   websiteUrl       String? @map("website_url")
   documentationUrl String? @map("documentation_url")
-  sourceKey String? @map("source_key")
+  sourceKey        String? @map("source_key")
   createdAt        BigInt  @map("created_at")
   updatedAt        BigInt  @map("updated_at")
 
-  organization AiOrganization? @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
-  models       AiModel[]
-  harnesses    AiHarness[]
-  routes       AiRoute[]
+  organization   AiOrganization?       @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
+  models         AiModel[]
+  harnesses      AiHarness[]
+  routes         AiRoute[]
   providerModels AiProviderModel[]
-  pricing AiModelRoutePricing[]
+  pricing        AiModelRoutePricing[]
 
   @@index([organizationKey])
   @@map("projects_ai_providers")
 }
 
 model AiModel {
-  id                 String  @id
-  key                String  @unique
+  id                 String   @id
+  key                String   @unique
   name               String
-  providerKey        String  @map("provider_key")
-  iconKey            String? @map("icon_key")
+  providerKey        String   @map("provider_key")
+  iconKey            String?  @map("icon_key")
   aliases            String[] @map("aliases")
   family             String?
-  upstreamModelId    String? @map("upstream_model_id")
-  developerOrgKey    String? @map("developer_org_key")
-  lifecycle          String  @default("unknown")
-  recordClass        String  @default("canonical") @map("record_class")
-  verificationStatus String  @default("unverified") @map("verification_status")
+  upstreamModelId    String?  @map("upstream_model_id")
+  developerOrgKey    String?  @map("developer_org_key")
+  lifecycle          String   @default("unknown")
+  recordClass        String   @default("canonical") @map("record_class")
+  verificationStatus String   @default("unverified") @map("verification_status")
   capabilities       Json?
-  contextWindow      Int?    @map("context_window")
-  maxOutputTokens    Int?    @map("max_output_tokens")
-  releasedAt         BigInt? @map("released_at")
-  deprecatedAt       BigInt? @map("deprecated_at")
-  documentationUrl   String? @map("documentation_url")
-  sourceKey          String? @map("source_key")
-  firstSeenAt        BigInt? @map("first_seen_at")
-  lastSeenAt         BigInt? @map("last_seen_at")
-  lastVerifiedAt     BigInt? @map("last_verified_at")
+  contextWindow      Int?     @map("context_window")
+  maxOutputTokens    Int?     @map("max_output_tokens")
+  releasedAt         BigInt?  @map("released_at")
+  deprecatedAt       BigInt?  @map("deprecated_at")
+  documentationUrl   String?  @map("documentation_url")
+  sourceKey          String?  @map("source_key")
+  firstSeenAt        BigInt?  @map("first_seen_at")
+  lastSeenAt         BigInt?  @map("last_seen_at")
+  lastVerifiedAt     BigInt?  @map("last_verified_at")
   metadata           Json?
-  createdAt          BigInt  @map("created_at")
-  updatedAt          BigInt  @map("updated_at")
+  createdAt          BigInt   @map("created_at")
+  updatedAt          BigInt   @map("updated_at")
 
-  provider         AiProvider       @relation(fields: [providerKey], references: [key], onDelete: Cascade)
-  developerOrg     AiOrganization?  @relation("ModelDeveloper", fields: [developerOrgKey], references: [key], onDelete: SetNull)
-  organizations    AiModelOrganization[]
-  aliasRecords    AiModelAlias[]
-  harnessModels    AiHarnessModel[]
-  observations     AiModelObservation[]
+  provider       AiProvider            @relation(fields: [providerKey], references: [key], onDelete: Cascade)
+  developerOrg   AiOrganization?       @relation("ModelDeveloper", fields: [developerOrgKey], references: [key], onDelete: SetNull)
+  organizations  AiModelOrganization[]
+  aliasRecords   AiModelAlias[]
+  harnessModels  AiHarnessModel[]
+  observations   AiModelObservation[]
   providerModels AiProviderModel[]
-  pricing AiModelRoutePricing[]
+  pricing        AiModelRoutePricing[]
 
   @@index([providerKey])
   @@index([developerOrgKey])
@@ -106,12 +106,12 @@ model AiModel {
 }
 
 model AiModelOrganization {
-  id             String  @id
-  modelKey       String  @map("model_key")
-  organizationKey String @map("organization_key")
-  role           String  @default("developer")
-  isPrimary      Boolean @default(false) @map("is_primary")
-  createdAt      BigInt  @map("created_at")
+  id              String  @id
+  modelKey        String  @map("model_key")
+  organizationKey String  @map("organization_key")
+  role            String  @default("developer")
+  isPrimary       Boolean @default(false) @map("is_primary")
+  createdAt       BigInt  @map("created_at")
 
   model        AiModel        @relation(fields: [modelKey], references: [key], onDelete: Cascade)
   organization AiOrganization @relation(fields: [organizationKey], references: [key], onDelete: Cascade)
@@ -121,31 +121,31 @@ model AiModelOrganization {
 }
 
 model AiHarness {
-  id                 String  @id
-  key                String  @unique
+  id                 String   @id
+  key                String   @unique
   name               String
-  iconKey            String? @map("icon_key")
-  providerKey        String? @map("provider_key")
+  iconKey            String?  @map("icon_key")
+  providerKey        String?  @map("provider_key")
   capabilities       String[] @map("capabilities")
-  kind               String? @map("kind")
-  status             String  @default("active")
-  organizationKey    String? @map("organization_key")
-  websiteUrl         String? @map("website_url")
-  documentationUrl   String? @map("documentation_url")
+  kind               String?  @map("kind")
+  status             String   @default("active")
+  organizationKey    String?  @map("organization_key")
+  websiteUrl         String?  @map("website_url")
+  documentationUrl   String?  @map("documentation_url")
   openSource         Boolean? @map("open_source")
-  repositoryUrl      String? @map("repository_url")
-  discoveryAdapter   String? @map("discovery_adapter")
-  verificationStatus String  @default("unverified") @map("verification_status")
-  sourceKey          String? @map("source_key")
-  firstSeenAt        BigInt? @map("first_seen_at")
-  lastSeenAt         BigInt? @map("last_seen_at")
-  lastVerifiedAt     BigInt? @map("last_verified_at")
-  createdAt          BigInt  @map("created_at")
-  updatedAt          BigInt  @map("updated_at")
+  repositoryUrl      String?  @map("repository_url")
+  discoveryAdapter   String?  @map("discovery_adapter")
+  verificationStatus String   @default("unverified") @map("verification_status")
+  sourceKey          String?  @map("source_key")
+  firstSeenAt        BigInt?  @map("first_seen_at")
+  lastSeenAt         BigInt?  @map("last_seen_at")
+  lastVerifiedAt     BigInt?  @map("last_verified_at")
+  createdAt          BigInt   @map("created_at")
+  updatedAt          BigInt   @map("updated_at")
 
-  provider     AiProvider?    @relation(fields: [providerKey], references: [key], onDelete: SetNull)
-  organization AiOrganization? @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
-  routes       AiHarnessRoute[]
+  provider      AiProvider?      @relation(fields: [providerKey], references: [key], onDelete: SetNull)
+  organization  AiOrganization?  @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
+  routes        AiHarnessRoute[]
   harnessModels AiHarnessModel[]
 
   @@index([organizationKey])
@@ -163,20 +163,20 @@ model AiRoute {
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
-  gatewayProvider AiProvider?      @relation(fields: [gatewayProviderKey], references: [key], onDelete: SetNull)
+  gatewayProvider AiProvider?           @relation(fields: [gatewayProviderKey], references: [key], onDelete: SetNull)
   harnesses       AiHarnessRoute[]
-  providerModels AiProviderModel[]
-  pricing AiModelRoutePricing[]
+  providerModels  AiProviderModel[]
+  pricing         AiModelRoutePricing[]
 
   @@map("projects_ai_routes")
 }
 
 model AiHarnessRoute {
-  id          String @id
-  harnessKey  String @map("harness_key")
-  routeKey    String @map("route_key")
+  id          String  @id
+  harnessKey  String  @map("harness_key")
+  routeKey    String  @map("route_key")
   providerKey String? @map("provider_key")
-  createdAt   BigInt @map("created_at")
+  createdAt   BigInt  @map("created_at")
 
   harness AiHarness @relation(fields: [harnessKey], references: [key], onDelete: Cascade)
   route   AiRoute   @relation(fields: [routeKey], references: [key], onDelete: Cascade)
@@ -215,25 +215,26 @@ model AiHarnessModel {
 }
 
 model AiProviderModel {
-  id String @id
-  providerKey String @map("provider_key")
-  modelKey String @map("model_key")
-  routeKey String? @map("route_key")
-  routeIdentity String @default("") @map("route_identity")
-  rawModelIdentifier String @map("raw_model_identifier")
-  optionDescriptors Json @default("[]") @map("option_descriptors")
-  status String @default("active")
-  sourceKey String? @map("source_key")
-  firstSeenAt BigInt? @map("first_seen_at")
-  lastSeenAt BigInt? @map("last_seen_at")
-  lastVerifiedAt BigInt? @map("last_verified_at")
-  metadata Json?
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
-  provider AiProvider @relation(fields: [providerKey], references: [key], onDelete: Cascade)
-  model AiModel @relation(fields: [modelKey], references: [key], onDelete: Cascade)
-  route AiRoute? @relation(fields: [routeKey], references: [key], onDelete: Cascade)
-  source AiCatalogSource? @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
+  id                 String           @id
+  providerKey        String           @map("provider_key")
+  modelKey           String           @map("model_key")
+  routeKey           String?          @map("route_key")
+  routeIdentity      String           @default("") @map("route_identity")
+  rawModelIdentifier String           @map("raw_model_identifier")
+  optionDescriptors  Json             @default("[]") @map("option_descriptors")
+  status             String           @default("active")
+  sourceKey          String?          @map("source_key")
+  firstSeenAt        BigInt?          @map("first_seen_at")
+  lastSeenAt         BigInt?          @map("last_seen_at")
+  lastVerifiedAt     BigInt?          @map("last_verified_at")
+  metadata           Json?
+  createdAt          BigInt           @map("created_at")
+  updatedAt          BigInt           @map("updated_at")
+  provider           AiProvider       @relation(fields: [providerKey], references: [key], onDelete: Cascade)
+  model              AiModel          @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+  route              AiRoute?         @relation(fields: [routeKey], references: [key], onDelete: Cascade)
+  source             AiCatalogSource? @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
+
   @@unique([providerKey, routeIdentity, rawModelIdentifier], map: "projects_ai_provider_model_identity_key")
   @@index([modelKey])
   @@map("projects_ai_provider_models")
@@ -244,21 +245,21 @@ model AiProviderModel {
 // changing; tenant aliases cover private deployments without polluting the
 // global catalogue.
 model AiModelAlias {
-  id          String  @id
-  modelKey    String  @map("model_key")
-  alias       String
-  scope       String  @default("global")
-  tenantId    String? @map("tenant_id")
-  tenantIdentity String @default("") @map("tenant_identity")
-  harnessIdentity String @default("") @map("harness_identity")
-  routeIdentity String @default("") @map("route_identity")
-  harnessKey  String? @map("harness_key")
-  routeKey    String? @map("route_key")
-  sourceKey   String? @map("source_key")
-  createdAt   BigInt  @map("created_at")
-  lastSeenAt  BigInt  @map("last_seen_at")
+  id              String  @id
+  modelKey        String  @map("model_key")
+  alias           String
+  scope           String  @default("global")
+  tenantId        String? @map("tenant_id")
+  tenantIdentity  String  @default("") @map("tenant_identity")
+  harnessIdentity String  @default("") @map("harness_identity")
+  routeIdentity   String  @default("") @map("route_identity")
+  harnessKey      String? @map("harness_key")
+  routeKey        String? @map("route_key")
+  sourceKey       String? @map("source_key")
+  createdAt       BigInt  @map("created_at")
+  lastSeenAt      BigInt  @map("last_seen_at")
 
-  model AiModel @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+  model  AiModel @relation(fields: [modelKey], references: [key], onDelete: Cascade)
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([scope, tenantIdentity, harnessIdentity, routeIdentity, alias], map: "projects_ai_alias_identity_key")
@@ -270,14 +271,14 @@ model AiModelAlias {
 // The same canonical entity referenced by external sources (provider APIs,
 // aggregators, harness discovery) without duplicating the canonical record.
 model AiCatalogExternalRef {
-  id           String @id
-  entityType   String @map("entity_type")
-  entityKey    String @map("entity_key")
-  sourceKey    String @map("source_key")
-  externalId   String @map("external_id")
-  externalUrl  String? @map("external_url")
-  firstSeenAt  BigInt @map("first_seen_at")
-  lastSeenAt   BigInt @map("last_seen_at")
+  id          String  @id
+  entityType  String  @map("entity_type")
+  entityKey   String  @map("entity_key")
+  sourceKey   String  @map("source_key")
+  externalId  String  @map("external_id")
+  externalUrl String? @map("external_url")
+  firstSeenAt BigInt  @map("first_seen_at")
+  lastSeenAt  BigInt  @map("last_seen_at")
 
   @@unique([entityType, sourceKey, externalId])
   @@index([entityType, entityKey])
@@ -285,40 +286,40 @@ model AiCatalogExternalRef {
 }
 
 model AiCatalogSource {
-  id                    String  @id
-  key                   String  @unique
-  name                  String
-  type                  String
-  enabled               Boolean @default(true)
-  priority              Int     @default(100)
-  lastSyncAt            BigInt? @map("last_sync_at")
-  lastSuccessfulSyncAt  BigInt? @map("last_successful_sync_at")
-  metadata              Json?
-  createdAt             BigInt  @map("created_at")
-  updatedAt             BigInt  @map("updated_at")
+  id                   String  @id
+  key                  String  @unique
+  name                 String
+  type                 String
+  enabled              Boolean @default(true)
+  priority             Int     @default(100)
+  lastSyncAt           BigInt? @map("last_sync_at")
+  lastSuccessfulSyncAt BigInt? @map("last_successful_sync_at")
+  metadata             Json?
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
-  syncRuns AiCatalogSyncRun[]
+  syncRuns       AiCatalogSyncRun[]
   providerModels AiProviderModel[]
-  pricing AiModelRoutePricing[]
+  pricing        AiModelRoutePricing[]
 
   @@map("projects_ai_catalog_sources")
 }
 
 model AiCatalogSyncRun {
-  id              String  @id
-  sourceKey       String  @map("source_key")
-  startedAt       BigInt  @map("started_at")
-  completedAt     BigInt? @map("completed_at")
-  status          String  @default("running")
-  entitiesSeen    Int     @default(0) @map("entities_seen")
-  entitiesCreated Int     @default(0) @map("entities_created")
-  entitiesUpdated Int     @default(0) @map("entities_updated")
-  entitiesUnchanged Int   @default(0) @map("entities_unchanged")
-  entitiesSkippedByPrecedence Int @default(0) @map("entities_skipped_by_precedence")
-  aliasesAdded    Int     @default(0) @map("aliases_added")
-  conflicts       Int     @default(0)
-  failures        Int     @default(0)
-  errorSummary    String? @map("error_summary")
+  id                          String  @id
+  sourceKey                   String  @map("source_key")
+  startedAt                   BigInt  @map("started_at")
+  completedAt                 BigInt? @map("completed_at")
+  status                      String  @default("running")
+  entitiesSeen                Int     @default(0) @map("entities_seen")
+  entitiesCreated             Int     @default(0) @map("entities_created")
+  entitiesUpdated             Int     @default(0) @map("entities_updated")
+  entitiesUnchanged           Int     @default(0) @map("entities_unchanged")
+  entitiesSkippedByPrecedence Int     @default(0) @map("entities_skipped_by_precedence")
+  aliasesAdded                Int     @default(0) @map("aliases_added")
+  conflicts                   Int     @default(0)
+  failures                    Int     @default(0)
+  errorSummary                String? @map("error_summary")
 
   source AiCatalogSource @relation(fields: [sourceKey], references: [key], onDelete: Cascade)
 
@@ -330,33 +331,33 @@ model AiCatalogSyncRun {
 // out of AiModel while remaining reportable; later syncs reconcile them
 // retroactively without rewriting raw execution identifiers.
 model AiModelObservation {
-  id                   String  @id
-  tenantId             String? @map("tenant_id")
-  tenantIdentity       String @default("") @map("tenant_identity")
-  harnessIdentity      String @default("") @map("harness_identity")
-  routeIdentity        String @default("") @map("route_identity")
-  rawModelIdentifier   String  @map("raw_model_identifier")
-  normalizedIdentifier String @map("normalized_identifier")
-  harnessKey           String? @map("harness_key")
-  routeKey             String? @map("route_key")
-  reportedProviderKey  String? @map("reported_provider_key")
-  providerIdentity     String @default("") @map("provider_identity")
-  firstSeenAt          BigInt  @map("first_seen_at")
-  lastSeenAt           BigInt  @map("last_seen_at")
-  occurrenceCount      Int     @default(1) @map("occurrence_count")
-  resolvedModelId      String? @map("resolved_model_id")
-  resolvedModelKey     String? @map("resolved_model_key")
-  resolutionStatus     String  @default("unresolved") @map("resolution_status")
-  resolvedAt           BigInt? @map("resolved_at")
+  id                    String  @id
+  tenantId              String? @map("tenant_id")
+  tenantIdentity        String  @default("") @map("tenant_identity")
+  harnessIdentity       String  @default("") @map("harness_identity")
+  routeIdentity         String  @default("") @map("route_identity")
+  rawModelIdentifier    String  @map("raw_model_identifier")
+  normalizedIdentifier  String  @map("normalized_identifier")
+  harnessKey            String? @map("harness_key")
+  routeKey              String? @map("route_key")
+  reportedProviderKey   String? @map("reported_provider_key")
+  providerIdentity      String  @default("") @map("provider_identity")
+  firstSeenAt           BigInt  @map("first_seen_at")
+  lastSeenAt            BigInt  @map("last_seen_at")
+  occurrenceCount       Int     @default(1) @map("occurrence_count")
+  resolvedModelId       String? @map("resolved_model_id")
+  resolvedModelKey      String? @map("resolved_model_key")
+  resolutionStatus      String  @default("unresolved") @map("resolution_status")
+  resolvedAt            BigInt? @map("resolved_at")
   resolvedByUserId      String? @map("resolved_by_user_id")
   resolvedByExecutionId String? @map("resolved_by_execution_id")
-  resolutionNote       String? @map("resolution_note")
-  metadata             Json?
-  createdAt            BigInt  @map("created_at")
-  updatedAt            BigInt  @map("updated_at")
+  resolutionNote        String? @map("resolution_note")
+  metadata              Json?
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
 
   resolvedModel AiModel? @relation(fields: [resolvedModelId], references: [id], onDelete: SetNull)
-  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant        Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantIdentity, normalizedIdentifier, harnessIdentity, routeIdentity, providerIdentity], map: "projects_ai_observation_identity_key")
   @@index([resolutionStatus])
@@ -367,24 +368,24 @@ model AiModelObservation {
 // tier) so historical cost reports stay reproducible after price changes.
 // Never stored on AiModel directly: pricing varies by route and date.
 model AiModelRoutePricing {
-  id                      String  @id
-  modelKey                String  @map("model_key")
-  routeKey                String  @map("route_key")
-  providerKey             String? @map("provider_key")
-  serviceTier             String? @map("service_tier")
-  inputPerMillion         Decimal? @db.Decimal(18, 8) @map("input_per_million")
-  outputPerMillion        Decimal? @db.Decimal(18, 8) @map("output_per_million")
-  cachedInputPerMillion   Decimal? @db.Decimal(18, 8) @map("cached_input_per_million")
-  cacheWritePerMillion    Decimal? @db.Decimal(18, 8) @map("cache_write_per_million")
-  currency                String  @default("USD")
-  effectiveFrom           BigInt  @map("effective_from")
-  effectiveTo             BigInt? @map("effective_to")
-  sourceKey               String? @map("source_key")
-  createdAt               BigInt  @map("created_at")
-  model AiModel @relation(fields: [modelKey], references: [key], onDelete: Cascade)
-  route AiRoute @relation(fields: [routeKey], references: [key], onDelete: Cascade)
-  provider AiProvider? @relation(fields: [providerKey], references: [key], onDelete: Restrict)
-  source AiCatalogSource? @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
+  id                    String           @id
+  modelKey              String           @map("model_key")
+  routeKey              String           @map("route_key")
+  providerKey           String?          @map("provider_key")
+  serviceTier           String?          @map("service_tier")
+  inputPerMillion       Decimal?         @map("input_per_million") @db.Decimal(18, 8)
+  outputPerMillion      Decimal?         @map("output_per_million") @db.Decimal(18, 8)
+  cachedInputPerMillion Decimal?         @map("cached_input_per_million") @db.Decimal(18, 8)
+  cacheWritePerMillion  Decimal?         @map("cache_write_per_million") @db.Decimal(18, 8)
+  currency              String           @default("USD")
+  effectiveFrom         BigInt           @map("effective_from")
+  effectiveTo           BigInt?          @map("effective_to")
+  sourceKey             String?          @map("source_key")
+  createdAt             BigInt           @map("created_at")
+  model                 AiModel          @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+  route                 AiRoute          @relation(fields: [routeKey], references: [key], onDelete: Cascade)
+  provider              AiProvider?      @relation(fields: [providerKey], references: [key], onDelete: Restrict)
+  source                AiCatalogSource? @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
 
   @@index([modelKey, routeKey, effectiveFrom])
   @@map("projects_ai_model_route_pricing")

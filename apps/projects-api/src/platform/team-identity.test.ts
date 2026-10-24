@@ -23,7 +23,11 @@ vi.mock('./service-credential.js', () => ({
     }),
   }),
 }))
-import { loadCoreTeamPeople, resolveTeamFlags } from './team-identity.js'
+import {
+  clearTeamFlagCache,
+  loadCoreTeamPeople,
+  resolveTeamFlags,
+} from './team-identity.js'
 
 const member = {
   id: 'm1',
@@ -54,6 +58,8 @@ function page(data: unknown[], has_more = false) {
   }
 }
 beforeEach(() => {
+  clearTeamFlagCache()
+  features.mockReset()
   vi.stubEnv('API_URL', 'https://core.example')
   transport.mockImplementation(async (_runtime, input) =>
     input.path.startsWith('/memberships?') ? page([member]) : page([assignment])
@@ -125,5 +131,15 @@ describe('canonical Core People projection', () => {
     expect(await resolveTeamFlags('org1')).toEqual(
       new Set(['projects_teams_schema'])
     )
+  })
+  it('caches successful flag evaluations but not Core failures', async () => {
+    await resolveTeamFlags('org1')
+    await resolveTeamFlags('org1')
+    expect(features).toHaveBeenCalledOnce()
+
+    features.mockResolvedValue({ data: null, error: { code: 'core/down' } })
+    await expect(resolveTeamFlags('org2')).rejects.toThrow()
+    await expect(resolveTeamFlags('org2')).rejects.toThrow()
+    expect(features).toHaveBeenCalledTimes(3)
   })
 })

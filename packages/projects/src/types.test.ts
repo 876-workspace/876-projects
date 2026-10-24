@@ -301,6 +301,7 @@ describe('other schemas', () => {
       slug: 'platform',
       description: 'Platform engineering',
       leadUserId: 'usr_lead',
+      leadMembershipId: null,
       status: 'active',
       health: 'on-track',
       startDate: 1680000000,

@@ -28,7 +28,7 @@ export default async function BudgetVarianceReportPage({
     module: ['reports', 'project-finance', 'time-tracking'],
     permission: 'projects.view',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const period = resolvePeriod(await searchParams)
 
   return (
@@ -59,7 +59,7 @@ export default async function BudgetVarianceReportPage({
             </ProjectsCard>
           }
         >
-          <BudgetVarianceData orgId={orgId} period={period} />
+          <BudgetVarianceData orgId={orgId} userId={userId} period={period} />
         </Suspense>
       </div>
     </div>

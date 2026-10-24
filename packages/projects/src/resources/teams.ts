@@ -6,10 +6,16 @@ import type { RequestOptions } from '../types'
 import {
   serializedTeamSchema,
   serializedTeamMemberSchema,
+  serializedTeamGroupBindingSchema,
+  teamGroupSyncResultSchema,
+  teamGroupUnbindPreviewSchema,
+  teamGroupUnbindResultSchema,
   teamRoleSchema,
   type CreateTeamInput,
   type UpdateTeamInput,
   type TeamRole,
+  teamHierarchyPreviewSchema,
+  projectsPeopleProjectionSchema,
 } from '../teams/contracts'
 
 export type TeamRequestOptions = RequestOptions & {
@@ -46,6 +52,20 @@ export function createTeamsResource(runtime: Runtime) {
   const teamPath = (org: string, teamId: string) =>
     `${root(org)}/${encodeURIComponent(teamId)}`
   return {
+    manageable(organizationId: string, options: TeamRequestOptions = {}) {
+      return request(
+        runtime,
+        { method: 'GET', path: `${root(organizationId)}/manageable`, ...context(options) },
+        createListSchema(serializedTeamSchema)
+      )
+    },
+    people(organizationId: string, options: TeamRequestOptions = {}) {
+      return request(
+        runtime,
+        { method: 'GET', path: `${root(organizationId)}/people`, ...context(options) },
+        createListSchema(projectsPeopleProjectionSchema)
+      )
+    },
     list(
       organizationId: string,
       query: {
@@ -271,6 +291,136 @@ export function createTeamsResource(runtime: Runtime) {
         },
         serializedTeamSchema
       )
+    },
+    hierarchy: {
+      previewParentChange(
+        organizationId: string,
+        teamId: string,
+        parentTeamId: string | null,
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${teamPath(organizationId, teamId)}/parent-preview`,
+            body: { parentTeamId },
+            ...context(options),
+          },
+          teamHierarchyPreviewSchema
+        )
+      },
+      changeParent(
+        organizationId: string,
+        teamId: string,
+        parentTeamId: string | null,
+        expectedUpdatedAt: number,
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${teamPath(organizationId, teamId)}/parent`,
+            body: { parentTeamId, expectedUpdatedAt },
+            ...context(options),
+          },
+          serializedTeamSchema
+        )
+      },
+    },
+    groupBindings: {
+      list(
+        organizationId: string,
+        teamId: string,
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${teamPath(organizationId, teamId)}/group-bindings`,
+            ...context(options),
+          },
+          createListSchema(serializedTeamGroupBindingSchema)
+        )
+      },
+      create(
+        organizationId: string,
+        teamId: string,
+        input: {
+          groupId: string
+          onUnbind: 'remove_group_sourced' | 'convert_to_direct'
+        },
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${teamPath(organizationId, teamId)}/group-bindings`,
+            body: input,
+            ...context(options),
+          },
+          z.object({
+            binding: serializedTeamGroupBindingSchema,
+            sync: teamGroupSyncResultSchema,
+          })
+        )
+      },
+      sync(
+        organizationId: string,
+        teamId: string,
+        bindingId: string,
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${teamPath(organizationId, teamId)}/group-bindings/${encodeURIComponent(bindingId)}/sync`,
+            ...context(options),
+          },
+          z.object({
+            binding: serializedTeamGroupBindingSchema,
+            sync: teamGroupSyncResultSchema,
+          })
+        )
+      },
+      previewUnbind(
+        organizationId: string,
+        teamId: string,
+        bindingId: string,
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${teamPath(organizationId, teamId)}/group-bindings/${encodeURIComponent(bindingId)}/unbind-preview`,
+            ...context(options),
+          },
+          teamGroupUnbindPreviewSchema
+        )
+      },
+      unbind(
+        organizationId: string,
+        teamId: string,
+        bindingId: string,
+        choice: 'remove_group_sourced' | 'convert_to_direct',
+        options: TeamRequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'DELETE',
+            path: `${teamPath(organizationId, teamId)}/group-bindings/${encodeURIComponent(bindingId)}`,
+            body: { choice },
+            ...context(options),
+          },
+          teamGroupUnbindResultSchema
+        )
+      },
     },
   }
 }

@@ -52,6 +52,7 @@ const {
     count: vi.fn(),
     retrieve: vi.fn(),
     retrieveByKey: vi.fn(),
+    teamKeyExists: vi.fn().mockResolvedValue(false),
     retrieveBySlug: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -286,8 +287,12 @@ describe('project schemas', () => {
       schemas.createProjectBodySchema.parse({
         name: 'Console',
         defaultWorkItemTypeId: 'wit_task_1',
+        leadTeamId: 'team_platform',
       })
-    ).toMatchObject({ defaultWorkItemTypeId: 'wit_task_1' })
+    ).toMatchObject({
+      defaultWorkItemTypeId: 'wit_task_1',
+      leadTeamId: 'team_platform',
+    })
 
     expect(
       schemas.updateProjectBodySchema.parse({ defaultWorkItemTypeId: null })
@@ -430,6 +435,41 @@ describe('projects service', () => {
       })
     )
     expect(result.data?.defaultWorkItemTypeId).toBe(workItemType.id)
+  })
+
+  it('creates a Project with its lead Team in the same repository operation', async () => {
+    repository.retrieveByKey.mockResolvedValue(null)
+    repository.retrieveBySlug.mockResolvedValue(null)
+    repository.create.mockResolvedValue(mockProjectRow)
+
+    const result = await service.create('org_test_1', {
+      name: 'Platform Refresh',
+      key: 'PLAT',
+      leadTeamId: 'team_platform',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: tenant.id,
+        leadTeamId: 'team_platform',
+      })
+    )
+  })
+
+  it('rejects a missing or inactive lead Team without leaving a Project', async () => {
+    repository.retrieveByKey.mockResolvedValue(null)
+    repository.retrieveBySlug.mockResolvedValue(null)
+    repository.create.mockResolvedValue(null)
+
+    const result = await service.create('org_test_1', {
+      name: 'Platform Refresh',
+      key: 'PLAT',
+      leadTeamId: 'team_missing',
+    })
+
+    expect(result.error?.code).toBe('projects/team-not-found')
+    expect(result.data).toBeNull()
   })
 
   it('rejects a project default work item type outside the tenant', async () => {

@@ -12,13 +12,13 @@ model Plan {
   createdAt         BigInt  @map("created_at")
   updatedAt         BigInt  @map("updated_at")
 
-  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  revisions  PlanRevision[]
-  links      PlanAssociation[]
-  runs       Run[]
-  tasks      RunTask[]
-  adoptions  RunPlanAdoption[]
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisions PlanRevision[]
+  links     PlanAssociation[]
+  runs      Run[]
+  tasks     RunTask[]
+  adoptions RunPlanAdoption[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId])
@@ -44,11 +44,11 @@ model PlanRevision {
   draftedById          String? @map("drafted_by_id")
   createdAt            BigInt  @map("created_at")
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  plan       Plan              @relation(fields: [planId], references: [id], onDelete: Cascade)
   pinnedRuns Run[]
-  adoptions RunPlanAdoption[]
+  adoptions  RunPlanAdoption[]
 
   @@unique([id, planId])
   @@unique([planId, number])

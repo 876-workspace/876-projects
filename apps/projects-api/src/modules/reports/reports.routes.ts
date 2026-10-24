@@ -2,10 +2,12 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { issueTeamAuthorization } from '../issues/issue-team-authorization.js'
 import * as controller from './reports.controller.js'
 
 export function createReportsRouter(): Router {
   const router = Router({ mergeParams: true })
+  const teamRead = issueTeamAuthorization()
   router.get(
     '/reports/ai-delivery/results',
     [requireInternalKey, requireModules('reports')],
@@ -35,27 +37,27 @@ export function createReportsRouter(): Router {
 
   router.get(
     '/reports/work',
-    [requireInternalKey, requireModules('reports')],
+    [requireInternalKey, requireModules('reports'), teamRead],
     controller.getWorkReport
   )
   router.get(
     '/reports/health',
-    [requireInternalKey, requireModules('reports')],
+    [requireInternalKey, requireModules('reports'), teamRead],
     controller.getHealthReport
   )
   router.get(
     '/reports/time',
-    [requireInternalKey, requireModules('reports')],
+    [requireInternalKey, requireModules('reports'), teamRead],
     controller.getTimeReport
   )
   router.get(
     '/reports/budget-variance',
-    [requireInternalKey, requireModules('reports')],
+    [requireInternalKey, requireModules('reports'), teamRead],
     controller.getBudgetVarianceReport
   )
   router.get(
     '/reports/workload',
-    [requireInternalKey, requireModules('reports')],
+    [requireInternalKey, requireModules('reports'), teamRead],
     controller.getWorkloadReport
   )
   router.get(

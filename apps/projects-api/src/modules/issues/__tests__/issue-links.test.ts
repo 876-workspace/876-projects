@@ -410,7 +410,10 @@ async function requestJson(
 ) {
   const app = express()
   app.use(express.json())
-  app.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  app.use(
+    '/v1/organizations/:organizationId/issues',
+    createIssuesRouter((_req, _res, next) => next())
+  )
   app.use(errorHandler)
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))

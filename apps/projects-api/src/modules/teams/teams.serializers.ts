@@ -9,6 +9,7 @@ export function serializeTeam(row: Team): SerializedTeam {
     name: row.name,
     key: row.key,
     slug: row.slug,
+    parentTeamId: row.parentTeamId,
     description: row.description,
     icon: row.icon,
     color: row.color,

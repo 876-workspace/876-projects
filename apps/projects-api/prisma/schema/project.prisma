@@ -1,33 +1,33 @@
 model Project {
-  teams ProjectTeam[]
-  collaborators ProjectCollaborator[]
-  leadMembershipId String? @map("lead_membership_id")
-  docsAreaSessions DocsAreaSession[]
+  teams                  ProjectTeam[]
+  collaborators          ProjectCollaborator[]
+  leadMembershipId       String?                @map("lead_membership_id")
+  docsAreaSessions       DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
-  docsErrorAnnotations DocsErrorAnnotation[]
-  sources               ProjectSource[]
+  docsErrorAnnotations   DocsErrorAnnotation[]
+  sources                ProjectSource[]
   docsReflexStates       DocsReflexState[]
-  id                    String  @id
-  tenantId              String  @map("tenant_id")
-  name                  String
-  key                   String // issue prefix, e.g. "CONSOLE"
-  slug                  String
-  description           String?
-  manualIdentity        Json?   @map("manual_identity")
-  detectedIdentity      Json?   @map("detected_identity")
-  identityObservation   Json?   @map("identity_observation")
-  leadUserId            String? @map("lead_user_id")
-  status                String  @default("planned") // planned|active|paused|completed|canceled
-  health                String  @default("on-track") // on-track|at-risk|off-track
-  startDate             BigInt? @map("start_date")
-  targetDate            BigInt? @map("target_date")
-  nextIssueNumber       Int     @default(1) @map("next_issue_number")
-  customerId            String? @map("customer_id") // opaque billing customer registry id
-  defaultWorkItemTypeId String? @map("default_work_item_type_id")
-  position              Int     @default(0)
-  archivedAt            BigInt? @map("archived_at")
-  createdAt             BigInt  @map("created_at")
-  updatedAt             BigInt  @map("updated_at")
+  id                     String                 @id
+  tenantId               String                 @map("tenant_id")
+  name                   String
+  key                    String // issue prefix, e.g. "CONSOLE"
+  slug                   String
+  description            String?
+  manualIdentity         Json?                  @map("manual_identity")
+  detectedIdentity       Json?                  @map("detected_identity")
+  identityObservation    Json?                  @map("identity_observation")
+  leadUserId             String?                @map("lead_user_id")
+  status                 String                 @default("planned") // planned|active|paused|completed|canceled
+  health                 String                 @default("on-track") // on-track|at-risk|off-track
+  startDate              BigInt?                @map("start_date")
+  targetDate             BigInt?                @map("target_date")
+  nextIssueNumber        Int                    @default(1) @map("next_issue_number")
+  customerId             String?                @map("customer_id") // opaque billing customer registry id
+  defaultWorkItemTypeId  String?                @map("default_work_item_type_id")
+  position               Int                    @default(0)
+  archivedAt             BigInt?                @map("archived_at")
+  createdAt              BigInt                 @map("created_at")
+  updatedAt              BigInt                 @map("updated_at")
 
   tenant                    Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)

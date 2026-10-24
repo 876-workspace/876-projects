@@ -7,8 +7,8 @@ model ProjectBaseline {
   capturedAt BigInt  @map("captured_at")
   note       String?
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   items   ProjectBaselineItem[]
 
   @@index([tenantId, projectId], map: "projects_baselines_tenant_project_idx")
@@ -25,9 +25,9 @@ model ProjectBaselineItem {
   plannedDurationMinutes Int?    @map("planned_duration_minutes")
   status                 String
 
-  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  baseline ProjectBaseline  @relation(fields: [baselineId], references: [id], onDelete: Cascade)
-  issue    Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  baseline ProjectBaseline @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+  issue    Issue           @relation(fields: [issueId], references: [id], onDelete: Cascade)
 
   @@unique([baselineId, issueId], map: "projects_baseline_items_unique")
   @@index([baselineId], map: "projects_baseline_items_baseline_idx")

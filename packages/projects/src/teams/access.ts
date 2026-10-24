@@ -215,7 +215,7 @@ export function canDiscoverOwnerlessTeam(
     hasProjectsAccess(p) &&
     p.tenantId === t.tenantId &&
     ownerless &&
-    p.permissions.includes('projects.team.claim_ownership')
+    p.permissions.includes('teams.claim-ownership')
   )
 }
 export function filterReadableTeamIds(
