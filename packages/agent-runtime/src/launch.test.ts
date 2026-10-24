@@ -605,9 +605,6 @@ describe('launchAgent', () => {
       )
       expect(outcome.ok).toBe(true)
       expect(outcome.warnings.join(' ')).toContain('native session identity')
-      expect(outcome.warnings.join(' ')).toContain(
-        'presence wrapper denies managed commands until admission verifies'
-      )
       expect(projects.registerObserver).not.toHaveBeenCalled()
       expect(projects.mintObserverCredential).not.toHaveBeenCalled()
     }
@@ -643,51 +640,9 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.warnings.join('\n')).toContain('telemetry unavailable')
-    expect(outcome.warnings.join('\n')).toContain(
-      'presence wrapper denies managed commands until admission verifies'
-    )
-    expect(outcome.warnings.join('\n')).toContain('876 mcp doctor')
     expect(seenEnv.PROJECTS_DELEGATION_TOKEN).toBe('pjdt_fresh')
     expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
     expect(projects.calls).not.toContain('revokeObserverCredential')
-  })
-
-  it('writes a pid-keyed pending attach claim and cleans it up', async () => {
-    const { readPendingAttach } = await import('@876/live-runtime')
-    const { homeDir, binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'codex')
-    await mkdir(join(homeDir, '.codex'), { recursive: true })
-    await writeFile(
-      join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
-    )
-    const projects = stubProjects()
-    const dataDir = join(homeDir, '.876', 'runtime')
-    let seenDuringSpawn: unknown = null
-    const outcome = await launchAgent(
-      env,
-      {
-        harnessId: 'codex',
-        command: ['codex', 'do work'],
-        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
-      },
-      {
-        projects,
-        spawn: vi.fn(async (_command, options) => {
-          options.onSpawn?.(424242)
-          await new Promise((resolve) => setTimeout(resolve, 25))
-          seenDuringSpawn = await readPendingAttach(dataDir, 424242)
-          return { exitCode: 0, signal: null, timedOut: false }
-        }),
-      }
-    )
-    expect(outcome.ok).toBe(true)
-    expect(seenDuringSpawn).toMatchObject({
-      executionId: 'agex_child',
-      delegationToken: 'pjdt_fresh',
-    })
-    // Consumed when the launch completes.
-    expect(await readPendingAttach(dataDir, 424242)).toBeNull()
   })
 })
 

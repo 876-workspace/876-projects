@@ -108,8 +108,10 @@ async function handle(
         todos.find((t) => t.status === 'in_progress') ??
         todos.find((t) => t.status === 'pending') ??
         todos[0]!
-      const projectKey = deps.env.PROJECTS_PROJECT_KEY?.trim()
       const projectId = deps.env.PROJECTS_PROJECT_ID?.trim()
+      const projectKey =
+        deps.env.PROJECTS_PROJECT_KEY?.trim() ||
+        (!projectId ? (await readCredentials(homeDir))?.projectKey : undefined)
       if (!projectKey && !projectId) return ''
       const started = await api.start({
         title: lead.title.slice(0, 200),
@@ -141,7 +143,10 @@ async function handle(
       const childId = state.children?.[event.agentId]
       if (!api || !childId) return ''
       if (await api.isOpen(childId))
-        await api.end(childId, { outcome: 'completed', summary: 'Session ended' })
+        await api.end(childId, {
+          outcome: 'completed',
+          summary: 'Session ended',
+        })
       delete state.children![event.agentId]
       await save()
       return ''

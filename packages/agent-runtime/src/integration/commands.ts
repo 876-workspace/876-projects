@@ -55,7 +55,10 @@ export function defaultIo(
     cwd: process.cwd(),
     stdinIsTTY: Boolean(process.stdin.isTTY),
     async ask(question) {
-      const rl = createInterface({ input: process.stdin, output: process.stderr })
+      const rl = createInterface({
+        input: process.stdin,
+        output: process.stderr,
+      })
       try {
         return (await rl.question(question)).trim()
       } finally {
@@ -73,7 +76,8 @@ export function defaultIo(
 function findRepoRoot(from: string): string | null {
   let dir = resolve(from)
   for (;;) {
-    if (existsSync(join(dir, 'apps', 'projects-mcp', 'package.json'))) return dir
+    if (existsSync(join(dir, 'apps', 'projects-mcp', 'package.json')))
+      return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -82,7 +86,8 @@ function findRepoRoot(from: string): string | null {
 
 async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
   let key = flag(args, '--key')
-  if (key === '-' || (!key && !io.stdinIsTTY)) key = (await io.readStdin()).trim()
+  if (key === '-' || (!key && !io.stdinIsTTY))
+    key = (await io.readStdin()).trim()
   if (!key) key = await io.ask('876 platform key (876_sk_...): ')
   const apiUrl = flag(args, '--api-url') ?? io.env.API_URL ?? DEFAULT_API_URL
   let organizationId = flag(args, '--org') ?? io.env.PROJECTS_ORGANIZATION_ID
@@ -100,6 +105,10 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     io.log(`FAIL key rejected: ${check.error}`)
     return 1
   }
+  let projectKey =
+    flag(args, '--project')?.trim() ?? io.env.PROJECTS_PROJECT_KEY?.trim()
+  if (projectKey === undefined && io.stdinIsTTY)
+    projectKey = await io.ask('Default project key (optional): ')
   const path = await writeCredentials(env.homeDir, {
     apiKey: key,
     apiUrl,
@@ -109,6 +118,7 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
       DEFAULT_PROJECTS_API_URL,
     organizationId,
     userId: flag(args, '--user') ?? '',
+    ...(projectKey ? { projectKey } : {}),
   })
   await chmod(path, 0o600)
   io.log(`ok   logged in; credentials written to ${path}`)
@@ -122,14 +132,18 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
     : null
   const local = root ? { repoRoot: root } : null
   if (args.includes('--local') && !root) {
-    io.log('FAIL --local needs to run inside the 876 checkout (or --repo <path>)')
+    io.log(
+      'FAIL --local needs to run inside the 876 checkout (or --repo <path>)'
+    )
     return 1
   }
   const detected = await detectTargets(env)
   const wanted = flagAll(args, '--harness')
   for (const w of wanted)
     if (!SETUP_TARGETS.some((t) => t.id === w)) {
-      io.log(`FAIL unknown harness ${w}; known: ${SETUP_TARGETS.map((t) => t.id).join(', ')}`)
+      io.log(
+        `FAIL unknown harness ${w}; known: ${SETUP_TARGETS.map((t) => t.id).join(', ')}`
+      )
       return 1
     }
   io.log('Detected harnesses:')

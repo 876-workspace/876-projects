@@ -12,6 +12,7 @@ export interface Credentials {
   projectsApiUrl: string
   organizationId: string
   userId: string
+  projectKey?: string
 }
 
 export function credentialsPath(homeDir: string): string {
@@ -37,6 +38,7 @@ export async function readCredentials(
       apiUrl: str(r.apiUrl) || DEFAULT_API_URL,
       projectsApiUrl: str(r.projectsApiUrl) || DEFAULT_PROJECTS_API_URL,
       userId: str(r.userId),
+      ...(str(r.projectKey) ? { projectKey: str(r.projectKey) } : {}),
     }
   } catch {
     return null
