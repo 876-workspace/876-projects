@@ -1,0 +1,221 @@
+/**
+ * Per-harness hook payload normalizers. Every harness spells its events and
+ * payload fields differently; hooks only ever see the normalized shape.
+ */
+export type HookHarness =
+  'claude-code' | 'codex' | 'opencode' | 'cursor' | 'gemini-cli'
+
+export const HOOK_HARNESSES: HookHarness[] = [
+  'claude-code',
+  'codex',
+  'opencode',
+  'cursor',
+  'gemini-cli',
+]
+
+export type HookEvent =
+  | {
+      kind: 'session-start'
+      nativeId: string
+      source?: string
+      model?: string
+      effort?: string
+    }
+  | {
+      kind: 'tool'
+      nativeId: string
+      toolName: string
+      toolInput: unknown
+      toolResponse: unknown
+      agentId?: string
+      model?: string
+    }
+  | {
+      kind: 'subagent-start' | 'subagent-stop'
+      nativeId: string
+      agentId: string
+      agentType?: string
+      model?: string
+    }
+  | { kind: 'pre-compact' | 'post-compact'; nativeId: string }
+  | { kind: 'session-end'; nativeId: string }
+  | { kind: 'ignore' }
+
+const rec = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : {}
+const str = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : undefined
+
+function canonicalEvent(event: string): string {
+  const key = event.toLowerCase().replace(/[^a-z]/g, '')
+  const alias: Record<string, string> = {
+    aftertool: 'posttooluse',
+    precompress: 'precompact',
+    sessiondeleted: 'sessionend',
+    sessioncreated: 'sessionstart',
+    toolexecuteafter: 'posttooluse',
+  }
+  return alias[key] ?? key
+}
+
+export function normalizeHookPayload(
+  harness: HookHarness,
+  event: string,
+  payload: unknown
+): HookEvent {
+  const p = rec(payload)
+  const nativeId =
+    str(p.session_id) ??
+    str(p.sessionId) ??
+    str(p.conversation_id) ??
+    str(p.sessionID)
+  if (!nativeId) return { kind: 'ignore' }
+  const model = str(p.model) ?? str(rec(p.model).id) ?? str(p.model_id)
+  switch (canonicalEvent(event)) {
+    case 'sessionstart':
+      return {
+        kind: 'session-start',
+        nativeId,
+        source: str(p.source),
+        model,
+        effort:
+          str(p.reasoning_effort) ?? str(p.effort) ?? str(p.reasoningEffort),
+      }
+    case 'posttooluse': {
+      const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
+      if (!toolName) return { kind: 'ignore' }
+      return {
+        kind: 'tool',
+        nativeId,
+        toolName,
+        toolInput: p.tool_input ?? p.toolInput ?? p.args,
+        toolResponse:
+          p.tool_response ?? p.tool_output ?? p.toolResponse ?? p.output,
+        agentId: str(p.agent_id) ?? str(p.agentId),
+        model,
+      }
+    }
+    case 'subagentstart':
+    case 'subagentstop': {
+      const agentId =
+        str(p.agent_id) ?? str(p.subagent_id) ?? str(p.subagentId)
+      if (!agentId || harness === 'gemini-cli') return { kind: 'ignore' }
+      return {
+        kind:
+          canonicalEvent(event) === 'subagentstart'
+            ? 'subagent-start'
+            : 'subagent-stop',
+        nativeId,
+        agentId,
+        agentType:
+          str(p.agent_type) ?? str(p.subagent_type) ?? str(p.agentType),
+        model,
+      }
+    }
+    case 'precompact':
+      return { kind: 'pre-compact', nativeId }
+    case 'postcompact':
+      return { kind: 'post-compact', nativeId }
+    case 'sessionend':
+      return { kind: 'session-end', nativeId }
+    default:
+      // Stop fires every turn in most harnesses; it never ends a session.
+      return { kind: 'ignore' }
+  }
+}
+
+export type TodoStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
+export interface MappedTodo {
+  title: string
+  status: TodoStatus
+}
+
+export const NATIVE_TODO_TOOLS = [
+  'TodoWrite',
+  'update_plan',
+  'write_todos',
+  'todowrite',
+]
+
+const STATUS: Record<string, TodoStatus> = {
+  pending: 'pending',
+  todo: 'pending',
+  in_progress: 'in_progress',
+  inprogress: 'in_progress',
+  completed: 'done',
+  complete: 'done',
+  done: 'done',
+  cancelled: 'skipped',
+  canceled: 'skipped',
+  skipped: 'skipped',
+}
+
+/** Map a native todo tool call to `{title,status}`; null if not a todo tool. */
+export function mapNativeTodos(
+  toolName: string,
+  toolInput: unknown
+): MappedTodo[] | null {
+  const bare = toolName.split(/__|\./).pop() ?? toolName
+  if (!NATIVE_TODO_TOOLS.includes(bare)) return null
+  const input = rec(toolInput)
+  const list = [input.todos, input.plan, input.items].find(Array.isArray) as
+    | unknown[]
+    | undefined
+  if (!list) return null
+  const out: MappedTodo[] = []
+  for (const raw of list) {
+    const item = rec(raw)
+    const title = (
+      str(item.content) ??
+      str(item.step) ??
+      str(item.description) ??
+      str(item.title) ??
+      str(item.text)
+    )?.slice(0, 300)
+    if (!title) continue
+    out.push({
+      title,
+      status:
+        STATUS[(str(item.status) ?? 'pending').toLowerCase()] ?? 'pending',
+    })
+  }
+  return out.slice(0, 50)
+}
+
+/** True when the tool is the 876 `session_start` MCP tool. */
+export function isSessionStartTool(toolName: string): boolean {
+  return /(^|__|\.|:|-|_)session_start$/.test(toolName) && /876/.test(toolName)
+}
+
+/** Find a structured `sessionId` in an MCP tool response of any common shape. */
+export function extractSessionId(response: unknown, depth = 0): string | null {
+  if (depth > 5 || response === null || response === undefined) return null
+  if (typeof response === 'string') {
+    const t = response.trim()
+    if (t.startsWith('{') || t.startsWith('[')) {
+      try {
+        return extractSessionId(JSON.parse(t), depth + 1)
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+  if (Array.isArray(response)) {
+    for (const item of response) {
+      const id = extractSessionId(item, depth + 1)
+      if (id) return id
+    }
+    return null
+  }
+  const r = rec(response)
+  const direct = str(r.sessionId)
+  if (direct) return direct
+  for (const key of ['structuredContent', 'structured_content', 'content', 'text', 'result', 'output', 'data']) {
+    const id = extractSessionId(r[key], depth + 1)
+    if (id) return id
+  }
+  return null
+}

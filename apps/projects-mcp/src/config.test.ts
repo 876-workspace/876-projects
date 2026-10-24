@@ -1,6 +1,14 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ConfigError, DEFAULT_PROJECTS_API_URL, validateConfig } from './config'
+import {
+  ConfigError,
+  DEFAULT_PROJECTS_API_URL,
+  validateConfig,
+  withCredentialsFile,
+} from './config'
 
 describe('config', () => {
   it('starts a delegated worker with only its scoped token and no platform secret', () => {
@@ -137,5 +145,58 @@ describe('config', () => {
       PROJECTS_DEFAULT_USER_ID: '  usr_123  ',
     })
     expect(config.defaultUserId).toBe('usr_123')
+  })
+})
+
+describe('credentials file', () => {
+  const write = (home: string, body: unknown) => {
+    mkdirSync(join(home, '.config', '876'), { recursive: true })
+    writeFileSync(
+      join(home, '.config', '876', 'credentials.json'),
+      JSON.stringify(body)
+    )
+  }
+  it('fills absent env vars from ~/.config/876/credentials.json', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+    write(home, {
+      apiKey: '876_sk_file',
+      apiUrl: 'https://api.example',
+      projectsApiUrl: 'https://projects.example',
+      organizationId: 'org_file',
+      userId: 'usr_file',
+    })
+    const config = validateConfig(withCredentialsFile({}, home))
+    expect(config.secretKey).toBe('876_sk_file')
+    expect(config.organizationId).toBe('org_file')
+    expect(config.apiUrl).toBe('https://projects.example')
+    expect(config.defaultUserId).toBe('usr_file')
+    expect(withCredentialsFile({}, home).API_URL).toBe('https://api.example')
+  })
+  it('lets env vars win over the file', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+    write(home, { apiKey: '876_sk_file', organizationId: 'org_file' })
+    const config = validateConfig(
+      withCredentialsFile(
+        { API_876_SECRET_KEY: '876_sk_env', PROJECTS_ORGANIZATION_ID: 'org_env' },
+        home
+      )
+    )
+    expect(config.secretKey).toBe('876_sk_env')
+    expect(config.organizationId).toBe('org_env')
+  })
+  it('does not inject the file key next to a delegation token', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+    write(home, { apiKey: '876_sk_file', organizationId: 'org_file' })
+    const config = validateConfig(
+      withCredentialsFile({ PROJECTS_DELEGATION_TOKEN: 'pjdt_x' }, home)
+    )
+    expect(config.secretKey).toBe('')
+  })
+  it('is a no-op when the file is missing or malformed', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+    expect(withCredentialsFile({ A: 'b' }, home)).toEqual({ A: 'b' })
+    mkdirSync(join(home, '.config', '876'), { recursive: true })
+    writeFileSync(join(home, '.config', '876', 'credentials.json'), '{nope')
+    expect(withCredentialsFile({ A: 'b' }, home)).toEqual({ A: 'b' })
   })
 })

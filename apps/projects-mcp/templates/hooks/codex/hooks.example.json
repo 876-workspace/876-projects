@@ -1,18 +1,12 @@
 {
-  "description": "Policy-controlled, out-of-band 876 transcript and trace capture.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
+            "command": "eight76 hook codex SessionStart",
+            "timeout": 2
           }
         ]
       }
@@ -22,13 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
+            "command": "eight76 hook codex PreCompact",
+            "timeout": 2
           }
         ]
       }
@@ -38,42 +27,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 15,
-            "async": true
+            "command": "eight76 hook codex PostCompact",
+            "timeout": 2
           }
         ]
       }
     ],
     "PostToolUse": [
       {
+        "matcher": "update_plan|mcp__.*876.*__session_start",
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 15,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
+            "command": "eight76 hook codex PostToolUse",
+            "timeout": 2
           }
         ]
       }
@@ -83,14 +50,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 15,
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
+            "command": "eight76 hook codex SubagentStart",
+            "timeout": 2
           }
         ]
       }
@@ -100,29 +61,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
-            "timeout": 8
+            "command": "eight76 hook codex SubagentStop",
+            "timeout": 2
           }
         ]
       }
@@ -132,8 +72,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
-            "timeout": 3
+            "command": "eight76 hook codex SessionEnd",
+            "timeout": 2
           }
         ]
       }

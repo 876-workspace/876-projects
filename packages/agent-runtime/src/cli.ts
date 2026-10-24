@@ -42,6 +42,11 @@ import {
   type HarnessSyncResult,
   type SyncAction,
 } from './sync.js'
+import {
+  defaultIo,
+  INTEGRATION_COMMANDS,
+  runIntegrationCommand,
+} from './integration/commands.js'
 import { agentRuntimeProvenance } from './version.js'
 
 export interface CliOutput {
@@ -274,22 +279,26 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
+    'Usage: eight76 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
   )
   out.log(
-    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--guard-harness <key>...] [--guard-scope <user|project|managed>] [--managed-path <path>] [--dry-run] [--check]'
+    '       eight76 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--guard-harness <key>...] [--guard-scope <user|project|managed>] [--managed-path <path>] [--dry-run] [--check]'
   )
   out.log(
-    '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
+    '       eight76 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
   out.log(
-    '       876 certify <harness|--all> [--harness-version <v>] [--repo <path>] [--save] [--check]'
+    '       eight76 certify <harness|--all> [--harness-version <v>] [--repo <path>] [--save] [--check]'
   )
   out.log(
-    '       876 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
+    '       eight76 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
   )
-  out.log('       876 registry [list]')
-  out.log('       876 matrix [--json|--markdown]')
+  out.log('       eight76 login [--key <876_sk_...>|--key -] [--org <id>] [--api-url <url>]')
+  out.log('       eight76 setup [--harness <name>...] [--yes] [--local] [--repo <path>]')
+  out.log('       eight76 doctor')
+  out.log('       eight76 hook <harness> <event>   (reads the harness payload on stdin)')
+  out.log('       eight76 registry [list]')
+  out.log('       eight76 matrix [--json|--markdown]')
   return 2
 }
 
@@ -599,6 +608,13 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  if (group && INTEGRATION_COMMANDS.includes(group))
+    return runIntegrationCommand(
+      group,
+      [command, ...rest].filter((a): a is string => a !== undefined),
+      env,
+      defaultIo((m) => out.log(m))
+    )
   if (group === 'projects') {
     if (command !== 'init' && command !== 'doctor') return usage(out)
     const root = await projectsRepositoryRoot(
@@ -828,9 +844,11 @@ if (isMain) {
   void runCli(process.argv.slice(2), hostEnvironmentFromProcess(), out).then(
     (code) => {
       process.exitCode = code
+      // A harness may leave stdin open; hooks must never linger.
+      if (process.argv[2] === 'hook') process.exit(0)
     },
     (error) => {
-      console.error('876 failed:', error)
+      console.error('eight76 failed:', error)
       process.exitCode = 1
     }
   )

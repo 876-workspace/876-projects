@@ -7,14 +7,14 @@ directly; they invoke this trusted layer instead.
 ## CLI
 
 ```bash
-876 projects init --dry-run  # preview managed repository files and MCP registration
-876 projects init --harness codex
-876 projects doctor --check # contract health; registration is not activation/Live
-876 mcp discover   # installed harnesses + Projects MCP registration table
-876 mcp status     # compact per-harness registration state
-876 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
-876 mcp sync       # reconcile installed harnesses with the canonical server
-876 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini|agy)
+eight76 projects init --dry-run  # preview managed repository files and MCP registration
+eight76 projects init --harness codex
+eight76 projects doctor --check # contract health; registration is not activation/Live
+eight76 mcp discover   # installed harnesses + Projects MCP registration table
+eight76 mcp status     # compact per-harness registration state
+eight76 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
+eight76 mcp sync       # reconcile installed harnesses with the canonical server
+eight76 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini|agy)
 ```
 
 Repository setup owns only marker-delimited blocks and the generated
@@ -33,7 +33,7 @@ mismatched entries).
 ## Delegated launch
 
 ```bash
-876 agent run codex --run <runId> --parent-execution <execId> \
+eight76 agent run codex --run <runId> --parent-execution <execId> \
   --issue <issueId> --ensure -- node -e "console.log('hi')"
 ```
 

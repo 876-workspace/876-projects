@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "876": "./dist/cli.js"
+    "eight76": "./dist/cli.js"
   },
   "exports": {
     ".": {
@@ -35,5 +35,6 @@
     "tsup": "8.5.1",
     "typescript": "5.9.3",
     "vitest": "4.1.11"
-  }
+  },
+  "description": "876 agent harness integration: eight76 login, setup, doctor and hooks."
 }
