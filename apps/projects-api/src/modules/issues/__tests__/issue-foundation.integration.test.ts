@@ -1,0 +1,418 @@
+import { beforeAll, afterAll, describe, expect, it } from 'vitest'
+import { prisma } from '../../../db/index.js'
+import * as tenants from '../../tenants/index.js'
+import * as service from '../issues.service.js'
+import * as repository from '../issues.repository.js'
+
+const org = 'org_issue_foundation_test'
+let tenantId: string
+const actor = { type: 'agent' as const, id: 'codex' }
+
+async function create(
+  title: string,
+  extra: Parameters<typeof service.create>[1] = { title }
+) {
+  const result = await service.create(org, { ...extra, title }, { actor })
+  expect(result.error).toBeNull()
+  return result.data!
+}
+
+describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
+  'Issue foundation in PostgreSQL',
+  () => {
+    beforeAll(async () => {
+      // This suite owns exactly one tenant in a dedicated test database.
+      await prisma.tenant.deleteMany({ where: { organizationId: org } })
+      const result = await tenants.ensure(org)
+      expect(result.error).toBeNull()
+      tenantId = result.data!.id
+    })
+    afterAll(async () => {
+      if (tenantId) await prisma.tenant.delete({ where: { id: tenantId } })
+    })
+
+    it('creates 50 Issues concurrently with unique persisted identifiers and atomic history', async () => {
+      const issues = await Promise.all(
+        Array.from({ length: 50 }, (_, i) => create(`Concurrent ${i}`))
+      )
+      expect(issues).toHaveLength(50)
+      expect(new Set(issues.map((i) => i.number)).size).toBe(50)
+      expect(new Set(issues.map((i) => i.identifier)).size).toBe(50)
+      expect(
+        issues.every(
+          (i) => i.projectId === null && i.identifier.startsWith('ISS-')
+        )
+      ).toBe(true)
+      expect(
+        await prisma.activityEvent.count({
+          where: { tenantId, eventType: 'issue.created' },
+        })
+      ).toBe(50)
+    }, 90_000)
+
+    it('shares a prefix counter between project and workspace scopes; moves and renames preserve identity', async () => {
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      const project = await prisma.project.create({
+        data: {
+          id: 'prj_issue_foundation',
+          tenantId,
+          name: 'Project',
+          key: 'ISS',
+          slug: 'issue-test',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const [global, scoped] = await Promise.all([
+        create('Global'),
+        create('Project', { title: 'Project', projectId: project.id }),
+      ])
+      expect(global.identifier).not.toBe(scoped.identifier)
+      const moved = await service.moveIssueToProject(
+        org,
+        global.identifier,
+        project.id,
+        { actor }
+      )
+      expect(moved.data?.identifier).toBe(global.identifier)
+      await prisma.project.update({
+        where: { id: project.id },
+        data: { key: 'RENAMED' },
+      })
+      expect(
+        (await service.retrieve(org, global.identifier)).data?.identifier
+      ).toBe(global.identifier)
+      expect(
+        (
+          await service.moveIssueToProject(org, global.identifier, null, {
+            actor,
+          })
+        ).data?.projectId
+      ).toBeNull()
+      await expect(
+        prisma.issue.update({
+          where: { id: global.id },
+          data: { identifier: 'CHANGED-1' },
+        })
+      ).rejects.toThrow()
+    })
+
+    it('tracks every semantic lifecycle category, including reopen and cancellation', async () => {
+      const issue = await create('Lifecycle')
+      for (const status of [
+        'backlog',
+        'in-progress',
+        'todo',
+        'done',
+        'in-progress',
+        'done',
+        'canceled',
+        'todo',
+      ]) {
+        const result = await service.changeIssueStatus(
+          org,
+          issue.identifier,
+          status,
+          { actor }
+        )
+        expect(result.error).toBeNull()
+        expect(result.data?.completedAt === null).toBe(status !== 'done')
+        expect(result.data?.canceledAt === null).toBe(status !== 'canceled')
+      }
+      const events = await service.listIssueActivity(org, issue.identifier, {
+        limit: 100,
+      })
+      expect(
+        events.data?.items.filter((e) => e.type === 'status-changed')
+      ).toHaveLength(8)
+      expect(
+        events.data?.items.every(
+          (e) =>
+            e.actorType === 'agent' &&
+            e.actorId === 'codex' &&
+            e.actorUserId === null
+        )
+      ).toBe(true)
+    })
+
+    it('rolls back both the mutation and compatibility history when generic activity fails', async () => {
+      const issue = await create('Rollback')
+      const before = await prisma.issueEvent.count({
+        where: { issueId: issue.id },
+      })
+      await prisma.$executeRawUnsafe(
+        `CREATE FUNCTION issue_test_fail_activity() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.event_type = 'issue.priority_changed' THEN RAISE EXCEPTION 'Test activity failure'; END IF; RETURN NEW; END $$`
+      )
+      await prisma.$executeRawUnsafe(
+        `CREATE TRIGGER issue_test_fail_activity BEFORE INSERT ON projects_activity_events FOR EACH ROW EXECUTE FUNCTION issue_test_fail_activity()`
+      )
+      try {
+        await expect(
+          service.changeIssuePriority(org, issue.identifier, 'urgent', {
+            actor,
+          })
+        ).rejects.toThrow()
+        expect(
+          (await service.retrieve(org, issue.identifier)).data?.priority
+        ).toBe('none')
+        expect(
+          await prisma.issueEvent.count({ where: { issueId: issue.id } })
+        ).toBe(before)
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'DROP TRIGGER issue_test_fail_activity ON projects_activity_events'
+        )
+        await prisma.$executeRawUnsafe(
+          'DROP FUNCTION issue_test_fail_activity()'
+        )
+      }
+      await expect(
+        repository.transaction(async (tx) => {
+          await tx.createEvent({
+            id: 'ise_issue_failure_test',
+            tenantId,
+            issueId: issue.id,
+            type: 'priority-changed',
+            createdAt: 1n,
+          })
+          await tx.updateIssue('iss_missing', { title: 'Fail', updatedAt: 1n })
+        })
+      ).rejects.toThrow()
+      expect(
+        await prisma.issueEvent.count({
+          where: { id: 'ise_issue_failure_test' },
+        })
+      ).toBe(0)
+    })
+
+    it('archives independently of status and restores into both canonical lists', async () => {
+      const issue = await create('Archive')
+      await service.changeIssueStatus(org, issue.identifier, 'done', { actor })
+      const archived = await service.archiveIssue(org, issue.identifier, {
+        actor,
+      })
+      expect(archived.data?.archivedAt).toBeTypeOf('number')
+      expect(archived.data?.status).toBe('done')
+      expect((await service.retrieve(org, issue.identifier)).error).toBeNull()
+      expect(
+        (await service.list(org, { q: 'Archive' })).data?.items
+      ).toHaveLength(0)
+      expect(
+        (await service.list(org, { q: 'Archive', include_archived: 'true' }))
+          .data?.items
+      ).toHaveLength(1)
+      expect(
+        (await service.restoreIssue(org, issue.identifier, { actor })).data
+          ?.archivedAt
+      ).toBeNull()
+      expect(
+        (await service.list(org, { q: 'Archive' })).data?.items
+      ).toHaveLength(1)
+    })
+
+    it('rejects cross-workspace projects and statuses, denied actors, and missing issues', async () => {
+      const issue = await create('Permissions')
+      expect(
+        (await service.retrieve('org_other', issue.identifier)).error
+      ).toBeTruthy()
+      expect(
+        (
+          await service.moveIssueToProject(org, issue.identifier, 'prj_other', {
+            actor,
+          })
+        ).error?.code
+      ).toBe('projects/project-not-found')
+      expect(
+        (
+          await service.changeIssueStatus(org, issue.identifier, 'missing', {
+            actor,
+          })
+        ).error?.code
+      ).toBe('projects/workflow-state-not-found')
+      expect(
+        (
+          await service.changeIssuePriority(org, issue.identifier, 'high', {
+            actor,
+            permissions: [],
+          })
+        ).error?.code
+      ).toBe('projects/forbidden')
+      expect(
+        (
+          await service.archiveIssue(org, issue.identifier, {
+            actor,
+            organizationId: 'org_other',
+          })
+        ).error?.code
+      ).toBe('projects/forbidden')
+      const state = await prisma.workflowState.findFirstOrThrow({
+        where: { tenantId },
+      })
+      await expect(
+        prisma.issue.create({
+          data: {
+            id: 'iss_bad_scope',
+            tenantId: 'missing',
+            projectId: null,
+            number: 1,
+            identifier: 'BAD-1',
+            title: 'Invalid',
+            workflowStateId: state.id,
+            createdAt: 1n,
+            updatedAt: 1n,
+          },
+        })
+      ).rejects.toThrow()
+    })
+
+    it('paginates activity with deterministic chronological cursors', async () => {
+      const issue = await create('Pagination')
+      for (const priority of ['low', 'medium', 'high', 'urgent'] as const)
+        await service.changeIssuePriority(org, issue.identifier, priority, {
+          actor,
+        })
+      const first = await service.listIssueActivity(org, issue.identifier, {
+        limit: 2,
+      })
+      const second = await service.listIssueActivity(org, issue.identifier, {
+        limit: 2,
+        starting_after: first.data!.items.at(-1)!.id,
+      })
+      const third = await service.listIssueActivity(org, issue.identifier, {
+        limit: 2,
+        starting_after: second.data!.items.at(-1)!.id,
+      })
+      expect(first.data?.hasMore).toBe(true)
+      expect(third.data?.hasMore).toBe(false)
+      expect(
+        new Set(
+          [
+            ...first.data!.items,
+            ...second.data!.items,
+            ...third.data!.items,
+          ].map((e) => e.id)
+        ).size
+      ).toBe(5)
+    })
+    it('records core property edits with human attribution and small metadata', async () => {
+      const human = { type: 'user' as const, id: 'user_creator' }
+      const created = await service.create(
+        org,
+        {
+          title: 'Core properties',
+          priority: 'high',
+          assigneeUserId: 'user_assignee',
+          dueDate: 1800000000,
+        },
+        { actor: human }
+      )
+      expect(created.error).toBeNull()
+      const issue = created.data!
+      expect(issue.creatorUserId).toBe('user_creator')
+      const filtered = await service.list(org, {
+        creator: 'user_creator',
+        assignee: 'user_assignee',
+        priority: 'high',
+        status_ids: issue.state!.id,
+      })
+      expect(filtered.data?.items.map((i) => i.id)).toContain(issue.id)
+      await service.updateIssue(
+        org,
+        issue.identifier,
+        {
+          title: 'Edited core properties',
+          description: 'A Markdown **description**',
+        },
+        { actor: human }
+      )
+      await service.setIssueDueDate(org, issue.identifier, null, {
+        actor: human,
+      })
+      await service.assignIssue(org, issue.identifier, null, { actor: human })
+      await service.changeIssuePriority(org, issue.identifier, 'low', {
+        actor: human,
+      })
+      const row = (await service.retrieve(org, issue.identifier)).data!
+      expect(row.title).toBe('Edited core properties')
+      expect(row.description).toBe('A Markdown **description**')
+      expect(row.dueDate).toBeNull()
+      expect(row.assigneeUserId).toBeNull()
+      const events = await prisma.activityEvent.findMany({
+        where: { entityId: issue.id },
+        orderBy: { ordinal: 'asc' },
+      })
+      expect(events.map((e) => e.eventType)).toEqual([
+        'issue.created',
+        'issue.title_changed',
+        'issue.description_changed',
+        'issue.due_date_changed',
+        'issue.assignee_changed',
+        'issue.priority_changed',
+      ])
+      expect(
+        events.every(
+          (e) => e.actorType === 'user' && e.actorId === 'user_creator'
+        )
+      ).toBe(true)
+      expect(
+        JSON.stringify(
+          events.find((e) => e.eventType === 'issue.description_changed')!
+            .metadata
+        )
+      ).not.toContain('description')
+    })
+
+    it('locks concurrent mutations so each activity from-value matches its predecessor', async () => {
+      const issue = await create('Before concurrent updates')
+      await Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          service.updateIssue(
+            org,
+            issue.identifier,
+            { title: `Concurrent title ${i}` },
+            { actor }
+          )
+        )
+      )
+      const events = await prisma.issueEvent.findMany({
+        where: { issueId: issue.id, type: 'title-changed' },
+        orderBy: { ordinal: 'asc' },
+      })
+      expect(events).toHaveLength(12)
+      let title = issue.title
+      for (const event of events) {
+        expect(event.fromValue).toBe(title)
+        title = event.toValue!
+      }
+      expect((await service.retrieve(org, issue.identifier)).data?.title).toBe(
+        title
+      )
+    })
+
+    it('enforces project and status workspace ownership at the database boundary', async () => {
+      const other = await tenants.ensure(`${org}_other`)
+      expect(other.error).toBeNull()
+      const otherId = other.data!.id
+      try {
+        const issue = await create('Database scope guards')
+        const state = await prisma.workflowState.findFirstOrThrow({
+          where: { tenantId: otherId },
+        })
+        await expect(
+          prisma.issue.update({
+            where: { id: issue.id },
+            data: { workflowStateId: state.id },
+          })
+        ).rejects.toThrow()
+        await expect(
+          prisma.issue.update({
+            where: { id: issue.id },
+            data: { projectId: other.data!.triageProjectId },
+          })
+        ).rejects.toThrow()
+      } finally {
+        await prisma.tenant.delete({ where: { id: otherId } })
+      }
+    })
+  }
+)

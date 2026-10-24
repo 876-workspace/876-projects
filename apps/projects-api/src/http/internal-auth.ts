@@ -44,6 +44,8 @@ export async function requireInternalKey(
           params: req.params,
           body: req.body && typeof req.body === 'object' ? req.body : {},
           onAuthorized(executionId) {
+            req.headers['x-issue-actor-type'] = 'agent'
+            req.headers['x-issue-actor-id'] = executionId
             // Reads, presence traffic and failed writes advance no work clock.
             if (
               !['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ||

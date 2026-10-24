@@ -1,0 +1,29 @@
+// One atomic sequence per workspace/prefix, shared by every creation adapter.
+model IssueSequence {
+  tenantId   String @map("tenant_id")
+  prefix     String
+  nextNumber Int @default(1) @map("next_number")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, prefix])
+  @@map("projects_issue_sequences")
+}
+
+model ActivityEvent {
+  ordinal    BigInt @unique @default(autoincrement())
+  id         String @id
+  tenantId   String @map("tenant_id")
+  actorType  String @map("actor_type")
+  actorId    String? @map("actor_id")
+  entityType String @map("entity_type")
+  entityId   String @map("entity_id")
+  eventType  String @map("event_type")
+  metadata   Json
+  createdAt  BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, entityType, entityId, createdAt, id], map: "projects_activity_entity_cursor_idx")
+  @@map("projects_activity_events")
+}

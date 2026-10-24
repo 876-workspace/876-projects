@@ -1,3 +1,4 @@
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import 'server-only'
 
 import { apiJson } from '@876/core/api'
@@ -13,7 +14,7 @@ export const runtime = 'nodejs'
 
 const createIssueSchema = z.strictObject({
   title: z.string().trim().min(1).max(300),
-  projectId: z.string().trim().min(1).optional(),
+  projectId: z.string().trim().min(1).nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: z
     .string()
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
   if (result.error || !result.data)
     return apiJson(
       { error: result.error?.message ?? 'The issue could not be created.' },
-      { status: 400 }
+      { status: result.error ? projectsErrorStatus(result.error.code) : 400 }
     )
 
   return apiJson({ data: result.data }, { status: 201 })

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Plus } from '@876/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
@@ -35,8 +36,9 @@ export default async function IssuesPage({ searchParams }: Props) {
     module: 'issues',
     permission: 'issues.view',
   })
-  const { orgId } = await requireProjectsContext()
-  const filters = parseIssueFilters(await searchParams)
+  const { orgId, userId } = await requireProjectsContext()
+  const params = await searchParams
+  const filters = parseIssueFilters(params)
   const [stateOptions, projectList, labelList, memberResult] =
     await Promise.all([
       loadWorkflowStateOptions(orgId),
@@ -45,10 +47,23 @@ export default async function IssuesPage({ searchParams }: Props) {
       loadMemberLabels(orgId),
     ])
   const states = stateOptions.states
-  const resolved = resolveIssueStatus(filters.values.status, states)
+  const resolved = resolveIssueStatus(filters.values.status ?? 'all', states)
   const statusOptions = buildIssueStatusOptions(states)
-  const query = { ...filters.query, status: resolved.queryStatus }
-  const values = { ...filters.values, status: resolved.headingValue }
+  const query = {
+    ...filters.query,
+    status: resolved.queryStatus,
+    ...(params.view === 'mine' ? { assignee: userId } : {}),
+    ...(params.view === 'created' ? { creator: userId } : {}),
+  }
+  const pagingParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(params))
+    if (value && key !== 'cursor') pagingParams.set(key, value)
+  const paginationHref = `/issues${pagingParams.size ? `?${pagingParams}` : ''}`
+  const values = {
+    ...filters.values,
+    status: resolved.headingValue,
+    ...(params.view === 'mine' ? { assignee: userId } : {}),
+  }
   const chromeError =
     stateOptions.error ??
     projectList.error ??
@@ -82,23 +97,44 @@ export default async function IssuesPage({ searchParams }: Props) {
                   option.value === 'all'
                     ? 'State: All'
                     : `State: ${option.label}`,
-                href:
-                  option.value === 'active'
-                    ? '/issues'
-                    : `/issues?status=${option.value}`,
+                href: `/issues?status=${option.value}`,
               }))}
               value={resolved.headingValue}
               ariaLabel="Filter by workflow state"
               paramKey="status"
-              defaultValue="active"
+              defaultValue="all"
             />
-            <ProjectsButton href="/issues/new">
-              <Plus aria-hidden="true" />
-              New issue
-            </ProjectsButton>
+            {canAccess(access, 'issues.create') ? (
+              <ProjectsButton href="/issues/new">
+                <Plus aria-hidden="true" />
+                New issue
+              </ProjectsButton>
+            ) : null}
           </>
         }
       />
+      <nav aria-label="Issue views" className="projects-tab-rail">
+        <div className="projects-tab-track">
+          {(
+            [
+              { label: 'All', view: 'all' },
+              { label: 'My Issues', view: 'mine' },
+              { label: 'Created by me', view: 'created' },
+            ] as const
+          ).map((tab) => (
+            <Link
+              key={tab.view}
+              href={tab.view === 'all' ? '/issues' : `/issues?view=${tab.view}`}
+              aria-current={
+                (params.view ?? 'all') === tab.view ? 'page' : undefined
+              }
+              className="text-fg aria-[current=page]:bg-surface rounded-sm px-3.5 py-2 text-sm"
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
       <div className="mt-5">
         <ProjectsTableCard
           ariaLabel="Issues"
@@ -129,7 +165,11 @@ export default async function IssuesPage({ searchParams }: Props) {
               </div>
             }
           >
-            <IssuesData query={query} groupBy={filters.groupBy} />
+            <IssuesData
+              query={query}
+              groupBy={filters.groupBy}
+              paginationHref={paginationHref}
+            />
           </Suspense>
         </ProjectsTableCard>
       </div>

@@ -60,7 +60,7 @@ export function IssueMetaRail({
       {issue.projectKey}
     </Link>
   ) : (
-    issue.projectKey
+    issue.projectKey || 'No project'
   )
   const assigneeName = userLabel(issue.assigneeUserId, userLabels)
   const assignee = issue.assigneeUserId ? (
@@ -91,9 +91,13 @@ export function IssueMetaRail({
     ['Assignee', assignee],
     [
       'Creator',
-      issue.creatorUserId
-        ? (userLabels[issue.creatorUserId] ?? 'Unknown member')
-        : 'Unknown member',
+      issue.creatorActorType === 'agent'
+        ? `${issue.creatorActorId ?? 'Agent'} (AI)`
+        : issue.creatorActorType === 'system'
+          ? (issue.creatorActorId ?? 'System')
+          : issue.creatorUserId
+            ? (userLabels[issue.creatorUserId] ?? issue.creatorUserId)
+            : 'System',
     ],
     [
       'Due date',

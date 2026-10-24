@@ -1,3 +1,4 @@
+import { createIssueInTransaction } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nullableToDbUnixSeconds } from '../../platform/timestamps.js'
@@ -321,16 +322,14 @@ export async function instantiateInTransaction(
     }
 
     const issueIdByPlanIndex: string[] = []
-    for (const [planIndex, item] of input.plan.workItems.entries()) {
-      const number = planIndex + 1
+    for (const item of input.plan.workItems) {
       const issueId = generateId('issue')
-      await tx.issue.create({
-        data: {
+      await createIssueInTransaction(
+        tx,
+        {
           id: issueId,
           tenantId: input.tenantId,
           projectId,
-          number,
-          identifier: `${input.project.key}-${number}`,
           title: item.title,
           description: item.description,
           status: item.stateKey,
@@ -356,25 +355,12 @@ export async function instantiateInTransaction(
           plannedFinishDate: nullableToDbUnixSeconds(item.plannedFinish),
           plannedDurationMinutes: item.plannedDurationMinutes,
           position: item.position,
-          startedAt: item.statusCategory === 'started' ? input.now : null,
-          completedAt: item.statusCategory === 'completed' ? input.now : null,
-          canceledAt: item.statusCategory === 'canceled' ? input.now : null,
           createdAt: input.now,
           updatedAt: input.now,
         },
-      })
+        { type: 'system', id: 'project-template' }
+      )
       issueIdByPlanIndex.push(issueId)
-      await tx.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: input.tenantId,
-          issueId,
-          type: 'created',
-          fromValue: null,
-          toValue: `${input.project.key}-${number}`,
-          createdAt: input.now,
-        },
-      })
       if (item.labelIds.length > 0) {
         await tx.issueLabel.createMany({
           data: item.labelIds.map((labelId) => ({

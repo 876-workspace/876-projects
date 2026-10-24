@@ -444,6 +444,20 @@ export type AiObservationResolutionInput = z.infer<
   typeof aiObservationResolutionInputSchema
 >
 
+export const aiModelEnrichmentSchema = z.strictObject({
+  checkedAt: z.number(),
+  failures: z.array(z.string()),
+  candidates: z.array(
+    z.strictObject({
+      source: z.enum(['models.dev', 'vercel', 'huggingface']),
+      sourceModelId: z.string(),
+      name: z.string().nullable(),
+      servingProviderKey: z.string().nullable(),
+      revision: z.string().nullable(),
+    })
+  ),
+})
+
 export const aiModelObservationSchema = z.strictObject({
   object: z.literal('projects.ai-model-observation'),
   id: z.string(),
@@ -453,6 +467,7 @@ export const aiModelObservationSchema = z.strictObject({
   harnessKey: z.string().nullable(),
   routeKey: z.string().nullable(),
   reportedProviderKey: z.string().nullable(),
+  enrichment: aiModelEnrichmentSchema.optional(),
   firstSeenAt: z.number(),
   lastSeenAt: z.number(),
   occurrenceCount: z.number().int().nonnegative(),

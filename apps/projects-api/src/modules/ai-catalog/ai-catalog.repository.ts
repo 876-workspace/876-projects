@@ -979,12 +979,18 @@ export async function findHarnessModelRecord(
   routeKey: string | null,
   rawModelIdentifier: string
 ) {
-  return (
-    (await db().aiHarnessModel.findFirst({
-      where: { harnessKey, routeKey, rawModelIdentifier },
-    })) ??
-    (await db().aiHarnessModel.findFirst({
-      where: { harnessKey, rawModelIdentifier },
-    }))
-  )
+  return db().aiHarnessModel.findFirst({
+    where: { harnessKey, routeKey, rawModelIdentifier },
+  })
+}
+
+// Provider IDs are opaque and scoped to the serving provider and route.
+export async function findProviderModelRecord(
+  providerKey: string,
+  routeKey: string | null,
+  rawModelIdentifier: string
+) {
+  return db().aiProviderModel.findFirst({
+    where: { providerKey, routeKey, rawModelIdentifier },
+  })
 }

@@ -12,6 +12,9 @@ export type IssueGroupBy = 'none' | IssueBoardGroupBy
 export type IssueSearchParams = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   q?: string
+  view?: 'all' | 'mine' | 'created'
+  cursor?: string
+  archived?: string
   project?: string
   status?: string
   priority?: string

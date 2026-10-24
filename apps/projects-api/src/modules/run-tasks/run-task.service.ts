@@ -53,6 +53,8 @@ async function resolveIssueContext(
   if (tenant.error !== null) return { error: tenant.error }
   const issue = await issueService.retrieve(organizationId, issueRef)
   if (issue.error !== null) return { error: issue.error }
+  if (!issue.data.projectId)
+    return { error: getError('projects/issue-project-required') }
   return {
     tenantId: tenant.data.id,
     projectId: issue.data.projectId,

@@ -81,6 +81,38 @@ describe('resolveExecutionDisplayAttribution', () => {
     })
   })
 
+  it('does not assign a brand icon to an uncatalogued public-looking ID', () => {
+    expect(
+      resolveExecutionDisplayAttribution(
+        {
+          modelKey: null,
+          rawModelIdentifier: 'claude-private-new',
+          harnessKey: 'new-agent',
+        },
+        [],
+        []
+      )
+    ).toMatchObject({
+      modelIconKey: null,
+      harnessIconKey: null,
+      attributionResolution: 'raw',
+    })
+  })
+
+  it('does not collapse case-sensitive raw IDs into a catalogue match', () => {
+    expect(
+      resolveExecutionDisplayAttribution(
+        {
+          modelKey: 'gpt-6-sol',
+          rawModelIdentifier: 'GPT-6-SOL',
+          harnessKey: null,
+        },
+        [model()],
+        []
+      )
+    ).toMatchObject({ modelIconKey: null, attributionResolution: 'raw' })
+  })
+
   it('returns nulls when nothing identifies the execution', () => {
     expect(
       resolveExecutionDisplayAttribution(

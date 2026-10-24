@@ -31,7 +31,7 @@ const customFieldValueSchema = z.strictObject({
 
 const updateIssueSchema = z
   .strictObject({
-    projectId: z.string().trim().min(1).optional(),
+    projectId: z.string().trim().min(1).nullable().optional(),
     title: z.string().trim().min(1).max(300).optional(),
     description: z.string().trim().nullable().optional(),
     status: workflowStateKeySchema.optional(),

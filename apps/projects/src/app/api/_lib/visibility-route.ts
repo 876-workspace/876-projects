@@ -39,6 +39,7 @@ export async function handleVisibility(
   request: Request,
   input: {
     orgId: string
+    userId?: string
     subject:
       | VisibilitySubject
       | { kind: 'discussion'; projectId: string; discussionId: string }
@@ -69,11 +70,19 @@ export async function handleVisibility(
     return apiJson({ data: result.data })
   }
 
-  const result = await setRecordVisibility(
-    input.orgId,
-    input.subject,
-    parsed.data.clientVisible
-  )
+  const result =
+    input.userId && input.subject.kind === 'issue'
+      ? await setRecordVisibility(
+          input.orgId,
+          input.subject,
+          parsed.data.clientVisible,
+          { type: 'user', id: input.userId }
+        )
+      : await setRecordVisibility(
+          input.orgId,
+          input.subject,
+          parsed.data.clientVisible
+        )
   if (result.error || !result.data)
     return apiJson(
       {

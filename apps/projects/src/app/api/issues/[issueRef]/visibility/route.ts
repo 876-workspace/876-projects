@@ -18,6 +18,7 @@ export async function PATCH(request: Request, { params }: Context) {
   const { issueRef } = await params
   return handleVisibility(request, {
     orgId: auth.orgId,
+    userId: auth.userId,
     subject: { kind: 'issue', issueRef: decodeURIComponent(issueRef) },
   })
 }

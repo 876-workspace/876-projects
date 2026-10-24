@@ -1,5 +1,4 @@
-import { getError } from '../../http/errors.js'
-import { generateId } from '../../platform/ids.js'
+import { assignIssueStructure } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 
 export async function listCycles(tenantId: string, projectId?: string) {
@@ -61,10 +60,7 @@ export async function cycleProgress(tenantId: string, cycleId: string) {
     prisma.issue.findMany({
       where: {
         ...where,
-        OR: [
-          { workflowState: { is: { category: 'completed' } } },
-          { workflowStateId: null, status: 'done' },
-        ],
+        workflowState: { is: { category: 'completed' } },
       },
       select: { id: true, estimate: true, completedAt: true },
     }),
@@ -112,38 +108,15 @@ export async function assignIssuesToCycle(
   actorUserId: string | null,
   timestamp: bigint
 ) {
-  const issues = await prisma.issue.findMany({
-    where: { tenantId, id: { in: issueIds }, deletedAt: null },
-  })
-  const byId = new Map(issues.map((issue) => [issue.id, issue]))
-  for (const issueId of issueIds) {
-    const issue = byId.get(issueId)
-    if (!issue) return { error: getError('projects/issue-not-found') }
-    if (cycle.projectId && issue.projectId !== cycle.projectId)
-      return { error: getError('projects/invalid-request') }
-  }
-  for (const issueId of issueIds) {
-    const issue = byId.get(issueId)
-    if (!issue) continue
-    if (issue.cycleId === cycle.id) continue
-    await prisma.issue.update({
-      where: { id: issue.id },
-      data: { cycleId: cycle.id, updatedAt: timestamp },
-    })
-    await prisma.issueEvent.create({
-      data: {
-        id: generateId('issueEvent'),
-        tenantId,
-        issueId: issue.id,
-        actorUserId,
-        type: 'cycle-changed',
-        fromValue: issue.cycleId,
-        toValue: cycle.id,
-        createdAt: timestamp,
-      },
-    })
-  }
-  return { error: null }
+  // The Issue domain owns mutation timestamps.
+  void timestamp
+  return assignIssueStructure(
+    tenantId,
+    issueIds,
+    { cycleId: cycle.id },
+    actorUserId,
+    { projectId: cycle.projectId }
+  )
 }
 
 export async function unassignIssueFromCycle(
@@ -153,25 +126,13 @@ export async function unassignIssueFromCycle(
   actorUserId: string | null,
   timestamp: bigint
 ) {
-  const issue = await prisma.issue.findFirst({
-    where: { tenantId, id: issueId, cycleId, deletedAt: null },
-  })
-  if (!issue) return { error: getError('projects/issue-not-found') }
-  await prisma.issue.update({
-    where: { id: issue.id },
-    data: { cycleId: null, updatedAt: timestamp },
-  })
-  await prisma.issueEvent.create({
-    data: {
-      id: generateId('issueEvent'),
-      tenantId,
-      issueId: issue.id,
-      actorUserId,
-      type: 'cycle-changed',
-      fromValue: cycleId,
-      toValue: null,
-      createdAt: timestamp,
-    },
-  })
-  return { error: null }
+  // The Issue domain owns mutation timestamps.
+  void timestamp
+  return assignIssueStructure(
+    tenantId,
+    [issueId],
+    { cycleId: null },
+    actorUserId,
+    { cycleId }
+  )
 }

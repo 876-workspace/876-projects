@@ -437,7 +437,7 @@ describe('handlers', () => {
           object: 'projects.milestone',
           id: 'ms_brief',
           tenantId: mockIssue.tenantId,
-          projectId: mockIssue.projectId,
+          projectId: mockProject.id,
           key: 'release',
           name: 'Release readiness',
           status: 'open',

@@ -23,7 +23,10 @@ describe('parseIssueFilters', () => {
       status: 'ready-for-qa',
       priority: 'high',
       order: 'priority',
-      limit: 100,
+      limit: 25,
+      github: undefined,
+      includeArchived: false,
+      startingAfter: undefined,
     })
     expect(result.groupBy).toBe('assignee')
     expect(result.values.group).toBe('assignee')

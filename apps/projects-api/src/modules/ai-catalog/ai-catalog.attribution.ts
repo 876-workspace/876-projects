@@ -12,10 +12,7 @@ import type {
   ExecutionAttributionResolution,
 } from '@876/projects/contracts'
 import { getLogger } from '../../platform/logger.js'
-import {
-  findDeliveryModel,
-  findDeliveryRoute,
-} from '@876/projects/delivery-catalog'
+import { findDeliveryRoute } from '@876/projects/delivery-catalog'
 import * as repository from './ai-catalog.repository.js'
 import {
   resolveCatalogModel,
@@ -85,9 +82,7 @@ export async function attributeExecutionRuntime(
   let modelFamily: string | null = null
   let modelDeveloperOrgKey: string | null = null
   let harnessOrgKey: string | null = null
-  let modelProviderKey = modelKey
-    ? (findDeliveryModel(modelKey)?.providerKey ?? null)
-    : null
+  let modelProviderKey = input.modelProviderKey ?? null
   let gatewayProviderKey = routeKey
     ? (findDeliveryRoute(routeKey)?.gatewayProviderKey ?? null)
     : null
@@ -189,10 +184,8 @@ export function resolveExecutionDisplayAttribution(
   const preciseRaw = raw?.trim()
   const rawMatchesCatalogue =
     !preciseRaw ||
-    preciseRaw.toLowerCase() === model?.key.toLowerCase() ||
-    model?.aliases.some(
-      (alias) => alias.toLowerCase() === preciseRaw.toLowerCase()
-    )
+    preciseRaw === model?.key ||
+    model?.aliases.some((alias) => alias === preciseRaw)
   const displayModel = rawMatchesCatalogue ? model : undefined
   const harness = harnesses.find((candidate) => candidate.key === harnessKey)
   const identity = resolveAiIdentity({
@@ -212,7 +205,7 @@ export function resolveExecutionDisplayAttribution(
           : (displayModel?.name?.replaceAll('-', ' ') ?? identity.model.name)
         : null,
     harnessName: harnessKey ? (harness?.name ?? identity.harness.name) : null,
-    modelIconKey: displayModel?.iconKey ?? identity.model.iconKey,
+    modelIconKey: displayModel?.iconKey ?? null,
     harnessIconKey: harness?.iconKey ?? identity.harness.iconKey,
     attributionResolution: displayModel
       ? config?.model.modelKey === displayModel.key

@@ -6,17 +6,42 @@ import {
   config,
   createClient,
   mockProject,
+  mockIssue,
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures'
 import { buildServerInstructions } from './vocabulary-instructions'
-import { buildProjectsMcpServer } from './server'
+import { buildProjectsMcpServer, createProjectsOperatorClient } from './server'
 
 describe('server', () => {
   const { client: operatorClient } = createClient()
 
   beforeEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('attests agent identity for Issue mutations instead of impersonating the sponsoring human', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: mockIssue, error: null }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const client = createProjectsOperatorClient({
+      ...config,
+      delegationToken: 'pjdt_test',
+      principal: {
+        role: 'worker',
+        grant: { executionId: 'aiexec_test' },
+        capabilities: null,
+        expiresAt: 9999999999,
+      },
+    })
+    await client.issues.update(config.organizationId, mockIssue.identifier, {
+      priority: 'high',
+    })
+    const headers = new Headers(fetch.mock.calls[0][1]?.headers)
+    expect(headers.get('x-issue-actor-type')).toBe('agent')
+    expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
   it('builds server with instructions and registers all 162 tools', async () => {

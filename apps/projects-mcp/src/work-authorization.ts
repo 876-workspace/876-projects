@@ -107,6 +107,12 @@ export async function authorizeWorkMutation(
     })
   const issue = await client.issues.retrieve(config.organizationId, issueRef)
   if (issue.error) return toolError(issue.error)
+  if (!issue.data.projectId)
+    return toolError({
+      code: 'projects/issue-project-required',
+      message:
+        'Select a project for this issue before authorizing execution work.',
+    })
   const session = await resolveWorkSession(client, config, issue.data.projectId)
   if (session.error) return toolError(session.error)
   const authorization = await client.delivery.sessions.currentAuthorization(

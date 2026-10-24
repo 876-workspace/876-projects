@@ -2,6 +2,11 @@ import { z } from 'zod'
 
 import { customFieldValueInputSchema } from '../work-structure/work-structure.schemas.js'
 
+export const issueActorSchema = z.strictObject({
+  type: z.enum(['user', 'agent', 'system']),
+  id: z.string().trim().min(1).nullable().optional(),
+})
+
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
 })
@@ -51,6 +56,7 @@ export const listIssuesQuerySchema = z
     typeKey: z.string().trim().min(1).optional(),
     workKind: z.string().trim().min(1).optional(),
     status: z.string().trim().min(1).optional(),
+    status_ids: z.string().trim().min(1).optional(),
     priority: z.string().trim().min(1).optional(),
     assignee: z.string().trim().min(1).optional(),
     label: z.union([z.string(), z.array(z.string())]).optional(),
@@ -58,6 +64,8 @@ export const listIssuesQuerySchema = z
     q: z.string().trim().min(1).optional(),
     updated_since: z.coerce.number().int().nonnegative().optional(),
     include_deleted: z.enum(['true', 'false']).optional(),
+    include_archived: z.enum(['true', 'false']).optional(),
+    creator: z.string().trim().min(1).optional(),
     order: issueOrderSchema.optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     starting_after: z.string().trim().min(1).optional(),
@@ -68,8 +76,9 @@ export const listIssuesQuerySchema = z
   })
 
 export const createIssueBodySchema = z.strictObject({
-  projectId: z.string().trim().min(1).optional(),
+  projectId: z.string().trim().min(1).nullable().optional(),
   title: z.string().trim().min(1).max(300),
+  actor: issueActorSchema.optional(),
   summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: issueStatusSchema.optional(),
@@ -79,8 +88,8 @@ export const createIssueBodySchema = z.strictObject({
   taskListId: z.string().trim().nullable().optional(),
   cycleId: z.string().trim().nullable().optional(),
   priority: issuePrioritySchema.optional(),
-  assigneeUserId: z.string().trim().nullable().optional(),
-  creatorUserId: z.string().trim().nullable().optional(),
+  assigneeUserId: z.string().trim().min(1).nullable().optional(),
+  creatorUserId: z.string().trim().min(1).nullable().optional(),
   parentIssueId: z.string().trim().nullable().optional(),
   estimate: z.number().int().min(0).max(100).nullable().optional(),
   dueDate: z.number().int().nullable().optional(),
@@ -93,6 +102,7 @@ export const createIssueBodySchema = z.strictObject({
 })
 
 export const issueVisibilityBodySchema = z.strictObject({
+  actor: issueActorSchema.optional(),
   clientVisible: z.boolean(),
 })
 
@@ -100,7 +110,7 @@ export type IssueVisibilityBody = z.infer<typeof issueVisibilityBodySchema>
 
 export const updateIssueBodySchema = z
   .strictObject({
-    projectId: z.string().trim().min(1).optional(),
+    projectId: z.string().trim().min(1).nullable().optional(),
     title: z.string().trim().min(1).max(300).optional(),
     summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),
@@ -111,8 +121,8 @@ export const updateIssueBodySchema = z
     taskListId: z.string().trim().nullable().optional(),
     cycleId: z.string().trim().nullable().optional(),
     priority: issuePrioritySchema.optional(),
-    assigneeUserId: z.string().trim().nullable().optional(),
-    creatorUserId: z.string().trim().nullable().optional(),
+    assigneeUserId: z.string().trim().min(1).nullable().optional(),
+    creatorUserId: z.string().trim().min(1).nullable().optional(),
     parentIssueId: z.string().trim().nullable().optional(),
     estimate: z.number().int().min(0).max(100).nullable().optional(),
     dueDate: z.number().int().nullable().optional(),
@@ -122,7 +132,8 @@ export const updateIssueBodySchema = z
     labelIds: z.array(z.string().trim().min(1)).optional(),
     customFields: z.array(customFieldValueInputSchema).optional(),
     position: z.number().int().optional(),
-    actorUserId: z.string().trim().nullable().optional(),
+    actorUserId: z.string().trim().min(1).nullable().optional(),
+    actor: issueActorSchema.optional(),
     comment: z.string().trim().max(10000).nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {

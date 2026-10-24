@@ -24,7 +24,7 @@ const PRIORITY_ORDER = new Map([
 function groupKey(issue: Issue, groupBy: IssueGrouping): string {
   switch (groupBy) {
     case 'project':
-      return issue.projectId
+      return issue.projectId ?? 'no-project'
     case 'priority':
       return issue.priority
     case 'assignee':
@@ -46,7 +46,7 @@ function groupLabel(
 ): string {
   switch (groupBy) {
     case 'project':
-      return issue.projectKey
+      return issue.projectKey || 'No project'
     case 'priority':
       return formatIssuePriority(issue.priority)
     case 'assignee':

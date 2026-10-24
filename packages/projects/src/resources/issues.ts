@@ -27,6 +27,8 @@ function toQueryString(params?: ListIssuesQuery): string {
       : params.workKind
     search.set('workKind', val)
   }
+  if (params.statusIds?.length)
+    search.set('status_ids', params.statusIds.join(','))
   if (params.status) {
     const val = Array.isArray(params.status)
       ? params.status.join(',')
@@ -40,6 +42,9 @@ function toQueryString(params?: ListIssuesQuery): string {
     search.set('priority', val)
   }
   if (params.assignee) search.set('assignee', params.assignee)
+  if (params.creator) search.set('creator', params.creator)
+  if (params.includeArchived !== undefined)
+    search.set('include_archived', String(params.includeArchived))
   if (params.label) {
     const val = Array.isArray(params.label)
       ? params.label.join(',')
@@ -126,6 +131,40 @@ export function createIssuesResource(runtime: Runtime) {
         issueSchema
       )
     },
+    archive(
+      organizationId: string,
+      issueRef: string,
+      input: { actor?: import('../types').IssueActor } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/archive`,
+          body: input,
+          signal: options.signal,
+        },
+        issueSchema
+      )
+    },
+    restore(
+      organizationId: string,
+      issueRef: string,
+      input: { actor?: import('../types').IssueActor } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/restore`,
+          body: input,
+          signal: options.signal,
+        },
+        issueSchema
+      )
+    },
     delete(
       organizationId: string,
       issueRef: string,
@@ -145,13 +184,20 @@ export function createIssuesResource(runtime: Runtime) {
       list(
         organizationId: string,
         issueRef: string,
-        options: RequestOptions = {}
+        options: RequestOptions & {
+          limit?: number
+          startingAfter?: string
+        } = {}
       ) {
+        const query = new URLSearchParams()
+        if (options.limit) query.set('limit', String(options.limit))
+        if (options.startingAfter)
+          query.set('starting_after', options.startingAfter)
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/events`,
+            path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/events${query.size ? `?${query}` : ''}`,
             signal: options.signal,
           },
           issueEventListSchema

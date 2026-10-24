@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { beforeAll, beforeEach, afterAll, describe, expect, it } from 'vitest'
 import { isProjectsError } from '../../../http/errors.js'
 import { formalIssueDocumentSchema } from '@876/projects/formal-issue'
@@ -67,7 +68,7 @@ describe.runIf(process.env.PROJECTS_GITHUB_DB_TESTS === '1')(
         },
       })
       for (let index = 1; index <= 2; index++) {
-        await prisma.issue.create({
+        await createIssueFixture({
           data: {
             id: `github_db_issue${index}`,
             tenantId,

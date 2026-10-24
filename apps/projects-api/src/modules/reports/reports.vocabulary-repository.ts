@@ -2,7 +2,7 @@ import { prisma } from '../../db/index.js'
 
 export type VocabularyIssueRow = {
   id: string
-  projectId: string
+  projectId: string | null
   typeKey: string
   milestoneId: string | null
   cycleId: string | null

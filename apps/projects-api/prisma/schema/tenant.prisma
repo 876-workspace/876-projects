@@ -9,6 +9,9 @@ model Tenant {
   aiModelAliases      AiModelAlias[]
   id                  String               @id
   organizationId      String               @unique @map("organization_id")
+  issuePrefix         String               @default("ISS") @map("issue_prefix")
+  issueSequences      IssueSequence[]
+  activityEvents      ActivityEvent[]
   triageProjectId     String?              @map("triage_project_id")
   presetKey           String               @default("software-development") @map("preset_key")
   createdAt           BigInt               @map("created_at")

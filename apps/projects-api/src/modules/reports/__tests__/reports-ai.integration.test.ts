@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import {
@@ -36,7 +37,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 1n,
           },
         })
-        await prisma.issue.create({
+        await createIssueFixture({
           data: {
             id: `${tenant}_issue`,
             tenantId: tenant,

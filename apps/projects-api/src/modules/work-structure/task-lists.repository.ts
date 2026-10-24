@@ -1,5 +1,4 @@
-import { getError } from '../../http/errors.js'
-import { generateId } from '../../platform/ids.js'
+import { assignIssueStructure } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 
 export async function listTaskLists(
@@ -51,10 +50,7 @@ export async function taskListProgress(tenantId: string, taskListId: string) {
     prisma.issue.count({
       where: {
         ...where,
-        OR: [
-          { workflowState: { is: { category: 'completed' } } },
-          { workflowStateId: null, status: 'done' },
-        ],
+        workflowState: { is: { category: 'completed' } },
       },
     }),
   ])
@@ -103,59 +99,16 @@ export async function assignIssuesToTaskList(
   actorUserId: string | null,
   timestamp: bigint
 ) {
-  const issues = await prisma.issue.findMany({
-    where: { tenantId, id: { in: issueIds }, deletedAt: null },
-  })
-  const byId = new Map(issues.map((issue) => [issue.id, issue]))
-  for (const issueId of issueIds) {
-    const issue = byId.get(issueId)
-    if (!issue) return { error: getError('projects/issue-not-found') }
-    if (issue.projectId !== taskList.projectId)
-      return { error: getError('projects/invalid-request') }
-  }
-
-  for (const issueId of issueIds) {
-    const issue = byId.get(issueId)
-    if (!issue) continue
-    const nextMilestoneId = taskList.milestoneId ?? issue.milestoneId
-    const taskListChanged = issue.taskListId !== taskList.id
-    const milestoneChanged = nextMilestoneId !== issue.milestoneId
-    await prisma.issue.update({
-      where: { id: issue.id },
-      data: {
-        taskListId: taskList.id,
-        milestoneId: nextMilestoneId,
-        updatedAt: timestamp,
-      },
-    })
-    if (taskListChanged) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId,
-          issueId: issue.id,
-          actorUserId,
-          type: 'task-list-changed',
-          fromValue: issue.taskListId,
-          toValue: taskList.id,
-          createdAt: timestamp,
-        },
-      })
-    }
-    if (milestoneChanged) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId,
-          issueId: issue.id,
-          actorUserId,
-          type: 'milestone-changed',
-          fromValue: issue.milestoneId,
-          toValue: nextMilestoneId,
-          createdAt: timestamp,
-        },
-      })
-    }
-  }
-  return { error: null }
+  // The Issue domain owns mutation timestamps.
+  void timestamp
+  return assignIssueStructure(
+    tenantId,
+    issueIds,
+    {
+      taskListId: taskList.id,
+      ...(taskList.milestoneId ? { milestoneId: taskList.milestoneId } : {}),
+    },
+    actorUserId,
+    { projectId: taskList.projectId }
+  )
 }

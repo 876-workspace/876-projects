@@ -1,12 +1,9 @@
-import {
-  firstStringAttribute,
-  type OtlpScopeRecords,
-} from './otlp-records'
+import { firstStringAttribute, type OtlpScopeRecords } from './otlp-records'
 import {
   cappedString,
   classifySpanOutcome,
   emptyMapperResult,
-  modelNameFrom,
+  modelIdentityFrom,
   quotaExhaustedEvent,
   spanBoundaries,
   tokenCountsFrom,
@@ -93,8 +90,7 @@ export function mapClaudeScope(
           },
           (current) => {
             const attributes: Record<string, unknown> = {}
-            const model = modelNameFrom(current.attributes)
-            if (model !== null) attributes.model = model
+            Object.assign(attributes, modelIdentityFrom(current.attributes))
             Object.assign(attributes, tokenCountsFrom(current.attributes))
             return attributes
           }

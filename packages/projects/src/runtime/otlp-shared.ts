@@ -23,6 +23,7 @@ export type OtlpMapperContext = {
   projectId: string | null
   harnessKey: string
   harnessVersion: string | null
+  harnessIdentitySource?: 'exporter-header' | 'resource'
 }
 
 export type OtlpMapperWarning = {
@@ -66,10 +67,7 @@ export function mergeMapperResults(
   return results.reduce(mergeResult, emptyMapperResult())
 }
 
-export function spanSourceId(
-  span: OtlpSpan,
-  phase: 'start' | 'end'
-): string {
+export function spanSourceId(span: OtlpSpan, phase: 'start' | 'end'): string {
   return `otlp:span:${span.traceId}:${span.spanId}:${phase}`
 }
 
@@ -86,9 +84,7 @@ export function logSourceId(
   return `otlp:log:${createHash('sha256').update(canonical).digest('hex').slice(0, 32)}`
 }
 
-export type SpanOutcome =
-  | { ok: true }
-  | { ok: false; quota: boolean }
+export type SpanOutcome = { ok: true } | { ok: false; quota: boolean }
 
 /**
  * Classify a span outcome from status codes and error-type attributes
@@ -104,7 +100,10 @@ export function classifySpanOutcome(span: OtlpSpan): SpanOutcome {
     'exception.type',
     'gen_ai.response.finish_reasons',
   ])
-  if (errorType !== null && /rate.?limit|quota|usage.?exhaust|429/i.test(errorType))
+  if (
+    errorType !== null &&
+    /rate.?limit|quota|usage.?exhaust|429/i.test(errorType)
+  )
     return { ok: false, quota: true }
   if (
     span.status.message !== null &&
@@ -153,6 +152,8 @@ export function spanBoundaries(
   turnId: string | null = null
 ): RuntimeEventIngest[] {
   const attributes = buildAttributes(span)
+  if (context.harnessIdentitySource)
+    attributes.harnessIdentitySource = context.harnessIdentitySource
   const start: RuntimeEventIngest = {
     ...baseIngest(
       context,
@@ -231,11 +232,31 @@ export function toolNameFrom(
 export function modelNameFrom(attributes: OtlpAttributes): string | null {
   return cappedString(
     firstStringAttribute(attributes, [
-      'gen_ai.request.model',
       'gen_ai.response.model',
+      'gen_ai.request.model',
       'model',
     ])
   )
+}
+
+// Keep request and response evidence independently: an alias in a request
+// does not prove which model served it. Provider is the serving namespace,
+// never inferred from either model string.
+export function modelIdentityFrom(
+  attributes: OtlpAttributes
+): Record<string, string> {
+  const identity: Record<string, string> = {}
+  const model = modelNameFrom(attributes)
+  if (model !== null) identity.model = model
+  for (const [target, source] of [
+    ['requestedModel', 'gen_ai.request.model'],
+    ['responseModel', 'gen_ai.response.model'],
+    ['provider', 'gen_ai.provider.name'],
+  ]) {
+    const value = cappedString(firstStringAttribute(attributes, [source]))
+    if (value !== null) identity[target] = value
+  }
+  return identity
 }
 
 export function tokenCountsFrom(

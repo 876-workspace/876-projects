@@ -19,8 +19,10 @@ import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 
 function statusTone(status: string): StatusTone {
   switch (status) {
+    case 'completed':
     case 'done':
       return 'positive'
+    case 'started':
     case 'in-progress':
     case 'in-review':
       return 'info'
@@ -48,12 +50,14 @@ export function IssuesTable({
   issues,
   issuesHref,
   showProject = false,
+  userLabels = {},
   emptyTitle = 'No issues yet',
   emptyDescription,
   emptyAction,
 }: {
   issues: readonly Issue[]
   issuesHref: string
+  userLabels?: Readonly<Record<string, string>>
   showProject?: boolean
   emptyTitle?: string
   emptyDescription?: string
@@ -139,8 +143,10 @@ export function IssuesTable({
                   />
                 </td>
                 <td>
-                  <StatusChip tone={statusTone(issue.status)}>
-                    {formatIssueStatus(issue.status)}
+                  <StatusChip
+                    tone={statusTone(issue.state?.category ?? issue.status)}
+                  >
+                    {issue.state?.name ?? formatIssueStatus(issue.status)}
                   </StatusChip>
                 </td>
                 <td>
@@ -150,12 +156,14 @@ export function IssuesTable({
                 </td>
                 {showProject ? (
                   <td className="text-fg-muted font-mono text-[11.5px]">
-                    {issue.projectKey}
+                    {issue.projectKey || 'No project'}
                   </td>
                 ) : null}
                 <td className="text-fg-muted text-xs">
                   {issue.assigneeUserId ? (
-                    <span className="font-mono">{issue.assigneeUserId}</span>
+                    <span className="font-mono">
+                      {userLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
+                    </span>
                   ) : (
                     <span className="text-fg-subtle">—</span>
                   )}
@@ -194,7 +202,7 @@ export function IssuesTable({
                 }
                 title={issue.title}
                 titleClassName="text-fg truncate text-[13px] font-medium"
-                metadata={`${issue.identifier} · ${formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`}
+                metadata={`${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`}
                 metadataClassName="text-fg-muted truncate text-[11.5px]"
               />
             </Link>

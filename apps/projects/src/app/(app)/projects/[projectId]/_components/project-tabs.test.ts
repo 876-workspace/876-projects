@@ -8,10 +8,11 @@ describe('buildProjectTabs', () => {
 
     expect(tabs.map((tab) => tab.label)).toEqual([
       'Overview',
+      'Issues',
       'Activity',
       'Plans',
       'Docs',
-      'Discussions',
+      'Posts',
       'Clients',
       'Gantt',
       'Time',

@@ -46,6 +46,22 @@ export function createIssuesRouter(): Router {
     }),
     controller.update
   )
+  router.post(
+    '/:issueRef/archive',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.edit',
+    }),
+    controller.archive
+  )
+  router.post(
+    '/:issueRef/restore',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.edit',
+    }),
+    controller.restore
+  )
   router.delete(
     '/:issueRef',
     [requireInternalKey, requireModules('issues')],

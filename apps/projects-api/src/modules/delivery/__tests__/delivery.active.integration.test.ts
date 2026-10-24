@@ -1,3 +1,4 @@
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Prisma } from '../../../db/generated/prisma/client.js'
 import { buildActiveWorkQuery } from '../delivery.active-repository.js'
@@ -67,7 +68,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       planning: { milestoneId?: string; cycleId?: string } = {}
     ) {
       const number = ++nextIssue
-      return prisma.issue.create({
+      return createIssueFixture({
         data: {
           id: `active_issue_${number}`,
           tenantId,
@@ -588,9 +589,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toEqual([])
     })
     it('measures the selected-page query on 5000 deterministic active issues', async () => {
+      const state = await prisma.workflowState.findFirstOrThrow({
+        where: { tenantId, key: 'todo' },
+      })
       const rows = Array.from({ length: 5000 }, (_, index) => ({
         id: `active_perf_issue_${index}`,
         tenantId,
+        workflowStateId: state.id,
         projectId,
         number: index + 1,
         identifier: `ACTTEST-${index + 1}`,

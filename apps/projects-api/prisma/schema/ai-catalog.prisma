@@ -340,6 +340,7 @@ model AiModelObservation {
   harnessKey           String? @map("harness_key")
   routeKey             String? @map("route_key")
   reportedProviderKey  String? @map("reported_provider_key")
+  providerIdentity     String @default("") @map("provider_identity")
   firstSeenAt          BigInt  @map("first_seen_at")
   lastSeenAt           BigInt  @map("last_seen_at")
   occurrenceCount      Int     @default(1) @map("occurrence_count")
@@ -357,7 +358,7 @@ model AiModelObservation {
   resolvedModel AiModel? @relation(fields: [resolvedModelId], references: [id], onDelete: SetNull)
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantIdentity, normalizedIdentifier, harnessIdentity, routeIdentity], map: "projects_ai_observation_identity_key")
+  @@unique([tenantIdentity, normalizedIdentifier, harnessIdentity, routeIdentity, providerIdentity], map: "projects_ai_observation_identity_key")
   @@index([resolutionStatus])
   @@map("projects_ai_model_observations")
 }

@@ -198,6 +198,33 @@ export async function receiveOtlp(
     }
   const externalSessionId = [...sessions][0] as string
 
+  // Check every scope before aggregation. Collapsing mixed resource names to
+  // null would let a header hide a contradictory harness in the same batch.
+  const scopeHarnesses = decoded.scopes.map((scope) => {
+    const service = scopeServiceIdentity(scope)
+    return resolveHarnessIdentity(
+      service.serviceName,
+      service.serviceVersion,
+      { harnessKey: input.harnessKey, harnessVersion: input.harnessVersion },
+      KNOWN_SERVICE_NAMES
+    )
+  })
+  if (
+    scopeHarnesses.some(
+      (identity) =>
+        'error' in identity && identity.error === 'harness-identity-mismatch'
+    ) ||
+    new Set(
+      scopeHarnesses.flatMap((identity) =>
+        'harnessKey' in identity ? [identity.harnessKey] : []
+      )
+    ).size > 1
+  )
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
+
   const serviceNames = new Set(
     decoded.scopes.map((scope) => scopeServiceIdentity(scope).serviceName ?? '')
   )
@@ -259,6 +286,7 @@ export async function receiveOtlp(
     projectId: observer.projectId,
     harnessKey: identity.harnessKey,
     harnessVersion: identity.harnessVersion,
+    harnessIdentitySource: input.harnessKey ? 'exporter-header' : 'resource',
   }
   const mapped = mergeMapperResults(
     decoded.scopes.map((scope) =>

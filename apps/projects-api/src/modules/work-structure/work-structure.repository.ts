@@ -1,3 +1,4 @@
+import { backfillIssueTypeReferences } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -507,25 +508,7 @@ export async function seedMissing(
         update: {},
       })
     }
-    const states = await tx.workflowState.findMany({
-      where: { tenantId, archivedAt: null },
-      select: { id: true, key: true },
-    })
-    for (const state of states) {
-      await tx.issue.updateMany({
-        where: { tenantId, status: state.key, workflowStateId: null },
-        data: { workflowStateId: state.id },
-      })
-    }
-    const task = await tx.workItemType.findFirst({
-      where: { tenantId, key: 'task', archivedAt: null },
-      select: { id: true },
-    })
-    if (task)
-      await tx.issue.updateMany({
-        where: { tenantId, typeKey: 'task', workItemTypeId: null },
-        data: { workItemTypeId: task.id },
-      })
+    await backfillIssueTypeReferences(tx, tenantId)
   })
 }
 

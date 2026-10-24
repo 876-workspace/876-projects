@@ -6,6 +6,10 @@
  * browser routes keep stable HTTP semantics after the cutover.
  */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
+  'projects/issue-update-conflict': 409,
+  'projects/invalid-issue-assignee': 422,
+  'projects/issue-project-required': 422,
+  'projects/issue-identifier-conflict': 409,
   'projects/completion-blocked': 409,
   'projects/run-immutable': 409,
   'projects/invalid-run-transition': 409,
