@@ -3,11 +3,7 @@ import type {
   ImportRowError,
   MapperResult,
 } from '../import.types.js'
-import {
-  normalizeHeader,
-  parseCsv,
-  rowToRecord,
-} from './csv.js'
+import { normalizeHeader, parseCsv, rowToRecord } from './csv.js'
 import {
   normalizePriority,
   normalizeStatus,
@@ -68,9 +64,15 @@ export function mapZohoCsv(text: string): MapperResult {
   table.rows.forEach((sourceRow, rowIndex) => {
     const raw = rowToRecord(table.headers, sourceRow)
     const record: Record<string, string> = {}
-    for (const [key, value] of Object.entries(raw)) record[canonical(key)] = value
+    for (const [key, value] of Object.entries(raw))
+      record[canonical(key)] = value
     const title =
-      record.taskname ?? record.tasktitle ?? record.title ?? record.name ?? record.summary ?? ''
+      record.taskname ??
+      record.tasktitle ??
+      record.title ??
+      record.name ??
+      record.summary ??
+      ''
     if (title === '') {
       rowErrors.push({ rowIndex, message: 'Task name is required.' })
       return
@@ -84,21 +86,23 @@ export function mapZohoCsv(text: string): MapperResult {
       kind: 'work-item',
       workItem: {
         title,
-        description: descriptionParts.filter((part) => part !== '').join('\n') || null,
-        status: record.status ?? record.state
-          ? normalizeStatus(record.status ?? record.state ?? '')
-          : null,
+        description:
+          descriptionParts.filter((part) => part !== '').join('\n') || null,
+        status:
+          (record.status ?? record.state)
+            ? normalizeStatus(record.status ?? record.state ?? '')
+            : null,
         priority,
         projectKey:
-          record.project ?? record.projectname
-            ? (record.project || record.projectname || null)
+          (record.project ?? record.projectname)
+            ? record.project || record.projectname || null
             : null,
         dueDate:
-          record.duedate ?? record.deadline
+          (record.duedate ?? record.deadline)
             ? parseUnixDate(record.duedate ?? record.deadline ?? '')
             : null,
         labels:
-          record.tags ?? record.labels
+          (record.tags ?? record.labels)
             ? splitList(record.tags ?? record.labels ?? '')
             : null,
         externalRef: record.taskid ?? record.id ?? null,

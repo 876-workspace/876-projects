@@ -10,12 +10,12 @@ describe('claim due deliveries query', () => {
 
   it('marks claimed rows delivering', () => {
     const query = buildClaimDueDeliveriesQuery(2000n, 25)
-    expect(query.sql).toContain("SET \"status\" = 'delivering'")
+    expect(query.sql).toContain('SET "status" = \'delivering\'')
   })
 
   it('recovers stale delivering rows after three hundred seconds', () => {
     const query = buildClaimDueDeliveriesQuery(2000n, 25)
-    expect(query.sql).toContain("\"status\" = 'delivering'")
+    expect(query.sql).toContain('"status" = \'delivering\'')
     expect(query.sql).toContain('- 300')
   })
 

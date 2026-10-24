@@ -47,10 +47,12 @@ beforeEach(() => {
   repository.listTransitionsForType.mockResolvedValue([])
   repository.replaceBlueprint.mockImplementation(
     async (_tenantId: string, _typeId: string, transitions: unknown[]) =>
-      (transitions as Array<Record<string, unknown>>).map((transition, index) => ({
-        ...transition,
-        id: `wft_${index}`,
-      }))
+      (transitions as Array<Record<string, unknown>>).map(
+        (transition, index) => ({
+          ...transition,
+          id: `wft_${index}`,
+        })
+      )
   )
 })
 

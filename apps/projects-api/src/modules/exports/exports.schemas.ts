@@ -13,4 +13,6 @@ export const exportTimeEntriesQuerySchema = z.strictObject({
   to: z.coerce.number().int().nonnegative().optional(),
 })
 
-export type ExportTimeEntriesQuery = z.infer<typeof exportTimeEntriesQuerySchema>
+export type ExportTimeEntriesQuery = z.infer<
+  typeof exportTimeEntriesQuerySchema
+>

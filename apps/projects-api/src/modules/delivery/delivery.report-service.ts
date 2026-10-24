@@ -8,7 +8,6 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as repository from './delivery.report-repository.js'
 import * as delivery from './delivery.repository.js'
-import { requireExecutionAdmission } from './delivery.admission.service.js'
 import {
   resolveEnabledTenant,
   resolveRun,
@@ -164,13 +163,6 @@ export async function createExecutionReport(
   }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
-  // Delivery reports are claims about managed work: the subject execution
-  // must be admitted. Missing executions keep their not-found error.
-  const reportDenial = await requireExecutionAdmission(
-    tenant.data.id,
-    executionId
-  )
-  if (reportDenial) return { data: null, error: reportDenial }
   const result = await repository.withReportWrite(
     tenant.data.id,
     executionId,

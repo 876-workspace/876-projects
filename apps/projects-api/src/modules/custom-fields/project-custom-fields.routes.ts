@@ -6,7 +6,11 @@ import * as controller from './project-custom-fields.controller.js'
 export function createProjectCustomFieldsRouter(): Router {
   const router = Router({ mergeParams: true })
 
-  router.get('/project-custom-fields', requireInternalKey, controller.listCustomFields)
+  router.get(
+    '/project-custom-fields',
+    requireInternalKey,
+    controller.listCustomFields
+  )
   router.post(
     '/project-custom-fields',
     requireInternalKey,

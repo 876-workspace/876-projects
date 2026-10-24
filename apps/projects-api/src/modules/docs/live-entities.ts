@@ -47,19 +47,7 @@ export const LIVE_ENTITY_SEED: LiveEntitySeed[] = [
     summary:
       'Leases, heartbeats, and presence states that prove an agent is live.',
     parentKey: 'live-runtime',
-    bindings: [
-      {
-        locator: 'apps/projects-api/src/modules/delivery/delivery.presence.ts',
-      },
-      {
-        locator:
-          'apps/projects-api/src/modules/delivery/delivery.live-state.ts',
-      },
-      {
-        locator:
-          'apps/projects-api/src/modules/harness-sessions/harness-session.presence.ts',
-      },
-    ],
+    bindings: [{ locator: 'apps/projects-api/src/modules/harness-sessions' }],
   },
   {
     key: 'live-admission',
@@ -73,14 +61,6 @@ export const LIVE_ENTITY_SEED: LiveEntitySeed[] = [
       {
         locator:
           'apps/projects-api/src/modules/runtime/runtime.admission.service.ts',
-      },
-      {
-        locator:
-          'apps/projects-api/src/modules/delivery/delivery.admission.service.ts',
-      },
-      {
-        locator:
-          'apps/projects-api/src/modules/delivery/delivery.attach.service.ts',
       },
     ],
   },
@@ -115,7 +95,6 @@ export const LIVE_ENTITY_SEED: LiveEntitySeed[] = [
         locator:
           'apps/projects-api/src/modules/runtime/runtime.binding.service.ts',
       },
-      { locator: 'apps/projects-mcp/src/presence-cli.ts' },
     ],
   },
   {

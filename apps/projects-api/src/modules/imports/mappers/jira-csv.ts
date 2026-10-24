@@ -3,11 +3,7 @@ import type {
   ImportRowError,
   MapperResult,
 } from '../import.types.js'
-import {
-  normalizeHeader,
-  parseCsv,
-  rowToRecord,
-} from './csv.js'
+import { normalizeHeader, parseCsv, rowToRecord } from './csv.js'
 import {
   normalizePriority,
   normalizeStatus,
@@ -70,17 +66,19 @@ export function mapJiraCsv(text: string): MapperResult {
   table.rows.forEach((sourceRow, rowIndex) => {
     const raw = rowToRecord(table.headers, sourceRow)
     const record: Record<string, string> = {}
-    for (const [key, value] of Object.entries(raw)) record[canonical(key)] = value
+    for (const [key, value] of Object.entries(raw))
+      record[canonical(key)] = value
     const title = record.summary ?? ''
     if (title === '') {
       rowErrors.push({ rowIndex, message: 'Summary is required.' })
       return
     }
     const rawPriority = record.priority ?? ''
-    const priority =
-      rawPriority === '' ? null : normalizePriority(rawPriority)
+    const priority = rawPriority === '' ? null : normalizePriority(rawPriority)
     if (rawPriority !== '' && priority === null)
-      notes.push(`Row ${rowIndex}: Jira priority '${rawPriority}' is not recognized and was dropped.`)
+      notes.push(
+        `Row ${rowIndex}: Jira priority '${rawPriority}' is not recognized and was dropped.`
+      )
     const estimateRaw = record.estimate ?? record.originalestimate ?? ''
     rows.push({
       kind: 'work-item',

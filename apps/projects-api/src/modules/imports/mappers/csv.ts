@@ -57,14 +57,16 @@ export function parseCsv(text: string): CsvTable {
   const body = rows
     .slice(1)
     .filter((row) => row.some((cell) => cell.trim() !== ''))
-    .map((row) =>
-      headers.map((_, column) => (row[column] ?? '').trim())
-    )
+    .map((row) => headers.map((_, column) => (row[column] ?? '').trim()))
   return { headers, rows: body }
 }
 
 export function normalizeHeader(header: string): string {
-  return header.trim().toLowerCase().replaceAll(/[\s_]+/g, '').replaceAll('-', '')
+  return header
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[\s_]+/g, '')
+    .replaceAll('-', '')
 }
 
 export function rowToRecord(

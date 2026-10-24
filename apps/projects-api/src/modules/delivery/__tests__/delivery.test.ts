@@ -593,37 +593,6 @@ describe('Runs', () => {
     expect(repository.completeLockedRun).toHaveBeenCalledOnce()
   })
 
-  it('denies run completion while the finalizing execution is unadmitted', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
-    repository.retrieveExecution.mockResolvedValue({
-      id: 'root',
-      runId: 'imprun_1',
-      parentExecutionId: null,
-      role: 'implementer',
-    })
-    admissionMod.requireExecutionAdmission.mockResolvedValue({
-      code: 'projects/admission-required',
-      message: 'denied',
-      httpStatus: 409,
-      details: {
-        executionId: 'root',
-        state: 'repair_required',
-        reasonCode: 'observer-not-attached',
-        level: 'L1',
-      },
-    })
-    const result = await service.completeRun('org_1', 'imprun_1', {
-      result: 'completed',
-      completionSummary: 'Verified and reconciled.',
-      finalizingExecutionId: 'root',
-    })
-    expect(result.error?.code).toBe('projects/admission-required')
-    expect(result.error?.details).toMatchObject({
-      reasonCode: 'observer-not-attached',
-    })
-    expect(repository.completeLockedRun).not.toHaveBeenCalled()
-  })
-
   it('rejects a foreign finalizer and an unattributed completion', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.retrieveExecution.mockResolvedValue({
@@ -1746,37 +1715,5 @@ describe('executions', () => {
       updatedAt: expect.any(BigInt),
     })
     expect(result.data?.accepted).toBe(true)
-  })
-
-  it('denies a success-claiming status write while the execution is unadmitted', async () => {
-    repository.retrieveExecution.mockResolvedValue(executionRow())
-    repository.retrieveRun.mockResolvedValue(runRow())
-    admissionMod.requireExecutionAdmission.mockResolvedValue({
-      code: 'projects/admission-required',
-      message: 'denied',
-      httpStatus: 409,
-    })
-    const result = await executionService.updateExecution('org_1', 'agex_1', {
-      status: 'completed',
-    })
-    expect(result.error?.code).toBe('projects/admission-required')
-    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
-  })
-
-  it('denies a report submission while the execution is unadmitted', async () => {
-    repository.retrieveExecution.mockResolvedValue(executionRow())
-    repository.retrieveRun.mockResolvedValue(runRow())
-    admissionMod.requireExecutionAdmission.mockResolvedValue({
-      code: 'projects/admission-required',
-      message: 'denied',
-      httpStatus: 409,
-    })
-    const result = await executionService.submitExecutionReport(
-      'org_1',
-      'agex_1',
-      { reportResult: 'completed' }
-    )
-    expect(result.error?.code).toBe('projects/admission-required')
-    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
   })
 })

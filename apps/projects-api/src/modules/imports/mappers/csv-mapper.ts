@@ -3,11 +3,7 @@ import type {
   ImportRowError,
   MapperResult,
 } from '../import.types.js'
-import {
-  normalizeHeader,
-  parseCsv,
-  rowToRecord,
-} from './csv.js'
+import { normalizeHeader, parseCsv, rowToRecord } from './csv.js'
 import {
   normalizePriority,
   normalizeStatus,
@@ -81,12 +77,12 @@ export function mapGenericCsv(text: string): MapperResult {
   ]
   table.rows.forEach((row, rowIndex) => {
     const record = rowToRecord(table.headers, row)
-    if (
-      (record.userid ?? '') !== '' &&
-      (record.startedat ?? '') !== ''
-    ) {
+    if ((record.userid ?? '') !== '' && (record.startedat ?? '') !== '') {
       const startedAt = parseUnixDate(cell(record, 'startedat'))
-      const endedAt = cell(record, 'endedat') !== '' ? parseUnixDate(cell(record, 'endedat')) : null
+      const endedAt =
+        cell(record, 'endedat') !== ''
+          ? parseUnixDate(cell(record, 'endedat'))
+          : null
       if (startedAt === null) {
         rowErrors.push({ rowIndex, message: 'startedAt is not a valid date.' })
         return
@@ -109,7 +105,9 @@ export function mapGenericCsv(text: string): MapperResult {
               ? parseInteger(cell(record, 'durationminutes'))
               : null,
           billable:
-            cell(record, 'billable') !== '' ? parseBoolean(cell(record, 'billable')) : null,
+            cell(record, 'billable') !== ''
+              ? parseBoolean(cell(record, 'billable'))
+              : null,
           note: pick(record, 'note', 'notes', 'description') || null,
           externalRef: pick(record, 'externalid', 'externalref') || null,
         },
@@ -122,10 +120,11 @@ export function mapGenericCsv(text: string): MapperResult {
       return
     }
     const rawPriority = pick(record, 'priority')
-    const priority =
-      rawPriority === '' ? null : normalizePriority(rawPriority)
+    const priority = rawPriority === '' ? null : normalizePriority(rawPriority)
     if (rawPriority !== '' && priority === null)
-      notes.push(`Row ${rowIndex}: priority '${rawPriority}' is not recognized and was dropped.`)
+      notes.push(
+        `Row ${rowIndex}: priority '${rawPriority}' is not recognized and was dropped.`
+      )
     const project = pick(record, 'projectid', 'projectkey', 'project')
     rows.push({
       kind: 'work-item',
@@ -137,14 +136,19 @@ export function mapGenericCsv(text: string): MapperResult {
           : null,
         priority,
         typeKey: pick(record, 'type', 'issuetype', 'workitemtype')
-          ? pick(record, 'type', 'issuetype', 'workitemtype').toLowerCase().replaceAll(/[\s_]+/g, '-')
+          ? pick(record, 'type', 'issuetype', 'workitemtype')
+              .toLowerCase()
+              .replaceAll(/[\s_]+/g, '-')
           : null,
         assigneeUserId: pick(record, 'assignee', 'assigneeuserid') || null,
         projectId: project.startsWith('prj_') ? project : null,
-        projectKey: project !== '' && !project.startsWith('prj_') ? project : null,
+        projectKey:
+          project !== '' && !project.startsWith('prj_') ? project : null,
         milestoneId: pick(record, 'milestone', 'milestoneid') || null,
         estimate:
-          cell(record, 'estimate') !== '' ? parseInteger(cell(record, 'estimate')) : null,
+          cell(record, 'estimate') !== ''
+            ? parseInteger(cell(record, 'estimate'))
+            : null,
         dueDate:
           pick(record, 'duedate', 'due') !== ''
             ? parseUnixDate(pick(record, 'duedate', 'due'))
@@ -152,7 +156,8 @@ export function mapGenericCsv(text: string): MapperResult {
         labels: pick(record, 'labels', 'tags')
           ? splitList(pick(record, 'labels', 'tags'))
           : null,
-        externalRef: pick(record, 'externalid', 'externalref', 'key', 'id') || null,
+        externalRef:
+          pick(record, 'externalid', 'externalref', 'key', 'id') || null,
       },
     })
   })

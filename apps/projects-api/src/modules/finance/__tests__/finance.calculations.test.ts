@@ -30,14 +30,28 @@ describe('resolveRate order', () => {
   const key = { projectId: 'prj_1', userId: 'usr_1', at: 1000 }
 
   it('prefers the project-user rate over user and project rates', () => {
-    const projectUser = rate({ id: 'rte_pu', scope: 'project-user', userId: 'usr_1' })
-    const user = rate({ id: 'rte_u', scope: 'user', projectId: null, userId: 'usr_1' })
+    const projectUser = rate({
+      id: 'rte_pu',
+      scope: 'project-user',
+      userId: 'usr_1',
+    })
+    const user = rate({
+      id: 'rte_u',
+      scope: 'user',
+      projectId: null,
+      userId: 'usr_1',
+    })
     const project = rate({ id: 'rte_p' })
     expect(resolveRate([project, user, projectUser], key)?.id).toBe('rte_pu')
   })
 
   it('prefers the user rate over the project rate', () => {
-    const user = rate({ id: 'rte_u', scope: 'user', projectId: null, userId: 'usr_1' })
+    const user = rate({
+      id: 'rte_u',
+      scope: 'user',
+      projectId: null,
+      userId: 'usr_1',
+    })
     const project = rate({ id: 'rte_p' })
     expect(resolveRate([project, user], key)?.id).toBe('rte_u')
   })
@@ -48,9 +62,7 @@ describe('resolveRate order', () => {
 
   it('returns null when no rate matches', () => {
     expect(resolveRate([], key)).toBeNull()
-    expect(
-      resolveRate([rate({ projectId: 'prj_other' })], key)
-    ).toBeNull()
+    expect(resolveRate([rate({ projectId: 'prj_other' })], key)).toBeNull()
   })
 
   it('ignores rates that start after the entry', () => {
@@ -69,7 +81,11 @@ describe('resolveRate order', () => {
   })
 
   it('treats the effective range as inclusive on both ends', () => {
-    const edge = rate({ id: 'rte_edge', effectiveFrom: 1000, effectiveTo: 1000 })
+    const edge = rate({
+      id: 'rte_edge',
+      effectiveFrom: 1000,
+      effectiveTo: 1000,
+    })
     expect(resolveRate([edge], key)?.id).toBe('rte_edge')
   })
 
@@ -102,7 +118,12 @@ describe('resolveRate order', () => {
   })
 
   it('returns null for planned effort without a project rate', () => {
-    const user = rate({ id: 'rte_u', scope: 'user', projectId: null, userId: 'usr_1' })
+    const user = rate({
+      id: 'rte_u',
+      scope: 'user',
+      projectId: null,
+      userId: 'usr_1',
+    })
     expect(resolveProjectRate([user], 'prj_1', 1000)).toBeNull()
     expect(resolveProjectRate([], 'prj_1', 1000)).toBeNull()
   })
@@ -135,7 +156,13 @@ describe('amountMinorForMinutes rounding', () => {
 describe('priceEntry', () => {
   it('prices cost and revenue for a billable entry', () => {
     const priced = priceEntry(
-      { minutes: 60, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
+      {
+        minutes: 60,
+        billable: true,
+        projectId: 'prj_1',
+        userId: 'usr_1',
+        startedAt: 1000,
+      },
       rate()
     )
     expect(priced).toMatchObject({
@@ -148,7 +175,13 @@ describe('priceEntry', () => {
 
   it('prices cost but leaves revenue null for non-billable entries', () => {
     const priced = priceEntry(
-      { minutes: 60, billable: false, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
+      {
+        minutes: 60,
+        billable: false,
+        projectId: 'prj_1',
+        userId: 'usr_1',
+        startedAt: 1000,
+      },
       rate()
     )
     expect(priced.costMinor).toBe(3000)
@@ -158,7 +191,13 @@ describe('priceEntry', () => {
 
   it('marks entries without a rate as unpriced instead of zero', () => {
     const priced = priceEntry(
-      { minutes: 60, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
+      {
+        minutes: 60,
+        billable: true,
+        projectId: 'prj_1',
+        userId: 'usr_1',
+        startedAt: 1000,
+      },
       null
     )
     expect(priced.costMinor).toBeNull()
@@ -173,8 +212,20 @@ describe('priceEntries mixed sets', () => {
   it('charges cost for every entry but revenue for billable entries only', () => {
     const { totals } = priceEntries(
       [
-        { minutes: 60, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
-        { minutes: 30, billable: false, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
+        {
+          minutes: 60,
+          billable: true,
+          projectId: 'prj_1',
+          userId: 'usr_1',
+          startedAt: 1000,
+        },
+        {
+          minutes: 30,
+          billable: false,
+          projectId: 'prj_1',
+          userId: 'usr_1',
+          startedAt: 1000,
+        },
       ],
       rates
     )
@@ -188,8 +239,20 @@ describe('priceEntries mixed sets', () => {
   it('accumulates unpriced minutes instead of valuing them at zero', () => {
     const { totals } = priceEntries(
       [
-        { minutes: 60, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
-        { minutes: 45, billable: true, projectId: 'prj_9', userId: 'usr_9', startedAt: 1000 },
+        {
+          minutes: 60,
+          billable: true,
+          projectId: 'prj_1',
+          userId: 'usr_1',
+          startedAt: 1000,
+        },
+        {
+          minutes: 45,
+          billable: true,
+          projectId: 'prj_9',
+          userId: 'usr_9',
+          startedAt: 1000,
+        },
       ],
       rates
     )
@@ -203,8 +266,20 @@ describe('priceEntries mixed sets', () => {
   it('rounds once per entry and sums without further rounding', () => {
     const { totals } = priceEntries(
       [
-        { minutes: 30, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
-        { minutes: 30, billable: true, projectId: 'prj_1', userId: 'usr_1', startedAt: 1000 },
+        {
+          minutes: 30,
+          billable: true,
+          projectId: 'prj_1',
+          userId: 'usr_1',
+          startedAt: 1000,
+        },
+        {
+          minutes: 30,
+          billable: true,
+          projectId: 'prj_1',
+          userId: 'usr_1',
+          startedAt: 1000,
+        },
       ],
       [rate({ billRateMinor: 6001, costRateMinor: 6001 })]
     )
@@ -256,27 +331,53 @@ describe('budgetConsumption', () => {
 
 describe('plannedVsActual', () => {
   it('computes a signed variance', () => {
-    expect(plannedVsActual(60, 90)).toEqual({ planned: 60, actual: 90, variance: 30 })
-    expect(plannedVsActual(60, 40)).toEqual({ planned: 60, actual: 40, variance: -20 })
+    expect(plannedVsActual(60, 90)).toEqual({
+      planned: 60,
+      actual: 90,
+      variance: 30,
+    })
+    expect(plannedVsActual(60, 40)).toEqual({
+      planned: 60,
+      actual: 40,
+      variance: -20,
+    })
   })
 
   it('leaves variance null when there is no plan', () => {
-    expect(plannedVsActual(null, 40)).toEqual({ planned: null, actual: 40, variance: null })
+    expect(plannedVsActual(null, 40)).toEqual({
+      planned: null,
+      actual: 40,
+      variance: null,
+    })
   })
 })
 
 describe('buildInvoiceIdempotencyKey', () => {
   it('is stable regardless of entry order', () => {
-    const first = buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, ['tme_b', 'tme_a'])
-    const second = buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, ['tme_a', 'tme_b'])
+    const first = buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, [
+      'tme_b',
+      'tme_a',
+    ])
+    const second = buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, [
+      'tme_a',
+      'tme_b',
+    ])
     expect(first).toBe(second)
   })
 
   it('changes when the entry set, period, or scope changes', () => {
     const base = buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, ['tme_a'])
-    expect(buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, ['tme_b'])).not.toBe(base)
-    expect(buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 3, ['tme_a'])).not.toBe(base)
-    expect(buildInvoiceIdempotencyKey('ten_1', 'prj_2', 1, 2, ['tme_a'])).not.toBe(base)
-    expect(buildInvoiceIdempotencyKey('ten_2', 'prj_1', 1, 2, ['tme_a'])).not.toBe(base)
+    expect(
+      buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 2, ['tme_b'])
+    ).not.toBe(base)
+    expect(
+      buildInvoiceIdempotencyKey('ten_1', 'prj_1', 1, 3, ['tme_a'])
+    ).not.toBe(base)
+    expect(
+      buildInvoiceIdempotencyKey('ten_1', 'prj_2', 1, 2, ['tme_a'])
+    ).not.toBe(base)
+    expect(
+      buildInvoiceIdempotencyKey('ten_2', 'prj_1', 1, 2, ['tme_a'])
+    ).not.toBe(base)
   })
 })

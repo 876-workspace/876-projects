@@ -8,25 +8,37 @@ export function createProjectTeamsRouter(): Router {
 
   router.get(
     '/',
-    requireInternalKeyOrSession({ module: 'projects', permission: 'projects.view' }),
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
     resolveTeamContext,
     controller.list
   )
   router.post(
     '/',
-    requireInternalKeyOrSession({ module: 'projects', permission: 'projects.edit' }),
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.edit',
+    }),
     resolveTeamContext,
     controller.attach
   )
   router.patch(
     '/:teamId',
-    requireInternalKeyOrSession({ module: 'projects', permission: 'projects.edit' }),
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.edit',
+    }),
     resolveTeamContext,
     controller.update
   )
   router.delete(
     '/:teamId',
-    requireInternalKeyOrSession({ module: 'projects', permission: 'projects.edit' }),
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.edit',
+    }),
     resolveTeamContext,
     controller.remove
   )

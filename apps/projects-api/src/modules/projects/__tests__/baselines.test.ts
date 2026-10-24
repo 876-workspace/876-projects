@@ -311,7 +311,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)

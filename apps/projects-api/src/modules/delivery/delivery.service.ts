@@ -12,7 +12,6 @@ import * as tenants from '../tenants/index.js'
 import * as plans from '../plans/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
-import { requireExecutionAdmission } from './delivery.admission.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   canTransitionRun,
@@ -27,7 +26,7 @@ export {
 } from './delivery.finalization-service.js'
 import { buildRunPolicySnapshot } from './delivery.policy-snapshot.js'
 import { ensurePolicy } from './delivery.policy-repository.js'
-import { DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
+const DECLARED_WAIT_MAX_SECONDS = 4 * 60 * 60
 export type { CompletionBlocker } from '@876/projects/contracts'
 
 async function validateRunPlanPin(
@@ -761,14 +760,6 @@ export async function updateRun(
               description:
                 'Starting implementation requires an admitted running root Execution on this Run.',
             })
-            return false
-          }
-          const admission = await requireExecutionAdmission(
-            resolved.data.id,
-            root.id
-          )
-          if (admission) {
-            issueTransitionError = admission
             return false
           }
           const transition = await issues.transitionForDelivery(

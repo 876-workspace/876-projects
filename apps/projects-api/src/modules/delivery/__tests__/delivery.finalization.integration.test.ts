@@ -10,7 +10,6 @@ import {
   retrieveRun,
 } from '../delivery.service.js'
 import { updateExecutionIfStatus } from '../delivery.repository.js'
-import { renewPresence } from '../../harness-sessions/harness-session.repository.js'
 import { withRunCompletionWrite } from '../delivery.finalization-repository.js'
 import { listRunReadiness } from '../delivery.readiness-repository.js'
 import { lifecycleDiagnostics } from '../delivery.recovery-repository.js'
@@ -1043,9 +1042,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           )
         ).error
       ).toBeNull()
-      expect(
-        await renewPresence(tenantId, sessionId, 'fixture-token', timestamp)
-      ).toBe(0)
       expect(
         (
           await prisma.execution.findUniqueOrThrow({

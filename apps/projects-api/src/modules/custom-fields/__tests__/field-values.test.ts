@@ -89,8 +89,10 @@ describe('custom field value plumbing', () => {
     for (const value of ['3.14159265', 'abc', '3.', '']) {
       if (value === '') continue
       expect(
-        buildCustomFieldValueData({ fieldType: 'decimal', options: null }, value)
-          .error?.code
+        buildCustomFieldValueData(
+          { fieldType: 'decimal', options: null },
+          value
+        ).error?.code
       ).toBe('projects/custom-field-value-invalid')
     }
   })
@@ -105,10 +107,8 @@ describe('custom field value plumbing', () => {
 
   it('rejects non-booleans for boolean fields', () => {
     expect(
-      buildCustomFieldValueData(
-        { fieldType: 'boolean', options: null },
-        'true'
-      ).error?.code
+      buildCustomFieldValueData({ fieldType: 'boolean', options: null }, 'true')
+        .error?.code
     ).toBe('projects/custom-field-value-invalid')
   })
 
@@ -156,10 +156,10 @@ describe('custom field value plumbing', () => {
 
   it('rejects undeclared multi-select options', () => {
     expect(
-      buildCustomFieldValueData(
-        { ...selectField, fieldType: 'multi-select' },
-        ['low', 'critical']
-      ).error?.code
+      buildCustomFieldValueData({ ...selectField, fieldType: 'multi-select' }, [
+        'low',
+        'critical',
+      ]).error?.code
     ).toBe('projects/custom-field-option-invalid')
   })
 

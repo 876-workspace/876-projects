@@ -7,7 +7,8 @@ export function computeWebhookRetryDelaySeconds(
   attemptAfterIncrement: number
 ): number {
   const delay =
-    WEBHOOK_RETRY_BASE_DELAY_SECONDS * 2 ** Math.max(0, attemptAfterIncrement - 1)
+    WEBHOOK_RETRY_BASE_DELAY_SECONDS *
+    2 ** Math.max(0, attemptAfterIncrement - 1)
   return Math.min(WEBHOOK_RETRY_MAX_DELAY_SECONDS, delay)
 }
 
@@ -15,6 +16,8 @@ export function webhookAttemptExhausted(attempts: number): boolean {
   return attempts >= WEBHOOK_MAX_ATTEMPTS
 }
 
-export function webhookEndpointShouldDisable(consecutiveFailures: number): boolean {
+export function webhookEndpointShouldDisable(
+  consecutiveFailures: number
+): boolean {
   return consecutiveFailures >= WEBHOOK_AUTO_DISABLE_FAILURES
 }

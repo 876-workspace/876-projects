@@ -18,22 +18,6 @@ export function createHarnessSessionRouter(): Router {
     controller.currentAuthorization
   )
   router.post(
-    '/delivery/harness-sessions/:sessionId/presence/failure',
-    [requireInternalKey, requireModules('delivery')],
-    controller.recordPresenceFailure
-  )
-  router.post(
-    '/delivery/harness-sessions/:sessionId/presence/start',
-    [requireInternalKey, requireModules('delivery')],
-    controller.beginPresence
-  )
-  router.post(
-    '/delivery/harness-sessions/:sessionId/presence',
-    [requireInternalKey, requireModules('delivery')],
-    controller.renewPresence
-  )
-
-  router.post(
     '/delivery/harness-sessions',
     [requireInternalKey, requireModules('delivery')],
     controller.createOrResumeSession

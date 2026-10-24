@@ -411,7 +411,10 @@ describe('reconcileExecution', () => {
     )
     mocks.getCompactRunContext.mockResolvedValue({
       data: {
-        verification: { pendingChecks: ['tests'], failedChecks: [] as string[] },
+        verification: {
+          pendingChecks: ['tests'],
+          failedChecks: [] as string[],
+        },
       },
       error: null,
     })

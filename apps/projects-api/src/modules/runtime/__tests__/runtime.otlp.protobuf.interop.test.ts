@@ -8,10 +8,7 @@ import type {
   OtlpScopeRecords,
   OtlpSpan,
 } from '@876/projects/runtime/otlp-records'
-import {
-  decodeOtlpLogs,
-  decodeOtlpTraces,
-} from '../runtime.otlp.protobuf.js'
+import { decodeOtlpLogs, decodeOtlpTraces } from '../runtime.otlp.protobuf.js'
 import {
   encodeTracesRequest,
   GOLDEN_LOGS,
@@ -78,7 +75,8 @@ function anyValue(value: unknown): OtlpAttributeValue | null {
     }
     return entries
   }
-  if (kind === 'bytesValue') return new Uint8Array(message.bytesValue as number[])
+  if (kind === 'bytesValue')
+    return new Uint8Array(message.bytesValue as number[])
   return null
 }
 
@@ -102,7 +100,8 @@ function oracleSpan(value: unknown): OtlpSpan {
   const message = recordOf(value)
   const status = recordOf(message.status ?? {})
   return {
-    traceId: message.traceId === undefined ? '' : hex(message.traceId as number[]),
+    traceId:
+      message.traceId === undefined ? '' : hex(message.traceId as number[]),
     spanId: message.spanId === undefined ? '' : hex(message.spanId as number[]),
     parentSpanId:
       message.parentSpanId === undefined
@@ -135,13 +134,16 @@ function oracleLog(value: unknown): OtlpLogRecord {
         ? null
         : nanos(message.observedTimeUnixNano),
     severityNumber:
-      typeof message.severityNumber === 'number' ? message.severityNumber : null,
+      typeof message.severityNumber === 'number'
+        ? message.severityNumber
+        : null,
     severityText:
       typeof message.severityText === 'string' ? message.severityText : null,
     eventName: typeof message.eventName === 'string' ? message.eventName : null,
     traceId:
       message.traceId === undefined ? null : hex(message.traceId as number[]),
-    spanId: message.spanId === undefined ? null : hex(message.spanId as number[]),
+    spanId:
+      message.spanId === undefined ? null : hex(message.spanId as number[]),
     attributes: attributesOf(message.attributes),
   }
 }
@@ -163,7 +165,9 @@ function oracleScopes(
   const scopes: OtlpScopeRecords[] = []
   for (const resource of resources) {
     const container = recordOf(resource)
-    const resAttributes = attributesOf(recordOf(container.resource ?? {}).attributes)
+    const resAttributes = attributesOf(
+      recordOf(container.resource ?? {}).attributes
+    )
     const groups = listOf(
       container[signal === 'traces' ? 'scopeSpans' : 'scopeLogs']
     )

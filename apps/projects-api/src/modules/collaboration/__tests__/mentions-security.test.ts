@@ -29,9 +29,9 @@ describe('mention parser security corpus', () => {
   })
 
   it('extracts tokens adjacent to RTL marks', () => {
-    expect(
-      parseMentionedUserIds('\u202E@[Ada](user:usr_ada)\u202C')
-    ).toEqual(['usr_ada'])
+    expect(parseMentionedUserIds('\u202E@[Ada](user:usr_ada)\u202C')).toEqual([
+      'usr_ada',
+    ])
   })
 
   it('handles a 10k body with a trailing token', () => {
@@ -66,9 +66,7 @@ describe('mention parser security corpus', () => {
   })
 
   it('keeps nested-paren labels from swallowing the id', () => {
-    expect(parseMentionedUserIds('@[A (B)](user:usr_ada)')).toEqual([
-      'usr_ada',
-    ])
+    expect(parseMentionedUserIds('@[A (B)](user:usr_ada)')).toEqual(['usr_ada'])
   })
 
   it('matches empty labels while preserving the id', () => {

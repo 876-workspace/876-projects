@@ -95,7 +95,6 @@ model Run {
   executions         Execution[]
   verifications      Verification[]
   taskAttempts       RunTaskAttempt[]
-  taskSyncStates     RunTaskSyncState[]
   transcripts        AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts     AgentTraceArtifact[]
@@ -181,7 +180,6 @@ model RunTask {
   parent    RunTask?          @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
   children  RunTask[]         @relation("RunTaskTree")
   attempts  RunTaskAttempt[]
-  syncLinks RunTaskSyncLink[]
   // M6: plan pins reference Docs pages by id. No DB relation: pins are
   // validated in service code and nulled when Docs cut over from Wiki.
   creator   Execution?        @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
@@ -220,48 +218,6 @@ model RunTaskAttempt {
   @@index([tenantId, taskId, createdAt])
   @@index([tenantId, executionId])
   @@map("projects_run_task_attempts")
-}
-
-model RunTaskSyncLink {
-  id                   String @id
-  tenantId             String @map("tenant_id")
-  taskId               String @map("task_id")
-  harnessSessionId     String @map("harness_session_id")
-  harnessKey           String @map("provider")
-  externalListId       String @default("") @map("external_list_id")
-  externalTaskId       String @map("external_task_id")
-  lastExternalRevision Int?   @map("last_external_revision")
-  lastSyncedAt         BigInt @map("last_synced_at")
-  metadata             Json?
-
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  task           RunTask        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
-
-  @@unique([harnessSessionId, harnessKey, externalListId, externalTaskId], map: "projects_run_task_sync_session_provider_list_external_key")
-  @@index([tenantId, taskId])
-  @@index([tenantId, harnessSessionId, externalListId, lastExternalRevision])
-  @@map("projects_run_task_sync_links")
-}
-
-model RunTaskSyncState {
-  id               String @id
-  tenantId         String @map("tenant_id")
-  harnessSessionId String @map("harness_session_id")
-  harnessKey       String @map("provider")
-  externalListId   String @default("") @map("external_list_id")
-  runId            String @map("run_id")
-  revision         Int    @default(0)
-  snapshotHash     String @map("snapshot_hash")
-  lastSyncedAt     BigInt @map("last_synced_at")
-
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
-  run            Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
-
-  @@unique([harnessSessionId, harnessKey, externalListId], map: "projects_run_task_sync_states_session_provider_list_")
-  @@index([tenantId, runId, lastSyncedAt])
-  @@map("projects_run_task_sync_states")
 }
 
 model Brief {
@@ -740,8 +696,6 @@ model HarnessSession {
 
   tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   executions     Execution[]
-  taskSyncLinks  RunTaskSyncLink[]
-  taskSyncStates RunTaskSyncState[]
   runs           Run[]
   transcripts    AgentTranscript[]
   traceArtifacts AgentTraceArtifact[]

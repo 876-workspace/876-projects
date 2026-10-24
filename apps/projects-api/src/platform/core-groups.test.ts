@@ -50,16 +50,16 @@ describe('Core Group snapshots', () => {
       .mockResolvedValueOnce(group)
       .mockResolvedValueOnce({ object: 'list', data: [], has_more: true })
 
-    await expect(readCoreGroupSnapshot('org_1', 'grp_1')).rejects.toBeInstanceOf(
-      SessionIdentityUnavailable
-    )
+    await expect(
+      readCoreGroupSnapshot('org_1', 'grp_1')
+    ).rejects.toBeInstanceOf(SessionIdentityUnavailable)
   })
 
   it('rejects Groups from another organization and inconsistent member rows', async () => {
     coreTeamGet.mockResolvedValueOnce({ ...group, organization_id: 'org_2' })
-    await expect(readCoreGroupSnapshot('org_1', 'grp_1')).rejects.toBeInstanceOf(
-      SessionIdentityUnavailable
-    )
+    await expect(
+      readCoreGroupSnapshot('org_1', 'grp_1')
+    ).rejects.toBeInstanceOf(SessionIdentityUnavailable)
 
     coreTeamGet
       .mockReset()
@@ -69,8 +69,8 @@ describe('Core Group snapshots', () => {
         data: [{ ...member('gm_1', 'mem_1'), group_id: 'grp_other' }],
         has_more: false,
       })
-    await expect(readCoreGroupSnapshot('org_1', 'grp_1')).rejects.toBeInstanceOf(
-      SessionIdentityUnavailable
-    )
+    await expect(
+      readCoreGroupSnapshot('org_1', 'grp_1')
+    ).rejects.toBeInstanceOf(SessionIdentityUnavailable)
   })
 })

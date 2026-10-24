@@ -9,9 +9,8 @@ const { service } = vi.hoisted(() => ({
 
 vi.mock('../metrics.service.js', () => service)
 
-const { createMetricsInternalRouter } = await import(
-  '../metrics.internal-routes.js'
-)
+const { createMetricsInternalRouter } =
+  await import('../metrics.internal-routes.js')
 
 async function requestJson(path: string, key = 'scoped-test-token') {
   const app = express()
@@ -49,8 +48,8 @@ describe('metrics internal routes', () => {
     })
     const response = await requestJson('/internal/metrics/summary')
     expect(response.status).toBe(200)
-    expect(
-      (response.body as { data: { object: string } }).data.object
-    ).toBe('projects.metrics-summary')
+    expect((response.body as { data: { object: string } }).data.object).toBe(
+      'projects.metrics-summary'
+    )
   })
 })

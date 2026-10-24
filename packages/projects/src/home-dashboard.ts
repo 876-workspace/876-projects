@@ -1,11 +1,7 @@
 import { z } from 'zod'
 import { projectIdentitySchema } from './project-identity'
 
-import {
-  activeDeliveryWorkSchema,
-  executionReportSummarySchema,
-} from './delivery-provenance-types'
-import { activeDeliveryScopeSchema } from './active-delivery-scope'
+import { executionReportSummarySchema } from './delivery-provenance-types'
 
 const count = z.number().int().nonnegative()
 
@@ -32,8 +28,6 @@ export const homeDashboardProjectSummarySchema = z.object({
   status: z.enum(['planned', 'active', 'paused', 'completed', 'canceled']),
   targetDate: z.number().nullable(),
   updatedAt: z.number(),
-  liveRunCount: count,
-  activeExecutionCount: count,
 })
 export type HomeDashboardProjectSummary = z.infer<
   typeof homeDashboardProjectSummarySchema
@@ -45,16 +39,8 @@ export const homeDashboardSchema = z.object({
   summary: z.object({
     mine: count,
     open: count,
-    activeRuns: count,
-    activeExecutions: count,
     dueSoon: count,
-    liveScopes: count.optional(),
-    liveAgents: count.optional(),
   }),
-  liveNow: z.array(activeDeliveryWorkSchema),
-  liveNowHasMore: z.boolean(),
-  liveScopes: z.array(activeDeliveryScopeSchema).default([]),
-  liveScopesHasMore: z.boolean().default(false),
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
   recentReports: z.array(executionReportSummarySchema),

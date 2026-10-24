@@ -15,7 +15,6 @@ import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
 import * as sessions from '../../harness-sessions/index.js'
-import { claimPresence } from '../../harness-sessions/harness-session.repository.js'
 import { executionSchema } from '@876/projects/contracts'
 import { generateId } from '../../../platform/ids.js'
 import { syncBootstrapAiCatalog } from '../ai-catalog.seed.js'
@@ -914,13 +913,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: created.data.id },
         data: { harnessSessionId: admittedSession.id },
       })
-      await claimPresence(
-        tenantA,
-        admittedSession.id,
-        created.data.id,
-        'catalog-lease',
-        BigInt(Math.floor(Date.now() / 1000))
-      )
       const terminal = await executions.updateExecution(orgA, created.data.id, {
         status: 'completed',
       })

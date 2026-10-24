@@ -63,7 +63,11 @@ describe('buildWorkItemsCsv', () => {
   it('follows pagination cursors', async () => {
     issues.list
       .mockResolvedValueOnce({
-        data: { items: [issueItem({ id: 'iss_1' })], hasMore: true, totalCount: 2 },
+        data: {
+          items: [issueItem({ id: 'iss_1' })],
+          hasMore: true,
+          totalCount: 2,
+        },
         error: null,
       })
       .mockResolvedValueOnce({
@@ -85,7 +89,11 @@ describe('buildWorkItemsCsv', () => {
   it('propagates service errors', async () => {
     issues.list.mockResolvedValueOnce({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'Missing', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'Missing',
+        httpStatus: 404,
+      },
     })
     const result = await service.buildWorkItemsCsv('org_1', {})
     expect(result).toEqual({

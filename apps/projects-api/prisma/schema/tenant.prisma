@@ -136,8 +136,6 @@ model Tenant {
   agentTranscriptSegments         AgentTranscriptSegment[]
   agentTraceArtifacts             AgentTraceArtifact[]
   runTaskAttempts                 RunTaskAttempt[]
-  runTaskSyncLinks                RunTaskSyncLink[]
-  runTaskSyncStates               RunTaskSyncState[]
 
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]

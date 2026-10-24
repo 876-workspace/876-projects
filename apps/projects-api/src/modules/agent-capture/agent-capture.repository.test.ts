@@ -16,9 +16,8 @@ vi.mock('../../db/index.js', () => ({
   },
 }))
 
-const { upsertTranscriptSegment } = await import(
-  './agent-capture.repository.js'
-)
+const { upsertTranscriptSegment } =
+  await import('./agent-capture.repository.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -71,14 +70,12 @@ describe('upsertTranscriptSegment', () => {
   })
 
   it('attaches a late execution mapping to the existing session segment', async () => {
-    mocks.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: 'segment_1',
-        executionId: null,
-        startedAt: 100n,
-        endedAt: null,
-      })
+    mocks.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'segment_1',
+      executionId: null,
+      startedAt: 100n,
+      endedAt: null,
+    })
     mocks.update.mockResolvedValue({ id: 'segment_1' })
 
     await upsertTranscriptSegment({

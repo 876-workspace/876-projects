@@ -3,15 +3,10 @@ import { randomBytes } from 'node:crypto'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './integration.repository.js'
-import {
-  hashIntegrationSecret,
-} from './integration.guard.js'
+import { hashIntegrationSecret } from './integration.guard.js'
 import type { CreateIntegrationClientBody } from './integration.schemas.js'
 import {
   serializeIntegrationClient,
@@ -19,8 +14,7 @@ import {
 } from './integration.serializers.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 const log = getLogger('integration')
 

@@ -30,18 +30,7 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
             taskId: true,
             status: true,
             updatedAt: true,
-            task: {
-              select: {
-                taskClass: true,
-                syncLinks: {
-                  select: {
-                    harnessKey: true,
-                    externalListId: true,
-                    externalTaskId: true,
-                  },
-                },
-              },
-            },
+            task: { select: { taskClass: true } },
           },
           orderBy: { attemptNumber: 'desc' },
         },
@@ -78,12 +67,9 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
           criteria: run.issue.acceptanceCriteria,
           steps: run.steps,
           taskAttempts: canonicalTaskAttempts(
-            [...latest.values()]
-              .filter((attempt) => attempt.task.taskClass !== 'system')
-              .map((attempt) => ({
-                ...attempt,
-                syncLinks: attempt.task.syncLinks,
-              }))
+            [...latest.values()].filter(
+              (attempt) => attempt.task.taskClass !== 'system'
+            )
           ),
           reports: [],
           policy: run.project.developmentTrackingPolicy,

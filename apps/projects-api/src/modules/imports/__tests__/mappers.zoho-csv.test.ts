@@ -36,7 +36,9 @@ describe('mapZohoCsv', () => {
   })
 
   it('reports zoho-only columns as unmapped instead of guessing', () => {
-    const result = mapZohoCsv('Task Name,Duration,Billing Status\nShip,5h,Billable\n')
+    const result = mapZohoCsv(
+      'Task Name,Duration,Billing Status\nShip,5h,Billable\n'
+    )
     expect(result.unmappedFields).toEqual(['Duration', 'Billing Status'])
     expect(result.bundle.rows).toHaveLength(1)
   })

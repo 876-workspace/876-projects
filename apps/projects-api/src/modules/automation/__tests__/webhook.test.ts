@@ -23,7 +23,9 @@ describe('signWebhookBody', () => {
   })
 
   it('produces different signatures for different timestamps', () => {
-    expect(signWebhookBody('s', 1, '{}')).not.toBe(signWebhookBody('s', 2, '{}'))
+    expect(signWebhookBody('s', 1, '{}')).not.toBe(
+      signWebhookBody('s', 2, '{}')
+    )
   })
 })
 

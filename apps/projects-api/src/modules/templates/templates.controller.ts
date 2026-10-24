@@ -20,7 +20,7 @@ export async function list(req: Request, res: Response) {
   return sendProjectsList(
     res,
     result,
-    `/v1/organizations/${params.organizationId}/project-templates`,
+    `/v1/organizations/${params.organizationId}/project-templates`
   )
 }
 
@@ -30,7 +30,7 @@ export async function create(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.createTemplate(params.organizationId, body),
-    201,
+    201
   )
 }
 
@@ -38,7 +38,7 @@ export async function retrieve(req: Request, res: Response) {
   const params = templateParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveTemplate(params.organizationId, params.templateId),
+    await service.retrieveTemplate(params.organizationId, params.templateId)
   )
 }
 
@@ -47,7 +47,7 @@ export async function update(req: Request, res: Response) {
   const body = updateTemplateBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.updateTemplate(params.organizationId, params.templateId, body),
+    await service.updateTemplate(params.organizationId, params.templateId, body)
   )
 }
 
@@ -55,7 +55,7 @@ export async function remove(req: Request, res: Response) {
   const params = templateParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.removeTemplate(params.organizationId, params.templateId),
+    await service.removeTemplate(params.organizationId, params.templateId)
   )
 }
 
@@ -63,12 +63,12 @@ export async function listVersions(req: Request, res: Response) {
   const params = templateParamsSchema.parse(req.params)
   const result = await service.listTemplateVersions(
     params.organizationId,
-    params.templateId,
+    params.templateId
   )
   return sendProjectsList(
     res,
     result,
-    `/v1/organizations/${params.organizationId}/project-templates/${params.templateId}/versions`,
+    `/v1/organizations/${params.organizationId}/project-templates/${params.templateId}/versions`
   )
 }
 
@@ -78,7 +78,7 @@ export async function saveAsTemplate(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.saveAsTemplate(params.organizationId, params.projectId, body),
-    201,
+    201
   )
 }
 
@@ -87,7 +87,11 @@ export async function preview(req: Request, res: Response) {
   const body = previewTemplateBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.previewTemplate(params.organizationId, params.templateId, body),
+    await service.previewTemplate(
+      params.organizationId,
+      params.templateId,
+      body
+    )
   )
 }
 
@@ -97,7 +101,7 @@ export async function instantiate(req: Request, res: Response) {
   const result = await service.instantiateTemplate(
     params.organizationId,
     params.templateId,
-    body,
+    body
   )
   if (result.error !== null || result.data === null) {
     return sendProjectsResult(res, result)
@@ -105,7 +109,7 @@ export async function instantiate(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     { data: result.data.project, error: null },
-    result.data.replayed ? 200 : 201,
+    result.data.replayed ? 200 : 201
   )
 }
 
@@ -115,7 +119,7 @@ export async function clone(req: Request, res: Response) {
   const result = await service.cloneProject(
     params.organizationId,
     params.projectId,
-    body,
+    body
   )
   if (result.error !== null || result.data === null) {
     return sendProjectsResult(res, result)
@@ -123,6 +127,6 @@ export async function clone(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     { data: result.data.project, error: null },
-    201,
+    201
   )
 }

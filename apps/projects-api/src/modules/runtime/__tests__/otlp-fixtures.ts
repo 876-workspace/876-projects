@@ -216,10 +216,7 @@ export function encodeTracesRequest(scopes: FixtureScope[]): Uint8Array {
     for (const span of scope.spans ?? [])
       scopeSpans.push(...delimited(2, encodeSpan(span)))
     out.push(
-      ...delimited(1, [
-        ...delimited(1, resource),
-        ...delimited(2, scopeSpans),
-      ])
+      ...delimited(1, [...delimited(1, resource), ...delimited(2, scopeSpans)])
     )
   }
   return new Uint8Array(out)

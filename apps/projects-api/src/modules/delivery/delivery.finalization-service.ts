@@ -9,7 +9,6 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import { finalizeRunDocs, recordDocsCheckpoint } from '../docs/index.js'
 import * as repository from './delivery.repository.js'
-import { requireExecutionAdmission } from './delivery.admission.service.js'
 import {
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
@@ -75,11 +74,6 @@ export async function completeRun(
       !['implementer', 'orchestrator'].includes(finalizer.role)
     )
       return { data: null, error: getError('projects/execution-not-found') }
-    const completionDenial = await requireExecutionAdmission(
-      resolved.data.id,
-      body.finalizingExecutionId
-    )
-    if (completionDenial) return { data: null, error: completionDenial }
   } else if (!body.finalizingExecutionId && !humanUserId && !systemInterruption)
     return {
       data: null,

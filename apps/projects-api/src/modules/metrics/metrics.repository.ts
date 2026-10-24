@@ -2,7 +2,9 @@ import { prisma } from '../../db/index.js'
 
 export type StatusCounts = Array<{ status: string; count: number }>
 
-export async function countAutomationRuns(since: bigint): Promise<StatusCounts> {
+export async function countAutomationRuns(
+  since: bigint
+): Promise<StatusCounts> {
   const rows = await prisma.automationRun.groupBy({
     by: ['status'],
     where: { createdAt: { gte: since } },

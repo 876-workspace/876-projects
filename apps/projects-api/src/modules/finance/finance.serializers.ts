@@ -2,7 +2,10 @@ import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
-import type { BudgetConsumption, PlannedActual } from './finance.calculations.js'
+import type {
+  BudgetConsumption,
+  PlannedActual,
+} from './finance.calculations.js'
 
 type Timestamp = bigint | number
 

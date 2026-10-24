@@ -1,20 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenantsMod, projectsMod, issuesMod, workStructureMod, automationMod, repository } =
-  vi.hoisted(() => ({
-    tenantsMod: { resolveTenant: vi.fn() },
-    projectsMod: { resolveProject: vi.fn() },
-    issuesMod: { resolveIssue: vi.fn() },
-    workStructureMod: { resolveMilestoneById: vi.fn() },
-    automationMod: { createNotificationRecord: vi.fn() },
-    repository: {
-      upsertFollows: vi.fn(),
-      upsertTenantFollows: vi.fn(),
-      followOne: vi.fn(),
-      removeFollow: vi.fn(),
-      listForSubject: vi.fn(),
-    },
-  }))
+const {
+  tenantsMod,
+  projectsMod,
+  issuesMod,
+  workStructureMod,
+  automationMod,
+  repository,
+} = vi.hoisted(() => ({
+  tenantsMod: { resolveTenant: vi.fn() },
+  projectsMod: { resolveProject: vi.fn() },
+  issuesMod: { resolveIssue: vi.fn() },
+  workStructureMod: { resolveMilestoneById: vi.fn() },
+  automationMod: { createNotificationRecord: vi.fn() },
+  repository: {
+    upsertFollows: vi.fn(),
+    upsertTenantFollows: vi.fn(),
+    followOne: vi.fn(),
+    removeFollow: vi.fn(),
+    listForSubject: vi.fn(),
+  },
+}))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
@@ -103,7 +109,11 @@ describe('followers service', () => {
   })
 
   it('lists followers with limit+1 pagination', async () => {
-    const rows = [followerRow, { ...followerRow, id: 'flw_2' }, { ...followerRow, id: 'flw_3' }]
+    const rows = [
+      followerRow,
+      { ...followerRow, id: 'flw_2' },
+      { ...followerRow, id: 'flw_3' },
+    ]
     repository.listForSubject.mockResolvedValue(rows)
 
     const result = await service.list('org_1', {

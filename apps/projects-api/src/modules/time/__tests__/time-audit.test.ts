@@ -389,12 +389,16 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
-  timeRepo.createTimeEntry.mockImplementation(async (params: Record<string, unknown>) => entryRow({ ...params }))
+  timeRepo.createTimeEntry.mockImplementation(
+    async (params: Record<string, unknown>) => entryRow({ ...params })
+  )
   timeRepo.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({ client: {}, createTimeEntry: timeRepo.createTimeEntry })
@@ -421,7 +425,9 @@ beforeEach(() => {
   timeRepo.attachEntriesToTimesheet.mockResolvedValue(0)
   timeRepo.setEntriesApprovalForTimesheet.mockResolvedValue(0)
   timeRepo.listEntriesForSummary.mockResolvedValue([])
-  timeRepo.createTimesheet.mockImplementation(async (params: Record<string, unknown>) => timesheetRow({ ...params }))
+  timeRepo.createTimesheet.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetRow({ ...params })
+  )
   timeRepo.listTimesheets.mockResolvedValue([])
   timeRepo.retrieveTimesheet.mockResolvedValue(null)
   timeRepo.updateTimesheet.mockImplementation(
@@ -432,7 +438,9 @@ beforeEach(() => {
     async (_tenantId: string, id: string, patch: Record<string, unknown>) =>
       timesheetRow({ id, ...patch })
   )
-  timeRepo.createTimesheetEvent.mockImplementation(async (params: Record<string, unknown>) => timesheetEventRow({ ...params }))
+  timeRepo.createTimesheetEvent.mockImplementation(
+    async (params: Record<string, unknown>) => timesheetEventRow({ ...params })
+  )
   timeRepo.listTimesheetEvents.mockResolvedValue([])
 })
 

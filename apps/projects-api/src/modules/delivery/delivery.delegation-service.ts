@@ -96,12 +96,11 @@ export async function issueDelegationToken(
   let capabilities = input.capabilities
   let nestedNarrowed = false
   if (input.createdByExecutionId) {
-    const creatorGrants =
-      await repository.listLiveDelegationTokensByExecution(
-        tenantId,
-        input.createdByExecutionId,
-        timestamp
-      )
+    const creatorGrants = await repository.listLiveDelegationTokensByExecution(
+      tenantId,
+      input.createdByExecutionId,
+      timestamp
+    )
     const explicitGrants = creatorGrants.filter((grant) =>
       Array.isArray(grant.capabilities)
     )

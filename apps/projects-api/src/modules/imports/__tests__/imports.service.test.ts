@@ -94,10 +94,10 @@ describe('createJob', () => {
   })
 
   it('builds a preview with per-row errors and unmapped fields', async () => {
-    repository.createJob.mockImplementationOnce(async (data: {
-      preview: unknown
-      unmappedFields: unknown
-    }) => jobRow({ preview: data.preview, unmappedFields: data.unmappedFields }))
+    repository.createJob.mockImplementationOnce(
+      async (data: { preview: unknown; unmappedFields: unknown }) =>
+        jobRow({ preview: data.preview, unmappedFields: data.unmappedFields })
+    )
     const result = await service.createJob('org_1', {
       source: 'csv',
       content: 'title,Sprint\nShip,S12\n,No title\n',
@@ -119,9 +119,9 @@ describe('createJob', () => {
   })
 
   it('marks invalid rows so commit skips them', async () => {
-    repository.createJob.mockImplementationOnce(async (data: {
-      preview: unknown
-    }) => jobRow({ preview: data.preview }))
+    repository.createJob.mockImplementationOnce(
+      async (data: { preview: unknown }) => jobRow({ preview: data.preview })
+    )
     const result = await service.createJob('org_1', {
       source: 'csv',
       content: 'title,status\nShip,!!! nope !!!\n',
@@ -134,14 +134,24 @@ describe('createJob', () => {
   })
 
   it('routes each source to its mapper', async () => {
-    repository.createJob.mockImplementationOnce(async (data: {
-      bundle: { rows: unknown[] }
-    }) => jobRow({ bundle: data.bundle }))
+    repository.createJob.mockImplementationOnce(
+      async (data: { bundle: { rows: unknown[] } }) =>
+        jobRow({ bundle: data.bundle })
+    )
     const result = await service.createJob('org_1', {
       source: 'trello-json',
       content: JSON.stringify({
         lists: [],
-        cards: [{ id: 'c1', name: 'Ship', desc: '', closed: false, idList: 'l1', labels: [] }],
+        cards: [
+          {
+            id: 'c1',
+            name: 'Ship',
+            desc: '',
+            closed: false,
+            idList: 'l1',
+            labels: [],
+          },
+        ],
       }),
     })
     expect(result.error).toBeNull()
@@ -168,7 +178,9 @@ describe('commitJob', () => {
   })
 
   it('rejects jobs that are not committable', async () => {
-    repository.retrieveJob.mockResolvedValueOnce(jobRow({ status: 'committed' }))
+    repository.retrieveJob.mockResolvedValueOnce(
+      jobRow({ status: 'committed' })
+    )
     const result = await service.commitJob('org_1', 'impj_1')
     expect(result.error?.code).toBe('projects/import-job-not-ready')
   })
@@ -176,8 +188,13 @@ describe('commitJob', () => {
   it('commits rows through the issues service in batches', async () => {
     repository.retrieveJob.mockResolvedValueOnce(jobRow({ bundle }))
     repository.listJobRows.mockResolvedValueOnce([persistedRow()])
-    issues.create.mockResolvedValueOnce({ data: { id: 'iss_new' }, error: null })
-    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    issues.create.mockResolvedValueOnce({
+      data: { id: 'iss_new' },
+      error: null,
+    })
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow(data)
+    )
     const result = await service.commitJob('org_1', 'impj_1')
     expect(result.error).toBeNull()
     expect(issues.create).toHaveBeenCalledWith(
@@ -212,21 +229,40 @@ describe('commitJob', () => {
     issues.create.mockResolvedValueOnce({ data: { id: 'iss_a' }, error: null })
     issues.create.mockResolvedValueOnce({
       data: null,
-      error: { code: 'projects/invalid-request', message: 'Bad', httpStatus: 400 },
+      error: {
+        code: 'projects/invalid-request',
+        message: 'Bad',
+        httpStatus: 400,
+      },
     })
-    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow(data)
+    )
     const first = await service.commitJob('org_1', 'impj_1')
     expect(first.data?.status).toBe('partial')
 
     repository.retrieveJob.mockResolvedValueOnce(
-      jobRow({ bundle: twoRows, rowCount: 2, status: 'partial', successCount: 1, failureCount: 1 })
+      jobRow({
+        bundle: twoRows,
+        rowCount: 2,
+        status: 'partial',
+        successCount: 1,
+        failureCount: 1,
+      })
     )
     repository.listJobRows.mockResolvedValueOnce([
-      persistedRow({ id: 'impr_a', rowIndex: 0, status: 'succeeded', createdId: 'iss_a' }),
+      persistedRow({
+        id: 'impr_a',
+        rowIndex: 0,
+        status: 'succeeded',
+        createdId: 'iss_a',
+      }),
       persistedRow({ id: 'impr_b', rowIndex: 1, status: 'failed' }),
     ])
     issues.create.mockResolvedValueOnce({ data: { id: 'iss_b' }, error: null })
-    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow({ ...data, status: 'committed' }))
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow({ ...data, status: 'committed' })
+    )
     const second = await service.commitJob('org_1', 'impj_1')
     expect(second.data?.status).toBe('committed')
     const createdTitles = issues.create.mock.calls.map(
@@ -240,7 +276,11 @@ describe('commitJob', () => {
       rows: [
         {
           kind: 'time-entry',
-          timeEntry: { userId: 'usr_1', startedAt: 1700000000, endedAt: 1700003600 },
+          timeEntry: {
+            userId: 'usr_1',
+            startedAt: 1700000000,
+            endedAt: 1700003600,
+          },
         },
       ],
     }
@@ -252,7 +292,9 @@ describe('commitJob', () => {
       data: { id: 'tme_1' },
       error: null,
     })
-    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow(data)
+    )
     const result = await service.commitJob('org_1', 'impj_1')
     expect(result.error).toBeNull()
     expect(time.createTimeEntry).toHaveBeenCalledWith(

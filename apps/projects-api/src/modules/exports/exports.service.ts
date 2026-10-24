@@ -57,7 +57,10 @@ export async function buildWorkItemsCsv(
     if (!last) break
     startingAfter = last.id
   }
-  log.info({ organization: organizationId, rows: rows.length }, 'exports.work_items')
+  log.info(
+    { organization: organizationId, rows: rows.length },
+    'exports.work_items'
+  )
   return { csv: toCsv(headers, rows), count: rows.length }
 }
 
@@ -96,6 +99,9 @@ export async function buildTimeEntriesCsv(
       entry.billable ? 'true' : 'false',
       entry.note,
     ])
-  log.info({ organization: organizationId, rows: rows.length }, 'exports.time_entries')
+  log.info(
+    { organization: organizationId, rows: rows.length },
+    'exports.time_entries'
+  )
   return { csv: toCsv(headers, rows), count: rows.length }
 }

@@ -47,10 +47,7 @@ function buildApp(scope?: string) {
   return app
 }
 
-async function get(
-  app: express.Express,
-  headers: Record<string, string> = {}
-) {
+async function get(app: express.Express, headers: Record<string, string> = {}) {
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
   const address = server.address()

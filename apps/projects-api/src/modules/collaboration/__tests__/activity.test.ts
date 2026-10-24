@@ -16,7 +16,11 @@ const serializers = await import('../activity.serializers.js')
 const tenant = { id: 'ten_alpha' }
 const project = { id: 'prj_alpha' }
 
-function row(id: string, createdAt: bigint, kind: 'issue-event' | 'milestone-event' = 'issue-event') {
+function row(
+  id: string,
+  createdAt: bigint,
+  kind: 'issue-event' | 'milestone-event' = 'issue-event'
+) {
   return {
     id,
     kind,

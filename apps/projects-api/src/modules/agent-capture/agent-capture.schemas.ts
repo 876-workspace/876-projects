@@ -36,10 +36,7 @@ export const artifactReadQuerySchema = z.strictObject({
   action: z.enum(['view', 'download']).optional(),
 })
 
-const queryLimit = z
-  .string()
-  .regex(/^\d+$/)
-  .transform(Number)
+const queryLimit = z.string().regex(/^\d+$/).transform(Number)
 
 export const transcriptSearchQuerySchema = z.strictObject({
   actorUserId: z.string().trim().min(1),

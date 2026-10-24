@@ -25,8 +25,7 @@ import type {
 } from './project-custom-fields.schemas.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -249,11 +248,10 @@ export async function listCustomFieldValuesForProjects(
   tenantId: string,
   projectIds: string[]
 ): Promise<Map<string, SerializedProjectCustomFieldValue[]>> {
-  const rows =
-    await repository.listProjectCustomFieldValuesForProjects(
-      tenantId,
-      projectIds
-    )
+  const rows = await repository.listProjectCustomFieldValuesForProjects(
+    tenantId,
+    projectIds
+  )
   const grouped = new Map<string, SerializedProjectCustomFieldValue[]>()
   for (const row of rows) {
     const serialized = serializeProjectCustomFieldValue(

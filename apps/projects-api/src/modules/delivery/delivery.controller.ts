@@ -2,15 +2,10 @@ import type { Request, Response } from 'express'
 import { getSessionUserId } from '../../http/session-auth.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
-import * as activeService from './delivery.active-service.js'
-import * as activeScopeService from './delivery.active-scope-service.js'
-import { legacyDeliveryScope } from './delivery.scope-compatibility.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
-import * as admissionService from './delivery.admission.service.js'
-import * as attachService from './delivery.attach.service.js'
 import * as delegationService from './delivery.delegation-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
@@ -76,19 +71,6 @@ import {
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
-import { developmentResumeInputSchema } from '@876/projects/contracts'
-import { resumeDevelopment as resume } from './development-resume.service.js'
-
-export async function resumeDevelopment(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await resume(
-      params.organizationId,
-      developmentResumeInputSchema.parse(req.body)
-    )
-  )
-}
 
 export async function getDevelopmentPolicy(req: Request, res: Response) {
   const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
@@ -692,34 +674,6 @@ export async function retrieveExecution(req: Request, res: Response) {
   )
 }
 
-export async function readExecutionAdmission(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
-  const tenant = await service.resolveEnabledTenant(params.organizationId)
-  if (tenant.error !== null) return sendProjectsResult(res, tenant)
-  return sendProjectsResult(
-    res,
-    await admissionService.deriveExecutionAdmission(
-      tenant.data.id,
-      params.executionId
-    )
-  )
-}
-
-export async function attachExecutionNativeSession(
-  req: Request,
-  res: Response
-) {
-  const params = executionParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await attachService.attachExecutionNativeSession(
-      params.organizationId,
-      params.executionId,
-      attachExecutionBodySchema.parse(req.body)
-    )
-  )
-}
-
 export async function updateExecution(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -969,45 +923,5 @@ export async function deleteCriterion(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.deleteCriterion(params.organizationId, params.criterionId)
-  )
-}
-
-export async function listActiveWork(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsList(
-    res,
-    await activeService.listActiveWork(
-      params.organizationId,
-      listActiveWorkQuerySchema.parse(req.query)
-    ),
-    `/v1/organizations/${params.organizationId}/delivery/active`
-  )
-}
-
-export async function listActiveDeliveryScopes(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = listActiveDeliveryScopesQuerySchema.parse(req.query)
-  const result = await activeScopeService.listActiveDeliveryScopes(
-    params.organizationId,
-    query
-  )
-  const wireResult = result.data
-    ? {
-        ...result,
-        data: {
-          ...result.data,
-          items: query.liveDelivery
-            ? result.data.items
-            : result.data.items.map(legacyDeliveryScope),
-        },
-      }
-    : result
-  // Older SDKs validate strict list objects. Only opted-in readers get the clock.
-  if (wireResult.data && req.get('x-projects-projection-clock') !== 'true')
-    delete wireResult.data.generatedAt
-  return sendProjectsList(
-    res,
-    wireResult,
-    `/v1/organizations/${params.organizationId}/delivery/active-scopes`
   )
 }

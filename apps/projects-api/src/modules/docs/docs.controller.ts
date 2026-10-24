@@ -41,15 +41,6 @@ import {
   docsPublishInputSchema,
 } from '@876/projects/contracts'
 
-export async function readContext(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  const body = contextBodySchema.parse(req.body ?? {})
-  return sendProjectsResult(
-    res,
-    await service.readDocsContext(params.organizationId, params.projectId, body)
-  )
-}
-
 export async function pending(req: Request, res: Response) {
   const params = projectParamsSchema
     .extend({ runId: z.string().min(1) })
@@ -83,41 +74,6 @@ export async function publish(req: Request, res: Response) {
         source: input.source,
         sourceId: input.sourceId,
       }
-    )
-  )
-}
-
-export async function areaContext(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await readDocsArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaInputSchema.parse(req.body)
-    )
-  )
-}
-
-export async function areaPrepare(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await prepareArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaPrepareInputSchema.parse(req.body)
-    )
-  )
-}
-export async function areaPublish(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await publishArea(
-      params.organizationId,
-      params.projectId,
-      docsAreaBatchInputSchema.parse(req.body)
     )
   )
 }

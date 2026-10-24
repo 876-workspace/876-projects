@@ -78,7 +78,10 @@ async function requestJson(
 ) {
   const app = express()
   app.use(express.json())
-  app.use('/v1/organizations/:organizationId', createProjectCustomFieldsRouter())
+  app.use(
+    '/v1/organizations/:organizationId',
+    createProjectCustomFieldsRouter()
+  )
   app.use(
     '/v1/organizations/:organizationId/projects',
     createProjectCustomFieldValuesRouter()

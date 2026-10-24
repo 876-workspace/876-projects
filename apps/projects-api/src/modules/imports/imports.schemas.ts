@@ -18,9 +18,7 @@ export const importJobParamsSchema = z.strictObject({
 })
 
 export const listImportJobsQuerySchema = z.strictObject({
-  status: z
-    .enum(['preview', 'committing', 'committed', 'partial'])
-    .optional(),
+  status: z.enum(['preview', 'committing', 'committed', 'partial']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
 

@@ -148,11 +148,7 @@ class Reader {
   }
 }
 
-type FieldHandler = (
-  reader: Reader,
-  wireType: number,
-  field: number
-) => void
+type FieldHandler = (reader: Reader, wireType: number, field: number) => void
 
 function readMessage(bytes: Uint8Array, onField: FieldHandler): void {
   const reader = new Reader(bytes)
@@ -279,7 +275,10 @@ function resource(bytes: Uint8Array): OtlpResource {
   return { attributes }
 }
 
-function spanStatus(bytes: Uint8Array): { code: number; message: string | null } {
+function spanStatus(bytes: Uint8Array): {
+  code: number
+  message: string | null
+} {
   let code = 0
   let message: string | null = null
   readMessage(
@@ -399,9 +398,10 @@ function logRecord(bytes: Uint8Array): OtlpLogRecord {
   }
 }
 
-function scope(
-  bytes: Uint8Array
-): { name: string | null; version: string | null } {
+function scope(bytes: Uint8Array): {
+  name: string | null
+  version: string | null
+} {
   let name: string | null = null
   let version: string | null = null
   readMessage(

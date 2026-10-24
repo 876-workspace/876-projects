@@ -28,7 +28,10 @@ async function requestJson(
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', 'x-876-service-token': key },
+      headers: {
+        'content-type': 'application/json',
+        'x-876-service-token': key,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     return { status: response.status, body: await response.json() }

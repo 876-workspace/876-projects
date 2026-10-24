@@ -71,9 +71,10 @@ beforeEach(() => {
   repository.retrieveProjectCustomField.mockResolvedValue(textField)
   repository.retrieveProjectCustomFieldByKey.mockResolvedValue(null)
   repository.createProjectCustomField.mockImplementation(async (data) => data)
-  repository.updateProjectCustomField.mockImplementation(
-    async (_id, data) => ({ ...textField, ...data })
-  )
+  repository.updateProjectCustomField.mockImplementation(async (_id, data) => ({
+    ...textField,
+    ...data,
+  }))
   repository.listProjectCustomFieldValues.mockResolvedValue([])
   repository.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
 })

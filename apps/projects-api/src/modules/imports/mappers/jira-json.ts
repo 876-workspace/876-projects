@@ -82,11 +82,12 @@ export function mapJiraJson(text: string): MapperResult {
     }
   }
   const root = asRecord(parsed)
-  const candidates: unknown[] = root && Array.isArray(root.issues)
-    ? (root.issues as unknown[])
-    : Array.isArray(parsed)
-      ? (parsed as unknown[])
-      : [parsed]
+  const candidates: unknown[] =
+    root && Array.isArray(root.issues)
+      ? (root.issues as unknown[])
+      : Array.isArray(parsed)
+        ? (parsed as unknown[])
+        : [parsed]
   const rows: ImportRowInput[] = []
   const rowErrors: ImportRowError[] = []
   const unmapped = new Set<string>()
@@ -112,7 +113,9 @@ export function mapJiraJson(text: string): MapperResult {
     const priority =
       priorityName === '' ? null : normalizePriority(priorityName)
     if (priorityName !== '' && priority === null)
-      notes.push(`Row ${rowIndex}: Jira priority '${priorityName}' is not recognized and was dropped.`)
+      notes.push(
+        `Row ${rowIndex}: Jira priority '${priorityName}' is not recognized and was dropped.`
+      )
     const typeName = asString(asRecord(fields.issuetype)?.name)
     const projectKey = asString(asRecord(fields.project)?.key)
     const labels = Array.isArray(fields.labels)
@@ -122,9 +125,10 @@ export function mapJiraJson(text: string): MapperResult {
       kind: 'work-item',
       workItem: {
         title,
-        description: fields.description === undefined || fields.description === null
-          ? null
-          : adfToText(fields.description) || null,
+        description:
+          fields.description === undefined || fields.description === null
+            ? null
+            : adfToText(fields.description) || null,
         status: statusName === '' ? null : normalizeStatus(statusName),
         priority,
         typeKey:
@@ -136,7 +140,10 @@ export function mapJiraJson(text: string): MapperResult {
           typeof fields.duedate === 'string' && fields.duedate !== ''
             ? Math.floor(Date.parse(fields.duedate) / 1000)
             : null,
-        labels: labels.length > 0 ? labels.flatMap((label) => splitList(label)) : null,
+        labels:
+          labels.length > 0
+            ? labels.flatMap((label) => splitList(label))
+            : null,
         externalRef: asString(issue.key) || asString(issue.id) || null,
       },
     })

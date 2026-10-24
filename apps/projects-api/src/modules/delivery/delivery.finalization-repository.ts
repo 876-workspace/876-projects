@@ -241,18 +241,7 @@ export function withRunCompletionWrite<T>(
                 taskId: true,
                 status: true,
                 updatedAt: true,
-                task: {
-                  select: {
-                    taskClass: true,
-                    syncLinks: {
-                      select: {
-                        harnessKey: true,
-                        externalListId: true,
-                        externalTaskId: true,
-                      },
-                    },
-                  },
-                },
+                task: { select: { taskClass: true } },
               },
             }),
             tx.projectDevelopmentPolicy.findFirst({
@@ -276,9 +265,7 @@ export function withRunCompletionWrite<T>(
             policy,
             reports: [],
             taskAttempts: canonicalTaskAttempts(
-              taskAttempts
-                .filter((task) => task.task.taskClass !== 'system')
-                .map((task) => ({ ...task, syncLinks: task.task.syncLinks }))
+              taskAttempts.filter((task) => task.task.taskClass !== 'system')
             ),
           }
         },

@@ -263,7 +263,9 @@ vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../finance.repository.js', () => financeRepo)
-vi.mock('@876/billing/service', () => ({ create876BillingServiceClient: vi.fn() }))
+vi.mock('@876/billing/service', () => ({
+  create876BillingServiceClient: vi.fn(),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -272,9 +274,8 @@ vi.mock(
 )
 const { create876BillingServiceClient } = await import('@876/billing/service')
 const { createFinanceRouter } = await import('../finance.routes.js')
-const { buildInvoiceIdempotencyKey } = await import(
-  '../finance.calculations.js'
-)
+const { buildInvoiceIdempotencyKey } =
+  await import('../finance.calculations.js')
 
 const tenant = {
   id: 'prjten_fin_1',
@@ -420,7 +421,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   process.env.BILLING_API_URL = 'http://billing.test'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
@@ -487,7 +490,11 @@ describe('audit: invoice double-billing guards', () => {
     financeRepo.markEntriesBilled.mockResolvedValueOnce(1)
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — zero entry neither billed nor priced into the total
     expect(result.status).toBe(201)
@@ -508,7 +515,11 @@ describe('audit: invoice double-billing guards', () => {
     financeRepo.markEntriesBilled.mockResolvedValueOnce(1)
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — partial mark surfaces as already-billed, not success
     expect(result.status).toBe(409)
@@ -526,7 +537,11 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — no new invoice, no marks
     expect(result.status).toBe(409)
@@ -540,7 +555,11 @@ describe('audit: invoice double-billing guards', () => {
     approvedFixtures()
 
     // ACT — first draft in listed order
-    const first = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const first = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     const firstKey = invoicesCreate.mock.calls[0][2].idempotencyKey
 
     // AFTER-ARRANGE — reverse the repository row order and draft again
@@ -548,7 +567,11 @@ describe('audit: invoice double-billing guards', () => {
       entryRow({ id: 'tme_b', durationMinutes: 30, billedInvoiceId: null }),
       entryRow({ id: 'tme_a', durationMinutes: 60, billedInvoiceId: null }),
     ])
-    const second = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const second = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     const secondKey = invoicesCreate.mock.calls[1][2].idempotencyKey
 
     // ASSERT — identical keys, so Billing deduplicates the retry
@@ -556,10 +579,13 @@ describe('audit: invoice double-billing guards', () => {
     expect(second.status).toBe(201)
     expect(secondKey).toBe(firstKey)
     expect(firstKey).toBe(
-      buildInvoiceIdempotencyKey(tenant.id, project.id, period.from, period.to, [
-        'tme_a',
-        'tme_b',
-      ])
+      buildInvoiceIdempotencyKey(
+        tenant.id,
+        project.id,
+        period.from,
+        period.to,
+        ['tme_a', 'tme_b']
+      )
     )
   })
 
@@ -573,13 +599,19 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — floor((1*6000+30)/60)=100 each; integers only, no floats
     expect(result.status).toBe(201)
     expect(result.body.data.billedAmountMinor).toBe(200)
     expect(Number.isInteger(result.body.data.billedAmountMinor)).toBe(true)
-    const lines = invoicesCreate.mock.calls[0][1].lines as Array<{ unitAmount: number }>
+    const lines = invoicesCreate.mock.calls[0][1].lines as Array<{
+      unitAmount: number
+    }>
     expect(lines.map((line) => line.unitAmount)).toEqual([100, 100])
   })
 
@@ -592,7 +624,11 @@ describe('audit: invoice double-billing guards', () => {
     ])
 
     // ACT
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
 
     // ASSERT — nothing qualifiable
     expect(result.status).toBe(422)
@@ -609,11 +645,9 @@ describe('audit: finance tenant isolation', () => {
     )
 
     // ACT
-    const result = await requestJson(
-      projectPath('/budgets/bdg_1'),
-      'PATCH',
-      { thresholdPercent: 90 }
-    )
+    const result = await requestJson(projectPath('/budgets/bdg_1'), 'PATCH', {
+      thresholdPercent: 90,
+    })
 
     // ASSERT — scoped out before any write
     expect(result.status).toBe(404)

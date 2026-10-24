@@ -5,16 +5,14 @@ const response = (data: unknown) => new Response(JSON.stringify(data))
 
 describe('model discovery enrichment', () => {
   it('matches exact provider IDs, caches the public catalogue, and never sends private names', async () => {
-    const fetcher = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        response({
-          acme: {
-            id: 'acme',
-            models: { case: { id: 'CaseSensitive', name: 'Model' } },
-          },
-        })
-      )
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      response({
+        acme: {
+          id: 'acme',
+          models: { case: { id: 'CaseSensitive', name: 'Model' } },
+        },
+      })
+    )
     const discover = createModelDiscovery(fetcher)
     expect(
       (

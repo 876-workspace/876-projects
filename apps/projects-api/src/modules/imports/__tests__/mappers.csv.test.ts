@@ -68,16 +68,20 @@ describe('mapGenericCsv', () => {
   })
 
   it('resolves project ids versus keys', () => {
-    const result = mapGenericCsv(
-      'title,project\nA,prj_123\nB,CONSOLE\n'
-    )
+    const result = mapGenericCsv('title,project\nA,prj_123\nB,CONSOLE\n')
     expect(result.bundle.rows[0]).toEqual({
       kind: 'work-item',
-      workItem: expect.objectContaining({ projectId: 'prj_123', projectKey: null }),
+      workItem: expect.objectContaining({
+        projectId: 'prj_123',
+        projectKey: null,
+      }),
     })
     expect(result.bundle.rows[1]).toEqual({
       kind: 'work-item',
-      workItem: expect.objectContaining({ projectId: null, projectKey: 'CONSOLE' }),
+      workItem: expect.objectContaining({
+        projectId: null,
+        projectKey: 'CONSOLE',
+      }),
     })
   })
 

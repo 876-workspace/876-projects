@@ -152,11 +152,15 @@ export async function listTimeEntries(
       ...(filter.projectId ? { projectId: filter.projectId } : {}),
       ...(filter.issueId ? { issueId: filter.issueId } : {}),
       ...(filter.billable !== undefined ? { billable: filter.billable } : {}),
-      ...(filter.approvalStatus ? { approvalStatus: filter.approvalStatus } : {}),
+      ...(filter.approvalStatus
+        ? { approvalStatus: filter.approvalStatus }
+        : {}),
       ...(filter.from !== undefined || filter.to !== undefined
         ? {
             startedAt: {
-              ...(filter.from !== undefined ? { gte: BigInt(filter.from) } : {}),
+              ...(filter.from !== undefined
+                ? { gte: BigInt(filter.from) }
+                : {}),
               ...(filter.to !== undefined ? { lte: BigInt(filter.to) } : {}),
             },
           }
@@ -203,7 +207,12 @@ export async function updateTimeEntry(
 export async function softDeleteTimeEntry(
   tenantId: string,
   timeEntryId: string,
-  params: { deletedBy: string | null; deletionReason: string | null; deletedAt: bigint; updatedAt: bigint }
+  params: {
+    deletedBy: string | null
+    deletionReason: string | null
+    deletedAt: bigint
+    updatedAt: bigint
+  }
 ): Promise<TimeEntryRow> {
   const row = await prisma.timeEntry.update({
     where: { id: timeEntryId },

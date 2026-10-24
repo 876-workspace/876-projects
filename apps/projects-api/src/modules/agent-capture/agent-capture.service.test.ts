@@ -75,14 +75,10 @@ vi.mock('../delivery/delivery.policy-repository.js', () => ({
   ensurePolicy: vi.fn(),
 }))
 
-const {
-  expireAgentArtifacts,
-  failCapture,
-  initializeCapture,
-} = await import('./agent-capture.service')
-const { createHumanArtifactReadUrl } = await import(
-  './agent-capture.archive-service'
-)
+const { expireAgentArtifacts, failCapture, initializeCapture } =
+  await import('./agent-capture.service')
+const { createHumanArtifactReadUrl } =
+  await import('./agent-capture.archive-service')
 const { resolveProject } = await import('../projects/index.js')
 const { ensurePolicy } =
   await import('../delivery/delivery.policy-repository.js')

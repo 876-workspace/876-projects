@@ -1,10 +1,7 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
-import {
-  sendProjectsError,
-  sendProjectsResult,
-} from '../../http/result.js'
+import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
 import * as service from './webhooks.service.js'
 import { webhookDeliveryParamsSchema } from './webhooks.schemas.js'
 

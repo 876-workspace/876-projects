@@ -12,7 +12,9 @@ export type RuntimeObserverPrincipal = {
   rawToken: string
 }
 
-export function runtimeObserverPrincipal(res: Response): RuntimeObserverPrincipal {
+export function runtimeObserverPrincipal(
+  res: Response
+): RuntimeObserverPrincipal {
   return (res.locals as Record<string, RuntimeObserverPrincipal>)[
     RUNTIME_OBSERVER_KEY
   ]

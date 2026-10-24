@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
- repository, tenants, projects, issues, taskListsRepo, cyclesRepo } =
-  vi.hoisted(() => ({
+  repository,
+  tenants,
+  projects,
+  issues,
+  taskListsRepo,
+  cyclesRepo,
+} = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
     retrieveLayout: vi.fn(),
@@ -25,41 +30,41 @@ const {
     upsertProjectCustomFieldValue: vi.fn(),
     clearProjectCustomFieldValue: vi.fn(),
   },
-    repository: {
-      retrieveDefaultWorkflowState: vi.fn(),
-      retrieveDefaultWorkItemType: vi.fn(),
-      retrieveWorkItemType: vi.fn(),
-      listCustomFields: vi.fn(),
-      listCustomFieldValues: vi.fn(),
-    },
-    tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
-    projects: { resolveProject: vi.fn() },
-    issues: { resolveIssue: vi.fn() },
-    taskListsRepo: {
-      listTaskLists: vi.fn(),
-      retrieveTaskList: vi.fn(),
-      createTaskList: vi.fn(),
-      updateTaskList: vi.fn(),
-      softDeleteTaskList: vi.fn(),
-      taskListProgress: vi.fn(),
-      countProjectTaskLists: vi.fn(),
-      listProjectIssuesForBreakdown: vi.fn(),
-      assignIssuesToTaskList: vi.fn(),
-    },
-    cyclesRepo: {
-      listCycles: vi.fn(),
-      retrieveCycle: vi.fn(),
-      retrieveCycleByNumber: vi.fn(),
-      maxCycleNumber: vi.fn(),
-      createCycle: vi.fn(),
-      updateCycle: vi.fn(),
-      softDeleteCycle: vi.fn(),
-      cycleProgress: vi.fn(),
-      cycleThroughput: vi.fn(),
-      assignIssuesToCycle: vi.fn(),
-      unassignIssueFromCycle: vi.fn(),
-    },
-  }))
+  repository: {
+    retrieveDefaultWorkflowState: vi.fn(),
+    retrieveDefaultWorkItemType: vi.fn(),
+    retrieveWorkItemType: vi.fn(),
+    listCustomFields: vi.fn(),
+    listCustomFieldValues: vi.fn(),
+  },
+  tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
+  projects: { resolveProject: vi.fn() },
+  issues: { resolveIssue: vi.fn() },
+  taskListsRepo: {
+    listTaskLists: vi.fn(),
+    retrieveTaskList: vi.fn(),
+    createTaskList: vi.fn(),
+    updateTaskList: vi.fn(),
+    softDeleteTaskList: vi.fn(),
+    taskListProgress: vi.fn(),
+    countProjectTaskLists: vi.fn(),
+    listProjectIssuesForBreakdown: vi.fn(),
+    assignIssuesToTaskList: vi.fn(),
+  },
+  cyclesRepo: {
+    listCycles: vi.fn(),
+    retrieveCycle: vi.fn(),
+    retrieveCycleByNumber: vi.fn(),
+    maxCycleNumber: vi.fn(),
+    createCycle: vi.fn(),
+    updateCycle: vi.fn(),
+    softDeleteCycle: vi.fn(),
+    cycleProgress: vi.fn(),
+    cycleThroughput: vi.fn(),
+    assignIssuesToCycle: vi.fn(),
+    unassignIssueFromCycle: vi.fn(),
+  },
+}))
 
 vi.mock('../work-structure.repository.js', () => repository)
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
@@ -97,7 +102,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   repository.listCustomFields.mockResolvedValue([])
   repository.listCustomFieldValues.mockResolvedValue([])

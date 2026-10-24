@@ -49,7 +49,12 @@ export function mapTrelloJson(text: string): MapperResult {
   if (!board || !Array.isArray(board.cards)) {
     return {
       bundle: { rows: [] },
-      rowErrors: [{ rowIndex: 0, message: 'Expected a Trello board export with a cards array.' }],
+      rowErrors: [
+        {
+          rowIndex: 0,
+          message: 'Expected a Trello board export with a cards array.',
+        },
+      ],
       unmappedFields: [],
       notes: [],
     }
@@ -67,7 +72,9 @@ export function mapTrelloJson(text: string): MapperResult {
     'Trello list placement maps to status: closed cards become done, otherwise the list name is normalized and anything unrecognized falls back to todo.',
   ]
   for (const key of Object.keys(board)) {
-    if (!['cards', 'lists', 'name', 'desc', 'url', 'shortUrl', 'id'].includes(key))
+    if (
+      !['cards', 'lists', 'name', 'desc', 'url', 'shortUrl', 'id'].includes(key)
+    )
       unmapped.add(key)
   }
   const cards = board.cards as unknown[]

@@ -241,7 +241,9 @@ export type CreatedReport = {
   perDay: CreatedPerDayRow[]
 }
 
-export function serializeCustomModule(row: CustomModuleRow): SerializedCustomModule {
+export function serializeCustomModule(
+  row: CustomModuleRow
+): SerializedCustomModule {
   return {
     object: 'projects.custom-module',
     id: row.id,
@@ -258,7 +260,9 @@ export function serializeCustomModule(row: CustomModuleRow): SerializedCustomMod
   }
 }
 
-export function serializeModuleField(row: CustomModuleFieldRow): SerializedModuleField {
+export function serializeModuleField(
+  row: CustomModuleFieldRow
+): SerializedModuleField {
   return {
     object: 'projects.custom-module-field',
     id: row.id,
@@ -274,7 +278,9 @@ export function serializeModuleField(row: CustomModuleFieldRow): SerializedModul
   }
 }
 
-export function serializeModuleStatus(row: CustomModuleStatusRow): SerializedModuleStatus {
+export function serializeModuleStatus(
+  row: CustomModuleStatusRow
+): SerializedModuleStatus {
   return {
     object: 'projects.custom-module-status',
     id: row.id,
@@ -325,7 +331,9 @@ export function serializeCustomRecord(
   }
 }
 
-export function serializeModuleLink(row: CustomModuleLinkRow): SerializedModuleLink {
+export function serializeModuleLink(
+  row: CustomModuleLinkRow
+): SerializedModuleLink {
   return {
     object: 'projects.custom-module-link',
     id: row.id,
@@ -338,7 +346,9 @@ export function serializeModuleLink(row: CustomModuleLinkRow): SerializedModuleL
   }
 }
 
-export function serializeDashboardWidget(row: DashboardWidgetRow): SerializedDashboardWidget {
+export function serializeDashboardWidget(
+  row: DashboardWidgetRow
+): SerializedDashboardWidget {
   return {
     object: 'projects.dashboard-widget',
     id: row.id,
@@ -360,7 +370,11 @@ export function dayKeyForUnixSeconds(value: number): string {
   return `${year}-${month}-${day}`
 }
 
-export function createdPerDay(createdAt: number[], from: number, to: number): CreatedPerDayRow[] {
+export function createdPerDay(
+  createdAt: number[],
+  from: number,
+  to: number
+): CreatedPerDayRow[] {
   const counts = new Map<string, number>()
   for (const value of createdAt) {
     if (value < from || value > to) continue
