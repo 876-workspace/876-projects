@@ -107,11 +107,11 @@ export const workflowStateKeySchema = z.string().trim().min(1)
 export type WorkflowStateKey = z.infer<typeof workflowStateKeySchema>
 
 export const ISSUE_PRIORITIES = [
-  'none',
-  'low',
-  'medium',
-  'high',
   'urgent',
+  'high',
+  'medium',
+  'low',
+  'none',
 ] as const
 export const issuePrioritySchema = z.enum(ISSUE_PRIORITIES)
 export type IssuePriority = z.infer<typeof issuePrioritySchema>

@@ -1088,6 +1088,40 @@ export async function update(
     }
   }
 
+  // Preserve attribution for the bounded legacy adapter's additional fields,
+  // without introducing advanced management UI or large value snapshots.
+  const otherFields = [
+    'summary',
+    'typeKey',
+    'parentIssueId',
+    'estimate',
+    'plannedStartDate',
+    'plannedFinishDate',
+    'plannedDurationMinutes',
+    'position',
+  ] as const
+  const changedProperties: string[] = otherFields.filter(
+    (field) =>
+      body[field] !== undefined &&
+      String(body[field] ?? '') !== String(existing[field] ?? '')
+  )
+  if (
+    body.customFields?.some(
+      (input) =>
+        JSON.stringify(
+          storedValues.find((value) => value.fieldId === input.fieldId)
+            ?.value ?? null
+        ) !== JSON.stringify(input.value)
+    )
+  )
+    changedProperties.push('customFields')
+  if (changedProperties.length)
+    eventsToWrite.push({
+      type: 'properties-changed',
+      fromValue: null,
+      toValue: changedProperties.join(', '),
+    })
+
   const updateParams: repository.UpdateIssueParams = { updatedAt: timestamp }
   if (newProjectId !== undefined) updateParams.projectId = newProjectId
   if (body.title !== undefined) updateParams.title = body.title.trim()

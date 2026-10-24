@@ -25,6 +25,7 @@ export default defineConfig({
   },
   test: {
     clearMocks: true,
+    exclude: ['src/**/*.browser.test.tsx'],
     environment: 'jsdom',
     globals: true,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],

@@ -2,6 +2,7 @@
 
 import {
   WORK_KINDS,
+  ISSUE_PRIORITIES,
   type Cycle,
   type CustomField,
   type Issue,
@@ -371,8 +372,19 @@ function IssueForm({
     }
 
     if (issue && (projectId || null) !== issue.projectId) {
-      if (!milestones.some(m => m.id === system.milestoneId && m.projectId === projectId)) system.milestoneId = null
-      if (!taskLists.some(list => list.id === system.taskListId && list.projectId === projectId)) system.taskListId = null
+      if (
+        !milestones.some(
+          (m) => m.id === system.milestoneId && m.projectId === projectId
+        )
+      )
+        system.milestoneId = null
+      if (
+        !taskLists.some(
+          (list) =>
+            list.id === system.taskListId && list.projectId === projectId
+        )
+      )
+        system.taskListId = null
     }
     const result = issue
       ? await issuesClient.update(issue.identifier, {
@@ -826,9 +838,11 @@ function IssueForm({
           }
           className="w-full"
         >
-          {['none', 'low', 'medium', 'high', 'urgent'].map((item) => (
+          {ISSUE_PRIORITIES.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {item === 'none'
+                ? 'No priority'
+                : item.charAt(0).toUpperCase() + item.slice(1)}
             </option>
           ))}
         </ProjectsNativeSelect>

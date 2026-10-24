@@ -16,7 +16,8 @@
     "test:spikes": "vitest run --config spikes/vitest.config.ts",
     "test:spikes:browser": "vitest run --config spikes/vitest.browser.config.ts",
     "spikes:bundle": "node spikes/bundle.mjs",
-    "clean": "rm -rf .next .turbo"
+    "clean": "rm -rf .next .turbo",
+    "test:issues-browser": "vitest run --config vitest.issues-browser.config.ts"
   },
   "dependencies": {
     "@876/access-ui": "workspace:*",

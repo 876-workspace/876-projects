@@ -29,7 +29,8 @@ export async function createIssueFixture({ data }: { data: FixtureData }) {
   return prisma.issue.create({
     data: {
       ...data,
-      creatorActorType: data.creatorActorType ?? (data.creatorUserId ? 'user' : 'system'),
+      creatorActorType:
+        data.creatorActorType ?? (data.creatorUserId ? 'user' : 'system'),
       creatorActorId: data.creatorActorId ?? data.creatorUserId ?? null,
       workflowStateId: state.id,
       workItemTypeId: data.workItemTypeId ?? type?.id,

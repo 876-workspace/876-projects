@@ -34,6 +34,12 @@ export function registerWorkAuthorizationTools(
         input.issueId
       )
       if (issue.error) return toolError(issue.error)
+      if (!issue.data.projectId)
+        return toolError({
+          code: 'projects/issue-project-required',
+          message:
+            'Select a project for this issue before authorizing execution work.',
+        })
       const session = await resolveWorkSession(
         client,
         config,

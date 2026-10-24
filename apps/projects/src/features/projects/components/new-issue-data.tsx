@@ -17,12 +17,16 @@ export async function NewIssueData({
     return <LegacyNewIssueData parentRef={parentRef} />
   }
   const { orgId } = await requireProjectsContext()
-  const [states, projectList, members] = await Promise.all([
+  const [states, projectList, members, selectedProject] = await Promise.all([
     projects.workflowStates.list(orgId),
     projects.projects.list(orgId, { limit: 100 }),
     loadMemberLabels(orgId),
+    projectId
+      ? projects.projects.retrieve(orgId, projectId)
+      : Promise.resolve({ data: null, error: null }),
   ])
-  const error = states.error ?? projectList.error ?? members.error
+  const error =
+    states.error ?? selectedProject.error ?? projectList.error ?? members.error
   if (error)
     return (
       <ProjectsNotice
@@ -30,7 +34,12 @@ export async function NewIssueData({
         description={error.message}
       />
     )
-  const items = projectList.data?.data ?? []
+  const items = [
+    ...(projectList.data?.data ?? []).filter(
+      (p) => p.id !== selectedProject.data?.id
+    ),
+    ...(selectedProject.data ? [selectedProject.data] : []),
+  ]
   return (
     <IssueCoreForm
       workflowStates={states.data?.data ?? []}
