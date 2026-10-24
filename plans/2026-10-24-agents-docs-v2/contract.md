@@ -19,11 +19,8 @@ work, stop and report why.
   `full` MCP profile, they are not deleted.
 - Before you finish: `pnpm --filter <each package you touched> typecheck` and
   `pnpm --filter <pkg> test` must pass. Commit on your branch with conventional
-  commits (`feat(agents): …`). End each commit message with:
-
-  ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-  ```
+  commits (`feat(agents): …`). Do not add any AI attribution lines
+  (Co-Authored-By, session links, "Generated with") to commits.
 
 ## Naming
 
