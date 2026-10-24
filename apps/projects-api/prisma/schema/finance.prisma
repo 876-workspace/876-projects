@@ -2,7 +2,7 @@ model ProjectBilling {
   id                String  @id
   tenantId          String  @map("tenant_id")
   projectId         String  @unique @map("project_id")
-  billingMethod     String  @default("non-billable") @map("billing_method") // non-billable|fixed-fee|time-and-materials|hourly|milestone-based
+  billingMethod     String  @default("non-billable") @map("billing_method") // non-billable|fixed-fee|time-and-materials|hourly|goal-based
   currency          String  @default("USD")
   billingCustomerId String? @map("billing_customer_id") // opaque Billing customer id; Billing owns the record
   fixedFeeAmount    Int?    @map("fixed_fee_amount") // minor units, integer; required when billingMethod is fixed-fee
@@ -20,8 +20,8 @@ model Budget {
   id               String  @id
   tenantId         String  @map("tenant_id")
   projectId        String  @map("project_id")
-  scope            String // project|milestone|user
-  milestoneId      String? @map("milestone_id")
+  scope            String // project|goal|user
+  goalId      String? @map("goal_id")
   userId           String? @map("user_id")
   amountMinor      Int?    @map("amount_minor") // minor units, integer; exactly one of amountMinor/hours is set
   hours            Int? // whole hours; exactly one of amountMinor/hours is set
@@ -33,7 +33,7 @@ model Budget {
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, projectId], map: "projects_budgets_tenant_project_idx")
   @@map("projects_budgets")

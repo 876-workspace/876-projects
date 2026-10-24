@@ -3,7 +3,7 @@ model TimeEntry {
   tenantId        String  @map("tenant_id")
   projectId       String  @map("project_id")
   issueId         String? @map("issue_id")
-  milestoneId     String? @map("milestone_id")
+  goalId     String? @map("goal_id")
   taskListId      String? @map("task_list_id")
   userId          String  @map("user_id")
   startedAt       BigInt  @map("started_at")
@@ -25,7 +25,7 @@ model TimeEntry {
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   issue     Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   taskList  TaskList?  @relation(fields: [taskListId], references: [id], onDelete: SetNull)
   timesheet Timesheet? @relation(fields: [timesheetId], references: [id], onDelete: SetNull)
   // NOTE: at most one running entry per user is enforced in the database by a
