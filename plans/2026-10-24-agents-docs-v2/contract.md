@@ -8,15 +8,13 @@ work, stop and report why.
 
 ## Ground rules for every worker
 
-- Work only inside your worktree. Never touch `/root/projects/876-projects`
-  (another session's uncommitted work lives there).
+- W7 works in `/root/projects/876-projects` on `feat/agents-docs-v2`.
 - Never use the Supabase or Linear MCP servers, never run `prisma migrate deploy`
   or anything against a remote database, never push, never deploy.
 - Match surrounding code: naming, comment density, error catalog usage
   (`apps/projects-api/src/http/errors.ts`), route/controller/service/repository
   split, zod schemas, vitest tests next to the code.
-- Keep the old paths working. New behaviour is additive; old tools move to the
-  `full` MCP profile, they are not deleted.
+- Full replacement, with no compatibility aliases or redirects. The database is empty. Remove superseded engines and drop only unused storage. Keep git reconciliation, work authorization, delegated launch, transcript capture and runtime/OTLP ingestion.
 - Before you finish: `pnpm --filter <each package you touched> typecheck` and
   `pnpm --filter <pkg> test` must pass. Commit on your branch with conventional
   commits (`feat(agents): …`). Do not add any AI attribution lines
@@ -24,12 +22,12 @@ work, stop and report why.
 
 ## Naming
 
-| Concept | User-facing | Code |
-| --- | --- | --- |
-| Live presence feature | **Agents** (page title "Agents") | `agent-sessions`, `AgentSession` |
-| One agent's tracked work | agent session | `AgentSession` (backed by `Execution`) |
-| Orchestrator → sub-agent | orchestrator / workers | `parentId`, `rootId`, `depth` |
-| Milestone | **Goal** / Goals | DB, API routes, SDK, permissions keep `milestone` |
+| Concept                  | User-facing                      | Code                                              |
+| ------------------------ | -------------------------------- | ------------------------------------------------- |
+| Agent activity           | **Agents** (page title "Agents") | `agent-sessions`, `AgentSession`                  |
+| One agent's tracked work | agent session                    | `AgentSession` (backed by `Execution`)            |
+| Orchestrator → sub-agent | orchestrator / workers           | `parentId`, `rootId`, `depth`                     |
+| Milestone                | **Goal** / Goals                 | DB, API routes, SDK, permissions keep `milestone` |
 
 ## Agent sessions (W1 API, W2 MCP, W3 UI)
 
@@ -57,17 +55,33 @@ Existing `harnessKey`, `harnessVersion`, `rawModelIdentifier`/`modelKey`,
 ### Types — `packages/projects/src/types/agent-sessions.ts` (W1 writes, others import)
 
 ```ts
-export const AGENT_SESSION_STAGES = ['planning', 'implementing', 'verifying', 'reviewing', 'blocked', 'waiting'] as const
+export const AGENT_SESSION_STAGES = [
+  'planning',
+  'implementing',
+  'verifying',
+  'reviewing',
+  'blocked',
+  'waiting',
+] as const
 export type AgentSessionStage = (typeof AGENT_SESSION_STAGES)[number]
-export const AGENT_SESSION_OUTCOMES = ['completed', 'failed', 'cancelled', 'handed_off'] as const
+export const AGENT_SESSION_OUTCOMES = [
+  'completed',
+  'failed',
+  'cancelled',
+  'handed_off',
+] as const
 export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
 export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
 export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
 export const AGENT_SESSION_IDLE_MS = 15 * 60_000
 export type AgentIdentitySource = 'observed' | 'reported'
-export type AgentSessionTaskStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
+export type AgentSessionTaskStatus =
+  'pending' | 'in_progress' | 'done' | 'skipped'
 
-export interface AgentIdentityField { value: string | null; source: AgentIdentitySource | null }
+export interface AgentIdentityField {
+  value: string | null
+  source: AgentIdentitySource | null
+}
 export interface AgentSessionIdentity {
   harness: AgentIdentityField
   harnessVersion: AgentIdentityField
@@ -75,7 +89,12 @@ export interface AgentSessionIdentity {
   reasoningEffort: AgentIdentityField
   role: string | null
 }
-export interface AgentSessionTask { id: string; title: string; status: AgentSessionTaskStatus; position: number }
+export interface AgentSessionTask {
+  id: string
+  title: string
+  status: AgentSessionTaskStatus
+  position: number
+}
 export interface AgentSession {
   id: string
   rootId: string
@@ -103,7 +122,14 @@ export interface AgentSession {
 }
 
 /** Pure; used by API and UI. ended if outcome/finishedAt; else by lastActivityAt age. */
-export function agentSessionState(input: { endedAt: string | null; lastActivityAt: string | null; startedAt: string }, now?: number): AgentSessionState
+export function agentSessionState(
+  input: {
+    endedAt: string | null
+    lastActivityAt: string | null
+    startedAt: string
+  },
+  now?: number
+): AgentSessionState
 
 export interface StartAgentSessionInput {
   title: string // ≤ 200 chars
@@ -116,7 +142,11 @@ export interface StartAgentSessionInput {
   parentSessionId?: string // child session: no new Issue/Run; nests under parent
   summary?: string // optional Issue description lead
   identity?: {
-    harness?: string; harnessVersion?: string; model?: string; reasoningEffort?: string; role?: string
+    harness?: string
+    harnessVersion?: string
+    model?: string
+    reasoningEffort?: string
+    role?: string
     source?: AgentIdentitySource // default 'reported'
   }
 }
@@ -126,7 +156,10 @@ export interface UpdateAgentSessionInput {
   tasks?: { title: string; status: AgentSessionTaskStatus }[] // full replacement; match existing by normalized title to keep ids
   identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
 }
-export interface EndAgentSessionInput { outcome: AgentSessionOutcome; summary: string /* ≤ 2000 */ }
+export interface EndAgentSessionInput {
+  outcome: AgentSessionOutcome
+  summary: string /* ≤ 2000 */
+}
 export interface ListAgentSessionsQuery {
   rootId?: string
   projectId?: string
@@ -137,7 +170,7 @@ export interface ListAgentSessionsQuery {
 export interface AgentSessionStartResult {
   session: AgentSession
   url: string // app link to the Agents page focused on this session
-  workerHint: string // e.g. "Workers: call session_start with parentSessionId=<id>"
+  workerBrief: string // worker tracking instructions
 }
 ```
 
@@ -150,7 +183,7 @@ export interface AgentSessionStartResult {
 - A child start requires `parentSessionId`; project/issue/run come from the
   parent. Depth limit: reuse the existing delegation max depth.
 - Start is one DB transaction: Issue (if any), Run, Execution (`status:
-  'running'`, `startedAt`, `lastServerActivityAt`), RunTasks.
+'running'`, `startedAt`, `lastServerActivityAt`), RunTasks.
 - **Liveness is server-decided.** Requests carrying header
   `x-876-agent-session: <executionId>` touch `lastServerActivityAt`
   (throttled: at most once per 15 s per session, in-memory), via a small
@@ -165,13 +198,13 @@ export interface AgentSessionStartResult {
 
 ### HTTP (W1) — internal-key + `requireModules('delivery')`, like `harness-session.routes.ts`
 
-| Method | Path | Body / query | Response |
-| --- | --- | --- | --- |
-| POST | `/delivery/agent-sessions` | `StartAgentSessionInput` | `AgentSessionStartResult` (201) |
-| GET | `/delivery/agent-sessions` | `ListAgentSessionsQuery` | `{ sessions: AgentSession[] }` roots with `children` (recursive), newest activity first |
-| GET | `/delivery/agent-sessions/:sessionId` | — | `AgentSession` with `tasks` and `children` |
-| POST | `/delivery/agent-sessions/:sessionId/update` | `UpdateAgentSessionInput` | `AgentSession` with `tasks` |
-| POST | `/delivery/agent-sessions/:sessionId/end` | `EndAgentSessionInput` | `AgentSession` |
+| Method | Path                                         | Body / query              | Response                                                                                |
+| ------ | -------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| POST   | `/delivery/agent-sessions`                   | `StartAgentSessionInput`  | `AgentSessionStartResult` (201)                                                         |
+| GET    | `/delivery/agent-sessions`                   | `ListAgentSessionsQuery`  | `{ sessions: AgentSession[] }` roots with `children` (recursive), newest activity first |
+| GET    | `/delivery/agent-sessions/:sessionId`        | —                         | `AgentSession` with `tasks` and `children`                                              |
+| POST   | `/delivery/agent-sessions/:sessionId/update` | `UpdateAgentSessionInput` | `AgentSession` with `tasks`                                                             |
+| POST   | `/delivery/agent-sessions/:sessionId/end`    | `EndAgentSessionInput`    | `AgentSession`                                                                          |
 
 Errors use the error catalog with new codes under an `agent-sessions/` namespace
 (`agent-sessions/not-found`, `agent-sessions/ended`, `agent-sessions/project-required`,
@@ -190,12 +223,12 @@ pattern (see `resources/delivery.ts`). The SDK accepts an optional
 New tools (file `apps/projects-mcp/src/agent-session-tools.ts`), short
 descriptions, small zod schemas:
 
-| Tool | Input | Notes |
-| --- | --- | --- |
-| `session_start` | `title`, `plan?`, `stage?`, `project?` (key or id), `issue?`, `goal?`, `parent?`, `model?`, `reasoningEffort?`, `role?`, `harness?` | `harness` defaults to observed `clientInfo`. Remembers the returned id as this MCP process's **current session** (root only — a call with `parent` never replaces the current session). |
-| `session_update` | `session?`, `stage?`, `note?`, `tasks?` | `session` defaults to current |
-| `session_end` | `session?`, `outcome`, `summary` | clears current if it was current |
-| `sessions_list` | `root?`, `project?`, `state?` | compact text tree |
+| Tool             | Input                                                                                                                               | Notes                                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_start`  | `title`, `plan?`, `stage?`, `project?` (key or id), `issue?`, `goal?`, `parent?`, `model?`, `reasoningEffort?`, `role?`, `harness?` | `harness` defaults to observed `clientInfo`. Remembers the returned id as this MCP process's **current session** (root only — a call with `parent` never replaces the current session). |
+| `session_update` | `session?`, `stage?`, `note?`, `tasks?`                                                                                             | `session` defaults to current                                                                                                                                                           |
+| `session_end`    | `session?`, `outcome`, `summary`                                                                                                    | clears current if it was current                                                                                                                                                        |
+| `sessions_list`  | `root?`, `project?`, `state?`                                                                                                       | compact text tree                                                                                                                                                                       |
 
 - Every outgoing API request from the MCP sets `x-876-agent-session` to the
   current session (or the explicit `session` argument).
@@ -206,7 +239,7 @@ descriptions, small zod schemas:
 - New default profile **`agent`** (`PROJECTS_MCP_PROFILE` unset → `agent`):
   `session_start`, `session_update`, `session_end`, `sessions_list`,
   `docs_check`, `docs_write`, plus issue basics (get, create, update, comment,
-  list) and goal basics (list, get). `full` keeps everything (old + new).
+  list) and goal basics (list, get). `full` exposes every remaining tool.
 - Instructions per profile from one source file; `agent` text ≤ 300 words;
   tests: word budget, no reference to any repo path that does not exist, no
   words "mandatory", "never skip", "fallback", "disclose".
@@ -220,21 +253,71 @@ descriptions, small zod schemas:
 
 ```ts
 export const DOCS_UNIT_KINDS = [
-  'overview', 'architecture', 'module', 'endpoint', 'data-model', 'symbol', 'component',
-  'cli-command', 'config', 'error', 'event', 'job', 'concept', 'how-to', 'decision',
+  'overview',
+  'architecture',
+  'module',
+  'endpoint',
+  'data-model',
+  'symbol',
+  'component',
+  'cli-command',
+  'config',
+  'error',
+  'event',
+  'job',
+  'concept',
+  'how-to',
+  'decision',
 ] as const
 export type DocsUnitKind = (typeof DOCS_UNIT_KINDS)[number]
-export interface DocsTemplateField { name: string; type: string; required: boolean; description: string }
-export interface DocsTemplate { kind: DocsUnitKind; title: string; modeledOn: string; mode: DocsMode; fields: DocsTemplateField[]; sections: string[] }
+export interface DocsTemplateField {
+  name: string
+  type: string
+  required: boolean
+  description: string
+}
+export interface DocsTemplate {
+  kind: DocsUnitKind
+  title: string
+  modeledOn: string
+  mode: DocsMode
+  fields: DocsTemplateField[]
+  sections: string[]
+}
 export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate>
 /** One compact text block (~60-120 tokens) for agents. */
 export function compactDocsTemplate(kind: DocsUnitKind): string
-export const DOCS_PROJECT_TYPES = ['web-app', 'service-api', 'library-sdk', 'ui-kit', 'cli', 'mobile-desktop', 'game-engine', 'data-pipeline', 'infrastructure', 'embedded'] as const
+export const DOCS_PROJECT_TYPES = [
+  'web-app',
+  'service-api',
+  'library-sdk',
+  'ui-kit',
+  'cli',
+  'mobile-desktop',
+  'game-engine',
+  'data-pipeline',
+  'infrastructure',
+  'embedded',
+] as const
 export type DocsProjectType = (typeof DOCS_PROJECT_TYPES)[number]
-export interface DocsContainerProfile { path: string; name: string; type: DocsProjectType; prototype: boolean; signals: string[] }
-export interface DocsProjectProfile { containers: DocsContainerProfile[]; classifiedAt: string; detectorVersion: string }
+export interface DocsContainerProfile {
+  path: string
+  name: string
+  type: DocsProjectType
+  prototype: boolean
+  signals: string[]
+}
+export interface DocsProjectProfile {
+  containers: DocsContainerProfile[]
+  classifiedAt: string
+  detectorVersion: string
+}
 /** unit key: `${kind}:${container}/${name}` */
-export function docsUnitKey(kind: DocsUnitKind, container: string, name: string): string
+export function docsUnitKey(
+  kind: DocsUnitKind,
+  container: string,
+  name: string
+): string
 ```
 
 Fields and sections per kind follow the plan's template table (Stripe/OpenAPI
@@ -251,10 +334,10 @@ for error, Nygard for decision, …).
 
 ### HTTP (internal-key, `requireModules('docs')`, existing docs router style)
 
-| Method | Path | Body | Response |
-| --- | --- | --- | --- |
-| POST | `/docs/projects/:projectId/check` | `{ paths: { path, hash? }[] (≤ 200), profile?: DocsProjectProfile }` | `{ profile: DocsProjectProfile \| null, repoWrites: boolean, covered: { path, units: { unitKey, kind, title, status, stale }[] }[], missing: { path, suggestedUnitKey, kind }[], templates: Partial<Record<DocsUnitKind, string>> }` |
-| POST | `/docs/projects/:projectId/units` | `{ batchId, units: { unitKey, kind, title, summary, fields, sections: { heading, markdown }[], sources: { path, symbol?, hash? }[], confidence: 'observed' \| 'inferred' }[] (≤ 8) }` | `{ published: { unitKey, pageId, status }[], replayed: boolean }` |
+| Method | Path                              | Body                                                                                                                                                                                  | Response                                                                                                                                                                                                                             |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/docs/projects/:projectId/check` | `{ paths: { path, hash? }[] (≤ 200), profile?: DocsProjectProfile }`                                                                                                                  | `{ profile: DocsProjectProfile \| null, repoWrites: boolean, covered: { path, units: { unitKey, kind, title, status, stale }[] }[], missing: { path, suggestedUnitKey, kind }[], templates: Partial<Record<DocsUnitKind, string>> }` |
+| POST   | `/docs/projects/:projectId/units` | `{ batchId, units: { unitKey, kind, title, summary, fields, sections: { heading, markdown }[], sources: { path, symbol?, hash? }[], confidence: 'observed' \| 'inferred' }[] (≤ 8) }` | `{ published: { unitKey, pageId, status }[], replayed: boolean }`                                                                                                                                                                    |
 
 - `check` saves `profile` only when none is stored. It returns no page bodies.
   `stale` = a stored anchor for that path has a different hash. `missing` uses
@@ -275,18 +358,12 @@ for error, Nygard for decision, …).
   reads source files) and sends the profile. Returns compact text.
 - `docs_write({ units, project? })`: generates `batchId` (stable hash of the
   payload), posts units.
-- Stop injecting docs page bodies into `development_work_prepare` /
-  `development_resume`; return only `docs: N units cover these paths, K missing`.
-- Remove the "call docs_context before the first durable edit" guidance
-  (`packages/projects/src/guidance/seed.ts`, `guidance/runtime.ts`
-  `DOCS_CONTEXT_DUE`).
 
 ## Goals (W5)
 
 UI copy, navigation, empty states, page titles: Milestone(s) → Goal(s).
-MCP: add `goal_*` tool names (`goals_list`, `goal_get`, `goal_create`,
-`goal_update`) as the canonical names in the `agent` profile; keep the
-`milestone_*` names only in `full`. Tool descriptions say Goal. Do not rename
+MCP: use `goal_*` tool names (`goals_list`, `goal_get`, `goal_create`,
+`goal_update`) as the canonical names in the `agent` profile; remove the old tool names. Tool descriptions say Goal. Do not rename
 Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 ## Addendum A (2026-10-24): roles, worker brief, harness integration
@@ -308,7 +385,7 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 ### Contract changes
 
-- `AgentSessionStartResult.workerHint` is replaced by `workerBrief: string`
+- `AgentSessionStartResult.workerBrief: string`
   (≤ 600 chars), built by the API for **child** sessions (root sessions return a
   brief template the orchestrator can reuse with `{sessionId}`):
 
@@ -344,13 +421,13 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 `packages/agent-runtime`, published as the npm package **`eight76`** with bin
 `eight76` (npm names cannot start with a digit; keep the internal workspace
-name `@876/agent-runtime` and the existing `876` bin as a local alias):
+name `@876/agent-runtime`; the only bin is `eight76`):
 `eight76 setup` (discover installed harnesses,
 ask which, write MCP entry + hooks), `eight76 login` (device flow; until a device
 flow endpoint exists, prompt for a platform key and validate it by token
 exchange), `eight76 doctor`. Shared credential file
 `~/.config/876/credentials.json` (0600: `{ apiKey, apiUrl, projectsApiUrl,
-organizationId, userId }`), read by the MCP config loader when env vars are
+organizationId, userId, projectKey? }`), read by the MCP config loader when env vars are
 absent. Hooks (Claude Code, Codex, OpenCode, Cursor, Gemini CLI where the
 harness supports them): SessionStart → observed identity; PostToolUse on the
 native todo tool → `session_update(tasks)` for the bound session (or start one
@@ -358,3 +435,11 @@ from the todo list if none); PostToolUse on `session_start` → bind native
 session id ↔ 876 session in `~/.876/sessions/<nativeId>.json`; SubagentStart /
 SubagentStop → child session start/end; Pre/PostCompact → re-inject one line;
 SessionEnd → end if still open. Hooks never block and time out in ≤ 2 s.
+
+## W7 replacement storage and retained features
+
+Migration `20261026120000_drop_legacy_runtime` removes guard admission evidence/segments, harness certifications and commit attestations/provenance, plus Docs area sessions, reflex state, obligations, attestations and waivers. It removes seeded Goal issue types; Goals are the Milestone entity. No remaining code may reference dropped storage.
+
+HarnessSession, work authorization and DelegationToken remain for authorized delegated launch and transcript capture. Runtime observer identities, scoped ingestion credentials, session bindings, events and projections remain transport infrastructure for OTLP; they do not determine agent-session liveness. Agent sessions use server activity timestamps.
+
+`eight76 login --project <key>` saves an optional default project. Login prompts for it interactively. Hook auto-start prefers PROJECTS_PROJECT_ID / PROJECTS_PROJECT_KEY, then the saved default.

@@ -31,7 +31,6 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `packages/projects`
 - `packages/projects-ui`
 - `packages/agent-runtime`
-- `packages/live-runtime`
 - `packages/ai-branding`
 
 ## Additional preserved artifacts
