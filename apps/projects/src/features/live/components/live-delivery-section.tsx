@@ -149,9 +149,7 @@ export function LiveDeliverySection({
   }
   const header = (
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-fg text-heading font-medium">
-        Live &amp; active work
-      </h2>
+      <h2 className="text-fg text-heading font-medium">Agents</h2>
       <span className="text-fg-muted text-xs">
         {liveExecutions.size} live{' '}
         {liveExecutions.size === 1 ? 'agent' : 'agents'} · {liveRuns.size}{' '}
@@ -160,7 +158,7 @@ export function LiveDeliverySection({
       {!includeAttention ? (
         <Link
           className="text-fg-muted flex min-h-11 items-center text-xs"
-          href="/delivery/live"
+          href="/agents"
         >
           See all
         </Link>
@@ -201,8 +199,8 @@ export function LiveDeliverySection({
           title="No runs in flight"
           description="Active runs and agents will appear here in real time."
           action={
-            <ProjectsButton href="/delivery/live" variant="ghost" size="sm">
-              See recent delivery
+            <ProjectsButton href="/agents" variant="ghost" size="sm">
+              View agents
             </ProjectsButton>
           }
         />
@@ -211,9 +209,9 @@ export function LiveDeliverySection({
           <p className="text-fg text-sm">No active Runs or agents right now.</p>
           <Link
             className="text-fg flex min-h-11 items-center text-sm"
-            href="/delivery/live"
+            href="/agents"
           >
-            See recent delivery →
+            View agents →
           </Link>
         </div>
       )
@@ -222,11 +220,11 @@ export function LiveDeliverySection({
     ) : null
   if (embedded) {
     return (
-      <ProjectsSection className="lg:col-span-7" aria-label="Live delivery">
+      <ProjectsSection className="lg:col-span-7" aria-label="Agents">
         <ProjectsSectionHeader
-          title="Live & active work"
+          title="Agents"
           detail={`${liveExecutions.size} live ${liveExecutions.size === 1 ? 'agent' : 'agents'} · ${liveRuns.size} ${liveRuns.size === 1 ? 'run' : 'runs'}`}
-          href="/delivery/live"
+          href="/agents"
         />
         <p aria-live="polite" className="sr-only">
           {announcement}
@@ -243,7 +241,7 @@ export function LiveDeliverySection({
     )
   }
   return (
-    <section className="min-w-0 lg:col-span-7" aria-label="Live delivery">
+    <section className="min-w-0 lg:col-span-7" aria-label="Agents">
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>

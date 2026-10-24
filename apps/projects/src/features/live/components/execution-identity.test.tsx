@@ -50,5 +50,5 @@ it('retains neutral unknown identities and hides presence diagnostics in the pri
   )
   expect(screen.getByText('Future X')).toBeInTheDocument()
   expect(container.querySelector('img')).toBeNull()
-  expect(screen.queryByText('Presence')).toBeNull()
+  expect(screen.queryByText('Agent status')).toBeNull()
 })

@@ -118,7 +118,7 @@ it('uses the shared cards on Home, attention first, capped at three with See all
   expect(container.querySelector('article h3')?.textContent).toBe('Work 0')
   expect(
     screen.getByRole('link', { name: 'See all' }).getAttribute('href')
-  ).toBe('/delivery/live')
+  ).toBe('/agents')
   expect(screen.getByText(/live agent/)).toBeTruthy()
 })
 it('renders all scopes on the Live page', () => {
@@ -142,16 +142,14 @@ it('renders Home embedded runs in one divider-separated surface', () => {
     expect(article.className).not.toContain('border')
   }
   expect(container.querySelector('ul.divide-y')).not.toBeNull()
-  expect(screen.getByText('Live & active work')).toBeTruthy()
+  expect(screen.getByText('Agents')).toBeTruthy()
   expect(
-    screen
-      .getByRole('heading', { name: 'Live & active work' })
-      .closest('.rounded-card')
+    screen.getByRole('heading', { name: 'Agents' }).closest('.rounded-card')
   ).toBeNull()
   expect(screen.getByText(/live agent/)).toBeTruthy()
   expect(
     screen.getByRole('link', { name: 'See all' }).getAttribute('href')
-  ).toBe('/delivery/live')
+  ).toBe('/agents')
 })
 it('keeps standalone cards on the attention-grouped Live page', () => {
   const { container } = render(

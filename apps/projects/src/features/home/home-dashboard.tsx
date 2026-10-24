@@ -225,8 +225,8 @@ function LiveNow({
   return (
     <ProjectsSection id="live-now" className="lg:col-span-7">
       <ProjectsSectionHeader
-        title="Live & active work"
-        href={canViewDelivery ? '/delivery' : undefined}
+        title="Agents"
+        href={canViewDelivery ? '/agents' : undefined}
         detail={
           canViewDelivery
             ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} run${activeRunCount === 1 ? '' : 's'}`
@@ -239,7 +239,7 @@ function LiveNow({
       >
         {result.error ? (
           <ProjectsNotice
-            title="Live work could not be loaded"
+            title="Agents could not be loaded"
             description={result.error.message}
           />
         ) : null}
@@ -254,7 +254,7 @@ function LiveNow({
         <LiveDebug diagnostics={diagnostics} now={now} />
         {!canViewDelivery ? (
           <p className="text-fg-muted text-small">
-            Live delivery activity is not available for this workspace.
+            Agent activity is not available for this workspace.
           </p>
         ) : sorted.length === 0 && !result.error && freshness === 'fresh' ? (
           <ProjectsEmptyState

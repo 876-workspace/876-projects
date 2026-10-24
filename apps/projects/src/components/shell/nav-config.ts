@@ -74,6 +74,18 @@ export const navConfig = defineNavigation([
     key: 'track',
     entries: [
       {
+        key: 'agents',
+        title: 'Agents',
+        href: '/agents',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: {
+          module: 'delivery',
+          permission: 'delivery.view',
+          feature: 'projects-live-delivery',
+        },
+      },
+      {
         key: 'delivery',
         title: 'Delivery',
         href: '/delivery',

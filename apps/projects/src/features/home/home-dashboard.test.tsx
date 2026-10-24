@@ -405,7 +405,7 @@ describe('Home section anatomy', () => {
     renderHome()
 
     for (const name of [
-      'Live & active work',
+      'Agents',
       'My work',
       'Projects',
       'Recently completed',
@@ -423,7 +423,7 @@ describe('Home section anatomy', () => {
 
     const links = screen.getAllByRole('link', { name: 'See all' })
     expect(links.map((link) => link.getAttribute('href')).sort()).toEqual([
-      '/delivery',
+      '/agents',
       '/issues',
       '/projects',
       '/reports/delivery',

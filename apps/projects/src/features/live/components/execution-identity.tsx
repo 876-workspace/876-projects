@@ -25,7 +25,7 @@ export function ExecutionIdentity({
       ) : null}
       {detailed ? (
         <dl className="text-fg-muted mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          <dt>Presence</dt>
+          <dt>Agent status</dt>
           <dd>
             {execution.presence?.state ?? 'offline'} (
             {execution.presence?.basis ?? 'none'})

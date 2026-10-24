@@ -206,7 +206,13 @@ describe('Projects navigation access binding', () => {
       '/cycles',
       '/calendar',
     ])
-    expect(group('track')).toEqual(['/delivery', '/issues', '/board', '/inbox'])
+    expect(group('track')).toEqual([
+      '/agents',
+      '/delivery',
+      '/issues',
+      '/board',
+      '/inbox',
+    ])
   })
 
   it('gates Calendar on its module and composes My Work from source permissions', () => {
