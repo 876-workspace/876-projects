@@ -15,17 +15,17 @@ compatibility.
 
 | Level     | Durable name          | Holds                                                                                  |
 | --------- | --------------------- | -------------------------------------------------------------------------------------- |
-| Project   | `Project`             | Phases, Task Lists, work items, Cycles, events, baselines                              |
-| Phase     | `Milestone`           | Optional grouping above Task Lists and work items; owner, dates, derived progress      |
-| Task List | `TaskList`            | Optional grouping inside a project, optionally under one Phase; owner, dates, position |
-| Work item | `Issue`               | The schedulable unit; optional Phase, Task List, Cycle, parent, labels, custom values  |
+| Project   | `Project`             | Goals, Task Lists, work items, Cycles, events, baselines                              |
+| Goal     | `Goal`           | Optional grouping above Task Lists and work items; owner, dates, derived progress      |
+| Task List | `TaskList`            | Optional grouping inside a project, optionally under one Goal; owner, dates, position |
+| Work item | `Issue`               | The schedulable unit; optional Goal, Task List, Cycle, parent, labels, custom values  |
 | Sub-item  | `Issue` with a parent | A work item whose parent is another work item; Gantt and breakdown render it nested    |
-| Cycle     | `Cycle`               | A time-box that cuts across Phase and Task List; work items join by assignment         |
+| Cycle     | `Cycle`               | A time-box that cuts across Goal and Task List; work items join by assignment         |
 
 A work item relates to each level through one nullable reference:
 
-- `milestoneId` — its Phase (moving the item into a Task List that has a Phase
-  adopts that Phase; moving into a list without one leaves it unchanged).
+- `goalId` — its Goal (moving the item into a Task List that has a Goal
+  adopts that Goal; moving into a list without one leaves it unchanged).
 - `taskListId` — its Task List (`SetNull` on list delete).
 - `cycleId` — its Cycle (assigned and unassigned through the Cycle verbs, not
   through the issue create/update body).
@@ -33,12 +33,12 @@ A work item relates to each level through one nullable reference:
 
 ## Work items
 
-- Detail resolves configured type and workflow-state names, Phase, parent and
+- Detail resolves configured type and workflow-state names, Goal, parent and
   child work items, typed custom-field values, organization-member names,
   estimate, due/start/completed/canceled/updated/created dates, planned
   schedule dates, labels, comments, and activity.
 - One shared issue form owns create and edit; editable fields are title,
-  description, project, type, workflow state, Phase, Task List, Cycle,
+  description, project, type, workflow state, Goal, Task List, Cycle,
   priority, assignee, parent, estimate, due date, planned start/finish/duration,
   labels, and applicable custom fields.
 - `creatorUserId` on create and `actorUserId` on update always come from the
@@ -55,39 +55,39 @@ A work item relates to each level through one nullable reference:
   search, project, workflow state (including tenant-defined keys), priority,
   assignee, label, ordering.
 - List and board group by workflow state, project, priority, assignee,
-  work-item type, or Phase.
+  work-item type, or Goal.
 - The board keeps the six legacy workflow-state columns visible even when
   empty and appends additional configured states from actual issue data.
 
-## Phases
+## Goals
 
-- **Phase** is the product term. Routes live under `/phases`: list with
+- **Goal** is the product term. Routes live under `/goals`: list with
   project/status filtering and ordering, new, detail, edit, clone.
 - Detail surfaces status, position/order, owner (opaque user id resolved through
   the Workspace member projection), schedule, progress derived from assigned
-  work items, Phase-scoped typed custom fields, comments, and activity.
-- `Milestone` remains the durable API/database vocabulary (`projects_milestones`,
-  `projects.milestones`, `milestoneId`). No parallel `Phase` table exists.
-- Phase custom-field definitions are separate from work-item definitions; a
-  Phase field is never valid on an Issue and vice versa.
+  work items, Goal-scoped typed custom fields, comments, and activity.
+- `Goal` is the durable API/database vocabulary (`projects_goals`,
+  `projects.goals`, `goalId`).
+- Goal custom-field definitions are separate from work-item definitions; a
+  Goal field is never valid on an Issue and vice versa.
 - Cloning copies configuration only (name/key override, description, owner,
-  dates, position, Phase custom values), resets lifecycle to `open`, and does
+  dates, position, Goal custom values), resets lifecycle to `open`, and does
   not copy work items, comments, or activity.
-- Reads need `projects.view`; writes need `projects.edit`. No `phases.*`
+- Reads need `projects.view`; writes need `projects.edit`. No `goals.*`
   permission family exists.
 
 ## Task Lists and work breakdown
 
 - `TaskList` (`projects_task_lists`, object `task-list`, routes under
-  `/task-lists`) is project-owned with an optional Phase, name, description,
+  `/task-lists`) is project-owned with an optional Goal, name, description,
   owner, start/target dates, and position.
 - Archive sets `archivedAt`; archived lists stay out of default reads
   (`includeArchived` opts in). Delete stays soft.
-- Moving issues into a list with a Phase also sets the items' `milestoneId`
-  and emits `task-list-changed` plus `milestone-changed` events.
+- Moving issues into a list with a Goal also sets the items' `goalId`
+  and emits `task-list-changed` plus `goal-changed` events.
 - The work breakdown is a read model,
-  `GET /projects/:projectId/work-breakdown`: phases → task lists → root work
-  items with sub-item counts, plus task lists without a phase and unlisted
+  `GET /projects/:projectId/work-breakdown`: goals → task lists → root work
+  items with sub-item counts, plus task lists without a goal and unlisted
   items.
 - Task Lists have no standalone list page; they are reached from the project
   detail breakdown and the issue form.
@@ -136,7 +136,7 @@ finish-to-finish | start-to-finish` (default `finish-to-start`),
 
 - The Gantt is a server read model,
   `GET /projects/:projectId/gantt`: ordered rows
-  (`phase | task-list | work-item | sub-item`) with parent row ids, planned and
+  (`goal | task-list | work-item | sub-item`) with parent row ids, planned and
   actual dates, percent, plus dependency edges. The browser never assembles the
   hierarchy from list calls.
 - Row percent maps status (done/canceled 100, in-progress/in-review 50, else
@@ -159,13 +159,13 @@ finish-to-finish | start-to-finish` (default `finish-to-start`),
 ## Calendar, events, recurrence, reminders, My Work
 
 - The calendar is a read model over dated things plus one owned record:
-  `GET /calendar?from&to&projectId?` returns `project | phase | work-item |
-event | meeting` entries from project start/end, Phase start/target,
+  `GET /calendar?from&to&projectId?` returns `project | goal | work-item |
+event | meeting` entries from project start/end, Goal start/target,
   work-item due and planned dates, and event rows. No date is duplicated into a
   calendar table.
 - One `ProjectEvent` model (`projects_events`) covers events and meetings:
   `kind` is `event | meeting`; scope is a required `projectId` with optional
-  Phase and work item; title, description, `startsAt`/`endsAt`, `allDay`,
+  Goal and work item; title, description, `startsAt`/`endsAt`, `allDay`,
   `location`, `meetingUrl`, `createdBy`. A meeting is an event with a
   `meetingUrl`/attendees, not a second table. Attendees are opaque user ids
   with response `invited|accepted|declined|tentative`.
@@ -174,7 +174,7 @@ yearly`, interval, weekday set, until, count) on events and reminders.
   Occurrences expand on read inside the requested window, capped at 1000 and
   never persisted. A monthly 31st (or yearly Feb 29th) landing in a short month
   is skipped, never clamped; skipped cycles do not consume `count`.
-- Reminders (`projects_reminders`) target one of work item, Phase, or event
+- Reminders (`projects_reminders`) target one of work item, Goal, or event
   with `remindAt` or `offsetMinutesBeforeDue`, optional recurrence, channel
   fixed to `in-app`, `createdBy`, `active`. `GET /reminders/due?at=` returns
   what would be due and marks nothing. A reminder is readable and writable only
@@ -192,7 +192,7 @@ yearly`, interval, weekday set, until, count) on events and reminders.
 
 - 876 Storage owns every file. Projects keeps no file table and no file bytes;
   the association is a Storage resource link (`appId` is the Projects app slug,
-  `resourceType` is `project | milestone | task-list | issue | comment`,
+  `resourceType` is `project | goal | task-list | issue | comment`,
   `relation` is `attachment`).
 - Uploads use the `projects.attachment` route policy: organization owner,
   `attachment` category, `organization` audience, key template
@@ -246,7 +246,7 @@ for the full boundary.
 - Scheduling suggestions are advisory and never reschedule other work.
 - A Gantt drag writes only the item moved.
 - Leaf work items store no percentage; percentages exist only as derived group
-  progress (Phase, Task List, Cycle counts) and the Gantt row status mapping.
+  progress (Goal, Task List, Cycle counts) and the Gantt row status mapping.
 - Projects stores no files itself; removing an attachment removes the link, not
   the file.
 - Times render in UTC; the app has no viewer time-zone preference.
@@ -350,17 +350,17 @@ unknown path returns 404 rather than 401.
 | `GET` `PATCH` `DELETE` | `/v1/organizations/:organizationId/work-item-types/:id`                                  |
 | `GET` `POST`           | `/v1/organizations/:organizationId/workflow-states`                                      |
 | `GET` `PATCH` `DELETE` | `/v1/organizations/:organizationId/workflow-states/:id`                                  |
-| `GET` `POST`           | `/v1/organizations/:organizationId/milestones`                                           |
-| `GET`                  | `/v1/organizations/:organizationId/milestones/all`                                       |
-| `GET` `PATCH` `DELETE` | `/v1/organizations/:organizationId/milestones/:id`                                       |
-| `GET`                  | `/v1/organizations/:organizationId/milestones/:id/summary`                               |
-| `GET` `POST`           | `/v1/organizations/:organizationId/milestones/:id/comments`                              |
-| `PATCH` `DELETE`       | `/v1/organizations/:organizationId/milestones/:id/comments/:commentId`                   |
-| `GET`                  | `/v1/organizations/:organizationId/milestones/:id/events`                                |
-| `GET` `PUT`            | `/v1/organizations/:organizationId/milestones/:id/custom-field-values`                   |
-| `POST`                 | `/v1/organizations/:organizationId/milestones/:id/clone`                                 |
-| `GET` `POST`           | `/v1/organizations/:organizationId/milestone-custom-fields`                              |
-| `PATCH` `DELETE`       | `/v1/organizations/:organizationId/milestone-custom-fields/:fieldId`                     |
+| `GET` `POST`           | `/v1/organizations/:organizationId/goals`                                           |
+| `GET`                  | `/v1/organizations/:organizationId/goals/all`                                       |
+| `GET` `PATCH` `DELETE` | `/v1/organizations/:organizationId/goals/:id`                                       |
+| `GET`                  | `/v1/organizations/:organizationId/goals/:id/summary`                               |
+| `GET` `POST`           | `/v1/organizations/:organizationId/goals/:id/comments`                              |
+| `PATCH` `DELETE`       | `/v1/organizations/:organizationId/goals/:id/comments/:commentId`                   |
+| `GET`                  | `/v1/organizations/:organizationId/goals/:id/events`                                |
+| `GET` `PUT`            | `/v1/organizations/:organizationId/goals/:id/custom-field-values`                   |
+| `POST`                 | `/v1/organizations/:organizationId/goals/:id/clone`                                 |
+| `GET` `POST`           | `/v1/organizations/:organizationId/goal-custom-fields`                              |
+| `PATCH` `DELETE`       | `/v1/organizations/:organizationId/goal-custom-fields/:fieldId`                     |
 | `GET` `POST`           | `/v1/organizations/:organizationId/custom-fields`                                        |
 | `GET` `PATCH` `DELETE` | `/v1/organizations/:organizationId/custom-fields/:id`                                    |
 | `GET` `POST`           | `/v1/organizations/:organizationId/projects/:projectId/task-lists`                       |
@@ -403,16 +403,16 @@ truth and should not overwrite tenant edits.
 
 ```text
 Project
-├── Phase (`Milestone` in the durable API/database)
-│   ├── Task Lists assigned to the Phase
+├── Goal (`Goal` in the durable API/database)
+│   ├── Task Lists assigned to the Goal
 │   │   └── Work items in the Task List
-│   └── Work items assigned to the Phase
-├── Task Lists without a Phase
+│   └── Work items assigned to the Goal
+├── Task Lists without a Goal
 │   └── Work items in the Task List
 ├── Work item (`Issue` in the durable API/database)
 │   ├── configurable work-item type
 │   ├── configurable workflow state
-│   ├── optional Phase (`milestoneId` in the durable contract)
+│   ├── optional Goal (`goalId` in the durable contract)
 │   ├── optional Task List (`taskListId`)
 │   ├── optional Cycle (`cycleId`, cross-cutting)
 │   ├── optional parent / child work items
@@ -424,7 +424,7 @@ Project
 │   ├── attachments (Storage links, not stored rows)
 │   ├── comments
 │   └── activity events
-└── Cycle (time-box across Phases and Task Lists)
+└── Cycle (time-box across Goals and Task Lists)
     └── assigned work items
 ```
 
@@ -448,11 +448,10 @@ Declared once in `packages/core/src/access/catalogs.ts` as
 | `reports`   | view                                |
 | `settings`  | view, edit                          |
 
-Phases, Task Lists, Cycles, dependencies, Gantt/baselines, and calendar/events
+Goals, Task Lists, Cycles, dependencies, Gantt/baselines, and calendar/events
 reuse the existing `projects.*` and `issues.*` families. Reads need the
-relevant `view` permission; writes (including Phase clone, drag/resize, and
-baseline capture) need the matching `edit`/`create` permission. No `phases.*`
-family exists. A reminder is additionally scoped to the user who created it.
+relevant `view` permission; writes (including Goal clone, drag/resize, and
+baseline capture) need the matching `edit`/`create` permission. Agent writes additionally require the `goal.manage` capability. A reminder is additionally scoped to the user who created it.
 
 Time logging and timesheet approval are not in this catalog: they use the
 `876-time` catalog (`time.view`, `time.log`, `time.view-team`, `time.approve`,
@@ -487,9 +486,8 @@ helpers, because MCP SDK 1.30 pins zod 3 while this repository is on zod 4. The
 server runs under the `react-server` condition so `@876/projects/operator` can
 import `server-only`.
 
-The MCP compatibility surface still uses the existing `milestones_list` tool
-name. Treat those returned records as Phases in product language until a
-versioned MCP rename can be introduced without breaking agents.
+The MCP exposes Goals through `goals_list`, `goal_get`, `goal_create`, and
+`goal_update`, using the same Goal records and fields as the API and SDK.
 
 For instructions on how an AI agent should read and update issues through this
 server, see the [MCP Agent Guide](projects/mcp-agent-guide.md).

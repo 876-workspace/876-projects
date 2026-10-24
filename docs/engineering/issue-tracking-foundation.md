@@ -67,4 +67,4 @@ The Chromium suite uses the actual form, list, status, archive, and activity com
 
 ## Deferred breadth
 
-No new comments, labels, parent/dependency relationships, saved views, boards, triage inbox, cycles, estimates, milestones, watchers, notifications, GitHub relationships, templates/forms, automation rules, custom fields, calendars/timelines, analytics, or portfolio hierarchy are introduced. Existing repository features are not removed. Subsequent everyday management can add labels, comments, search, filtering/sorting, bulk actions, attachments, and subscribers on this foundation.
+No new comments, labels, parent/dependency relationships, saved views, boards, triage inbox, cycles, estimates, goals, watchers, notifications, GitHub relationships, templates/forms, automation rules, custom fields, calendars/timelines, analytics, or portfolio hierarchy are introduced. Existing repository features are not removed. Subsequent everyday management can add labels, comments, search, filtering/sorting, bulk actions, attachments, and subscribers on this foundation.

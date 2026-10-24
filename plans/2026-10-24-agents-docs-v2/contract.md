@@ -27,7 +27,7 @@ work, stop and report why.
 | Agent activity           | **Agents** (page title "Agents") | `agent-sessions`, `AgentSession`                  |
 | One agent's tracked work | agent session                    | `AgentSession` (backed by `Execution`)            |
 | Orchestrator → sub-agent | orchestrator / workers           | `parentId`, `rootId`, `depth`                     |
-| Milestone                | **Goal** / Goals                 | DB, API routes, SDK, permissions keep `milestone` |
+| Goal                | **Goal** / Goals                 | DB, API routes, SDK, permissions keep `goal` |
 
 ## Agent sessions (W1 API, W2 MCP, W3 UI)
 
@@ -138,7 +138,7 @@ export interface StartAgentSessionInput {
   projectId?: string
   projectKey?: string // either; required for a root session
   issueKey?: string // ONLY when the user explicitly names existing work; otherwise a new Issue is always created
-  goalId?: string // milestone id; links the new Issue
+  goalId?: string // goal id; links the new Issue
   parentSessionId?: string // child session: no new Issue/Run; nests under parent
   summary?: string // optional Issue description lead
   identity?: {
@@ -361,7 +361,7 @@ for error, Nygard for decision, …).
 
 ## Goals (W5)
 
-UI copy, navigation, empty states, page titles: Milestone(s) → Goal(s).
+UI copy, navigation, empty states, page titles: Goal(s) → Goal(s).
 MCP: use `goal_*` tool names (`goals_list`, `goal_get`, `goal_create`,
 `goal_update`) as the canonical names in the `agent` profile; remove the old tool names. Tool descriptions say Goal. Do not rename
 Prisma models, API routes, SDK methods, permission namespaces or URLs.
@@ -438,7 +438,7 @@ SessionEnd → end if still open. Hooks never block and time out in ≤ 2 s.
 
 ## W7 replacement storage and retained features
 
-Migration `20261026120000_drop_legacy_runtime` removes guard admission evidence/segments, harness certifications and commit attestations/provenance, plus Docs area sessions, reflex state, obligations, attestations and waivers. It removes seeded Goal issue types; Goals are the Milestone entity. No remaining code may reference dropped storage.
+Migration `20261026120000_drop_legacy_runtime` removes guard admission evidence/segments, harness certifications and commit attestations/provenance, plus Docs area sessions, reflex state, obligations, attestations and waivers. It removes seeded Goal issue types; Goals are the Goal entity. No remaining code may reference dropped storage.
 
 HarnessSession, work authorization and DelegationToken remain for authorized delegated launch and transcript capture. Runtime observer identities, scoped ingestion credentials, session bindings, events and projections remain transport infrastructure for OTLP; they do not determine agent-session liveness. Agent sessions use server activity timestamps.
 

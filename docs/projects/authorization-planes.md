@@ -45,7 +45,7 @@ product-owned organization module state (`effectiveModules`). Composed
 - `reports` + `custom-data`: custom-module report routes (composed)
 - `custom-data`: custom modules router
 - `calendar`, `automation`, `integrations`, `documentation`, `cycles`,
-  `milestones`: owning routers (integrations also covers external
+  `goals`: owning routers (integrations also covers external
   work items via session guards and the webhook replay route)
 
 Intentionally outside module gating:
@@ -56,7 +56,7 @@ Intentionally outside module gating:
 - Cross-cutting settings stay permission-only (`settings.*`): the Modules
   surface itself, custom fields, layouts, workflows, dashboard, and the
   settings index. Module-owned settings destinations additionally require
-  their parent module (automation, custom-data, milestones, projects,
+  their parent module (automation, custom-data, goals, projects,
   integrations, delivery); the matching service routes stay internal-only.
 - Ops/infra without an organization parameter: tenant ensure/retrieve,
   webhook replay (`/internal`, org arrives in the body), guidance,

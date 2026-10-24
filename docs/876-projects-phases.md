@@ -7,7 +7,7 @@ This document summarizes the feature-expansion phases tracked in the **876 Proje
 | Phase | Issue | Project | Issue title | Tags | Tracker status | Summary |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [PROJ-260](#proj-260) | 876 Projects (`PROJ`) | 876 Projects Phase 1 Foundation | None | Done | Surface and complete capabilities already present in Projects contracts and APIs before adding new project-management models. |
-| 2 | [PROJ-261](#proj-261) | 876 Projects (`PROJ`) | 876 Projects Phase 2 — First-class Phases | None | Done | Make Phases a first-class product surface while preserving the Milestone API/database model; add phase detail, derived progress, custom fields, comments, activity, and configuration-only cloning. |
+| 2 | [PROJ-261](#proj-261) | 876 Projects (`PROJ`) | 876 Projects Phase 2 — First-class Phases | None | Done | Make Phases a first-class product surface while preserving the Goal API/database model; add phase detail, derived progress, custom fields, comments, activity, and configuration-only cloning. |
 | 3 | [PROJ-262](#proj-262) | 876 Projects (`PROJ`) | 876 Projects Phase 3 — Task Lists, WBS, Cycles | None | Done | Add project Task Lists, a server work-breakdown view, and fuller Cycle support with derived progress and throughput. |
 | 4 | [PROJ-263](#proj-263) | 876 Projects (`PROJ`) | 876 Projects Phase 4 — Relationships & Dependencies | None | Done | Separate non-scheduling issue relations from scheduling dependencies; validate links, reject dependency cycles, and provide advisory schedule suggestions. |
 | 5 | [PROJ-264](#proj-264) | 876 Projects (`PROJ`) | plans/sep/15-projects-phase-5 | None | Done | Deliver a server-backed Gantt read model, critical-path calculation, editable planned dates, and immutable project schedule baselines. |
@@ -39,7 +39,7 @@ This document summarizes the feature-expansion phases tracked in the **876 Proje
 - **Title:** 876 Projects Phase 2 — First-class Phases
 - **Tags:** None assigned
 - **Status:** Done
-- **Summary:** Establish Phase as the product term and UI surface while retaining Milestone as the durable service and database model. Add phase detail and lifecycle behavior, derived work-item progress, scoped custom fields, comments/activity, and configuration-only cloning. Reuse existing Projects permissions and avoid a parallel Phase model.
+- **Summary:** Establish Phase as the product term and UI surface while retaining Goal as the durable service and database model. Add phase detail and lifecycle behavior, derived work-item progress, scoped custom fields, comments/activity, and configuration-only cloning. Reuse existing Projects permissions and avoid a parallel Phase model.
 
 ### PROJ-262
 
