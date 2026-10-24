@@ -147,7 +147,7 @@ export async function EventDetailData({
                   </Link>
                 </FactRow>
                 {milestoneResult?.data ? (
-                  <FactRow label="Milestone">
+                  <FactRow label="Goal">
                     <Link
                       href={`/milestones/${encodeURIComponent(milestoneResult.data.id)}`}
                       className={linkClass}

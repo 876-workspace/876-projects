@@ -166,7 +166,7 @@ export function ActiveRefresh({
                   </Link>
                 ) : (
                   <span className="text-fg-muted text-caption">
-                    No Milestone
+                    No goal
                   </span>
                 )}
                 <span

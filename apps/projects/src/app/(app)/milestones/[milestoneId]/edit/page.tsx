@@ -27,7 +27,7 @@ export default async function EditMilestonePage({ params }: Props) {
 
   return (
     <div className="projects-page">
-      <ProjectsPageHeader eyebrow="Milestones" title="Edit milestone" />
+      <ProjectsPageHeader eyebrow="Goals" title="Edit goal" />
       <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <EditMilestoneData orgId={orgId} milestoneId={milestoneId} />
       </Suspense>

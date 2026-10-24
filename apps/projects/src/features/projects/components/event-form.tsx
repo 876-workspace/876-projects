@@ -276,14 +276,14 @@ export function EventForm(props: Props) {
       </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Milestone" htmlFor="event-milestone">
+        <ProjectsFormRow label="Goal" htmlFor="event-milestone">
           <ProjectsNativeSelect
             id="event-milestone"
             value={milestoneId}
             onChange={(selectEvent) => setMilestoneId(selectEvent.target.value)}
             className="w-full"
           >
-            <option value="">No milestone</option>
+            <option value="">No goal</option>
             {milestones.map((milestone) => (
               <option key={milestone.id} value={milestone.id}>
                 {milestone.name}

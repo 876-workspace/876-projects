@@ -26,10 +26,10 @@ describe('HatchBar', () => {
   })
 
   it('announces the value as a progressbar when labeled', () => {
-    render(<HatchBar value={30} max={60} label="Milestone progress" />)
+    render(<HatchBar value={30} max={60} label="Goal progress" />)
 
     expect(
-      screen.getByRole('progressbar', { name: 'Milestone progress' })
+      screen.getByRole('progressbar', { name: 'Goal progress' })
     ).toHaveAttribute('aria-valuenow', '50')
   })
 

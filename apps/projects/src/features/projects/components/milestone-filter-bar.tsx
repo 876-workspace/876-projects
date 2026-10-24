@@ -71,7 +71,7 @@ export function MilestoneFilterBar({
             href: statusHref(project, option.value),
           }))}
           value={status}
-          ariaLabel="Filter by milestone status"
+          ariaLabel="Filter by goal status"
         />
         {filtered ? (
           <ProjectsButton

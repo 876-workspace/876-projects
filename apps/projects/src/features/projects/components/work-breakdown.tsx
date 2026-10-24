@@ -46,7 +46,7 @@ function groupGroups(breakdown: WorkBreakdown): BreakdownGroup[] {
     })),
     {
       key: 'no-milestone',
-      label: 'No milestone',
+      label: 'No goal',
       taskLists: breakdown.ungroupedTaskLists,
       unlistedIssues: [],
     },

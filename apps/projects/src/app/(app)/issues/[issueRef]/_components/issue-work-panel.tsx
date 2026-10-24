@@ -8,7 +8,7 @@ import {
   ProjectsIssueRefRow,
   ProjectsRailSection,
 } from '@/design-system/layout/projects-rail'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 
 export function IssueWorkPanel({
   issue,
@@ -21,8 +21,8 @@ export function IssueWorkPanel({
   subIssues: readonly Issue[]
   canEdit: boolean
 }) {
-  const milestoneNoun = termLabel('milestone')
-  const milestoneLower = milestoneNoun.toLowerCase()
+  const milestoneNoun = GOAL_SINGULAR
+  const milestoneLower = GOAL_LOWER
   const [showAll, setShowAll] = useState(false)
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
   const completed = subIssues.filter(

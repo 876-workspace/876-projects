@@ -10,7 +10,7 @@ import { MilestoneComments } from '@/features/projects/components/milestone-comm
 import { MilestoneCustomFieldsForm } from '@/features/projects/components/milestone-custom-fields-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER } from '@/lib/goal-term'
 import {
   getMilestoneVisibility,
   listMilestoneCommentVisibility,
@@ -32,7 +32,7 @@ export async function MilestoneDetailData({
   canEdit: boolean
   canCreate: boolean
 }) {
-  const milestoneWord = termLabel('milestone').toLowerCase()
+  const milestoneWord = GOAL_LOWER
   const workspaceResult = await projects.milestones.workspace.retrieve(
     orgId,
     milestoneId,
@@ -93,7 +93,7 @@ export async function MilestoneDetailData({
     <div className="flex flex-col gap-4">
       {enrichmentError ? (
         <ProjectsNotice
-          title="Some milestone details could not be loaded"
+          title="Some goal details could not be loaded"
           description={enrichmentError.message}
         />
       ) : null}

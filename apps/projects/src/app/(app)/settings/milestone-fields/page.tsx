@@ -7,7 +7,7 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-export const metadata = { title: 'Milestone fields' }
+export const metadata = { title: 'Goal fields' }
 
 export default async function MilestoneFieldsPage() {
   await requireAppAccess({
@@ -20,12 +20,12 @@ export default async function MilestoneFieldsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ProjectsPageHeader
-        title="Milestone fields"
-        description="Custom fields that appear on milestones."
+        title="Goal fields"
+        description="Custom fields that appear on goals."
       />
       {fields.error ? (
         <ProjectsNotice
-          title="Milestone fields could not be loaded"
+          title="Goal fields could not be loaded"
           description={fields.error.message}
         />
       ) : null}

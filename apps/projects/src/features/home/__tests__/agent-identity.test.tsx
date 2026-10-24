@@ -123,7 +123,7 @@ describe('LiveWorkRow redesign contract', () => {
     expect(screen.queryByText(/Run #/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Step \d+ of \d+/)).not.toBeInTheDocument()
     expect(screen.queryByText('No cycle assigned')).not.toBeInTheDocument()
-    expect(screen.queryByText('No Milestone')).not.toBeInTheDocument()
+    expect(screen.queryByText('No goal')).not.toBeInTheDocument()
     expect(screen.getByTestId('agent-meta')).toHaveTextContent('Codex')
     expect(screen.getAllByText('Dashboard work')).toHaveLength(1)
     expect(screen.getByText('Projects')).toBeInTheDocument()

@@ -153,7 +153,7 @@ describe('IssueOverview', () => {
       />
     )
 
-    expect(markup).toContain('Child work by milestone')
+    expect(markup).toContain('Child work by goal')
     expect(markup).not.toContain('Child work by phase')
   })
 })

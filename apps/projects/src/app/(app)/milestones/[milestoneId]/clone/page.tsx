@@ -30,7 +30,7 @@ export default async function CloneMilestonePage({ params }: Props) {
 
   return (
     <div className="projects-page">
-      <ProjectsPageHeader eyebrow="Milestones" title="Clone milestone" />
+      <ProjectsPageHeader eyebrow="Goals" title="Clone goal" />
       <Suspense fallback={<ProjectsSkeleton className="h-72 max-w-2xl" />}>
         <CloneMilestoneData orgId={orgId} milestoneId={milestoneId} />
       </Suspense>

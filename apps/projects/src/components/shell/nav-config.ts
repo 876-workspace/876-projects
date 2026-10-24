@@ -46,7 +46,7 @@ export const navConfig = defineNavigation([
       },
       {
         key: 'milestones',
-        title: 'Milestones',
+        title: 'Goals',
         href: '/milestones',
         icon: 'milestones',
         colorClassName: 'text-cyan-500 dark:text-cyan-400',

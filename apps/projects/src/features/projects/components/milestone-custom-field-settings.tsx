@@ -121,7 +121,7 @@ export function MilestoneCustomFieldSettings({
     <div className="flex flex-col gap-6">
       {error ? (
         <ProjectsNotice
-          title="Milestone fields not saved"
+          title="Goal fields not saved"
           description={error.message}
         />
       ) : null}
@@ -129,7 +129,7 @@ export function MilestoneCustomFieldSettings({
       <form onSubmit={submit} className="flex max-w-2xl min-w-0 flex-col gap-4">
         <ProjectsCard className="flex flex-col gap-4">
           <div>
-            <ProjectsSectionHeading title="Add Milestone field" />
+            <ProjectsSectionHeading title="Add Goal field" />
             <p className="text-fg-muted mt-1 text-xs">
               These fields apply to Milestones only and do not appear on work
               items.
@@ -223,7 +223,7 @@ export function MilestoneCustomFieldSettings({
       </form>
 
       <ProjectsTableCard
-        title="Milestone fields"
+        title="Goal fields"
         footer={`${fields.length} fields in this view`}
       >
         <div className="divide-line divide-y">

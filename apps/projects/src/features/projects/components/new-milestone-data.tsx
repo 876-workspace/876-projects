@@ -29,7 +29,7 @@ export async function NewMilestoneData() {
     <div className="space-y-4">
       {loadError ? (
         <ProjectsNotice
-          title="Some milestone form data could not be loaded"
+          title="Some goal form data could not be loaded"
           description={loadError.message}
         />
       ) : null}

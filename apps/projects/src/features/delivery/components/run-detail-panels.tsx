@@ -356,7 +356,7 @@ export function RunPlanPanel({
           <p className="text-fg-muted text-small">No targets recorded.</p>
         )}
         <p className="text-fg-muted text-small mt-3">
-          Milestones, implementation tasks, briefs and decisions track execution
+          Goals, implementation tasks, briefs and decisions track execution
           under this issue-owned plan.
         </p>
       </ProjectsCard>

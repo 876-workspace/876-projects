@@ -18,9 +18,9 @@ export async function CloneMilestoneData({
   if (result.error || !result.data)
     return (
       <ProjectsNotice
-        title="The milestone could not be loaded"
+        title="The goal could not be loaded"
         description={
-          result.error?.message ?? 'The milestone could not be loaded.'
+          result.error?.message ?? 'The goal could not be loaded.'
         }
       />
     )

@@ -149,7 +149,7 @@ describe('EventForm', () => {
     expect(screen.getByLabelText('Kind')).toBeInTheDocument()
     expect(screen.getByLabelText('Title')).toBeInTheDocument()
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.getByLabelText('Work item')).toBeInTheDocument()
     expect(screen.getByLabelText('Starts')).toBeInTheDocument()
     expect(screen.getByLabelText('Ends')).toBeInTheDocument()

@@ -123,7 +123,7 @@ describe('TaskListForm', () => {
     )
 
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
     expect(screen.getByLabelText('Description')).toBeInTheDocument()
     expect(screen.getByLabelText('Owner')).toBeInTheDocument()
@@ -161,7 +161,7 @@ describe('TaskListForm', () => {
       />
     )
 
-    const milestoneSelect = screen.getByLabelText('Milestone')
+    const milestoneSelect = screen.getByLabelText('Goal')
     expect(
       within(milestoneSelect).getByRole('option', { name: 'Release one' })
     ).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('TaskListForm', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: '  Backend groundwork  ' },
     })
-    fireEvent.change(screen.getByLabelText('Milestone'), {
+    fireEvent.change(screen.getByLabelText('Goal'), {
       target: { value: 'ms_1' },
     })
     fireEvent.change(screen.getByLabelText('Owner'), {

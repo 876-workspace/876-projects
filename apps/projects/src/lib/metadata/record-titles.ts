@@ -92,5 +92,5 @@ export async function milestoneMetadata(
 ): Promise<Metadata> {
   const { milestoneId } = await params
   const name = await milestoneName(decodeURIComponent(milestoneId))
-  return { title: recordTitle(name ?? 'Milestone', section) }
+  return { title: recordTitle(name ?? 'Goal', section) }
 }

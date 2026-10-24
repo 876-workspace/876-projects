@@ -23,7 +23,7 @@ const navigation: NavGroupDefinition[] = [
       },
       {
         key: 'milestones',
-        title: 'Milestones',
+        title: 'Goals',
         href: '/milestones',
         icon: 'milestones',
       },
@@ -56,7 +56,7 @@ describe('TabBar', () => {
       '/projects'
     )
     expect(
-      within(nav).getByRole('link', { name: 'Milestones' })
+      within(nav).getByRole('link', { name: 'Goals' })
     ).toHaveAttribute('href', '/milestones')
     expect(within(nav).getByRole('link', { name: 'Cycles' })).toHaveAttribute(
       'href',

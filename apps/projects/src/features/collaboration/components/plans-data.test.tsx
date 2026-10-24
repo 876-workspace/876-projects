@@ -180,7 +180,7 @@ describe('PlansData list', () => {
   })
 
   it('renders the milestone-plan kind as Milestone Plan', () => {
-    expect(planKindLabel('milestone-plan')).toBe('Milestone Plan')
+    expect(planKindLabel('milestone-plan')).toBe('Goal Plan')
     expect(planKindLabel('exploration')).toBe('exploration')
   })
 
@@ -188,7 +188,7 @@ describe('PlansData list', () => {
     const plan = makePlan({ kind: 'milestone-plan' })
     mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText(/Milestone Plan/)).toBeInTheDocument()
+    expect(screen.getByText(/Goal Plan/)).toBeInTheDocument()
   })
 
   it('serializes supported filters and resets the cursor when filters change', () => {
@@ -420,12 +420,12 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getByText('Milestones')).toBeInTheDocument()
+    expect(screen.getByText('Goals')).toBeInTheDocument()
     expect(screen.getByText('Issues')).toBeInTheDocument()
     const headings = Array.from(container.querySelectorAll('h3')).map(
       (heading) => heading.textContent
     )
-    expect(headings.indexOf('Milestones')).toBeLessThan(
+    expect(headings.indexOf('Goals')).toBeLessThan(
       headings.indexOf('Issues')
     )
   })

@@ -60,7 +60,7 @@ describe('MilestoneListData', () => {
     )
 
     expect(markup).toContain('Launch readiness')
-    expect(markup).toContain('aria-label="Milestones"')
+    expect(markup).toContain('aria-label="Goals"')
     expect(markup).not.toContain('<h2')
   })
 
@@ -69,7 +69,7 @@ describe('MilestoneListData', () => {
       await MilestoneListData({ filterStatus: 'active' })
     )
 
-    expect(markup).toContain('1 milestones in this view')
+    expect(markup).toContain('1 goals in this view')
   })
 
   it('hides the Target column when no row has a date', async () => {

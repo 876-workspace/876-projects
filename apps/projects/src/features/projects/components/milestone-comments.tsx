@@ -116,7 +116,7 @@ export function MilestoneComments({
   }
 
   return (
-    <section aria-label="Milestone comments" className="flex flex-col gap-4">
+    <section aria-label="Goal comments" className="flex flex-col gap-4">
       <h2 className="text-fg text-small mb-3 font-medium">
         Comments ({items.length})
       </h2>
@@ -249,7 +249,7 @@ export function MilestoneComments({
             onValueChange={setBody}
             minRows={4}
             disabled={pending}
-            placeholder="Add a milestone comment…"
+            placeholder="Add a goal comment…"
             id="milestone-comment-body"
             name="body"
           />

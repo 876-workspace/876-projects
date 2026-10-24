@@ -152,7 +152,7 @@ export function LayoutForm({
                 className="w-full"
               >
                 <option value="project">Projects</option>
-                <option value="milestone">Milestones</option>
+                <option value="milestone">Goals</option>
                 <option value="work-item">Work items</option>
               </ProjectsNativeSelect>
             </ProjectsFormRow>

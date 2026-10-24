@@ -201,7 +201,7 @@ describe('WorkBreakdown', () => {
   it('keeps task lists without a milestone in their own group', () => {
     const { container } = renderBreakdown()
 
-    expect(desktopBreakdown().getByText('No milestone')).toBeInTheDocument()
+    expect(desktopBreakdown().getByText('No goal')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
     expect(container.querySelector('.projects-card')).not.toBeNull()
   })

@@ -225,7 +225,7 @@ export function MilestoneForm(props: Props) {
         setError(
           result.error ?? {
             code: 'projects/milestone-save-failed',
-            message: 'The milestone could not be saved.',
+            message: 'The goal could not be saved.',
           }
         )
       return
@@ -283,7 +283,7 @@ export function MilestoneForm(props: Props) {
       setError(
         result.error ?? {
           code: 'projects/milestone-save-failed',
-          message: 'The milestone could not be saved.',
+          message: 'The goal could not be saved.',
         }
       )
       return
@@ -298,7 +298,7 @@ export function MilestoneForm(props: Props) {
       <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
         {error ? (
           <ProjectsNotice
-            title="Milestone not saved"
+            title="Goal not saved"
             description={error.message}
           />
         ) : null}
@@ -361,7 +361,7 @@ export function MilestoneForm(props: Props) {
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             maxLength={280}
-            placeholder="A short, plain-language milestone summary."
+            placeholder="A short, plain-language goal summary."
           />
         </ProjectsFormRow>
 
@@ -388,7 +388,7 @@ export function MilestoneForm(props: Props) {
               ? 'Saving…'
               : editing
                 ? 'Save changes'
-                : 'Create milestone'}
+                : 'Create goal'}
           </ProjectsButton>
         </div>
       </form>
@@ -399,7 +399,7 @@ export function MilestoneForm(props: Props) {
     <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
       {error ? (
         <ProjectsNotice
-          title="Milestone not saved"
+          title="Goal not saved"
           description={error.message}
         />
       ) : null}
@@ -440,7 +440,7 @@ export function MilestoneForm(props: Props) {
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
           maxLength={280}
-          placeholder="A short, plain-language milestone summary."
+          placeholder="A short, plain-language goal summary."
         />
       </ProjectsFormRow>
 
@@ -460,7 +460,7 @@ export function MilestoneForm(props: Props) {
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={5}
-          placeholder="What this milestone is intended to accomplish."
+          placeholder="What this goal is intended to accomplish."
         />
       </ProjectsFormRow>
 
@@ -538,7 +538,7 @@ export function MilestoneForm(props: Props) {
             !name.trim() || !resolvedKey || (!editing && !projectId) || pending
           }
         >
-          {pending ? 'Saving…' : editing ? 'Save changes' : 'Create milestone'}
+          {pending ? 'Saving…' : editing ? 'Save changes' : 'Create goal'}
         </ProjectsButton>
       </div>
     </form>

@@ -14,7 +14,7 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { MilestoneSearchParams } from '@/types/planning'
 
-export const metadata: Metadata = { title: 'Milestones' }
+export const metadata: Metadata = { title: 'Goals' }
 
 type Props = { searchParams: Promise<MilestoneSearchParams> }
 
@@ -28,18 +28,18 @@ export default async function MilestonesPage({ searchParams }: Props) {
     )?.label ?? 'Active'
   const description =
     filters.filterStatus === 'all'
-      ? 'Every milestone in this organization, whatever its status.'
-      : `${statusLabel} milestones in this organization.`
+      ? 'Every goal in this organization, whatever its status.'
+      : `${statusLabel} goals in this organization.`
 
   return (
     <div className="projects-page">
       <ProjectsPageHeader
-        title="Milestones"
+        title="Goals"
         description={description}
         actions={
           <ProjectsButton href="/milestones/new">
             <Plus aria-hidden="true" />
-            New milestone
+            New goal
           </ProjectsButton>
         }
       />

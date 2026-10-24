@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
 import type { ReactNode } from 'react'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER } from '@/lib/goal-term'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
@@ -25,7 +25,7 @@ export function IssueOverview({
   editHref?: string
   acceptanceCriteria?: ReactNode
 }) {
-  const milestoneWord = termLabel('milestone').toLowerCase()
+  const milestoneWord = GOAL_LOWER
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
   const completed = subIssues.filter(
     (subIssue) => subIssue.state?.category === 'completed'

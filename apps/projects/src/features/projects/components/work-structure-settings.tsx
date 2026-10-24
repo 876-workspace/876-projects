@@ -122,7 +122,7 @@ export function WorkStructureSettings(props: Props) {
   const title = {
     'work-item-types': 'Work item types',
     'workflow-states': 'Workflow states',
-    milestones: 'Milestones',
+    milestones: 'Goals',
     'custom-fields': 'Custom fields',
   }[props.kind]
 

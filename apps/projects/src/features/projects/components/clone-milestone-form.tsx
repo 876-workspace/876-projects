@@ -48,7 +48,7 @@ export function CloneMilestoneForm({
       setError(
         result.error ?? {
           code: 'projects/milestone-clone-failed',
-          message: 'The milestone could not be cloned.',
+          message: 'The goal could not be cloned.',
         }
       )
       return
@@ -62,16 +62,16 @@ export function CloneMilestoneForm({
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
       {error ? (
         <ProjectsNotice
-          title="Milestone not cloned"
+          title="Goal not cloned"
           description={error.message}
         />
       ) : null}
       <div className="border-line border-y py-3">
         <p className="text-fg text-small font-medium">Clone configuration</p>
         <p className="text-fg-muted text-small mt-1">
-          Description, owner, dates, order and Milestone custom-field values are
+          Description, owner, dates, order and Goal custom-field values are
           copied. Work items, comments and activity are not copied. The new
-          Milestone starts open.
+          goal starts open.
         </p>
       </div>
       <ProjectsFormRow label="Name" htmlFor="milestone-clone-name" required>
@@ -103,7 +103,7 @@ export function CloneMilestoneForm({
           type="submit"
           disabled={pending || !name.trim() || !keyFromName(key || name)}
         >
-          {pending ? 'Cloning…' : 'Clone milestone'}
+          {pending ? 'Cloning…' : 'Clone goal'}
         </ProjectsButton>
       </div>
     </form>

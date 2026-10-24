@@ -347,7 +347,7 @@ describe('PlanWorkForm explicit submit', () => {
       })
     )
     createIssuesWithType('First')
-    expect(screen.getByLabelText('Milestone')).toHaveValue('ph_1')
+    expect(screen.getByLabelText('Goal')).toHaveValue('ph_1')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'plan_1', {
@@ -380,7 +380,7 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     expect(
       await screen.findByText(
-        'Choose one linked Milestone or explicitly select No Milestone.'
+        'Choose one linked Goal or explicitly select No Goal.'
       )
     ).toBeInTheDocument()
     expect(mocks.createWork).not.toHaveBeenCalled()
@@ -391,10 +391,10 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Action'), {
       target: { value: 'create-milestone' },
     })
-    fireEvent.change(screen.getByLabelText('Milestone'), {
+    fireEvent.change(screen.getByLabelText('Goal'), {
       target: { value: 'Rich planning' },
     })
-    fireEvent.change(screen.getByLabelText('Milestone key'), {
+    fireEvent.change(screen.getByLabelText('Goal key'), {
       target: { value: 'rich-planning-v1' },
     })
     fireEvent.change(screen.getByLabelText('Description (optional)'), {
@@ -439,7 +439,7 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Work item type'), {
       target: { value: 'feature' },
     })
-    fireEvent.change(screen.getByLabelText('Milestone'), {
+    fireEvent.change(screen.getByLabelText('Goal'), {
       target: { value: 'ph_1' },
     })
     fireEvent.change(screen.getByLabelText('Parent Issue (optional)'), {
@@ -513,11 +513,11 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Action'), {
       target: { value: 'create-issues' },
     })
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Action'), {
       target: { value: 'create-milestone' },
     })
-    expect(screen.getByText('Milestone key')).toBeInTheDocument()
+    expect(screen.getByText('Goal key')).toBeInTheDocument()
   })
 })

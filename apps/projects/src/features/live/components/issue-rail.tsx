@@ -13,7 +13,7 @@ export function IssueRail({ scope }: { scope: ActiveDeliveryScope }) {
     <div className="space-y-2">
       <div
         role="progressbar"
-        aria-label="Milestone issues"
+        aria-label="Goal issues"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}

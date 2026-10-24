@@ -61,7 +61,7 @@ export async function MilestoneListData({
   // A column no row fills earns no space.
   const hasTarget = rows.some((milestone) => milestone.targetDate !== null)
   const columns = [
-    { key: 'milestone', header: 'Milestone' },
+    { key: 'milestone', header: 'Goal' },
     { key: 'project', header: 'Project' },
     { key: 'status', header: 'Status' },
     { key: 'owner', header: 'Owner' },
@@ -77,28 +77,28 @@ export async function MilestoneListData({
       />
       {loadError ? (
         <ProjectsNotice
-          title="Some milestone data could not be loaded"
+          title="Some goal data could not be loaded"
           description={loadError.message}
         />
       ) : null}
       <ProjectsTableCard
-        ariaLabel="Milestones"
-        footer={`${rows.length} milestones in this view`}
+        ariaLabel="Goals"
+        footer={`${rows.length} goals in this view`}
       >
         <div className="hidden sm:block">
-          <ProjectsTable caption="Milestones" columns={columns}>
+          <ProjectsTable caption="Goals" columns={columns}>
             {rows.length === 0 ? (
               <ProjectsTableEmpty
                 colSpan={columns.length}
-                title="No milestones in this view"
-                description="Milestones group issues into a shippable scope with a target date."
+                title="No goals in this view"
+                description="Goals group issues into a shippable scope with a target date."
                 action={
                   <ProjectsButton
                     href="/milestones/new"
                     variant="ghost"
                     size="sm"
                   >
-                    New milestone
+                    New goal
                   </ProjectsButton>
                 }
               />
@@ -126,7 +126,7 @@ export async function MilestoneListData({
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
               <p className="text-fg text-small font-medium">
-                No milestones in this view
+                No goals in this view
               </p>
               <div className="mt-2.5">
                 <ProjectsButton
@@ -134,7 +134,7 @@ export async function MilestoneListData({
                   variant="ghost"
                   size="sm"
                 >
-                  New milestone
+                  New goal
                 </ProjectsButton>
               </div>
             </div>

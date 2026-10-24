@@ -40,7 +40,7 @@ export const GROUP_OPTIONS: Array<{ value: IssueGroupBy; label: string }> = [
   { value: 'priority', label: 'Priority' },
   { value: 'assignee', label: 'Assignee' },
   { value: 'type', label: 'Work item type' },
-  { value: 'milestone', label: 'Milestone' },
+  { value: 'milestone', label: 'Goal' },
 ]
 
 export const PRIORITY_LABELS: Record<string, string> = {

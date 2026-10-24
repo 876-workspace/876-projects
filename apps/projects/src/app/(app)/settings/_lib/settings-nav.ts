@@ -64,7 +64,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { permission: 'settings.edit' },
       },
       {
-        label: 'Milestone fields',
+        label: 'Goal fields',
         icon: 'priorities',
         availability: 'available',
         href: '/settings/milestone-fields',

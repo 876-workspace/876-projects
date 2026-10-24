@@ -137,7 +137,7 @@ describe('MilestoneForm with a resolved layout', () => {
     fireEvent.change(screen.getByLabelText('Region'), {
       target: { value: 'EMEA' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create goal' }))
 
     await waitFor(() =>
       expect(mocks.createMilestone).toHaveBeenCalledWith(
@@ -178,9 +178,9 @@ describe('MilestoneForm with a resolved layout', () => {
     fireEvent.change(screen.getByLabelText('Region'), {
       target: { value: 'EMEA' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create goal' }))
 
-    expect(await screen.findByText('Milestone not saved')).toBeInTheDocument()
+    expect(await screen.findByText('Goal not saved')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Launch readiness')
     expect(mocks.push).not.toHaveBeenCalled()
   })
@@ -195,9 +195,9 @@ describe('MilestoneForm with a resolved layout', () => {
         customFields={[regionField]}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create goal' }))
 
-    expect(await screen.findByText('Milestone not saved')).toBeInTheDocument()
+    expect(await screen.findByText('Goal not saved')).toBeInTheDocument()
     expect(mocks.createMilestone).not.toHaveBeenCalled()
   })
 })

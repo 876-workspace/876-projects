@@ -111,7 +111,7 @@ export function MilestoneCustomFieldsForm({
       <div>
         <h2 className="text-fg text-small font-medium">Custom fields</h2>
         <p className="text-fg-muted mt-1 text-xs">
-          Milestone-specific workspace fields.
+          Goal-specific workspace fields.
         </p>
       </div>
 
@@ -239,7 +239,7 @@ export function MilestoneCustomFieldsForm({
 
       {missingRequired ? (
         <p className="text-bad text-xs">
-          Complete all required milestone fields.
+          Complete all required goal fields.
         </p>
       ) : null}
       {error ? (

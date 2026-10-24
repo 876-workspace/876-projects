@@ -243,7 +243,7 @@ async function SoftwareEntityData({
                       className={linkClass}
                       href={`/milestones/${encodeURIComponent(link.subjectId)}`}
                     >
-                      Open {termLabel('milestone')}
+                      Open goal
                     </Link>
                   ) : link.subjectType === 'run' ? (
                     <Link

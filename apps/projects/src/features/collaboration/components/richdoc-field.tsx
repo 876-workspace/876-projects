@@ -143,7 +143,7 @@ export function ReferencePicker({
             className="w-full"
           >
             <option value="issue">Issue</option>
-            <option value="milestone">Milestone</option>
+            <option value="milestone">Goal</option>
             <option value="run">Run</option>
             <option value="software-entity">Software entity</option>
           </ProjectsNativeSelect>

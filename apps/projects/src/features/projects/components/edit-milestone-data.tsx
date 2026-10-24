@@ -25,9 +25,9 @@ export async function EditMilestoneData({
   if (milestoneResult.error || !milestoneResult.data)
     return (
       <ProjectsNotice
-        title="The milestone could not be loaded"
+        title="The goal could not be loaded"
         description={
-          milestoneResult.error?.message ?? 'The milestone could not be loaded.'
+          milestoneResult.error?.message ?? 'The goal could not be loaded.'
         }
       />
     )
@@ -55,7 +55,7 @@ export async function EditMilestoneData({
     <div className="space-y-4">
       {loadError ? (
         <ProjectsNotice
-          title="Some milestone form data could not be loaded"
+          title="Some goal form data could not be loaded"
           description={loadError.message}
         />
       ) : null}

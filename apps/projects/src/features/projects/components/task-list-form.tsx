@@ -132,7 +132,7 @@ export function TaskListForm(props: Props) {
         </ProjectsFormRow>
       ) : null}
 
-      <ProjectsFormRow label="Milestone" htmlFor="task-list-milestone">
+      <ProjectsFormRow label="Goal" htmlFor="task-list-milestone">
         <ProjectsNativeSelect
           id="task-list-milestone"
           value={milestoneId}
@@ -140,7 +140,7 @@ export function TaskListForm(props: Props) {
           className="w-full"
           disabled={!projectId}
         >
-          <option value="">No milestone</option>
+          <option value="">No goal</option>
           {availableMilestones.map((milestone) => (
             <option key={milestone.id} value={milestone.id}>
               {milestone.name}

@@ -235,7 +235,7 @@ describe('NewIssueForm', () => {
     )
 
     expect(screen.getByRole('option', { name: 'Goal' })).toHaveValue('goal')
-    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
     expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
   })
 })

@@ -99,7 +99,7 @@ describe('MilestoneDetailView', () => {
     )
 
     expect(screen.getByText('1 of 4 issues complete · 25%')).toBeInTheDocument()
-    const bar = screen.getByRole('progressbar', { name: 'Milestone progress' })
+    const bar = screen.getByRole('progressbar', { name: 'Goal progress' })
     expect(bar).toHaveAttribute('aria-valuenow', '25')
     expect(container.querySelector('.projects-card')).not.toBeNull()
   })
@@ -143,7 +143,7 @@ describe('MilestoneDetailView', () => {
 
     expect(screen.getByText('No activity yet.')).toBeInTheDocument()
     expect(screen.getByText('Progress unavailable')).toBeInTheDocument()
-    const rail = screen.getByRole('region', { name: 'Milestone details' })
+    const rail = screen.getByRole('region', { name: 'Goal details' })
     expect(rail).toHaveTextContent('Unassigned')
   })
 
@@ -164,10 +164,10 @@ describe('MilestoneDetailView', () => {
     )
 
     expect(
-      screen.getByRole('progressbar', { name: 'Milestone progress' })
+      screen.getByRole('progressbar', { name: 'Goal progress' })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Milestone details' })
+      screen.getByRole('region', { name: 'Goal details' })
     ).toBeInTheDocument()
   })
 })

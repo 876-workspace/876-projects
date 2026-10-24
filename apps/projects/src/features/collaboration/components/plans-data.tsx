@@ -64,7 +64,7 @@ export function plansListHref(
 
 /** Related work groups mirror the Plan work hierarchy: milestones own issues. */
 const RELATED_GROUPS = [
-  { key: 'milestone', heading: 'Milestones' },
+  { key: 'milestone', heading: 'Goals' },
   { key: 'issue', heading: 'Issues' },
   { key: 'run', heading: 'Runs' },
   { key: 'project', heading: 'Projects' },

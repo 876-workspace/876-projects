@@ -67,10 +67,10 @@ export async function PortalOverviewData({
           </ul>
         )}
       </section>
-      <section aria-label="Milestones" className="flex flex-col gap-2">
-        <h2 className="text-fg text-small font-medium">Milestones</h2>
+      <section aria-label="Goals" className="flex flex-col gap-2">
+        <h2 className="text-fg text-small font-medium">Goals</h2>
         {(milestones.data?.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-small">No shared milestones yet.</p>
+          <p className="text-fg-muted text-small">No shared goals yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(milestones.data?.data ?? []).map((milestone) => (
@@ -129,13 +129,13 @@ export async function PortalMilestonesData({
   })
   if (result.error || !result.data)
     return fail(
-      'Milestones could not be loaded',
+      'Goals could not be loaded',
       'The portal data was unavailable.'
     )
   if (result.data.data.length === 0)
     return (
       <p className="text-fg-muted text-small py-12 text-center">
-        No shared milestones yet
+        No shared goals yet
       </p>
     )
   return (
@@ -179,7 +179,7 @@ export async function PortalMilestoneDetailData({
   ])
   if (milestone.error || !milestone.data)
     return fail(
-      'Milestone could not be loaded',
+      'Goal could not be loaded',
       'The portal data was unavailable.'
     )
   return (
@@ -195,7 +195,7 @@ export async function PortalMilestoneDetailData({
           {milestone.data.status}
         </p>
       </div>
-      <section aria-label="Milestone comments" className="flex flex-col gap-2">
+      <section aria-label="Goal comments" className="flex flex-col gap-2">
         <h2 className="text-fg text-small font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
           <p className="text-fg-muted text-small">No comments yet.</p>
@@ -216,7 +216,7 @@ export async function PortalMilestoneDetailData({
       </section>
       <PortalReplyForm
         endpoint={`/api/portal/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestone.data.id)}/comments`}
-        label="Comment on this milestone"
+        label="Comment on this goal"
       />
     </div>
   )

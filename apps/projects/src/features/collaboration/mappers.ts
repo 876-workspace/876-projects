@@ -117,7 +117,7 @@ export function mapMentionMembers(
 
 /** Human-readable Plan kind. The `milestone-plan` value is one kind. */
 export function planKindLabel(kind: string): string {
-  if (kind === 'milestone-plan') return 'Milestone Plan'
+  if (kind === 'milestone-plan') return 'Goal Plan'
   return kind
 }
 

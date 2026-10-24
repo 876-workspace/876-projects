@@ -16,7 +16,7 @@ const SYSTEM_LABELS: Record<string, string> = {
   startDate: 'Start date',
   estimate: 'Estimate',
   labels: 'Labels',
-  milestone: 'Milestone',
+  milestone: 'Goal',
   taskList: 'Task list',
 }
 

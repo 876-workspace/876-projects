@@ -13,7 +13,7 @@ import { formatDate } from '@876/projects-ui/format-date'
 import type { ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { HatchBar } from '@/design-system/data/hatch-bar'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { CheckCircle, Minus } from '@876/ui/icons'
@@ -74,7 +74,7 @@ export function MilestoneDetailView({
   cloneHref?: string
   editHref?: string
 }) {
-  const milestoneNoun = termLabel('milestone')
+  const milestoneNoun = GOAL_SINGULAR
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
   const owner = personLabel(ownerLabels, milestone.ownerUserId, 'Unassigned')
 
@@ -83,7 +83,7 @@ export function MilestoneDetailView({
       <header>
         <p className="projects-eyebrow">
           <Link href="/milestones" className="hover:text-fg">
-            Milestones
+            Goals
           </Link>
           {' / '}
           <span className="font-mono">
@@ -202,8 +202,8 @@ export function MilestoneDetailView({
 
           {planning &&
           (planning.sections.length > 0 || planning.exitCriteria.length > 0) ? (
-            <ProjectsSection aria-label="Milestone and exit criteria">
-              <ProjectsSectionHeader title="Milestone and exit criteria" />
+            <ProjectsSection aria-label="Goal and exit criteria">
+              <ProjectsSectionHeader title="Goal and exit criteria" />
               <ProjectsCard>
                 {planning.sections.map((section) => (
                   <details
@@ -365,7 +365,7 @@ export function MilestoneDetailView({
           </div>
           {!issues.some((issue) => issue.id === previewIssue.id) ? (
             <p className="text-fg-muted mb-4 text-sm">
-              This issue is not in this milestone.
+              This issue is not in this goal.
             </p>
           ) : null}
           <IssueHeader issue={previewIssue} issuesHref="/issues" />

@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DocumentLink, Plan, PlanWorkInput } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
-import { termLabel } from '@876/projects/vocabulary'
+import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 import { WorkItemCombobox } from '@/features/projects/components/work-item-combobox'
 import type { WorkItemOption } from '@/types/issues'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -55,8 +55,8 @@ export function PlanWorkForm({
   workItemTypes?: WorkItemTypeOption[]
   milestoneOwnerField: ReactNode
 }) {
-  const milestoneNoun = termLabel('milestone')
-  const milestoneLower = milestoneNoun.toLowerCase()
+  const milestoneNoun = GOAL_SINGULAR
+  const milestoneLower = GOAL_LOWER
   const router = useRouter()
   const [plan, setPlan] = useState(initialPlan)
   const [action, setAction] = useState<WorkAction>('link-issue')
@@ -356,7 +356,7 @@ export function PlanWorkForm({
               htmlFor="milestone-name"
               className="text-fg text-small font-medium"
             >
-              Milestone
+              Goal
             </label>
             <ProjectsInput
               id="milestone-name"
@@ -429,7 +429,7 @@ export function PlanWorkForm({
             htmlFor="work-target"
             className="text-fg text-small font-medium"
           >
-            Milestone
+            Goal
           </label>
           <ProjectsNativeSelect
             id="work-target"

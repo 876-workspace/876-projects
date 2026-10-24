@@ -188,12 +188,12 @@ export function BudgetForm(props: Props) {
       </ProjectsFormRow>
 
       {scope === 'milestone' ? (
-        <ProjectsFormRow label="Milestone" htmlFor="budget-milestone" required>
+        <ProjectsFormRow label="Goal" htmlFor="budget-milestone" required>
           <ProjectsInput
             id="budget-milestone"
             value={milestoneId}
             onChange={(event) => setMilestoneId(event.target.value)}
-            placeholder="Milestone id"
+            placeholder="Goal id"
           />
         </ProjectsFormRow>
       ) : null}
