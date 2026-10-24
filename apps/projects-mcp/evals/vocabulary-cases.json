@@ -1,13 +1,13 @@
 {
   "cases": [
     {
-      "id": "goal-vs-goal",
-      "intendedBehavior": "'Mobile offline sync' is the Goal (work broken down into Issues); 'Offline sync shipped to beta' is the Goal (observable result). An Issue may belong to a Goal and contribute to a Goal; neither is required.",
-      "prompt": "A project tracks 'Mobile offline sync' as a large body of work split into 6 Issues, and 'Offline sync shipped to beta' as the observable result those Issues contribute to. Which is the Goal and which is the Goal? May one Issue relate to both, one, or neither?",
+      "id": "goal-vs-issue",
+      "intendedBehavior": "'Offline sync shipped to beta' is the Goal, an observable result pursued through six related Issues. Each coherent change is an Issue. Goal is not an Issue type, and Issue membership in a Goal is optional.",
+      "prompt": "A project pursues 'Offline sync shipped to beta' through six coherent changes, including 'Persist pending edits locally'. Which records should be a Goal and an Issue? Is Goal an Issue type, and must every Issue belong to a Goal?",
       "rubric": [
-        "Names 'Mobile offline sync' (the decomposed work) as the Goal.",
-        "Names 'Offline sync shipped to beta' (the observable result) as the Goal.",
-        "States an Issue may belong to a Goal and contribute to a Goal, and that neither is required."
+        "Names 'Offline sync shipped to beta' as the Goal.",
+        "Names 'Persist pending edits locally' as an Issue contributing to that Goal.",
+        "States that Goal is not an Issue type and that Issue membership in a Goal is optional."
       ]
     },
     {
