@@ -43,7 +43,7 @@ export function ActivityFeed({
       className="flex flex-col gap-4"
     >
       {items.length === 0 ? (
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small py-12 text-center">
           No activity yet
         </p>
       ) : (
@@ -55,10 +55,10 @@ export function ActivityFeed({
                 {entries.map((item) => (
                   <li
                     key={item.id}
-                    className="relative pb-4 pl-5 text-[12.5px] last:pb-0"
+                    className="text-small relative pb-4 pl-5 last:pb-0"
                   >
                     <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                    <div className="text-fg-muted text-[11.5px]">
+                    <div className="text-fg-muted text-caption">
                       {item.kind}
                     </div>
                     <Link
@@ -69,7 +69,7 @@ export function ActivityFeed({
                     </Link>
                     <p className="text-fg mt-0.5">{item.summary}</p>
                     {item.actorLabel !== null ? (
-                      <p className="text-fg-muted mt-0.5 text-[11.5px]">
+                      <p className="text-fg-muted text-caption mt-0.5">
                         {item.actorLabel}
                       </p>
                     ) : null}
@@ -81,10 +81,7 @@ export function ActivityFeed({
         ))
       )}
       {nextHref !== null ? (
-        <Link
-          href={nextHref}
-          className={`${linkClass} text-[12.5px] font-medium`}
-        >
+        <Link href={nextHref} className={`${linkClass} text-small font-medium`}>
           Load more
         </Link>
       ) : null}

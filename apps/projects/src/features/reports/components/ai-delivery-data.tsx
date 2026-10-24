@@ -43,7 +43,7 @@ function Section({
 function MetricTable({ totals }: { totals: Record<string, number> }) {
   const entries = Object.entries(totals)
   if (entries.length === 0)
-    return <p className="text-fg-muted text-[12.5px]">No activity</p>
+    return <p className="text-fg-muted text-small">No activity</p>
 
   return (
     <ProjectsTable
@@ -143,7 +143,7 @@ export async function AiDeliveryOrchestrationData({
       ) : (
         <div className="flex flex-col gap-4">
           <MetricTable totals={orchestration.data.totals} />
-          <h3 className="text-fg text-[12.5px] font-medium">
+          <h3 className="text-fg text-small font-medium">
             Orchestrator models
           </h3>
           <UsageTable
@@ -152,7 +152,7 @@ export async function AiDeliveryOrchestrationData({
             role="orchestrator"
             projectId={period.projectId}
           />
-          <h3 className="text-fg text-[12.5px] font-medium">
+          <h3 className="text-fg text-small font-medium">
             Orchestrator harnesses
           </h3>
           <UsageTable
@@ -193,7 +193,7 @@ export async function AiDeliveryRetriesData({
           description={retries.error.message}
         />
       ) : retries.data.rows.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No retries</p>
+        <p className="text-fg-muted text-small">No retries</p>
       ) : (
         <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
           {retries.data.rows.map((row, index) => (
@@ -237,11 +237,11 @@ export async function AiDeliveryResultsData({
         />
       ) : results.data.executions.length === 0 &&
         results.data.reports.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No {plural.toLowerCase()}</p>
+        <p className="text-fg-muted text-small">No {plural.toLowerCase()}</p>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <h3 className="text-fg text-[12.5px] font-medium">
+            <h3 className="text-fg text-small font-medium">
               Executions by status{' '}
               <span className="text-fg-muted font-normal tabular-nums">
                 {results.data.executions.reduce(
@@ -250,7 +250,7 @@ export async function AiDeliveryResultsData({
                 )}
               </span>
             </h3>
-            <ul className="flex flex-col gap-1 text-[12.5px]">
+            <ul className="text-small flex flex-col gap-1">
               {results.data.executions.map((row, index) => (
                 <li
                   key={`execution-${row.status ?? 'unknown'}-${row.role}-${index}`}
@@ -271,13 +271,13 @@ export async function AiDeliveryResultsData({
             </ul>
           </div>
           <div className="flex flex-col gap-1.5">
-            <h3 className="text-fg text-[12.5px] font-medium">
+            <h3 className="text-fg text-small font-medium">
               Reports by {'Result'.toLowerCase()}{' '}
               <span className="text-fg-muted font-normal tabular-nums">
                 {results.data.reports.reduce((sum, row) => sum + row.count, 0)}
               </span>
             </h3>
-            <ul className="flex flex-col gap-1 text-[12.5px]">
+            <ul className="text-small flex flex-col gap-1">
               {results.data.reports.map((row, index) => (
                 <li
                   key={`report-${row.result ?? 'unknown'}-${row.role}-${index}`}
@@ -336,7 +336,7 @@ function UsageTable({
   projectId?: string
 }) {
   if (rows.length === 0)
-    return <p className="text-fg-muted text-[12.5px]">No {dimension} usage</p>
+    return <p className="text-fg-muted text-small">No {dimension} usage</p>
 
   return (
     <div className="min-w-0">
@@ -389,7 +389,7 @@ function UsageTable({
           )
         })}
       </ProjectsTable>
-      <p className="text-fg-muted mt-2 text-[11.5px]">
+      <p className="text-fg-muted text-caption mt-2">
         Report links show submission history across all dates; execution counts
         use the selected creation period.
       </p>

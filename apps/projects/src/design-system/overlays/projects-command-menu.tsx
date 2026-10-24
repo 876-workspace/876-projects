@@ -133,13 +133,13 @@ export function ProjectsCommandMenu({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'border-line bg-surface text-fg-muted focus-visible:outline-info rounded-control text-caption relative flex h-9 w-full min-w-0 cursor-pointer items-center border pr-9 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2',
+          'border-line bg-surface text-fg-subtle hover:border-line-strong focus-visible:outline-info rounded-control text-caption relative flex h-8 w-full min-w-0 cursor-pointer items-center border pr-10 pl-2.5 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
           className
         )}
       >
         <SearchIcon aria-hidden="true" className="mr-2 size-3.5 shrink-0" />
         <span className="truncate">{placeholder}</span>
-        <kbd className="border-line bg-surface text-fg-muted pointer-events-none absolute top-1/2 right-1.5 hidden h-5 -translate-y-1/2 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium select-none sm:flex">
+        <kbd className="bg-secondary text-fg-muted pointer-events-none absolute top-1/2 right-1.5 hidden h-5 -translate-y-1/2 items-center gap-0.5 rounded-[6px] px-1.5 font-sans text-[10px] font-medium select-none sm:flex">
           ⌘K
         </kbd>
       </button>
@@ -180,7 +180,7 @@ export function ProjectsCommandMenu({
             className="min-h-0 overflow-y-auto p-2"
           >
             {results.length === 0 ? (
-              <p className="text-fg-muted px-3 py-8 text-center text-[12.5px]">
+              <p className="text-fg-muted text-small px-3 py-8 text-center">
                 No results found.
               </p>
             ) : (
@@ -205,7 +205,7 @@ export function ProjectsCommandMenu({
                           if (!active) setActiveIndex(index)
                         }}
                         className={cn(
-                          'flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-[12.5px]',
+                          'text-small flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left',
                           active ? 'bg-primary text-primary-fg' : 'text-fg'
                         )}
                       >

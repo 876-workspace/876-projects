@@ -11,6 +11,7 @@ export function ProjectsTableCard({
   title,
   ariaLabel,
   description,
+  action,
   toolbar,
   filters,
   footer,
@@ -19,6 +20,8 @@ export function ProjectsTableCard({
   title?: string
   ariaLabel?: string
   description?: ReactNode
+  /** Trailing header action: a "See all" link or a round "…" button. */
+  action?: ReactNode
   toolbar?: ReactNode
   filters?: ReactNode
   footer?: ReactNode
@@ -29,18 +32,23 @@ export function ProjectsTableCard({
       className="projects-table-card"
       aria-label={title ? undefined : ariaLabel}
     >
-      {title || description ? (
+      {title || description || action ? (
         <header className="projects-table-card-header">
-          {title ? (
-            <h2 className="text-fg text-heading font-medium tracking-tight">
-              {title}
-            </h2>
-          ) : null}
-          {description ? (
-            <p className={cn('text-fg-muted text-small', title && 'mt-1')}>
-              {description}
-            </p>
-          ) : null}
+          <div className="min-w-0">
+            {title ? <h2 className="projects-card-title">{title}</h2> : null}
+            {description ? (
+              <p
+                className={cn(
+                  title
+                    ? 'projects-card-description'
+                    : 'text-fg-muted text-small'
+                )}
+              >
+                {description}
+              </p>
+            ) : null}
+          </div>
+          {action ? <div className="-my-1 shrink-0">{action}</div> : null}
         </header>
       ) : null}
       {toolbar ? (

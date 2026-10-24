@@ -78,7 +78,7 @@ export default async function AiCatalogPage({
       />
       <nav
         aria-label="Catalogue sections"
-        className="flex flex-wrap gap-4 text-[12.5px]"
+        className="text-small flex flex-wrap gap-4"
       >
         {TABS.map((entry) => (
           <Link

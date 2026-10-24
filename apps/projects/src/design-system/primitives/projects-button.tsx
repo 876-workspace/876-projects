@@ -2,19 +2,28 @@ import Link from 'next/link'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@876/core/utils'
 
-type ProjectsButtonVariant = 'primary' | 'secondary' | 'ghost'
-type ProjectsButtonSize = 'sm' | 'md' | 'icon'
+export type ProjectsButtonVariant =
+  'primary' | 'secondary' | 'outline' | 'ghost'
+export type ProjectsButtonSize = 'sm' | 'md' | 'icon' | 'icon-sm'
 
+/**
+ * primary — charcoal with a soft lift (Create task, Review pricing).
+ * secondary — filled neutral, no border (Share, Cancel, Export).
+ * outline — white with a hairline (Reset, the round "…" and close buttons).
+ * ghost — text only until hovered.
+ */
 const VARIANT_CLASSES: Record<ProjectsButtonVariant, string> = {
-  primary: 'bg-primary text-primary-fg hover:bg-primary/90 shadow-sm',
-  secondary: 'bg-surface-2 text-fg border border-line hover:bg-sunken',
-  ghost: 'text-fg-muted hover:bg-fg/[0.06] hover:text-fg',
+  primary: 'bg-primary text-primary-fg shadow-primary hover:bg-primary/90',
+  secondary: 'bg-secondary text-fg hover:bg-secondary-hover',
+  outline: 'bg-surface text-fg border border-line hover:border-line-strong',
+  ghost: 'text-fg-muted hover:bg-hover hover:text-fg',
 }
 
 const SIZE_CLASSES: Record<ProjectsButtonSize, string> = {
-  sm: 'h-8 px-2.5 text-caption',
-  md: 'h-8 px-3 text-small',
-  icon: 'size-8',
+  sm: 'h-control-sm px-3 text-caption',
+  md: 'h-control px-3.5 text-small',
+  icon: 'size-control rounded-full',
+  'icon-sm': 'size-control-sm rounded-full',
 }
 
 export function projectsButtonClass(
@@ -22,7 +31,7 @@ export function projectsButtonClass(
   size: ProjectsButtonSize = 'md'
 ): string {
   return cn(
-    'focus-visible:outline-info inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
+    'focus-visible:outline-info rounded-control inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors duration-120 select-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size]
   )

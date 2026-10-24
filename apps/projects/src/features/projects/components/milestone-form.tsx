@@ -305,7 +305,7 @@ export function MilestoneForm(props: Props) {
         {ruleFields.length > 0 ? (
           <ul
             aria-label="Fields to complete"
-            className="text-fg-muted text-[12.5px]"
+            className="text-fg-muted text-small"
           >
             {ruleFields.map((fieldKey) => (
               <li key={fieldKey}>

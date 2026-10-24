@@ -29,7 +29,7 @@ type Props = {
 }
 
 const GROUP_LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export default async function TimeReportPage({ searchParams }: Props) {
   await requireAppAccess({
@@ -66,13 +66,13 @@ export default async function TimeReportPage({ searchParams }: Props) {
           aria-label="Group time by"
           className="flex flex-wrap items-center gap-x-4 gap-y-1"
         >
-          <span className="text-fg-muted text-[12.5px]">Group by</span>
+          <span className="text-fg-muted text-small">Group by</span>
           {REPORT_GROUPS.map((group) =>
             group === groupBy ? (
               <span
                 key={group}
                 aria-current="true"
-                className="text-fg text-[12.5px] font-medium"
+                className="text-fg text-small font-medium"
               >
                 {reportGroupLabel(group)}
               </span>

@@ -115,7 +115,7 @@ async function PlanMilestoneOwnerField({
     <div className="flex flex-col gap-1">
       <label
         htmlFor="milestone-owner"
-        className="text-fg text-[12.5px] font-medium"
+        className="text-fg text-small font-medium"
       >
         Owner (optional)
       </label>

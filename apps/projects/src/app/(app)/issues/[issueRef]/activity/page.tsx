@@ -1,4 +1,14 @@
+import type { Metadata } from 'next'
+import { issueMetadata } from '@/lib/metadata/record-titles'
 import { IssueRoutePage } from '../_components/issue-route-page'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ issueRef: string }>
+}): Promise<Metadata> {
+  return issueMetadata(params, 'Activity')
+}
 
 export default function IssueActivityPage({
   params,

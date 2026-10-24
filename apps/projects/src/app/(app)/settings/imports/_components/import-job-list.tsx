@@ -36,7 +36,7 @@ export function ProjectsImportJobList({
   if (jobs.length === 0) {
     return (
       <ProjectsTableCard title="Jobs">
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small py-12 text-center">
           No import jobs yet
         </p>
       </ProjectsTableCard>
@@ -49,18 +49,18 @@ export function ProjectsImportJobList({
         {jobs.map((job) => (
           <li key={job.id} className="border-line border-b py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-fg text-[12.5px] font-medium">
+              <span className="text-fg text-small font-medium">
                 {IMPORT_JOB_SOURCE_LABELS[job.source]}
               </span>
               <StatusDot tone={statusTone(job.status)}>
                 {IMPORT_JOB_STATUS_LABELS[job.status]}
               </StatusDot>
             </div>
-            <p className="text-fg-muted mt-2 text-[11.5px] tabular-nums">
+            <p className="text-fg-muted text-caption mt-2 tabular-nums">
               {job.rowCount} rows · {job.errorCount} errors ·{' '}
               {job.importedCount} imported
             </p>
-            <p className="text-fg-muted mt-1 text-[11.5px]">
+            <p className="text-fg-muted text-caption mt-1">
               Created {formatDay(job.createdAt)}
             </p>
           </li>

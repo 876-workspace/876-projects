@@ -4,6 +4,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { CapacityTable } from './capacity-table'
 import type { CapacityRow } from '@/types/reporting'
+import { personLabel } from '@/lib/people/display'
 
 export async function CapacityListData({ orgId }: { orgId: string }) {
   const [capacityResult, members] = await Promise.all([
@@ -15,7 +16,7 @@ export async function CapacityListData({ orgId }: { orgId: string }) {
   const rows: CapacityRow[] = (capacityResult.data?.data ?? []).map(
     (capacity) => ({
       id: capacity.id,
-      member: members.labels[capacity.userId] ?? capacity.userId,
+      member: personLabel(members.labels, capacity.userId, 'Unassigned'),
       minutesPerWeek: capacity.minutesPerWeek,
       effectiveFrom: capacity.effectiveFrom,
       effectiveTo: capacity.effectiveTo,

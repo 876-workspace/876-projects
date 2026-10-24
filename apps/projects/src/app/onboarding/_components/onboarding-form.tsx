@@ -50,7 +50,7 @@ export function OnboardingForm({
           <h1 className="projects-page-title">
             {existingOrgName ? 'Add 876 Projects' : 'Set up your organization'}
           </h1>
-          <p className="text-fg-muted mt-1 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-1">
             {existingOrgName
               ? `Turn on 876 Projects for ${existingOrgName}.`
               : 'Name the organization that will own this Projects workspace.'}
@@ -77,7 +77,7 @@ export function OnboardingForm({
         )}
 
         {error ? (
-          <p role="alert" className="text-bad text-[12.5px]">
+          <p role="alert" className="text-bad text-small">
             {error}
           </p>
         ) : null}

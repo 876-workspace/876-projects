@@ -63,7 +63,7 @@ export function IssueAgentActions({
         className={`flex-col items-start gap-0.5 ${menuItemsClassName ?? ''}`}
       >
         <span>Copy full brief</span>
-        <span className="text-fg-muted text-[11px]">
+        <span className="text-fg-muted text-tiny">
           For an agent without MCP access
         </span>
       </ProjectsMenuItem>

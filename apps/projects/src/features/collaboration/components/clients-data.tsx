@@ -41,8 +41,8 @@ export async function ProjectClientsData({
     <div className="flex min-w-0 flex-col gap-8">
       <section aria-label="Client grants" className="flex flex-col gap-4">
         <div>
-          <h2 className="text-fg text-[13px] font-medium">Clients</h2>
-          <p className="text-fg-muted text-[12px]">
+          <h2 className="text-fg text-small font-medium">Clients</h2>
+          <p className="text-fg-muted text-caption">
             Invited members open the client portal. Revoked grants lose access
             immediately.
           </p>
@@ -58,8 +58,8 @@ export async function ProjectClientsData({
       </section>
       <section aria-label="Shared files" className="flex flex-col gap-4">
         <div>
-          <h2 className="text-fg text-[13px] font-medium">Shared files</h2>
-          <p className="text-fg-muted text-[12px]">
+          <h2 className="text-fg text-small font-medium">Shared files</h2>
+          <p className="text-fg-muted text-caption">
             Links shared here can be made client visible. Only visible links
             appear in the portal.
           </p>
@@ -71,7 +71,7 @@ export async function ProjectClientsData({
             description={filesResult.error.message}
           />
         ) : files.length === 0 ? (
-          <p className="text-fg-muted py-6 text-center text-[12.5px]">
+          <p className="text-fg-muted text-small py-6 text-center">
             No shared files yet
           </p>
         ) : (
@@ -81,7 +81,7 @@ export async function ProjectClientsData({
                 key={file.id}
                 className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-4 py-3"
               >
-                <span className="text-fg text-[12.5px] font-medium">
+                <span className="text-fg text-small font-medium">
                   {file.name ?? file.url}
                 </span>
                 {canEdit ? (

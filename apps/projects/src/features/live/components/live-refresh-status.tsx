@@ -117,7 +117,7 @@ export function LiveDebug({
   if (!enabled) return null
   return (
     <pre
-      className="text-fg-muted my-2 overflow-x-auto text-[11px]"
+      className="text-fg-muted text-tiny my-2 overflow-x-auto"
       aria-label="Live refresh diagnostics"
     >
       {JSON.stringify(

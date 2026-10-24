@@ -53,7 +53,7 @@ async function HarnessDetailData({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-fg text-[15px] font-medium">{harness.name}</h2>
+        <h2 className="text-fg text-heading font-medium">{harness.name}</h2>
         <LifecycleBadge value={harness.status ?? null} />
       </div>
       <ProjectsCard>
@@ -108,7 +108,7 @@ async function HarnessDetailData({
         />
       ) : null}
       <section aria-label="Exposed models" className="flex flex-col gap-3">
-        <h3 className="text-fg text-[13.5px] font-medium">
+        <h3 className="text-fg text-small font-medium">
           Models currently exposed
         </h3>
         <ProjectsCard>

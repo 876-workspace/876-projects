@@ -150,14 +150,12 @@ export async function MilestoneDetailData({
       <section aria-labelledby="milestone-plans">
         <h2
           id="milestone-plans"
-          className="text-fg mb-2 text-[13.5px] font-medium"
+          className="text-fg text-small mb-2 font-medium"
         >
           Linked plans
         </h2>
         <Suspense
-          fallback={
-            <p className="text-fg-muted text-[12.5px]">Loading plans…</p>
-          }
+          fallback={<p className="text-fg-muted text-small">Loading plans…</p>}
         >
           <PlansData
             orgId={orgId}
@@ -180,7 +178,7 @@ export async function MilestoneDetailData({
 
       <Suspense
         fallback={
-          <p className="text-fg-muted text-[12.5px]">Loading attachments…</p>
+          <p className="text-fg-muted text-small">Loading attachments…</p>
         }
       >
         <AttachmentsData

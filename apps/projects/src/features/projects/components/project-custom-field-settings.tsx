@@ -251,7 +251,7 @@ export function ProjectCustomFieldSettings({
       >
         <div className="divide-line divide-y">
           {fields.length === 0 ? (
-            <p className="text-fg-muted py-12 text-center text-[12.5px]">
+            <p className="text-fg-muted text-small py-12 text-center">
               No Project custom fields yet.
             </p>
           ) : (
@@ -309,7 +309,7 @@ export function ProjectCustomFieldSettings({
                     </div>
                   ) : (
                     <>
-                      <p className="text-fg text-[12.5px] font-medium">
+                      <p className="text-fg text-small font-medium">
                         {field.label}
                       </p>
                       <p className="text-fg-muted mt-0.5 font-mono text-xs">

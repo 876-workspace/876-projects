@@ -74,11 +74,11 @@ export function ConflictPanel({
   return (
     <div
       role="alert"
-      className="border-line bg-card flex flex-col gap-2 rounded-[10px] border p-3 text-[12.5px]"
+      className="border-line bg-card text-small flex flex-col gap-2 rounded-[10px] border p-3"
       data-slot="conflict-panel"
     >
       <p className="text-fg font-medium">Someone else saved first.</p>
-      <p className="text-fg-muted text-[11.5px]">
+      <p className="text-fg-muted text-caption">
         Your save was based on revision{' '}
         <span className="font-mono break-all">
           {expectedRevisionId ?? 'unknown'}
@@ -90,7 +90,7 @@ export function ConflictPanel({
         . Your edits are kept as a local draft.
       </p>
       {titleChanged(yoursTitle, server?.title) ? (
-        <p className="text-fg-muted text-[11.5px]">
+        <p className="text-fg-muted text-caption">
           Title differs: yours “{yoursTitle}” vs latest “{server?.title ?? ''}”.
         </p>
       ) : null}
@@ -123,7 +123,7 @@ export function ConflictPanel({
           Keep mine and retry with the latest token
         </ProjectsButton>
       </div>
-      <p className="text-fg-muted text-[11.5px]">
+      <p className="text-fg-muted text-caption">
         Retrying saves your content over the latest revision. Reloading shows
         the latest content; your draft stays restorable from the banner.
       </p>

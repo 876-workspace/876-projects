@@ -40,11 +40,11 @@ export function TraceTimeline({
 
   return (
     <details className="w-full">
-      <summary className="text-fg cursor-pointer text-[12.5px] underline underline-offset-4">
+      <summary className="text-fg text-small cursor-pointer underline underline-offset-4">
         View timeline
       </summary>
       <form onSubmit={load} className="mt-3 flex flex-wrap items-center gap-3">
-        <label className="text-fg flex items-center gap-2 text-[12.5px]">
+        <label className="text-fg text-small flex items-center gap-2">
           <span>Tool</span>
           <ProjectsInput
             name="tool"
@@ -53,7 +53,7 @@ export function TraceTimeline({
             className="w-44"
           />
         </label>
-        <label className="text-fg flex items-center gap-2 text-[12.5px]">
+        <label className="text-fg text-small flex items-center gap-2">
           <input
             name="failedOnly"
             type="checkbox"
@@ -66,7 +66,7 @@ export function TraceTimeline({
         </ProjectsButton>
       </form>
       {error ? (
-        <p role="alert" className="text-bad mt-2 text-[12.5px]">
+        <p role="alert" className="text-bad text-small mt-2">
           {error}
         </p>
       ) : null}
@@ -75,7 +75,7 @@ export function TraceTimeline({
           {result.events.map((event, index) => (
             <li
               key={`${event.at}-${event.event}-${index}`}
-              className="text-fg flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[12.5px]"
+              className="text-fg text-small flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
             >
               <time className="text-fg-muted tabular-nums">
                 {new Date(event.at * 1000).toLocaleTimeString()}
@@ -101,7 +101,7 @@ export function TraceTimeline({
             </li>
           ))}
           {result.events.length === 0 ? (
-            <li className="text-fg-muted py-3 text-[12.5px]">
+            <li className="text-fg-muted text-small py-3">
               No events match these filters.
             </li>
           ) : null}

@@ -59,7 +59,7 @@ export function StatusDot({
   return (
     <span
       className={cn(
-        'text-fg inline-flex items-center gap-1.5 text-xs whitespace-nowrap',
+        'text-fg-body text-caption inline-flex items-center gap-1.5 whitespace-nowrap',
         className
       )}
     >
@@ -72,29 +72,26 @@ export function StatusDot({
   )
 }
 
-const TONE_SURFACE: Record<StatusTone, string> = {
-  positive: 'bg-good-soft',
-  negative: 'bg-bad-soft',
-  info: 'bg-info-soft',
-  warning: 'bg-warn-soft',
-  neutral: 'bg-sunken',
-}
-
+/**
+ * Status pill: white, hairline, colored dot ("● At risk" in the reference).
+ * The dot carries the meaning; the pill never takes a tinted fill.
+ */
 export function StatusChip({
   tone,
   children,
+  className,
 }: {
   tone: StatusTone
   children: ReactNode
+  className?: string
 }) {
   return (
-    <span
-      className={cn(
-        'rounded-pill inline-flex min-h-6 items-center px-2.5 py-0.5',
-        TONE_SURFACE[tone]
-      )}
-    >
-      <StatusDot tone={tone}>{children}</StatusDot>
+    <span className={cn('projects-status-pill', className)}>
+      <span
+        aria-hidden="true"
+        className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone])}
+      />
+      <span className="truncate">{children}</span>
     </span>
   )
 }

@@ -54,7 +54,7 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
         />
       ) : null}
       {replayedId ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Delivery replayed.
         </p>
       ) : null}
@@ -64,7 +64,7 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
           data-slot="webhook-delivery-manage-row"
           className="border-line flex flex-wrap items-center gap-2 rounded-[14px] border px-4 py-2.5"
         >
-          <span className="text-fg min-w-0 flex-1 truncate font-mono text-[11.5px]">
+          <span className="text-fg text-caption min-w-0 flex-1 truncate font-mono">
             {delivery.eventType} · attempt {delivery.attempt}
           </span>
           <ProjectsButton

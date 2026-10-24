@@ -110,7 +110,7 @@ export function CustomModuleLayoutSection({
         <ProjectsNotice title="Layout not saved" description={error.message} />
       ) : null}
       {saved ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Layout saved.
         </p>
       ) : null}

@@ -31,7 +31,7 @@ type Props = {
 function SectionSkeleton({ title }: { title: string }) {
   return (
     <section className="flex flex-col gap-3" aria-label={`Loading ${title}`}>
-      <h2 className="text-fg text-[13.5px] font-medium">{title}</h2>
+      <h2 className="text-fg text-small font-medium">{title}</h2>
       <ProjectsSkeleton className="h-32" />
     </section>
   )
@@ -85,7 +85,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           <AiDeliveryFilters orgId={orgId} period={period} />
         </Suspense>
 
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           Executions and runs are counted by creation time; reports by
           submission time. {'Result'}s show their current state. Retry counts
           describe repeated attempts, not quality.

@@ -37,7 +37,7 @@ export function IssueHeader({
       <div className="flex h-8 items-center justify-between sm:hidden">
         <Link
           href={issuesHref}
-          className="text-fg-muted hover:text-fg inline-flex items-center gap-1 text-[12.5px]"
+          className="text-fg-muted hover:text-fg text-small inline-flex items-center gap-1"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Issues
@@ -60,7 +60,7 @@ export function IssueHeader({
             {issue.title}
           </h1>
           <div className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="text-fg-muted font-mono text-[11.5px]">
+            <span className="text-fg-muted text-caption font-mono">
               {issue.identifier}
             </span>
             {issue.priority !== 'none' ? (

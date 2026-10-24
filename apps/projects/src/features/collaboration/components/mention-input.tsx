@@ -157,7 +157,7 @@ export function MentionInput({
             >
               <button
                 type="button"
-                className={`text-fg w-full rounded px-2 py-1 text-left text-[12.5px] ${index === highlight ? 'bg-surface-2' : ''}`}
+                className={`text-fg text-small w-full rounded px-2 py-1 text-left ${index === highlight ? 'bg-surface-2' : ''}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   insert(member)

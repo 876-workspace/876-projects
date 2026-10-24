@@ -151,7 +151,7 @@ export function IssueStatusSelect({
               role="alert"
               className="border-bad/30 bg-surface shadow-pop rounded-[14px] border p-3"
             >
-              <p className="text-fg text-[12.5px] font-medium">
+              <p className="text-fg text-small font-medium">
                 {error.code === 'projects/transition-not-allowed'
                   ? 'Status change not allowed'
                   : 'Status not changed'}
@@ -199,7 +199,7 @@ export function IssueStatusSelect({
         {pending ? (
           <span
             role="status"
-            className="bg-surface text-fg-muted border-line shadow-pop inline-block rounded-lg border px-2 py-1 text-[11.5px]"
+            className="bg-surface text-fg-muted border-line shadow-pop text-caption inline-block rounded-lg border px-2 py-1"
           >
             Updating…
           </span>

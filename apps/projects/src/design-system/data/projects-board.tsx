@@ -9,6 +9,7 @@ import {
 } from '@/design-system/data/status-dot'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
+import { personLabel } from '@/lib/people/display'
 
 /**
  * Projects-native board card: identifier, title, quiet status/priority
@@ -76,11 +77,17 @@ export function ProjectsBoardCard({
             {issue.assigneeUserId ? (
               <span
                 className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
-                title={
-                  assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId
-                }
+                title={personLabel(
+                  assigneeLabels,
+                  issue.assigneeUserId,
+                  'Unassigned'
+                )}
               >
-                {assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
+                {personLabel(
+                  assigneeLabels,
+                  issue.assigneeUserId,
+                  'Unassigned'
+                )}
               </span>
             ) : null}
           </>
@@ -185,8 +192,8 @@ export function ProjectsBoardStacked(props: ProjectsBoardProps) {
       {groups.map((group) => (
         <section key={group.key} aria-label={group.label}>
           <div className="mb-2 flex items-center gap-2 px-1">
-            <h3 className="text-fg text-[12.5px] font-medium">{group.label}</h3>
-            <span className="text-fg-muted text-[11.5px] tabular-nums">
+            <h3 className="text-fg text-small font-medium">{group.label}</h3>
+            <span className="text-fg-muted text-caption tabular-nums">
               {group.issues.length}
             </span>
           </div>
@@ -213,7 +220,7 @@ export function ProjectsBoard(props: ProjectsBoardProps) {
   const { groups } = props
   if (groups.length === 0) {
     return (
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         No work items match these filters.
       </p>
     )

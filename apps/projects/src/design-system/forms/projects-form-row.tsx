@@ -29,7 +29,7 @@ export function ProjectsFormRow({
         className
       )}
     >
-      <div className="sm:pt-1.5">
+      <div className="sm:pt-2">
         <span className="inline-flex items-center gap-1">
           <ProjectsFieldLabel htmlFor={htmlFor}>{label}</ProjectsFieldLabel>
           {/* Outside the <label> so the asterisk never becomes part of the

@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, Ref } from 'react'
 import { cn } from '@876/core/utils'
 
 /**
- * Projects-native text input: 32px, quiet border, small radius.
+ * Projects-native text input: 34px white field, hairline, 10px radius.
  * Renders a search field variant with an icon slot when `icon` is set.
  */
 export function ProjectsInput({
@@ -19,7 +19,7 @@ export function ProjectsInput({
     <input
       ref={ref}
       className={cn(
-        'focus-visible:outline-info border-line bg-surface text-fg placeholder:text-fg-muted rounded-control text-small hover:border-line-strong h-8 w-full min-w-0 border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50',
+        'focus-visible:outline-info border-line-strong bg-surface text-fg placeholder:text-fg-subtle rounded-control text-small hover:border-fg-subtle/40 h-control w-full min-w-0 border px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 disabled:opacity-50',
         icon && 'pr-8',
         className
       )}

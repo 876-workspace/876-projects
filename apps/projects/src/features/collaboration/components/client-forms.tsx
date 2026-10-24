@@ -128,12 +128,12 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
           <div className="flex flex-col gap-1">
             <label
               htmlFor="grant-member-search"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Organization member
             </label>
             {selected ? (
-              <p className="text-fg flex items-center gap-2 text-[12.5px]">
+              <p className="text-fg text-small flex items-center gap-2">
                 {selected.label}{' '}
                 <ProjectsButton
                   type="button"
@@ -170,7 +170,7 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
                       >
                         <button
                           type="button"
-                          className="hover:bg-surface-2 text-fg w-full rounded px-2 py-1 text-left text-[12.5px]"
+                          className="hover:bg-surface-2 text-fg text-small w-full rounded px-2 py-1 text-left"
                           onClick={() => {
                             setSelected(option)
                             setOptions([])
@@ -186,13 +186,13 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
             )}
           </div>
           <fieldset className="flex flex-col gap-1">
-            <legend className="text-fg text-[12.5px] font-medium">
+            <legend className="text-fg text-small font-medium">
               Portal access
             </legend>
             {GRANT_FLAGS.map((flag) => (
               <label
                 key={flag.key}
-                className="text-fg flex items-center gap-2 text-[12.5px]"
+                className="text-fg text-small flex items-center gap-2"
               >
                 <input
                   type="checkbox"
@@ -279,7 +279,7 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
           className="flex max-w-[72ch] flex-col gap-3"
         >
           <ProjectsSectionHeading title="Share a file link" />
-          <p className="text-fg-muted text-[12px]">
+          <p className="text-fg-muted text-caption">
             Links stay internal until marked client visible. Only visible links
             appear in the client portal.
           </p>
@@ -292,7 +292,7 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
           <div className="flex flex-col gap-1">
             <label
               htmlFor="shared-file-url"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               File URL
             </label>
@@ -308,7 +308,7 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
           <div className="flex flex-col gap-1">
             <label
               htmlFor="shared-file-name"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Display name (optional)
             </label>

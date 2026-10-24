@@ -43,9 +43,9 @@ export async function PortalOverviewData({
   return (
     <div className="flex flex-col gap-6">
       <section aria-label="Latest work" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Latest work</h2>
+        <h2 className="text-fg text-small font-medium">Latest work</h2>
         {(issues.data?.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No shared work yet.</p>
+          <p className="text-fg-muted text-small">No shared work yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(issues.data?.data ?? []).map((issue) => (
@@ -55,11 +55,11 @@ export async function PortalOverviewData({
               >
                 <Link
                   href={`${portalBase(projectId)}/work/${encodeURIComponent(issue.identifier)}`}
-                  className="text-fg text-[12.5px] font-medium hover:underline"
+                  className="text-fg text-small font-medium hover:underline"
                 >
                   {issue.title}
                 </Link>
-                <p className="text-fg-muted text-[11.5px]">
+                <p className="text-fg-muted text-caption">
                   {issue.identifier} · {issue.status}
                 </p>
               </li>
@@ -68,11 +68,9 @@ export async function PortalOverviewData({
         )}
       </section>
       <section aria-label="Milestones" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Milestones</h2>
+        <h2 className="text-fg text-small font-medium">Milestones</h2>
         {(milestones.data?.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">
-            No shared milestones yet.
-          </p>
+          <p className="text-fg-muted text-small">No shared milestones yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(milestones.data?.data ?? []).map((milestone) => (
@@ -82,22 +80,20 @@ export async function PortalOverviewData({
               >
                 <Link
                   href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
-                  className="text-fg text-[12.5px] font-medium hover:underline"
+                  className="text-fg text-small font-medium hover:underline"
                 >
                   {milestone.name}
                 </Link>
-                <p className="text-fg-muted text-[11.5px]">
-                  {milestone.status}
-                </p>
+                <p className="text-fg-muted text-caption">{milestone.status}</p>
               </li>
             ))}
           </ul>
         )}
       </section>
       <section aria-label="Recent activity" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Recent activity</h2>
+        <h2 className="text-fg text-small font-medium">Recent activity</h2>
         {(activity.data?.items ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
+          <p className="text-fg-muted text-small">No activity yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(activity.data?.items ?? []).map((item) => (
@@ -105,10 +101,10 @@ export async function PortalOverviewData({
                 key={item.id}
                 className="border-line rounded-[14px] border px-4 py-3"
               >
-                <p className="text-fg text-[12.5px] font-medium">
+                <p className="text-fg text-small font-medium">
                   {item.subjectId}
                 </p>
-                <p className="text-fg-muted text-[11.5px]">
+                <p className="text-fg-muted text-caption">
                   {item.kind} · {item.type}
                 </p>
               </li>
@@ -138,7 +134,7 @@ export async function PortalMilestonesData({
     )
   if (result.data.data.length === 0)
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No shared milestones yet
       </p>
     )
@@ -151,16 +147,16 @@ export async function PortalMilestonesData({
         >
           <Link
             href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
-            className="text-fg text-[12.5px] font-medium hover:underline"
+            className="text-fg text-small font-medium hover:underline"
           >
             {milestone.name}
           </Link>
           {milestone.description ? (
-            <p className="text-fg-muted mt-1 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-1">
               {milestone.description}
             </p>
           ) : null}
-          <p className="text-fg-muted mt-1 text-[11.5px]">{milestone.status}</p>
+          <p className="text-fg-muted text-caption mt-1">{milestone.status}</p>
         </li>
       ))}
     </ul>
@@ -191,18 +187,18 @@ export async function PortalMilestoneDetailData({
       <div>
         <h1 className="projects-page-title">{milestone.data.name}</h1>
         {milestone.data.description ? (
-          <p className="text-fg-muted mt-2 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-2">
             {milestone.data.description}
           </p>
         ) : null}
-        <p className="text-fg-muted mt-1 text-[11.5px]">
+        <p className="text-fg-muted text-caption mt-1">
           {milestone.data.status}
         </p>
       </div>
       <section aria-label="Milestone comments" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Comments</h2>
+        <h2 className="text-fg text-small font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No comments yet.</p>
+          <p className="text-fg-muted text-small">No comments yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(comments.data ?? []).map((comment) => (
@@ -210,7 +206,7 @@ export async function PortalMilestoneDetailData({
                 key={comment.id}
                 className="border-line rounded-[14px] border px-4 py-3"
               >
-                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
+                <p className="text-fg text-small whitespace-pre-wrap">
                   {comment.body}
                 </p>
               </li>
@@ -241,7 +237,7 @@ export async function PortalWorkData({
     return fail('Work could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No shared work yet
       </p>
     )
@@ -254,11 +250,11 @@ export async function PortalWorkData({
         >
           <Link
             href={`${portalBase(projectId)}/work/${encodeURIComponent(issue.identifier)}`}
-            className="text-fg text-[12.5px] font-medium hover:underline"
+            className="text-fg text-small font-medium hover:underline"
           >
             {issue.title}
           </Link>
-          <p className="text-fg-muted mt-1 text-[11.5px]">
+          <p className="text-fg-muted text-caption mt-1">
             {issue.identifier} · {issue.status} · {issue.priority}
           </p>
         </li>
@@ -290,19 +286,19 @@ export async function PortalWorkDetailData({
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="projects-page-title">{issue.data.title}</h1>
-        <p className="text-fg-muted mt-1 text-[11.5px]">
+        <p className="text-fg-muted text-caption mt-1">
           {issue.data.identifier} · {issue.data.status} · {issue.data.priority}
         </p>
         {issue.data.description ? (
-          <p className="text-fg mt-2 text-[12.5px] whitespace-pre-wrap">
+          <p className="text-fg text-small mt-2 whitespace-pre-wrap">
             {issue.data.description}
           </p>
         ) : null}
       </div>
       <section aria-label="Work comments" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Comments</h2>
+        <h2 className="text-fg text-small font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No comments yet.</p>
+          <p className="text-fg-muted text-small">No comments yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(comments.data ?? []).map((comment) => (
@@ -310,7 +306,7 @@ export async function PortalWorkDetailData({
                 key={comment.id}
                 className="border-line rounded-[14px] border px-4 py-3"
               >
-                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
+                <p className="text-fg text-small whitespace-pre-wrap">
                   {comment.body}
                 </p>
               </li>
@@ -341,7 +337,7 @@ export async function PortalFilesData({
     return fail('Files could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No shared files yet
       </p>
     )
@@ -356,7 +352,7 @@ export async function PortalFilesData({
             href={file.url}
             target="_blank"
             rel="noreferrer"
-            className="text-fg text-[12.5px] font-medium hover:underline"
+            className="text-fg text-small font-medium hover:underline"
           >
             {file.name ?? file.url}
           </a>
@@ -458,14 +454,14 @@ export async function PortalTimeData({
     return fail('Time could not be loaded', 'The portal data was unavailable.')
   if (result.data.length === 0)
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No time recorded yet
       </p>
     )
   const total = result.data.reduce((sum, row) => sum + row.hours, 0)
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-fg text-[12.5px]">
+      <p className="text-fg text-small">
         Total <span className="font-semibold">{total.toFixed(1)} hours</span>
       </p>
       <ul data-slot="portal-time" className="flex flex-col gap-2">
@@ -474,10 +470,10 @@ export async function PortalTimeData({
             key={row.milestoneId ?? 'unassigned'}
             className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
           >
-            <span className="text-fg text-[12.5px] font-medium">
+            <span className="text-fg text-small font-medium">
               {row.milestoneName ?? 'Unassigned'}
             </span>
-            <span className="text-fg text-[12.5px]">
+            <span className="text-fg text-small">
               {row.hours.toFixed(1)} hours
             </span>
           </li>
@@ -503,7 +499,7 @@ export async function PortalInvoicesData({
     )
   if (result.data.length === 0)
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted text-small py-12 text-center">
         No invoices yet
       </p>
     )
@@ -514,10 +510,10 @@ export async function PortalInvoicesData({
           key={invoice.invoiceId}
           className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
         >
-          <span className="text-fg text-[12.5px] font-medium">
+          <span className="text-fg text-small font-medium">
             {invoice.invoiceId}
           </span>
-          <span className="text-fg-muted text-[11.5px]">
+          <span className="text-fg-muted text-caption">
             {invoice.status} · {invoice.billedHours.toFixed(1)} hours ·{' '}
             {invoice.entryCount}{' '}
             {invoice.entryCount === 1 ? 'entry' : 'entries'}

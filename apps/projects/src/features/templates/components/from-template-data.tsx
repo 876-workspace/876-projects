@@ -57,7 +57,7 @@ export async function FromTemplateData({
         <div className="max-w-3xl">
           <ProjectsCard>
             <ProjectsSectionHeading title="Preview" />
-            <p className="text-fg-muted mt-1 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-1">
               Choose a template and a start date to preview the project it
               creates.
             </p>

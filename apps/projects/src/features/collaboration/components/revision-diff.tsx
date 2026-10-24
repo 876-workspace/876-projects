@@ -32,10 +32,10 @@ function BlockDiffView({ before, after }: { before: RichDoc; after: RichDoc }) {
     diff.moved.length +
     diff.changed.length
   if (total === 0)
-    return <p className="text-fg-muted text-[12.5px]">No block changes.</p>
+    return <p className="text-fg-muted text-small">No block changes.</p>
   return (
-    <div className="flex flex-col gap-2 text-[12.5px]">
-      <p className="text-fg-muted text-[11.5px]">
+    <div className="text-small flex flex-col gap-2">
+      <p className="text-fg-muted text-caption">
         {diff.added.length} added · {diff.removed.length} removed ·{' '}
         {diff.moved.length} moved · {diff.changed.length} changed
       </p>
@@ -94,16 +94,16 @@ function LineDiffView({
 }) {
   const diff = diffMarkdownLines(beforeBody, afterBody)
   if (diff.added === 0 && diff.removed === 0)
-    return <p className="text-fg-muted text-[12.5px]">No text changes.</p>
+    return <p className="text-fg-muted text-small">No text changes.</p>
   return (
-    <div className="flex flex-col gap-1 text-[12.5px]">
-      {notice ? <p className="text-fg-muted text-[11.5px]">{notice}</p> : null}
+    <div className="text-small flex flex-col gap-1">
+      {notice ? <p className="text-fg-muted text-caption">{notice}</p> : null}
       {diff.truncated ? (
-        <p className="text-fg-muted text-[11.5px]">
+        <p className="text-fg-muted text-caption">
           Bodies are too large for a line diff; showing a whole-body comparison.
         </p>
       ) : null}
-      <div className="border-line max-h-96 overflow-y-auto rounded border font-mono text-[11.5px]">
+      <div className="border-line text-caption max-h-96 overflow-y-auto rounded border font-mono">
         {diff.ops.map((op, index) => (
           <p
             key={`${op.op}-${index}`}

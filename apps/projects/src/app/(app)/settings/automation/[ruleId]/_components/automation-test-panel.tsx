@@ -52,7 +52,7 @@ export function AutomationTestPanel({ ruleId }: Props) {
   return (
     <ProjectsCard className="flex flex-col gap-3">
       <ProjectsSectionHeading title="Test rule" />
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         Dry-run this rule against a work item identifier. Nothing is changed —
         the panel shows which conditions matched and which actions would run.
       </p>
@@ -84,16 +84,16 @@ export function AutomationTestPanel({ ruleId }: Props) {
             <StatusDot tone={result.matched ? 'positive' : 'neutral'}>
               {result.matched ? 'Would run' : 'Would not run'}
             </StatusDot>
-            <span className="text-fg-muted text-[11.5px]">
+            <span className="text-fg-muted text-caption">
               {result.subjectType} · {result.subjectId}
             </span>
           </div>
           <div>
-            <h3 className="text-fg mb-1 text-[12.5px] font-medium">
+            <h3 className="text-fg text-small mb-1 font-medium">
               Matched conditions
             </h3>
             {result.conditions.length === 0 ? (
-              <p className="text-fg-muted text-[11.5px]">
+              <p className="text-fg-muted text-caption">
                 No conditions — the rule matches every trigger event.
               </p>
             ) : (
@@ -103,7 +103,7 @@ export function AutomationTestPanel({ ruleId }: Props) {
                     key={`${condition.fieldKey}-${index}`}
                     data-slot="automation-test-condition"
                     data-matched={condition.matched ? 'true' : 'false'}
-                    className="flex flex-wrap items-center gap-2 text-[11.5px]"
+                    className="text-caption flex flex-wrap items-center gap-2"
                   >
                     <StatusDot
                       tone={condition.matched ? 'positive' : 'neutral'}
@@ -120,11 +120,11 @@ export function AutomationTestPanel({ ruleId }: Props) {
             )}
           </div>
           <div>
-            <h3 className="text-fg mb-1 text-[12.5px] font-medium">
+            <h3 className="text-fg text-small mb-1 font-medium">
               Planned actions
             </h3>
             {result.plannedActions.length === 0 ? (
-              <p className="text-fg-muted text-[11.5px]">No actions planned.</p>
+              <p className="text-fg-muted text-caption">No actions planned.</p>
             ) : (
               <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
                 {result.plannedActions.map((action, index) => (

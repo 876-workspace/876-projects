@@ -45,12 +45,12 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
     <ProjectsCard className="flex flex-col gap-3">
       <ProjectsSectionHeading title="Commit" />
       {failureCount > 0 ? (
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
           and will be skipped. Committing is idempotent per job and row.
         </p>
       ) : (
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           Committing writes the previewed rows. Committing is idempotent per job
           and row.
         </p>
@@ -62,7 +62,7 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
         />
       ) : null}
       {committed ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Import committed.
         </p>
       ) : null}

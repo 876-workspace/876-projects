@@ -88,11 +88,11 @@ export async function IssueAcceptanceCriteriaData({
                   <CheckIcon className="size-3" strokeWidth={3} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-fg text-[12.5px] leading-5">
+                  <p className="text-fg text-small leading-5">
                     {criterion.description}
                   </p>
                   {verified && verifier && criterion.verifiedAt !== null ? (
-                    <p className="text-fg-muted mt-1 text-[11.5px]">
+                    <p className="text-fg-muted text-caption mt-1">
                       Verified by {verifier} on{' '}
                       {formatDateTime(criterion.verifiedAt)}
                     </p>

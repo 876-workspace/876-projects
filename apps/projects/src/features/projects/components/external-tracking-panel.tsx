@@ -305,7 +305,7 @@ export function ExternalTrackingPanel({
       ) : null}
       {!links.length ? (
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="text-fg-muted text-[12.5px]">Not linked</span>
+          <span className="text-fg-muted text-small">Not linked</span>
           {canEdit ? (
             <DropdownMenu>
               <DropdownMenuTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -357,7 +357,7 @@ export function ExternalTrackingPanel({
               </a>
               <StatusDot
                 tone={link.externalState === 'closed' ? 'positive' : 'neutral'}
-                className="shrink-0 text-[11px] capitalize"
+                className="text-tiny shrink-0 capitalize"
               >
                 {link.externalState ?? 'Unknown'}
               </StatusDot>
@@ -431,7 +431,7 @@ export function ExternalTrackingPanel({
             </ProjectsDialogDescription>
           </ProjectsDialogHeader>
           {error && (
-            <p role="alert" className="text-bad text-[12.5px]">
+            <p role="alert" className="text-bad text-small">
               {error}
             </p>
           )}
@@ -498,7 +498,7 @@ export function ExternalTrackingPanel({
                   <label className="grid gap-1.5" key={key}>
                     <ProjectsFieldLabel>{fieldLabels[key]}</ProjectsFieldLabel>
                     {listKeys.has(key) && (
-                      <span className="text-fg-muted text-[11.5px]">
+                      <span className="text-fg-muted text-caption">
                         One result or item per line
                       </span>
                     )}
@@ -512,7 +512,7 @@ export function ExternalTrackingPanel({
                   </label>
                 ))
               ) : (
-                <p className="text-fg-muted text-[12.5px]">
+                <p className="text-fg-muted text-small">
                   Choose a mapped or explicit GitHub type to edit the formal
                   sections.
                 </p>
@@ -550,23 +550,23 @@ export function ExternalTrackingPanel({
           )}
           {preview && mode === 'publish' && (
             <div className="space-y-3">
-              <p className="text-fg text-[12.5px] font-medium">
+              <p className="text-fg text-small font-medium">
                 {preview.repository.name} · {preview.githubType}
               </p>
-              <pre className="bg-surface-2 text-fg rounded-[9px] p-3 text-[12px] whitespace-pre-wrap">
+              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {preview.body}
               </pre>
-              <p className="text-fg-muted text-[12px]">
+              <p className="text-fg-muted text-caption">
                 {preview.publicationRecommendation?.recommendation ??
                   'needs-review'}
                 :{' '}
                 {preview.publicationRecommendation?.reasons.join(' ') ??
                   'Confirm independently meaningful repository work.'}
               </p>
-              <p className="text-fg-muted text-[12px]">
+              <p className="text-fg-muted text-caption">
                 Labels: {preview.labels.join(', ') || 'None'}
               </p>
-              <p className="text-fg-muted text-[12px]">
+              <p className="text-fg-muted text-caption">
                 Mapped fields:{' '}
                 {preview.fields.length
                   ? preview.fields
@@ -578,14 +578,14 @@ export function ExternalTrackingPanel({
                 <p
                   key={warning}
                   role="status"
-                  className="text-fg-muted text-[12px]"
+                  className="text-fg-muted text-caption"
                 >
                   {warning}
                 </p>
               ))}
               {!!preview.potentialDuplicates.length && (
                 <div>
-                  <h3 className="text-fg text-[12.5px] font-medium">
+                  <h3 className="text-fg text-small font-medium">
                     Possible duplicates (open and closed)
                   </h3>
                   {preview.potentialDuplicates.map((candidate) => (
@@ -611,7 +611,7 @@ export function ExternalTrackingPanel({
                       </ProjectsButton>
                     </div>
                   ))}
-                  <label className="text-fg-muted flex gap-2 text-[12px]">
+                  <label className="text-fg-muted text-caption flex gap-2">
                     <input
                       type="checkbox"
                       checked={allowDuplicates}
@@ -628,14 +628,14 @@ export function ExternalTrackingPanel({
           )}
           {mode === 'update' && editing && (
             <div>
-              <h3 className="text-fg mb-2 text-[12.5px] font-medium">
+              <h3 className="text-fg text-small mb-2 font-medium">
                 Current GitHub body
               </h3>
-              <pre className="bg-surface-2 text-fg rounded-[9px] p-3 text-[12px] whitespace-pre-wrap">
+              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {editing.remoteBody}
               </pre>
               {editing.changed && (
-                <label className="text-fg-muted flex gap-2 text-[12px]">
+                <label className="text-fg-muted text-caption flex gap-2">
                   <input
                     type="checkbox"
                     checked={overwrite}

@@ -73,10 +73,10 @@ async function ConfigurationData({
         footer={`${projectList.data?.data.length ?? 0} projects in this view`}
       >
         <div className="flex flex-col gap-2">
-          <p className="text-fg text-[12.5px]">Select a project:</p>
+          <p className="text-fg text-small">Select a project:</p>
           {projectList.data?.data.map((item) => (
             <Link
-              className={`${linkClass} block w-fit text-[12.5px]`}
+              className={`${linkClass} text-small block w-fit`}
               key={item.id}
               href={`/settings/github?project=${item.id}`}
             >
@@ -104,11 +104,8 @@ async function ConfigurationData({
   )
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-fg text-[13.5px] font-medium">{project.name}</h2>
-      <Link
-        className={`${linkClass} w-fit text-[12.5px]`}
-        href="/settings/github"
-      >
+      <h2 className="text-fg text-small font-medium">{project.name}</h2>
+      <Link className={`${linkClass} text-small w-fit`} href="/settings/github">
         Choose another project
       </Link>
       <GitHubConfiguration

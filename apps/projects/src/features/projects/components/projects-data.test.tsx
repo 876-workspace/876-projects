@@ -14,6 +14,10 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: { projects: { list: mocks.list } },
 }))
 
+vi.mock('@/features/projects/member-labels', () => ({
+  loadMemberLabels: async () => ({ labels: {}, error: null }),
+}))
+
 vi.mock('@876/ui/app-error', () => ({
   AppError: ({ title }: { title: string }) => <div>{title}</div>,
 }))
@@ -112,6 +116,6 @@ describe('ProjectsData', () => {
 
     expect(markup).toContain('aria-label="Projects"')
     expect(markup).not.toContain('<h2')
-    expect(markup).toContain('1 projects in this view')
+    expect(markup).toContain('1 project in this view')
   })
 })

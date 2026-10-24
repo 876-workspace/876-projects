@@ -112,13 +112,13 @@ export function RemindersPanel({
       ) : null}
 
       {!loadError && reminders.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No reminders.</p>
+        <p className="text-fg-muted text-small">No reminders.</p>
       ) : !loadError ? (
         <ul aria-label="Reminders" className="space-y-2">
           {reminders.map((reminder) => (
             <li
               key={reminder.id}
-              className="flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+              className="text-small flex flex-wrap items-center justify-between gap-3"
             >
               <span className="flex min-w-0 flex-col">
                 <span className="text-fg">
@@ -148,7 +148,7 @@ export function RemindersPanel({
 
       {canEdit ? (
         <details className="border-line border-t pt-3">
-          <summary className="text-fg-muted hover:text-fg cursor-pointer py-1 text-[12.5px] font-medium">
+          <summary className="text-fg-muted hover:text-fg text-small cursor-pointer py-1 font-medium">
             ＋ Add reminder
           </summary>
           <div className="space-y-3 pt-3">

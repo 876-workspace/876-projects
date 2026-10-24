@@ -18,6 +18,9 @@
   --color-surface-2: var(--projects-surface-subtle);
   --color-sunken: var(--projects-sunken);
   --color-hover: var(--projects-hover);
+  --color-secondary: var(--projects-secondary);
+  --color-secondary-hover: var(--projects-secondary-hover);
+  --color-overlay: var(--projects-overlay);
   --color-fg-body: var(--projects-fg-body);
   --color-line: var(--projects-border);
   --color-line-strong: var(--projects-border-strong);
@@ -35,8 +38,10 @@
   --color-info-soft: var(--projects-info-soft);
   --color-warn: var(--projects-warning);
   --color-warn-soft: var(--projects-warning-soft);
+  --color-warn-fg: var(--projects-warning-fg);
 
   --radius-card: var(--projects-radius-card);
+  --radius-panel: var(--projects-radius-panel);
   --radius-control: var(--projects-radius-control);
   --radius-sm: var(--projects-radius-sm);
   --radius-pill: var(--projects-radius-pill);
@@ -45,29 +50,32 @@
 
   --shadow-sm: var(--projects-shadow-sm);
   --shadow-raised: var(--projects-shadow-raised);
+  --shadow-primary: var(--projects-shadow-primary);
   --shadow-pop: var(--projects-shadow-pop);
   --shadow-modal: var(--projects-shadow-modal);
 
   --font-sans: var(--projects-font-sans);
 
+  /* One scale. Page titles use .projects-page-title (fluid 28→40px);
+     display is the hero metric (28.9% in the reference). */
   --text-display: 56px;
-  --text-display--line-height: 1.05;
+  --text-display--line-height: 1;
   --text-display--letter-spacing: -0.045em;
-  --text-display--font-weight: 500;
+  --text-display--font-weight: 400;
 
-  --text-title: 34px;
-  --text-title--line-height: 1.1;
-  --text-title--letter-spacing: -0.03em;
-  --text-title--font-weight: 500;
+  --text-title: var(--projects-text-title);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 400;
 
-  --text-stat: 28px;
+  --text-stat: 24px;
   --text-stat--line-height: 1.15;
   --text-stat--letter-spacing: -0.02em;
-  --text-stat--font-weight: 500;
+  --text-stat--font-weight: 400;
 
-  --text-heading: 16px;
+  --text-heading: var(--projects-text-card-title);
   --text-heading--line-height: 1.3;
-  --text-heading--letter-spacing: -0.01em;
+  --text-heading--letter-spacing: -0.015em;
   --text-heading--font-weight: 500;
 
   --text-body: var(--projects-text-body);
@@ -77,4 +85,9 @@
   --text-caption--line-height: 1.35;
   --text-small: var(--projects-text-small);
   --text-small--line-height: 1.4;
+  --text-tiny: var(--projects-text-tiny);
+  --text-tiny--line-height: 1.35;
+
+  --spacing-control: var(--projects-control-height);
+  --spacing-control-sm: var(--projects-control-height-sm);
 }

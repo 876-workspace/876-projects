@@ -76,7 +76,7 @@ export function LayoutsSettings({
 
       {groupKeys.length === 0 ? (
         <ProjectsTableCard title="Layouts">
-          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+          <p className="text-fg-muted text-small py-12 text-center">
             No layouts yet. Create one to control which fields forms show.
           </p>
         </ProjectsTableCard>
@@ -98,15 +98,15 @@ export function LayoutsSettings({
                   className="flex items-center justify-between gap-4 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-fg text-[12.5px] font-medium">
+                    <p className="text-fg text-small font-medium">
                       {layout.name}
                       {layout.isDefault ? (
-                        <span className="text-fg-muted ml-2 text-[11.5px]">
+                        <span className="text-fg-muted text-caption ml-2">
                           Default
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-fg-muted mt-0.5 text-[11.5px]">
+                    <p className="text-fg-muted text-caption mt-0.5">
                       {layout.sections.length} section
                       {layout.sections.length === 1 ? '' : 's'} · v
                       {layout.version}

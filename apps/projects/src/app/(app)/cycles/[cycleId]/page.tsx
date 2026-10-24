@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cycleMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -11,9 +12,12 @@ import { CycleDetailData } from './_components/cycle-detail-data'
 
 type Props = { params: Promise<{ cycleId: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { cycleId } = await params
-  return { title: cycleId }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ cycleId: string }>
+}): Promise<Metadata> {
+  return cycleMetadata(params)
 }
 
 export default async function CycleDetailPage({ params }: Props) {

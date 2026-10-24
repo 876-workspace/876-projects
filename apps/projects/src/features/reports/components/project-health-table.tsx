@@ -76,7 +76,7 @@ export function ProjectHealthTable({
           <tr key={row.projectId}>
             <td>
               <Link
-                className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="focus-visible:outline-info text-fg text-small rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 href={projectHref(projectHrefBase, row.projectId)}
               >
                 {row.name}

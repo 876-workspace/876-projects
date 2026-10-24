@@ -25,7 +25,7 @@ function ArchiveLinks({
   canDownload: boolean
 }) {
   return (
-    <div className="flex gap-3 text-[12.5px]">
+    <div className="text-small flex gap-3">
       <a
         href={`${href}?preview=1`}
         target="_blank"
@@ -121,11 +121,11 @@ export function RunTranscriptsPanel({
     return (
       <li key={execution.id} className="py-2">
         <div style={{ paddingInlineStart: `${depth * 20}px` }}>
-          <p className="text-fg text-[12.5px] font-medium">
+          <p className="text-fg text-small font-medium">
             {execution.role} · {execution.harnessKey ?? 'Unknown harness'}
             {execution.modelKey ? ` · ${execution.modelKey}` : ''}
           </p>
-          <p className="text-fg-muted text-[11.5px]">
+          <p className="text-fg-muted text-caption">
             {transcriptCount} transcript chunks · {traceCount} trace bundles ·{' '}
             {execution.status}
           </p>
@@ -144,10 +144,10 @@ export function RunTranscriptsPanel({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div>
-        <h2 className="text-fg text-[13.5px] font-medium">
+        <h2 className="text-fg text-small font-medium">
           Transcripts &amp; traces
         </h2>
-        <p className="text-fg-muted mt-1 text-[12.5px]">
+        <p className="text-fg-muted text-small mt-1">
           Human archive · {capturedTranscripts}/{transcriptRows.length}{' '}
           transcript chunks · {capturedTraces}/{traceRows.length} trace bundles
         </p>
@@ -170,7 +170,7 @@ export function RunTranscriptsPanel({
         <ProjectsCard>
           <ProjectsSectionHeading title="Transcripts" />
           {transcriptRows.length === 0 ? (
-            <p className="text-fg-muted mt-2 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-2">
               {transcriptCaptureDisabled
                 ? 'Disabled by Project policy.'
                 : 'No transcript capture is available for this Run.'}
@@ -198,10 +198,10 @@ export function RunTranscriptsPanel({
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-fg text-[12.5px] font-medium">
+                      <p className="text-fg text-small font-medium">
                         {participant} · chunk {row.chunkIndex + 1}
                       </p>
-                      <p className="text-fg-muted text-[11.5px]">
+                      <p className="text-fg-muted text-caption">
                         {row.harnessKey ?? 'Unknown harness'}
                         {row.modelKey ? ` · ${row.modelKey}` : ''}
                         {' · '}
@@ -221,7 +221,7 @@ export function RunTranscriptsPanel({
                         <TranscriptSearch runId={runId} transcriptId={row.id} />
                       </div>
                     ) : (
-                      <span className="text-fg-muted text-[12.5px]">
+                      <span className="text-fg-muted text-small">
                         {statusLabel}
                       </span>
                     )}
@@ -237,7 +237,7 @@ export function RunTranscriptsPanel({
         <ProjectsCard>
           <ProjectsSectionHeading title="Trace bundles" />
           {traceRows.length === 0 ? (
-            <p className="text-fg-muted mt-2 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-2">
               {traceCaptureDisabled
                 ? 'Disabled by Project policy.'
                 : 'No trace capture is available for this Run.'}
@@ -257,11 +257,11 @@ export function RunTranscriptsPanel({
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-fg text-[12.5px] font-medium">
+                      <p className="text-fg text-small font-medium">
                         {row.modelKey ?? row.harnessKey ?? 'Session'} · bundle{' '}
                         {row.chunkIndex + 1}
                       </p>
-                      <p className="text-fg-muted text-[11.5px]">
+                      <p className="text-fg-muted text-caption">
                         {row.eventCount} events · {row.captureStatus}
                         {ready ? ' · redacted' : ''}
                         {' · '}
@@ -278,7 +278,7 @@ export function RunTranscriptsPanel({
                         <TraceTimeline runId={runId} traceId={row.id} />
                       </div>
                     ) : (
-                      <span className="text-fg-muted text-[12.5px]">
+                      <span className="text-fg-muted text-small">
                         {row.captureStatus}
                       </span>
                     )}

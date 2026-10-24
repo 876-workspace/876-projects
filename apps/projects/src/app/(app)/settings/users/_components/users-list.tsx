@@ -67,20 +67,20 @@ export function UsersList({ members }: { members: OrgMember[] }) {
                         <Link
                           href={memberHref(member.id)}
                           aria-label={`View user ${name}`}
-                          className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           {name}
                         </Link>
-                        <p className="text-fg-muted text-[11.5px]">
+                        <p className="text-fg-muted text-caption">
                           {member.email ?? `@${member.user_id}`}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="text-fg-muted text-[12.5px]">
+                  <td className="text-fg-muted text-small">
                     {member.email ?? '—'}
                   </td>
-                  <td className="text-fg-muted text-[12.5px]">
+                  <td className="text-fg-muted text-small">
                     {member.position ?? '—'}
                   </td>
                   <td>
@@ -107,7 +107,7 @@ export function UsersList({ members }: { members: OrgMember[] }) {
   return (
     <nav aria-label="Users" className="flex min-w-0 flex-col gap-0.5">
       {rows.length === 0 ? (
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+        <p className="text-fg-muted text-small py-12 text-center">
           No users match this view
         </p>
       ) : (
@@ -127,10 +127,10 @@ export function UsersList({ members }: { members: OrgMember[] }) {
             >
               <MemberAvatar member={member} size="sm" />
               <span className="min-w-0 flex-1">
-                <span className="text-fg block truncate text-[12.5px] font-medium">
+                <span className="text-fg text-small block truncate font-medium">
                   {memberName(member)}
                 </span>
-                <span className="text-fg-muted block truncate text-[11.5px]">
+                <span className="text-fg-muted text-caption block truncate">
                   {member.position ?? memberRoleLabel(member.role)}
                 </span>
               </span>

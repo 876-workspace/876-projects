@@ -15,8 +15,8 @@
 @source '../../../../packages/time-ui/src/**/*.{ts,tsx}';
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects-specific overrides only — everything else comes from 876.css
-   and the Margin system above.
+   Projects-specific shell geometry. Visual tokens live in the design
+   system (../design-system/theme); this file only wires them in.
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   /* Phone shell geometry: one token per measurement, one token per derived
@@ -45,10 +45,45 @@
   --projects-mobile-content-bottom-clearance: calc(
     var(--projects-mobile-fab-bottom) + var(--projects-mobile-fab-size) + 1rem
   );
-  /* Soften Tailwind's blue-700/800 to the 876 brand blue — makes the "info"
-     variant Add buttons match the shell accent (same as Console/Couriers). */
-  --color-blue-700: var(--876-blue);
-  --color-blue-800: color-mix(in oklab, var(--876-blue) 82%, black);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Shared 876 tokens → Projects tokens. Components still rendered from
+   @876/ui or @876/projects-ui read the shared names (bg-muted, border,
+   text-muted-foreground, 876-card, …); pointing those names at the
+   Projects tokens makes them match without per-component overrides.
+   Declared on <body> rather than :root: it then outranks the shared
+   :root / .dark / prefers-color-scheme blocks by inheritance instead of a
+   specificity contest, and portalled menus and dialogs still inherit it.
+   The --projects-* values flip with the theme, so one block covers both.
+   ───────────────────────────────────────────────────────────────────────── */
+body {
+  --background: var(--projects-frame);
+  --foreground: var(--projects-fg);
+  --card: var(--projects-card);
+  --card-foreground: var(--projects-fg);
+  --popover: var(--projects-surface);
+  --popover-foreground: var(--projects-fg);
+  --primary: var(--projects-primary);
+  --primary-foreground: var(--projects-primary-fg);
+  --secondary: var(--projects-secondary);
+  --secondary-foreground: var(--projects-fg);
+  --muted: var(--projects-secondary);
+  --muted-foreground: var(--projects-fg-muted);
+  --accent: var(--projects-hover);
+  --accent-foreground: var(--projects-fg);
+  --destructive: var(--projects-negative);
+  --border: var(--projects-border);
+  --border-strong: var(--projects-border-strong);
+  --input: var(--projects-border-strong);
+  --ring: var(--projects-info);
+  --sidebar: var(--projects-frame);
+  --sidebar-border: var(--projects-border);
+  --876-chrome: var(--projects-frame);
+  --876-canvas: var(--projects-frame);
+  --876-surface: var(--projects-card);
+  --876-surface-border: var(--projects-border);
+  --876-scroll-thumb: var(--projects-scrollbar);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -56,8 +91,12 @@
    translucent bottom pill, and no web tap flashes.
    ───────────────────────────────────────────────────────────────────────── */
 .tab-bar {
-  background-color: color-mix(in oklab, var(--876-chrome) 88%, transparent);
-  border-color: color-mix(in oklab, var(--876-surface-border) 72%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--projects-surface) 86%,
+    transparent
+  );
+  border-color: var(--projects-border);
   box-shadow:
     0 12px 36px rgb(0 0 0 / 0.14),
     0 2px 8px rgb(0 0 0 / 0.06);
@@ -69,20 +108,9 @@
 }
 
 @media (max-width: 39.99rem) {
-  :root {
-    --876-canvas: oklch(0.965 0.003 286);
-  }
-  .dark {
-    --876-canvas: oklch(0.13 0 0);
-  }
   body {
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
-  }
-  [class~='876-card'] {
-    border-color: transparent;
-    border-radius: 0.75rem;
-    box-shadow: none;
   }
 }

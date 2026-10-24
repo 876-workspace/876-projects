@@ -109,7 +109,7 @@ export function ProjectsBlueprintEditor({
       <input type="hidden" name="transitions" value={serialized} readOnly />
 
       {transitions.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           No transitions yet. All state changes stay allowed until the first
           transition is added.
         </p>
@@ -124,15 +124,13 @@ export function ProjectsBlueprintEditor({
             aria-label={`Transitions to ${state.label}`}
             className="border-line flex flex-col gap-2 rounded-[14px] border p-3"
           >
-            <h3 className="text-fg text-[12.5px] font-medium">
-              To {state.label}
-            </h3>
+            <h3 className="text-fg text-small font-medium">To {state.label}</h3>
             {rows.length === 0 ? (
-              <p className="text-fg-muted text-[11.5px]">
+              <p className="text-fg-muted text-caption">
                 No transitions into this state.
               </p>
             ) : (
-              <ul className="text-fg flex flex-col gap-2 text-[11.5px]">
+              <ul className="text-fg text-caption flex flex-col gap-2">
                 {rows.map(({ transition, index }) => (
                   <li
                     key={index}
@@ -155,7 +153,7 @@ export function ProjectsBlueprintEditor({
       </div>
 
       {orphaned.length > 0 ? (
-        <p className="text-fg-muted text-[11.5px]">
+        <p className="text-fg-muted text-caption">
           {orphaned.length} transition{orphaned.length === 1 ? '' : 's'} target
           an unknown state.
         </p>
@@ -181,7 +179,7 @@ export function ProjectsBlueprintEditor({
             className="border-line flex flex-col gap-3 rounded-[14px] border p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-fg text-[12.5px] font-medium">
+              <span className="text-fg text-small font-medium">
                 Transition {index + 1}
               </span>
               <ProjectsButton
@@ -282,11 +280,11 @@ export function ProjectsBlueprintEditor({
             </div>
 
             <fieldset>
-              <legend className="text-fg-muted text-[11px] font-medium tracking-wide uppercase">
+              <legend className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
                 Required fields
               </legend>
               {availableFieldKeys.length === 0 ? (
-                <p className="text-fg-muted text-[11.5px]">
+                <p className="text-fg-muted text-caption">
                   No fields available.
                 </p>
               ) : (
@@ -302,7 +300,7 @@ export function ProjectsBlueprintEditor({
                       <label
                         key={fieldKey}
                         htmlFor={id}
-                        className="text-fg flex cursor-pointer items-center gap-2 text-[12px]"
+                        className="text-fg text-caption flex cursor-pointer items-center gap-2"
                       >
                         <input
                           id={id}
@@ -323,7 +321,7 @@ export function ProjectsBlueprintEditor({
 
             <label
               htmlFor={domId('transition', String(index), 'comment')}
-              className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+              className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
             >
               <input
                 id={domId('transition', String(index), 'comment')}

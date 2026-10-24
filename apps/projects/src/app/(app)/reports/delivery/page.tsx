@@ -22,7 +22,7 @@ export default async function DeliveryReportLibraryPage({
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
   const { orgId, userId } = await requireProjectsContext()
   return (
-    <div className="projects-page flex flex-col gap-5">
+    <div className="projects-page">
       <ProjectsPageHeader
         eyebrow={
           <Link href="/reports" className="hover:text-fg">

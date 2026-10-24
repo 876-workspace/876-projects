@@ -24,6 +24,7 @@ import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { EventFormOptions } from '@/types/events'
+import { UNKNOWN_PERSON } from '@/lib/people/display'
 
 type Props =
   | { mode: 'create'; options: EventFormOptions; event?: never }
@@ -307,7 +308,7 @@ export function EventForm(props: Props) {
         </ProjectsFormRow>
       </div>
 
-      <label className="text-fg flex items-center gap-2 text-[12.5px]">
+      <label className="text-fg text-small flex items-center gap-2">
         <input
           type="checkbox"
           className="accent-primary size-4"
@@ -357,19 +358,19 @@ export function EventForm(props: Props) {
       </div>
 
       <section className="border-line space-y-3 border-t pt-4">
-        <h3 className="text-fg text-[13px] font-medium">Attendees</h3>
+        <h3 className="text-fg text-small font-medium">Attendees</h3>
         {attendeeIds.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
+          <p className="text-fg-muted text-small">Nobody invited yet.</p>
         ) : (
           <ul aria-label="Attendees" className="space-y-2">
             {attendeeIds.map((userId) => (
               <li
                 key={userId}
-                className="text-fg flex items-center justify-between gap-3 text-[12.5px]"
+                className="text-fg text-small flex items-center justify-between gap-3"
               >
                 <span>
                   {options.members.find((member) => member.userId === userId)
-                    ?.name ?? userId}
+                    ?.name ?? UNKNOWN_PERSON}
                 </span>
                 <ProjectsButton
                   type="button"
@@ -377,7 +378,7 @@ export function EventForm(props: Props) {
                   size="sm"
                   aria-label={`Remove attendee ${
                     options.members.find((member) => member.userId === userId)
-                      ?.name ?? userId
+                      ?.name ?? UNKNOWN_PERSON
                   }`}
                   onClick={() =>
                     setAttendeeIds((current) =>
@@ -425,8 +426,8 @@ export function EventForm(props: Props) {
       </section>
 
       <section className="border-line space-y-3 border-t pt-4">
-        <h3 className="text-fg text-[13px] font-medium">Repeats</h3>
-        <label className="text-fg flex items-center gap-2 text-[12.5px]">
+        <h3 className="text-fg text-small font-medium">Repeats</h3>
+        <label className="text-fg text-small flex items-center gap-2">
           <input
             type="checkbox"
             className="accent-primary size-4"
@@ -487,14 +488,14 @@ export function EventForm(props: Props) {
 
             {recurrence.freq === 'weekly' ? (
               <fieldset>
-                <legend className="text-fg text-[12.5px] font-medium">
+                <legend className="text-fg text-small font-medium">
                   On weekdays
                 </legend>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {WEEKDAY_OPTIONS.map((option) => (
                     <label
                       key={option.value}
-                      className="text-fg flex items-center gap-1.5 text-[12.5px]"
+                      className="text-fg text-small flex items-center gap-1.5"
                     >
                       <input
                         type="checkbox"

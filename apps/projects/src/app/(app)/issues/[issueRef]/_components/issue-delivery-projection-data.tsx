@@ -99,7 +99,7 @@ export async function IssueDeliveryProjectionData({
       <ProjectsSectionHeader title="Delivery state" />
       <ProjectsCard>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="inline-flex items-center gap-2 text-[12.5px]">
+          <span className="text-small inline-flex items-center gap-2">
             <span className="text-fg-muted">Workflow</span>
             <StatusDot
               tone={WORKFLOW_TONE[projection.workflowState] ?? 'neutral'}
@@ -107,29 +107,29 @@ export async function IssueDeliveryProjectionData({
               {label(projection.workflowState)}
             </StatusDot>
           </span>
-          <span className="inline-flex items-center gap-2 text-[12.5px]">
+          <span className="text-small inline-flex items-center gap-2">
             <span className="text-fg-muted">Delivery</span>
             <StatusDot tone={DELIVERY_TONE[projection.deliveryState]}>
               {label(projection.deliveryState)}
             </StatusDot>
           </span>
         </div>
-        <p className="text-fg-muted mt-2 text-[12.5px]">
+        <p className="text-fg-muted text-small mt-2">
           {parts.length > 0 ? parts.join(' · ') : 'No delivery evidence yet.'}
         </p>
-        <p className="text-fg-muted mt-2 text-[12.5px]">
+        <p className="text-fg-muted text-small mt-2">
           Acceptance: {acceptance}
           {projection.acceptance.requiredVerifications.length > 0
             ? ` (unresolved checks: ${projection.acceptance.requiredVerifications.join(', ')})`
             : ''}
         </p>
         {projection.scope.length > 0 ? (
-          <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
+          <p className="text-fg-muted text-caption mt-2 font-mono break-all">
             Scope: {projection.scope.join(', ')}
           </p>
         ) : null}
         {projection.unattributed.length > 0 ? (
-          <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
+          <p className="text-fg-muted text-caption mt-2 font-mono break-all">
             Unattributed:{' '}
             {projection.unattributed
               .map(
@@ -140,19 +140,19 @@ export async function IssueDeliveryProjectionData({
           </p>
         ) : null}
         {projection.attributionStatus === 'unavailable' ? (
-          <p className="text-fg-muted mt-2 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-2">
             Attribution gaps have not been checked. Commit evidence is
             unavailable.
           </p>
         ) : null}
         {projection.drift ? (
-          <p className="mt-2 inline-flex items-center gap-2 text-[12.5px]">
+          <p className="text-small mt-2 inline-flex items-center gap-2">
             <span className="text-fg-muted">Drift</span>
             <StatusDot tone="warning">{label(projection.drift)}</StatusDot>
           </p>
         ) : null}
         {projection.recommendedTransition ? (
-          <p className="text-fg-muted mt-2 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-2">
             Recommended: {label(projection.recommendedTransition.from)} →{' '}
             {label(projection.recommendedTransition.to)} (
             {label(projection.recommendedTransition.reasonCode)})

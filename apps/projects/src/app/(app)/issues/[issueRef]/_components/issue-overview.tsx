@@ -75,7 +75,7 @@ export function IssueOverview({
                 />
               </div>
             ) : null}
-            <ul className="text-fg-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px]">
+            <ul className="text-fg-muted text-caption mt-3 flex flex-wrap gap-x-4 gap-y-1">
               <li className="text-good">{completed} done</li>
               <li className="text-info">{active} active</li>
               {blocked ? (
@@ -84,7 +84,7 @@ export function IssueOverview({
             </ul>
             {milestoneGroups.length ? (
               <div className="mt-4 space-y-1">
-                <h3 className="text-fg-muted text-[11px] font-medium">
+                <h3 className="text-fg-muted text-tiny font-medium">
                   Child work by {milestoneWord}
                 </h3>
                 {milestoneGroups.map(([milestone, items]) => (
@@ -92,11 +92,11 @@ export function IssueOverview({
                     key={milestone}
                     className="group border-line min-w-0 border-t py-2"
                   >
-                    <summary className="flex min-h-9 cursor-pointer items-center justify-between gap-3 text-[12.5px] [&::-webkit-details-marker]:hidden">
+                    <summary className="text-small flex min-h-9 cursor-pointer items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                       <span className="text-fg min-w-0 font-medium break-words">
                         {milestone}
                       </span>
-                      <span className="text-fg-muted shrink-0 text-[11.5px] tabular-nums">
+                      <span className="text-fg-muted text-caption shrink-0 tabular-nums">
                         {
                           items.filter(
                             (item) => item.state?.category === 'completed'
@@ -111,7 +111,7 @@ export function IssueOverview({
                           <Link
                             href={`/issues/${encodeURIComponent(item.identifier)}`}
                             title={`${item.identifier} — ${item.title}`}
-                            className="focus-visible:outline-info flex min-h-9 min-w-0 items-center gap-2 rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="focus-visible:outline-info text-small flex min-h-9 min-w-0 items-center gap-2 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
                             <span
                               aria-hidden="true"
@@ -122,13 +122,13 @@ export function IssueOverview({
                                   'var(--projects-fg-subtle)',
                               }}
                             />
-                            <span className="shrink-0 font-mono text-[11.5px]">
+                            <span className="text-caption shrink-0 font-mono">
                               {item.identifier}
                             </span>
                             <span className="line-clamp-2 min-w-0 flex-1 break-words">
                               {item.title}
                             </span>
-                            <span className="text-fg-muted shrink-0 text-[11.5px]">
+                            <span className="text-fg-muted text-caption shrink-0">
                               {item.state?.name ?? item.status}
                             </span>
                           </Link>
@@ -143,7 +143,7 @@ export function IssueOverview({
         </ProjectsSection>
       ) : null}
       {issue.summary ? (
-        <p className="text-fg max-w-[78ch] text-[13px] leading-6">
+        <p className="text-fg text-small max-w-[78ch] leading-6">
           {issue.summary}
         </p>
       ) : null}
@@ -151,7 +151,7 @@ export function IssueOverview({
         <ProjectsCard>
           <details open className="group min-w-0">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-              <span className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
+              <span className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]">
                 Description
               </span>
               <span className="text-fg-muted text-xs group-open:hidden">
@@ -161,7 +161,7 @@ export function IssueOverview({
                 Collapse
               </span>
             </summary>
-            <div className="mt-3 max-w-[78ch] text-[13px] leading-6 break-words">
+            <div className="text-small mt-3 max-w-[78ch] leading-6 break-words">
               {issue.description ? (
                 <Markdown content={issue.description} />
               ) : (

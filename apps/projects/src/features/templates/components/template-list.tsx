@@ -57,28 +57,28 @@ export function ProjectsTemplateList({
             <td>
               <div className="min-w-0">
                 <Link
-                  className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   href={templateHref(hrefBase, template.id)}
                 >
                   {template.name}
                 </Link>
                 {template.description ? (
-                  <p className="text-fg-muted max-w-md truncate text-[11.5px]">
+                  <p className="text-fg-muted text-caption max-w-md truncate">
                     {template.description}
                   </p>
                 ) : null}
               </div>
             </td>
-            <td className="text-fg-muted font-mono text-[11.5px]">
+            <td className="text-fg-muted text-caption font-mono">
               {template.key}
             </td>
-            <td className="text-fg text-[12.5px] tabular-nums">
+            <td className="text-fg text-small tabular-nums">
               {`v${template.currentVersion}`}
             </td>
-            <td className="text-fg text-[12.5px] tabular-nums">
+            <td className="text-fg text-small tabular-nums">
               {formatTemplateCounts(template.counts)}
             </td>
-            <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+            <td className="text-fg-muted text-caption whitespace-nowrap">
               {formatDay(template.updatedAt)}
             </td>
           </tr>

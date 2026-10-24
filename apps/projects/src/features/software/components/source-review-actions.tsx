@@ -49,7 +49,7 @@ export function SourceReviewActions({
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Verified commit
         </span>
         <ProjectsInput
@@ -79,14 +79,14 @@ export function SourceReviewActions({
         Needs review
       </ProjectsButton>
       {error ? (
-        <p role="alert" className="text-bad w-full text-[11.5px]">
+        <p role="alert" className="text-bad text-caption w-full">
           {error}
         </p>
       ) : null}
       {bindingKind === 'path' ? (
         <>
           <label className="flex flex-col gap-1">
-            <span className="text-fg-muted text-[11.5px] font-medium">
+            <span className="text-fg-muted text-caption font-medium">
               Replacement repository path
             </span>
             <ProjectsInput

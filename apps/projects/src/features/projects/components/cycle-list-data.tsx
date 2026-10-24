@@ -82,12 +82,12 @@ export async function CycleListData({
                   <td>
                     <Link
                       href={`/cycles/${encodeURIComponent(cycle.id)}`}
-                      className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="focus-visible:outline-info text-fg text-small rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       {cycle.name}
                     </Link>
                   </td>
-                  <td className="text-[12.5px]">
+                  <td className="text-small">
                     {cycle.projectId
                       ? (projectNames.get(cycle.projectId) ?? cycle.projectId)
                       : '—'}
@@ -97,10 +97,10 @@ export async function CycleListData({
                       {STATUS_LABEL[cycle.status]}
                     </StatusChip>
                   </td>
-                  <td className="text-[12.5px] tabular-nums">
+                  <td className="text-small tabular-nums">
                     {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
                   </td>
-                  <td className="text-[12.5px] tabular-nums">
+                  <td className="text-small tabular-nums">
                     {cycle.progress.completed}/{cycle.progress.total}
                   </td>
                 </ProjectsTableRow>
@@ -110,7 +110,7 @@ export async function CycleListData({
         </div>
         <div className="divide-line border-line divide-y border-y sm:hidden">
           {rows.length === 0 ? (
-            <p className="text-fg-muted px-4 py-8 text-center text-[12.5px]">
+            <p className="text-fg-muted text-small px-4 py-8 text-center">
               No cycles found.
             </p>
           ) : (
@@ -119,7 +119,7 @@ export async function CycleListData({
                 <li key={cycle.id} className="py-3">
                   <Link
                     href={`/cycles/${encodeURIComponent(cycle.id)}`}
-                    className="focus-visible:outline-info text-fg rounded-sm text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-fg text-small rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {cycle.name}
                   </Link>
@@ -127,7 +127,7 @@ export async function CycleListData({
                     <StatusChip tone={STATUS_TONE[cycle.status]}>
                       {STATUS_LABEL[cycle.status]}
                     </StatusChip>
-                    <span className="text-fg-muted text-[11.5px] tabular-nums">
+                    <span className="text-fg-muted text-caption tabular-nums">
                       {cycle.progress.completed}/{cycle.progress.total}
                     </span>
                   </div>

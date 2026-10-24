@@ -129,7 +129,7 @@ export function GanttBaselines({
         ) : null}
 
         {baselines.length === 0 ? (
-          <p className="text-fg-muted mt-3 text-[12.5px]">
+          <p className="text-fg-muted text-small mt-3">
             No baselines captured yet.
           </p>
         ) : (
@@ -140,10 +140,10 @@ export function GanttBaselines({
                 className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
                 <div className="min-w-0">
-                  <p className="text-fg truncate text-[12.5px] font-medium">
+                  <p className="text-fg text-small truncate font-medium">
                     {baseline.name}
                   </p>
-                  <p className="text-fg-muted text-[11.5px]">
+                  <p className="text-fg-muted text-caption">
                     Captured {formatDate(baseline.capturedAt)} ·{' '}
                     {baseline.itemCount} work items
                   </p>
@@ -154,7 +154,7 @@ export function GanttBaselines({
                     aria-current={
                       baseline.id === selectedBaselineId ? 'true' : undefined
                     }
-                    className="focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     Compare {baseline.name}
                   </Link>
@@ -178,7 +178,7 @@ export function GanttBaselines({
 
         {comparison ? (
           <div className="mt-4 flex min-w-0 flex-col gap-2">
-            <h3 className="text-fg text-[13px] font-medium">
+            <h3 className="text-fg text-small font-medium">
               Variance against baseline
             </h3>
             <div className="border-line min-w-0 overflow-x-auto border-y">
@@ -212,7 +212,7 @@ export function GanttBaselines({
               </ProjectsTable>
             </div>
             {comparison.items.length === 0 ? (
-              <p className="text-fg-muted text-[12.5px]">
+              <p className="text-fg-muted text-small">
                 This baseline has nothing to compare yet.
               </p>
             ) : null}

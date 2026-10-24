@@ -13,7 +13,7 @@ export function DocsApiExplorer({
   return (
     <details className="border-line my-5 rounded border p-4">
       <summary className="cursor-pointer font-medium">API Explorer</summary>
-      <p className="text-fg-muted my-3 text-[13px]">
+      <p className="text-fg-muted text-small my-3">
         Browse the canonical API contract. Request execution is disabled.
       </p>
       <a

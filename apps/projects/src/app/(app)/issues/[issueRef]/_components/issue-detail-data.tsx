@@ -314,10 +314,7 @@ export async function IssueDetailData({
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
-                    <p
-                      role="status"
-                      className="text-fg-muted mt-4 text-[12.5px]"
-                    >
+                    <p role="status" className="text-fg-muted text-small mt-4">
                       Loading documents…
                     </p>
                   }
@@ -423,9 +420,7 @@ export async function IssueDetailData({
               externalTracking={
                 <Suspense
                   fallback={
-                    <span className="text-fg-muted text-[11.5px]">
-                      Loading…
-                    </span>
+                    <span className="text-fg-muted text-caption">Loading…</span>
                   }
                 >
                   {issue.projectId ? (
@@ -484,7 +479,7 @@ export async function IssueDetailData({
           </Suspense>
           <Suspense
             fallback={
-              <div className="text-fg-muted px-3.5 py-3 text-[12.5px]">
+              <div className="text-fg-muted text-small px-3.5 py-3">
                 Loading reminders…
               </div>
             }

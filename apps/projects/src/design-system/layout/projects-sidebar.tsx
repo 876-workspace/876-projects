@@ -8,11 +8,10 @@ import { cn } from '@876/core/utils'
 import {
   ArrowDownFromLine,
   Bell,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
   LogOut,
   Moon,
+  MoreHorizontalIcon,
+  PanelLeftIcon,
   Sun,
 } from '@876/ui/icons'
 import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
@@ -136,22 +135,27 @@ export function ProjectsSidebar({
     <aside
       aria-label="Projects sidebar"
       data-collapsed={collapsed || undefined}
-      className="projects-sidebar h-full w-full flex-col overflow-hidden px-2 py-3"
+      className="projects-sidebar h-full flex-col overflow-hidden px-3 pt-5 pb-3"
     >
-      <div className="flex items-center gap-2 px-1.5">
+      <div
+        className={cn(
+          'flex items-center gap-2',
+          collapsed ? 'flex-col px-0' : 'px-1'
+        )}
+      >
         <Link
           href="/"
           aria-label="Projects home"
-          className="focus-visible:outline-info flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info flex min-w-0 flex-1 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-fg flex size-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold"
+            className="bg-primary text-primary-fg text-small flex size-7 shrink-0 items-center justify-center rounded-[8px] font-semibold"
           >
             P
           </span>
           {!collapsed ? (
-            <span className="text-fg min-w-0 flex-1 truncate text-[13px] font-medium tracking-tight">
+            <span className="text-fg text-heading min-w-0 flex-1 truncate font-medium tracking-[-0.01em]">
               Projects
             </span>
           ) : null}
@@ -160,18 +164,14 @@ export function ProjectsSidebar({
           type="button"
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={() => setCollapsedState(!collapsed)}
-          className="text-fg-muted hover:bg-fg/[0.06] hover:text-fg focus-visible:outline-info flex size-6 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
+          className="border-line text-fg-muted hover:text-fg hover:border-line-strong focus-visible:outline-info flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
         >
-          {collapsed ? (
-            <ChevronRight aria-hidden="true" className="size-3.5" />
-          ) : (
-            <ChevronLeft aria-hidden="true" className="size-3.5" />
-          )}
+          <PanelLeftIcon aria-hidden="true" className="size-3.5" />
         </button>
       </div>
 
       {!collapsed && uiFeatures.searchBar ? (
-        <div className="mt-2.5 px-0.5">
+        <div className="mt-4">
           <ProjectsCommandMenu
             items={searchItems}
             onNavigate={(href) => router.push(href)}
@@ -182,50 +182,62 @@ export function ProjectsSidebar({
 
       <nav
         aria-label="Projects navigation"
-        className="mt-2 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
+        className="projects-sidebar-nav mt-3 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
-        <div
-          className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
-        >
-          {navigation.map((group) => (
-            <div key={group.key} className="flex w-full flex-col gap-0.5">
-              {!collapsed ? (
-                <p className="text-fg-muted text-caption px-2.5 pt-3 pb-1 font-medium">
-                  {group.label ?? prettyGroupLabel(group.key)}
-                </p>
-              ) : null}
-              {group.entries.map((item) => {
-                const active = isActiveProjectsPath(pathname, item.href)
-                return (
+        <div className={cn('flex flex-col', collapsed && 'items-center')}>
+          {navigation
+            .filter((group) => group.entries.length > 0)
+            .map((group, index) => (
+              <div
+                key={group.key}
+                className={cn(
+                  'flex w-full flex-col gap-0.5',
+                  collapsed && 'items-center',
+                  collapsed && index > 0 && 'border-line mt-2 border-t pt-2'
+                )}
+              >
+                {!collapsed ? (
+                  <p
+                    className={cn(
+                      'projects-nav-group-label',
+                      index === 0 && 'pt-1'
+                    )}
+                  >
+                    {group.label ?? prettyGroupLabel(group.key)}
+                  </p>
+                ) : null}
+                {group.entries.map((item) => (
                   <Link
                     key={item.key}
                     href={item.href}
                     aria-label={item.title}
-                    aria-current={active ? 'page' : undefined}
+                    aria-current={
+                      isActiveProjectsPath(pathname, item.href)
+                        ? 'page'
+                        : undefined
+                    }
                     title={collapsed ? item.title : undefined}
-                    className={cn(
-                      'focus-visible:outline-info group rounded-control text-small flex h-9 items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
-                      collapsed ? 'w-8 justify-center px-0' : 'w-full px-2.5',
-                      active
-                        ? 'bg-primary text-primary-fg font-medium'
-                        : 'text-fg-body hover:bg-hover hover:text-fg'
-                    )}
+                    className="projects-nav-item focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
                   >
-                    <NavIcon icon={item.icon} className="size-4 shrink-0" />
+                    <NavIcon icon={item.icon} />
                     {!collapsed ? (
                       <span className="min-w-0 flex-1 truncate">
                         {item.title}
                       </span>
                     ) : null}
                   </Link>
-                )
-              })}
-            </div>
-          ))}
+                ))}
+              </div>
+            ))}
         </div>
       </nav>
 
-      <div className="flex flex-col gap-0.5">
+      <div
+        className={cn(
+          'mt-3 flex flex-col gap-0.5',
+          collapsed && 'items-center'
+        )}
+      >
         <Link
           href="/notifications"
           aria-label={unreadLabel(notificationCount)}
@@ -235,16 +247,10 @@ export function ProjectsSidebar({
               ? 'page'
               : undefined
           }
-          className={cn(
-            'focus-visible:outline-info flex h-8 items-center gap-2 rounded-lg text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
-            collapsed ? 'w-8 justify-center px-0' : 'w-full px-2.5',
-            isActiveProjectsPath(pathname, '/notifications')
-              ? 'bg-primary text-primary-fg font-medium'
-              : 'text-fg/80 hover:bg-fg/[0.05] hover:text-fg'
-          )}
+          className="projects-nav-item focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
         >
-          <span className="relative shrink-0">
-            <Bell aria-hidden="true" className="size-[15px]" />
+          <span className="relative flex shrink-0">
+            <Bell aria-hidden="true" />
             {collapsed && notificationCount > 0 ? (
               <span
                 aria-hidden="true"
@@ -258,7 +264,7 @@ export function ProjectsSidebar({
               {notificationCount > 0 ? (
                 <span
                   data-slot="notification-badge"
-                  className="bg-warn-soft text-fg text-caption flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 font-medium tabular-nums"
+                  className="projects-nav-badge"
                 >
                   {displayCount(notificationCount)}
                 </span>
@@ -268,26 +274,26 @@ export function ProjectsSidebar({
         </Link>
       </div>
 
-      <div className="border-line mt-2 border-t pt-2">
+      <div className="border-line mt-3 border-t pt-3">
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`Account: ${user.name}`}
             className={cn(
-              'hover:bg-fg/[0.05] focus-visible:outline-info flex w-full items-center gap-2 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+              'hover:bg-hover focus-visible:outline-info rounded-control flex w-full items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
               collapsed ? 'justify-center px-0 py-1' : 'px-1.5 py-1.5'
             )}
           >
             <span
               aria-hidden="true"
-              className="bg-surface-2 text-fg-muted flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[11px] font-semibold"
+              className="bg-secondary text-fg-body ring-surface outline-line text-tiny flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ring-2 outline-1"
             >
               {user.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={user.avatar}
                   alt=""
-                  width={28}
-                  height={28}
+                  width={36}
+                  height={36}
                   className="size-full object-cover"
                 />
               ) : (
@@ -297,17 +303,17 @@ export function ProjectsSidebar({
             {!collapsed ? (
               <>
                 <span className="min-w-0 flex-1 text-left">
-                  <span className="text-fg block truncate text-[12.5px] leading-4 font-medium">
+                  <span className="text-fg text-small block truncate leading-[18px] font-medium">
                     {user.name}
                   </span>
-                  <span className="text-fg-muted block truncate text-[11px] leading-4">
+                  <span className="text-fg-subtle text-tiny block truncate leading-4">
                     {currentOrg.name ?? 'Organization'}
                     {orgRole ? ` · ${orgRole}` : ''}
                   </span>
                 </span>
-                <ChevronsUpDown
+                <MoreHorizontalIcon
                   aria-hidden="true"
-                  className="text-fg-subtle size-3.5 shrink-0"
+                  className="text-fg-subtle size-4 shrink-0"
                 />
               </>
             ) : null}
@@ -320,7 +326,7 @@ export function ProjectsSidebar({
               <>
                 <div
                   aria-hidden="true"
-                  className="text-fg-muted px-2.5 pt-1 pb-1 text-[11px] font-medium"
+                  className="text-fg-muted text-tiny px-2.5 pt-1 pb-1 font-medium"
                 >
                   Organization
                 </div>
@@ -329,7 +335,7 @@ export function ProjectsSidebar({
                   return (
                     <ProjectsMenuItem
                       key={org.id}
-                      onSelect={() => handleSelectOrg(org.id)}
+                      onClick={() => handleSelectOrg(org.id)}
                     >
                       <span
                         aria-hidden="true"
@@ -342,9 +348,7 @@ export function ProjectsSidebar({
                         {org.name ?? 'Organization'}
                       </span>
                       {current ? (
-                        <span className="text-fg-muted text-[11px]">
-                          Current
-                        </span>
+                        <span className="text-fg-muted text-tiny">Current</span>
                       ) : null}
                     </ProjectsMenuItem>
                   )
@@ -364,7 +368,7 @@ export function ProjectsSidebar({
             </ProjectsMenuItem>
             {uiFeatures.themeSwitcher ? (
               <ProjectsMenuItem
-                onSelect={() =>
+                onClick={() =>
                   setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
                 }
               >
@@ -378,7 +382,7 @@ export function ProjectsSidebar({
                   : 'Switch to dark theme'}
               </ProjectsMenuItem>
             ) : null}
-            <ProjectsMenuItem onSelect={handleSignOut}>
+            <ProjectsMenuItem onClick={handleSignOut}>
               <LogOut aria-hidden="true" className="text-fg-muted size-4" />
               Sign out
             </ProjectsMenuItem>

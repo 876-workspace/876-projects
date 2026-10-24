@@ -217,10 +217,7 @@ export function PlanWorkForm({
         />
       ) : null}
       <div className="flex flex-col gap-1">
-        <label
-          htmlFor="work-action"
-          className="text-fg text-[12.5px] font-medium"
-        >
+        <label htmlFor="work-action" className="text-fg text-small font-medium">
           Action
         </label>
         <ProjectsNativeSelect
@@ -254,7 +251,7 @@ export function PlanWorkForm({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="work-titles"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Issue titles · one per line, up to 20
             </label>
@@ -268,7 +265,7 @@ export function PlanWorkForm({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="work-type"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Work item type
             </label>
@@ -285,7 +282,7 @@ export function PlanWorkForm({
                 </option>
               ))}
             </ProjectsNativeSelect>
-            <p className="text-fg-muted mt-1 text-[11.5px]">
+            <p className="text-fg-muted text-caption mt-1">
               Every new issue uses this configured type; it is submitted for
               each row.
             </p>
@@ -293,7 +290,7 @@ export function PlanWorkForm({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="work-milestone"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               {milestoneNoun}
             </label>
@@ -311,7 +308,7 @@ export function PlanWorkForm({
                 </option>
               ))}
             </ProjectsNativeSelect>
-            <p className="text-fg-muted mt-1 text-[11.5px]">
+            <p className="text-fg-muted text-caption mt-1">
               {planMilestoneIds.length === 1
                 ? `Preselected from this Plan’s single linked ${milestoneLower}.`
                 : planMilestoneIds.length > 1
@@ -343,21 +340,21 @@ export function PlanWorkForm({
             allowAllProjects={false}
             showSearchHint
           />
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             This creates a new canonical revision from this Plan. Existing Run
             pins keep their exact revision.
           </p>
         </>
       ) : action === 'create-milestone' ? (
         <>
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             Create a {milestoneNoun} for an observable result spanning several
             Issues.
           </p>
           <div className="flex flex-col gap-1">
             <label
               htmlFor="milestone-name"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Milestone
             </label>
@@ -371,7 +368,7 @@ export function PlanWorkForm({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="milestone-key"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               {milestoneNoun} key
             </label>
@@ -386,7 +383,7 @@ export function PlanWorkForm({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="milestone-description"
-              className="text-fg text-[12.5px] font-medium"
+              className="text-fg text-small font-medium"
             >
               Description (optional)
             </label>
@@ -400,7 +397,7 @@ export function PlanWorkForm({
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="milestone-start"
-                className="text-fg text-[12.5px] font-medium"
+                className="text-fg text-small font-medium"
               >
                 Start date (optional)
               </label>
@@ -413,7 +410,7 @@ export function PlanWorkForm({
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="milestone-target"
-                className="text-fg text-[12.5px] font-medium"
+                className="text-fg text-small font-medium"
               >
                 Target date (optional)
               </label>
@@ -430,7 +427,7 @@ export function PlanWorkForm({
         <div className="flex flex-col gap-1">
           <label
             htmlFor="work-target"
-            className="text-fg text-[12.5px] font-medium"
+            className="text-fg text-small font-medium"
           >
             Milestone
           </label>

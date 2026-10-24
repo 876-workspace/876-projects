@@ -67,8 +67,8 @@ export function CloneMilestoneForm({
         />
       ) : null}
       <div className="border-line border-y py-3">
-        <p className="text-fg text-[13px] font-medium">Clone configuration</p>
-        <p className="text-fg-muted mt-1 text-[12.5px]">
+        <p className="text-fg text-small font-medium">Clone configuration</p>
+        <p className="text-fg-muted text-small mt-1">
           Description, owner, dates, order and Milestone custom-field values are
           copied. Work items, comments and activity are not copied. The new
           Milestone starts open.

@@ -69,7 +69,7 @@ export async function CapturesData({
               captures.map((capture) => (
                 <tr key={capture.id}>
                   <td>
-                    <span className="text-fg block text-[12.5px] font-medium">
+                    <span className="text-fg text-small block font-medium">
                       {capture.title}
                     </span>
                     {canEdit && capture.status === 'inbox' ? (
@@ -85,7 +85,7 @@ export async function CapturesData({
                       {capture.status}
                     </StatusDot>
                   </td>
-                  <td className="font-mono text-[11.5px]">
+                  <td className="text-caption font-mono">
                     {capture.projectId ?? '—'}
                   </td>
                 </tr>
@@ -95,14 +95,14 @@ export async function CapturesData({
         </div>
         <div className="sm:hidden">
           {captures.length === 0 ? (
-            <p className="text-fg-muted py-8 text-center text-[12.5px]">
+            <p className="text-fg-muted text-small py-8 text-center">
               No captures
             </p>
           ) : (
             <ul className="divide-line divide-y">
               {captures.map((capture) => (
                 <li key={capture.id} className="py-3">
-                  <p className="text-fg text-[13px] font-medium">
+                  <p className="text-fg text-small font-medium">
                     {capture.title}
                   </p>
                   <p className="text-fg-muted mt-0.5 line-clamp-2 text-xs">

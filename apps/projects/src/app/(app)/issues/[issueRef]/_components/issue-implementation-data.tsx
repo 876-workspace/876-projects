@@ -57,7 +57,7 @@ export async function IssueImplementationData({
       <ProjectsSection aria-label="Runs" className="min-w-0">
         <ProjectsSectionHeader title="Runs" />
         <ProjectsCard>
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             No Runs yet. Runs appear here when an agent starts work on this
             issue.
           </p>
@@ -75,12 +75,12 @@ export async function IssueImplementationData({
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3
-                    className="text-fg truncate text-[13px] font-medium"
+                    className="text-fg text-small truncate font-medium"
                     title={run.title}
                   >
                     {run.title}
                   </h3>
-                  <p className="text-fg-muted mt-1 font-mono text-[11.5px]">
+                  <p className="text-fg-muted text-caption mt-1 font-mono">
                     Run #{run.number}
                   </p>
                 </div>
@@ -89,7 +89,7 @@ export async function IssueImplementationData({
                 </StatusDot>
               </div>
               {run.id === latestRun?.id && latestRunIsTerminal ? (
-                <p className="text-fg-muted mt-2 text-[11.5px]">
+                <p className="text-fg-muted text-caption mt-2">
                   Tracking:{' '}
                   {trackingContext && !trackingContext.error
                     ? trackingContext.data.trackingHealth.status.replaceAll(
@@ -100,19 +100,19 @@ export async function IssueImplementationData({
                 </p>
               ) : null}
               {run.workingBranch ? (
-                <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
+                <p className="text-fg-muted text-caption mt-2 font-mono break-all">
                   {run.workingBranch}
                   {run.baseBranch ? ` → ${run.baseBranch}` : ''}
                 </p>
               ) : null}
               {run.completionSummary ? (
-                <p className="text-fg-muted mt-2 line-clamp-2 max-w-[78ch] text-[12.5px] leading-6">
+                <p className="text-fg-muted text-small mt-2 line-clamp-2 max-w-[78ch] leading-6">
                   {run.completionSummary}
                 </p>
               ) : null}
               <Link
                 href={`/delivery/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
-                className="focus-visible:outline-info text-fg mt-2 inline-flex min-h-8 items-center rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="focus-visible:outline-info text-fg text-small mt-2 inline-flex min-h-8 items-center rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 View run details
               </Link>

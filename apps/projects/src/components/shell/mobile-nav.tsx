@@ -84,7 +84,7 @@ export function MobileNav({
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="bg-primary text-primary-fg flex size-9 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold"
+              className="bg-primary text-primary-fg text-heading flex size-9 shrink-0 items-center justify-center rounded-xl font-semibold"
             >
               P
             </span>
@@ -150,7 +150,7 @@ export function MobileNav({
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     aria-label={`Organization: ${currentOrg.name ?? 'Organization'}`}
-                    className="border-line bg-surface text-fg focus-visible:outline-info flex h-8 max-w-48 items-center gap-2 rounded-[9px] border px-2.5 text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="border-line bg-surface text-fg focus-visible:outline-info text-caption flex h-8 max-w-48 items-center gap-2 rounded-[9px] border px-2.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <span className="min-w-0 flex-1 truncate">
                       {currentOrg.name ?? 'Organization'}
@@ -162,7 +162,7 @@ export function MobileNav({
                       return (
                         <ProjectsMenuItem
                           key={org.id}
-                          onSelect={() => handleSelectOrg(org.id)}
+                          onClick={() => handleSelectOrg(org.id)}
                         >
                           <span
                             aria-hidden="true"

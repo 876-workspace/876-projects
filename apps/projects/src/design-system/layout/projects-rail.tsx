@@ -36,7 +36,7 @@ export function ProjectsRailSection({
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((current) => !current)}
-          className="focus-visible:outline-info hover:bg-fg/[0.04] flex h-10 w-full cursor-pointer items-center gap-2 px-3.5 text-left text-[12.5px] font-medium focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="focus-visible:outline-info hover:bg-fg/[0.04] text-small flex h-10 w-full cursor-pointer items-center gap-2 px-3.5 text-left font-medium focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <ChevronRightIcon
             aria-hidden="true"
@@ -46,7 +46,7 @@ export function ProjectsRailSection({
             )}
           />
           <span className="text-fg">{title}</span>
-          <span className="text-fg-muted ml-auto min-w-0 truncate text-[11.5px] font-normal">
+          <span className="text-fg-muted text-caption ml-auto min-w-0 truncate font-normal">
             {summary}
           </span>
         </button>
@@ -83,14 +83,14 @@ export function ProjectsIssueRefRow({
 }) {
   const label = stateName ?? stateCategory
   return (
-    <div className="group hover:bg-fg/[0.04] flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5 text-[12.5px]">
+    <div className="group hover:bg-fg/[0.04] text-small flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5">
       <StatusDot
         tone={toneForStateCategory(stateCategory, waiting)}
         label={label}
       />
       <Link
         href={href}
-        className="focus-visible:outline-info shrink-0 rounded-sm font-mono text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info text-caption shrink-0 rounded-sm font-mono hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {identifier}
       </Link>

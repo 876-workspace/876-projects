@@ -109,7 +109,7 @@ export function MilestoneCustomFieldsForm({
   return (
     <section aria-label="Custom fields form" className="flex flex-col gap-4">
       <div>
-        <h2 className="text-fg text-[13.5px] font-medium">Custom fields</h2>
+        <h2 className="text-fg text-small font-medium">Custom fields</h2>
         <p className="text-fg-muted mt-1 text-xs">
           Milestone-specific workspace fields.
         </p>
@@ -136,7 +136,7 @@ export function MilestoneCustomFieldsForm({
                 disabled={!canEdit || pending}
               />
             ) : field.fieldType === 'boolean' ? (
-              <label className="text-fg flex items-center gap-2 text-[12.5px]">
+              <label className="text-fg text-small flex items-center gap-2">
                 <input
                   id={id}
                   type="checkbox"

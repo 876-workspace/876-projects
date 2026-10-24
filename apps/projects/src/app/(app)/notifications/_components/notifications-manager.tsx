@@ -61,7 +61,7 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
         />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-fg-muted text-[12.5px]">
+        <p role="status" className="text-fg-muted text-small">
           {unread.length === 0
             ? 'All caught up'
             : `${unread.length} unread notification${unread.length === 1 ? '' : 's'}`}
@@ -94,7 +94,7 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
               key={notification.id}
               className="flex flex-wrap items-center gap-2"
             >
-              <span className="text-fg-muted min-w-0 flex-1 truncate text-[11.5px]">
+              <span className="text-fg-muted text-caption min-w-0 flex-1 truncate">
                 {notification.title}
               </span>
               <ProjectsButton

@@ -111,7 +111,7 @@ export default async function RecordDetailPage({ params }: Props) {
             footer={`${(links.data?.data ?? []).length} links in this view`}
           >
             {(links.data?.data ?? []).length === 0 ? (
-              <p className="text-fg-muted py-12 text-center text-[12.5px]">
+              <p className="text-fg-muted text-small py-12 text-center">
                 No links yet. Link this record to work items, projects, or other
                 records.
               </p>
@@ -120,10 +120,10 @@ export default async function RecordDetailPage({ params }: Props) {
                 {(links.data?.data ?? []).map((link) => (
                   <li
                     key={link.id}
-                    className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                    className="text-small flex items-baseline justify-between gap-3 py-2"
                   >
                     <span className="text-fg font-medium">{link.relation}</span>
-                    <span className="text-fg-muted text-[11.5px]">
+                    <span className="text-fg-muted text-caption">
                       {link.targetType} · {link.targetId}
                     </span>
                   </li>

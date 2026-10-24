@@ -49,7 +49,7 @@ export function ReasoningChip({ effort }: { effort: string }) {
     <span
       data-testid="agent-reasoning"
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px]',
+        'text-tiny inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5',
         strong ? 'bg-warn-soft text-fg' : 'bg-surface-2 text-fg-muted'
       )}
     >
@@ -235,7 +235,7 @@ export function AgentRow({
       <span
         data-testid="agent-model-name"
         title={model.name}
-        className="text-fg col-start-2 row-start-1 line-clamp-2 min-w-0 text-[13px] font-medium break-words @min-[34rem]:flex-1 @min-[34rem]:basis-24 @min-[34rem]:text-sm"
+        className="text-fg text-small col-start-2 row-start-1 line-clamp-2 min-w-0 font-medium break-words @min-[34rem]:flex-1 @min-[34rem]:basis-24 @min-[34rem]:text-sm"
       >
         {model.name}
       </span>

@@ -67,7 +67,7 @@ export async function ProjectTimeData({
           description={loadError.message}
         />
       ) : null}
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         Project time reads from the shared Time service with parent project{' '}
         {projectName}.
       </p>

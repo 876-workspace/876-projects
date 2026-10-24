@@ -92,7 +92,7 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
         />
       ) : null}
       {saved ? (
-        <p role="status" className="text-good text-[12.5px] font-medium">
+        <p role="status" className="text-good text-small font-medium">
           Rule saved.
         </p>
       ) : null}

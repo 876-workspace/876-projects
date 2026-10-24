@@ -138,7 +138,7 @@ export function ActiveRefresh({
         />
       ) : null}
       {items.length === 0 && !error ? (
-        <p className="text-fg-muted text-[12.5px]">Nothing active right now</p>
+        <p className="text-fg-muted text-small">Nothing active right now</p>
       ) : null}
       {items.length > 0 ? (
         <ul className="divide-line divide-y">
@@ -147,49 +147,49 @@ export function ActiveRefresh({
               key={item.issue.id}
               className="min-w-0 space-y-1 py-3 first:pt-0"
             >
-              <div className="text-fg flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
-                <span className="text-info text-[11.5px] font-semibold">
+              <div className="text-fg text-small flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-info text-caption font-semibold">
                   {item.project.key}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="text-fg-subtle text-[11.5px]"
+                  className="text-fg-subtle text-caption"
                 >
                   ·
                 </span>
                 {item.milestone ? (
                   <Link
                     href={`/milestones/${item.milestone.id}`}
-                    className={`${linkClass} text-[11.5px]`}
+                    className={`${linkClass} text-caption`}
                   >
                     {item.milestone.name}
                   </Link>
                 ) : (
-                  <span className="text-fg-muted text-[11.5px]">
+                  <span className="text-fg-muted text-caption">
                     No Milestone
                   </span>
                 )}
                 <span
                   aria-hidden="true"
-                  className="text-fg-subtle text-[11.5px]"
+                  className="text-fg-subtle text-caption"
                 >
                   ·
                 </span>
                 {item.cycle ? (
                   <Link
                     href={`/cycles/${item.cycle.id}`}
-                    className={`${linkClass} text-[11.5px]`}
+                    className={`${linkClass} text-caption`}
                   >
                     {item.cycle.name}
                   </Link>
                 ) : (
-                  <span className="text-fg-muted text-[11.5px]">
+                  <span className="text-fg-muted text-caption">
                     No cycle assigned
                   </span>
                 )}
                 <span
                   aria-hidden="true"
-                  className="text-fg-subtle text-[11.5px]"
+                  className="text-fg-subtle text-caption"
                 >
                   ·
                 </span>
@@ -201,26 +201,26 @@ export function ActiveRefresh({
                 </Link>
                 <span className="min-w-0 break-words">{item.issue.title}</span>
                 {item.lifecycleView ? (
-                  <span className="text-fg-muted text-[11.5px]">
+                  <span className="text-fg-muted text-caption">
                     {item.lifecycleView.label}
                   </span>
                 ) : null}
                 {item.blocked ? (
-                  <span className="text-bad text-[11.5px] font-medium">
+                  <span className="text-bad text-caption font-medium">
                     Blocked
                   </span>
                 ) : null}
                 {item.run ? (
                   <Link
                     href={`/delivery/runs/${item.run.id}`}
-                    className={`${linkClass} text-fg-muted text-[11.5px]`}
+                    className={`${linkClass} text-fg-muted text-caption`}
                   >
                     Run #{item.run.number} · {item.run.status}
                   </Link>
                 ) : null}
               </div>
               {item.run?.title ? (
-                <p className="text-fg-muted min-w-0 text-[11.5px] break-words">
+                <p className="text-fg-muted text-caption min-w-0 break-words">
                   {item.run.title}
                 </p>
               ) : null}
@@ -233,7 +233,7 @@ export function ActiveRefresh({
                     <Link
                       key={entity.id}
                       href={`/projects/${encodeURIComponent(item.project.id)}/docs/maintain/entities/${encodeURIComponent(entity.key)}`}
-                      className={`${linkClass} border-line rounded-md border px-2 py-0.5 text-[11.5px] no-underline hover:underline`}
+                      className={`${linkClass} border-line text-caption rounded-md border px-2 py-0.5 no-underline hover:underline`}
                     >
                       {entity.name}
                     </Link>
@@ -241,7 +241,7 @@ export function ActiveRefresh({
                 </div>
               ) : null}
               {item.currentStep || item.taskCounts.total > 0 || item.branch ? (
-                <div className="text-fg-muted flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
+                <div className="text-fg-muted text-caption flex min-w-0 flex-wrap gap-x-3 gap-y-1">
                   {item.currentStep ? (
                     <span className="min-w-0 break-words">
                       Step
@@ -275,7 +275,7 @@ export function ActiveRefresh({
                 item.verification.pending +
                 item.verification.skipped >
               0 ? (
-                <p className="text-fg-muted text-[11.5px]">
+                <p className="text-fg-muted text-caption">
                   Verification: {item.verification.passed} passed ·{' '}
                   {item.verification.failed} failed ·{' '}
                   {item.verification.pending} pending ·{' '}
@@ -290,7 +290,7 @@ export function ActiveRefresh({
                   {item.activeExecutions.map((execution) => (
                     <li
                       key={execution.id}
-                      className="text-fg-muted min-w-0 text-[11.5px]"
+                      className="text-fg-muted text-caption min-w-0"
                     >
                       <Link
                         href={`/delivery/executions/${execution.id}`}

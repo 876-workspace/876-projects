@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Guards the Projects shell contract (see ./projects.css): below 1024px the
- * canvas goes full-bleed with a sticky sidebar; at 1024px and up the app
- * lives inside a rounded shell on the backdrop with its own scroll region.
- * Page roots must not re-add gutters.
+ * Guards the Projects shell contract (see ./projects.css): the workspace is
+ * full-bleed at every width with a sticky sidebar. There is no framed shell,
+ * outer backdrop, application radius, or application shadow, and page roots
+ * must not re-add gutters.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -26,23 +26,22 @@ function mobileCss(): string {
   return css.slice(0, css.indexOf('@media (min-width: 40rem)'))
 }
 
+function readTokensCss(): string {
+  return readFileSync(join(here, 'tokens.css'), 'utf8')
+}
+
 function readGlobalsCss(): string {
   return readFileSync(join(here, '..', '..', 'app', 'globals.css'), 'utf8')
 }
 
 describe('Projects shell contract', () => {
-  it('frames the app in a rounded shell on wide desktop', () => {
+  it('never frames the app in a rounded shell', () => {
     const css = readFrameCss()
-    const shell = css.slice(css.indexOf('@media (min-width: 64rem)'))
 
-    expect(shell).toMatch(
-      /\.projects-root\s*{[^}]*border-radius:\s*var\(--projects-radius-shell\)/s
-    )
-    expect(shell).toMatch(/\.projects-root\s*{[^}]*overflow:\s*hidden/s)
-    expect(shell).toMatch(
-      /\.projects-root\s*{[^}]*box-shadow:\s*var\(--projects-shadow-shell\)/s
-    )
-    expect(shell).toMatch(/\.projects-main\s*{[^}]*overflow-y:\s*auto/s)
+    expect(css).not.toContain('@media (min-width: 64rem)')
+    expect(css).not.toMatch(/\.projects-root\s*{[^}]*border-radius/s)
+    expect(css).not.toMatch(/\.projects-root\s*{[^}]*box-shadow/s)
+    expect(css).not.toMatch(/\.projects-root\s*{[^}]*margin/s)
   })
 
   it('keeps the sidebar stuck beside full-bleed content', () => {
@@ -51,15 +50,19 @@ describe('Projects shell contract', () => {
     expect(desktop).toMatch(/\.projects-root\s*{[^}]*display:\s*flex/s)
     expect(desktop).toMatch(/\.projects-sidebar\s*{[^}]*position:\s*sticky/s)
     expect(desktop).toMatch(/\.projects-sidebar\s*{[^}]*height:\s*100dvh/s)
-    expect(desktop).toMatch(/\.projects-sidebar\s*{[^}]*width:\s*176px/s)
+    expect(desktop).toMatch(
+      /\.projects-sidebar\s*{[^}]*width:\s*var\(--projects-sidebar-width\)/s
+    )
+    expect(readTokensCss()).toContain('--projects-sidebar-width: 212px;')
   })
 
   it('keeps one shell inset instead of stacked page gutters', () => {
     const desktop = desktopCss()
 
     expect(desktop).toMatch(
-      /\.projects-main\s*{[^}]*padding:\s*20px 24px 32px/s
+      /\.projects-main\s*{[^}]*padding:\s*var\(--projects-workspace-pad-top\) var\(--projects-workspace-pad-x\)/s
     )
+    expect(readTokensCss()).toContain('--projects-workspace-pad-x: 28px;')
     expect(desktop).toMatch(/\.projects-page\s*{[^}]*padding:\s*0/s)
     expect(desktop).not.toContain('--projects-mobile-safe-top')
   })

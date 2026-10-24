@@ -207,14 +207,14 @@ export function AttachmentsPanel({
             {existingFiles.map((file) => (
               <li
                 key={file.fileId}
-                className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+                className="text-fg text-small flex flex-wrap items-center justify-between gap-3"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">
                     {file.name}
                   </span>
                   {file.sizeBytes === null ? null : (
-                    <span className="text-fg-muted block text-[11.5px]">
+                    <span className="text-fg-muted text-caption block">
                       {formatBytes(file.sizeBytes)}
                     </span>
                   )}
@@ -235,13 +235,13 @@ export function AttachmentsPanel({
         ) : null}
 
         {uploading ? (
-          <p role="status" className="text-fg-muted text-[12.5px]">
+          <p role="status" className="text-fg-muted text-small">
             {`Uploading ${Math.round(fraction * 100)}%`}
           </p>
         ) : null}
 
         {rows.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             No files yet. Add a file to share it with the team.
           </p>
         ) : (
@@ -249,11 +249,11 @@ export function AttachmentsPanel({
             {rows.map((row) => (
               <li
                 key={row.linkId}
-                className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+                className="text-fg text-small flex flex-wrap items-center justify-between gap-3"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{row.name}</span>
-                  <span className="text-fg-muted block text-[11.5px]">
+                  <span className="text-fg-muted text-caption block">
                     {rowMeta(row)}
                   </span>
                 </span>

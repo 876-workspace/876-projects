@@ -97,7 +97,7 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
             >
               <Link
                 href={`${hrefBase.replace(/\/$/, '')}/${encodeURIComponent(rule.id)}`}
-                className="text-fg focus-visible:outline-info min-w-0 flex-1 truncate rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="text-fg focus-visible:outline-info text-small min-w-0 flex-1 truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {rule.name}
               </Link>

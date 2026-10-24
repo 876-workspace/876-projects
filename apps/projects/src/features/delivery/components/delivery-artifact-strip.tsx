@@ -2,11 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import type {
-  Execution,
-  Plan,
-  PlanPageSummary,
-} from '@876/projects/contracts'
+import type { Execution, Plan, PlanPageSummary } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
 import {
   documentKindLabel,
@@ -78,14 +74,14 @@ function ArtifactReader({
           {page.planStanding ? (
             <Link
               href={`/projects/${encodeURIComponent(page.projectId)}/plans/${encodeURIComponent(page.id)}`}
-              className="focus-visible:outline-info text-info rounded-sm text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="focus-visible:outline-info text-info text-caption rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               Open plan
             </Link>
           ) : null}
         </div>
       </div>
-      <p className="text-fg-muted mb-4 text-[11.5px]">
+      <p className="text-fg-muted text-caption mb-4">
         {documentKindLabel(page.kind)} · Updated{' '}
         {formatDateTime(page.updatedAt)} ·{' '}
         {detail
@@ -93,7 +89,7 @@ function ArtifactReader({
           : 'Loading revision'}
       </p>
       {detail ? (
-        <div className="text-fg-muted mb-4 text-[11.5px]">
+        <div className="text-fg-muted text-caption mb-4">
           <DeliveryAuthor
             execution={
               executions.find(
@@ -115,7 +111,7 @@ function ArtifactReader({
       {detail ? (
         <Markdown content={normalizeDocumentNewlines(detail.page.body)} />
       ) : !error ? (
-        <p role="status" className="text-fg-muted text-[12.5px]">
+        <p role="status" className="text-fg-muted text-small">
           Loading document…
         </p>
       ) : null}
@@ -202,7 +198,7 @@ export function DeliveryArtifactStrip({
   return (
     <div className="flex flex-col gap-3">
       {!documents.length ? (
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           No linked documents yet. Specifications, architecture notes and other
           documents linked to this work appear here.
         </p>
@@ -223,13 +219,13 @@ export function DeliveryArtifactStrip({
                   }
                   className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
                 >
-                  <span className="text-fg-muted block text-[11px] tracking-wide uppercase">
+                  <span className="text-fg-muted text-tiny block tracking-wide uppercase">
                     {documentKindLabel(item.kind)}
                   </span>
-                  <span className="text-fg mt-1 block text-[12.5px] font-medium">
+                  <span className="text-fg text-small mt-1 block font-medium">
                     {item.title}
                   </span>
-                  <span className="text-fg-muted mt-2 block text-[11.5px]">
+                  <span className="text-fg-muted text-caption mt-2 block">
                     Updated {formatDateTime(item.updatedAt)}
                   </span>
                 </button>
@@ -238,14 +234,14 @@ export function DeliveryArtifactStrip({
           )
           return group.title === 'Previous plans' ? (
             <details key={group.title}>
-              <summary className="text-fg mb-2 cursor-pointer text-[12.5px] font-medium">
+              <summary className="text-fg text-small mb-2 cursor-pointer font-medium">
                 Previous plans ({group.pages.length})
               </summary>
               {cards}
             </details>
           ) : (
             <section key={group.title}>
-              <h3 className="text-fg mb-2 text-[12.5px] font-medium">
+              <h3 className="text-fg text-small mb-2 font-medium">
                 {group.title}
               </h3>
               {cards}

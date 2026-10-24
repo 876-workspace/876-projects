@@ -101,7 +101,7 @@ describe('MilestoneDetailView', () => {
     expect(screen.getByText('1 of 4 issues complete · 25%')).toBeInTheDocument()
     const bar = screen.getByRole('progressbar', { name: 'Milestone progress' })
     expect(bar).toHaveAttribute('aria-valuenow', '25')
-    expect(container.querySelector('.rounded-card')).not.toBeNull()
+    expect(container.querySelector('.projects-card')).not.toBeNull()
   })
 
   it('renders activity events with actor labels and transitions', () => {

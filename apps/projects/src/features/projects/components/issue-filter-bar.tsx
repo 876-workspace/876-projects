@@ -402,7 +402,7 @@ function FilterSelect({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-fg-muted text-[11.5px] font-medium">{label}</span>
+      <span className="text-fg-muted text-caption font-medium">{label}</span>
       <ProjectsNativeSelect
         value={value}
         onChange={(event) => onChange(event.target.value)}

@@ -25,9 +25,9 @@ export function ProjectsUnmappedFieldsTable({
       ) : (
         fields.map((field) => (
           <tr key={`${field.source}:${field.field}`}>
-            <td className="text-fg text-[12.5px]">{field.source}</td>
-            <td className="text-fg font-mono text-[11.5px]">{field.field}</td>
-            <td className="text-fg text-right text-[12.5px] tabular-nums">
+            <td className="text-fg text-small">{field.source}</td>
+            <td className="text-fg text-caption font-mono">{field.field}</td>
+            <td className="text-fg text-small text-right tabular-nums">
               {field.occurrences}
             </td>
           </tr>

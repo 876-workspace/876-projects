@@ -26,7 +26,7 @@ export function ProjectsRecordSummary({
   return (
     <div data-slot="record-summary" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-fg text-[13.5px] font-medium">{record.title}</h3>
+        <h3 className="text-fg text-small font-medium">{record.title}</h3>
         <ProjectsRecordStatusBadge
           statusKey={record.statusKey}
           statuses={statuses}
@@ -36,10 +36,10 @@ export function ProjectsRecordSummary({
         <dl className="border-line grid gap-x-6 gap-y-3 border-y py-4 sm:grid-cols-2">
           {fields.map((field) => (
             <div key={field.fieldKey}>
-              <dt className="text-fg-muted text-[11px] font-medium">
+              <dt className="text-fg-muted text-tiny font-medium">
                 {field.label}
               </dt>
-              <dd className="text-fg mt-1 text-[12.5px]">
+              <dd className="text-fg text-small mt-1">
                 {formatRecordValue(record.values[field.fieldKey])}
               </dd>
             </div>

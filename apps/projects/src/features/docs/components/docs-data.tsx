@@ -100,12 +100,12 @@ export async function DocsHomeData({
               )}
             </h3>
             {node?.page.summary ? (
-              <p className="text-fg-muted mt-2 text-[13px]">
+              <p className="text-fg-muted text-small mt-2">
                 {node.page.summary}
               </p>
             ) : null}
             {node?.children.length ? (
-              <ul className="mt-3 flex flex-col gap-2 text-[13px]">
+              <ul className="text-small mt-3 flex flex-col gap-2">
                 {node.children.map((child) => (
                   <li key={child.page.id}>
                     <Link
@@ -118,7 +118,7 @@ export async function DocsHomeData({
                 ))}
               </ul>
             ) : (
-              <p className="text-fg-muted mt-2 text-[12px]">
+              <p className="text-fg-muted text-caption mt-2">
                 No published pages in this category yet.
               </p>
             )}
@@ -132,10 +132,10 @@ export async function DocsHomeData({
               </Link>
             </h3>
             {page.summary ? (
-              <p className="text-fg-muted mt-2 text-[13px]">{page.summary}</p>
+              <p className="text-fg-muted text-small mt-2">{page.summary}</p>
             ) : null}
             {children.length ? (
-              <ul className="mt-3 flex flex-col gap-2 text-[13px]">
+              <ul className="text-small mt-3 flex flex-col gap-2">
                 {children.map((child) => (
                   <li key={child.page.id}>
                     <Link
@@ -181,7 +181,7 @@ export async function DocsNavData({
   )
   if (tree.length === 0)
     return (
-      <p className="text-fg-muted px-2 py-1 text-[13px]">No Docs pages yet.</p>
+      <p className="text-fg-muted text-small px-2 py-1">No Docs pages yet.</p>
     )
   const renderNodes = (nodes: ReturnType<typeof buildDocsTree>) => (
     <ul className="flex flex-col gap-0.5">
@@ -194,13 +194,13 @@ export async function DocsNavData({
             aria-current={active ? 'page' : undefined}
             className={
               active
-                ? 'bg-fg/[0.08] text-fg block flex-1 rounded-md px-2 py-1.5 text-[13px] font-medium'
-                : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg block flex-1 rounded-md px-2 py-1.5 text-[13px]'
+                ? 'bg-fg/[0.08] text-fg text-small block flex-1 rounded-md px-2 py-1.5 font-medium'
+                : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg text-small block flex-1 rounded-md px-2 py-1.5'
             }
           >
             {node.page.title}
             {node.page.incomplete ? (
-              <span className="text-fg-muted ml-2 text-[11px]">Incomplete</span>
+              <span className="text-fg-muted text-tiny ml-2">Incomplete</span>
             ) : null}
           </Link>
         )
@@ -214,7 +214,7 @@ export async function DocsNavData({
               <summary className="flex cursor-pointer list-none items-center gap-0.5 [&::-webkit-details-marker]:hidden">
                 <span
                   aria-hidden="true"
-                  className="text-fg-muted inline-block w-4 shrink-0 text-center text-[11px] transition-transform group-open:rotate-90"
+                  className="text-fg-muted text-tiny inline-block w-4 shrink-0 text-center transition-transform group-open:rotate-90"
                 >
                   ▸
                 </span>
@@ -291,16 +291,16 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
           />
         ) : null}
         {detail.incomplete ? (
-          <p className="text-fg-muted text-[12.5px]">Incomplete</p>
+          <p className="text-fg-muted text-small">Incomplete</p>
         ) : null}
         {stability ? (
-          <p className="text-fg-muted text-[12.5px]">{stability}</p>
+          <p className="text-fg-muted text-small">{stability}</p>
         ) : null}
         <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
           {detail.page.title}
         </h1>
         {detail.page.summary ? (
-          <p className="text-fg-muted mt-2 max-w-[68ch] text-[14.5px] leading-relaxed">
+          <p className="text-fg-muted text-body mt-2 max-w-[68ch] leading-relaxed">
             {detail.page.summary}
           </p>
         ) : null}
@@ -342,7 +342,7 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
           </section>
         ))}
       </div>
-      <footer className="text-fg-muted border-line mt-10 border-t pt-4 text-[12.5px]">
+      <footer className="text-fg-muted border-line text-small mt-10 border-t pt-4">
         <p>
           {verifiedAt
             ? `Last verified ${formatDateTime(verifiedAt)}`
@@ -427,12 +427,12 @@ export async function DocsEntityRelations({
           description={docs.error.message}
         />
       ) : null}
-      <p className="text-fg-muted text-[12.5px]">
+      <p className="text-fg-muted text-small">
         Part of {renderName(entity.name, entityHref, entity.id)}
         {parentName ? <> · in {parentName}</> : null}
       </p>
       {relations.length ? (
-        <ul className="mt-2 flex flex-col gap-1 text-[12.5px]">
+        <ul className="text-small mt-2 flex flex-col gap-1">
           {relations.slice(0, 8).map((relation) => (
             <li key={relation.id} className="text-fg-muted">
               {relation.type}{' '}
@@ -453,7 +453,7 @@ export function DocsToc({ detail }: { detail: DocsPageDetail }) {
   if (detail.sections.length === 0) return null
   return (
     <nav aria-label="On this page" className="min-w-0">
-      <p className="text-fg-muted px-2 text-[12px] font-medium tracking-wide uppercase">
+      <p className="text-fg-muted text-caption px-2 font-medium tracking-wide uppercase">
         On this page
       </p>
       <ul className="mt-1 flex flex-col gap-0.5">
@@ -461,7 +461,7 @@ export function DocsToc({ detail }: { detail: DocsPageDetail }) {
           <li key={section.id}>
             <a
               href={`#${section.key}`}
-              className="focus-visible:outline-info text-fg-muted hover:text-fg block rounded-md px-2 py-1 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="focus-visible:outline-info text-fg-muted hover:text-fg text-small block rounded-md px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {section.title}
             </a>
@@ -498,14 +498,14 @@ export async function DocsPrevNext({
       {prev ? (
         <Link
           href={docsPageHref(base, prev.key)}
-          className="text-fg-muted hover:text-fg text-[13.5px]"
+          className="text-fg-muted hover:text-fg text-small"
         >
           <span aria-hidden="true">← </span>Previous
-          <span className="text-fg mt-0.5 block text-[14.5px] font-medium">
+          <span className="text-fg text-body mt-0.5 block font-medium">
             {prev.title}
           </span>
           {prev.summary ? (
-            <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[12px]">
+            <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block">
               {prev.summary}
             </span>
           ) : null}
@@ -516,14 +516,14 @@ export async function DocsPrevNext({
       {next ? (
         <Link
           href={docsPageHref(base, next.key)}
-          className="text-fg-muted hover:text-fg text-right text-[13.5px]"
+          className="text-fg-muted hover:text-fg text-small text-right"
         >
           Next<span aria-hidden="true"> →</span>
-          <span className="text-fg mt-0.5 block text-[14.5px] font-medium">
+          <span className="text-fg text-body mt-0.5 block font-medium">
             {next.title}
           </span>
           {next.summary ? (
-            <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[12px]">
+            <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block">
               {next.summary}
             </span>
           ) : null}
@@ -571,11 +571,11 @@ export async function DocsSearchResults({
           <li key={`${item.pageId}:${item.sectionId ?? ''}`}>
             <Link
               href={href}
-              className={`${linkClass} text-[15px] font-medium`}
+              className={`${linkClass} text-heading font-medium`}
             >
               {item.sectionTitle ?? item.pageTitle}
             </Link>
-            <p className="text-fg-muted mt-0.5 text-[12.5px]">
+            <p className="text-fg-muted text-small mt-0.5">
               {item.pageTitle}
               {item.sectionTitle
                 ? ` · ${item.pageKey}`
@@ -590,7 +590,7 @@ export async function DocsSearchResults({
                     : 'text match'}
             </p>
             {item.pageSummary ? (
-              <p className="text-fg-muted mt-1 line-clamp-2 text-[13px]">
+              <p className="text-fg-muted text-small mt-1 line-clamp-2">
                 {item.pageSummary}
               </p>
             ) : null}

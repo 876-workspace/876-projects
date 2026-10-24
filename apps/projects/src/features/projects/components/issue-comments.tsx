@@ -176,7 +176,7 @@ export function IssueComments({
       <ProjectsSectionHeader title="Comments" />
       <ProjectsCard className="space-y-4">
         {items.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             No comments yet. Start the discussion below.
           </p>
         ) : (
@@ -210,9 +210,9 @@ export function IssueComments({
           className="border-line border-t pt-5"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
+            <h3 className="text-fg text-small font-medium">Add a comment</h3>
             <div className="flex items-center gap-2">
-              <span className="text-fg-muted text-[11.5px]">
+              <span className="text-fg-muted text-caption">
                 {richMode ? 'Rich text' : 'Markdown supported'}
               </span>
               <ProjectsButton
@@ -381,8 +381,8 @@ function CommentItem({
 
   return (
     <article className="border-line border-b py-4 first:pt-0 last:border-b-0">
-      <div className="text-fg-muted flex items-center justify-between gap-2 text-[11.5px]">
-        <span className="text-fg text-[12.5px] font-medium">{authorLabel}</span>
+      <div className="text-fg-muted text-caption flex items-center justify-between gap-2">
+        <span className="text-fg text-small font-medium">{authorLabel}</span>
         <div className="flex items-center gap-2">
           <time
             dateTime={new Date(comment.createdAt * 1000).toISOString()}

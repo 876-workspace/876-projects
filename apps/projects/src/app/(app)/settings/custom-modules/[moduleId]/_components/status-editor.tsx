@@ -98,7 +98,7 @@ export function ProjectsStatusEditor({
       <input type="hidden" name="statuses" value={serialized} readOnly />
 
       {statuses.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No statuses yet.</p>
+        <p className="text-fg-muted text-small">No statuses yet.</p>
       ) : null}
 
       <ul className="flex flex-col gap-3">

@@ -51,7 +51,7 @@ export function ProjectsInstantiateOptions({
 
   return (
     <fieldset>
-      <legend className="text-fg text-[12.5px] font-medium">
+      <legend className="text-fg text-small font-medium">
         Include in the new project
       </legend>
       <div className="mt-2 flex flex-col gap-2.5">
@@ -69,10 +69,10 @@ export function ProjectsInstantiateOptions({
               className="border-line-strong accent-primary mt-0.5 size-4 shrink-0 cursor-pointer rounded"
             />
             <span className="min-w-0">
-              <span className="text-fg block text-[12.5px] font-medium">
+              <span className="text-fg text-small block font-medium">
                 {option.label}
               </span>
-              <span className="text-fg-muted block text-[11.5px]">
+              <span className="text-fg-muted text-caption block">
                 {option.description}
               </span>
             </span>

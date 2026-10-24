@@ -36,7 +36,7 @@ export function CatalogFacts({
             key={fact.label}
             className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
           >
-            <dt className="text-fg-muted shrink-0 text-[11.5px]">
+            <dt className="text-fg-muted text-caption shrink-0">
               {fact.label}
             </dt>
             <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
@@ -55,15 +55,13 @@ export function OptionDescriptorsList({
 }) {
   if (bindings.length === 0)
     return (
-      <p className="text-fg-muted text-[12.5px]">
-        No harness exposure recorded.
-      </p>
+      <p className="text-fg-muted text-small">No harness exposure recorded.</p>
     )
   return (
     <ul className="flex flex-col gap-3">
       {bindings.map((binding) => (
         <li key={binding.id} className="min-w-0">
-          <p className="text-fg text-[12.5px] font-medium">
+          <p className="text-fg text-small font-medium">
             {'harnessKey' in binding ? (
               <Link
                 href={`/delivery/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
@@ -84,7 +82,7 @@ export function OptionDescriptorsList({
             </span>
           </p>
           {binding.optionDescriptors.length > 0 ? (
-            <ul className="text-fg-muted mt-1 flex flex-col gap-1 text-[12px]">
+            <ul className="text-fg-muted text-caption mt-1 flex flex-col gap-1">
               {binding.optionDescriptors.map((descriptor) => (
                 <li key={`${descriptor.semanticKey}:${descriptor.rawKey}`}>
                   {descriptor.semanticKey}
@@ -109,7 +107,7 @@ export function OptionDescriptorsList({
               ))}
             </ul>
           ) : (
-            <p className="text-fg-muted text-[12px]">
+            <p className="text-fg-muted text-caption">
               No runtime controls recorded.
             </p>
           )}

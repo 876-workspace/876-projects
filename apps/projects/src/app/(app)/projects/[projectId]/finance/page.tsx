@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { FinanceData } from '@/features/finance/components/finance-data'
@@ -10,9 +10,16 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectBreadcrumb } from '../_components/project-breadcrumb'
 import { ProjectTabs } from '../_components/project-tabs'
 
-export const metadata: Metadata = { title: 'Finance' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Finance')
+}
 
 type Props = {
   params: Promise<{ projectId: string }>
@@ -23,18 +30,17 @@ export default async function ProjectFinancePage({
   params,
   searchParams,
 }: Props) {
-  await requireAppAccess({ module: 'project-finance', permission: 'projects.view' })
+  await requireAppAccess({
+    module: 'project-finance',
+    permission: 'projects.view',
+  })
   await requireProjectsContext()
   const { projectId } = await params
   const period = resolvePeriod(await searchParams)
 
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
-        </Link>
-      </p>
+      <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <ProjectsPageHeader
         title="Finance"

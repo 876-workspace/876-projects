@@ -44,7 +44,7 @@ export function ProjectsAutomationRunTable({
       ) : (
         runs.map((run) => (
           <tr key={run.id}>
-            <td className="text-fg font-mono text-[11.5px]">{run.ruleId}</td>
+            <td className="text-fg text-caption font-mono">{run.ruleId}</td>
             <td>
               <StatusDot tone={statusTone(run.status)}>
                 {RUN_STATUS_LABELS[run.status]}
@@ -54,18 +54,18 @@ export function ProjectsAutomationRunTable({
               {run.errorCode === null ? (
                 <span className="text-fg-muted">—</span>
               ) : (
-                <span className="text-fg-muted font-mono text-[11.5px]">
+                <span className="text-fg-muted text-caption font-mono">
                   {run.errorCode}
                 </span>
               )}
             </td>
-            <td className="text-fg text-right text-[12.5px] tabular-nums">
+            <td className="text-fg text-small text-right tabular-nums">
               {run.attempt}
             </td>
-            <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+            <td className="text-fg-muted text-caption whitespace-nowrap">
               {formatTime(run.startedAt)}
             </td>
-            <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+            <td className="text-fg-muted text-caption whitespace-nowrap">
               {run.finishedAt === null ? (
                 <span>—</span>
               ) : (

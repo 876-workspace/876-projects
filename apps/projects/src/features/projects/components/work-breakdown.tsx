@@ -164,7 +164,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
 
               return (
                 <div key={group.key} className="flex flex-col gap-3">
-                  <h3 className="text-fg text-[13px] font-medium">
+                  <h3 className="text-fg text-small font-medium">
                     {group.label}
                   </h3>
                   {group.taskLists.map((item) => (
@@ -185,10 +185,10 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                                 href={issueHref(issue)}
                                 className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                               >
-                                <span className="text-fg-muted shrink-0 font-mono text-[11.5px]">
+                                <span className="text-fg-muted text-caption shrink-0 font-mono">
                                   {issue.identifier}
                                 </span>{' '}
-                                <span className="text-fg line-clamp-2 text-[13px] leading-5">
+                                <span className="text-fg text-small line-clamp-2 leading-5">
                                   {issue.title}
                                 </span>
                               </Link>
@@ -206,10 +206,10 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                             href={issueHref(issue)}
                             className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
-                            <span className="text-fg-muted shrink-0 font-mono text-[11.5px]">
+                            <span className="text-fg-muted text-caption shrink-0 font-mono">
                               {issue.identifier}
                             </span>{' '}
-                            <span className="text-fg line-clamp-2 text-[13px] leading-5">
+                            <span className="text-fg text-small line-clamp-2 leading-5">
                               {issue.title}
                             </span>
                           </Link>
@@ -238,7 +238,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
           ) : null}
 
           {!hasContent ? (
-            <p className="text-fg-muted text-[12.5px]">
+            <p className="text-fg-muted text-small">
               No task lists or work items yet.
             </p>
           ) : null}
@@ -252,7 +252,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
 
             return (
               <div key={group.key} className="flex flex-col gap-2">
-                <h3 className="text-fg text-[13px] font-medium">
+                <h3 className="text-fg text-small font-medium">
                   {group.label}
                 </h3>
 
@@ -266,14 +266,14 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-fg text-[12.5px] font-medium">
+                              <span className="text-fg text-small font-medium">
                                 {item.taskList.name}
                               </span>
                               {item.taskList.archivedAt ? (
                                 <StatusDot tone="neutral">Archived</StatusDot>
                               ) : null}
                             </div>
-                            <div className="text-fg-muted mt-0.5 text-[11.5px]">
+                            <div className="text-fg-muted text-caption mt-0.5">
                               {[
                                 item.taskList.ownerUserId
                                   ? (ownerLabels[item.taskList.ownerUserId] ??
@@ -338,7 +338,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                               <li key={issue.id}>
                                 <Link
                                   href={issueHref(issue)}
-                                  className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                  className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                                 >
                                   {issue.identifier} — {issue.title}
                                 </Link>
@@ -357,7 +357,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                       <li key={issue.id}>
                         <Link
                           href={issueHref(issue)}
-                          className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           {issue.identifier} — {issue.title}
                         </Link>

@@ -45,7 +45,7 @@ export function CycleIssues({
       />
       <ProjectsCard>
         {assignedIssues.length === 0 ? (
-          <div className="text-fg-muted text-[12.5px]">
+          <div className="text-fg-muted text-small">
             No work items assigned.
           </div>
         ) : (
@@ -53,7 +53,7 @@ export function CycleIssues({
             {assignedIssues.map((issue) => (
               <li
                 key={issue.id}
-                className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-[12.5px]"
+                className="text-small flex min-h-9 items-center justify-between gap-3 py-1.5"
               >
                 <Link
                   href={`/issues/${encodeURIComponent(issue.id)}`}

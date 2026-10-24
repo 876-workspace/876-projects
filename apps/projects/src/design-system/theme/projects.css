@@ -1,11 +1,13 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects design system: component classes for the standalone app shell,
-   page titles, and quiet data tables. These classes only ever reference
-   --projects-* tokens — never shared 876 variables or 876-* classes.
+   Projects design system: component classes for the app shell, page
+   headers, cards, toolbars, tabs, and data tables. These classes only ever
+   reference --projects-* tokens — never shared 876 variables or 876-*
+   classes. Geometry follows the Margin reference measured at 1280px.
    ───────────────────────────────────────────────────────────────────────── */
 
 /* ── Application workspace ───────────────────────────────────────────
-   The app fills the viewport; pages add structure inside the workspace. */
+   Full-bleed at every width: no outer backdrop, application radius, or
+   application shadow. Sidebar and workspace share one frame. */
 .projects-root {
   width: 100%;
   min-width: 0;
@@ -14,6 +16,10 @@
   color: var(--projects-fg-body);
   font-size: var(--projects-text-body);
   line-height: 1.5;
+}
+
+body {
+  background-color: var(--projects-frame);
 }
 
 .projects-sidebar {
@@ -30,22 +36,28 @@
   padding-bottom: var(--projects-mobile-content-bottom-clearance);
 }
 
-/* Migrated page roots: own their gutters on phones (the unframed main
-   panel provides none), none on desktop where the frame insets them. */
+/* Page roots own their gutters on phones (the main panel provides none) and
+   none on desktop, where the shell insets them. */
 .projects-page {
+  display: flex;
   min-width: 0;
+  flex-direction: column;
+  gap: var(--projects-stack-gap);
   padding: 16px 16px 0;
 }
 
-body {
-  background-color: var(--projects-frame);
+/* Page rhythm is owned here, deliberately unlayered so it outranks stray
+   mt-* / mb-* utilities on page children: every block on a page is spaced
+   by the one stack gap, and the page header adds its own 8px. */
+.projects-page > * {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 @media (min-width: 40rem) {
   .projects-root {
     display: flex;
     align-items: stretch;
-    min-height: 100dvh;
   }
 
   .projects-sidebar {
@@ -54,312 +66,671 @@ body {
     top: 0;
     height: 100dvh;
     flex-shrink: 0;
-    width: 176px;
+    width: var(--projects-sidebar-width);
   }
 
   .projects-sidebar[data-collapsed='true'] {
-    width: 60px;
+    width: var(--projects-sidebar-collapsed-width);
   }
 
   .projects-main {
-    min-width: 0;
-    flex: 1;
     /* The shell owns the page inset — page roots must not add their own
        outer gutters on desktop or the padding doubles up. */
-    padding: 20px 24px 32px;
+    padding: var(--projects-workspace-pad-top) var(--projects-workspace-pad-x)
+      var(--projects-workspace-pad-bottom) 16px;
   }
 
   .projects-page {
     padding: 0;
   }
-
-  /* The sidebar nav owns its scroll region; the thumb stays invisible
-     until hover so a scrolled list still advertises itself. */
-  .projects-sidebar nav {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  .projects-sidebar nav:hover {
-    scrollbar-color: rgb(0 0 0 / 0.15) transparent;
-  }
-
-  .projects-sidebar nav::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .projects-sidebar nav::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 999px;
-  }
-
-  .projects-sidebar nav:hover::-webkit-scrollbar-thumb {
-    background: rgb(0 0 0 / 0.15);
-  }
-
-  .projects-sidebar nav::-webkit-scrollbar-track {
-    background: transparent;
-  }
-}
-
-/* ── Framed desktop shell ──────────────────────────────────────────
-   At 1024px and up the app lives inside a rounded shell on the
-   backdrop; below that the canvas goes full-bleed. */
-@media (min-width: 64rem) {
-  body {
-    background-color: var(--projects-backdrop);
-  }
-
-  .projects-root {
-    min-height: 0;
-    height: calc(100dvh - 24px);
-    margin: 12px;
-    width: calc(100% - 24px);
-    border: 1px solid var(--projects-border);
-    border-radius: var(--projects-radius-shell);
-    background-color: var(--projects-frame);
-    box-shadow: var(--projects-shadow-shell);
-    overflow: hidden;
-  }
-
-  .projects-sidebar {
-    position: static;
-    height: auto;
-    width: 232px;
-  }
-
-  .projects-main {
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    padding: 28px 32px 40px;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(0 0 0 / 0.15) transparent;
-  }
-
-  .projects-main::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  .projects-main::-webkit-scrollbar-thumb {
-    background: rgb(0 0 0 / 0.15);
-    border-radius: 999px;
-  }
-
-  .projects-main::-webkit-scrollbar-track {
-    background: transparent;
-  }
-}
-
-/* ── Page titles ─────────────────────────────────────────────────────
-   A single strong title anchors the otherwise quiet workspace. */
-.projects-page-title {
-  color: var(--projects-fg);
-  font-size: var(--projects-text-title);
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.035em;
-}
-
-.projects-eyebrow {
-  color: var(--projects-fg-muted);
-  font-size: 12px;
-  line-height: 1.35;
-  font-weight: 500;
-}
-
-.projects-page-description {
-  color: var(--projects-fg-muted);
-  font-size: var(--projects-text-small);
-  line-height: 1.4;
 }
 
 /* ── Workspace sections ────────────────────────────────────────────
-   Gray is the workspace; cards are the content. Section headings belong
-   to the workspace, immediately above the card they describe. */
-/* Only the rhythm token lives here: layout utilities stay in the component
-   so responsive display classes keep composing. */
+   A section pairs one header with one card. The section *becomes* that
+   card — the header moves inside it, as in the reference — and the inner
+   card flattens. Sections without exactly one direct card keep the header
+   on the frame. Unlayered on purpose: the inner card's p-card utility
+   must lose to the flattening. */
 .projects-section {
   gap: var(--projects-section-header-gap);
 }
 
-.projects-section-header {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.projects-section-title {
-  color: var(--projects-fg);
-  font-size: var(--projects-text-section-title);
-  line-height: 1.25;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-
-.projects-section-detail {
-  color: var(--projects-fg-muted);
-  font-size: 12.5px;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.projects-section-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--projects-fg-muted);
-  font-size: 13px;
-  line-height: 1.4;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.projects-section-action:hover {
-  color: var(--projects-fg);
-}
-
-.projects-section-action:focus-visible {
-  outline: 2px solid var(--projects-info);
-  outline-offset: 2px;
-  border-radius: var(--projects-radius-sm);
-}
-
-/* ── Record tab rail ───────────────────────────────────────────────
-   One segmented surface for record navigation; the track scrolls
-   horizontally with edge fades instead of a visible scrollbar. */
-.projects-tab-rail {
-  min-width: 0;
-  max-width: 100%;
+.projects-section:has(> .projects-card):not(
+    :has(> .projects-card ~ .projects-card)
+  ),
+.projects-section:has(> .projects-table-card):not(
+    :has(> .projects-table-card ~ .projects-table-card)
+  ) {
   border: 1px solid var(--projects-border);
-  border-radius: var(--projects-radius-control);
-  background: var(--projects-sunken);
-  padding: 4px;
+  border-radius: var(--projects-radius-card);
+  background: var(--projects-card);
+  padding: var(--projects-card-padding);
 }
 
-.projects-tab-track {
-  display: flex;
-  min-width: 0;
-  align-items: stretch;
-  gap: 2px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+.projects-section:has(> .projects-card):not(
+    :has(> .projects-card ~ .projects-card)
+  )
+  > .projects-card,
+.projects-section:has(> .projects-table-card):not(
+    :has(> .projects-table-card ~ .projects-table-card)
+  )
+  > .projects-table-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
 }
 
-.projects-tab-track::-webkit-scrollbar {
-  display: none;
+.projects-section:has(> .projects-table-card)
+  > .projects-table-card
+  .projects-table-card-content {
+  padding: 0;
+  margin: 0 -10px;
 }
 
-.projects-tab-track[data-fade-left='true'][data-fade-right='true'] {
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 20px,
-    black calc(100% - 20px),
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black 20px,
-    black calc(100% - 20px),
-    transparent
-  );
+/* Everything from here to the status pill is a component class. It lives
+   in the components layer so a utility on the same element (p-0,
+   rounded-none, gap-2, …) still wins — unlayered CSS would beat every
+   Tailwind utility regardless of specificity. */
+@layer components {
+  /* ── Sidebar ─────────────────────────────────────────────────────────
+     34px rows, 13px labels, a charcoal pill for the active route. */
+  .projects-sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .projects-sidebar-nav:hover {
+    scrollbar-color: var(--projects-scrollbar) transparent;
+  }
+
+  .projects-nav-group-label {
+    padding: 18px 10px 6px;
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-tiny);
+    line-height: 1.3;
+    font-weight: 500;
+  }
+
+  .projects-nav-item {
+    display: flex;
+    height: 34px;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: var(--projects-radius-control);
+    color: var(--projects-fg-body);
+    font-size: var(--projects-text-small);
+    line-height: 1;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .projects-nav-item:hover {
+    background-color: var(--projects-hover);
+    color: var(--projects-fg);
+  }
+
+  .projects-nav-item[aria-current='page'] {
+    background-color: var(--projects-primary);
+    color: var(--projects-primary-fg);
+    font-weight: 500;
+    box-shadow: var(--projects-shadow-primary);
+  }
+
+  .projects-nav-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    stroke-width: 1.6;
+  }
+
+  .projects-sidebar[data-collapsed='true'] .projects-nav-item {
+    width: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .projects-nav-badge {
+    display: inline-flex;
+    min-width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-warning);
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  /* ── Page header ─────────────────────────────────────────────────────
+     Breadcrumb, one strong title, a quiet description; actions sit on the
+     header's baseline at the right. */
+  .projects-page-header {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 8px;
+  }
+
+  @media (min-width: 40rem) {
+    .projects-page-header {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+  }
+
+  .projects-breadcrumb {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    line-height: 1.35;
+  }
+
+  .projects-breadcrumb a:hover {
+    color: var(--projects-fg);
+  }
+
+  .projects-breadcrumb [aria-current='page'] {
+    color: var(--projects-fg-body);
+  }
+
+  .projects-page-title {
+    color: var(--projects-fg);
+    font-size: var(--projects-text-title);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  .projects-eyebrow {
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    line-height: 1.35;
+  }
+
+  .projects-page-description {
+    margin-top: 8px;
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
+    line-height: 1.45;
+  }
+
+  /* Phones: one swipeable row that bleeds to the screen edges instead of
+     wrapping into ragged lines; desktop: right-aligned on the header. */
+  .projects-page-actions {
+    display: flex;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .projects-page-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Controls keep their size and the row scrolls; nothing is squashed. */
+  .projects-page-actions > *,
+  .projects-toolbar > * {
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 40rem) {
+    .projects-page-actions {
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+  }
+
+  /* ── Cards ───────────────────────────────────────────────────────────
+     The card is the content unit: its title lives inside it. */
+  .projects-card {
+    min-width: 0;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-card);
+    background: var(--projects-card);
+  }
+
+  .projects-card-header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .projects-card-title {
+    color: var(--projects-fg);
+    font-size: var(--projects-text-card-title);
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .projects-card-description {
+    margin-top: 3px;
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    line-height: 1.4;
+  }
+
+  .projects-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .projects-section-title {
+    color: var(--projects-fg);
+    font-size: var(--projects-text-section-title);
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .projects-section-detail {
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projects-section-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--projects-fg-body);
+    font-size: var(--projects-text-small);
+    line-height: 1.4;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .projects-section-action:hover {
+    color: var(--projects-fg);
+  }
+
+  /* ── Toolbar panel ─────────────────────────────────────────────────
+     The reference drill-path bar: a low panel holding a muted label, white
+     chips, and a trailing action. Used for filter rows on list pages. */
+  .projects-toolbar {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 10px 12px 10px 16px;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-panel);
+    background: var(--projects-card);
+  }
+
+  @media (max-width: 39.99rem) {
+    .projects-toolbar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .projects-toolbar::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .projects-toolbar-label {
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    white-space: nowrap;
+  }
+
+  .projects-chip {
+    display: inline-flex;
+    height: 32px;
+    max-width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-control);
+    background: var(--projects-surface);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-micro);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .projects-chip:is(a, button):hover {
+    border-color: var(--projects-border-strong);
+    color: var(--projects-fg);
+  }
+
+  .projects-chip strong {
+    color: var(--projects-fg);
+    font-weight: 600;
+  }
+
+  .projects-chip[data-active='true'] {
+    border-color: color-mix(in oklab, var(--projects-warning) 30%, transparent);
+    background: var(--projects-warning-soft);
+    color: var(--projects-warning-fg);
+  }
+
+  .projects-chip[data-active='true'] strong {
+    color: inherit;
+  }
+
+  /* ── Segmented control ─────────────────────────────────────────────
+     View switches: one filled track, the selected segment raised white. */
+  .projects-segmented {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    height: var(--projects-control-height);
+    align-items: stretch;
+    gap: 2px;
+    padding: 3px;
+    overflow-x: auto;
+    border-radius: var(--projects-radius-control);
+    background: var(--projects-secondary);
+    scrollbar-width: none;
+  }
+
+  .projects-segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .projects-segment {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 11px;
+    border-radius: var(--projects-radius-sm);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-micro);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .projects-segment:hover {
+    color: var(--projects-fg);
+  }
+
+  .projects-segment[aria-current='true'],
+  .projects-segment[aria-current='page'],
+  .projects-segment[aria-pressed='true'] {
+    background: var(--projects-surface);
+    color: var(--projects-fg);
+    box-shadow: var(--projects-shadow-raised);
+  }
+
+  /* ── Record tabs ───────────────────────────────────────────────────
+     Section navigation inside a record: quiet underline tabs on a hairline.
+     The track scrolls horizontally on narrow screens with edge fades. */
+  .projects-tab-rail {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+    border-bottom: 1px solid var(--projects-border-strong);
+  }
+
+  .projects-tab-track {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    gap: 22px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .projects-tab-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .projects-tab {
+    position: relative;
+    display: inline-flex;
+    min-height: var(--projects-tab-height);
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color 180ms ease;
+  }
+
+  .projects-tab:hover {
+    color: var(--projects-fg);
+  }
+
+  .projects-tab[aria-current='page'] {
+    color: var(--projects-fg);
+  }
+
+  .projects-tab[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--projects-primary);
+  }
+
+  .projects-tab:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .projects-tab-track[data-fade-left='true'][data-fade-right='true'] {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 24px,
+      black calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 24px,
+      black calc(100% - 24px),
+      transparent
+    );
+  }
+
+  .projects-tab-track[data-fade-left='true']:not([data-fade-right='true']) {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 24px);
+    mask-image: linear-gradient(to right, transparent, black 24px);
+  }
+
+  .projects-tab-track[data-fade-right='true']:not([data-fade-left='true']) {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      black calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+  }
+
+  .projects-tab-rail .projects-tab-track:focus-within {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* ── Data tables ─────────────────────────────────────────────────────
+     Muted 11.5px headers, hairline row separators, ~48px rows. Hover and
+     selection lift the row into a raised white tile, as in the reference. */
+  .projects-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--projects-text-small);
+    line-height: 1.4;
+  }
+
+  .projects-table thead th {
+    height: 34px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--projects-border);
+    color: var(--projects-fg-subtle);
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .projects-table tbody td {
+    height: 48px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--projects-border);
+    color: var(--projects-fg);
+    vertical-align: middle;
+    background-clip: padding-box;
+    transition: background-color 120ms ease;
+  }
+
+  .projects-table tbody tr:last-child td {
+    border-bottom-color: transparent;
+  }
+
+  .projects-table tbody tr[data-record-row] {
+    cursor: pointer;
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td,
+  .projects-table tbody tr[data-selected='true'] td,
+  .projects-table tbody tr[aria-selected='true'] td {
+    border-bottom-color: transparent;
+    background-color: var(--projects-surface);
+  }
+
+  /* The row above a lifted row drops its separator so the tile reads clean. */
+  .projects-table tbody tr:has(+ tr[data-record-row]:hover) td,
+  .projects-table tbody tr:has(+ tr[data-selected='true']) td {
+    border-bottom-color: transparent;
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td:first-child,
+  .projects-table tbody tr[data-selected='true'] td:first-child,
+  .projects-table tbody tr[aria-selected='true'] td:first-child {
+    border-radius: var(--projects-radius-tile) 0 0 var(--projects-radius-tile);
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td:last-child,
+  .projects-table tbody tr[data-selected='true'] td:last-child,
+  .projects-table tbody tr[aria-selected='true'] td:last-child {
+    border-radius: 0 var(--projects-radius-tile) var(--projects-radius-tile) 0;
+  }
+
+  .projects-table tbody tr[data-record-row]:hover,
+  .projects-table tbody tr[data-selected='true'] {
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.06));
+  }
+
+  .projects-table tr[data-record-row]:focus-visible {
+    outline: 2px solid var(--projects-info);
+    outline-offset: -2px;
+  }
+
+  /* Record cell: a clear title over a muted identifier or summary. */
+  .projects-cell-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--projects-fg);
+    font-size: var(--projects-text-small);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projects-cell-meta {
+    display: block;
+    min-width: 0;
+    margin-top: 1px;
+    overflow: hidden;
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Numeric columns align tightly without stretching the table. */
+  .projects-table .projects-numeric {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .projects-table th.projects-numeric,
+  .projects-table td.projects-numeric {
+    text-align: right;
+  }
+
+  /* ── Status pill ───────────────────────────────────────────────────
+     White pill, hairline, colored dot: color carries meaning, not fill. */
+  .projects-status-pill {
+    display: inline-flex;
+    height: 24px;
+    max-width: 100%;
+    align-items: center;
+    gap: 6px;
+    padding: 0 9px 0 8px;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-surface);
+    color: var(--projects-fg-body);
+    font-size: var(--projects-text-micro);
+    font-weight: 500;
+    white-space: nowrap;
+  }
 }
 
-.projects-tab-track[data-fade-left='true']:not([data-fade-right='true']) {
-  -webkit-mask-image: linear-gradient(to right, transparent, black 20px);
-  mask-image: linear-gradient(to right, transparent, black 20px);
-}
-
-.projects-tab-track[data-fade-right='true']:not([data-fade-left='true']) {
-  -webkit-mask-image: linear-gradient(
-    to right,
-    black calc(100% - 20px),
-    transparent
-  );
-  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
-}
-
-.projects-tab-rail .projects-tab-track:focus-within {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-/* ── Quiet data tables ───────────────────────────────────────────────
-   Compact rows (~36px), subtle headers, hairline separators, no chrome. */
-.projects-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--projects-text-small);
-  line-height: 1.4;
-}
-
-.projects-table thead th {
-  color: var(--projects-fg-muted);
-  font-size: var(--projects-text-micro);
-  line-height: 1.35;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--projects-border);
-}
-
-.projects-table thead th:first-child {
-  padding-left: 16px;
-}
-
-.projects-table thead th:last-child {
-  padding-right: 16px;
-}
-
-.projects-table tbody td {
-  color: var(--projects-fg-body);
-  vertical-align: middle;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--projects-border);
-}
-
-.projects-table tbody td:first-child {
-  padding-left: 16px;
-}
-
-.projects-table tbody td:last-child {
-  padding-right: 16px;
-}
-
-.projects-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.projects-table tbody tr {
-  transition: background-color 120ms ease;
-}
-
-.projects-table tbody tr:hover {
-  background-color: rgb(255 255 255 / 0.6);
-}
-
-.projects-table tbody tr[data-selected='true'],
-.projects-table tbody tr[aria-selected='true'] {
-  background-color: var(--projects-surface);
-  outline: 1px solid var(--projects-border-strong);
-}
-
-/* Numeric columns align tightly without stretching the table. */
-.projects-table .projects-numeric {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* A scrolled rail carries no visible scrollbar — the cut-off tab already
+/* A scrolled rail carries no visible scrollbar — the cut-off item already
    signals the overflow. */
 .projects-no-scrollbar {
   scrollbar-width: none;
@@ -367,6 +738,11 @@ body {
 
 .projects-no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Scrollbars ────────────────────────────────────────────────────── */
+.projects-root {
+  scrollbar-color: var(--projects-scrollbar) transparent;
 }
 
 /* ── Focus and motion ──────────────────────────────────────────────
@@ -381,6 +757,7 @@ body {
   input,
   select,
   textarea,
+  summary,
   [role='button'],
   [role='tab'],
   [role='menuitem'],

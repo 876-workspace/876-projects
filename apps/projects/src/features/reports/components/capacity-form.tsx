@@ -159,7 +159,7 @@ export function CapacityForm(props: Props) {
         />
         {editing ? (
           <ProjectsFormRow label="Member">
-            <p className="text-fg py-1.5 text-[12.5px] font-medium">
+            <p className="text-fg text-small py-1.5 font-medium">
               {memberLabel}
             </p>
           </ProjectsFormRow>

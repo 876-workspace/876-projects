@@ -20,7 +20,7 @@ export async function DocsSources({
   return (
     <section className="border-line rounded-md border p-4">
       <h2 className="font-medium">Capabilities and sources</h2>
-      <p className="text-fg-muted mt-1 text-[13px]">
+      <p className="text-fg-muted text-small mt-1">
         Observed capabilities compose this Project’s documentation. Confirmed
         manual category choices take precedence.
       </p>
@@ -29,12 +29,12 @@ export async function DocsSources({
           <summary className="cursor-pointer">
             {source.packageIdentity ?? source.rootPath ?? 'Local workspace'}
           </summary>
-          <p className="mt-2 text-[13px]">
+          <p className="text-small mt-2">
             {[
               ...new Set(detection.capabilities.map((item) => item.capability)),
             ].join(' · ') || 'No capabilities detected yet'}
           </p>
-          <pre className="mt-2 overflow-auto text-[12px] whitespace-pre-wrap">
+          <pre className="text-caption mt-2 overflow-auto whitespace-pre-wrap">
             {JSON.stringify({ source, detection }, null, 2)}
           </pre>
         </details>

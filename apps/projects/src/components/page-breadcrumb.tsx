@@ -18,7 +18,7 @@ export function PageBreadcrumb({
   return (
     <Link
       href={href}
-      className={`text-fg-muted hover:text-fg inline-flex items-center gap-1 text-[12.5px] ${className ?? ''}`}
+      className={`text-fg-muted hover:text-fg text-small inline-flex items-center gap-1 ${className ?? ''}`}
     >
       <ChevronLeft className="size-4" aria-hidden />
       {label}

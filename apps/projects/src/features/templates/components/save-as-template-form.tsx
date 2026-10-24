@@ -77,7 +77,7 @@ export function SaveAsTemplateForm({
 
       <ProjectsCard className="flex flex-col gap-5">
         <ProjectsSectionHeading title="Save as template" />
-        <div className="flex flex-col gap-1 text-[12.5px]">
+        <div className="text-small flex flex-col gap-1">
           <p className="text-fg font-medium">Template contents</p>
           <p className="text-fg-muted">
             Milestones, task lists, work items, dependencies, and budget

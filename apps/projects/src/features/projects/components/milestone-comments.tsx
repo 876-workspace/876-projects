@@ -117,7 +117,7 @@ export function MilestoneComments({
 
   return (
     <section aria-label="Milestone comments" className="flex flex-col gap-4">
-      <h2 className="text-fg mb-3 text-[13.5px] font-medium">
+      <h2 className="text-fg text-small mb-3 font-medium">
         Comments ({items.length})
       </h2>
       {items.length === 0 ? (
@@ -134,8 +134,8 @@ export function MilestoneComments({
                 key={comment.id}
                 className="border-line border-b py-4 first:pt-0 last:border-b-0"
               >
-                <div className="text-fg-muted flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                  <span className="text-fg text-[12.5px] font-medium">
+                <div className="text-fg-muted text-caption flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-fg text-small font-medium">
                     {comment.authorUserId
                       ? (userLabels[comment.authorUserId] ??
                         comment.authorUserId)
@@ -239,8 +239,8 @@ export function MilestoneComments({
       {canEdit ? (
         <div className="border-line border-t pt-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
-            <span className="text-fg-muted text-[11.5px]">
+            <h3 className="text-fg text-small font-medium">Add a comment</h3>
+            <span className="text-fg-muted text-caption">
               Markdown supported
             </span>
           </div>

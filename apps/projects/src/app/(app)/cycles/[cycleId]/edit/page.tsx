@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cycleMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
 import { EditCycleData } from '@/features/projects/components/edit-cycle-data'
@@ -11,7 +12,13 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ cycleId: string }> }
 
-export const metadata: Metadata = { title: 'Edit cycle' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ cycleId: string }>
+}): Promise<Metadata> {
+  return cycleMetadata(params, 'Edit')
+}
 
 export default async function EditCyclePage({ params }: Props) {
   await requireAppAccess({ module: 'cycles', permission: 'projects.edit' })

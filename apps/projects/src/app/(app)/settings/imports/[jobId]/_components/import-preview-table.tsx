@@ -36,10 +36,10 @@ export function ProjectsImportPreviewTable({
       ) : (
         ordered.map((row) => (
           <tr key={row.rowNumber}>
-            <td className="text-fg text-right text-[12.5px] tabular-nums">
+            <td className="text-fg text-small text-right tabular-nums">
               {row.rowNumber}
             </td>
-            <td className="text-fg text-[12.5px]">
+            <td className="text-fg text-small">
               {row.title === null ? (
                 <span className="text-fg-muted">—</span>
               ) : (
@@ -53,7 +53,7 @@ export function ProjectsImportPreviewTable({
                 {row.status === 'valid' ? 'Valid' : 'Invalid'}
               </StatusDot>
             </td>
-            <td className="text-fg text-[12.5px]">
+            <td className="text-fg text-small">
               {row.errors.length === 0 ? (
                 <span className="text-fg-muted">—</span>
               ) : (

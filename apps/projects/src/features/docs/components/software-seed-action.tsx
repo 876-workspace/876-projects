@@ -52,36 +52,36 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
       action={submit}
       className="border-line mt-4 grid max-w-2xl gap-3 rounded-lg border p-4 text-left sm:grid-cols-2"
     >
-      <p className="text-fg-muted text-[12.5px] sm:col-span-2">
+      <p className="text-fg-muted text-small sm:col-span-2">
         Add a proposed software root from local source observations. A linked
         repository is optional.
       </p>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Linked repository ID (optional)
         </span>
         <ProjectsInput name="repositoryId" maxLength={200} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Application key
         </span>
         <ProjectsInput name="applicationKey" required maxLength={120} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Application name
         </span>
         <ProjectsInput name="applicationName" required maxLength={160} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Root kind
         </span>
         <select
           name="rootKind"
           defaultValue="app"
-          className="border-line bg-surface text-fg h-9 rounded-md border px-2 text-[12.5px]"
+          className="border-line bg-surface text-fg text-small h-9 rounded-md border px-2"
         >
           {SOFTWARE_SEED_ROOT_KINDS.map((kind) => (
             <option key={kind} value={kind}>
@@ -91,13 +91,13 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
         </select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Repository root path
         </span>
         <ProjectsInput name="rootPath" required maxLength={1024} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-[11.5px] font-medium">
+        <span className="text-fg-muted text-caption font-medium">
           Root name
         </span>
         <ProjectsInput name="rootName" required maxLength={160} />
@@ -107,12 +107,12 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
           {busy ? 'Seeding…' : 'Seed software map'}
         </ProjectsButton>
         {message ? (
-          <p role="status" className="text-fg-muted text-[12px]">
+          <p role="status" className="text-fg-muted text-caption">
             {message}
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-bad text-[12px]">
+          <p role="alert" className="text-bad text-caption">
             {error}
           </p>
         ) : null}

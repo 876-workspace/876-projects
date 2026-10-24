@@ -51,7 +51,7 @@ export function IssueWorkPanel({
                 title={`${parentIssue.identifier} — ${parentIssue.title}`}
                 className="focus-visible:outline-info flex min-w-0 gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                <span className="shrink-0 font-mono text-[11.5px]">
+                <span className="text-caption shrink-0 font-mono">
                   {parentIssue.identifier}
                 </span>
                 <span className="text-fg-muted truncate">

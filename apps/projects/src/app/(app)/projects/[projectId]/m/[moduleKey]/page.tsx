@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -17,7 +19,13 @@ import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-export const metadata = { title: 'Project records' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ projectId: string; moduleKey: string }>
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Records')
+}
 
 type Props = {
   params: Promise<{ projectId: string; moduleKey: string }>

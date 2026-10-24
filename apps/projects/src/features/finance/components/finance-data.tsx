@@ -19,7 +19,8 @@ export async function FinanceData({
   const { orgId, userId } = await requireProjectsContext()
   const decoded = decodeURIComponent(projectId)
   const session = await getAuthSession()
-  const accessToken = session.user !== null ? (session.accessToken ?? undefined) : undefined
+  const accessToken =
+    session.user !== null ? (session.accessToken ?? undefined) : undefined
   const billing = createBillingSessionClient(orgId, accessToken)
 
   const [billingProjectsResult, budgetsResult, access] = await Promise.all([
@@ -29,16 +30,18 @@ export async function FinanceData({
   ])
 
   const loadError = billingProjectsResult.error ?? budgetsResult.error
-  const linked = (billingProjectsResult.data?.data ?? []).find(
-    (project) => project.projectsProjectId === decoded
-  ) ?? null
+  const linked =
+    (billingProjectsResult.data?.data ?? []).find(
+      (project) => project.projectsProjectId === decoded
+    ) ?? null
   const profitability = linked
-    ? await billing.projects.profitability(linked.id).then((result) =>
-        result.error ? null : result.data
-      )
+    ? await billing.projects
+        .profitability(linked.id)
+        .then((result) => (result.error ? null : result.data))
     : null
 
-  const canEdit = access.status === 'ok' && canAccess(access.context, 'projects.edit')
+  const canEdit =
+    access.status === 'ok' && canAccess(access.context, 'projects.edit')
   const base = `/projects/${encodeURIComponent(projectId)}/finance`
   const currency = linked?.currency ?? 'USD'
   const invoiceHref = `${process.env.NEXT_PUBLIC_BILLING_URL ?? '/billing'}/invoices/new?project=${encodeURIComponent(linked?.id ?? decoded)}&from=${period.from}&to=${period.to}`
@@ -47,7 +50,10 @@ export async function FinanceData({
   return (
     <div className="flex flex-col gap-4">
       {loadError ? (
-        <ProjectsNotice title="Some finance data could not be loaded" description={loadError.message} />
+        <ProjectsNotice
+          title="Some finance data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <BillingProjection
         project={linked}
@@ -59,7 +65,9 @@ export async function FinanceData({
         projectId={decoded}
         from={period.from}
         to={period.to}
-        canInvoice={canEdit && linked !== null && linked.billingBasis !== 'non-billable'}
+        canInvoice={
+          canEdit && linked !== null && linked.billingBasis !== 'non-billable'
+        }
         unpricedMinutes={null}
         invoiceHref={invoiceHref}
         booksHref={booksHref}
@@ -71,8 +79,9 @@ export async function FinanceData({
         editBaseHref={`${base}/budgets`}
         canEdit={canEdit}
       />
-      <p className="text-fg-muted text-[11.5px]">
-        Hour budgets stay in Projects. Money, rates, and invoices live in Billing.
+      <p className="text-fg-muted text-caption">
+        Hour budgets stay in Projects. Money, rates, and invoices live in
+        Billing.
       </p>
     </div>
   )

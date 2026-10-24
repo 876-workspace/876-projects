@@ -134,7 +134,7 @@ export function RunOverviewPanel({
         {(data) => (
           <Link
             href={`/projects/${data.slug}`}
-            className={`${linkClass} text-[12.5px]`}
+            className={`${linkClass} text-small`}
           >
             {data.name}
           </Link>
@@ -166,7 +166,7 @@ export function RunOverviewPanel({
       )}
       <ProjectsCard>
         <ProjectsSectionHeading title="Timestamps" />
-        <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2">
+        <dl className="text-small grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-fg-muted">Started</dt>
             <dd className="text-fg">
@@ -220,7 +220,7 @@ export function RunTrackingHealthPanel({
     <section aria-label="Tracking health">
       <ProjectsCard>
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
+          <h3 className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]">
             Tracking health
           </h3>
           <StatusDot tone={tone}>
@@ -254,13 +254,13 @@ export function RunTrackingHealthPanel({
                       className="text-warn size-4 shrink-0"
                     />
                   )}
-                  <span className="text-fg min-w-0 flex-1 truncate text-[12.5px]">
+                  <span className="text-fg text-small min-w-0 flex-1 truncate">
                     {requirement.kind === 'steps'
                       ? stepsLabel
                       : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
                         requirement.kind)}
                     {!satisfied && !notRequired && requirement.reason ? (
-                      <span className="text-fg-muted block truncate text-[11.5px]">
+                      <span className="text-fg-muted text-caption block truncate">
                         {requirement.reason}
                       </span>
                     ) : null}
@@ -281,7 +281,7 @@ export function RunTrackingHealthPanel({
             })}
           </ul>
         ) : (
-          <p className="text-fg-muted text-[12px]">
+          <p className="text-fg-muted text-caption">
             Projects tracking health could not be loaded.
           </p>
         )}
@@ -307,12 +307,12 @@ export function RunPlanPanel({
               <div>
                 <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
                   <span className="text-fg font-medium">{data.title}</span>
-                  <span className="text-fg-muted text-[11.5px]">
+                  <span className="text-fg-muted text-caption">
                     {data.status} · revision {data.revisionCount}
                   </span>
                 </div>
                 {data.summary ? (
-                  <p className="text-fg-muted mt-2 text-[12.5px]">
+                  <p className="text-fg-muted text-small mt-2">
                     {data.summary}
                   </p>
                 ) : null}
@@ -321,7 +321,7 @@ export function RunPlanPanel({
                     <Markdown content={data.bodyMarkdown} />
                   </div>
                 ) : (
-                  <p className="text-fg-muted mt-2 text-[12.5px]">
+                  <p className="text-fg-muted text-small mt-2">
                     Plan content loads when you open it.
                   </p>
                 )}
@@ -333,7 +333,7 @@ export function RunPlanPanel({
                       : { ...query, readPlan: 'true' },
                     'plan'
                   )}
-                  className="text-info mt-2 inline-flex min-h-11 items-center text-[12.5px] font-medium hover:underline"
+                  className="text-info text-small mt-2 inline-flex min-h-11 items-center font-medium hover:underline"
                 >
                   {data.bodyMarkdown ? 'Close plan' : 'Read plan'}
                 </Link>
@@ -345,7 +345,7 @@ export function RunPlanPanel({
       <ProjectsCard>
         <ProjectsSectionHeading title="Delivery targets" />
         {run.targets.length ? (
-          <ul className="text-fg list-disc space-y-1 pl-5 text-[12.5px]">
+          <ul className="text-fg text-small list-disc space-y-1 pl-5">
             {run.targets.map((target) => (
               <li key={target} className="font-mono break-words">
                 {target}
@@ -353,9 +353,9 @@ export function RunPlanPanel({
             ))}
           </ul>
         ) : (
-          <p className="text-fg-muted text-[12.5px]">No targets recorded.</p>
+          <p className="text-fg-muted text-small">No targets recorded.</p>
         )}
-        <p className="text-fg-muted mt-3 text-[12.5px]">
+        <p className="text-fg-muted text-small mt-3">
           Milestones, implementation tasks, briefs and decisions track execution
           under this issue-owned plan.
         </p>
@@ -381,7 +381,7 @@ export function RunStepsPanel({
                   <ProjectsCard>
                     <h3 className="text-fg font-medium">
                       {step.position + 1}. {step.title}{' '}
-                      <span className="text-fg-muted text-[12.5px] font-normal">
+                      <span className="text-fg-muted text-small font-normal">
                         · {step.status}
                       </span>
                     </h3>
@@ -390,7 +390,7 @@ export function RunStepsPanel({
                     ) : null}
                     <Markdown content={step.descriptionMarkdown} />
                     {step.completionCriteria?.length ? (
-                      <ul className="text-fg list-disc space-y-1 pl-5 text-[12.5px]">
+                      <ul className="text-fg text-small list-disc space-y-1 pl-5">
                         {step.completionCriteria.map((criterion) => (
                           <li key={criterion}>{criterion}</li>
                         ))}
@@ -401,7 +401,7 @@ export function RunStepsPanel({
               ))}
             </ol>
           ) : (
-            <p className="text-fg-muted text-[12.5px]">No steps recorded.</p>
+            <p className="text-fg-muted text-small">No steps recorded.</p>
           )
         }
       </ResultRegion>
@@ -428,17 +428,17 @@ export function RunTasksPanel({
                   <div className="text-fg font-medium">
                     {task.key ? `${task.key} · ` : ''}
                     {task.title}{' '}
-                    <span className="text-fg-muted text-[12.5px] font-normal">
+                    <span className="text-fg-muted text-small font-normal">
                       · {task.runAttempt?.status ?? task.status}
                     </span>
                   </div>
                   {task.description ? (
-                    <p className="text-fg-muted mt-1 text-[12.5px]">
+                    <p className="text-fg-muted text-small mt-1">
                       {task.description}
                     </p>
                   ) : null}
                   {task.blockingReason ? (
-                    <p className="text-fg mt-1 text-[12.5px]">
+                    <p className="text-fg text-small mt-1">
                       Blocked: {task.blockingReason}
                     </p>
                   ) : null}
@@ -447,7 +447,7 @@ export function RunTasksPanel({
             ))}
           </ul>
         ) : (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             No implementation tasks recorded.
           </p>
         )
@@ -519,7 +519,7 @@ export function RunBriefsPanel({
               {data.data.map((brief) => (
                 <ProjectsCard key={brief.id}>
                   <details>
-                    <summary className="text-fg cursor-pointer text-[12.5px] font-medium">
+                    <summary className="text-fg text-small cursor-pointer font-medium">
                       {brief.title} · {brief.status}
                     </summary>
                     <Markdown content={brief.bodyMarkdown} />
@@ -528,7 +528,7 @@ export function RunBriefsPanel({
               ))}
             </div>
           ) : (
-            <p className="text-fg-muted text-[12.5px]">No briefs recorded.</p>
+            <p className="text-fg-muted text-small">No briefs recorded.</p>
           )
         }
       </ResultRegion>
@@ -560,23 +560,23 @@ export function RunReportsPanel({
                       >
                         {report.title}
                       </Link>
-                      <p className="text-fg-muted text-[12.5px]">
+                      <p className="text-fg-muted text-small">
                         {report.kind} · {report.status} ·{' '}
                         {report.result ?? 'Result unknown'} · #{report.sequence}
                       </p>
-                      <p className="text-fg text-[12.5px]">{report.summary}</p>
+                      <p className="text-fg text-small">{report.summary}</p>
                     </ProjectsCard>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-fg-muted text-[12.5px]">
+              <p className="text-fg-muted text-small">
                 No reports on this page.
               </p>
             )}
             <nav
               aria-label="Report pagination"
-              className="flex gap-4 text-[12.5px]"
+              className="text-small flex gap-4"
             >
               {query.reportCursor ? (
                 <Link
@@ -622,7 +622,7 @@ export function RunDecisionsPanel({
               {data.data.map((decision) => (
                 <ProjectsCard key={decision.id}>
                   <details>
-                    <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[12.5px] [&::-webkit-details-marker]:hidden">
+                    <summary className="text-small flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
                       <span className="text-fg min-w-0 flex-1 font-medium break-words">
                         {decision.title}
                       </span>
@@ -632,7 +632,7 @@ export function RunDecisionsPanel({
                     </summary>
                     <div className="max-w-full min-w-0 pt-2">
                       <Markdown content={decision.decisionMarkdown} />
-                      <h4 className="text-fg mt-3 text-[12.5px] font-medium">
+                      <h4 className="text-fg text-small mt-3 font-medium">
                         Rationale
                       </h4>
                       <Markdown content={decision.rationaleMarkdown} />
@@ -642,9 +642,7 @@ export function RunDecisionsPanel({
               ))}
             </div>
           ) : (
-            <p className="text-fg-muted text-[12.5px]">
-              No decisions recorded.
-            </p>
+            <p className="text-fg-muted text-small">No decisions recorded.</p>
           )
         }
       </ResultRegion>
@@ -671,22 +669,20 @@ export function RunVerificationPanel({
               <ul className="divide-line flex flex-col gap-3 divide-y">
                 {data.data.map((check) => (
                   <li key={check.id} className="pt-3 first:pt-0">
-                    <p className="text-fg text-[12.5px] font-medium">
+                    <p className="text-fg text-small font-medium">
                       {check.name} · {check.status}
                     </p>
                     {check.command ? (
-                      <code className="text-fg block overflow-x-auto text-[11.5px]">
+                      <code className="text-fg text-caption block overflow-x-auto">
                         {check.command}
                       </code>
                     ) : null}
-                    <p className="text-fg-muted text-[12.5px]">
-                      {check.summary}
-                    </p>
+                    <p className="text-fg-muted text-small">{check.summary}</p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-fg-muted text-[12.5px]">
+              <p className="text-fg-muted text-small">
                 No verification recorded.
               </p>
             )}
@@ -700,7 +696,7 @@ export function RunVerificationPanel({
         {(data) => (
           <ProjectsCard>
             <ProjectsSectionHeading title="Acceptance criteria" />
-            <ul className="text-fg flex flex-col gap-2 text-[12.5px]">
+            <ul className="text-fg text-small flex flex-col gap-2">
               {data.data.map((criterion) => (
                 <li key={criterion.id}>
                   {criterion.description} · {criterion.status}
@@ -729,7 +725,7 @@ export function RunDevelopmentPanel({
         {(data) => (
           <ProjectsCard>
             <ProjectsSectionHeading title="Development evidence" />
-            <ul className="text-fg flex flex-col gap-2 text-[12.5px]">
+            <ul className="text-fg text-small flex flex-col gap-2">
               {data.data
                 .filter(
                   (link) =>
@@ -799,7 +795,7 @@ export function RunActivityPanel({
             </ProjectsCard>
             <nav
               aria-label="Activity pagination"
-              className="flex gap-4 text-[12.5px]"
+              className="text-small flex gap-4"
             >
               {query.activityCursor ? (
                 <Link
@@ -888,7 +884,7 @@ export function RunTabs({
                 key={group.key}
                 href={sectionHref(group.sections[0]!)}
                 aria-current={active ? 'page' : undefined}
-                className={`focus-visible:outline-info flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center text-[11.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 ${active ? 'border-fg text-fg' : 'text-fg-muted border-transparent'}`}
+                className={`focus-visible:outline-info text-caption flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 ${active ? 'border-fg text-fg' : 'text-fg-muted border-transparent'}`}
               >
                 <span className="truncate">{group.label}</span>
               </Link>
@@ -902,7 +898,7 @@ export function RunTabs({
                 key={section}
                 href={sectionHref(section)}
                 aria-current={activeSection === section ? 'page' : undefined}
-                className={`focus-visible:outline-info min-h-10 content-center rounded-sm text-[11.5px] focus-visible:outline-2 focus-visible:outline-offset-2 ${activeSection === section ? 'text-fg font-semibold' : 'text-fg-muted'}`}
+                className={`focus-visible:outline-info text-caption min-h-10 content-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 ${activeSection === section ? 'text-fg font-semibold' : 'text-fg-muted'}`}
               >
                 {sectionLabels.find((label) => label.toLowerCase() === section)}
               </Link>

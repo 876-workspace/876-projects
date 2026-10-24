@@ -22,14 +22,14 @@ function CountBreakdown({
 
   return (
     <ProjectsCard>
-      <h3 className="text-fg mb-3 text-[13px] font-medium">{title}</h3>
+      <h3 className="text-fg text-small mb-3 font-medium">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No items</p>
+        <p className="text-fg-muted text-small">No items</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((row) => (
             <li key={row.key} className="flex flex-col gap-1.5">
-              <div className="text-fg flex items-baseline justify-between gap-3 text-[12.5px]">
+              <div className="text-fg text-small flex items-baseline justify-between gap-3">
                 <span className="font-medium">{row.label}</span>
                 <span className="tabular-nums">{row.count}</span>
               </div>
@@ -56,7 +56,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
   if (report.total === 0) {
     return (
       <div className="flex flex-col items-center gap-1 px-4 py-14 text-center">
-        <p className="text-fg text-[13px] font-medium">
+        <p className="text-fg text-small font-medium">
           No items in this period
         </p>
         <p className="text-fg-muted text-xs">
@@ -71,7 +71,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
       <ProjectsCard padding={false}>
         <dl className="grid gap-4 p-[18px] sm:grid-cols-2">
           <div>
-            <dt className="text-fg-muted text-[11px] font-medium tracking-wide uppercase">
+            <dt className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
               Items
             </dt>
             <dd className="text-fg mt-1 text-[22px] leading-none font-medium tabular-nums">
@@ -79,7 +79,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
             </dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-[11px] font-medium tracking-wide uppercase">
+            <dt className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
               Overdue
             </dt>
             <dd className="mt-1 text-[22px] leading-none font-medium tabular-nums">

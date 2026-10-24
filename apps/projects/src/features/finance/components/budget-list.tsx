@@ -83,7 +83,7 @@ export function BudgetList({
                 {canEdit ? (
                   <td className="text-right">
                     <Link
-                      className="focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="focus-visible:outline-info text-small rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                       href={`${editBaseHref}/${encodeURIComponent(budget.id)}/edit`}
                     >
                       Edit
@@ -98,7 +98,7 @@ export function BudgetList({
       {canEdit ? (
         <div>
           <Link
-            className="focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="focus-visible:outline-info text-small rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
             href={newHref}
           >
             Add budget

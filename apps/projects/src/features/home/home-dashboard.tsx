@@ -253,7 +253,7 @@ function LiveNow({
         />
         <LiveDebug diagnostics={diagnostics} now={now} />
         {!canViewDelivery ? (
-          <p className="text-fg-muted text-[12.5px]">
+          <p className="text-fg-muted text-small">
             Live delivery activity is not available for this workspace.
           </p>
         ) : sorted.length === 0 && !result.error && freshness === 'fresh' ? (
@@ -313,7 +313,7 @@ function SummaryStrip({
           {cells.map(({ label, value, href }) => (
             <div
               key={label}
-              className="border-line min-w-0 px-5 py-4 even:border-l sm:border-l sm:first:border-l-0"
+              className="border-line px-card min-w-0 py-5 even:border-l sm:border-l sm:first:border-l-0"
             >
               <StatBlock
                 label={label}
@@ -355,10 +355,10 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="text-fg block truncate text-[12.5px] font-medium">
+                    <span className="text-fg text-small block truncate font-medium">
                       {issue.title}
                     </span>
-                    <span className="text-fg-muted mt-0.5 block truncate text-[11px]">
+                    <span className="text-fg-muted text-tiny mt-0.5 block truncate">
                       {issue.identifier} · {issue.status}
                       {issue.dueDate
                         ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -366,7 +366,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                     </span>
                   </span>
                   {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                    <span className="text-bad shrink-0 text-[11px] font-medium capitalize">
+                    <span className="text-bad text-tiny shrink-0 font-medium capitalize">
                       {issue.priority}
                     </span>
                   ) : null}
@@ -444,10 +444,10 @@ function ActiveProjects({
                       identity={project.identity}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="text-fg block truncate text-[12.5px] font-medium">
+                      <span className="text-fg text-small block truncate font-medium">
                         {project.name}
                       </span>
-                      <span className="text-fg-muted mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[11px]">
+                      <span className="text-fg-muted text-tiny mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
                         <span>{project.key}</span>
                         <StatusDot
                           tone={
@@ -458,7 +458,7 @@ function ActiveProjects({
                         </StatusDot>
                       </span>
                       {activity?.runs.size ? (
-                        <span className="text-fg-muted mt-1 block max-w-full truncate text-[11px] tabular-nums">
+                        <span className="text-fg-muted text-tiny mt-1 block max-w-full truncate tabular-nums">
                           {activity.runs.size}{' '}
                           {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
                           {activity.agents.size} agents
@@ -521,11 +521,11 @@ function RecentReports({
                     />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="text-fg block truncate text-[12.5px] font-medium">
+                    <span className="text-fg text-small block truncate font-medium">
                       {report.projectKey} · {report.issueIdentifier} · Run #
                       {report.runNumber}
                     </span>
-                    <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[11.5px] break-words">
+                    <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
                       {report.summary || report.title}
                     </span>
                   </span>
@@ -549,7 +549,7 @@ function RecentReports({
                         report.submittedAt * 1000
                       ).toISOString()}
                       title={new Date(report.submittedAt * 1000).toISOString()}
-                      className="text-fg-muted text-[11px] tabular-nums"
+                      className="text-fg-muted text-tiny tabular-nums"
                     >
                       {relativeActivity(report.submittedAt, now)}
                     </time>
@@ -624,7 +624,7 @@ export function HomeDashboard({
         ).size
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-6 pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:grid-cols-12 lg:gap-8">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
       <SummaryStrip summary={summary} liveRuns={workingRuns} />
       {initialScopes !== undefined ? (
         canViewDelivery ? (

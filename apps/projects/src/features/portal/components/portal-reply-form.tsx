@@ -67,7 +67,7 @@ export function PortalReplyForm({
     >
       <label
         htmlFor={`portal-reply-${label}`}
-        className="text-fg text-[12.5px] font-medium"
+        className="text-fg text-small font-medium"
       >
         {label}
       </label>
@@ -84,7 +84,7 @@ export function PortalReplyForm({
         placeholder="Write a reply…"
       />
       {error ? (
-        <p role="alert" className="text-bad text-[12.5px]">
+        <p role="alert" className="text-bad text-small">
           {error}
         </p>
       ) : null}

@@ -74,7 +74,7 @@ function ReferenceTable({
 }) {
   return (
     <div className="border-line my-3 overflow-x-auto rounded-md border">
-      <table className="w-full text-left text-[13px]">
+      <table className="text-small w-full text-left">
         <thead className="bg-fg/[0.04]">
           <tr>
             {headings.map((heading) => (
@@ -174,7 +174,7 @@ export function PropertyTable({
   }
   visit(schema, '', false, 0)
   if (!rows.length)
-    return <p className="text-fg-muted text-[13px]">No properties.</p>
+    return <p className="text-fg-muted text-small">No properties.</p>
   return (
     <>
       <ReferenceTable
@@ -182,7 +182,7 @@ export function PropertyTable({
         rows={rows}
       />
       {truncated ? (
-        <p className="text-fg-muted text-[12px]">
+        <p className="text-fg-muted text-caption">
           Schema preview is limited to 200 properties and 8 levels.
         </p>
       ) : null}
@@ -208,7 +208,7 @@ function CommandFields({ fields }: { fields: unknown }) {
         })}
       />
       {fields.length > 200 ? (
-        <p className="text-fg-muted text-[12px]">
+        <p className="text-fg-muted text-caption">
           Showing the first 200 entries.
         </p>
       ) : null}
@@ -221,8 +221,8 @@ function SampleBlock({ label, value }: { label: string; value: unknown }) {
   if (value === undefined || value === null) return null
   return (
     <>
-      <h4 className="mt-3 text-[13px] font-medium">{label}</h4>
-      <pre className="border-line bg-fg/[0.04] mt-2 max-h-[24rem] overflow-auto rounded border p-3 text-[12px] break-words whitespace-pre-wrap">
+      <h4 className="text-small mt-3 font-medium">{label}</h4>
+      <pre className="border-line bg-fg/[0.04] text-caption mt-2 max-h-[24rem] overflow-auto rounded border p-3 break-words whitespace-pre-wrap">
         {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
       </pre>
     </>
@@ -239,7 +239,7 @@ function SchemaContent({
   const body = record(content)
   if (!body)
     return (
-      <p className="text-fg-muted mt-2 text-[13px]">No structured content.</p>
+      <p className="text-fg-muted text-small mt-2">No structured content.</p>
     )
   const entries = Object.entries(body)
   return (
@@ -248,20 +248,20 @@ function SchemaContent({
         const mediaBody = record(media) ?? {}
         return (
           <div key={mediaType}>
-            <h5 className="mt-3 font-mono text-[12px]">{mediaType}</h5>
+            <h5 className="text-caption mt-3 font-mono">{mediaType}</h5>
             <PropertyTable schema={mediaBody.schema} document={document} />
             <SampleBlock label="Example" value={mediaBody.example} />
             {mediaBody.example === undefined &&
             Array.isArray(mediaBody.examples) &&
             (mediaBody.examples as unknown[]).length > 0 ? (
               <>
-                <h4 className="mt-3 text-[13px] font-medium">Examples</h4>
+                <h4 className="text-small mt-3 font-medium">Examples</h4>
                 {(mediaBody.examples as unknown[])
                   .slice(0, 10)
                   .map((example, index) => (
                     <pre
                       key={index}
-                      className="border-line bg-fg/[0.04] mt-2 overflow-x-auto rounded border p-3 text-[12px]"
+                      className="border-line bg-fg/[0.04] text-caption mt-2 overflow-x-auto rounded border p-3"
                     >
                       {JSON.stringify(example, null, 2)}
                     </pre>
@@ -280,11 +280,11 @@ function ReferenceExamples({ schema }: { schema: unknown }) {
   if (!Array.isArray(examples) || !examples.length) return null
   return (
     <details className="border-line mt-3 rounded border p-3">
-      <summary className="cursor-pointer text-[13px]">Examples</summary>
+      <summary className="text-small cursor-pointer">Examples</summary>
       {examples.slice(0, 10).map((example, index) => (
         <pre
           key={index}
-          className="bg-fg/[0.04] mt-2 overflow-x-auto rounded p-3 text-[12px]"
+          className="bg-fg/[0.04] text-caption mt-2 overflow-x-auto rounded p-3"
         >
           {JSON.stringify(example, null, 2)}
         </pre>
@@ -346,7 +346,7 @@ export function DocsReference({
         ).length
         content = (
           <div>
-            <p className="text-fg-muted text-[12px]">
+            <p className="text-fg-muted text-caption">
               {entries.length} errors · {documented} documented ·{' '}
               {entries.length - documented} need descriptions
             </p>
@@ -363,7 +363,7 @@ export function DocsReference({
                         id={`error-${encodeURIComponent(entry.code)}`}
                         className="border-line mt-4 border-t pt-4"
                       >
-                        <h4 className="font-mono text-[13px]">
+                        <h4 className="text-small font-mono">
                           <a href={`#error-${encodeURIComponent(entry.code)}`}>
                             {entry.code}
                           </a>
@@ -387,7 +387,7 @@ export function DocsReference({
                             .
                           </p>
                         ) : null}
-                        <p className="text-fg-muted text-[12px]">
+                        <p className="text-fg-muted text-caption">
                           {entry.status ?? 'No HTTP status'} · {entry.state}
                           {entry.retryable === null
                             ? ''
@@ -402,7 +402,7 @@ export function DocsReference({
                           'agent-inferred' &&
                         entry.annotationProvenance.reviewState !==
                           'reviewed' ? (
-                          <p className="text-fg-muted text-[12px]">Inferred</p>
+                          <p className="text-fg-muted text-caption">Inferred</p>
                         ) : null}
                         {entry.annotation?.trigger ? (
                           <p className="mt-2">
@@ -430,18 +430,20 @@ export function DocsReference({
       case 'mcp-tool-registry':
         content = reference.snapshot.tools.map((tool) => (
           <section key={tool.name} className="mt-5">
-            <h3 className="font-mono text-[16px] font-semibold">{tool.name}</h3>
+            <h3 className="text-heading font-mono font-semibold">
+              {tool.name}
+            </h3>
             {tool.description ? (
-              <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-line">
+              <p className="text-small mt-2 leading-relaxed whitespace-pre-line">
                 {tool.description}
               </p>
             ) : null}
-            <h4 className="mt-4 text-[13px] font-medium">Input</h4>
+            <h4 className="text-small mt-4 font-medium">Input</h4>
             <PropertyTable schema={tool.inputSchema} />
             <ReferenceExamples schema={tool.inputSchema} />
             {tool.outputSchema ? (
               <>
-                <h4 className="mt-4 text-[13px] font-medium">Output</h4>
+                <h4 className="text-small mt-4 font-medium">Output</h4>
                 <PropertyTable schema={tool.outputSchema} />
                 <ReferenceExamples schema={tool.outputSchema} />
               </>
@@ -484,9 +486,9 @@ export function DocsReference({
                   className="border-line mt-2 rounded border p-3"
                   open={/^2/.test(status)}
                 >
-                  <summary className="cursor-pointer text-[13px] font-medium">
+                  <summary className="text-small cursor-pointer font-medium">
                     <span
-                      className={`mr-2 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] ${
+                      className={`text-tiny mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
                         /^2/.test(status)
                           ? 'bg-fg/[0.08]'
                           : /^[45]/.test(status)
@@ -527,24 +529,24 @@ export function DocsReference({
               )
               return (
                 <section key={operation.operationId} className="mt-5">
-                  <h3 className="flex flex-wrap items-center gap-2 font-mono text-[15px] font-semibold">
-                    <span className="bg-fg/[0.08] rounded px-2 py-1 text-[12px]">
+                  <h3 className="text-heading flex flex-wrap items-center gap-2 font-mono font-semibold">
+                    <span className="bg-fg/[0.08] text-caption rounded px-2 py-1">
                       {operation.method.toUpperCase()}
                     </span>
                     {operation.path}
                   </h3>
                   {operation.summary ? (
-                    <p className="mt-2 text-[13px]">{operation.summary}</p>
+                    <p className="text-small mt-2">{operation.summary}</p>
                   ) : null}
                   {operation.scopes?.length ? (
-                    <p className="mt-2 text-[12px]">
+                    <p className="text-caption mt-2">
                       Required scopes: {operation.scopes.join(', ')}
                     </p>
                   ) : null}
                   {Array.isArray(operation.parameters) &&
                   operation.parameters.length ? (
                     <>
-                      <h4 className="mt-4 text-[13px] font-medium">
+                      <h4 className="text-small mt-4 font-medium">
                         Parameters
                       </h4>
                       <ReferenceTable
@@ -574,7 +576,7 @@ export function DocsReference({
                   ) : null}
                   {operation.requestBody ? (
                     <>
-                      <h4 className="mt-4 text-[13px] font-medium">Request</h4>
+                      <h4 className="text-small mt-4 font-medium">Request</h4>
                       <SchemaContent
                         content={
                           resolveReference(
@@ -588,10 +590,8 @@ export function DocsReference({
                   ) : null}
                   {successResponses.length + errorResponses.length > 0 ? (
                     <>
-                      <h4 className="mt-4 text-[13px] font-medium">
-                        Responses
-                      </h4>
-                      <p className="text-fg-muted mt-1 text-[12px]">
+                      <h4 className="text-small mt-4 font-medium">Responses</h4>
+                      <p className="text-fg-muted text-caption mt-1">
                         {successResponses.length} success
                         {errorResponses.length
                           ? ` · ${errorResponses.length} error cases`
@@ -601,7 +601,7 @@ export function DocsReference({
                       {otherResponses.map(renderResponse)}
                       {errorResponses.length ? (
                         <>
-                          <h5 className="text-fg-muted mt-3 text-[12px] font-medium tracking-wide uppercase">
+                          <h5 className="text-fg-muted text-caption mt-3 font-medium tracking-wide uppercase">
                             Errors
                           </h5>
                           {errorResponses.map(renderResponse)}
@@ -612,10 +612,10 @@ export function DocsReference({
                   {Array.isArray(operation.security) &&
                   operation.security.length ? (
                     <>
-                      <h4 className="mt-4 text-[13px] font-medium">
+                      <h4 className="text-small mt-4 font-medium">
                         Authentication
                       </h4>
-                      <ul className="mt-2 text-[13px]">
+                      <ul className="text-small mt-2">
                         {operation.security.map((security, index) => (
                           <li key={index}>
                             {Object.entries(record(security) ?? {})
@@ -686,7 +686,7 @@ export function DocsReference({
         content = (
           <>
             {reference.snapshot.package ? (
-              <p className="text-fg-muted mb-3 font-mono text-[12px]">
+              <p className="text-fg-muted text-caption mb-3 font-mono">
                 {reference.snapshot.package}
               </p>
             ) : null}
@@ -695,16 +695,16 @@ export function DocsReference({
                 <h3 className="font-mono font-medium">
                   {symbol.name}
                   {symbol.kind ? (
-                    <span className="text-fg-muted ml-2 text-[12px] font-medium">
+                    <span className="text-fg-muted text-caption ml-2 font-medium">
                       {symbol.kind}
                     </span>
                   ) : null}
                 </h3>
-                <pre className="bg-fg/[0.04] mt-2 overflow-x-auto rounded p-3 text-[13px]">
+                <pre className="bg-fg/[0.04] text-small mt-2 overflow-x-auto rounded p-3">
                   {symbol.signature}
                 </pre>
                 {symbol.description ? (
-                  <p className="mt-2 text-[13px]">{symbol.description}</p>
+                  <p className="text-small mt-2">{symbol.description}</p>
                 ) : null}
               </section>
             ))}
@@ -718,17 +718,17 @@ export function DocsReference({
               {reference.snapshot.bin} {command.name}
             </h3>
             {command.description ? (
-              <p className="mt-2 text-[13px]">{command.description}</p>
+              <p className="text-small mt-2">{command.description}</p>
             ) : null}
             {command.args ? (
               <>
-                <h4 className="mt-3 text-[13px]">Arguments</h4>
+                <h4 className="text-small mt-3">Arguments</h4>
                 <CommandFields fields={command.args} />
               </>
             ) : null}
             {command.options ? (
               <>
-                <h4 className="mt-3 text-[13px]">Options</h4>
+                <h4 className="text-small mt-3">Options</h4>
                 <CommandFields fields={command.options} />
               </>
             ) : null}
@@ -741,10 +741,10 @@ export function DocsReference({
           <section key={job.name} className="mt-5">
             <h3 className="font-mono font-medium">{job.name}</h3>
             {job.description ? (
-              <p className="mt-2 text-[13px]">{job.description}</p>
+              <p className="text-small mt-2">{job.description}</p>
             ) : null}
             {job.schedule ? (
-              <p className="mt-2 font-mono text-[12px]">{job.schedule}</p>
+              <p className="text-caption mt-2 font-mono">{job.schedule}</p>
             ) : null}
             <PropertyTable schema={job.payload} />
           </section>
@@ -755,7 +755,7 @@ export function DocsReference({
         content = (
           <>
             {storybook ? (
-              <p className="text-fg-muted mb-3 text-[13px]">
+              <p className="text-fg-muted text-small mb-3">
                 Browsable variants live in the project{' '}
                 <a
                   href={storybook}
@@ -772,7 +772,7 @@ export function DocsReference({
                 <ul className="divide-line mt-2 divide-y">
                   {component.stories.map((story) => (
                     <li key={story.name} className="py-2">
-                      <p className="text-[13px] font-medium">
+                      <p className="text-small font-medium">
                         {story.name}
                         {story.description ? (
                           <span className="text-fg-muted font-normal">

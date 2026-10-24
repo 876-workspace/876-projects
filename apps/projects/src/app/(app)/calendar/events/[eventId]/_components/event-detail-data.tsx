@@ -111,7 +111,7 @@ export async function EventDetailData({
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4">
           {event.description ? (
-            <p className="text-fg max-w-3xl text-[13px] leading-relaxed whitespace-pre-wrap">
+            <p className="text-fg text-small max-w-3xl leading-relaxed whitespace-pre-wrap">
               {event.description}
             </p>
           ) : null}
@@ -137,52 +137,52 @@ export async function EventDetailData({
           <ProjectsCard>
             <ProjectsSectionHeading title="Details" />
             <FactRail>
-            <dl>
-              <FactRow label="Project">
-                <Link
-                  href={`/projects/${encodeURIComponent(event.projectId)}`}
-                  className={linkClass}
-                >
-                  {projectResult.data?.name ?? event.projectId}
-                </Link>
-              </FactRow>
-              {milestoneResult?.data ? (
-                <FactRow label="Milestone">
+              <dl>
+                <FactRow label="Project">
                   <Link
-                    href={`/milestones/${encodeURIComponent(milestoneResult.data.id)}`}
+                    href={`/projects/${encodeURIComponent(event.projectId)}`}
                     className={linkClass}
                   >
-                    {milestoneResult.data.name}
+                    {projectResult.data?.name ?? event.projectId}
                   </Link>
                 </FactRow>
-              ) : null}
-              {issueResult?.data ? (
-                <FactRow label="Work item">
-                  <Link
-                    href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
-                    className={linkClass}
-                  >
-                    {issueResult.data.identifier}
-                  </Link>
-                </FactRow>
-              ) : null}
-              {event.location ? (
-                <FactRow label="Location">{event.location}</FactRow>
-              ) : null}
-              {event.meetingUrl ? (
-                <FactRow label="Meeting link">
-                  <a
-                    href={event.meetingUrl}
-                    className={`${linkClass} break-all`}
-                  >
-                    Join meeting
-                  </a>
-                </FactRow>
-              ) : null}
-              {recurrence ? (
-                <FactRow label="Repeats">{recurrence}</FactRow>
-              ) : null}
-            </dl>
+                {milestoneResult?.data ? (
+                  <FactRow label="Milestone">
+                    <Link
+                      href={`/milestones/${encodeURIComponent(milestoneResult.data.id)}`}
+                      className={linkClass}
+                    >
+                      {milestoneResult.data.name}
+                    </Link>
+                  </FactRow>
+                ) : null}
+                {issueResult?.data ? (
+                  <FactRow label="Work item">
+                    <Link
+                      href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
+                      className={linkClass}
+                    >
+                      {issueResult.data.identifier}
+                    </Link>
+                  </FactRow>
+                ) : null}
+                {event.location ? (
+                  <FactRow label="Location">{event.location}</FactRow>
+                ) : null}
+                {event.meetingUrl ? (
+                  <FactRow label="Meeting link">
+                    <a
+                      href={event.meetingUrl}
+                      className={`${linkClass} break-all`}
+                    >
+                      Join meeting
+                    </a>
+                  </FactRow>
+                ) : null}
+                {recurrence ? (
+                  <FactRow label="Repeats">{recurrence}</FactRow>
+                ) : null}
+              </dl>
             </FactRail>
           </ProjectsCard>
         </section>

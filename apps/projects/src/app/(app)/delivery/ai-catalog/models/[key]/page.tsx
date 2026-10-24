@@ -51,7 +51,7 @@ async function ModelDetailData({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-fg text-[15px] font-medium">{model.name}</h2>
+        <h2 className="text-fg text-heading font-medium">{model.name}</h2>
         <LifecycleBadge value={model.lifecycle ?? null} />
       </div>
       <ProjectsCard>
@@ -148,9 +148,7 @@ async function ModelDetailData({
         aria-label="Harness availability"
         className="flex flex-col gap-3"
       >
-        <h3 className="text-fg text-[13.5px] font-medium">
-          Harness availability
-        </h3>
+        <h3 className="text-fg text-small font-medium">Harness availability</h3>
         <ProjectsCard>
           {bindingsResult.error ? (
             <ProjectsNotice

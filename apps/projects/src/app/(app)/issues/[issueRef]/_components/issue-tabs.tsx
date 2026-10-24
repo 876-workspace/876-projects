@@ -103,7 +103,7 @@ export function IssueTabs({
                     key={tab.href}
                     href={tab.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-11 items-center rounded-lg px-3 text-[13px] ${
+                    className={`text-small flex min-h-11 items-center rounded-lg px-3 ${
                       active
                         ? 'bg-surface-2 text-fg font-medium'
                         : 'text-fg-muted'

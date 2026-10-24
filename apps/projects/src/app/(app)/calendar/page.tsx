@@ -100,7 +100,7 @@ export default async function CalendarPage({ searchParams }: Props) {
           >
             Today
           </ProjectsButton>
-          <h2 className="text-fg ml-2 text-[15px] font-medium tracking-tight">
+          <h2 className="text-fg text-heading ml-2 font-medium tracking-tight">
             {calendarWindowLabel(view, window)}
           </h2>
         </div>

@@ -60,7 +60,7 @@ export function IssueCommentsData({
           aria-label="Comment client visibility"
           className="space-y-2"
         >
-          <h3 className="text-fg text-[13px] font-medium">Client visibility</h3>
+          <h3 className="text-fg text-small font-medium">Client visibility</h3>
           <ul className="flex flex-col gap-2">
             {toggleable.map((comment) => (
               <li

@@ -98,7 +98,7 @@ export async function MyTimeData({
       {loadError ? (
         <div
           role="alert"
-          className="border-line flex items-start gap-2 border-y py-2 text-[12px]"
+          className="border-line text-caption flex items-start gap-2 border-y py-2"
         >
           <span
             aria-hidden="true"
@@ -157,13 +157,13 @@ export async function MyTimeData({
       </ProjectsTableCard>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-fg text-[13.5px] font-medium">Timesheets</h2>
+          <h2 className="text-fg text-small font-medium">Timesheets</h2>
           {canEdit && !periodSheet ? (
             <TimesheetCreateButton period={period} />
           ) : null}
         </div>
         {timesheets.length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No timesheets yet.</p>
+          <p className="text-fg-muted text-small">No timesheets yet.</p>
         ) : (
           timesheets.map((timesheet) => (
             <TimesheetCard

@@ -23,11 +23,11 @@ export function PostReplyBody({
     return (
       <Markdown
         content={stripMentionTokens(post.bodyMarkdown)}
-        className="text-fg mt-2 text-[13px] leading-6 [&_p]:my-2"
+        className="text-fg text-small mt-2 leading-6 [&_p]:my-2"
       />
     )
   return (
-    <div className="text-fg mt-2 text-[13px]">
+    <div className="text-fg text-small mt-2">
       <ReferenceEnhancer value={rich.doc} resolve={resolve}>
         <RichDocReader value={rich.doc} />
       </ReferenceEnhancer>

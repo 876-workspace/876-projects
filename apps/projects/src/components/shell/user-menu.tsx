@@ -37,7 +37,7 @@ function getInitials(name: string, email: string): string {
 }
 
 const rowClass =
-  'hover:bg-surface-2 focus-visible:outline-info flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-4 [&_svg]:shrink-0'
+  'hover:bg-surface-2 focus-visible:outline-info flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-small font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-4 [&_svg]:shrink-0'
 
 /** Projects-native compact account menu for the mobile sheet header. */
 export function UserMenu({
@@ -74,7 +74,7 @@ export function UserMenu({
         aria-label="Open account menu"
         className="hover:bg-surface-2 focus-visible:outline-info data-popup-open:bg-surface-2 flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <span className="bg-surface-2 text-fg-muted relative inline-flex size-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-semibold">
+        <span className="bg-surface-2 text-fg-muted text-small relative inline-flex size-8 items-center justify-center overflow-hidden rounded-full font-semibold">
           {user.avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -95,16 +95,16 @@ export function UserMenu({
         {view === 'main' ? (
           <>
             <div className="px-2 py-1.5">
-              <span className="text-fg block truncate text-[13px] font-semibold">
+              <span className="text-fg text-small block truncate font-semibold">
                 {user.name}
               </span>
-              <span className="text-fg-muted block truncate text-[12px]">
+              <span className="text-fg-muted text-caption block truncate">
                 {user.email}
               </span>
               {accountOrigin ? (
                 <a
                   href={`${accountOrigin.replace(/\/$/, '')}${ACCOUNT_CENTER_PATH}`}
-                  className="border-line hover:bg-surface-2 focus-visible:outline-info mt-2 flex w-full items-center justify-center rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="border-line hover:bg-surface-2 focus-visible:outline-info text-caption mt-2 flex w-full items-center justify-center rounded-full border px-3 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   Manage your 876 Account
                 </a>
@@ -134,7 +134,7 @@ export function UserMenu({
               type="button"
               disabled={pending}
               onClick={() => void handleSignOut()}
-              className="text-bad hover:bg-bad-soft focus-visible:outline-info flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
+              className="text-bad hover:bg-bad-soft focus-visible:outline-info text-small flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
             >
               <LogOut aria-hidden="true" />
               {pending ? 'Signing out...' : 'Sign out'}

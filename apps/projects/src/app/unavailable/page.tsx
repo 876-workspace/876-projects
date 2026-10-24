@@ -5,7 +5,7 @@ export default function UnavailablePage() {
         <h1 className="projects-page-title">
           876 Projects is temporarily unavailable
         </h1>
-        <p className="text-fg-muted text-[12.5px]">
+        <p className="text-fg-muted text-small">
           We could not verify your organization right now. Please try again
           shortly.
         </p>

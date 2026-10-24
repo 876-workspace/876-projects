@@ -289,10 +289,7 @@ export function PlanForm({
         />
       ) : null}
       <div className="flex flex-col gap-1">
-        <label
-          htmlFor="plan-title"
-          className="text-fg text-[12.5px] font-medium"
-        >
+        <label htmlFor="plan-title" className="text-fg text-small font-medium">
           Title
         </label>
         <ProjectsInput
@@ -305,10 +302,7 @@ export function PlanForm({
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label
-          htmlFor="plan-kind"
-          className="text-fg text-[12.5px] font-medium"
-        >
+        <label htmlFor="plan-kind" className="text-fg text-small font-medium">
           Plan type
         </label>
         <ProjectsNativeSelect
@@ -325,7 +319,7 @@ export function PlanForm({
       <div className="flex flex-col gap-1">
         <label
           htmlFor="plan-summary"
-          className="text-fg text-[12.5px] font-medium"
+          className="text-fg text-small font-medium"
         >
           Summary
         </label>
