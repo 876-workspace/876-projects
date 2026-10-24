@@ -31,6 +31,7 @@ export type Membership = {
   workosMembershipId: string | null
   role: MembershipRole
   status: MembershipStatus
+  memberType?: 'member' | 'guest'
   createdAt: number
   updatedAt: number
 }
@@ -76,6 +77,7 @@ export const membershipSchema = z.strictObject({
   workosMembershipId: workosMembershipIdSchema.nullable(),
   role: membershipRoleSchema,
   status: membershipStatusSchema,
+  memberType: z.enum(['member', 'guest']).optional(),
   createdAt: membershipUnixTimestampSchema,
   updatedAt: membershipUnixTimestampSchema,
 }) satisfies z.ZodType<Membership>

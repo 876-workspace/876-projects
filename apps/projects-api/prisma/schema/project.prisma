@@ -1,4 +1,7 @@
 model Project {
+  teams ProjectTeam[]
+  collaborators ProjectCollaborator[]
+  leadMembershipId String? @map("lead_membership_id")
   docsAreaSessions DocsAreaSession[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
@@ -73,6 +76,7 @@ model Project {
   docsBaselines       DocsBaseline[]
   docsBaselineEntries DocsBaselineEntry[]
 
+  @@unique([tenantId, id])
   @@unique([tenantId, key])
   @@unique([tenantId, slug])
   @@index([tenantId, status])

@@ -3,6 +3,7 @@ import { createIssuesResource } from './resources/issues'
 import { createMyWorkResource } from './resources/my-work'
 import { createNotificationsResource } from './resources/notifications'
 import { createProjectsResource } from './resources/projects'
+import { createTeamsResource } from './resources/teams'
 import { buildRuntime } from './runtime'
 
 export interface SessionClientOptions {
@@ -22,7 +23,8 @@ export interface SessionClientOptions {
  * subset keep requiring the internal credential and answer 401 to a bearer.
  * The session-opened subset is project reads, issue reads plus gated
  * create/edit, comment reads plus gated create/edit/delete, notification
- * reads, and self-scoped My Work reads.
+ * reads, self-scoped My Work reads, and organization-flag-gated Team operations
+ * with resource checks and canonical Core Membership resolution.
  *
  * This entrypoint stays free of `server-only` so native runtimes can import
  * it. It never accepts an internal key — a bearer and an internal key are
@@ -33,6 +35,7 @@ export function create876ProjectsSessionClient(
 ) {
   const runtime = buildRuntime(options)
   return {
+    teams: createTeamsResource(runtime),
     projects: createProjectsResource(runtime),
     issues: createIssuesResource(runtime),
     comments: createCommentsResource(runtime),

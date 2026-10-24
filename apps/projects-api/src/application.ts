@@ -6,8 +6,11 @@ import helmet from 'helmet'
 import { errorHandler, notFoundHandler } from './http/error-handler.js'
 import { requestContext } from './http/middleware/request-context.js'
 import { buildRoutes } from './http/routes.js'
+import type { TeamEntitlementResolver } from './modules/teams/index.js'
 
-export function createApp(): Express {
+export function createApp(
+  options: { teamEntitlements?: TeamEntitlementResolver } = {}
+): Express {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', true)
@@ -43,7 +46,7 @@ export function createApp(): Express {
   app.get('/health', (_req, res) =>
     res.json({ data: { status: 'ok', service: 'projects-api' } })
   )
-  app.use(buildRoutes())
+  app.use(buildRoutes(options))
   app.use(notFoundHandler)
   app.use(errorHandler)
 

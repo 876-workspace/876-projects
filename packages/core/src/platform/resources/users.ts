@@ -22,12 +22,12 @@ export function createPlatformUsersResource(runtime: PlatformRuntime) {
       if ('workosId' in params) {
         return platformRequest<PlatformUser>(runtime, {
           method: 'GET',
-          path: `/users/by-workos-id/${params.workosId}`,
+          path: `/users/by-workos-id/${encodeURIComponent(params.workosId)}`,
         })
       }
       return platformRequest<PlatformUser>(runtime, {
         method: 'GET',
-        path: `/users/${params.id}`,
+        path: `/users/${encodeURIComponent(params.id)}`,
       })
     },
 

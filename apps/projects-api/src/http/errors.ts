@@ -2,6 +2,52 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/team-not-found': {
+    message: 'Team not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/team-member-not-found': {
+    message: 'Team member not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/team-member-ineligible': {
+    message:
+      'An active Core Membership and Projects assignment are required. Guests cannot own Teams.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/team-membership-type-unavailable': {
+    message:
+      'Core must provide the Membership member type before this Team operation.',
+    httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/team-final-owner': {
+    message: 'An active Team must retain an active owner.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-parent-membership-required': {
+    message: 'A child Team still requires this parent membership.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-retired': {
+    message: 'Restore the Team before adding members or work.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-guest-access-exists': {
+    message: 'Remove existing guest access before disallowing guests.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-key-taken': {
+    message: 'The Team key or slug is already in use.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/team-limit-reached': {
+    message: 'The organization has reached its Team entitlement limit.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/team-entitlements-unavailable': {
+    message: 'Core Team entitlements are unavailable.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/resume-assignment-not-found': {
     message: 'No eligible existing assignment matches this continuation.',
     httpStatus: 404 as HttpStatusCode,
