@@ -201,3 +201,51 @@ describe('docs resource', () => {
     expect(requestMock).not.toHaveBeenCalled()
   })
 })
+
+describe('documentation unit resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({ credential: testCredential().credential })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('checks coverage through the organization-scoped docs route', async () => {
+    await resource.checkUnits('org_1', 'prj_1', {
+      paths: [{ path: 'src/thing.ts', hash: 'abc' }],
+    })
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/check',
+        body: { paths: [{ path: 'src/thing.ts', hash: 'abc' }] },
+      }),
+      expect.anything()
+    )
+  })
+  it('writes bounded units through the same docs resource', async () => {
+    const body = {
+      batchId: 'b',
+      units: [
+        {
+          unitKey: 'module:./thing',
+          kind: 'module' as const,
+          title: 'Thing',
+          summary: 'Thing',
+          fields: {},
+          sections: [{ heading: 'Purpose', markdown: 'Thing.' }],
+          sources: [{ path: 'thing.ts' }],
+          confidence: 'observed' as const,
+        },
+      ],
+    }
+    await resource.writeUnits('org_1', 'prj_1', body)
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/units',
+        body,
+      }),
+      expect.anything()
+    )
+  })
+})

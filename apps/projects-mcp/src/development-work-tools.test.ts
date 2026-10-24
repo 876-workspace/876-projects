@@ -570,3 +570,13 @@ describe('development_work_prepare', () => {
     )
   })
 })
+
+it('exposes a docs count summary instead of page bodies in prepare output', () => {
+  const docs = developmentWorkPrepareOutputSchema.shape.docs
+  expect(
+    docs.safeParse('docs: 2 units cover these paths, 1 missing').success
+  ).toBe(true)
+  expect(
+    docs.safeParse({ pages: [{ bodyMarkdown: 'private body' }] }).success
+  ).toBe(false)
+})

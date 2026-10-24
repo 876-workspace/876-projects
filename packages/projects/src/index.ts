@@ -733,3 +733,7 @@ export * from './plan-artifacts'
 export * from './record-attachments'
 export * from './work-intake'
 export * from './docs-archetypes'
+
+export * from './docs-templates'
+export * from './docs-classify'
+export * from './types/docs-units'

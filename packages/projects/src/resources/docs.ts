@@ -1,3 +1,9 @@
+import {
+  docsCheckUnitsInputSchema,
+  docsCheckUnitsResultSchema,
+  docsWriteUnitsInputSchema,
+  docsWriteUnitsResultSchema,
+} from '../types/docs-units'
 import { z } from 'zod'
 import {
   errorAnnotationInputSchema,
@@ -56,6 +62,40 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    writeUnits(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsWriteUnitsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/units`,
+          body: docsWriteUnitsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsWriteUnitsResultSchema
+      )
+    },
+    checkUnits(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsCheckUnitsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/check`,
+          body: docsCheckUnitsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsCheckUnitsResultSchema
+      )
+    },
     areaPrepare(
       organizationId: string,
       projectId: string,

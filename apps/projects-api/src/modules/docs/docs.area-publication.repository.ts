@@ -224,7 +224,13 @@ export async function publishBatch(
   tenantId: string,
   projectId: string,
   input: z.infer<typeof docsAreaBatchInputSchema>,
-  fingerprint: string
+  fingerprint: string,
+  unitHooks?: {
+    prepare: (
+      tx: Prisma.TransactionClient
+    ) => Promise<z.infer<typeof docsAreaBatchInputSchema>>
+    finalize: (tx: Prisma.TransactionClient) => Promise<Prisma.InputJsonObject>
+  }
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -245,8 +251,11 @@ export async function publishBatch(
           throw new PublicationEvidenceError(
             'Batch ID reused with different semantic content.'
           )
-        return replay.result
+        return unitHooks
+          ? { ...(replay.result as Prisma.JsonObject), replayed: true }
+          : replay.result
       }
+      if (unitHooks) input = await unitHooks.prepare(tx)
       const session = await tx.docsAreaSession.findFirst({
         where: { id: input.areaSessionId, tenantId, projectId },
       })
@@ -321,14 +330,16 @@ export async function publishBatch(
             tx
           )
       }
-      const result = {
-        batchId: input.batchId,
-        areaSessionId: session.id,
-        published: drafts.map((d) => d.pageKey),
-        revisions: drafts.map((d) => d.revisionId),
-        boundary: publication.boundary,
-        evidence: publication.evidence,
-      }
+      const result = unitHooks
+        ? await unitHooks.finalize(tx)
+        : {
+            batchId: input.batchId,
+            areaSessionId: session.id,
+            published: drafts.map((d) => d.pageKey),
+            revisions: drafts.map((d) => d.revisionId),
+            boundary: publication.boundary,
+            evidence: publication.evidence,
+          }
       await tx.docsPublicationBatch.create({
         data: {
           id: generateId('docsPublicationBatch'),

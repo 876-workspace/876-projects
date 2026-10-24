@@ -199,9 +199,6 @@ export function projectRuntimeGuidance(
   const docsRequirement = context.trackingHealth.requirements.find(
     (r) => r.kind === 'documentation'
   )
-  const docsBlocking =
-    docsRequirement !== undefined &&
-    !['satisfied', 'not-required'].includes(docsRequirement.state)
   if (docsRequirement?.state === 'missing')
     add(
       'DOCS_HEALTH_FAILING',
@@ -214,18 +211,6 @@ export function projectRuntimeGuidance(
       `Docs are unresolved at handoff: ${docsRequirement.reason ?? 'open debt'}. Reconcile before handoff; block or waive with structured evidence.`,
       'development_reconcile',
       'important'
-    )
-  else if (
-    boundary === 'startup' &&
-    active &&
-    context.run.status === 'implementing' &&
-    !docsBlocking
-  )
-    add(
-      'DOCS_CONTEXT_DUE',
-      'Durable changes need Docs. Resolve current obligations with docs_context before the first durable edit.',
-      'docs_context',
-      'info'
     )
   return {
     generatedAt: now,

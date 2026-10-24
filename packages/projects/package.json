@@ -192,7 +192,9 @@
     "./vocabulary-analytics": {
       "types": "./src/vocabulary-analytics.ts",
       "default": "./src/vocabulary-analytics.ts"
-    }
+    },
+    "./docs-templates": "./src/docs-templates.ts",
+    "./docs-classify": "./src/docs-classify.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

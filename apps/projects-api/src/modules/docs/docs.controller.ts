@@ -1,3 +1,8 @@
+import {
+  docsCheckUnitsInputSchema,
+  docsWriteUnitsInputSchema,
+} from '@876/projects/contracts'
+import * as unitsService from './docs.units.js'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { docsAreaInputSchema } from '@876/projects/contracts'
@@ -269,5 +274,29 @@ export async function search(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.search(params.organizationId, params.projectId, query.q)
+  )
+}
+
+export async function checkUnits(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.checkUnits(
+      params.organizationId,
+      params.projectId,
+      docsCheckUnitsInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function writeUnits(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.writeUnits(
+      params.organizationId,
+      params.projectId,
+      docsWriteUnitsInputSchema.parse(req.body)
+    )
   )
 }
