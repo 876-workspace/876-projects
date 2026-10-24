@@ -24,12 +24,13 @@ export function createGanttResource(runtime: Runtime) {
       projectId: string,
       query: GetGanttQuery & RequestOptions = {}
     ) {
-      const { zoom, includeSubItems, signal } = query
+      const { zoom, includeSubItems, agentSessionId, signal } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}${toQueryString({ zoom, includeSubItems })}`,
+          agentSessionId,
           signal,
         },
         ganttSchema

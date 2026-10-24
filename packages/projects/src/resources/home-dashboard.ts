@@ -23,6 +23,7 @@ export function createHomeDashboardResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}?${params}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         homeDashboardSchema

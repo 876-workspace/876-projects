@@ -35,6 +35,7 @@ export function buildRuntime(options: RuntimeOptions) {
     accessToken: options.accessToken,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
+    agentSessionId: options.agentSessionId,
   }
 }
 

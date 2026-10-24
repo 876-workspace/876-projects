@@ -24,6 +24,7 @@ export function createCustomFieldValuesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId, issueRef),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customFieldValueListSchema
@@ -41,6 +42,7 @@ export function createCustomFieldValuesResource(runtime: Runtime) {
           method: 'PUT',
           path: root(organizationId, issueRef),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         customFieldValueSchema.nullable()
@@ -57,6 +59,7 @@ export function createCustomFieldValuesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(valueId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

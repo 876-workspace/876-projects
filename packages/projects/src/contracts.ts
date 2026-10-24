@@ -1,3 +1,4 @@
+export * from './types/agent-sessions'
 export * from './types/external-work-item'
 export * from './project-identity'
 export * from './types/execution-metadata'

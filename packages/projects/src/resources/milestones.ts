@@ -69,6 +69,7 @@ export function createMilestonesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(projectId, options)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailListSchema
@@ -79,6 +80,7 @@ export function createMilestonesResource(runtime: Runtime) {
       options: {
         status?: 'open' | 'completed' | 'canceled'
         signal?: AbortSignal
+        agentSessionId?: string
       } = {}
     ) {
       return request(
@@ -86,6 +88,7 @@ export function createMilestonesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/all${allQueryString(options.status)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailListSchema
@@ -102,6 +105,7 @@ export function createMilestonesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailSchema
@@ -113,6 +117,7 @@ export function createMilestonesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailSchema
@@ -130,6 +135,7 @@ export function createMilestonesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailSchema
@@ -141,6 +147,7 @@ export function createMilestonesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -157,6 +164,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/summary`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneSummarySchema
@@ -179,6 +187,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/workspace${suffix}`,
+            agentSessionId: query.agentSessionId,
             signal: query.signal,
           },
           milestoneWorkspaceSchema
@@ -196,6 +205,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/planning`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestonePlanningSchema
@@ -214,6 +224,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'POST',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/sections`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneSectionSchema
@@ -232,6 +243,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'PATCH',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/sections/${encodeURIComponent(sectionId)}`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneSectionSchema
@@ -248,6 +260,7 @@ export function createMilestonesResource(runtime: Runtime) {
             {
               method: 'DELETE',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/sections/${encodeURIComponent(sectionId)}`,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             deletedSchema
@@ -267,6 +280,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'POST',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneAcceptanceCriterionSchema
@@ -285,6 +299,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'PATCH',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria/${encodeURIComponent(criterionId)}`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneAcceptanceCriterionSchema
@@ -301,6 +316,7 @@ export function createMilestonesResource(runtime: Runtime) {
             {
               method: 'DELETE',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria/${encodeURIComponent(criterionId)}`,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             deletedSchema
@@ -320,6 +336,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'POST',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/dependencies`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneDependencySchema
@@ -336,6 +353,7 @@ export function createMilestonesResource(runtime: Runtime) {
             {
               method: 'DELETE',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/dependencies/${encodeURIComponent(dependencyId)}`,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             deletedSchema
@@ -350,6 +368,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/comments`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCommentListSchema
@@ -367,6 +386,7 @@ export function createMilestonesResource(runtime: Runtime) {
             method: 'POST',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/comments`,
             body: input,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCommentSchema
@@ -385,6 +405,7 @@ export function createMilestonesResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
             body: input,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCommentSchema
@@ -403,6 +424,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'DELETE',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}?${query.toString()}`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           deletedSchema
@@ -416,6 +438,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(id)}/events`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneEventListSchema
@@ -429,6 +452,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'GET',
             path: fieldsRoot(organizationId),
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCustomFieldListSchema
@@ -445,6 +469,7 @@ export function createMilestonesResource(runtime: Runtime) {
             method: 'POST',
             path: fieldsRoot(organizationId),
             body: input,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCustomFieldSchema
@@ -462,6 +487,7 @@ export function createMilestonesResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${fieldsRoot(organizationId)}/${encodeURIComponent(fieldId)}`,
             body: input,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           milestoneCustomFieldSchema
@@ -477,6 +503,7 @@ export function createMilestonesResource(runtime: Runtime) {
           {
             method: 'DELETE',
             path: `${fieldsRoot(organizationId)}/${encodeURIComponent(fieldId)}`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           deletedSchema
@@ -489,6 +516,7 @@ export function createMilestonesResource(runtime: Runtime) {
             {
               method: 'GET',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/custom-field-values`,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneCustomFieldValueListSchema
@@ -506,6 +534,7 @@ export function createMilestonesResource(runtime: Runtime) {
               method: 'PUT',
               path: `${root(organizationId)}/${encodeURIComponent(id)}/custom-field-values`,
               body: input,
+              agentSessionId: options.agentSessionId,
               signal: options.signal,
             },
             milestoneCustomFieldValueListSchema
@@ -525,6 +554,7 @@ export function createMilestonesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/clone`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         milestoneDetailSchema

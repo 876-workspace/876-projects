@@ -1,3 +1,4 @@
+export * from './types/agent-sessions'
 import { externalTrackingReferenceSchema } from './types/external-work-item'
 import type { DocsCheckpointInput } from './types/docs-progressive'
 import { docsCheckpointResultSchema } from './types/docs-progressive'
@@ -81,10 +82,12 @@ export interface ClientOptions {
   /** First-party service credential for the `projects` audience. Server-only. */
   credential: ServiceCredential
   fetch?: typeof fetch
+  agentSessionId?: string
   requestId?: string
 }
 
 export interface RequestOptions {
+  agentSessionId?: string
   signal?: AbortSignal
 }
 
@@ -3028,6 +3031,7 @@ export interface PortalClientOptions {
   credential: ServiceCredential
   actingUserId: string
   fetch?: typeof fetch
+  agentSessionId?: string
   requestId?: string
 }
 

@@ -51,7 +51,7 @@ function projectsClientError(
 
 export async function request<T>(
   runtime: Runtime,
-  init: ClientRequestInit,
+  init: ClientRequestInit & { agentSessionId?: string },
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
   const credential = await credentialHeaders(runtime)
@@ -63,6 +63,12 @@ export async function request<T>(
     {
       ...init,
       headers: {
+        ...((init.agentSessionId ?? runtime.agentSessionId)
+          ? {
+              'x-876-agent-session':
+                init.agentSessionId ?? runtime.agentSessionId!,
+            }
+          : {}),
         ...init.headers,
         ...credential.data,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),

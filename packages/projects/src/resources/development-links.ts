@@ -27,6 +27,7 @@ export function createDevelopmentLinksResource(runtime: Runtime) {
         {
           method: 'GET',
           path: issueRoot(organizationId, issueRef),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         developmentLinkListSchema
@@ -44,6 +45,7 @@ export function createDevelopmentLinksResource(runtime: Runtime) {
           method: 'POST',
           path: issueRoot(organizationId, issueRef),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         developmentLinkSchema
@@ -61,6 +63,7 @@ export function createDevelopmentLinksResource(runtime: Runtime) {
           method: 'PATCH',
           path: root(organizationId, id),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         developmentLinkSchema
@@ -72,6 +75,7 @@ export function createDevelopmentLinksResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: root(organizationId, id),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

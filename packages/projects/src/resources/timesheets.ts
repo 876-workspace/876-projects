@@ -25,7 +25,7 @@ export function createTimesheetsResource(runtime: Runtime) {
       organizationId: string,
       query: ListTimesheetsQuery & RequestOptions = {}
     ) {
-      const { userId, status, signal } = query
+      const { userId, status, agentSessionId, signal } = query
       const search = new URLSearchParams()
       if (userId !== undefined) search.set('userId', userId)
       if (status !== undefined) search.set('status', status)
@@ -35,6 +35,7 @@ export function createTimesheetsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${suffix ? `?${suffix}` : ''}`,
+          agentSessionId,
           signal,
         },
         timesheetListSchema
@@ -51,6 +52,7 @@ export function createTimesheetsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -66,6 +68,7 @@ export function createTimesheetsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: item(organizationId, timesheetId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -83,6 +86,7 @@ export function createTimesheetsResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(organizationId, timesheetId)}/submit`,
           body: { userId },
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -100,6 +104,7 @@ export function createTimesheetsResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(organizationId, timesheetId)}/approve`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -117,6 +122,7 @@ export function createTimesheetsResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(organizationId, timesheetId)}/reject`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -134,6 +140,7 @@ export function createTimesheetsResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(organizationId, timesheetId)}/recall`,
           body: { userId },
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetDetailSchema
@@ -149,6 +156,7 @@ export function createTimesheetsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${item(organizationId, timesheetId)}/events`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         timesheetEventListSchema

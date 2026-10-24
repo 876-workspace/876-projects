@@ -30,12 +30,13 @@ export function createLayoutsResource(runtime: Runtime) {
       organizationId: string,
       query: ListLayoutsQuery & RequestOptions = {}
     ) {
-      const { signal, ...params } = query
+      const { agentSessionId, signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(params)}`,
+          agentSessionId,
           signal,
         },
         layoutListSchema
@@ -52,6 +53,7 @@ export function createLayoutsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         layoutSchema
@@ -63,6 +65,7 @@ export function createLayoutsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         layoutSchema
@@ -80,6 +83,7 @@ export function createLayoutsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         layoutSchema
@@ -91,6 +95,7 @@ export function createLayoutsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -106,6 +111,7 @@ export function createLayoutsResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/make-default`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         layoutSchema
@@ -115,12 +121,13 @@ export function createLayoutsResource(runtime: Runtime) {
       organizationId: string,
       query: ResolveLayoutQuery & RequestOptions
     ) {
-      const { signal, ...params } = query
+      const { agentSessionId, signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}/resolve${toQueryString(params)}`,
+          agentSessionId,
           signal,
         },
         layoutSchema

@@ -1,0 +1,314 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+const mocks = vi.hoisted(() => ({
+  resolve: vi.fn(),
+  issue: vi.fn(),
+  run: vi.fn(),
+  execution: vi.fn(),
+  task: vi.fn(),
+  transaction: vi.fn(),
+  retrieve: vi.fn(),
+  list: vi.fn(),
+}))
+vi.mock('../delivery/index.js', () => ({
+  resolveEnabledTenant: mocks.resolve,
+  createRunInTransaction: mocks.run,
+  createExecutionInTransaction: mocks.execution,
+}))
+vi.mock('../issues/index.js', () => ({
+  createIssueInTransaction: mocks.issue,
+}))
+vi.mock('../run-tasks/index.js', () => ({
+  createRunTaskInTransaction: mocks.task,
+}))
+vi.mock('./agent-session.repository.js', () => ({
+  transaction: mocks.transaction,
+  retrieve: mocks.retrieve,
+  list: mocks.list,
+}))
+import * as service from './agent-session.service.js'
+import type { SessionRow } from './agent-session.mapper.js'
+const timestamp = 1792800000n
+function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
+  return {
+    id,
+    tenantId: 'tenant',
+    runId: 'run',
+    parentExecutionId: null,
+    delegationDepth: 0,
+    sessionTitle: 'Build API',
+    sessionStage: 'implementing',
+    sessionOutcome: null,
+    sessionNote: null,
+    reportSummary: null,
+    identitySources: {},
+    harnessKey: null,
+    harnessVersion: null,
+    rawModelIdentifier: null,
+    modelKey: null,
+    rawReasoningEffort: null,
+    reasoningEffort: null,
+    role: 'implementer',
+    startedAt: timestamp,
+    createdAt: timestamp,
+    lastServerActivityAt: timestamp,
+    finishedAt: null,
+    assignedTasks: [],
+    run: {
+      id: 'run',
+      projectId: 'project',
+      issueId: 'issue',
+      issue: { id: 'issue', identifier: 'PRJ-1', milestoneId: null },
+    },
+    ...extra,
+  } as unknown as SessionRow
+}
+let rows: SessionRow[]
+const tx = {
+  $queryRaw: vi.fn(),
+  project: { findFirst: vi.fn() },
+  milestone: { findFirst: vi.fn() },
+  issue: { findFirst: vi.fn() },
+  workflowState: { findFirst: vi.fn() },
+  workItemType: { findFirst: vi.fn() },
+  run: { update: vi.fn() },
+  execution: { update: vi.fn() },
+  runTask: { update: vi.fn(), deleteMany: vi.fn() },
+  runTaskAttempt: { updateMany: vi.fn() },
+}
+beforeEach(() => {
+  vi.clearAllMocks()
+  rows = []
+  mocks.resolve.mockResolvedValue({ data: { id: 'tenant' }, error: null })
+  mocks.transaction.mockImplementation((work) => work(tx))
+  mocks.retrieve.mockImplementation(
+    (_tx, _tenant, id) => rows.find((row) => row.id === id) ?? null
+  )
+  mocks.list.mockImplementation(() => rows)
+  mocks.issue.mockResolvedValue({ id: 'issue' })
+  mocks.run.mockResolvedValue({ id: 'run' })
+  mocks.execution.mockImplementation((input) => {
+    rows.push(row(input.id, input))
+    return rows.at(-1)
+  })
+  mocks.task.mockImplementation((input) => {
+    const session = rows.find((row) => row.id === input.assignedExecutionId)!
+    session.assignedTasks.push(input)
+    return input
+  })
+  tx.project.findFirst.mockResolvedValue({ id: 'project' })
+  tx.issue.findFirst.mockResolvedValue({ id: 'issue' })
+  tx.workflowState.findFirst.mockResolvedValue({ id: 'state', key: 'todo' })
+  tx.workItemType.findFirst.mockResolvedValue({ id: 'type', key: 'task' })
+  tx.execution.update.mockImplementation(({ where, data }) =>
+    Object.assign(
+      rows.find((row) => row.id === where.id)!,
+      Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== undefined)
+      )
+    )
+  )
+  tx.runTask.update.mockImplementation(({ where, data }) => {
+    const task = rows
+      .flatMap((row) => row.assignedTasks)
+      .find((task) => task.id === where.id)!
+    Object.assign(task, data)
+  })
+  tx.runTask.deleteMany.mockImplementation(({ where }) => {
+    const session = rows.find((row) => row.id === where.assignedExecutionId)!
+    session.assignedTasks = session.assignedTasks.filter((task) =>
+      where.id.notIn.includes(task.id)
+    )
+  })
+})
+describe('agent sessions', () => {
+  it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
+    const result = await service.start('org', {
+      projectKey: 'PRJ',
+      title: 'Build API',
+      plan: ['Implement', 'Test'],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.issue).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ title: 'Build API', projectId: 'project' }),
+      { type: 'agent' }
+    )
+    expect(mocks.run).toHaveBeenCalledWith(
+      expect.objectContaining({ issueId: 'issue' }),
+      tx
+    )
+    expect(mocks.execution).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'running', delegationDepth: 0 }),
+      tx
+    )
+    expect(mocks.task).toHaveBeenCalledTimes(2)
+    expect(mocks.task).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: 'run',
+        status: 'pending',
+        assignedExecutionId: result.data?.session.id,
+      }),
+      tx
+    )
+    expect(result.data?.session.tasks).toHaveLength(2)
+    expect(result.data?.url).toContain(
+      `/agents?session=${result.data?.session.id}`
+    )
+    expect(tx.issue.findFirst).not.toHaveBeenCalled()
+  })
+  it('starts a fresh run on an explicitly named issue without creating an issue', async () => {
+    await service.start('org', {
+      projectId: 'project',
+      title: 'Existing work',
+      issueKey: 'PRJ-1',
+    })
+    expect(mocks.issue).not.toHaveBeenCalled()
+    expect(tx.issue.findFirst).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        projectId: 'project',
+        identifier: 'PRJ-1',
+        deletedAt: null,
+      },
+    })
+    expect(mocks.run).toHaveBeenCalledOnce()
+  })
+  it('nests a child on the parent run without creating an issue or run', async () => {
+    rows.push(
+      row('root'),
+      row('parent', { parentExecutionId: 'root', delegationDepth: 1 })
+    )
+    const result = await service.start('org', {
+      title: 'Worker',
+      parentSessionId: 'parent',
+    })
+    expect(result.data?.session).toMatchObject({
+      parentId: 'parent',
+      rootId: 'root',
+      depth: 2,
+      runId: 'run',
+    })
+    expect(mocks.issue).not.toHaveBeenCalled()
+    expect(mocks.run).not.toHaveBeenCalled()
+  })
+  it('replaces tasks and preserves ids by normalized title', async () => {
+    const tasks = [
+      { id: 'keep', title: '  Write   Tests ', status: 'pending', position: 0 },
+      { id: 'remove', title: 'Old', status: 'pending', position: 1 },
+    ]
+    rows.push(row('root', { assignedTasks: tasks }))
+    const result = await service.update('org', 'root', {
+      tasks: [
+        { title: 'write tests', status: 'done' },
+        { title: 'Ship', status: 'in_progress' },
+      ],
+    })
+    expect(result.data?.tasks).toEqual([
+      expect.objectContaining({
+        id: 'keep',
+        title: 'write tests',
+        status: 'done',
+      }),
+      expect.objectContaining({ title: 'Ship', status: 'in_progress' }),
+    ])
+    expect(result.data?.currentTask).toBe('Ship')
+    expect(result.data?.taskCounts).toEqual({ total: 2, done: 1 })
+  })
+  it('observed identity overwrites reported; reported never overwrites observed', async () => {
+    rows.push(
+      row('root', {
+        harnessKey: 'reported',
+        identitySources: { harness: 'reported' },
+      })
+    )
+    await service.update('org', 'root', {
+      identity: { harness: 'codex', source: 'observed' },
+    })
+    await service.update('org', 'root', {
+      identity: { harness: 'other', model: 'model', source: 'reported' },
+    })
+    expect(rows[0]).toMatchObject({
+      harnessKey: 'codex',
+      rawModelIdentifier: 'model',
+      identitySources: { harness: 'observed', model: 'reported' },
+    })
+  })
+  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
+    'ends with outcome %s and completes the root run, leaving children alone',
+    async (outcome) => {
+      rows.push(
+        row(),
+        row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+      )
+      const result = await service.end('org', 'root', {
+        outcome,
+        summary: 'Finished',
+      })
+      expect(result.data).toMatchObject({
+        outcome,
+        summary: 'Finished',
+        state: 'ended',
+      })
+      expect(rows[0]?.status).toBe(
+        outcome === 'handed_off' ? 'completed' : outcome
+      )
+      expect(rows[1]?.finishedAt).toBeNull()
+      expect(tx.run.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'completed' }),
+        })
+      )
+    }
+  )
+  it('lists nested trees and filters ended/live roots while retaining ancestors of matching workers', async () => {
+    rows.push(
+      row('live'),
+      row('child', { parentExecutionId: 'live', delegationDepth: 1 }),
+      row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' })
+    )
+    expect(
+      (await service.list('org')).data?.sessions.map((row) => row.id)
+    ).toEqual(['live'])
+    expect(
+      (await service.list('org')).data?.sessions[0]?.children?.[0]?.id
+    ).toBe('child')
+    expect(
+      (await service.list('org', { state: 'ended' })).data?.sessions.map(
+        (row) => row.id
+      )
+    ).toEqual(['ended'])
+    expect(
+      (await service.list('org', { state: 'all', limit: 1 })).data?.sessions
+    ).toHaveLength(1)
+    expect((await service.retrieve('org', 'child')).data?.rootId).toBe('live')
+  })
+  it('rejects absent project, missing issue, excessive depth and ended updates', async () => {
+    expect((await service.start('org', { title: 'Root' })).error?.code).toBe(
+      'agent-sessions/project-required'
+    )
+    tx.issue.findFirst.mockResolvedValueOnce(null)
+    expect(
+      (
+        await service.start('org', {
+          title: 'Root',
+          projectId: 'project',
+          issueKey: 'PRJ-404',
+        })
+      ).error?.code
+    ).toBe('agent-sessions/issue-not-found')
+    rows.push(
+      row('deep', { delegationDepth: 100 }),
+      row('ended', { finishedAt: timestamp })
+    )
+    expect(
+      (await service.start('org', { title: 'Child', parentSessionId: 'deep' }))
+        .error?.code
+    ).toBe('agent-sessions/depth-exceeded')
+    expect((await service.update('org', 'ended', {})).error?.code).toBe(
+      'agent-sessions/ended'
+    )
+    expect((await service.retrieve('org', 'unknown')).error?.code).toBe(
+      'agent-sessions/not-found'
+    )
+  })
+})

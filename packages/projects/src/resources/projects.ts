@@ -55,6 +55,7 @@ export function createProjectsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/identity-backfill`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectIdentityBackfillResultSchema
@@ -69,6 +70,7 @@ export function createProjectsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(query)}`,
+          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         projectListSchema
@@ -85,6 +87,7 @@ export function createProjectsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSchema
@@ -100,6 +103,7 @@ export function createProjectsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(projectId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSchema
@@ -117,6 +121,7 @@ export function createProjectsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(projectId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSchema
@@ -132,6 +137,7 @@ export function createProjectsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(projectId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -149,6 +155,7 @@ export function createProjectsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(projectId)}/clone`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSchema
@@ -166,6 +173,7 @@ export function createProjectsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(projectId)}/save-as-template`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateSchema
@@ -182,6 +190,7 @@ export function createProjectsResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${root(organizationId)}/${encodeURIComponent(projectId)}/members`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           projectMemberListSchema
@@ -199,6 +208,7 @@ export function createProjectsResource(runtime: Runtime) {
             method: 'POST',
             path: `${root(organizationId)}/${encodeURIComponent(projectId)}/members`,
             body: input,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           projectMemberSchema
@@ -215,6 +225,7 @@ export function createProjectsResource(runtime: Runtime) {
           {
             method: 'DELETE',
             path: `${root(organizationId)}/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+            agentSessionId: options.agentSessionId,
             signal: options.signal,
           },
           deletedSchema

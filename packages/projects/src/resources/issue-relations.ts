@@ -24,6 +24,7 @@ export function createIssueRelationsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId, issueRef),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueRelationListSchema
@@ -41,6 +42,7 @@ export function createIssueRelationsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, issueRef),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         issueRelationSchema
@@ -57,6 +59,7 @@ export function createIssueRelationsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId, issueRef)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

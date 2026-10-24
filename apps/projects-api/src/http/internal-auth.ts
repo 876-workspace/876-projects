@@ -1,3 +1,4 @@
+import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 import type { NextFunction, Request, Response } from 'express'
@@ -63,7 +64,7 @@ export async function requireInternalKey(
           },
         }))
       if (!permitted) return sendProjectsError(res, 'projects/forbidden')
-      return next()
+      return agentSessionActivity(req, res, next)
     }
     const decision = await authorizeProjectsScope(
       req,

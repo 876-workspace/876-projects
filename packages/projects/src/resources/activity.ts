@@ -25,12 +25,13 @@ export function createActivityResource(runtime: Runtime) {
       projectId: string,
       query: ListActivityQuery & RequestOptions = {}
     ) {
-      const { signal, ...params } = query
+      const { agentSessionId, signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}${toQueryString(params)}`,
+          agentSessionId,
           signal,
         },
         activityFeedSchema

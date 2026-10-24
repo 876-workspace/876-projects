@@ -30,12 +30,13 @@ export function createClientGrantsResource(runtime: Runtime) {
       projectId: string,
       query: ListClientGrantsQuery & RequestOptions = {}
     ) {
-      const { signal, ...params } = query
+      const { agentSessionId, signal, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}${toQueryString(params)}`,
+          agentSessionId,
           signal,
         },
         clientGrantListSchema
@@ -53,6 +54,7 @@ export function createClientGrantsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, projectId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         clientGrantSchema
@@ -69,6 +71,7 @@ export function createClientGrantsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(grantId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         clientGrantSchema
@@ -87,6 +90,7 @@ export function createClientGrantsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(grantId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         clientGrantSchema
@@ -103,6 +107,7 @@ export function createClientGrantsResource(runtime: Runtime) {
         {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(grantId)}/revoke`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         clientGrantSchema

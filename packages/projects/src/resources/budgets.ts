@@ -33,6 +33,7 @@ export function createBudgetsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: collectionRoot(organizationId, projectId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         budgetListSchema
@@ -50,6 +51,7 @@ export function createBudgetsResource(runtime: Runtime) {
           method: 'POST',
           path: collectionRoot(organizationId, projectId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         budgetSchema
@@ -66,6 +68,7 @@ export function createBudgetsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: resourcePath(organizationId, projectId, budgetId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         budgetSchema
@@ -84,6 +87,7 @@ export function createBudgetsResource(runtime: Runtime) {
           method: 'PATCH',
           path: resourcePath(organizationId, projectId, budgetId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         budgetSchema
@@ -100,6 +104,7 @@ export function createBudgetsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: resourcePath(organizationId, projectId, budgetId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

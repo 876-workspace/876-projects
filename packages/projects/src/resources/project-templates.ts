@@ -29,6 +29,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateListSchema
@@ -45,6 +46,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateSchema
@@ -60,6 +62,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateSchema
@@ -77,6 +80,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateSchema
@@ -92,6 +96,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateSchema
@@ -103,6 +108,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}/versions`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectTemplateVersionListSchema
@@ -120,6 +126,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}/preview`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         templatePreviewSchema
@@ -137,6 +144,7 @@ export function createProjectTemplatesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(templateId)}/instantiate`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSchema

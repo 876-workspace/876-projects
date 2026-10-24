@@ -42,6 +42,7 @@ export function createPlansResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(org, project, successor)}/supersede`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planLineageSchema
@@ -58,6 +59,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${item(org, project, planId)}/lineage`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         createListSchema(planLineageSchema)
@@ -77,6 +79,7 @@ export function createPlansResource(runtime: Runtime) {
           method: 'POST',
           path: `${item(org, project, planId)}/work`,
           body: { input, authorUserId },
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -102,6 +105,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(org, project)}?${search}`,
+          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         planListSchema
@@ -118,6 +122,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: item(org, project, planId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -135,6 +140,7 @@ export function createPlansResource(runtime: Runtime) {
           method: 'POST',
           path: root(org, project),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -153,6 +159,7 @@ export function createPlansResource(runtime: Runtime) {
           method: 'PATCH',
           path: item(org, project, planId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -172,6 +179,7 @@ export function createPlansResource(runtime: Runtime) {
           method: 'PUT',
           path: `${item(org, project, planId)}/links`,
           body: { associations, ...author },
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planSchema
@@ -192,6 +200,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${item(org, project, planId)}/history?${search}`,
+          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         planRevisionListSchema
@@ -212,6 +221,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${item(org, project, planId)}/export${query}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         planExportSchema
@@ -222,7 +232,7 @@ export function createPlansResource(runtime: Runtime) {
       project: string,
       query: ListPlanSummariesQuery & RequestOptions = {}
     ) {
-      const { signal, ...params } = query
+      const { agentSessionId, signal, ...params } = query
       const search = new URLSearchParams()
       if (typeof params.limit === 'number')
         search.set('limit', String(params.limit))
@@ -236,6 +246,7 @@ export function createPlansResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(org, project)}/-/summaries${suffix}`,
+          agentSessionId,
           signal,
         },
         planPageSummaryListSchema

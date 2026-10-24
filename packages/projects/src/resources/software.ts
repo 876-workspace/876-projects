@@ -72,6 +72,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/sources`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSourceDetectionListSchema
@@ -89,6 +90,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/sources/observe`,
           body: projectSourceObservationSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectSourceSchema
@@ -122,6 +124,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}${suffix}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareEntityListSchema
@@ -138,6 +141,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityRef)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareEntitySchema
@@ -154,6 +158,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityRef)}/detail`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareEntityDetailSchema
@@ -171,6 +176,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId, projectId),
           body: softwareEntityInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareEntitySchema
@@ -188,6 +194,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/seed`,
           body: softwareSeedInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareSeedResultSchema
@@ -206,6 +213,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityId)}/relations`,
           body: softwareRelationInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         relationSchema
@@ -224,6 +232,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityId)}/bindings`,
           body: softwareBindingInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         bindingLinkSchema
@@ -242,6 +251,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityId)}/links`,
           body: softwareWorkLinkInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workLinkSchema
@@ -259,6 +269,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/reconcile`,
           body: softwareReconcileInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareReconcileResultSchema
@@ -278,6 +289,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/change-tour?${query.toString()}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareChangeTourSchema
@@ -293,6 +305,7 @@ export function createSoftwareResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId, projectId)}/overview`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareOverviewSchema
@@ -311,6 +324,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityRef)}/review`,
           body: softwareReviewInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         softwareEntitySchema
@@ -330,6 +344,7 @@ export function createSoftwareResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId, projectId)}/${encodeURIComponent(entityRef)}/bindings/${encodeURIComponent(linkId)}/review`,
           body: softwareBindingReviewInputSchema.parse(input),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         z.object({

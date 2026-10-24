@@ -138,40 +138,43 @@ export async function retrieveBySourceRef(
   }) as Promise<TaskRow | null>
 }
 
-export async function createTask(params: {
-  content?: string | null
-  activeForm?: string | null
-  taskClass?: string | null
-  id: string
-  tenantId: string
-  projectId: string
-  issueId: string
-  planId: string | null
-  milestoneKey: string | null
-  parentTaskId: string | null
-  key: string | null
-  title: string
-  description: string
-  status: string
-  position: number
-  priority: string
-  origin: string
-  sourceRef: string | null
-  createdByUserId: string | null
-  createdByExecutionId: string | null
-  assignedExecutionId: string | null
-  blockingReason: string | null
-  startedAt: bigint | null
-  completedAt: bigint | null
-  canceledAt: bigint | null
-  revision: number
-  createdAt: bigint
-  updatedAt: bigint
-  runId?: string | null
-  executionId?: string | null
-}): Promise<TaskRow | null> {
+export async function createTask(
+  params: {
+    content?: string | null
+    activeForm?: string | null
+    taskClass?: string | null
+    id: string
+    tenantId: string
+    projectId: string
+    issueId: string
+    planId: string | null
+    milestoneKey: string | null
+    parentTaskId: string | null
+    key: string | null
+    title: string
+    description: string
+    status: string
+    position: number
+    priority: string
+    origin: string
+    sourceRef: string | null
+    createdByUserId: string | null
+    createdByExecutionId: string | null
+    assignedExecutionId: string | null
+    blockingReason: string | null
+    startedAt: bigint | null
+    completedAt: bigint | null
+    canceledAt: bigint | null
+    revision: number
+    createdAt: bigint
+    updatedAt: bigint
+    runId?: string | null
+    executionId?: string | null
+  },
+  transaction?: Prisma.TransactionClient
+): Promise<TaskRow | null> {
   const { runId, executionId, ...task } = params
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     if (runId && !(await lockMutableTaskRun(tx, params.tenantId, runId)))
       return null
     const row = await tx.runTask.create({ data: task })
@@ -190,7 +193,8 @@ export async function createTask(params: {
       })
     }
     return { ...row, runAttempt } as TaskRow
-  })
+  }
+  return transaction ? write(transaction) : prisma.$transaction(write)
 }
 
 export async function updateTask(

@@ -38,6 +38,7 @@ export function createTaskListsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${projectRoot(organizationId, projectId)}${toQueryString(query)}`,
+          agentSessionId: query.agentSessionId,
           signal: query.signal,
         },
         taskListListSchema
@@ -55,6 +56,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'POST',
           path: projectRoot(organizationId, projectId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -66,6 +68,7 @@ export function createTaskListsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -83,6 +86,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -94,6 +98,7 @@ export function createTaskListsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -106,6 +111,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/archive`,
           body: {},
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -118,6 +124,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/restore`,
           body: {},
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -135,6 +142,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'PUT',
           path: `${projectRoot(organizationId, projectId)}/order`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListListSchema
@@ -152,6 +160,7 @@ export function createTaskListsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/issues`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         taskListSchema
@@ -167,6 +176,7 @@ export function createTaskListsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${projectRoot(organizationId, projectId).replace('/task-lists', '/work-breakdown')}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         workBreakdownSchema

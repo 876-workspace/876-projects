@@ -48,6 +48,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: root(organizationId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRuleListSchema
@@ -64,6 +65,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRuleSchema
@@ -75,6 +77,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRuleSchema
@@ -92,6 +95,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRuleSchema
@@ -103,6 +107,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRuleSchema
@@ -114,6 +119,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/runs`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationRunListSchema
@@ -131,6 +137,7 @@ export function createAutomationRulesResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(id)}/test`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         automationTestSchema

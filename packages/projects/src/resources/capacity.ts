@@ -20,7 +20,7 @@ export function createCapacityResource(runtime: Runtime) {
       organizationId: string,
       query: ListCapacitiesQuery & RequestOptions = {}
     ) {
-      const { userId, signal } = query
+      const { userId, agentSessionId, signal } = query
       const search = new URLSearchParams()
       if (userId !== undefined) search.set('userId', userId)
       const suffix = search.toString()
@@ -29,6 +29,7 @@ export function createCapacityResource(runtime: Runtime) {
         {
           method: 'GET',
           path: suffix ? `${root(organizationId)}?${suffix}` : root(organizationId),
+          agentSessionId,
           signal,
         },
         memberCapacityListSchema
@@ -45,6 +46,7 @@ export function createCapacityResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         memberCapacitySchema
@@ -62,6 +64,7 @@ export function createCapacityResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(capacityId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         memberCapacitySchema
@@ -77,6 +80,7 @@ export function createCapacityResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(capacityId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

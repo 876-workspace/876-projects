@@ -20,12 +20,13 @@ function toQueryString(query: GetCalendarQuery): string {
 export function createCalendarResource(runtime: Runtime) {
   return {
     retrieve(organizationId: string, query: GetCalendarQuery & RequestOptions) {
-      const { from, to, projectId, kinds, signal } = query
+      const { from, to, projectId, kinds, agentSessionId, signal } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `/v1/organizations/${encodeURIComponent(organizationId)}/calendar${toQueryString({ from, to, projectId, kinds })}`,
+          agentSessionId,
           signal,
         },
         calendarSchema

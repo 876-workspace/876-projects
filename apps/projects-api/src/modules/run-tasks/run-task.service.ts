@@ -1,3 +1,4 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { createHash } from 'node:crypto'
 import { validateSemanticTasks } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -736,4 +737,12 @@ export async function syncTasks(
     }),
     error: null,
   }
+}
+
+/** Preserve task-attempt writes inside the caller's transaction. */
+export function createRunTaskInTransaction(
+  params: Parameters<typeof repository.createTask>[0],
+  transaction: Prisma.TransactionClient
+) {
+  return repository.createTask(params, transaction)
 }

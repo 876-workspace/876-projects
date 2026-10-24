@@ -2,6 +2,26 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'agent-sessions/not-found': {
+    message: 'Agent session not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'agent-sessions/ended': {
+    message: 'This agent session has ended.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'agent-sessions/project-required': {
+    message: 'A project is required.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'agent-sessions/issue-not-found': {
+    message: 'Issue not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'agent-sessions/depth-exceeded': {
+    message: 'Maximum delegation depth exceeded.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

@@ -16,6 +16,7 @@ export function createMyWorkResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `/v1/organizations/${encodeURIComponent(organizationId)}/my-work?${search.toString()}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         myWorkSchema

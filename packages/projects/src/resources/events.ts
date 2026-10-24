@@ -27,12 +27,13 @@ function toQueryString(query?: ListEventsQuery): string {
 export function createEventsResource(runtime: Runtime) {
   return {
     list(organizationId: string, query: ListEventsQuery & RequestOptions = {}) {
-      const { projectId, signal } = query
+      const { projectId, agentSessionId, signal } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString({ projectId })}`,
+          agentSessionId,
           signal,
         },
         eventListSchema
@@ -49,6 +50,7 @@ export function createEventsResource(runtime: Runtime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectEventSchema
@@ -64,6 +66,7 @@ export function createEventsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectEventSchema
@@ -81,6 +84,7 @@ export function createEventsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectEventSchema
@@ -96,6 +100,7 @@ export function createEventsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema
@@ -113,6 +118,7 @@ export function createEventsResource(runtime: Runtime) {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}/attendees`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         eventAttendeeSchema
@@ -131,6 +137,7 @@ export function createEventsResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}/attendees/${encodeURIComponent(userId)}`,
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         eventAttendeeSchema
@@ -147,6 +154,7 @@ export function createEventsResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(eventId)}/attendees/${encodeURIComponent(userId)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         deletedSchema

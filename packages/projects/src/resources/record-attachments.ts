@@ -65,6 +65,7 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(org)}${toListQuery(query)}`,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         recordAttachmentListEnvelopeSchema
@@ -109,6 +110,7 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
           headers: {
             ...actorHeaders(actorUserId),
             ...credential.data,
+            ...((options.agentSessionId ?? runtime.agentSessionId) ? { 'x-876-agent-session': options.agentSessionId ?? runtime.agentSessionId! } : {}),
             ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
           },
           signal: options.signal,

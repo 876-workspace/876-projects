@@ -34,6 +34,7 @@ export function createProjectBillingResource(runtime: Runtime) {
         {
           method: 'GET',
           path: billingRoot(organizationId, projectId),
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectBillingSchema
@@ -51,6 +52,7 @@ export function createProjectBillingResource(runtime: Runtime) {
           method: 'PUT',
           path: billingRoot(organizationId, projectId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         projectBillingSchema
@@ -61,7 +63,7 @@ export function createProjectBillingResource(runtime: Runtime) {
       projectId: string,
       query: GetFinancialSummaryQuery & RequestOptions = { from: 0, to: 0 }
     ) {
-      const { signal, from, to } = query
+      const { agentSessionId, signal, from, to } = query
       const search = new URLSearchParams({
         from: String(from),
         to: String(to),
@@ -71,6 +73,7 @@ export function createProjectBillingResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${summaryRoot(organizationId, projectId)}?${search.toString()}`,
+          agentSessionId,
           signal,
         },
         financialSummarySchema
@@ -88,6 +91,7 @@ export function createProjectBillingResource(runtime: Runtime) {
           method: 'POST',
           path: invoiceDraftsRoot(organizationId, projectId),
           body: input,
+          agentSessionId: options.agentSessionId,
           signal: options.signal,
         },
         invoiceDraftSchema
