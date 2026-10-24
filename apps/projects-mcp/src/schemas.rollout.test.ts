@@ -22,7 +22,7 @@ import {
 } from './schemas'
 
 describe('rollout input schemas', () => {
-  it('milestones_list accepts empty filters and rejects unknown status', () => {
+  it('goals_list accepts empty filters and rejects unknown status', () => {
     expect(milestonesListSchema.safeParse({}).success).toBe(true)
     expect(
       milestonesListSchema.safeParse({ projectId: 'prj_1', status: 'open' })
@@ -37,7 +37,7 @@ describe('rollout input schemas', () => {
     ).toBe(false)
   })
 
-  it('milestone_get requires a milestone identifier', () => {
+  it('goal_get requires a milestone identifier', () => {
     expect(milestoneGetSchema.safeParse({ milestone: 'ms_1' }).success).toBe(
       true
     )

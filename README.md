@@ -2,7 +2,7 @@
 
 Active standalone source of truth for personal development of 876 Projects, reactivated on 2026-10-22. The current roadmap is Progressive Docs: project-owned documentation that accumulates through learning and development without requiring GitHub.
 
-Track implementation in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Start with the [reactivation audit](docs/projects/progressive-docs-reactivation.md) for implementation, verification and deployment evidence.
+Track implementation in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Start with the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md) for implementation, verification and deployment evidence.
 
 This repository was extracted from `876-workspace/876` during the October 2026 Invoice-first consolidation. [FREEZE.md](FREEZE.md) preserves that history. Projects development belongs here; the active monorepo continues to focus on 876 Invoice.
 

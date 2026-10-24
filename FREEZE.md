@@ -5,7 +5,7 @@ Frozen: 2026-10-20
 
 ## Current development
 
-`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [reactivation audit](docs/projects/progressive-docs-reactivation.md) for verified source findings and outstanding execution prerequisites.
+`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md) for verified source findings and outstanding execution prerequisites.
 
 The October 2026 freeze and extraction record below remains historical evidence. Reactivation does not restore production automation, apply migrations, or change deployed services. The original monorepo remains focused on Invoice.
 
@@ -37,7 +37,6 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 
 - `.github/workflows/projects-migrations.yml`
 - `HANDOFF-PR-877-DOCS-V2.md`
-- `PR-877-DOCS-V2-REPAIR-PLAN.md`
 - `PROJ-388-issue-markdown-rendering-components.md`
 - `PROJ-388-issue-view.html`
 - `docs/876-projects-phases.md`
@@ -46,7 +45,6 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `docs/architecture/032-projects-development-execution-foundation.md`
 - `docs/architecture/033-projects-rich-editor-engine.md`
 - `docs/architecture/projects-delivery-lifecycle.md`
-- `docs/architecture/projects-development-resume.md`
 - `docs/architecture/projects-formal-github-issues.md`
 - `docs/architecture/projects-guidance.md`
 - `docs/architecture/projects-plan-workspace.md`
@@ -60,14 +58,7 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `docs/projects/authorization-planes.md`
 - `docs/projects/domain-model.md`
 - `docs/projects/mcp-agent-guide.md`
-- `docs/projects/modern-work-vocabulary/audit.md`
-- `docs/projects/modern-work-vocabulary/baselines.md`
-- `docs/projects/modern-work-vocabulary/decisions-o1-o4.md`
-- `docs/projects/modern-work-vocabulary/release-notes.md`
-- `docs/projects/modern-work-vocabulary/rollout-checklist.md`
 - `docs/projects/modern-work-vocabulary/terminology.md`
-- `docs/projects/pr-781-follow-up-implementation-plan.md`
-- `mcp-guidance-rules-skills.md`
 - `plans/2026-10-08-issue-page-redesign/plan.md`
 - `plans/2026-10-11-projects-deframe-workspace/plan.md`
 - `plans/2026-10-18-docs-v2-clean-break/plan.md`

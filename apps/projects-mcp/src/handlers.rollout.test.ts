@@ -268,7 +268,7 @@ describe('rollout read handlers', () => {
     vi.restoreAllMocks()
   })
 
-  it('milestones_list uses the project filter when provided', async () => {
+  it('goals_list uses the project filter when provided', async () => {
     const spy = vi.spyOn(client.milestones, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -290,7 +290,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Version 1')
   })
 
-  it('milestones_list falls back to organization listing without a project', async () => {
+  it('goals_list falls back to organization listing without a project', async () => {
     const spy = vi.spyOn(client.milestones, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
@@ -306,7 +306,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('1 milestone')
   })
 
-  it('milestones_list rejects an unknown status', async () => {
+  it('goals_list rejects an unknown status', async () => {
     const spy = vi.spyOn(client.milestones, 'listAll')
     const result = await handleMilestonesList(client, config, {
       status: 'bogus',
@@ -315,7 +315,7 @@ describe('rollout read handlers', () => {
     expect(result.isError).toBe(true)
   })
 
-  it('milestone_get retrieves one milestone and surfaces API errors', async () => {
+  it('goal_get retrieves one milestone and surfaces API errors', async () => {
     const spy = vi
       .spyOn(client.milestones, 'retrieve')
       .mockResolvedValue({ data: mockMilestone, error: null })

@@ -15,8 +15,6 @@
     "./fingerprints": "./src/fingerprints.ts",
     "./settings-catalog": "./src/settings-catalog.ts",
     "./guidance/digest": "./src/guidance/digest.ts",
-    "./guidance/core-source": "./src/guidance/core-source.json",
-    "./guidance/bootstrap": "./src/guidance/generated-bootstrap.json",
     "./guidance": {
       "types": "./src/guidance/index.ts",
       "default": "./src/guidance/index.ts"

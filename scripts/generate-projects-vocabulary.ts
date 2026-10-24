@@ -18,6 +18,6 @@ pnpm tsx scripts/generate-projects-vocabulary.ts > docs/projects/modern-work-voc
 
 ${table}
 
-Planning term is Milestone, not Outcome. There are no compatibility
+Goals use the Milestone entity; Goal is not a work-item type. There are no compatibility
 aliases, flags, or hints; historical text stays verbatim.
 `)

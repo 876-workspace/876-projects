@@ -654,7 +654,7 @@ export function registerProjectTools(
     )
   )
 
-  // 18. milestones_list
+  // 18. goals_list
   server.registerTool(
     'goals_list',
     {
@@ -667,7 +667,7 @@ export function registerProjectTools(
     withToolErrorBoundary((args) => handleMilestonesList(client, config, args))
   )
 
-  // 19. milestone_get
+  // 19. goal_get
   server.registerTool(
     'goal_get',
     {
