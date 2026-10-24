@@ -1,3 +1,4 @@
+export * from './types/agent-sessions'
 export { create876ProjectsClient } from './client'
 export type { ProjectsClient } from './client'
 export * from './delivery-provenance-types'

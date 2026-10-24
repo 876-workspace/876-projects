@@ -349,6 +349,11 @@ model Decision {
 }
 
 model Execution {
+  sessionTitle String? @map("session_title")
+  sessionStage String? @map("session_stage")
+  sessionNote String? @map("session_note")
+  sessionOutcome String? @map("session_outcome")
+  identitySources Json? @map("identity_sources")
   id                    String  @id
   tenantId              String  @map("tenant_id")
   runId                 String  @map("run_id")

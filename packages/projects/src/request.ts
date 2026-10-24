@@ -49,6 +49,14 @@ function projectsClientError(
   }
 }
 
+function agentSessionHeader(runtime: Runtime): Record<string, string> {
+  const id =
+    typeof runtime.agentSessionId === 'function'
+      ? runtime.agentSessionId()
+      : runtime.agentSessionId
+  return id ? { 'x-876-agent-session': id } : {}
+}
+
 export async function request<T>(
   runtime: Runtime,
   init: ClientRequestInit,
@@ -63,6 +71,7 @@ export async function request<T>(
     {
       ...init,
       headers: {
+        ...agentSessionHeader(runtime),
         ...init.headers,
         ...credential.data,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),

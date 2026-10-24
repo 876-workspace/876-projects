@@ -1,3 +1,4 @@
+import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
 import { Router } from 'express'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
@@ -121,6 +122,7 @@ export function buildRoutes(
   )
   router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
+  router.use('/v1/organizations/:organizationId', createAgentSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())
   router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
   router.use('/v1/organizations/:organizationId', createRunTaskRouter())

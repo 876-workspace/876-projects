@@ -122,6 +122,7 @@ describe('client / runtime', () => {
     })
     expect(Object.keys(client).sort()).toEqual([
       'activity',
+      'agentSessions',
       'automationRules',
       'baselines',
       'budgets',

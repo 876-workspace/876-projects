@@ -1,3 +1,4 @@
+export * from './types/agent-sessions'
 import { externalTrackingReferenceSchema } from './types/external-work-item'
 import type { DocsCheckpointInput } from './types/docs-progressive'
 import { docsCheckpointResultSchema } from './types/docs-progressive'
@@ -81,6 +82,11 @@ export interface ClientOptions {
   /** First-party service credential for the `projects` audience. Server-only. */
   credential: ServiceCredential
   fetch?: typeof fetch
+  /**
+   * Agent session to credit with activity (`x-876-agent-session`). A getter
+   * lets long-lived hosts such as the MCP switch sessions without rebuilding.
+   */
+  agentSessionId?: string | (() => string | undefined)
   requestId?: string
 }
 

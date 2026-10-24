@@ -1,3 +1,4 @@
+import { createAgentSessionsResource } from './resources/agent-sessions'
 import 'server-only'
 import { createModulesResource } from './resources/modules'
 import { createTeamsResource } from './resources/teams'
@@ -81,6 +82,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     developmentLinks: createDevelopmentLinksResource(runtime),
     externalWorkItems: createExternalWorkItemsResource(runtime),
     delivery: createDeliveryResource(runtime),
+    agentSessions: createAgentSessionsResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),
     comments: createCommentsResource(runtime),

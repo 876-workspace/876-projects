@@ -995,3 +995,17 @@ export async function deleteCriterion(
     error: null,
   }
 }
+
+/** Atomic adapters for sibling workflows that already own a transaction. */
+export function createRunInTransaction(
+  params: Parameters<typeof repository.createNumberedRun>[0],
+  transaction: Prisma.TransactionClient
+) {
+  return repository.createNumberedRun(params, transaction)
+}
+export function createExecutionInTransaction(
+  params: Parameters<typeof repository.createExecution>[0],
+  transaction: Prisma.TransactionClient
+) {
+  return repository.createExecution(params, transaction)
+}
