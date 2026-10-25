@@ -8,7 +8,12 @@ import {
   validatePlatformKey,
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
-import { detectTargets, hasHooks, hasMcpEntry } from './setup.js'
+import {
+  detectTargets,
+  hasHooks,
+  hasMcpEntry,
+  mcpEntryProblem,
+} from './setup.js'
 
 export interface DoctorCheck {
   name: string
@@ -85,12 +90,16 @@ export async function runDoctor(
     checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
   for (const { target } of detected) {
     const mcp = await readOptional(target.mcpFile(env.homeDir))
+    const present = hasMcpEntry(target.id, mcp)
+    const problem = present ? mcpEntryProblem(target.id, mcp) : null
     checks.push({
       name: `${target.id} mcp`,
-      ok: hasMcpEntry(target.id, mcp),
-      detail: hasMcpEntry(target.id, mcp)
-        ? 'entry present'
-        : 'entry missing; run eight76 setup',
+      ok: present && problem === null,
+      detail: !present
+        ? 'entry missing; run eight76 setup'
+        : problem
+          ? `entry cannot launch (${problem}); run eight76 mcp sync to repair`
+          : 'entry present',
     })
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
