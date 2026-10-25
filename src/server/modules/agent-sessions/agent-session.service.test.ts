@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
   retrieve: vi.fn(),
   list: vi.fn(),
+  listRun: vi.fn(),
+  startLookups: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolve,
@@ -24,6 +26,8 @@ vi.mock('./agent-session.repository.js', () => ({
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
   list: mocks.list,
+  listRun: mocks.listRun,
+  startLookups: mocks.startLookups,
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
@@ -72,8 +76,8 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
-  runTask: { update: vi.fn(), deleteMany: vi.fn() },
-  runTaskAttempt: { updateMany: vi.fn() },
+  runTask: { createMany: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -84,6 +88,16 @@ beforeEach(() => {
     (_tx, _tenant, id) => rows.find((row) => row.id === id) ?? null
   )
   mocks.list.mockImplementation(() => rows)
+  mocks.listRun.mockImplementation((_tx, _tenant, runId) =>
+    rows.filter((row) => row.runId === runId)
+  )
+  mocks.startLookups.mockImplementation((_tenant, input) => ({
+    project: { id: 'project' },
+    goal: input.goalId ? { id: input.goalId } : null,
+    issue: input.issueKey ? { id: 'issue' } : null,
+    state: { id: 'state', key: 'todo' },
+    type: { id: 'type', key: 'task' },
+  }))
   mocks.issue.mockResolvedValue({ id: 'issue' })
   mocks.run.mockResolvedValue({ id: 'run' })
   mocks.execution.mockImplementation((input) => {
@@ -95,6 +109,17 @@ beforeEach(() => {
     session.assignedTasks.push(input)
     return input
   })
+  tx.runTask.createMany.mockImplementation(({ data }) => {
+    for (const task of data) {
+      rows
+        .find((row) => row.id === task.assignedExecutionId)!
+        .assignedTasks.push(task)
+    }
+    return { count: data.length }
+  })
+  tx.runTaskAttempt.createMany.mockImplementation(({ data }) => ({
+    count: data.length,
+  }))
   tx.project.findFirst.mockResolvedValue({ id: 'project' })
   tx.issue.findFirst.mockResolvedValue({ id: 'issue' })
   tx.workflowState.findFirst.mockResolvedValue({ id: 'state', key: 'todo' })
@@ -141,20 +166,34 @@ describe('agent sessions', () => {
       expect.objectContaining({ status: 'running', delegationDepth: 0 }),
       tx
     )
-    expect(mocks.task).toHaveBeenCalledTimes(2)
-    expect(mocks.task).toHaveBeenCalledWith(
-      expect.objectContaining({
-        runId: 'run',
-        status: 'pending',
-        assignedExecutionId: result.data?.session.id,
-      }),
-      tx
-    )
+    expect(tx.runTask.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Implement',
+          assignedExecutionId: result.data?.session.id,
+        }),
+        expect.objectContaining({
+          title: 'Test',
+          assignedExecutionId: result.data?.session.id,
+        }),
+      ]),
+    })
+    expect(tx.runTaskAttempt.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          runId: 'run',
+          executionId: result.data?.session.id,
+        }),
+      ]),
+    })
+    expect(tx.runTaskAttempt.createMany.mock.calls[0]![0].data).toHaveLength(2)
+    expect(mocks.transaction).toHaveBeenCalledOnce()
+    expect(mocks.startLookups).toHaveBeenCalledBefore(mocks.transaction)
     expect(result.data?.session.tasks).toHaveLength(2)
     expect(result.data?.url).toContain(
       `/agents?session=${result.data?.session.id}`
     )
-    expect(tx.issue.findFirst).not.toHaveBeenCalled()
+    expect(mocks.task).not.toHaveBeenCalled()
   })
   it('returns the root brief template and defaults standalone role to null', async () => {
     const result = await service.start('org', {
@@ -239,14 +278,10 @@ Without Projects access, return report for orchestrator to save, then:
       issueKey: 'PRJ-1',
     })
     expect(mocks.issue).not.toHaveBeenCalled()
-    expect(tx.issue.findFirst).toHaveBeenCalledWith({
-      where: {
-        tenantId: 'tenant',
-        projectId: 'project',
-        identifier: 'PRJ-1',
-        deletedAt: null,
-      },
-    })
+    expect(mocks.startLookups).toHaveBeenCalledWith(
+      'tenant',
+      expect.objectContaining({ issueKey: 'PRJ-1' })
+    )
     expect(mocks.run).toHaveBeenCalledOnce()
   })
   it('nests a child on the parent run without creating an issue or run', async () => {
@@ -315,7 +350,9 @@ Without Projects access, return report for orchestrator to save, then:
   })
   it('updates the session title from the first prompt without creating work', async () => {
     rows.push(row())
-    const result = await service.update('org', 'root', { title: 'First prompt' })
+    const result = await service.update('org', 'root', {
+      title: 'First prompt',
+    })
     expect(result.data?.title).toBe('First prompt')
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
@@ -373,7 +410,13 @@ Without Projects access, return report for orchestrator to save, then:
     expect((await service.start('org', { title: 'Root' })).error?.code).toBe(
       'agent-sessions/project-required'
     )
-    tx.issue.findFirst.mockResolvedValueOnce(null)
+    mocks.startLookups.mockResolvedValueOnce({
+      project: { id: 'project' },
+      goal: null,
+      issue: null,
+      state: { id: 'state', key: 'todo' },
+      type: { id: 'type', key: 'task' },
+    })
     expect(
       (
         await service.start('org', {

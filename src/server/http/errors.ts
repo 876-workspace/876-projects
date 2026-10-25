@@ -6,6 +6,10 @@ export const PROJECTS_ERRORS = {
     message: 'Agent session not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'agent-sessions/transaction-timeout': {
+    message: 'The agent session operation timed out. Retry the operation.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'agent-sessions/ended': {
     message: 'This agent session has ended.',
     httpStatus: 409 as HttpStatusCode,
