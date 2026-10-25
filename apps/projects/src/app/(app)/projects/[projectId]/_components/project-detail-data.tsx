@@ -176,7 +176,8 @@ export async function ProjectDetailData({
         roleKeys={roleKeys}
       />
 
-      {collaboratorsResult?.error ? (
+      {collaboratorsResult?.error &&
+      !teamsDisabled(collaboratorsResult.error) ? (
         <ProjectsNotice
           title="Project collaborators could not be loaded"
           description={collaboratorsResult.error.message}
@@ -190,7 +191,7 @@ export async function ProjectDetailData({
         />
       ) : null}
 
-      {projectTeamsResult?.error ? (
+      {projectTeamsResult?.error && !teamsDisabled(projectTeamsResult.error) ? (
         <ProjectsNotice
           title="Team ownership could not be loaded"
           description={projectTeamsResult.error.message}
@@ -338,4 +339,9 @@ export async function ProjectDetailData({
       </Suspense>
     </div>
   )
+}
+
+/** The API answers not-found for Teams routes while the Teams flags are off. */
+function teamsDisabled(error: { code?: string }) {
+  return error.code === 'projects/not-found'
 }
