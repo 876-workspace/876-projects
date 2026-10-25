@@ -1,0 +1,79 @@
+# 876 Projects agent instructions
+
+This standalone repository is the active source of truth for **876 Projects**.
+[FREEZE.md](FREEZE.md) records its reactivation and extraction history. Feature
+work is authorized here. Core identity and Billing services remain owned by the
+876 monorepo and are consumed through typed, bounded clients; local shared
+packages do not transfer ownership of those services.
+
+Projects owns `apps/projects` (Next.js), `apps/projects-api` (Express),
+`apps/projects-mcp`, and product contracts/UI/runtime packages under `packages/*`.
+Read package READMEs and `package.json` for commands; `pnpm dev` starts the app
+and API, and `pnpm dev:mcp` starts MCP.
+
+## Working constraints
+
+- Use **pnpm only** for package operations.
+- Use native harness editing tools; Codex uses `apply_patch`.
+- Search for the existing owner before adding behavior, contracts, helpers, or dependencies.
+- Complete authorized work and inspect actual verification results before reporting completion.
+- Follow package-local `AGENTS.md` and README guidance.
+- Editing does not authorize commits, pushes, deployment, or destructive production actions.
+
+## Product and service boundaries
+
+- Use the current [domain model](docs/projects/domain-model.md) and
+  [vocabulary](docs/projects/modern-work-vocabulary/terminology.md). Goals group
+  Issues toward results; Cycles schedule work. Goal is its own entity.
+- Agent sessions are Executions on Runs. Children share the parent Run;
+  RunTasks track semantic plan progress. Server activity determines session
+  liveness; telemetry does not prove completion. See the
+  [agent guide](docs/projects/mcp-agent-guide.md) and
+  [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md).
+  Retired Live views/native checklists must not return as a parallel model.
+- Projects business rules, authorization, persistence, and provider integrations
+  belong in `apps/projects-api`; Next.js and MCP are adapters.
+- Core owns identity, app assignments, shared access catalogs, flags, and
+  entitlements. Billing owns money, rates, priced snapshots, and invoices.
+  Reference external records by opaque IDs; no cross-service database joins or FKs.
+- UI visibility is not authorization. Enforce permissions at the owning service.
+  Keep app access, Team policy, feature rollout, and resource entitlements distinct;
+  read the [Teams contract](docs/projects/teams-core-contract.md) for that work.
+- `$876` is the Account root; Workspace, Platform, and product resources have explicit roots.
+- Files follow canonical Storage ownership; read its index before changing uploads or keys.
+- Keep secrets and privileged credentials out of source and browser bundles.
+- Vercel is the deployment target; Cloudflare is for development Tunnels.
+  Deployment wiring and live infrastructure require verification against
+  [FREEZE.md](FREEZE.md) and the deployment skill.
+
+## Read only what matches the task
+
+Do not preload the rule library. Start with the first clearly matching domain
+index; load at most two indexes initially for cross-domain work. Read only
+matching rows, and open further rules for concrete dependencies discovered
+during implementation. Ordinary React edits do not require performance rules.
+
+| Observable work                                                                                   | Start here                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Express/API, SDK, data fetching, or Next.js API handler                                           | [.agents/rules/api/index.md](.agents/rules/api/index.md)                                                                 |
+| Login, organization, permissions, app access, flags, or settings                                  | [.agents/rules/identity/index.md](.agents/rules/identity/index.md)                                                       |
+| React/Next.js component, page, layout, UI copy, or theme                                          | [.agents/rules/frontend/index.md](.agents/rules/frontend/index.md)                                                       |
+| Measured latency, rerenders, bundle size, or rendering bottleneck                                 | [.agents/rules/performance/index.md](.agents/rules/performance/index.md)                                                 |
+| File upload, object reference, storage key, or file listing                                       | [.agents/rules/storage/index.md](.agents/rules/storage/index.md)                                                         |
+| Code, types, naming, errors, tests, time integration, scripts, environment, or external contracts | [.agents/rules/code/index.md](.agents/rules/code/index.md)                                                               |
+| Branch, commit, push, PR, review, conflicts, or merge                                             | [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md)                                             |
+| Deploy, release, production verification, or check status                                         | [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md)                                                 |
+| Authorized AI delegation                                                                          | [.agents/skills/delegation/SKILL.md](.agents/skills/delegation/SKILL.md)                                                 |
+| Thermo-nuclear maintainability review                                                             | [.agents/skills/thermo-nuclear-code-quality-review/SKILL.md](.agents/skills/thermo-nuclear-code-quality-review/SKILL.md) |
+
+For Next.js routing, rendering, configuration, metadata, or proxy changes, read
+the matching version-local guide in `node_modules/next/dist/docs/` first.
+Preserve the generated Next.js block in `apps/projects/AGENTS.md`.
+
+## Instruction ownership
+
+This is the cross-harness charter. Root `CLAUDE.md` imports only this file;
+`GEMINI.md` points here. Detailed rules live only in `.agents/rules/`;
+procedures live in `.agents/skills/`. Do not recreate a Claude rule mirror or
+eagerly import detailed rules. Keep package facts local and shared conventions
+in domain rules. Run `pnpm check:instructions` after routing or skill changes.

@@ -6,6 +6,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "check:instructions": "node scripts/check-instructions.mjs",
     "dev": "pnpm --parallel --filter @876/projects-api --filter @876/projects-app dev",
     "dev:mcp": "pnpm --filter @876/projects-mcp dev",
     "test": "pnpm -r --filter @876/projects --filter @876/projects-api --filter @876/projects-mcp --filter @876/projects-app test",
