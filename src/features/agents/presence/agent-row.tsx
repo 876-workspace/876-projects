@@ -1,46 +1,20 @@
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { Terminal } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
-import { isGenericAgentName } from './identity'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
-
-const EFFORT_BARS: Record<string, number> = {
-  none: 0,
-  minimal: 1,
-  low: 1,
-  medium: 2,
-  high: 3,
-  xhigh: 3,
-  max: 3,
-  ultra: 3,
-}
+import { formatReasoningEffortLabel, reasoningEffortOrdinal } from './reasoning-label'
 
 export function ReasoningChip({ effort }: { effort: string }) {
-  const filled = EFFORT_BARS[effort.toLowerCase()] ?? 1
-  const strong = filled >= 3
   return (
     <span
       data-testid="agent-reasoning"
-      className={cn(
-        'text-tiny inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5',
-        strong ? 'bg-warn-soft text-fg' : 'bg-surface-2 text-fg-muted'
-      )}
+      data-ordinal={reasoningEffortOrdinal(effort)}
+      aria-label={`Reasoning effort: ${formatReasoningEffortLabel(effort)}`}
+      className="text-tiny bg-surface-2 text-fg-muted inline-flex shrink-0 items-center rounded-full px-2 py-0.5"
     >
-      <span aria-hidden className="flex items-end gap-[2px]">
-        {[1, 2, 3].map((level) => (
-          <span
-            key={level}
-            className={cn(
-              'w-[3px] rounded-[1px]',
-              level === 1 ? 'h-[5px]' : level === 2 ? 'h-[8px]' : 'h-[11px]',
-              level <= filled ? (strong ? 'bg-warn' : 'bg-fg-muted') : 'bg-line'
-            )}
-          />
-        ))}
-      </span>
-      {effort}
+      {formatReasoningEffortLabel(effort)}
     </span>
   )
 }
@@ -92,7 +66,7 @@ export function agentMetaParts(execution: PresenceExecution): string[] {
   return [
     execution.modelName,
     execution.harnessName,
-    execution.role && !isGenericAgentName(execution.role)
+    execution.role
       ? capitalizeRole(execution.role)
       : null,
   ].filter((part): part is string => Boolean(part))
@@ -141,7 +115,7 @@ function BrandTile({
 
 /**
  * Model/provider mark as the main avatar, a small harness badge, and the
- * live dot. Falls back to the harness mark when the model brand is unknown.
+ * live dot. Unknown model providers use a generic mark.
  */
 export function AgentAvatar({
   execution,
@@ -152,8 +126,8 @@ export function AgentAvatar({
   size?: 'md' | 'sm'
   label?: string
 }) {
-  const main = execution.modelIconKey ?? execution.harnessIconKey
-  const showBadge = Boolean(execution.modelIconKey && execution.harnessIconKey)
+  const main = execution.modelName ? execution.modelIconKey : execution.harnessIconKey
+  const showBadge = Boolean(execution.modelName && execution.harnessIconKey)
   const text =
     label ??
     [execution.modelName, execution.harnessName].filter(Boolean).join(' · ')

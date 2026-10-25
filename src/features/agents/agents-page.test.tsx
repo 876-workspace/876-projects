@@ -4,9 +4,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
+import { isLiveSession } from './presence/adapter'
+import { ReasoningChip } from './presence/agent-row'
 import {
   AgentSessionRow,
   AgentsPage,
@@ -46,6 +49,21 @@ const session: AgentSession = {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+it('keeps lost, ended, and flat worker snapshots out of Live on both surfaces', () => {
+  const now = Date.parse(session.startedAt) / 1000
+  expect(isLiveSession(session, now)).toBe(true)
+  expect(isLiveSession(session, now + 120)).toBe(true)
+  expect(isLiveSession(session, now + 900)).toBe(false)
+  expect(isLiveSession({ ...session, parentId: 'parent' }, now)).toBe(false)
+  expect(isLiveSession({ ...session, rootId: 'parent' }, now)).toBe(false)
+  expect(isLiveSession({ ...session, outcome: 'completed' }, now)).toBe(false)
+})
+it.each(['none', 'xhigh', 'max', 'future-level'])('renders %s as text without signal bars', (effort) => {
+  render(<ReasoningChip effort={effort} />)
+  const chip = screen.getByTestId('agent-reasoning')
+  expect(chip.children).toHaveLength(0)
+  expect(chip).toHaveAttribute('aria-label', expect.stringContaining('Reasoning effort:'))
 })
 it('renders the Live card with identity, progress and issue link', () => {
   render(
@@ -113,6 +131,25 @@ it('summarizes subagents and expands the execution list and todos', () => {
   fireEvent.click(screen.getAllByRole('button', { name: /^Open/ })[1]!)
   expect(onSelect).toHaveBeenCalledWith('child')
 })
+it('labels root and child todos with their separate owning assignments', () => {
+  render(<AgentSessionRow session={{
+    ...session,
+    tasks: [{ id: 'root-task', title: 'Coordinate work', status: 'in_progress', position: 0 }],
+    children: [{
+      ...session, id: 'child', rootId: 'root', parentId: 'root', depth: 1,
+      title: 'Verify lifecycle', tasks: [{ id: 'child-task', title: 'Run checks', status: 'pending', position: 0 }],
+    }],
+  }} now={Date.parse(session.startedAt) / 1000} onSelect={vi.fn()} />)
+  expect(screen.queryByText('Run checks')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show todos for Verify lifecycle' }))
+  const [rootTodos, childTodos] = screen.getAllByRole('region', { name: 'Todos' })
+  expect(within(rootTodos!).getByText('Build Agents')).toBeInTheDocument()
+  expect(within(rootTodos!).queryByText('Run checks')).toBeNull()
+  expect(within(childTodos!).getByText('Verify lifecycle')).toBeInTheDocument()
+  expect(within(childTodos!).getByText('Run checks')).toBeInTheDocument()
+  expect(within(childTodos!).getByRole('img', { name: 'GPT 6 · Codex' })).toBeInTheDocument()
+})
 it('moves ended workers into the Earlier dropdown and out of Current', () => {
   const ended = {
     ...session,
@@ -136,9 +173,10 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByText('Live worker')).toBeInTheDocument()
+  expect(screen.queryByText('Live worker')).toBeNull()
   expect(screen.queryByText('Finished worker')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(screen.getByText('Live worker')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
   expect(screen.getByText('Finished worker')).toBeInTheDocument()
 })
@@ -160,7 +198,7 @@ it('never names a worker by a raw model id or general-purpose', () => {
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByTestId('agent-title')).toHaveTextContent('worker')
+  expect(screen.getByTestId('agent-title')).toHaveTextContent('Claude Code · APP-1')
   expect(screen.getByTestId('agent-meta')).toHaveTextContent(
     'Claude Sonnet 5.5 · Claude Code · Worker'
   )
@@ -249,7 +287,7 @@ it('loads selected session tasks and notes', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'done' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Completed' })).toBeInTheDocument()
 })
 
 const START = Date.parse(session.startedAt) / 1000
@@ -300,6 +338,8 @@ it('keeps parallel workers as a flat list, not a timeline', () => {
     'data-shape',
     'orchestrated'
   )
+  expect(screen.queryByTestId('agent-workers')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByRole('region', { name: 'Current' })).toBeInTheDocument()
   expect(screen.queryByTestId('worker-timeline')).toBeNull()
 })
@@ -312,6 +352,7 @@ it('renders a nested worker chain as a vertical timeline', () => {
     'data-shape',
     'chain'
   )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const timeline = screen.getByTestId('worker-timeline')
   expect(timeline.querySelectorAll('li')).toHaveLength(2)
   expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
@@ -324,6 +365,7 @@ it('renders workers that ran one after another as a timeline', () => {
       worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
     ],
   })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const steps = screen.getByTestId('worker-timeline').querySelectorAll('li')
   expect(steps).toHaveLength(2)
   expect(steps[0]).toHaveAttribute('data-state', 'ended')
@@ -338,6 +380,7 @@ it('flags an ended worker that filed no report', () => {
       worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
     ],
   })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByText('No report')).toBeInTheDocument()
 })
 it('flags a missing report in the Earlier list too', () => {

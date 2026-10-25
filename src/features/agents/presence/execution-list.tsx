@@ -172,7 +172,7 @@ function WorkerRow({
       {expandable ? (
         <Collapse open={open} id={id}>
           <div className="pt-3">
-            <LiveTodos todos={execution.todos} />
+            <LiveTodos todos={execution.todos} owner={execution} />
           </div>
         </Collapse>
       ) : null}
@@ -233,7 +233,7 @@ function FinishedRow({
 }) {
   const line = finishedLine(execution, now)
   return (
-    <li className="live-delivery-settle border-line flex min-w-0 items-start gap-2 border-b py-2 text-xs last:border-0">
+    <li className="live-delivery-settle border-line flex min-w-0 flex-wrap items-start gap-2 border-b py-2 text-xs last:border-0">
       <span className="min-w-0 flex-1" title={`${execution.title} · ${line}`}>
         <span className="text-fg line-clamp-2 break-words">
           {execution.title}
@@ -244,6 +244,7 @@ function FinishedRow({
         </span>
       </span>
       <DetailsLink execution={execution} onSelect={onSelect} />
+      {execution.todos.length ? <div className="w-full pt-2"><LiveTodos todos={execution.todos} owner={execution} /></div> : null}
     </li>
   )
 }
@@ -373,6 +374,7 @@ export function WorkerTimeline({
                   <p className="text-fg-muted mt-1 text-xs break-words">
                     {finishedLine(execution, now)}
                   </p>
+                  <LiveTodos todos={execution.todos} owner={execution} />
                 </div>
               ) : (
                 <WorkerRow
