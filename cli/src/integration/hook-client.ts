@@ -40,7 +40,9 @@ export interface HookSessionApi {
   ): Promise<void>
 }
 
-const REQUEST_TIMEOUT_MS = 1500
+const REQUEST_TIMEOUT_MS = 3000
+/** Starting a root session also creates its Issue and Run, which can take several seconds. */
+const START_TIMEOUT_MS = 8000
 
 /** Rejection shape for connect sessions whose access token cannot be read. */
 const CONNECT_CREDENTIAL_ERROR = {
@@ -82,7 +84,7 @@ export function createHookClient(
     })
   const projects = projectsFor()
   const org = config.organizationId
-  const options = () => ({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  const options = (ms = REQUEST_TIMEOUT_MS) => ({ signal: AbortSignal.timeout(ms) })
   function unwrap<T>(result: {
     data: T | null
     error: { message: string } | null
@@ -93,7 +95,7 @@ export function createHookClient(
   }
   return {
     async start(input) {
-      const data = unwrap(await projects.agentSessions.start(org, input, options()))
+      const data = unwrap(await projects.agentSessions.start(org, input, options(START_TIMEOUT_MS)))
       return { id: data.session.id }
     },
     async update(id, input) {
