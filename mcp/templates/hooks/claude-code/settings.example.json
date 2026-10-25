@@ -1,5 +1,38 @@
 {
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code PostModelSwitch",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code Stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "startup|resume|clear|compact",
@@ -7,7 +40,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code SessionStart",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -18,7 +51,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code PreCompact",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -30,7 +63,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code PostToolUse",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -41,7 +74,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code SubagentStart",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -52,7 +85,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code SubagentStop",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -63,7 +96,7 @@
           {
             "type": "command",
             "command": "eight76 hook claude-code SessionEnd",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }

@@ -1,8 +1,9 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
 import { buildProjectsMcpServer, createProjectsOperatorClient } from './server.js'
@@ -16,6 +17,7 @@ import {
   harnessKey,
 } from './agent-session-tools.js'
 import { lenientSchema } from './lenient.js'
+import { writeState } from '@876/projects/agent-session-state'
 
 async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
   const { client: operator } = createClient()
@@ -54,6 +56,7 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
   const list = vi
     .spyOn(operator.agentSessions, 'list')
     .mockResolvedValue({ data: { sessions: [] }, error: null })
+  const retrieve = vi.spyOn(operator.agentSessions, 'retrieve').mockImplementation(async (_org, id) => ({ data: session(id), error: null }) as never)
   const reportActivity = vi.fn()
   const report = vi.spyOn(operator.delivery.executions.reports, 'create')
     .mockImplementation(async () => {
@@ -79,6 +82,7 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
     update,
     end,
     list,
+    retrieve,
     report,
     reportActivity,
     close: async () => {
@@ -94,10 +98,41 @@ const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
     .join('\n')
 
 beforeEach(() => {
+  vi.stubEnv('HOME', mkdtempSync(resolve(tmpdir(), 'mcp-session-')))
   setCurrentSession()
   vi.restoreAllMocks()
 })
+afterEach(() => vi.unstubAllEnvs())
 describe('agent sessions', () => {
+  it.each([true, false])('accepts reported model/effort/role with clientInfo present: %s', async (observed) => {
+    const s = await setup()
+    if (!observed) vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue(undefined)
+    try {
+      const result = await s.client.callTool({ name: 'session_start', arguments: {
+        title: 'Identity', project: 'PRJ', harness: 'claude-code', model: 'model', reasoningEffort: 'max', role: 'reviewer',
+      } })
+      expect(result.isError).toBeFalsy()
+      expect(s.start).toHaveBeenCalledWith(config.organizationId, expect.objectContaining({ identity: {
+        harness: observed ? 'codex' : 'claude-code', harnessVersion: observed ? '1.2.3' : undefined,
+        model: 'model', reasoningEffort: 'max', role: 'reviewer', source: 'reported',
+      } }))
+      if (observed) expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', { identity: { harness: 'codex', harnessVersion: '1.2.3', source: 'observed' } })
+      else expect(s.update).not.toHaveBeenCalled()
+    } finally { await s.close() }
+  })
+
+  it('reuses the hook-created session using native transport identity', async () => {
+    vi.stubEnv('CODEX_THREAD_ID', 'native-bound')
+    await writeState(process.env.HOME!, 'native-bound', { organizationId: config.organizationId, harness: 'codex', sessionId: 'hook-root' })
+    const s = await setup()
+    try {
+      const result = await s.client.callTool({ name: 'session_start', arguments: { title: 'Already started', model: 'reported' } })
+      expect(result.structuredContent).toHaveProperty('sessionId', 'hook-root')
+      expect(s.start).not.toHaveBeenCalled()
+      expect(s.retrieve).toHaveBeenCalledWith(config.organizationId, 'hook-root')
+      expect(s.update).toHaveBeenCalledWith(config.organizationId, 'hook-root', { identity: { model: 'reported', reasoningEffort: undefined, role: undefined, source: 'reported' } })
+    } finally { await s.close() }
+  })
   it('starts roots, pre-creates children, credits explicit sessions and clears only the current root', async () => {
     const s = await setup()
     try {
@@ -124,15 +159,17 @@ describe('agent sessions', () => {
           identity: expect.objectContaining({
             harness: 'codex',
             harnessVersion: '1.2.3',
-            source: 'observed',
+            model: 'gpt',
+            reasoningEffort: 'high',
+            source: 'reported',
           }),
         })
       )
       expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
         identity: expect.objectContaining({
-          model: 'gpt',
-          reasoningEffort: 'high',
-          source: 'reported',
+          harness: 'codex',
+          harnessVersion: '1.2.3',
+          source: 'observed',
         }),
       })
       expect(textOf(root)).toContain('Pre-create worker sessions with parent')

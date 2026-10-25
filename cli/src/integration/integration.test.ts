@@ -26,7 +26,7 @@ import {
   normalizeHookPayload,
 } from './hook-normalize.js'
 import { ACTIVE_LINE, contextOutput, runHook } from './hook-run.js'
-import { readState, writeState } from './hook-state.js'
+import { readState, writeState } from '@876/projects/agent-session-state'
 import {
   detectTargets,
   mcpLaunch,
@@ -201,6 +201,7 @@ describe('todo mapping and binding', () => {
       deps
     )
     expect(calls).toEqual([
+      ['update', 'ses_bound', { identity: { harness: 'claude-code', source: 'observed' } }],
       ['update', 'ses_bound', { tasks: [{ title: 'a', status: 'pending' }] }],
     ])
   })
@@ -273,9 +274,10 @@ describe('child sessions', () => {
       'start',
       {
         parentSessionId: 'ses_root',
-        identity: { role: 'reviewer', model: 'opus' },
+        identity: { role: 'reviewer', harness: 'claude-code' },
       },
     ])
+    expect((calls[0]![1] as { identity: { model?: string } }).identity.model).toBeUndefined()
     await runHook(
       'claude-code',
       'SubagentStop',
@@ -530,7 +532,7 @@ describe('setup', () => {
       '[mcp_servers."876-projects"]'
     )
     expect(
-      read(join(h, '.config', 'opencode', 'plugin', 'eight76.js'), 'utf8')
+      read(join(h, '.config', 'opencode', 'plugins', 'eight76.js'), 'utf8')
     ).toContain("'opencode'")
     expect(
       JSON.parse(read(join(h, '.cursor', 'hooks.json'), 'utf8')).hooks
@@ -625,6 +627,111 @@ describe('default project', () => {
       expect((await readCredentials(h))?.projectKey).toBe('SAVED')
     }
   )
+})
+
+describe('automatic harness lifecycle', () => {
+  it.each([
+    ['claude-code', 'UserPromptSubmit', 'TodoWrite', { todos: [{ content: 'Work', status: 'completed' }] }],
+    ['codex', 'UserPromptSubmit', 'update_plan', { plan: [{ step: 'Work', status: 'completed' }] }],
+    ['opencode', 'UserPromptSubmit', 'todowrite', { todos: [{ content: 'Work', status: 'completed' }] }],
+    ['gemini-cli', 'BeforeAgent', 'write_todos', { todos: [{ description: 'Work', status: 'completed' }] }],
+  ] as const)('starts, titles, mirrors and ends %s without MCP calls', async (harness, promptEvent, tool, input) => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
+    const send = (event: string, payload: object) => runHook(harness, event, JSON.stringify({ session_id: 'native', ...payload }), deps)
+    await send('SessionStart', { model: 'own-model', reasoning_effort: 'high', harness_version: '1.0.0' })
+    await send('SessionStart', { source: 'resume' })
+    await send(promptEvent, { prompt: 'Build the feature' })
+    await send(promptEvent, { prompt: 'Another prompt' })
+    await send('PostToolUse', { tool_name: tool, tool_input: input })
+    await send('PostToolUse', { tool_name: tool, tool_input: { todos: [] } })
+    expect(calls.filter(([kind]) => kind === 'start')).toEqual([['start', {
+      title: `${harness} session`, projectKey: 'WEB',
+      identity: { harness, harnessVersion: '1.0.0', model: 'own-model', reasoningEffort: 'high', source: 'observed' },
+    }]])
+    expect(calls.filter(([, , value]) => value && typeof value === 'object' && 'title' in value)).toEqual([
+      ['update', 'ses_1', { title: 'Build the feature' }],
+    ])
+    expect(calls).toContainEqual(['update', 'ses_1', { tasks: [{ title: 'Work', status: 'done' }] }])
+    expect(calls).toContainEqual(['update', 'ses_1', { tasks: [] }])
+    await send('Stop', {})
+    expect(calls.filter(([kind]) => kind === 'end')).toEqual([])
+    await send('SessionEnd', {})
+    await send('SessionEnd', {})
+    expect(calls.filter(([kind]) => kind === 'end')).toEqual([['end', 'ses_1', { outcome: 'completed', summary: 'Session ended' }]])
+  })
+
+  it('uses Codex configured identity, while hook payload overrides config', async () => {
+    const h = home()
+    mkdirSync(join(h, '.codex'))
+    writeFileSync(join(h, '.codex', 'config.toml'), 'model = "configured"\nmodel_reasoning_effort = "xhigh"\n')
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
+    await runHook('codex', 'SessionStart', JSON.stringify({ session_id: 'c' }), deps)
+    expect(calls[0]).toMatchObject(['start', { identity: { model: 'configured', reasoningEffort: 'xhigh' } }])
+    await runHook('codex', 'SessionStart', JSON.stringify({ session_id: 'c', model: 'actual', reasoning_effort: 'low' }), deps)
+    expect(calls.at(-1)).toMatchObject(['update', 'ses_1', { identity: { model: 'actual', reasoningEffort: 'low' } }])
+  })
+
+  it('observes Gemini BeforeModel and Claude effective effort/model switches', async () => {
+    expect(normalizeHookPayload('claude-code', 'PostToolUse', {
+      session_id: 'c', tool_name: 'TodoWrite', effort: { level: 'max' },
+    })).toMatchObject({ effort: 'max' })
+    for (const [harness, event, payload, expected] of [
+      ['gemini-cli', 'BeforeModel', { llm_request: { model: 'gemini-actual' } }, 'gemini-actual'],
+      ['claude-code', 'PostModelSwitch', { to_model: 'claude-actual' }, 'claude-actual'],
+    ] as const) {
+      const h = home()
+      const { api, calls } = mockApi()
+      await writeState(h, 'n', { harness, sessionId: 'bound' })
+      await runHook(harness, event, JSON.stringify({ session_id: 'n', ...payload }), { homeDir: h, env: {}, api })
+      expect(calls).toEqual([['update', 'bound', { identity: { harness, model: expected, source: 'observed' } }]])
+    }
+  })
+
+  it('binds delegated hooks to the existing execution without starting or retitling it', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, api, env: { PROJECTS_EXECUTION_ID: 'delegated', PROJECTS_DELEGATION_TOKEN: 'scoped', PROJECTS_PROJECT_KEY: 'WEB' } }
+    await runHook('codex', 'SessionStart', JSON.stringify({ session_id: 'd', model: 'child-model' }), deps)
+    await runHook('codex', 'UserPromptSubmit', JSON.stringify({ session_id: 'd', prompt: 'Child task' }), deps)
+    await runHook('codex', 'PostToolUse', JSON.stringify({ session_id: 'd', tool_name: 'update_plan', tool_input: { plan: [{ step: 'Child work', status: 'in_progress' }] } }), deps)
+    await runHook('codex', 'SessionEnd', JSON.stringify({ session_id: 'd' }), deps)
+    expect(calls).toEqual([
+      ['update', 'delegated', { identity: { harness: 'codex', model: 'child-model', source: 'observed' } }],
+      ['update', 'delegated', { tasks: [{ title: 'Child work', status: 'in_progress' }] }],
+    ])
+  })
+
+  it('serializes simultaneous start hooks and reuses a manual session binding', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
+    await Promise.all([1, 2].map(() => runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'race' }), deps)))
+    expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(1)
+    await writeState(h, 'manual', { harness: 'claude-code', sessionId: 'manual-session' })
+    await runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'manual', model: 'actual' }), deps)
+    expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(1)
+    expect(calls.at(-1)).toEqual(['update', 'manual-session', { identity: { harness: 'claude-code', model: 'actual', source: 'observed' } }])
+  })
+
+  it.each(['claude-code', 'codex'] as const)('keeps %s child identity/todos isolated and starts it only once', async (harness) => {
+    const h = home()
+    const { api, calls } = mockApi()
+    await writeState(h, 'root', { harness, sessionId: 'root', model: 'parent-model' })
+    const deps = { homeDir: h, env: {}, api }
+    const send = (event: string, fields: object) => runHook(harness, event, JSON.stringify({ session_id: 'root', agent_id: 'child', ...fields }), deps)
+    await send('SubagentStart', { agent_type: 'reviewer', model: 'child-model' })
+    await send('SubagentStart', { agent_type: 'reviewer' })
+    await send('PostToolUse', { tool_name: 'TodoWrite', tool_input: { todos: [{ content: 'Review', status: 'in_progress' }] } })
+    await send('SubagentStop', {})
+    expect(calls).toEqual([
+      ['start', { title: 'reviewer', parentSessionId: 'root', identity: { harness, model: 'child-model', role: 'reviewer', source: 'observed' } }],
+      ['update', 'ses_1', { tasks: [{ title: 'Review', status: 'in_progress' }] }],
+      ['end', 'ses_1', { outcome: 'completed', summary: 'Session ended' }],
+    ])
+  })
 })
 
 it.each([true, false])(

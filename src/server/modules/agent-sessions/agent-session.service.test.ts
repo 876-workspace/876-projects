@@ -313,6 +313,13 @@ Without Projects access, return report for orchestrator to save, then:
       identitySources: { harness: 'observed', model: 'reported' },
     })
   })
+  it('updates the session title from the first prompt without creating work', async () => {
+    rows.push(row())
+    const result = await service.update('org', 'root', { title: 'First prompt' })
+    expect(result.data?.title).toBe('First prompt')
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(mocks.issue).not.toHaveBeenCalled()
+  })
   it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
     'ends with outcome %s and completes the root run, leaving children alone',
     async (outcome) => {

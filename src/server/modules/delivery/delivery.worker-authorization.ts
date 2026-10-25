@@ -49,6 +49,10 @@ async function authorizeGrantedWorkerRequest(
   const capabilities = new Set(grant.capabilities ?? ROLE_CAPABILITIES.worker)
   const allowed = (capability: AgentCapability) => capabilities.has(capability)
   const route = `${input.method} ${input.route}`
+  if (route === 'GET /delivery/agent-sessions/:sessionId')
+    return allowed('execution.self.read') && input.params.sessionId === grant.executionId
+  if (route === 'POST /delivery/agent-sessions/:sessionId/update' || route === 'POST /delivery/agent-sessions/:sessionId/end')
+    return allowed('execution.self.write') && input.params.sessionId === grant.executionId
   if (route === 'POST /delivery/delegation-tokens/verify')
     return input.body.token === input.token
   if (route === 'GET /guidance/:slug') return allowed('projects.read')

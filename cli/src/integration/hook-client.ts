@@ -9,6 +9,7 @@ import type { Credentials } from './credentials.js'
 
 export interface HookIdentity {
   harness?: string
+  harnessVersion?: string
   model?: string
   reasoningEffort?: string
   role?: string
@@ -29,7 +30,7 @@ export interface HookSessionApi {
   }): Promise<{ id: string }>
   update(
     id: string,
-    input: { tasks?: HookTask[]; identity?: HookIdentity; note?: string }
+    input: { title?: string; tasks?: HookTask[]; identity?: HookIdentity; note?: string }
   ): Promise<void>
   /** Returns false when the session is already ended (or unknown). */
   isOpen(id: string): Promise<boolean>
@@ -72,11 +73,14 @@ export function createHookClient(
   config: HookClientConfig,
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
 ): HookSessionApi {
-  const projects = createProjectsClient({
-    baseUrl: config.projectsApiUrl,
-    credential: config.credential,
-    fetch: fetchImpl,
-  })
+  const projectsFor = (id?: string) =>
+    createProjectsClient({
+      baseUrl: config.projectsApiUrl,
+      credential: config.credential,
+      fetch: fetchImpl,
+      agentSessionId: id,
+    })
+  const projects = projectsFor()
   const org = config.organizationId
   const options = () => ({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   function unwrap<T>(result: {
@@ -93,29 +97,46 @@ export function createHookClient(
       return { id: data.session.id }
     },
     async update(id, input) {
-      unwrap(await projects.agentSessions.update(org, id, input, options()))
+      unwrap(await projectsFor(id).agentSessions.update(org, id, input, options()))
     },
     async isOpen(id) {
       const result = await projects.agentSessions.retrieve(org, id, options())
-      if (result.error || !result.data) return false
+      if (result.error) {
+        if (result.error.code === 'agent-sessions/not-found') return false
+        throw new Error(result.error.message)
+      }
       return result.data.endedAt == null && result.data.state !== 'ended'
     },
     async end(id, input) {
-      unwrap(await projects.agentSessions.end(org, id, input, options()))
+      unwrap(await projectsFor(id).agentSessions.end(org, id, input, options()))
     },
   }
 }
 
-/** Harness hooks use the same Projects SDK as the web and MCP adapters. */
+export type HookDelegationCredentials = {
+  projectsApiUrl: string
+  organizationId: string
+  delegationToken: string
+}
+
+/** Builds a hook client from a legacy API key or a delegation token. */
 export function createHookSessionApi(
-  credentials: Credentials,
+  credentials: Credentials | HookDelegationCredentials,
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
 ): HookSessionApi {
-  const credential = createProjectsServiceCredential({
-    secretKey: credentials.apiKey,
-    baseUrl: credentials.projectsApiUrl,
-    fetch: fetchImpl,
-  })
+  const credential: ServiceCredential =
+    'delegationToken' in credentials
+      ? {
+          headersFor: async () => ({
+            data: { authorization: `Bearer ${credentials.delegationToken}` },
+            error: null,
+          }),
+        }
+      : createProjectsServiceCredential({
+          secretKey: credentials.apiKey,
+          baseUrl: credentials.projectsApiUrl,
+          fetch: fetchImpl,
+        })
   return createHookClient(
     {
       projectsApiUrl: credentials.projectsApiUrl,

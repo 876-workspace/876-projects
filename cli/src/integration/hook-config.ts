@@ -3,7 +3,7 @@ import type { HookHarness } from './hook-normalize.js'
 /** argv prefix that invokes the CLI, e.g. ['eight76'] or ['node','/x/cli.js']. */
 export type CliInvocation = string[]
 
-export const HOOK_TIMEOUT_SECONDS = 2
+export const HOOK_TIMEOUT_SECONDS = 10
 
 const shell = (arg: string) =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`
@@ -36,6 +36,9 @@ interface Spec {
 }
 
 const CLAUDE: Spec[] = [
+  { event: 'UserPromptSubmit', arg: 'UserPromptSubmit' },
+  { event: 'PostModelSwitch', arg: 'PostModelSwitch' },
+  { event: 'Stop', arg: 'Stop' },
   { event: 'SessionStart', arg: 'SessionStart', matcher: 'startup|resume|clear|compact' },
   { event: 'PreCompact', arg: 'PreCompact' },
   { event: 'PostToolUse', arg: 'PostToolUse', matcher: TODO_MATCHER_CLAUDE },
@@ -44,6 +47,7 @@ const CLAUDE: Spec[] = [
   { event: 'SessionEnd', arg: 'SessionEnd' },
 ]
 const CODEX: Spec[] = [
+  { event: 'UserPromptSubmit', arg: 'UserPromptSubmit' },
   { event: 'SessionStart', arg: 'SessionStart' },
   { event: 'PreCompact', arg: 'PreCompact' },
   { event: 'PostCompact', arg: 'PostCompact' },
@@ -53,6 +57,8 @@ const CODEX: Spec[] = [
   { event: 'SessionEnd', arg: 'SessionEnd' },
 ]
 const GEMINI: Spec[] = [
+  { event: 'BeforeAgent', arg: 'BeforeAgent' },
+  { event: 'BeforeModel', arg: 'BeforeModel' },
   { event: 'SessionStart', arg: 'SessionStart' },
   { event: 'AfterTool', arg: 'AfterTool', matcher: TODO_MATCHER_GEMINI },
   { event: 'PreCompress', arg: 'PreCompress' },
@@ -139,7 +145,7 @@ export function mergeHooks(
             spec,
             harness === 'gemini-cli'
               ? HOOK_TIMEOUT_SECONDS * 1000
-              : HOOK_TIMEOUT_SECONDS
+              : harness === 'codex' && spec.event === 'SessionEnd' ? 3 : HOOK_TIMEOUT_SECONDS
           )
     )
     hooks[spec.event] = list
@@ -166,44 +172,62 @@ import { spawn } from 'node:child_process'
 const CLI = ${JSON.stringify(cli)}
 const args = new Map()
 const models = new Map()
+const parents = new Map()
+let queue = Promise.resolve()
 
 function send(event, payload) {
-  try {
+  queue = queue.then(() => new Promise((resolve) => {
     const child = spawn(CLI[0], [...CLI.slice(1), 'hook', 'opencode', event], {
       stdio: ['pipe', 'ignore', 'ignore'],
     })
-    const timer = setTimeout(() => child.kill('SIGKILL'), 2000)
-    child.on('exit', () => clearTimeout(timer))
-    child.on('error', () => clearTimeout(timer))
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10000)
+    const done = () => { clearTimeout(timer); resolve() }
+    child.on('exit', done)
+    child.on('error', done)
     child.stdin.on('error', () => {})
     child.stdin.end(JSON.stringify(payload))
-  } catch {}
+  })).catch(() => {})
+  return queue
 }
 
+// Verified 2026-10-25: opencode.ai/docs/plugins/ (session and todo events).
 export const Eight76 = async () => ({
   event: async ({ event }) => {
     const info = event?.properties?.info ?? event?.properties ?? {}
     const id = info.id ?? info.sessionID
     if (!id) return
-    if (event.type === 'session.created') send('SessionStart', { session_id: id })
-    if (event.type === 'session.deleted') send('SessionEnd', { session_id: id })
-    if (event.type === 'session.compacted') send('PostCompact', { session_id: id })
-  },
-  'chat.message': async (input) => {
-    const m = input?.model
-    if (input?.sessionID && m?.modelID && models.get(input.sessionID) !== m.modelID) {
-      models.set(input.sessionID, m.modelID)
-      send('SessionStart', { session_id: input.sessionID, model: m.modelID, source: 'observed' })
+    if (event.type === 'session.created') {
+      if (info.parentID) parents.set(id, info.parentID)
+      await send('SessionStart', { session_id: id, parent_session_id: info.parentID })
     }
+    if (event.type === 'session.deleted' || (event.type === 'session.idle' && parents.has(id))) {
+      await send('SessionEnd', { session_id: id })
+      parents.delete(id)
+      models.delete(id)
+    }
+    if (event.type === 'session.compacted') await send('PostCompact', { session_id: id })
+    if (event.type === 'todo.updated') await send('PostToolUse', {
+      session_id: id, tool_name: 'todowrite', tool_input: { todos: info.todos },
+    })
+  },
+  'chat.message': async (input, output) => {
+    const m = input?.model
+    const identity = JSON.stringify([m?.modelID, input?.variant, input?.agent])
+    if (input?.sessionID && m?.modelID && models.get(input.sessionID) !== identity) {
+      models.set(input.sessionID, identity)
+      await send('SessionStart', { session_id: input.sessionID, model: m.modelID, reasoning_effort: input.variant, role: input.agent, parent_session_id: parents.get(input.sessionID) })
+    }
+    const prompt = output?.parts?.filter((p) => p.type === 'text').map((p) => p.text).join(' ')
+    if (input?.sessionID && prompt) await send('UserPromptSubmit', { session_id: input.sessionID, prompt })
   },
   'tool.execute.before': async (input, output) => {
-    if (input?.callID) args.set(input.callID, output?.args)
+    if (input?.callID && /todowrite|session_start/.test(input.tool)) args.set(input.callID, output?.args)
   },
   'tool.execute.after': async (input, output) => {
     const tool = input?.tool
     if (!tool || !input.sessionID) return
     if (!/todowrite|session_start/.test(tool)) return
-    send('PostToolUse', {
+    await send('PostToolUse', {
       session_id: input.sessionID,
       tool_name: tool,
       tool_input: input.args ?? args.get(input.callID),

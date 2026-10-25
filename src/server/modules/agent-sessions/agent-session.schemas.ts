@@ -53,6 +53,7 @@ export const startSchema = object({
   identity: identity.optional(),
 })
 export const updateSchema = object({
+  title: title.max(200).optional(),
   stage: enumValue('stage', AGENT_SESSION_STAGES).optional(),
   note: z.string().max(1000).optional(),
   tasks: z

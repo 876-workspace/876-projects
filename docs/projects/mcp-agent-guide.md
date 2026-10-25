@@ -1,11 +1,80 @@
 # Agent sessions
 
-Use `session_start` for implementation, `session_update` for meaningful progress, and `session_end` with outcome, summary and changed paths. Keep using native todos; `eight76 setup` installs hooks that synchronize their progress.
+Run `eight76 login --org <organizationId> --project <projectKey>` and
+`eight76 setup` before starting a supported harness. Hooks start a root session
+without a manual MCP call. Until the first prompt arrives it has a harness-based
+title; the first prompt supplies its display title. Later prompts keep that title.
+Explicit `PROJECTS_PROJECT_ID` or `PROJECTS_PROJECT_KEY` overrides the saved
+project. Hooks need working credentials and API connectivity. Re-run setup after
+upgrading eight76, and review/trust the installed hooks in the harness when required.
 
-Solo work completes the assigned issue and ends the session; a separate report is needed only when requested. For orchestration, create child sessions with `session_start(parent=your session id, title=assignment, plan)` before delegation and pass each worker its returned workerBrief. This works with the same harness, other harnesses/CLIs, and mixed workflows.
+Use the session id injected by the hooks; do not call `session_start` again.
+`session_start` remains available when hooks are unavailable. Hooks bind an
+existing manual session from its tool response. MCP reuses a hook-created session
+when the host provides native transport identity (`_meta.threadId` or the native
+session environment); it does not guess a session from its title, model, or cwd.
+Both adapters share the local native-session binding and serialize changes to it.
+Hosts without native transport identity must use the injected id in `session_update`.
+
+Keep using native todos. Every successful todo write, including an empty list,
+replaces that execution's RunTasks through the existing session API. Native child
+todos stay on the child, never the root. Use `session_update` for meaningful
+progress and `session_end` for an explicit outcome, summary and changed paths.
+Solo work completes the assigned issue and ends the session; a separate report is
+needed only when requested.
+
+Hook inventory before the reliability fix:
+
+| Harness | Existing coverage | Gaps found |
+| --- | --- | --- |
+| Claude Code | SessionStart/End, compaction, TodoWrite, SubagentStart/Stop | Start only on nonempty todos; no prompt title/version/effective effort; bound identity not refreshed; duplicate native child starts |
+| Codex | SessionStart/End, compaction, update_plan, SubagentStart/Stop | Same deferred-start/binding gaps; configured model/effort not read |
+| OpenCode | Generated plugin: session.created/deleted, chat model, todowrite | No root auto-start, prompt/effort/role, todo.updated, native child parenting; plugin installed in singular `plugin` instead of documented `plugins` directory |
+| Gemini CLI | SessionStart/End, AfterTool write_todos, PreCompress | No root auto-start, prompt title, BeforeModel identity; no documented native subagent lifecycle hooks |
+
+Installed mappings (contracts checked 2026-10-25):
+
+| Harness | Identity and prompt | Todos | Native children and end |
+| --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/hooks) | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite | SubagentStart/Stop keyed by `agent_id`; root SessionEnd |
+| [Codex](https://learn.chatgpt.com/docs/hooks) | Hook payload when supplied; otherwise `$CODEX_HOME/config.toml` (default `~/.codex`) `model` / `model_reasoning_effort`; first UserPromptSubmit | PostToolUse update_plan | SubagentStart/Stop; root SessionEnd (three-second harness limit) |
+| [OpenCode](https://opencode.ai/docs/plugins/) | chat.message model/variant/agent and first text prompt | todo.updated and tool.execute.after todowrite | session.created parentID; child session.idle; session.deleted |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | BeforeModel `llm_request.model`; first BeforeAgent | AfterTool write_todos | Root SessionEnd; no documented native child start/stop/id contract |
+
+The CLI probes the harness binary's version at startup. Missing identity remains
+unknown: native children do not inherit the root's model or effort. Claude's
+SubagentStart does not promise its model, and Gemini's stable BeforeModel payload
+does not promise an effective effort. Codex config defaults do not reveal CLI,
+profile, project-config or interactive overrides absent from hook payloads.
+OpenCode's documented deletion event is not a CLI-exit notification; abrupt
+termination and harnesses without shutdown callbacks cannot guarantee an end hook.
+These are integration limits, not evidence that work completed.
+
+For a different harness/CLI, launch through `eight76 agent run`; do not launch the
+binary directly or pre-create an additional session. The launcher creates the
+child Execution on the parent's Run and supplies scoped credentials:
+
+```bash
+eight76 agent run codex --run <runId> --parent-execution <executionId> \
+  --issue <issueId> --ensure -- codex "Implement the assigned change"
+```
+
+The child's installed hooks bind `PROJECTS_EXECUTION_ID`, publish its own identity,
+and synchronize its todos. They must not create a root Issue/Run or use saved
+operator credentials instead of `PROJECTS_DELEGATION_TOKEN`. The launcher observes
+process termination and reconciles the actual outcome; the delegated root's
+SessionEnd hook leaves that outcome to the launcher. Native same-harness
+subagents use the harness's child lifecycle hooks where exposed. For delegation
+without native hooks or the launcher, pre-create a child with
+`session_start(parent=your session id, title=assignment, plan)` and pass its
+returned workerBrief to that worker.
 
 Every delegated unit submits a written report with `execution_report_submit(execution=child session id, bodyMarkdown, status="final", result)` before `session_end`. Reports are existing Execution Reports attached to the session's Execution and shared Run, never standalone Issues. If a worker lacks Projects access, it returns its written report and outcome/changed-paths/summary trailer; the orchestrator submits the report and ends that child session. Requested release or aggregate reports attach to the main session in the same way. Read them with `execution_reports_list` and `execution_report_get`; fetch `guidance_get(slug="projects/workflows")` for details.
 
 Use `docs_check` and `docs_write` over changed source paths before finishing. The Agents page at `/agents` shows session trees and server-observed activity; the existing delivery views show Execution Reports.
 
-Git reconciliation and work authorization remain available in the full MCP profile. Transcript capture and runtime telemetry remain separate from agent-session liveness.
+Git reconciliation and work authorization remain available in the full MCP
+profile. Server activity determines liveness. A turn Stop/AfterAgent or root
+session.idle does not end a harness session; telemetry and transcript capture
+never prove completion. End hooks record session shutdown without marking
+unfinished RunTasks done or replacing the required delegated written report.
