@@ -1,6 +1,7 @@
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { Terminal } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
+import { isGenericAgentName } from './identity'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
@@ -57,7 +58,9 @@ export function agentMetaParts(execution: PresenceExecution): string[] {
   return [
     execution.modelName,
     execution.harnessName,
-    execution.role ? capitalizeRole(execution.role) : null,
+    execution.role && !isGenericAgentName(execution.role)
+      ? capitalizeRole(execution.role)
+      : null,
   ].filter((part): part is string => Boolean(part))
 }
 
@@ -185,7 +188,7 @@ export function AgentRow({
       data-testid="agent-identity"
       role="group"
       aria-label={agentChipLabel(execution, now)}
-      className="flex min-w-0 items-center gap-3"
+      className="flex min-w-0 items-start gap-3"
     >
       <AgentAvatar execution={execution} size={size} />
       <div className="min-w-0 flex-1">
@@ -193,17 +196,17 @@ export function AgentRow({
           data-testid="agent-title"
           title={execution.title}
           className={cn(
-            'text-fg truncate font-medium',
+            'text-fg line-clamp-2 font-medium break-words',
             size === 'md' ? 'text-base leading-6' : 'text-sm'
           )}
         >
           {titleNode ?? execution.title}
         </p>
-        <div className="mt-0.5 flex min-w-0 items-center gap-2">
+        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span
             data-testid="agent-meta"
             title={meta}
-            className="text-fg-muted min-w-0 truncate text-xs"
+            className="text-fg-muted min-w-0 text-xs"
           >
             {meta}
           </span>

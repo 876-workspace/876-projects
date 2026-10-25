@@ -8,7 +8,7 @@ import {
   formatCompactRelativeTime,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
-import { AgentRow, CurrentTaskLine } from './agent-row'
+import { AgentAvatar, AgentRow, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
   DetailsLink,
@@ -146,15 +146,6 @@ export function LiveScopeCard({
             titleNode={titleNode}
             trailing={
               <>
-                {orchestrated ? (
-                  <span
-                    data-testid="agent-rollup"
-                    className="text-fg-muted hidden shrink-0 text-xs tabular-nums @min-[30rem]:block"
-                  >
-                    {executions.length} agents · {liveCount} live ·{' '}
-                    {doneCount} done
-                  </span>
-                ) : null}
                 <DetailsLink execution={lead} onSelect={onSelect} />
               </>
             }
@@ -162,16 +153,24 @@ export function LiveScopeCard({
         ) : null}
 
         {orchestrated ? (
-          <p
-            className="text-fg-muted text-xs tabular-nums @min-[30rem]:hidden"
-            aria-hidden
-          >
-            {executions.length} agents · {liveCount} live · {doneCount} done
-          </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden className="flex shrink-0 gap-1.5">
+              {children.slice(0, 5).map((child) => (
+                <AgentAvatar key={child.id} execution={child} size="sm" />
+              ))}
+            </span>
+            <span
+              data-testid="agent-rollup"
+              className="text-fg-muted min-w-0 text-xs tabular-nums"
+            >
+              {executions.length} agents · {liveCount} live · {doneCount} done
+              {children.length > 5 ? ` · +${children.length - 5}` : ''}
+            </span>
+          </div>
         ) : null}
 
         <div
-          className="flex min-w-0 items-center gap-2"
+          className="flex min-w-0 flex-wrap items-center gap-2"
           aria-label="Current work"
         >
           <span
@@ -188,7 +187,11 @@ export function LiveScopeCard({
           </span>
           <div className="min-w-0 flex-1">
             <CurrentTaskLine
-              text={lead?.currentTask ?? model.description}
+              text={
+                (lead?.currentTask ?? model.description) === lead?.title
+                  ? null
+                  : (lead?.currentTask ?? model.description)
+              }
               live={Boolean(lead?.live)}
             />
           </div>

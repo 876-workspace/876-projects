@@ -148,7 +148,14 @@ function WorkerRow({
         }
       />
       <div className="mt-2.5 space-y-2">
-        <CurrentTaskLine text={execution.currentTask} live={execution.live} />
+        <CurrentTaskLine
+          text={
+            execution.currentTask === execution.title
+              ? null
+              : execution.currentTask
+          }
+          live={execution.live}
+        />
         <TaskProgress
           counts={execution.taskCounts}
           label={`${execution.title} tasks`}
