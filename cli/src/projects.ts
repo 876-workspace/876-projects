@@ -1,3 +1,4 @@
+import type { Credentials } from './integration/credentials.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import {
   createProjectsClient,
@@ -79,22 +80,45 @@ const BASE_URL_KEYS = [
   'PROJECTS_URL',
 ] as const
 
+/**
+ * Environment wins only when it names a Projects API URL; otherwise the stored
+ * `eight76 login` credentials are used, matching doctor and the MCP. Stray
+ * dev variables must never point a launch at a dead localhost.
+ */
 export function resolveLaunchProjectsConfig(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  stored: Pick<
+    Credentials,
+    'apiKey' | 'apiUrl' | 'projectsApiUrl' | 'organizationId'
+  > | null = null
 ): LaunchResult<LaunchProjectsConfig> {
+  const envBaseUrl = BASE_URL_KEYS.map((key) => env[key]?.trim()).find(Boolean)
+  if (!envBaseUrl && stored)
+    return {
+      data: {
+        baseUrl: stored.projectsApiUrl.replace(/\/$/, ''),
+        organizationId: stored.organizationId,
+        secretKey: stored.apiKey,
+        apiUrl: stored.apiUrl,
+      },
+      error: null,
+    }
   const organizationId = env.PROJECTS_ORGANIZATION_ID?.trim()
   if (!organizationId)
-    return { data: null, error: 'PROJECTS_ORGANIZATION_ID is not configured' }
+    return {
+      data: null,
+      error:
+        'PROJECTS_ORGANIZATION_ID is not configured; run `eight76 login --org <id>`',
+    }
   const secretKey =
     env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim()
   if (!secretKey)
     return {
       data: null,
-      error: 'API_876_SECRET_KEY (or PROJECTS_INTERNAL_KEY) is not configured',
+      error:
+        'API_876_SECRET_KEY (or PROJECTS_INTERNAL_KEY) is not configured; run `eight76 login --org <id>`',
     }
-  const baseUrl =
-    BASE_URL_KEYS.map((key) => env[key]?.trim()).find(Boolean) ??
-    'http://localhost:4030'
+  const baseUrl = envBaseUrl ?? 'http://localhost:4030'
   return {
     data: {
       baseUrl: baseUrl.replace(/\/$/, ''),

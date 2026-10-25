@@ -101,6 +101,37 @@ function jsonResponse(payload: unknown, status = 200): Response {
 }
 
 describe('resolveLaunchProjectsConfig', () => {
+  const stored = {
+    apiKey: 'sk_stored',
+    apiUrl: 'https://api.example',
+    projectsApiUrl: 'https://projects.example/',
+    organizationId: 'org_stored',
+  }
+  it('uses stored login when the environment names no API URL', () => {
+    expect(
+      resolveLaunchProjectsConfig(
+        { PROJECTS_ORGANIZATION_ID: 'org_env', PROJECTS_INTERNAL_KEY: 'k' },
+        stored
+      ).data
+    ).toEqual({
+      baseUrl: 'https://projects.example',
+      organizationId: 'org_stored',
+      secretKey: 'sk_stored',
+      apiUrl: 'https://api.example',
+    })
+  })
+  it('keeps an explicit environment API URL over stored login', () => {
+    expect(
+      resolveLaunchProjectsConfig(
+        {
+          PROJECTS_API_URL: 'http://localhost:9',
+          PROJECTS_ORGANIZATION_ID: 'org_env',
+          PROJECTS_INTERNAL_KEY: 'k',
+        },
+        stored
+      ).data?.organizationId
+    ).toBe('org_env')
+  })
   it('resolves config from environment', () => {
     const resolved = resolveLaunchProjectsConfig({
       PROJECTS_API_URL: 'https://projects.example/',
