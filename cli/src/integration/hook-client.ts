@@ -2,6 +2,8 @@ import {
   createProjectsClient,
   createProjectsServiceCredential,
 } from '@876/projects'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
 import type { Credentials } from './credentials.js'
 
@@ -39,22 +41,43 @@ export interface HookSessionApi {
 
 const REQUEST_TIMEOUT_MS = 1500
 
+/** Rejection shape for connect sessions whose access token cannot be read. */
+const CONNECT_CREDENTIAL_ERROR = {
+  code: 'service-auth/credential-rejected',
+  message: '876 connect session is missing or cannot be refreshed',
+}
+
+/** Credential carrying a per-user per-device connect access token. */
+export function createConnectServiceCredential(
+  release: () => Promise<string | null>
+): ServiceCredential {
+  return {
+    async headersFor() {
+      const token = await release()
+      if (!token) return { data: null, error: { ...CONNECT_CREDENTIAL_ERROR } }
+      return { data: { [SERVICE_TOKEN_HEADER]: token }, error: null }
+    },
+  }
+}
+
+/** Constructs the Projects SDK client for one organization + credential. */
+export interface HookClientConfig {
+  projectsApiUrl: string
+  organizationId: string
+  credential: ServiceCredential
+}
+
 /** Harness hooks use the same Projects SDK as the web and MCP adapters. */
-export function createHookSessionApi(
-  credentials: Credentials,
+export function createHookClient(
+  config: HookClientConfig,
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
 ): HookSessionApi {
-  const credential = createProjectsServiceCredential({
-    secretKey: credentials.apiKey,
-    baseUrl: credentials.projectsApiUrl,
-    fetch: fetchImpl,
-  })
   const projects = createProjectsClient({
-    baseUrl: credentials.projectsApiUrl,
-    credential,
+    baseUrl: config.projectsApiUrl,
+    credential: config.credential,
     fetch: fetchImpl,
   })
-  const org = credentials.organizationId
+  const org = config.organizationId
   const options = () => ({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   function unwrap<T>(result: {
     data: T | null
@@ -66,9 +89,7 @@ export function createHookSessionApi(
   }
   return {
     async start(input) {
-      const data = unwrap(
-        await projects.agentSessions.start(org, input, options())
-      )
+      const data = unwrap(await projects.agentSessions.start(org, input, options()))
       return { id: data.session.id }
     },
     async update(id, input) {
@@ -83,4 +104,24 @@ export function createHookSessionApi(
       unwrap(await projects.agentSessions.end(org, id, input, options()))
     },
   }
+}
+
+/** Harness hooks use the same Projects SDK as the web and MCP adapters. */
+export function createHookSessionApi(
+  credentials: Credentials,
+  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
+): HookSessionApi {
+  const credential = createProjectsServiceCredential({
+    secretKey: credentials.apiKey,
+    baseUrl: credentials.projectsApiUrl,
+    fetch: fetchImpl,
+  })
+  return createHookClient(
+    {
+      projectsApiUrl: credentials.projectsApiUrl,
+      organizationId: credentials.organizationId,
+      credential,
+    },
+    fetchImpl
+  )
 }

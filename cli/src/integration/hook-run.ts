@@ -1,5 +1,13 @@
-import { readCredentials } from './credentials.js'
-import { createHookSessionApi, type HookSessionApi } from './hook-client.js'
+import {
+  readConnectAccessToken,
+  readCredentials,
+} from './credentials.js'
+import {
+  createConnectServiceCredential,
+  createHookClient,
+  createHookSessionApi,
+  type HookSessionApi,
+} from './hook-client.js'
 import {
   extractSessionId,
   isSessionStartTool,
@@ -29,11 +37,31 @@ export interface HookDeps {
   timeoutMs?: number
 }
 
-function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
+async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
   if (deps.api !== undefined) return Promise.resolve(deps.api)
-  return readCredentials(deps.homeDir).then((creds) =>
-    creds ? createHookSessionApi(creds) : null
-  )
+  const legacy = await readCredentials(deps.homeDir)
+  if (legacy) return createHookSessionApi(legacy)
+  // No platform key on this machine: fall back to the OAuth connect session,
+  // whose per-read access token helper refreshes and persists on expiry.
+  try {
+    const connect = await readConnectAccessToken(deps.homeDir)
+    const organizationId = connect?.session.organizationId
+    if (!connect || !organizationId) return null
+    const baseUrl = connect.session.projectsApiUrl ?? connect.session.origin
+    return createHookClient(
+      {
+        projectsApiUrl: baseUrl,
+        organizationId,
+        credential: createConnectServiceCredential(() =>
+          readConnectAccessToken(deps.homeDir).then(
+            (read) => read?.accessToken ?? null
+          )
+        ),
+      },
+    )
+  } catch {
+    return null
+  }
 }
 
 /** Harness-specific shape for injecting one line of context. */

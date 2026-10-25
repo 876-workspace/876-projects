@@ -249,7 +249,8 @@ async function commandEnsure(
 }
 
 function usage(out: CliOutput): number {
-  out.log('Usage: eight76 <login|setup|doctor|hook|mcp|agent>')
+  out.log('Usage: eight76 <login|connect|setup|doctor|hook|mcp|agent>')
+  out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 agent run <harness> [options] -- <command>')
