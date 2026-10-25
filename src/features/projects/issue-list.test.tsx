@@ -31,6 +31,7 @@ const sampleType = {
   description: null,
   isDefault: true,
   position: 0,
+  revision: 0,
   archivedAt: null,
   createdAt: 1700000000,
   updatedAt: 1700000000,
@@ -68,6 +69,7 @@ const mockIssues: Issue[] = [
     estimate: 3,
     dueDate: 1720000000,
     position: 1,
+    revision: 0,
     labels: [
       {
         object: 'projects.label',
@@ -119,6 +121,7 @@ const mockIssues: Issue[] = [
     estimate: 1,
     dueDate: 1720000000,
     position: 2,
+    revision: 0,
     labels: [],
     commentCount: 0,
     subIssueCount: 0,

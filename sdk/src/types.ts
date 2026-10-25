@@ -577,6 +577,7 @@ export const issueSchema = z.object({
   relationCount: z.number(),
   dependencyCount: z.number(),
   position: z.number(),
+  revision: z.number().int().default(0),
   labels: z.array(labelSchema),
   commentCount: z.number(),
   subIssueCount: z.number(),
@@ -1251,6 +1252,7 @@ export interface UpdateIssueInput {
   labelIds?: string[]
   customFields?: SetCustomFieldValueInput[]
   position?: number
+  expectedRevision?: number
   actorUserId?: string | null
 }
 

@@ -389,6 +389,46 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       )
     })
 
+    it('increments revision per update and rejects a stale expectedRevision without writing', async () => {
+      const issue = await create('Revision guard')
+      expect(issue.revision).toBe(0)
+
+      const first = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard one' },
+        { actor }
+      )
+      expect(first.error).toBeNull()
+      expect(first.data?.revision).toBe(1)
+
+      const stale = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard stale', expectedRevision: 0 },
+        { actor }
+      )
+      expect(stale.data).toBeNull()
+      expect(stale.error).toMatchObject({
+        code: 'projects/issue-revision-conflict',
+        httpStatus: 409,
+        details: { expectedRevision: 0, currentRevision: 1 },
+      })
+
+      const unchanged = (await service.retrieve(org, issue.identifier)).data!
+      expect(unchanged.title).toBe('Revision guard one')
+      expect(unchanged.revision).toBe(1)
+
+      const second = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard two', expectedRevision: 1 },
+        { actor }
+      )
+      expect(second.error).toBeNull()
+      expect(second.data?.revision).toBe(2)
+    })
+
     it('enforces project and status workspace ownership at the database boundary', async () => {
       const other = await tenants.ensure(`${org}_other`)
       expect(other.error).toBeNull()

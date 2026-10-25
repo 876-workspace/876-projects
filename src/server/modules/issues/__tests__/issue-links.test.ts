@@ -495,6 +495,7 @@ beforeEach(() => {
     async (params: Record<string, unknown>) => ({ ...issueA, ...params })
   )
   txMock.createEvent.mockResolvedValue({ id: 'isev_1' })
+  txMock.createEvent.mockClear()
   txMock.setLabels.mockResolvedValue(undefined)
   txMock.updateIssue.mockImplementation(
     async (_id: string, params: Record<string, unknown>) => ({
@@ -590,6 +591,21 @@ describe('issue relations', () => {
         sourceIssueId: issueA.id,
         targetIssueId: issueB.id,
         type: 'blocks',
+      }),
+      txMock.transactionClient
+    )
+    expect(repository.transaction).toHaveBeenCalledTimes(1)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueId: issueA.id,
+        type: 'relation-added',
+        fromValue: null,
+        toValue: issueB.identifier,
+        metadata: {
+          linkId: expect.any(String),
+          type: 'blocks',
+          targetIssueId: issueB.id,
+        },
       })
     )
   })
@@ -742,7 +758,8 @@ describe('issue relations', () => {
       expect.objectContaining({
         sourceIssueId: issueB.id,
         targetIssueId: issueA.id,
-      })
+      }),
+      txMock.transactionClient
     )
   })
 
@@ -779,7 +796,8 @@ describe('issue relations', () => {
     // ASSERT
     expect(result.error).toBeNull()
     expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(
-      expect.objectContaining({ targetIssueId: issueC.id })
+      expect.objectContaining({ targetIssueId: issueC.id }),
+      txMock.transactionClient
     )
   })
 
@@ -872,8 +890,43 @@ describe('issue relations', () => {
       id: 'isr_drop',
       deleted: true,
     })
-    expect(issueLinksRepo.deleteRelation).toHaveBeenCalledWith('isr_drop')
+    expect(issueLinksRepo.deleteRelation).toHaveBeenCalledWith(
+      'isr_drop',
+      txMock.transactionClient
+    )
     expect(issueLinksRepo.deleteRelation).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes a relation-removed event with the actor when deleting a link', async () => {
+    issueLinksRepo.findRelation.mockResolvedValue(
+      relationRow({ id: 'isr_drop', type: 'relates-to' })
+    )
+
+    const result = await service.removeRelation(
+      tenant.organizationId,
+      issueA.id,
+      'isr_drop',
+      { type: 'agent', id: 'codex' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(repository.transaction).toHaveBeenCalledTimes(1)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueId: issueA.id,
+        type: 'relation-removed',
+        fromValue: issueB.identifier,
+        toValue: null,
+        actorType: 'agent',
+        actorId: 'codex',
+        actorUserId: null,
+        metadata: {
+          linkId: 'isr_drop',
+          type: 'relates-to',
+          targetIssueId: issueB.id,
+        },
+      })
+    )
   })
 
   it('rejects deleting an unknown relation', async () => {
@@ -1016,7 +1069,8 @@ describe('issue dependencies', () => {
       expect.objectContaining({
         predecessorIssueId: issueB.id,
         successorIssueId: issueA.id,
-      })
+      }),
+      txMock.transactionClient
     )
   })
 
@@ -1042,7 +1096,42 @@ describe('issue dependencies', () => {
       createdAt: expect.any(Number),
     })
     expect(issueLinksRepo.createDependency).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'finish-to-start', lagMinutes: 0 })
+      expect.objectContaining({ type: 'finish-to-start', lagMinutes: 0 }),
+      txMock.transactionClient
+    )
+  })
+
+  it('writes a dependency-added event on the predecessor in the same transaction', async () => {
+    const result = await service.createDependency(
+      tenant.organizationId,
+      issueA.id,
+      {
+        predecessorIssueId: issueB.id,
+        successorIssueId: issueA.id,
+        lagMinutes: 30,
+      },
+      { type: 'user', id: 'usr_editor' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(repository.transaction).toHaveBeenCalledTimes(1)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueId: issueB.id,
+        type: 'dependency-added',
+        fromValue: null,
+        toValue: issueA.identifier,
+        actorType: 'user',
+        actorId: 'usr_editor',
+        actorUserId: 'usr_editor',
+        metadata: {
+          linkId: expect.any(String),
+          type: 'finish-to-start',
+          lagMinutes: 30,
+          predecessorIssueId: issueB.id,
+          successorIssueId: issueA.id,
+        },
+      })
     )
   })
 
@@ -1210,7 +1299,8 @@ describe('issue dependencies', () => {
       expect.objectContaining({
         predecessorIssueId: issueC.id,
         successorIssueId: issueA.id,
-      })
+      }),
+      txMock.transactionClient
     )
   })
 
@@ -1326,12 +1416,48 @@ describe('issue dependencies', () => {
 
     // ASSERT
     expect(result.error).toBeNull()
-    expect(issueLinksRepo.updateDependency).toHaveBeenCalledWith('isd_1', {
-      type: 'start-to-start',
-      lagMinutes: 45,
-    })
+    expect(issueLinksRepo.updateDependency).toHaveBeenCalledWith(
+      'isd_1',
+      {
+        type: 'start-to-start',
+        lagMinutes: 45,
+      },
+      txMock.transactionClient
+    )
     expect(result.data?.type).toBe('start-to-start')
     expect(result.data?.lagMinutes).toBe(45)
+  })
+
+  it('writes a dependency-updated event with the new link values', async () => {
+    issueLinksRepo.findDependency.mockResolvedValue(dependencyRow())
+
+    const result = await service.updateDependency(
+      tenant.organizationId,
+      issueA.id,
+      'isd_1',
+      { type: 'start-to-start', lagMinutes: 45 },
+      { type: 'agent', id: 'codex' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(repository.transaction).toHaveBeenCalledTimes(1)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueId: issueB.id,
+        type: 'dependency-updated',
+        fromValue: null,
+        toValue: issueA.identifier,
+        actorType: 'agent',
+        actorId: 'codex',
+        metadata: {
+          linkId: 'isd_1',
+          type: 'start-to-start',
+          lagMinutes: 45,
+          predecessorIssueId: issueB.id,
+          successorIssueId: issueA.id,
+        },
+      })
+    )
   })
 
   it('updates only the fields the caller sends', async () => {
@@ -1348,9 +1474,13 @@ describe('issue dependencies', () => {
 
     // ASSERT
     expect(result.error).toBeNull()
-    expect(issueLinksRepo.updateDependency).toHaveBeenCalledWith('isd_1', {
-      lagMinutes: -30,
-    })
+    expect(issueLinksRepo.updateDependency).toHaveBeenCalledWith(
+      'isd_1',
+      {
+        lagMinutes: -30,
+      },
+      txMock.transactionClient
+    )
   })
 
   it('rejects updating an unknown dependency', async () => {
@@ -1410,7 +1540,41 @@ describe('issue dependencies', () => {
       id: 'isd_1',
       deleted: true,
     })
-    expect(issueLinksRepo.deleteDependency).toHaveBeenCalledWith('isd_1')
+    expect(issueLinksRepo.deleteDependency).toHaveBeenCalledWith(
+      'isd_1',
+      txMock.transactionClient
+    )
+  })
+
+  it('writes a dependency-removed event when deleting a dependency', async () => {
+    issueLinksRepo.findDependency.mockResolvedValue(dependencyRow())
+
+    const result = await service.removeDependency(
+      tenant.organizationId,
+      issueA.id,
+      'isd_1',
+      { type: 'agent', id: 'codex' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(repository.transaction).toHaveBeenCalledTimes(1)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueId: issueB.id,
+        type: 'dependency-removed',
+        fromValue: issueA.identifier,
+        toValue: null,
+        actorType: 'agent',
+        actorId: 'codex',
+        metadata: {
+          linkId: 'isd_1',
+          type: 'finish-to-start',
+          lagMinutes: 0,
+          predecessorIssueId: issueB.id,
+          successorIssueId: issueA.id,
+        },
+      })
+    )
   })
 
   it('rejects deleting an unknown dependency', async () => {

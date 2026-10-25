@@ -710,6 +710,14 @@ export const issueUpdateSchema = z
       .describe(
         'Updated list of label names or IDs to replace existing labels.'
       ),
+    expectedRevision: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'Revision this update was based on. The update is rejected with a 409 conflict when the issue has changed.'
+      ),
   })
   .strict()
 

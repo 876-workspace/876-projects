@@ -112,6 +112,7 @@ function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
     'plannedFinishDate',
     'plannedDurationMinutes',
     'position',
+    'revision',
     'startedAt',
     'completedAt',
     'canceledAt',
@@ -1236,6 +1237,20 @@ export async function update(
         const locked = await tx.retrieveIssueForUpdate(tenant.id, existing.id)
         if (!locked || locked.deletedAt !== null)
           throw new IssueMutationError(getError('projects/issue-not-found'))
+        if (
+          body.expectedRevision !== undefined &&
+          locked.revision !== body.expectedRevision
+        )
+          throw new IssueMutationError(
+            getError('projects/issue-revision-conflict', {
+              param: 'expectedRevision',
+              description: `Expected revision ${body.expectedRevision} but the current revision is ${locked.revision ?? 0}.`,
+              details: {
+                expectedRevision: body.expectedRevision,
+                currentRevision: locked.revision ?? 0,
+              },
+            })
+          )
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
       }
       // Team-owned Issues must stay on a Project that the Team is attached to.
@@ -1273,7 +1288,9 @@ export async function update(
         payload: {
           organizationId,
           projectId: targetProjectId,
-          updatedFields: Object.keys(body),
+          updatedFields: Object.keys(body).filter(
+            (field) => field !== 'expectedRevision'
+          ),
         },
         causationDepth: context?.causationDepth ?? 0,
       })

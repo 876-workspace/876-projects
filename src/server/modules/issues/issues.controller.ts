@@ -33,7 +33,10 @@ export async function list(req: Request, res: Response) {
   )
 }
 
-function mutationContext(req: Request, res: Response): IssueMutationContext {
+export function mutationContext(
+  req: Request,
+  res: Response
+): IssueMutationContext {
   const raw = req.header('x-actor-permissions')
   const userId = getSessionUserId(res)
   const attestedType = req.header('x-issue-actor-type')

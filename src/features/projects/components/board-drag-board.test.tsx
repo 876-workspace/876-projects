@@ -50,6 +50,7 @@ function makeBoardIssue(overrides: Partial<Issue> = {}): Issue {
     relationCount: 0,
     dependencyCount: 0,
     position: 0,
+    revision: 0,
     labels: [],
     commentCount: 0,
     subIssueCount: 0,

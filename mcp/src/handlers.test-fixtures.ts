@@ -159,6 +159,7 @@ export const mockIssue: Issue = {
   relationCount: 0,
   dependencyCount: 0,
   position: 0,
+  revision: 0,
   labels: [],
   commentCount: 1,
   subIssueCount: 0,

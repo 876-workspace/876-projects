@@ -4,6 +4,8 @@ import type {
   IssueRelationRow,
 } from './issue-links.serializers.js'
 
+type IssueLinkClient = Pick<typeof prisma, 'issueRelation' | 'issueDependency'>
+
 export type CreateRelationParams = {
   id: string
   tenantId: string
@@ -102,14 +104,18 @@ export async function findUnorderedRelation(
 }
 
 export async function createRelation(
-  params: CreateRelationParams
+  params: CreateRelationParams,
+  client: IssueLinkClient = prisma
 ): Promise<IssueRelationRow> {
-  const row = await prisma.issueRelation.create({ data: params })
+  const row = await client.issueRelation.create({ data: params })
   return row as unknown as IssueRelationRow
 }
 
-export async function deleteRelation(id: string): Promise<void> {
-  await prisma.issueRelation.delete({ where: { id } })
+export async function deleteRelation(
+  id: string,
+  client: IssueLinkClient = prisma
+): Promise<void> {
+  await client.issueRelation.delete({ where: { id } })
 }
 
 export async function listPredecessorLinks(
@@ -177,25 +183,30 @@ export async function findDependencyBetween(
 }
 
 export async function createDependency(
-  params: CreateDependencyParams
+  params: CreateDependencyParams,
+  client: IssueLinkClient = prisma
 ): Promise<IssueDependencyRow> {
-  const row = await prisma.issueDependency.create({ data: params })
+  const row = await client.issueDependency.create({ data: params })
   return row as unknown as IssueDependencyRow
 }
 
 export async function updateDependency(
   id: string,
-  params: UpdateDependencyParams
+  params: UpdateDependencyParams,
+  client: IssueLinkClient = prisma
 ): Promise<IssueDependencyRow> {
-  const row = await prisma.issueDependency.update({
+  const row = await client.issueDependency.update({
     where: { id },
     data: params,
   })
   return row as unknown as IssueDependencyRow
 }
 
-export async function deleteDependency(id: string): Promise<void> {
-  await prisma.issueDependency.delete({ where: { id } })
+export async function deleteDependency(
+  id: string,
+  client: IssueLinkClient = prisma
+): Promise<void> {
+  await client.issueDependency.delete({ where: { id } })
 }
 
 export async function listSuccessorIds(

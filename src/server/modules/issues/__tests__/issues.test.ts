@@ -299,6 +299,7 @@ const mockIssueRow = {
   estimate: null,
   dueDate: null,
   position: 0,
+  revision: 0,
   startedAt: null,
   completedAt: null,
   canceledAt: null,
@@ -1101,6 +1102,65 @@ describe('issues module', () => {
     expect(txMock.createEvent).not.toHaveBeenCalled()
   })
 
+  it('update rejects a stale expectedRevision with a 409 conflict and writes nothing', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, revision: 4 })
+
+    const result = await service.update(
+      'org_test_1',
+      mockIssueRow.id,
+      { title: 'Stale title', expectedRevision: 3 },
+      { actor: { type: 'agent', id: 'codex' } }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/issue-revision-conflict',
+      message:
+        'The issue changed since it was read. Reload it and retry with the current revision.',
+      httpStatus: 409,
+      param: 'expectedRevision',
+      description: 'Expected revision 3 but the current revision is 4.',
+      details: { expectedRevision: 3, currentRevision: 4 },
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+    expect(txMock.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('update accepts the current expectedRevision and never persists it', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, revision: 2 })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      title: 'Current revision',
+      expectedRevision: 2,
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({ title: 'Current revision' })
+    )
+    expect(txMock.updateIssue.mock.calls[0][1]).not.toHaveProperty(
+      'expectedRevision'
+    )
+    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(
+      txMock.transactionClient,
+      expect.objectContaining({
+        payload: expect.objectContaining({ updatedFields: ['title'] }),
+      })
+    )
+  })
+
+  it('update without expectedRevision keeps the unconditional write path', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, revision: 7 })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      title: 'No guard',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledTimes(1)
+  })
+
   it('moves an Issue between attached Teams without changing its identifier', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1396,6 +1456,7 @@ describe('issues module', () => {
             relationCount: 0,
             dependencyCount: 0,
             position: 0,
+            revision: 0,
             labels: [],
             commentCount: 0,
             subIssueCount: 0,

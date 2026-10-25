@@ -70,6 +70,7 @@ function makeIssue(): Issue {
     estimate: null,
     dueDate: null,
     position: 0,
+    revision: 0,
     labels: [],
     commentCount: 0,
     subIssueCount: 0,

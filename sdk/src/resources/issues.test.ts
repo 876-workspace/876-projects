@@ -70,6 +70,7 @@ const sampleIssue: Issue = {
   relationCount: 0,
   dependencyCount: 0,
   position: 100,
+  revision: 0,
   labels: [],
   commentCount: 0,
   subIssueCount: 0,

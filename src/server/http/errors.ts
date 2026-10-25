@@ -1127,6 +1127,11 @@ export const PROJECTS_ERRORS = {
       'The plan changed since it was read. Re-read the plan and retry with the current revision.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-revision-conflict': {
+    message:
+      'The issue changed since it was read. Reload it and retry with the current revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/artifact-not-found': {
     message: 'The artifact could not be found.',
     httpStatus: 404 as HttpStatusCode,

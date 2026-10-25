@@ -136,6 +136,7 @@ export const updateIssueBodySchema = z
     labelIds: z.array(z.string().trim().min(1)).optional(),
     customFields: z.array(customFieldValueInputSchema).optional(),
     position: z.number().int().optional(),
+    expectedRevision: z.number().int().min(0).optional(),
     actorUserId: z.string().trim().min(1).nullable().optional(),
     actor: issueActorSchema.optional(),
     comment: z.string().trim().max(10000).nullable().optional(),

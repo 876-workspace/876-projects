@@ -470,7 +470,11 @@ export async function deleteIssueWithActivity(
     else
       await tx.issue.update({
         where: { id },
-        data: { deletedAt: timestamp, updatedAt: timestamp },
+        data: {
+          deletedAt: timestamp,
+          updatedAt: timestamp,
+          revision: { increment: 1 },
+        },
       })
     return true
   })
@@ -700,7 +704,7 @@ export function createIssueTransaction(
     updateIssue: async (issueId: string, params: UpdateIssueParams) => {
       const row = await txPrisma.issue.update({
         where: { id: issueId },
-        data: params,
+        data: { ...params, revision: { increment: 1 } },
         include: { project: { select: { key: true } } },
       })
       return row as unknown as IssueRow
@@ -821,6 +825,6 @@ export async function backfillIssueTypeReferences(
   if (task)
     await tx.issue.updateMany({
       where: { tenantId, typeKey: 'task', workItemTypeId: null },
-      data: { workItemTypeId: task.id },
+      data: { workItemTypeId: task.id, revision: { increment: 1 } },
     })
 }

@@ -52,6 +52,7 @@ const updateIssueSchema = z
     labelIds: z.array(z.string().trim().min(1)).optional(),
     customFields: z.array(customFieldValueSchema).optional(),
     position: z.number().int().optional(),
+    expectedRevision: z.number().int().min(0).optional(),
     comment: z.string().trim().max(10000).nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
