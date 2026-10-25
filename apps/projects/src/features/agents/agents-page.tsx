@@ -319,7 +319,9 @@ export function AgentsPage({
           title="Agents could not be refreshed"
           description={
             live.authRequired
-              ? 'Sign in again to view agents.'
+              ? live.status === 403
+                ? 'Agents are not enabled for this workspace, or you do not have access.'
+                : 'Sign in again to view agents.'
               : 'Showing the last available sessions.'
           }
         />
