@@ -59,11 +59,24 @@ it('keeps lost, ended, and flat worker snapshots out of Live on both surfaces', 
   expect(isLiveSession({ ...session, rootId: 'parent' }, now)).toBe(false)
   expect(isLiveSession({ ...session, outcome: 'completed' }, now)).toBe(false)
 })
-it.each(['none', 'xhigh', 'max', 'future-level'])('renders %s as text without signal bars', (effort) => {
+it.each([
+  ['none', 0],
+  ['low', 1],
+  ['xhigh', 1],
+  ['max', 1],
+])('renders %s as a ring with its word, never signal bars', (effort, arcs) => {
   render(<ReasoningChip effort={effort} />)
   const chip = screen.getByTestId('agent-reasoning')
-  expect(chip.children).toHaveLength(0)
+  const ring = chip.querySelector('svg')!
+  expect(ring.querySelectorAll('circle')).toHaveLength(1 + arcs)
+  expect(chip.querySelector('rect')).toBeNull()
   expect(chip).toHaveAttribute('aria-label', expect.stringContaining('Reasoning effort:'))
+})
+it('draws an unknown effort as a dashed ring that keeps its own label', () => {
+  render(<ReasoningChip effort="future-level" />)
+  const chip = screen.getByTestId('agent-reasoning')
+  expect(chip).toHaveTextContent('Future Level')
+  expect(chip.querySelector('circle')).toHaveAttribute('stroke-dasharray', '2 2')
 })
 it('renders the Live card with identity, progress and issue link', () => {
   render(
@@ -76,12 +89,17 @@ it('renders the Live card with identity, progress and issue link', () => {
   )
   expect(screen.getByTestId('agent-title')).toHaveTextContent('Build Agents')
   expect(screen.queryByText(/unknown/i)).toBeNull()
+  expect(screen.getByTestId('agent-model')).toHaveTextContent('GPT 6')
   expect(screen.getByTestId('agent-meta')).toHaveTextContent(
-    'GPT 6 · Codex · Orchestrator'
+    'Codex · Orchestrator'
   )
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
   expect(screen.getByText('Live')).toBeInTheDocument()
-  expect(screen.getByText('2/4')).toBeInTheDocument()
+  expect(screen.getByText('2 of 4')).toBeInTheDocument()
+  expect(screen.getByTestId('stage-track')).toHaveAttribute(
+    'aria-label',
+    'Stage: Build'
+  )
   expect(screen.getByRole('link', { name: 'Build Agents' })).toHaveAttribute(
     'href',
     '/issues/APP-1'
@@ -122,7 +140,7 @@ it('summarizes subagents and expands the execution list and todos', () => {
     />
   )
   expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
-    '3 agents · 3 live · 0 done'
+    /3 agents\s*3 live · 0 done/
   )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
@@ -198,9 +216,10 @@ it('never names a worker by a raw model id or general-purpose', () => {
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByTestId('agent-title')).toHaveTextContent('Claude Code · APP-1')
+  expect(screen.getByTestId('agent-title')).toHaveTextContent('Untitled work')
+  expect(screen.getByTestId('agent-model')).toHaveTextContent('Claude Sonnet 5.5')
   expect(screen.getByTestId('agent-meta')).toHaveTextContent(
-    'Claude Sonnet 5.5 · Claude Code · Worker'
+    'Claude Code · Worker'
   )
 })
 it('names hook placeholder sessions after their current task', () => {
@@ -327,7 +346,7 @@ it('renders a solo run as a compact card without a worker section', () => {
   expect(screen.queryByTestId('agent-workers')).toBeNull()
   expect(screen.queryByTestId('agent-rollup')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
-  expect(screen.getByText('2/4')).toBeInTheDocument()
+  expect(screen.getByText('2 of 4')).toBeInTheDocument()
 })
 it('keeps parallel workers as a flat list, not a timeline', () => {
   const { container } = renderRow({
@@ -422,4 +441,22 @@ it('shows no report marker while the report is unknown', () => {
     ],
   })
   expect(screen.queryByTestId('agent-report')).toBeNull()
+})
+it('says what a waiting agent needs instead of a stage track', () => {
+  renderRow({ ...session, stage: 'waiting', note: 'Approve the migration' })
+  expect(screen.getByRole('status')).toHaveTextContent('Approve the migration')
+  expect(screen.getAllByText('Waiting on you')[0]).toBeInTheDocument()
+  expect(screen.queryByTestId('stage-track')).toBeNull()
+})
+it('replaces the legacy harness · key title with the work itself', () => {
+  renderRow({
+    ...session,
+    title: 'claude-code · APP-1',
+    currentTask: null,
+    tasks: [
+      { id: 'a', title: 'Ship it', status: 'done', position: 1 },
+      { id: 'b', title: 'Fix the live card', status: 'pending', position: 2 },
+    ],
+  })
+  expect(screen.getByTestId('agent-title')).toHaveTextContent('Fix the live card')
 })

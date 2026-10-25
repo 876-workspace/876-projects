@@ -17,11 +17,11 @@ it('renders proportional solid and active fills on one continuous track', () => 
   expect(bar).toHaveAttribute('aria-valuemax', '9')
 })
 
-it('bounds tick and segment count for large plans', () => {
+it('keeps large plans to a bounded, tick-free track', () => {
   render(<TaskBlocks counts={{ total: 1000, completed: 500, inProgress: 1 }} />)
   const bar = screen.getByRole('progressbar')
   expect(bar).toHaveAttribute('data-density', 'continuous')
-  expect(bar.children).toHaveLength(11)
+  expect(bar.children).toHaveLength(2)
   expect(bar.children[0]).toHaveStyle({ width: '50%' })
 })
 

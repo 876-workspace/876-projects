@@ -9,14 +9,15 @@ export type TaskBlockCounts = {
 }
 
 export function taskBlockLabel(counts: TaskBlockCounts): string {
-  const parts = [`${counts.completed}/${counts.total}`]
-  if (counts.inProgress > 0) parts.push(`${counts.inProgress} active`)
+  // The pulsing segment already shows what is active.
+  const parts = [`${counts.completed} of ${counts.total}`]
   if ((counts.blocked ?? 0) > 0) parts.push(`${counts.blocked} blocked`)
   if ((counts.failed ?? 0) > 0) parts.push(`${counts.failed} failed`)
   return parts.join(' · ')
 }
 
-// Proportional fills keep large plans bounded; tick marks remain legible.
+// One thin continuous track: done is solid, the active step breathes in the
+// same hue, trouble is amber. Proportional, so 3 or 300 steps read the same.
 export function TaskBlocks({
   counts,
   label = 'Implementation tasks',
@@ -40,7 +41,6 @@ export function TaskBlocks({
     { count: inProgress, className: 'bg-good live-delivery-active-block' },
     { count: troubled, className: 'bg-warn' },
   ]
-  const ticks = total >= 25 ? 10 : total
   return (
     <div
       role="progressbar"
@@ -49,7 +49,7 @@ export function TaskBlocks({
       aria-valuemax={total}
       aria-valuenow={completed}
       aria-valuetext={`${completed} of ${total} tasks complete`}
-      className="bg-surface-2 relative flex h-1.5 overflow-hidden rounded-full"
+      className="bg-line/60 relative flex h-1.5 overflow-hidden rounded-full"
       data-density={total >= 25 ? 'continuous' : 'steps'}
     >
       {segments.filter((segment) => segment.count > 0).map(({ count, className }, index) => (
@@ -58,13 +58,10 @@ export function TaskBlocks({
           aria-hidden
           style={{ width: `${count / total * 100}%` }}
           className={cn(
-            'h-full shrink-0 transition-colors duration-300 motion-reduce:transition-none',
+            'h-full shrink-0 transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none',
             className
           )}
         />
-      ))}
-      {Array.from({ length: ticks - 1 }, (_, index) => (
-        <span key={`tick-${index}`} aria-hidden className="bg-card/50 absolute inset-y-0 w-px" style={{ left: `${(index + 1) / ticks * 100}%` }} />
       ))}
     </div>
   )
