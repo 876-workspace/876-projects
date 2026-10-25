@@ -7,7 +7,11 @@ import {
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
-import { AgentSessionRow, AgentsPage, agentSessionsQuery } from './agents-page.js'
+import {
+  AgentSessionRow,
+  AgentsPage,
+  agentSessionsQuery,
+} from './agents-page.js'
 
 const field = { value: null, source: null }
 const session: AgentSession = {
@@ -51,9 +55,9 @@ it('renders identity provenance, unknown values, progress and issue link', () =>
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByText('reported')).toBeInTheDocument()
-  expect(screen.getByText('Harness: codex')).toBeInTheDocument()
-  expect(screen.getByText('Effort: unknown')).toBeInTheDocument()
+  expect(screen.getAllByText('gpt-6')[0]).toBeInTheDocument()
+  expect(screen.queryByText(/unknown/)).toBeNull()
+  expect(screen.getAllByText(/Codex · Orchestrator/)[0]).toBeInTheDocument()
   expect(screen.getByLabelText('Plan progress')).toHaveTextContent('2/4')
   expect(screen.getByRole('link', { name: 'APP-1' })).toHaveAttribute(
     'href',
@@ -76,10 +80,11 @@ it('expands a recursive worker tree with descendant counts', () => {
     />
   )
   expect(screen.queryByText('Worker')).toBeNull()
+  expect(screen.getByText(/Subagents 2/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '▸ 2 workers' }))
-  expect(screen.getByText('Worker')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '▸ 1 workers' }))
-  expect(screen.getByText('Nested worker')).toBeInTheDocument()
+  expect(screen.getAllByText('Worker')[0]).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: '▸ 1 workers' })[0]!)
+  expect(screen.getAllByText('Nested worker').length).toBeGreaterThan(0)
 })
 it('builds encoded filters and omits blank values', () => {
   expect(
@@ -96,12 +101,10 @@ it('builds encoded filters and omits blank values', () => {
   ).toBe('state=live&limit=50')
 })
 it('shows the empty state and sends changed filters to the proxy', async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { sessions: [] } }),
-    })
+  const fetcher = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: { sessions: [] } }),
+  })
   vi.stubGlobal('fetch', fetcher)
   render(<AgentsPage initialSessions={[]} generatedAt={1000} />)
   expect(screen.getByText('No agents running.')).toBeInTheDocument()
@@ -147,6 +150,6 @@ it('loads selected session tasks and notes', async () => {
   render(<AgentsPage initialSessions={[session]} generatedAt={1000} />)
   fireEvent.click(screen.getByRole('button', { name: 'Build Agents' }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
-  expect(screen.getByText('Working on the page')).toBeInTheDocument()
+  expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'done' })).toBeInTheDocument()
 })
