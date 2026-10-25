@@ -1,4 +1,5 @@
 import { registerDocsUnitTools } from './docs-unit-tools.js'
+import { registerResearchWorkflowTools } from './research-workflow-tools.js'
 import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
@@ -338,6 +339,7 @@ export function registerProjectTools(
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config)
   registerRuntimeTimelineTools(server, client, config)
+  registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
   registerDocsUnitTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
@@ -1251,7 +1253,7 @@ export function registerProjectTools(
     'briefs_create',
     {
       description:
-        'Create a bounded worker instruction with scope, forbidden paths, and optional continuation, follow-up, or replacement lineage. Executed Brief instructions are immutable; create a successor when instructions change. Requires the projects:write scope.',
+        'Create a bounded worker Brief with an optional kind (defaults to implementation), scope, forbidden paths and predecessor lineage. Pass only its id to the delegate, which pulls brief_context. Executed instructions and kind are immutable; create a successor when they change. Requires projects:write.',
       inputSchema: briefsCreateSchema,
       outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1263,7 +1265,7 @@ export function registerProjectTools(
   server.registerTool(
     'briefs_get',
     {
-      description: 'Retrieve one Brief with its scope and status.',
+      description: 'Retrieve one Brief with its kind, scope and status. Delegates use brief_context for the complete assignment and report contract.',
       inputSchema: briefsGetSchema,
       outputSchema: briefOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1275,7 +1277,7 @@ export function registerProjectTools(
   server.registerTool(
     'briefs_update',
     {
-      description: 'Update an Brief. Requires the projects:write scope.',
+      description: 'Update a Brief, including its kind before execution starts. Requires the projects:write scope.',
       inputSchema: briefsUpdateSchema,
       outputSchema: briefOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1300,7 +1302,7 @@ export function registerProjectTools(
     'brief_context',
     {
       description:
-        'Load the bounded dispatch markdown for one brief: objective, accepted decisions, scope, read list, deliverables, forbidden paths, dependencies, acceptance criteria, verification, and the report contract. Prefer this over briefs_get when dispatching an implementing agent.',
+        'Delegate entry point: given only a brief id, pull the issue, comments, brief, predecessor final report summary and kind-specific report contract, plus scope, decisions and verification. Orchestrators pass only the brief id to sub-agents; delegates call this before starting.',
       inputSchema: briefContextSchema,
       outputSchema: briefContextOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

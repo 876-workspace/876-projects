@@ -1,4 +1,6 @@
 import {
+  briefKindSchema,
+  executionReportKindSchema,
   developmentLinkSchema,
   finalTaskResolutionSchema,
   finalizationWaiverSchema,
@@ -2758,6 +2760,7 @@ export const briefsListSchema = z
   .strict()
 export const briefsCreateSchema = z
   .object({
+    kind: briefKindSchema.optional().describe('Work kind; defaults to implementation.'),
     run: deliveryRunRef('The Run ID.'),
     key: z
       .string()
@@ -2821,6 +2824,7 @@ export const briefsGetSchema = z
   .strict()
 export const briefsUpdateSchema = z
   .object({
+    kind: briefKindSchema.optional().describe('New work kind, before the brief starts.'),
     brief: deliveryRunRef('The Brief ID.'),
     title: deliveryTitleField('New brief title.'),
     objective: z
@@ -2965,19 +2969,7 @@ const executionRuntimeSchema = runtimeSelectionInputSchema
     'Canonical runtime selection. Supplied runtime fields take precedence over legacy top-level fields; the effective snapshot can be refined while queued or running.'
   )
 
-const deliveryReportKinds = z.enum([
-  'orchestration',
-  'implementation',
-  'review',
-  'research',
-  'verification',
-  'investigation',
-  'handoff',
-  'general',
-  'migration',
-  'performance',
-  'security-review',
-])
+const deliveryReportKinds = executionReportKindSchema
 const deliveryReportStatuses = z.enum(['partial', 'final', 'superseded'])
 const deliveryReportLifecycleStatuses = z.enum(['partial', 'final'])
 
