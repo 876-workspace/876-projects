@@ -1,19 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
-import {
-  agentSessionState,
-  type AgentSession,
-  type AgentSessionState,
-  type AgentIdentityField,
-} from '@876/projects/contracts'
+import { type AgentSession } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
-import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -31,128 +24,7 @@ export function agentSessionsQuery(filters: AgentFilters) {
   return query.toString()
 }
 const pollInterval = () => 5000
-/** Session state → the shared dot tones (good/info/warn/neutral). */
-const stateTone: Record<AgentSessionState, StatusTone> = {
-  active: 'positive',
-  idle: 'info',
-  stalled: 'warning',
-  ended: 'neutral',
-}
-function Identity({
-  label,
-  field,
-}: {
-  label: string
-  field: AgentIdentityField
-}) {
-  return (
-    <span>
-      {label}: {field.value ?? 'unknown'}
-      {field.value && field.source === 'reported' ? (
-        <span className="text-fg-subtle ml-1 text-xs">reported</span>
-      ) : null}
-    </span>
-  )
-}
-function workerCount(session: AgentSession): number {
-  return (session.children ?? []).reduce(
-    (count, child) => count + 1 + workerCount(child),
-    0
-  )
-}
-export function AgentSessionRow({
-  session,
-  now,
-  selected,
-  selectedId,
-  onSelect,
-}: {
-  session: AgentSession
-  now: number
-  selected?: boolean
-  selectedId?: string | null
-  onSelect: (id: string) => void
-}) {
-  const [expanded, setExpanded] = useState(false)
-  const state = agentSessionState(session, now * 1000)
-  const count = workerCount(session)
-  return (
-    <li>
-      <article
-        className="border-line space-y-2 border-b py-4"
-        style={{ marginLeft: Math.min(session.depth, 12) * 20 }}
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusDot tone={stateTone[state]} label={state} className="size-2" />
-          <button
-            className="text-fg min-h-11 text-left text-sm font-medium"
-            aria-pressed={
-              selectedId ? selectedId === session.id : (selected ?? false)
-            }
-            onClick={() => onSelect(session.id)}
-          >
-            {session.title}
-          </button>
-          {session.issueKey ? (
-            <Link
-              className="text-fg-muted text-xs"
-              href={`/issues/${encodeURIComponent(session.issueKey)}`}
-            >
-              {session.issueKey}
-            </Link>
-          ) : null}
-          <span className="text-fg-muted text-xs">
-            {state} · {session.stage}
-          </span>
-          <time
-            className="text-fg-subtle ml-auto text-xs"
-            dateTime={session.lastActivityAt ?? session.startedAt}
-          >
-            Last activity{' '}
-            {formatCompactRelativeTime(
-              Date.parse(session.lastActivityAt ?? session.startedAt) / 1000,
-              now
-            )}
-          </time>
-        </div>
-        <div className="text-fg-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <span>Role: {session.identity.role ?? 'unknown'}</span>
-          <Identity label="Harness" field={session.identity.harness} />
-          <Identity label="Model" field={session.identity.model} />
-          <Identity label="Effort" field={session.identity.reasoningEffort} />
-          <span aria-label="Plan progress">
-            {session.taskCounts.done}/{session.taskCounts.total}
-          </span>
-        </div>
-        {session.currentTask ? (
-          <p className="text-fg-muted text-sm">{session.currentTask}</p>
-        ) : null}
-        {count ? (
-          <button
-            className="text-fg-muted min-h-11 text-xs"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? '▾' : '▸'} {count} workers
-          </button>
-        ) : null}
-      </article>
-      {expanded ? (
-        <ul>
-          {session.children?.map((child) => (
-            <AgentSessionRow
-              key={child.id}
-              session={child}
-              now={now}
-              selectedId={selectedId}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  )
-}
+export const AgentSessionRow = AgentPresenceCard
 
 function SessionDetails({ session }: { session: AgentSession }) {
   return (
