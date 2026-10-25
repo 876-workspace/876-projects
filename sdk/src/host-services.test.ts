@@ -43,6 +43,28 @@ describe('Projects host service boundary', () => {
     expect(credential.headersFor).toHaveBeenCalledWith('projects')
   })
 
+  it.each([401, 403, 404, 500])(
+    'preserves {data:null,error} for host responses with HTTP %i',
+    async (status) => {
+      const error = { code: 'organization/forbidden', message: 'Nope.' }
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValue(Response.json({ data: null, error }, { status }))
+      const client = create876ProjectsClient({
+        baseUrl: 'https://projects.test',
+        credential: testCredential().credential,
+        fetch,
+      })
+      const result = await client.host
+        .withContext({ accessToken: 'user-token', organizationId: 'org_1' })
+        .workspace.appMemberships.create('org_1', {
+          app_id: 'app_1',
+          membership_id: 'member_1',
+        })
+      expect(result).toEqual({ data: null, error })
+    }
+  )
+
   it('validates Storage results and preserves private read URLs', async () => {
     const data = {
       object: 'read_url',
