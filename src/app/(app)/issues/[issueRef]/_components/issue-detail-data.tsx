@@ -19,6 +19,8 @@ import { IssueLinksData } from '@/features/projects/components/issue-links-data'
 import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-planned-schedule-panel'
 import { IssueStatusSelect } from '@/features/projects/components/issue-status-select'
 import { RemindersData } from '@/features/projects/components/reminders-data'
+import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
+import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
@@ -94,6 +96,9 @@ export async function IssueDetailData({
   const commentsPromise = projects.comments.list(orgId, issue.id, {
     limit: 100,
   })
+  const timelineEventsPromise = section === 'overview'
+    ? projects.issues.events.list(orgId, issue.identifier, { limit: 100 })
+    : Promise.resolve(null)
   const parentPromise = issue.parentIssueId
     ? projects.issues.retrieve(orgId, issue.parentIssueId)
     : Promise.resolve({ data: null, error: null })
@@ -109,6 +114,7 @@ export async function IssueDetailData({
     followResult,
     visible,
     commentsResult,
+    timelineEventsResult,
   ] = await Promise.all([
     fieldsPromise,
     membersPromise,
@@ -118,10 +124,21 @@ export async function IssueDetailData({
     followPromise,
     visibilityPromise,
     commentsPromise,
+    timelineEventsPromise,
   ])
   const following = followResult.data
     ? followResult.data.data.some((follower) => follower.userId === userId)
     : false
+  const executionIds = [...new Set((timelineEventsResult?.data?.data ?? [])
+    .filter((event) => event.actorType === 'agent')
+    .map((event) => typeof event.metadata?.executionId === 'string' ? event.metadata.executionId : event.actorId)
+    .filter((id): id is string => Boolean(id?.startsWith('agex_'))))]
+  const executionResults = await Promise.all(executionIds.map((id) => projects.delivery.executions.retrieve(orgId, id)))
+  const agentLabels = Object.fromEntries(executionResults.flatMap((result, index) => {
+    if (!result.data || result.error) return []
+    const identity = resolveExecutionAttribution(result.data)
+    return [[executionIds[index], `${identity.model.name} · ${identity.harness.name}`]]
+  }))
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -196,6 +213,9 @@ export async function IssueDetailData({
                 following={following}
                 className="hidden sm:inline-flex"
               />
+              <Suspense fallback={null}>
+                <IssueRemindMeData orgId={orgId} userId={userId} issueId={issue.id} />
+              </Suspense>
               <IssueStatusSelect
                 issueRef={issue.identifier}
                 currentStatus={issue.status}
@@ -228,6 +248,9 @@ export async function IssueDetailData({
           }
           mobileActions={
             <>
+              <Suspense fallback={null}>
+                <IssueRemindMeData orgId={orgId} userId={userId} issueId={issue.id} />
+              </Suspense>
               <IssueStatusSelect
                 issueRef={issue.identifier}
                 currentStatus={issue.status}
@@ -277,7 +300,6 @@ export async function IssueDetailData({
       </DropdownMenu>
       <IssueTabs
         issueRef={issue.identifier}
-        commentCount={issue.commentCount}
         canViewDelivery={canUseDelivery}
       />
       {enrichmentError ? (
@@ -315,6 +337,21 @@ export async function IssueDetailData({
                   </Suspense>
                 }
               />
+              <div className="mt-6">
+                <IssueCommentsLoader
+                  orgId={orgId}
+                  issueRef={issue.identifier}
+                  currentUserId={userId}
+                  canToggleClientVisibility={canToggleVisibility}
+                  userLabels={membersResult.labels}
+                  initialComments={commentsResult.error ? undefined : (commentsResult.data?.data ?? [])}
+                  events={timelineEventsResult?.data?.data ?? []}
+                  agentLabels={agentLabels}
+                />
+              </div>
+              {timelineEventsResult?.error ? (
+                <ProjectsNotice title="Some activity could not be loaded" description={timelineEventsResult.error.message} />
+              ) : null}
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={

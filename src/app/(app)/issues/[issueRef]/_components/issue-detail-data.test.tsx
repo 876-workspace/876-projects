@@ -59,6 +59,9 @@ vi.mock('@/features/projects/components/external-tracking-data', () => ({
 vi.mock('@/features/projects/components/reminders-data', () => ({
   RemindersData: () => null,
 }))
+vi.mock('@/features/projects/components/issue-remind-me-data', () => ({
+  IssueRemindMeData: () => null,
+}))
 vi.mock('@/features/projects/components/issue-comments-loader', () => ({
   IssueCommentsLoader: () => <div>Comment thread</div>,
 }))
@@ -193,11 +196,11 @@ describe('IssueDetailData', () => {
     })
   })
 
-  it('keeps the comment thread out of Overview and mounts it in Discussion', async () => {
+  it('shows the comment thread on Overview and retains the Discussion route', async () => {
     const overview = await renderDetail(makeIssue({ commentCount: 3 }))
 
     expect(screen.getByText('Links panel')).toBeInTheDocument()
-    expect(screen.queryByText('Comment thread')).not.toBeInTheDocument()
+    expect(screen.getByText('Comment thread')).toBeInTheDocument()
     overview.unmount()
 
     await renderDetail(makeIssue({ commentCount: 3 }), 'discussion')
