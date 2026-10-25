@@ -1,9 +1,11 @@
 # Agent sessions
 
 Run `eight76 login --org <organizationId> --project <projectKey>` and
-`eight76 setup` before starting a supported harness. Hooks start a root session
-without a manual MCP call. Until the first prompt arrives it has a harness-based
-title; the first prompt supplies its display title. Later prompts keep that title.
+`eight76 setup` before starting a supported harness. Connection and prompt hooks
+discover identity without starting a Live card or publishing prompt text. The
+first nonempty native todo write in the configured project starts assigned work;
+an explicit `session_start` can claim an Issue before that. Later prompts reuse
+the same bound Execution and record server activity.
 Explicit `PROJECTS_PROJECT_ID` or `PROJECTS_PROJECT_KEY` overrides the saved
 project. Hooks need working credentials and API connectivity. Re-run setup after
 upgrading eight76, and review/trust the installed hooks in the harness when required.
