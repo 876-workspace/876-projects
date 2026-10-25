@@ -203,29 +203,29 @@ export function AgentsPage({
           }
         />
       ) : null}
-      <ProjectsCard>
-        {roots.length ? (
-          <ul>
-            {roots.map((session) => (
-              <AgentSessionRow
-                key={session.id}
-                session={session}
-                now={live.now}
-                onSelect={(id) => {
-                  setSelectedId(id)
-                  setDetail(null)
-                  setDetailError(false)
-                }}
-              />
-            ))}
-          </ul>
-        ) : !live.failed ? (
+      {roots.length ? (
+        <ul className="space-y-3">
+          {roots.map((session) => (
+            <AgentSessionRow
+              key={session.id}
+              session={session}
+              now={live.now}
+              onSelect={(id) => {
+                setSelectedId(id)
+                setDetail(null)
+                setDetailError(false)
+              }}
+            />
+          ))}
+        </ul>
+      ) : !live.failed ? (
+        <ProjectsCard>
           <ProjectsEmptyState
             title="No agents running."
             description="Agents appear here when an AI agent calls session_start through the 876 Projects MCP."
           />
-        ) : null}
-      </ProjectsCard>
+        </ProjectsCard>
+      ) : null}
       {selectedId ? (
         <ProjectsCard>
           {detailError ? (
