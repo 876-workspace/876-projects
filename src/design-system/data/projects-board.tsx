@@ -19,11 +19,13 @@ export function ProjectsBoardCard({
   issue,
   issuesHref,
   footer,
+  actions,
   assigneeLabels = {},
 }: {
   issue: Issue
   issuesHref: string
   footer?: ReactNode
+  actions?: ReactNode
   assigneeLabels?: Readonly<Record<string, string>>
 }) {
   const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
@@ -39,6 +41,7 @@ export function ProjectsBoardCard({
         >
           {issue.state?.name ?? issue.status}
         </StatusDot>
+        {actions}
       </div>
       <WorkItemRow
         className="mt-2"

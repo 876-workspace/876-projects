@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import type { ListIssuesQuery } from '@876/projects/contracts'
 import { createIssueGroups } from '@/features/projects/issue-grouping'
+import { IssueSelectionBar } from '@/features/projects/components/issue-selection-bar'
+import { IssueSelectionProvider } from '@/features/projects/issue-selection'
+import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
@@ -19,13 +22,14 @@ export async function IssuesData({
   groupBy: IssueGroupBy
   paginationHref?: string
 }) {
-  const { orgId } = await requireProjectsContext()
-  const [result, members] = await Promise.all([
+  const { orgId, userId } = await requireProjectsContext()
+  const [result, members, stateOptions] = await Promise.all([
     projects.issues.list(orgId, query),
     loadMemberLabels(orgId),
+    loadWorkflowStateOptions(orgId),
   ])
   const rows = result.data?.data ?? []
-  const loadError = result.error ?? members.error
+  const loadError = result.error ?? members.error ?? stateOptions.error
   if (result.error)
     return (
       <ProjectsNotice
@@ -42,69 +46,83 @@ export async function IssuesData({
   )
   const groups =
     groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
+  const actions = {
+    statuses: stateOptions.states.map((state) => ({
+      key: state.key,
+      label: state.name,
+    })),
+    currentUserId: userId,
+  }
 
   return (
-    <div className="flex flex-col gap-3">
-      {loadError ? (
-        <ProjectsNotice
-          title="Some issue data could not be loaded"
-          description={loadError.message}
-        />
-      ) : null}
-      {groupBy === 'none' || groups.length === 0 ? (
-        <>
-          <IssuesTable
-            issues={groupBy === 'none' ? rows : []}
-            issuesHref="/issues"
-            showProject
-            userLabels={members.labels}
-            emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
-            emptyDescription={
-              filtered
-                ? 'Try adjusting the filters.'
-                : 'Create an issue to track a problem, request, or investigation.'
-            }
+    <IssueSelectionProvider visibleIds={rows.map((issue) => issue.id)}>
+      <div className="flex flex-col gap-3">
+        {loadError ? (
+          <ProjectsNotice
+            title="Some issue data could not be loaded"
+            description={loadError.message}
           />
-          <p className="text-fg-muted border-line text-caption mt-2 border-t pt-2.5">
-            {groupBy === 'none'
-              ? `${rows.length} issues in this view`
-              : '0 issues in this view'}
-          </p>
-        </>
-      ) : (
-        <div className="flex flex-col gap-5">
-          {groups.map((group) => (
-            <section key={group.key} aria-label={group.label}>
-              <ProjectsSectionHeading
-                title={group.label}
-                detail={`${group.issues.length} issues`}
-              />
-              <IssuesTable
-                issues={group.issues}
-                issuesHref="/issues"
-                showProject
-                userLabels={members.labels}
-              />
-            </section>
-          ))}
-        </div>
-      )}
-      {query.startingAfter ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={paginationHref}
-        >
-          First page
-        </Link>
-      ) : null}
-      {result.data?.has_more && rows.length ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={`${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`}
-        >
-          Next page
-        </Link>
-      ) : null}
-    </div>
+        ) : null}
+        {groupBy === 'none' || groups.length === 0 ? (
+          <>
+            <IssuesTable
+              issues={groupBy === 'none' ? rows : []}
+              issuesHref="/issues"
+              showProject
+              userLabels={members.labels}
+              selectable={rows.length > 0}
+              actions={actions}
+              emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
+              emptyDescription={
+                filtered
+                  ? 'Try adjusting the filters.'
+                  : 'Create an issue to track a problem, request, or investigation.'
+              }
+            />
+            <p className="text-fg-muted border-line text-caption mt-2 border-t pt-2.5">
+              {groupBy === 'none'
+                ? `${rows.length} issues in this view`
+                : '0 issues in this view'}
+            </p>
+          </>
+        ) : (
+          <div className="flex flex-col gap-5">
+            {groups.map((group) => (
+              <section key={group.key} aria-label={group.label}>
+                <ProjectsSectionHeading
+                  title={group.label}
+                  detail={`${group.issues.length} issues`}
+                />
+                <IssuesTable
+                  issues={group.issues}
+                  issuesHref="/issues"
+                  showProject
+                  userLabels={members.labels}
+                  selectable
+                  actions={actions}
+                />
+              </section>
+            ))}
+          </div>
+        )}
+        {query.startingAfter ? (
+          <Link
+            className="text-info text-sm hover:underline"
+            href={paginationHref}
+          >
+            First page
+          </Link>
+        ) : null}
+        {result.data?.has_more && rows.length ? (
+          <Link
+            className="text-info text-sm hover:underline"
+            href={`${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`}
+          >
+            Next page
+          </Link>
+        ) : null}
+        <IssueSelectionBar />
+      </div>
+    </IssueSelectionProvider>
   )
 }

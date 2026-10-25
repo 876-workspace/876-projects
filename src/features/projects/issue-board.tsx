@@ -1,8 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import type { Issue } from '@876/projects/contracts'
 
+import {
+  IssueActionsMenu,
+  type IssueActionStatus,
+} from './components/issue-actions-menu.js'
 import {
   createIssueGroups,
   type IssueGroup,
@@ -19,25 +24,49 @@ export type IssueBoardProps = {
   issuesHref: string
   groupBy?: IssueBoardGroupBy
   userLabels?: Readonly<Record<string, string>>
+  statuses?: readonly IssueActionStatus[]
+  currentUserId?: string
 }
 
 export function IssueBoardCard({
   issue,
   issuesHref,
   userLabels = {},
+  statuses = [],
+  currentUserId,
 }: {
   issue: Issue
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
+  statuses?: readonly IssueActionStatus[]
+  currentUserId?: string
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
-    <div className="bg-card active:bg-muted/70 group relative flex flex-col gap-1.5 rounded-2xl px-3.5 py-3 transition-colors">
-      <Link
-        href={`${issuesHref}/${issue.identifier}`}
-        className="text-[0.9375rem] leading-snug focus-visible:outline-none"
-      >
-        {issue.title}
-      </Link>
+    <div
+      onContextMenu={(event) => {
+        event.preventDefault()
+        setMenuOpen(true)
+      }}
+      className="bg-card active:bg-muted/70 group relative flex flex-col gap-1.5 rounded-2xl px-3.5 py-3 transition-colors"
+    >
+      <div className="flex items-start gap-1.5">
+        <Link
+          href={`${issuesHref}/${issue.identifier}`}
+          className="min-w-0 flex-1 text-[0.9375rem] leading-snug focus-visible:outline-none"
+        >
+          {issue.title}
+        </Link>
+        <IssueActionsMenu
+          issue={issue}
+          issuesHref={issuesHref}
+          statuses={statuses}
+          currentUserId={currentUserId}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+        />
+      </div>
 
       <div className="text-muted-foreground flex items-center gap-2 text-[0.8125rem]">
         <Link
@@ -73,10 +102,14 @@ export function IssueBoardColumn({
   group,
   issuesHref,
   userLabels = {},
+  statuses = [],
+  currentUserId,
 }: {
   group: IssueGroup
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
+  statuses?: readonly IssueActionStatus[]
+  currentUserId?: string
 }) {
   return (
     <div className="bg-muted/40 flex min-w-0 flex-1 flex-col rounded-[1.375rem] p-2.5">
@@ -101,6 +134,8 @@ export function IssueBoardColumn({
               issue={issue}
               issuesHref={issuesHref}
               userLabels={userLabels}
+              statuses={statuses}
+              currentUserId={currentUserId}
             />
           ))
         )}
@@ -114,6 +149,8 @@ export function IssueBoard({
   issuesHref,
   groupBy = 'status',
   userLabels = {},
+  statuses = [],
+  currentUserId,
 }: IssueBoardProps) {
   const groups = createIssueGroups(issues, groupBy, userLabels, groupBy === 'status')
 
@@ -170,6 +207,8 @@ export function IssueBoard({
             group={group}
             issuesHref={issuesHref}
             userLabels={userLabels}
+            statuses={statuses}
+            currentUserId={currentUserId}
           />
         ))}
       </div>

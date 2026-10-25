@@ -11,7 +11,6 @@ import type {
   Issue,
   Label,
   LabelList,
-  Goal,
   GoalComment,
   GoalCustomFieldValue,
   GoalDetail,
@@ -85,6 +84,12 @@ export const issuesClient = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     })
+  },
+  archive(issueRef: string) {
+    return request<Issue>(
+      `/api/issues/${encodeURIComponent(issueRef)}/archive`,
+      { method: 'POST' }
+    )
   },
   /**
    * One page of work items matching a typed query.

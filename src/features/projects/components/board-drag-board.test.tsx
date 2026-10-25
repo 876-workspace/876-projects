@@ -120,6 +120,23 @@ describe('BoardDragBoard', () => {
     expect(await screen.findAllByText('Ship the release')).toHaveLength(2)
   })
 
+  it('opens issue actions from a desktop card on right-click', async () => {
+    render(
+      <BoardDragBoard
+        issues={[makeBoardIssue()]}
+        states={STATES}
+        issuesHref="/issues"
+        currentUserId="user_1"
+      />
+    )
+
+    fireEvent.contextMenu(screen.getAllByText('Ship the release')[1])
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Assign to me' })
+    ).toBeInTheDocument()
+  })
+
   it('shows a local error with a comment retry when the move needs one', async () => {
     render(
       <BoardDragBoard

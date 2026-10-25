@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { render, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import type { Issue } from '@876/projects/contracts'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+}))
 
 import { IssueBoard } from './issue-board.js'
 
@@ -130,5 +134,23 @@ describe('IssueBoard', () => {
     expect(board.getByText('ALP-2')).toBeInTheDocument()
     expect(board.getByText('In progress item')).toBeInTheDocument()
     expect(board.getByText('Urgent')).toBeInTheDocument()
+  })
+
+  it('opens the issue actions from a card on right-click', async () => {
+    render(
+      <IssueBoard
+        issues={mockIssues}
+        issuesHref="/issues"
+        statuses={[{ key: 'backlog', label: 'Backlog' }]}
+        currentUserId="user_1"
+      />
+    )
+
+    const desktopCard = screen.getAllByText('Backlog item')[1]
+    fireEvent.contextMenu(desktopCard)
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Assign to me' })
+    ).toBeInTheDocument()
   })
 })

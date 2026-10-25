@@ -7,6 +7,7 @@ import { useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
 import {
+  ProjectsBoardCard,
   ProjectsBoardColumn,
   ProjectsBoardStacked,
 } from '@/design-system/data/projects-board'
@@ -16,6 +17,8 @@ import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { IssueActionsMenu } from './issue-actions-menu.js'
+
 export type BoardStatusOption = { key: string; label: string }
 
 type Props = {
@@ -23,6 +26,7 @@ type Props = {
   states: readonly BoardStatusOption[]
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
+  currentUserId?: string
 }
 
 type FailedMove = {
@@ -43,9 +47,14 @@ export function BoardDragBoard({
   states,
   issuesHref,
   userLabels = {},
+  currentUserId,
 }: Props) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
+  const [openMenu, setOpenMenu] = useState<{
+    id: string
+    scope: 'desktop' | 'mobile'
+  } | null>(null)
   const [comment, setComment] = useState('')
   const [error, setError] = useState<{
     code: string
@@ -169,6 +178,36 @@ export function BoardDragBoard({
           }))}
           issuesHref={issuesHref}
           assigneeLabels={userLabels}
+          renderCard={(issue) => (
+            <div
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setOpenMenu({ id: issue.id, scope: 'mobile' })
+              }}
+            >
+              <ProjectsBoardCard
+                issue={issue}
+                issuesHref={issuesHref}
+                assigneeLabels={userLabels}
+                actions={
+                  <IssueActionsMenu
+                    issue={issue}
+                    issuesHref={issuesHref}
+                    statuses={states}
+                    currentUserId={currentUserId}
+                    open={
+                      openMenu?.scope === 'mobile' && openMenu.id === issue.id
+                    }
+                    onOpenChange={(open) =>
+                      setOpenMenu(
+                        open ? { id: issue.id, scope: 'mobile' } : null
+                      )
+                    }
+                  />
+                }
+              />
+            </div>
+          )}
         />
       </div>
       <div className="projects-no-scrollbar relative -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
@@ -202,15 +241,36 @@ export function BoardDragBoard({
                     key={issue.id}
                     data-slot="board-drag-card"
                     draggable
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      setOpenMenu({ id: issue.id, scope: 'desktop' })
+                    }}
                     onDragStart={(event) => {
                       event.dataTransfer.setData('text/plain', issue.id)
                       event.dataTransfer.effectAllowed = 'move'
                     }}
-                    className="border-line bg-surface rounded-tile hover:border-line-strong flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
+                    className="border-line bg-surface rounded-tile hover:border-line-strong relative flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
                   >
+                    <div className="absolute top-1.5 right-1.5">
+                      <IssueActionsMenu
+                        issue={issue}
+                        issuesHref={issuesHref}
+                        statuses={states}
+                        currentUserId={currentUserId}
+                        open={
+                          openMenu?.scope === 'desktop' &&
+                          openMenu.id === issue.id
+                        }
+                        onOpenChange={(open) =>
+                          setOpenMenu(
+                            open ? { id: issue.id, scope: 'desktop' } : null
+                          )
+                        }
+                      />
+                    </div>
                     <Link
                       href={`${issuesHref}/${issue.identifier}`}
-                      className="focus-visible:outline-info text-fg text-body line-clamp-2 rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="focus-visible:outline-info text-fg text-body line-clamp-2 rounded-sm pr-7 leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                       draggable={false}
                     >
                       {issue.title}

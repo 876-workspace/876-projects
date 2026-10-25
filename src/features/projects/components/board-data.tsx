@@ -17,7 +17,7 @@ export async function BoardData({
   query: ListIssuesQuery
   groupBy: IssueGroupBy
 }) {
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const [result, statesResult, members] = await Promise.all([
     projects.issues.list(orgId, { ...query, limit: 100 }),
     projects.workflowStates.list(orgId),
@@ -46,6 +46,7 @@ export async function BoardData({
           states={states}
           issuesHref="/issues"
           userLabels={members.labels}
+          currentUserId={userId}
         />
       ) : (
         <ProjectsBoard

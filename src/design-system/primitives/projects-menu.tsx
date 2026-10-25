@@ -4,6 +4,8 @@ import {
   DropdownMenuCheckboxItem as SharedCheckboxItem,
   DropdownMenuContent as SharedContent,
   DropdownMenuItem as SharedItem,
+  DropdownMenuSubContent as SharedSubContent,
+  DropdownMenuSubTrigger as SharedSubTrigger,
 } from '@/components/ui/components/dropdown-menu'
 
 /**
@@ -53,6 +55,36 @@ export function ProjectsMenuCheckboxItem({
     <SharedCheckboxItem
       className={cn(
         'text-fg-body focus:bg-hover focus:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm pr-2.5 pl-8',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export function ProjectsMenuSubTrigger({
+  className,
+  ...props
+}: ComponentProps<typeof SharedSubTrigger>) {
+  return (
+    <SharedSubTrigger
+      className={cn(
+        'text-fg-body focus:bg-hover focus:text-fg data-popup-open:bg-hover data-popup-open:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm px-2.5',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export function ProjectsMenuSubContent({
+  className,
+  ...props
+}: ComponentProps<typeof SharedSubContent>) {
+  return (
+    <SharedSubContent
+      className={cn(
+        'border-line bg-surface text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
         className
       )}
       {...props}
