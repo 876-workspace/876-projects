@@ -14,16 +14,22 @@ import {
 export type ProjectsCommandItem = {
   group: string
   title: string
-  href: string
+  href?: string
   keywords?: string[]
+  onSelect?: () => void
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const contentEditable =
+    target.isContentEditable === true ||
+    target.getAttribute('contenteditable') === 'true' ||
+    target.getAttribute('contenteditable') === ''
   return (
-    target instanceof HTMLElement &&
-    (target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.isContentEditable)
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    contentEditable
   )
 }
 
@@ -107,9 +113,13 @@ export function ProjectsCommandMenu({
     setActiveIndex(0)
   }
 
-  function handleSelect(href: string) {
+  function handleSelect(item: ProjectsCommandItem) {
     setOpen(false)
-    onNavigate(href)
+    if (item.onSelect) {
+      item.onSelect()
+      return
+    }
+    if (item.href) onNavigate(item.href)
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -121,7 +131,7 @@ export function ProjectsCommandMenu({
       setActiveIndex((index) => Math.max(index - 1, 0))
     } else if (event.key === 'Enter') {
       const item = results[activeIndex]
-      if (item) handleSelect(item.href)
+      if (item) handleSelect(item)
     }
   }
 
@@ -195,12 +205,12 @@ export function ProjectsCommandMenu({
                     const active = index === activeIndex
                     return (
                       <button
-                        key={`${item.href}:${item.title}:${index}`}
+                        key={`${item.group}:${item.title}:${index}`}
                         id={`projects-command-${index}`}
                         role="option"
                         aria-selected={active}
                         type="button"
-                        onClick={() => handleSelect(item.href)}
+                        onClick={() => handleSelect(item)}
                         onMouseMove={() => {
                           if (!active) setActiveIndex(index)
                         }}
