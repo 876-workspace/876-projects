@@ -3,20 +3,19 @@ import type {
   WorkRecurrenceDraft,
   WorkRecurrenceRule,
   WorkReminder,
-} from '@876/work'
+} from '../../providers/work/types.js'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { toClientError } from '../../http/result.js'
-import {
-  PROJECTS_SYSTEM_ACTOR,
-  projectsEventWorkContext,
-  projectsIssueWorkContext,
-  projectsGoalWorkContext,
-  projectsProjectWorkContext,
-  resolveProjectsCalendarId,
-  workClient,
-  workErrorToProjects,
-} from '../../providers/work.js'
+import { PROJECTS_SYSTEM_ACTOR } from '../../providers/work/876.js'
+import { providers } from '../../providers/index.js'
+const projectsEventWorkContext = (...args: Parameters<typeof providers.work.projectsEventWorkContext>) => providers.work.projectsEventWorkContext(...args)
+const projectsIssueWorkContext = (...args: Parameters<typeof providers.work.projectsIssueWorkContext>) => providers.work.projectsIssueWorkContext(...args)
+const projectsGoalWorkContext = (...args: Parameters<typeof providers.work.projectsGoalWorkContext>) => providers.work.projectsGoalWorkContext(...args)
+const projectsProjectWorkContext = (...args: Parameters<typeof providers.work.projectsProjectWorkContext>) => providers.work.projectsProjectWorkContext(...args)
+const resolveProjectsCalendarId = (...args: Parameters<typeof providers.work.resolveProjectsCalendarId>) => providers.work.resolveProjectsCalendarId(...args)
+const workClient = (...args: Parameters<typeof providers.work.workClient>) => providers.work.workClient(...args)
+const workErrorToProjects = (...args: Parameters<typeof providers.work.workErrorToProjects>) => providers.work.workErrorToProjects(...args)
 import {
   nowUnixSeconds,
   nullableFromDbUnixSeconds,

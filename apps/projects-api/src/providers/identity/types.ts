@@ -1,0 +1,35 @@
+import type { SessionAccessResult } from '../../platform/session-access.js'
+import type { VerifiedSession } from '../../platform/session-verifier.js'
+import type { CoreTeamPerson } from '../../platform/team-identity.js'
+
+/** Identity operations required by Projects routes and services. */
+type CoreClient = ReturnType<typeof import('@876/core/platform').create876PlatformClient>
+type WorkspaceClient = ReturnType<typeof import('@876/workspace/service').create876WorkspaceServiceClient>
+type ProjectsCoreClient = {
+  users: Pick<CoreClient['users'], 'retrieve'>
+  memberships: Pick<CoreClient['memberships'], 'list'>
+  features: Pick<CoreClient['features'], 'evaluate'>
+}
+type ProjectsWorkspaceClient = {
+  apps: {
+    entitlements: Pick<WorkspaceClient['apps']['entitlements'], 'retrieve'>
+    resourceEntitlements: Pick<WorkspaceClient['apps']['resourceEntitlements'], 'retrieve'>
+  }
+  modules: {
+    entitlements: Pick<WorkspaceClient['modules']['entitlements'], 'list'>
+  }
+}
+export interface IdentityProvider {
+  serviceCredential(): import('@876/core/service-auth/client').ServiceCredential
+  readonly apiKeyHeader: string
+  readonly serviceTokenHeader: string
+  createPlatformClient(...args: Parameters<typeof import('@876/core/platform').create876PlatformClient>): ProjectsCoreClient
+  sendClientRequest: typeof import('@876/core/client').sendClientRequest
+  createWorkspaceClient(...args: Parameters<typeof import('@876/workspace/service').create876WorkspaceServiceClient>): ProjectsWorkspaceClient
+  verifySessionToken(token: string): Promise<VerifiedSession | null>
+  resolveSessionAccess(input: { token: string; userId: string; organizationId: string }): Promise<SessionAccessResult>
+  isWorkspaceMember(organizationId: string, userId: string): Promise<boolean | null>
+  loadCoreTeamPeople(organizationId: string): Promise<CoreTeamPerson[]>
+  coreTeamGet(path: string, organizationId: string): Promise<unknown>
+  resolveCommercialModules(organizationId: string): Promise<string[] | null>
+}

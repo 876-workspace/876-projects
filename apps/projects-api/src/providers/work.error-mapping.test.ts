@@ -16,7 +16,7 @@ const {
   projectsIssueWorkContext,
   projectsGoalWorkContext,
   workErrorToProjects,
-} = await import('./work.js')
+} = await import('./work/876.js')
 
 beforeEach(() => {
   vi.clearAllMocks()

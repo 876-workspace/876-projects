@@ -10,7 +10,7 @@ import type {
   GitHubPublishInput,
 } from '@876/projects/external-work-items'
 import { getError, isProjectsError } from '../../http/errors.js'
-import { GitHubProviderError } from '../../providers/github-issues.js'
+import { GitHubProviderError } from '../../providers/github/github-issues.js'
 import * as repository from './external-work-items.repository.js'
 import {
   serializeConfig,

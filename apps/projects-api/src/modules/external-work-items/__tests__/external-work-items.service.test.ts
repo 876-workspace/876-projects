@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { formalIssueDocumentSchema } from '@876/projects/formal-issue'
 import { getError } from '../../../http/errors.js'
-import { GitHubProviderError } from '../../../providers/github-issues.js'
+import { GitHubProviderError } from '../../../providers/github/github-issues.js'
 
 const mocks = vi.hoisted(() => ({
   tenant: vi.fn(),
@@ -41,8 +41,8 @@ vi.mock('../../delivery/index.js', () => ({
   retrieveRepository: mocks.retrieveRepository,
 }))
 vi.mock('../external-work-items.repository.js', () => mocks.store)
-vi.mock('../../../providers/github-issues.js', async (original) => ({
-  ...(await original<typeof import('../../../providers/github-issues.js')>()),
+vi.mock('../../../providers/github/github-issues.js', async (original) => ({
+  ...(await original<typeof import('../../../providers/github/github-issues.js')>()),
   createGitHubIssueProvider: mocks.provider,
 }))
 const service = await import('../external-work-items.service.js')

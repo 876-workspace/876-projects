@@ -42,8 +42,8 @@ vi.mock('../github-change-set.js', async (original) => ({
   refreshLinkedPullRequestChangeSets: mocks.refreshScope,
   invalidateLinkedPullRequestChangeSetsForBranch: mocks.refreshBranchScope,
 }))
-vi.mock('../../../providers/github-issues.js', async (original) => ({
-  ...(await original<typeof import('../../../providers/github-issues.js')>()),
+vi.mock('../../../providers/github/github-issues.js', async (original) => ({
+  ...(await original<typeof import('../../../providers/github/github-issues.js')>()),
   createGitHubIssueProvider: mocks.provider,
 }))
 vi.mock('../../delivery/index.js', async (original) => ({
@@ -62,7 +62,7 @@ import {
   createGitHubWebhookRouter,
   verifyGitHubWebhook,
 } from '../github-webhooks.js'
-import { GitHubProviderError } from '../../../providers/github-issues.js'
+import { GitHubProviderError } from '../../../providers/github/github-issues.js'
 import { SignedMergeRepositoryMismatchError } from '../../development-links/index.js'
 const body = JSON.stringify({
   installation: { id: 7 },

@@ -3,7 +3,7 @@ import type {
   WorkEventResource,
   WorkRecurrenceRule,
   WorkReminder,
-} from '@876/work'
+} from '../../providers/work/types.js'
 import type { MyWork } from '@876/projects/contracts'
 
 import {
