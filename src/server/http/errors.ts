@@ -1132,6 +1132,10 @@ export const PROJECTS_ERRORS = {
       'The issue changed since it was read. Reload it and retry with the current revision.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/bulk-issue-update-invalid': {
+    message: 'One or more issues could not be updated.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/artifact-not-found': {
     message: 'The artifact could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -1217,14 +1221,14 @@ export type ProjectsError = {
   description?: string
   param?: string
   blockers?: CompletionBlocker[]
-  details?: Record<string, string | number | boolean | null>
+  details?: Record<string, unknown>
 }
 
 export type ErrorOptions = {
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
-  details?: Record<string, string | number | boolean | null>
+  details?: Record<string, unknown>
 }
 
 export function getError(

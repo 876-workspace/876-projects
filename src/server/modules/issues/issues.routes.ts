@@ -7,7 +7,7 @@ import { createCommentsRouter } from '../comments/comments.routes.js'
 import { createCustomFieldValuesRouter } from '../work-structure/work-structure.routes.js'
 import * as issueLinksController from './issue-links.controller.js'
 import * as controller from './issues.controller.js'
-import { issueTeamAuthorization } from './issue-team-authorization.js'
+import { bulkIssueTeamAuthorization, issueTeamAuthorization } from './issue-team-authorization.js'
 
 export function createIssuesRouter(
   teamAuthorization: ReturnType<
@@ -57,6 +57,12 @@ export function createIssuesRouter(
     }),
     teamAuthorization,
     controller.create
+  )
+  router.patch(
+    '/bulk',
+    requireInternalKeyOrSession({ module: 'issues', permission: 'issues.edit' }),
+    bulkIssueTeamAuthorization(),
+    controller.bulkUpdate
   )
   router.get(
     '/:issueRef',

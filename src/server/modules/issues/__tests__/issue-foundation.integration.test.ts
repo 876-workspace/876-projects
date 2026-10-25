@@ -429,6 +429,84 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       expect(second.data?.revision).toBe(2)
     })
 
+    it('updates three issues atomically with one priority event and revision each', async () => {
+      const issues = await Promise.all([
+        create('Bulk first'), create('Bulk second'), create('Bulk third'),
+      ])
+      const issueIds = issues.map((issue) => issue.id)
+      const expectedRevisions = Object.fromEntries(issues.map((issue) => [issue.id, issue.revision]))
+      const result = await service.bulkUpdate(org, {
+        issueIds,
+        operations: [{ type: 'set-priority', value: 'high' }],
+        expectedRevisions,
+      }, { actor })
+      expect(result.error).toBeNull()
+      expect(result.data?.data.map((issue) => issue.id)).toEqual(issueIds)
+      for (const issue of issues) {
+        const row = await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } })
+        expect(row.priority).toBe('high')
+        expect(row.revision).toBe(issue.revision + 1)
+        expect(await prisma.issueEvent.count({ where: { issueId: issue.id, type: 'priority-changed' } })).toBe(1)
+      }
+
+      const stale = await service.bulkUpdate(org, {
+        issueIds,
+        operations: [{ type: 'set-priority', value: 'urgent' }],
+        expectedRevisions: { ...expectedRevisions, [issueIds[1]]: 0 },
+      }, { actor })
+      expect(stale.error).toMatchObject({ code: 'projects/issue-revision-conflict', httpStatus: 409 })
+      for (const issue of issues) {
+        const row = await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } })
+        expect(row.priority).toBe('high')
+        expect(row.revision).toBe(issue.revision + 1)
+      }
+    })
+
+    it('rolls back a valid first update when a later issue fails validation', async () => {
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      await prisma.workItemType.create({ data: {
+        id: `wit_bulk_child_${now}`, tenantId, key: 'bulk-child', name: 'Bulk child',
+        iconKey: 'check-square', color: '#2563eb', hierarchyLevel: 0,
+        createdAt: now, updatedAt: now,
+      } })
+      const first = await create('Bulk valid first', { title: 'Bulk valid first', typeKey: 'bulk-child' })
+      const second = await create('Bulk invalid parent')
+      const result = await service.bulkUpdate(org, {
+        issueIds: [first.id, second.id],
+        operations: [
+          { type: 'set-priority', value: 'urgent' },
+          { type: 'set-parent', parentIssueId: second.id },
+        ],
+      }, { actor })
+      expect(result.error?.code).toBe('projects/bulk-issue-update-invalid')
+      for (const issue of [first, second]) {
+        const row = await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } })
+        expect(row.priority).toBe('none')
+        expect(row.revision).toBe(0)
+      }
+    })
+
+    it('adds and removes labels from each locked issue row', async () => {
+      const first = await create('Bulk labels first')
+      const second = await create('Bulk labels second')
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      const label = await prisma.label.create({ data: {
+        id: `lbl_bulk_${now}`, tenantId, name: `Bulk ${now}`,
+        createdAt: now, updatedAt: now,
+      } })
+      const issueIds = [first.id, second.id]
+      const added = await service.bulkUpdate(org, {
+        issueIds, operations: [{ type: 'add-label', labelId: label.id }],
+      }, { actor })
+      expect(added.error).toBeNull()
+      expect(added.data?.data.map((issue) => issue.labels.map((item) => item.id))).toEqual([[label.id], [label.id]])
+      const removed = await service.bulkUpdate(org, {
+        issueIds, operations: [{ type: 'remove-label', labelId: label.id }],
+      }, { actor })
+      expect(removed.error).toBeNull()
+      expect(removed.data?.data.map((issue) => issue.labels)).toEqual([[], []])
+    })
+
     it('enforces project and status workspace ownership at the database boundary', async () => {
       const other = await tenants.ensure(`${org}_other`)
       expect(other.error).toBeNull()

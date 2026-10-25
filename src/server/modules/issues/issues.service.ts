@@ -30,10 +30,12 @@ export function createIssueTransaction(
   return repository.createIssueTransaction(tx)
 }
 import {
+  bulkUpdateIssuesBodySchema,
   createIssueBodySchema,
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import type {
+  BulkUpdateIssuesBody,
   CreateIssueBody,
   ListIssuesQuery,
   UpdateIssueBody,
@@ -62,6 +64,7 @@ export type IssueMutationContext = {
   permissions?: string[]
   automationRuleId?: string
   causationDepth?: number
+  authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
 }
 
 function mutationActor(
@@ -747,6 +750,22 @@ export async function update(
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
 
+  if (
+    transaction &&
+    body.expectedRevision !== undefined &&
+    existing.revision !== body.expectedRevision
+  )
+    return {
+      data: null,
+      error: getError('projects/issue-revision-conflict', {
+        details: {
+          issueId: existing.id,
+          expectedRevision: body.expectedRevision,
+          currentRevision: existing.revision,
+        },
+      }),
+    }
+
   const actor = mutationActor(context, body.actorUserId ?? null, body.actor)
   const authorization =
     context?.organizationId && context.organizationId !== organizationId
@@ -1398,6 +1417,107 @@ export async function update(
   }
 }
 
+class BulkIssueAbort extends Error {
+  constructor(readonly projectsError: ProjectsError) {
+    super(projectsError.message)
+  }
+}
+
+/** Locks all selected rows before writing, then reuses the single-Issue mutation path. */
+export async function bulkUpdate(
+  organizationId: string,
+  input: BulkUpdateIssuesBody,
+  context?: IssueMutationContext
+): Promise<ServiceResult<{ object: 'list'; data: SerializedIssue[] }>> {
+  const parsed = bulkUpdateIssuesBodySchema.safeParse(input)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/bulk-issue-update-invalid') }
+  const body = parsed.data
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+
+  try {
+    await repository.transaction(async (tx) => {
+      const locked = new Map<string, IssueRow>()
+      for (const issueId of [...body.issueIds].sort()) {
+        const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueId)
+        if (!issue || issue.deletedAt !== null)
+          throw new BulkIssueAbort(getError('projects/issue-not-found'))
+        if (context?.authorizeBulkIssue && !(await context.authorizeBulkIssue(issue)))
+          throw new BulkIssueAbort(getError('projects/issue-not-found'))
+        locked.set(issueId, issue)
+      }
+
+      const conflicts = body.issueIds.flatMap((issueId) => {
+        const expectedRevision = body.expectedRevisions?.[issueId]
+        const currentRevision = locked.get(issueId)!.revision ?? 0
+        return expectedRevision !== undefined && expectedRevision !== currentRevision
+          ? [{ issueId, expectedRevision, currentRevision }]
+          : []
+      })
+      if (conflicts.length)
+        throw new BulkIssueAbort(
+          getError('projects/issue-revision-conflict', { details: { conflicts } })
+        )
+
+      const failures: Array<{ issueId: string; code: string; message: string }> = []
+      for (const issueId of body.issueIds) {
+        const issue = locked.get(issueId)!
+        const patch: UpdateIssueBody = {}
+        const labelIds = new Set(issue.labels?.map(({ label }) => label.id) ?? [])
+        let labelsChanged = false
+        let archive = false
+        for (const operation of body.operations) {
+          switch (operation.type) {
+            case 'set-status': patch.status = operation.value; break
+            case 'set-priority': patch.priority = operation.value; break
+            case 'set-assignee': patch.assigneeUserId = operation.userId; break
+            case 'set-project': patch.projectId = operation.projectId; break
+            case 'set-cycle': patch.cycleId = operation.cycleId; break
+            case 'set-estimate': patch.estimate = operation.estimate; break
+            case 'set-due-date': patch.dueDate = operation.dueDate; break
+            case 'set-parent': patch.parentIssueId = operation.parentIssueId; break
+            case 'add-label': labelIds.add(operation.labelId); labelsChanged = true; break
+            case 'remove-label': labelIds.delete(operation.labelId); labelsChanged = true; break
+            case 'archive': archive = true; break
+          }
+        }
+        if (labelsChanged) patch.labelIds = [...labelIds]
+        if (Object.keys(patch).length) {
+          const result = await update(organizationId, issueId, {
+            ...patch,
+            expectedRevision: body.expectedRevisions?.[issueId],
+          }, context, tx)
+          if (result.error)
+            failures.push({ issueId, code: result.error.code, message: result.error.message })
+        }
+        if (archive && !failures.some((failure) => failure.issueId === issueId)) {
+          const result = await setArchived(organizationId, issueId, true, context ?? {}, tx)
+          if (result.error)
+            failures.push({ issueId, code: result.error.code, message: result.error.message })
+        }
+      }
+      if (failures.length)
+        throw new BulkIssueAbort({
+          ...getError('projects/bulk-issue-update-invalid', { details: { failures } }),
+          message: failures.map(({ issueId, message }) => `${issueId}: ${message}`).join('; '),
+        })
+    })
+  } catch (error) {
+    if (error instanceof BulkIssueAbort)
+      return { data: null, error: error.projectsError }
+    throw error
+  }
+
+  const data: SerializedIssue[] = []
+  for (const issueId of body.issueIds) {
+    const result = await retrieve(organizationId, issueId)
+    if (result.error) return { data: null, error: result.error }
+    data.push(result.data)
+  }
+  return { data: { object: 'list', data }, error: null }
+}
+
 export async function transitionForDelivery(
   organizationId: string,
   issueRef: string,
@@ -1712,7 +1832,8 @@ async function setArchived(
   organizationId: string,
   issueRef: string,
   archived: boolean,
-  context: IssueMutationContext
+  context: IssueMutationContext,
+  transaction?: repository.TransactionRepo
 ): Promise<ServiceResult<SerializedIssue>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -1727,7 +1848,10 @@ async function setArchived(
           action: 'edit',
         })
   if (authorization) return { data: null, error: authorization }
-  const error = await repository.transaction(async (tx) => {
+  const transact = transaction
+    ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(transaction)
+    : repository.transaction
+  const error = await transact(async (tx) => {
     const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueRef)
     if (!issue || issue.deletedAt !== null)
       return getError('projects/issue-not-found')
@@ -1748,7 +1872,9 @@ async function setArchived(
     return null
   })
   if (error) return { data: null, error }
-  return retrieve(organizationId, issueRef)
+  return transaction
+    ? { data: serializeIssue((await transaction.retrieveIssueForUpdate(resolved.tenant.id, issueRef))!), error: null }
+    : retrieve(organizationId, issueRef)
 }
 export function archiveIssue(
   organizationId: string,

@@ -498,6 +498,64 @@ beforeEach(() => {
 })
 
 describe('issues module', () => {
+  it('rejects more than 100 bulk issue ids before opening a transaction', async () => {
+    const result = await service.bulkUpdate(tenant.organizationId, {
+      issueIds: Array.from({ length: 101 }, (_, i) => `iss_${i}`),
+      operations: [{ type: 'archive' }],
+    }, { actor: { type: 'agent', id: 'agent_1' } })
+    expect(result.error?.code).toBe('projects/bulk-issue-update-invalid')
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+
+  it('rejects every selected issue when one revision is stale', async () => {
+    txMock.retrieveIssueForUpdate.mockImplementation(async (_tenantId: string, id: string) => ({ ...mockIssueRow, id, revision: id === 'iss_2' ? 3 : 2 }))
+    const result = await service.bulkUpdate(tenant.organizationId, {
+      issueIds: ['iss_2', 'iss_1'],
+      operations: [{ type: 'set-priority', value: 'high' }],
+      expectedRevisions: { iss_1: 2, iss_2: 2 },
+    }, { actor: { type: 'agent', id: 'agent_1' } })
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-revision-conflict',
+      details: { conflicts: [{ issueId: 'iss_2', expectedRevision: 2, currentRevision: 3 }] },
+    })
+    expect(txMock.retrieveIssueForUpdate.mock.calls.map((call) => call[1])).toEqual(['iss_1', 'iss_2'])
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('rejects all issues when Team policy denies one selected row', async () => {
+    txMock.retrieveIssueForUpdate.mockImplementation(async (_tenantId: string, id: string) => ({ ...mockIssueRow, id, teamId: id === 'iss_2' ? 'team_denied' : 'team_allowed' }))
+    const result = await service.bulkUpdate(tenant.organizationId, {
+      issueIds: ['iss_1', 'iss_2'],
+      operations: [{ type: 'set-priority', value: 'high' }],
+    }, {
+      actor: { type: 'agent', id: 'agent_1' },
+      authorizeBulkIssue: async (issue) => issue.teamId !== 'team_denied',
+    })
+    expect(result.error?.code).toBe('projects/issue-not-found')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('aborts the transaction when a later issue fails validation', async () => {
+    txMock.retrieveIssueForUpdate.mockImplementation(async (_tenantId: string, id: string) => ({
+      ...mockIssueRow,
+      id,
+      status: id === 'iss_2' ? 'backlog' : 'todo',
+    }))
+    workflows.checkTransition.mockImplementation(async (input: { fromStateKey: string }) =>
+      input.fromStateKey === 'backlog'
+        ? { data: null, error: { code: 'projects/transition-not-allowed', message: 'Transition not allowed.', httpStatus: 422 } }
+        : { data: null, error: null }
+    )
+    const result = await service.bulkUpdate(tenant.organizationId, {
+      issueIds: ['iss_1', 'iss_2'],
+      operations: [{ type: 'set-status', value: 'done' }],
+    }, { actor: { type: 'agent', id: 'agent_1' } })
+    expect(txMock.updateIssue).toHaveBeenCalledTimes(1)
+    expect(result.error).toMatchObject({
+      code: 'projects/bulk-issue-update-invalid',
+      details: { failures: [{ issueId: 'iss_2', code: 'projects/transition-not-allowed' }] },
+    })
+  })
   it('create allocates identifier as KEY-N from the prefix sequence', async () => {
     const result = await service.create('org_test_1', {
       projectId: mockProjectRow.id,
