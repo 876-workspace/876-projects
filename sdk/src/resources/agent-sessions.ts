@@ -44,6 +44,16 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     }),
     taskCounts: z.object({ total: z.number(), done: z.number() }),
     currentTask: z.string().nullable(),
+    report: z
+      .object({
+        id: z.string(),
+        status: z.string(),
+        result: z.string().nullable(),
+        title: z.string(),
+        submittedAt: z.string(),
+      })
+      .nullable()
+      .optional(),
     tasks: z
       .array(
         z.object({

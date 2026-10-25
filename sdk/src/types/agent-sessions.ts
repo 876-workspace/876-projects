@@ -62,7 +62,16 @@ export interface AgentSession {
   lastActivityAt: string | null // ISO
   endedAt: string | null // ISO
   changedPaths?: string[]
+  /** Latest written Execution Report; null when none was filed. */
+  report?: AgentSessionReport | null
   children?: AgentSession[]
+}
+export interface AgentSessionReport {
+  id: string
+  status: string // final | partial
+  result: string | null
+  title: string
+  submittedAt: string // ISO
 }
 
 /** Pure; used by API and UI. ended if outcome/finishedAt; else by lastActivityAt age. */
