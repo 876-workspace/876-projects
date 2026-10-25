@@ -20,6 +20,11 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).not.toContain('PhaseSoftwareEntity')
     expect(composed).not.toContain('projectGoal')
     expect(composed).toContain('## Progressive software documentation')
+    expect(composed).toContain('## Agent workflow reports')
+    expect(composed).toContain('never a standalone Issue')
+    expect(AGENT_INSTRUCTIONS).toContain('Solo:')
+    expect(AGENT_INSTRUCTIONS).toContain('Orchestration (including mixed harnesses)')
+    expect(AGENT_INSTRUCTIONS).toContain('never create an issue for a report')
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
     expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())

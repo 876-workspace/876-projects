@@ -136,7 +136,11 @@ export function withToolAuthorization(
                     ).annotations?.readOnlyHint !== true
                   return agentTrackingResult(
                     result,
-                    write && !getCurrentSession() && name !== 'session_end'
+                    write &&
+                      !getCurrentSession() &&
+                      !config.principal?.grant.executionId &&
+                      !callerExecutionId() &&
+                      !['session_update', 'session_end', 'execution_report_submit'].includes(name)
                   )
                 }
                 const root = (

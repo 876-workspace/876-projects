@@ -39,6 +39,7 @@ describe('published guidance resolution', () => {
     expect(result.optional.map((g) => g.slug).sort()).toEqual([
       'projects-core',
       'projects/progressive-docs',
+      'projects/workflows',
     ])
     expect(result.warnings).toEqual([])
   })

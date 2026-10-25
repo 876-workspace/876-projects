@@ -216,10 +216,10 @@ async function mapped(
   )
   return result ?? fail('agent-sessions/not-found')
 }
-function workerBrief(id: string, rootId: string): string {
-  return `876 tracking — your session: ${id} (parent ${rootId}).
-If you have the 876-projects MCP: session_update(session="${id}", tasks=[…]) as your steps start/finish; session_end(session="${id}", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
-If you don't: end your final reply with
+function workerBrief(id: string, parentId: string): string {
+  return `876 tracking — your session: ${id} (parent ${parentId}).
+Update with session_update. Save written report via execution_report_submit(execution="${id}", bodyMarkdown, status="final", result), then session_end(session="${id}", outcome, summary, changedPaths). No new Issue; no session_start. Docs only if assigned.
+Without Projects access, return report for orchestrator to save, then:
 876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
 }
 export function start(
@@ -389,7 +389,10 @@ export function start(
     return {
       session,
       url: `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`,
-      workerBrief: workerBrief(parent ? id : '{sessionId}', session.rootId),
+      workerBrief: workerBrief(
+        parent ? id : '{sessionId}',
+        parent?.id ?? session.id
+      ),
     }
   })
 }

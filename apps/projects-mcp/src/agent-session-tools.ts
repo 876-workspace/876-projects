@@ -100,7 +100,7 @@ export function registerAgentSessionTools(
     project: 'Project key or id.',
     issue: 'Existing issue named by the user.',
     goal: 'Goal id.',
-    parent: 'Parent session id for a worker.',
+    parent: 'Immediate parent session id; child shares its Run and Issue.',
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',
@@ -127,7 +127,7 @@ export function registerAgentSessionTools(
         description: {
           session_start: 'Start tracked work or pre-create a worker session.',
           session_update: 'Update session stage, note or plan progress.',
-          session_end: 'Finish a session with its outcome and changed paths.',
+          session_end: 'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
           sessions_list: 'List current session activity as a compact tree.',
         }[name],
         inputSchema: lenientSchema(

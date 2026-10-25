@@ -321,6 +321,14 @@ export function contentLooksLikeProcedure(text: string): boolean {
 export function lintIssue(input: IssueLintInput): WorkLint[] {
   const lints: WorkLint[] = []
 
+  if (/\breport\b|\bwhat i did\b/i.test(`${input.title}\n${input.description ?? ''}`))
+    lints.push({
+      code: 'ISSUE_LOOKS_LIKE_RUN_REPORT',
+      severity: 'warning',
+      message:
+        'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
+    })
+
   if (!input.userSuppliedTitle) {
     if (bundlesResults(input.title))
       lints.push({

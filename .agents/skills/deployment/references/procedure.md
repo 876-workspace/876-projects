@@ -7,7 +7,7 @@ interpreting deployment checks. This procedure does not authorize deployment.
 
 Vercel is the deployment target; Cloudflare is only for development Tunnels.
 Retired Workers/OpenNext checks are not deployment signals.
-[FREEZE.md](../../../../FREEZE.md) records that existing hosted revisions may
+[FREEZE.md](../../../../docs/history/FREEZE.md) records that existing hosted revisions may
 remain online, automation was disabled at extraction, and live infrastructure
 was not verified. Reactivation authorizes feature development; it does not
 establish restored production wiring or an applied migration state.

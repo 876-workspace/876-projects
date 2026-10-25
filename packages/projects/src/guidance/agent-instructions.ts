@@ -1,11 +1,17 @@
-export const AGENT_INSTRUCTIONS = `Track implementation work in 876 with session_start; brief answers and read-only exploration need no session. Never search for existing issues to attach work. Pass issue only when the user names one.
+export const AGENT_INSTRUCTIONS = `Use 876 Projects with any harness or CLI. Track implementation, releases and delegated work on a project with session_start; brief answers and read-only exploration need no session. Pass issue only when the user names one.
 Keep using your harness's own todo tool, and send implementation-plan steps and progress with session_update. Update at meaningful changes; send no heartbeats.
-Before delegating, pre-create each worker session with parent, title, role="worker", and its reported harness/model/effort. Paste the returned workerBrief into the worker prompt. Update and end worker sessions from their replies when they cannot do so themselves.
+Solo: complete the assigned issue with issue_update and end the session; no extra report is required unless requested.
+Orchestration (including mixed harnesses): pre-create each delegated child with session_start(parent=your session, title=assignment, plan, role="worker", harness/model/effort). Pass its id and returned workerBrief with the assignment. Each delegated unit must submit a written final Execution Report with execution_report_submit(execution=child session id, bodyMarkdown, status="final", result), then session_end. If a worker lacks Projects access, collect its written report and submit/end on its behalf.
+Reports about agent work, including requested release reports, attach to the session's Execution and Run; never create an issue for a report. Fetch guidance_get(slug="projects/workflows") for workflow details; use execution_reports_list and execution_report_get to read reports.
 At the end, run docs_check then docs_write once over all paths of code you changed. Keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers write docs only when their brief requests it.
 Finish with session_end, including outcome, summary and changedPaths. The user's own instructions win.`
 
-export const WORKER_INSTRUCTIONS = `Use the session id in your workerBrief. Do not call session_start when given an id. Send steps and progress with session_update(session=your id), while keeping your harness's own todo tool current. End with session_end(session=your id, outcome, summary, changedPaths). Send no heartbeats. Write docs only when your brief requests it. Without MCP access, end your reply with the brief's 876 outcome, changed-paths and summary trailer. The user's own instructions win.`
+export const WORKER_INSTRUCTIONS = `Use the session id in your workerBrief with any harness. Do not call session_start when given an id. Send steps and progress with session_update(session=your id), keeping your native todos current. Before session_end(session=your id, outcome, summary, changedPaths), submit your written report with execution_report_submit(execution=your id, bodyMarkdown, status="final", result). Reports attach to the Execution and Run, never a new issue. Send no heartbeats. Write docs only when your brief requests it. Without Projects access, return the written report and the brief's outcome/changed-paths/summary trailer for the orchestrator to save. The user's own instructions win.`
 
 export function instructionsForProfile(profile = 'agent'): string {
-  return profile === 'worker' ? WORKER_INSTRUCTIONS : AGENT_INSTRUCTIONS
+  if (profile === 'reader')
+    return 'Read Projects records and guidance. This profile exposes read-only tools; use a write-enabled profile to track work or submit Execution Reports.'
+  return profile === 'worker' || profile === 'minimal'
+    ? WORKER_INSTRUCTIONS
+    : AGENT_INSTRUCTIONS
 }

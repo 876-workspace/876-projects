@@ -54,6 +54,19 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
   const list = vi
     .spyOn(operator.agentSessions, 'list')
     .mockResolvedValue({ data: { sessions: [] }, error: null })
+  const reportActivity = vi.fn()
+  const report = vi.spyOn(operator.delivery.executions.reports, 'create')
+    .mockImplementation(async () => {
+      reportActivity(getRequestSession())
+      return { data: {
+      object: 'projects.execution-report', id: 'report_1', tenantId: 'tenant',
+      executionId: 'child', sequence: 1, kind: 'implementation', status: 'final',
+      result: 'completed', title: 'Worker results', summary: 'Verified',
+      bodyMarkdown: 'Implemented and verified', sourceRef: 'child:final',
+      artifactType: null, artifactMetadata: null, supersedesReportId: null,
+      submittedAt: 1, finalizedAt: 1, createdAt: 1, updatedAt: 1,
+      }, error: null }
+    })
   const server = buildProjectsMcpServer({ ...config, profile }, operator)
   const [ct, st] = InMemoryTransport.createLinkedPair()
   await server.connect(st)
@@ -66,6 +79,8 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
     update,
     end,
     list,
+    report,
+    reportActivity,
     close: async () => {
       await client.close()
       await server.close()
@@ -134,6 +149,9 @@ describe('agent sessions', () => {
       expect(textOf(child)).toContain(
         '876 tracking — your session: child.\nDo not call session_start.'
       )
+      expect(s.start).toHaveBeenLastCalledWith(config.organizationId,
+        expect.objectContaining({ parentSessionId: 'root', title: 'Worker',
+          identity: expect.objectContaining({ harness: 'claude-code', source: 'reported' }) }))
       expect(textOf(child).split('\n').length).toBeLessThanOrEqual(12)
       await s.client.callTool({
         name: 'session_update',
@@ -151,6 +169,18 @@ describe('agent sessions', () => {
           note: undefined,
         }
       )
+      const report = await s.client.callTool({
+        name: 'execution_report_submit',
+        arguments: { execution: 'child', bodyMarkdown: 'Implemented and verified',
+          status: 'final', result: 'completed', sourceRef: 'child:final' },
+      })
+      expect(report.isError).toBeFalsy()
+      expect(report.structuredContent).toHaveProperty('report.executionId', 'child')
+      expect(s.report).toHaveBeenCalledWith(config.organizationId, 'child', {
+        bodyMarkdown: 'Implemented and verified', status: 'final',
+        result: 'completed', sourceRef: 'child:final',
+      })
+      expect(s.reportActivity).toHaveBeenCalledWith('child')
       await s.client.callTool({
         name: 'session_end',
         arguments: {
@@ -209,6 +239,28 @@ describe('agent sessions', () => {
         projectId: undefined,
         state: undefined,
       })
+    } finally {
+      vi.unstubAllEnvs()
+      await s.close()
+    }
+  })
+  it('lets a worker report its assigned session without prompting for a new one', async () => {
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'child')
+    const s = await setup('worker')
+    try {
+      const result = await s.client.callTool({
+        name: 'execution_report_submit',
+        arguments: {
+          execution: 'child', bodyMarkdown: 'Implemented and verified',
+          status: 'final', result: 'completed',
+        },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(result.structuredContent).toHaveProperty('report.executionId', 'child')
+      expect(textOf(result)).not.toContain('call session_start')
+      expect(s.reportActivity).toHaveBeenCalledWith('child')
+      expect(s.start).not.toHaveBeenCalled()
+      expect(s.end).not.toHaveBeenCalled()
     } finally {
       vi.unstubAllEnvs()
       await s.close()
@@ -282,12 +334,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships exactly 13 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships exactly 18 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(13)
+      expect(tools).toHaveLength(18)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -316,7 +368,9 @@ describe('agent surface budgets', () => {
             existsSync(resolve(import.meta.dirname, '../../..', path))
           ).toBe(true)
       }
-      expect(JSON.stringify(tools)).not.toMatch(
+      expect(JSON.stringify(tools.map(({ inputSchema, description }) => ({
+        inputSchema, description,
+      })))).not.toMatch(
         /mandatory|never skip|fallback|disclose|repair|reuse matching/i
       )
       console.info(

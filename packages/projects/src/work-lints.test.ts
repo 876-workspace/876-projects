@@ -112,6 +112,21 @@ describe('task lints', () => {
 })
 
 describe('issue lints', () => {
+  it.each([
+    { title: 'Report' },
+    { title: 'Production release report', userSuppliedTitle: true },
+    { title: 'Release results', description: 'What I did: deployed successfully.' },
+  ])('steers run reports to the delivery record: $title', (input) => {
+    expect(lintIssue(input)).toEqual([{
+      code: 'ISSUE_LOOKS_LIKE_RUN_REPORT', severity: 'warning',
+      message: 'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
+    }])
+  })
+
+  it('does not warn for ordinary work or partial word matches', () => {
+    expect(lintIssue({ title: 'Fix reporter timeout' })).toEqual([])
+  })
+
   it('warns on bundled, phase-like, and jargon titles', () => {
     expect(
       lintIssue({

@@ -1577,7 +1577,7 @@ export function registerProjectTools(
     'execution_report_submit',
     {
       description:
-        'Submit a first-class execution report (partial or final). Retrying with the same sourceRef returns the existing report instead of duplicating it. Requires the projects:write scope.',
+        'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. Retrying the same sourceRef returns the existing report. Requires projects:write.',
       inputSchema: executionReportSubmitSchema,
       outputSchema: executionReportOutputSchema,
       annotations: CREATE_ANNOTATIONS,
