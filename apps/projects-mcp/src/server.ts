@@ -1,4 +1,4 @@
-import { createServiceCredential } from '@876/core/service-auth/client'
+import { createProjectsServiceCredential } from '@876/projects/service'
 import {
   create876ProjectsOperatorClient,
   type ProjectsOperatorClient,
@@ -43,7 +43,7 @@ export function createProjectsOperatorClient(
             error: null,
           }),
         }
-      : serviceCredential(config.secretKey),
+      : serviceCredential(config.secretKey, config.apiUrl),
   })
 }
 
@@ -62,9 +62,9 @@ export function createCaptureProjectsOperatorClient(
       )
       return fetch(url, { ...options, headers })
     },
-    credential: createServiceCredential({
+    credential: createProjectsServiceCredential({
       secretKey: config.secretKey,
-      apiUrl: process.env.API_URL,
+      baseUrl: config.apiUrl,
     }),
   })
 }

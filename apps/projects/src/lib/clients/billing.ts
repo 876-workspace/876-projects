@@ -1,18 +1,16 @@
 import 'server-only'
 
-import { create876Client } from '@876/billing'
+import { getHostServices } from './host'
 import { redirect } from 'next/navigation'
 
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
-
-const baseUrl = process.env.BILLING_API_URL?.trim() || 'http://localhost:4004'
 
 export function createBillingSessionClient(
   organizationId: string,
   accessToken?: string,
   requestId?: string
 ) {
-  return create876Client({ baseUrl, accessToken, organizationId, requestId })
+  return getHostServices({ accessToken, organizationId, requestId }).billing
 }
 
 export async function getBillingClient(organizationId: string) {

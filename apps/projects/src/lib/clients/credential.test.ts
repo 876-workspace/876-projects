@@ -1,10 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const createServiceCredential = vi.fn(() => ({ headersFor: vi.fn() }))
+const createProjectsServiceCredential = vi.fn(() => ({ headersFor: vi.fn() }))
 vi.mock('server-only', () => ({}))
-vi.mock('@876/core/service-auth/client', () => ({ createServiceCredential }))
+vi.mock('@876/projects/service', () => ({ createProjectsServiceCredential }))
 
 const src = join(process.cwd(), 'src')
 function files(dir: string): string[] {
@@ -15,29 +15,32 @@ function files(dir: string): string[] {
 }
 
 describe('host service credential', () => {
+  afterEach(() => vi.unstubAllEnvs())
   beforeEach(() => {
     vi.resetModules()
-    createServiceCredential.mockClear()
+    createProjectsServiceCredential.mockClear()
+    vi.stubEnv('PROJECTS_API_URL', 'https://projects.test')
   })
 
   it('constructs lazily', async () => {
     await import('./credential')
-    expect(createServiceCredential).not.toHaveBeenCalled()
+    expect(createProjectsServiceCredential).not.toHaveBeenCalled()
   })
 
   it('uses the single secret key', async () => {
     process.env.API_876_SECRET_KEY = 'test-secret'
     const { getServiceCredential } = await import('./credential')
     getServiceCredential()
-    expect(createServiceCredential).toHaveBeenCalledWith({
+    expect(createProjectsServiceCredential).toHaveBeenCalledWith({
       secretKey: 'test-secret',
+      baseUrl: 'https://projects.test',
     })
   })
 
   it('returns the same credential for repeated calls', async () => {
     const { getServiceCredential } = await import('./credential')
     expect(getServiceCredential()).toBe(getServiceCredential())
-    expect(createServiceCredential).toHaveBeenCalledTimes(1)
+    expect(createProjectsServiceCredential).toHaveBeenCalledTimes(1)
   })
 
   it('sends the secret in the auth bridge header', async () => {

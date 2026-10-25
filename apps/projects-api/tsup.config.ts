@@ -17,6 +17,8 @@ export default defineConfig({
     '@876/storage',
     '@876/ai-branding',
     '@876/workspace',
+    '@876/account',
+    '@876/time',
   ],
   esbuildOptions(options) {
     options.conditions = [...(options.conditions ?? []), 'react-server']

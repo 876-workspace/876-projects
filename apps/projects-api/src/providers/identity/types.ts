@@ -3,8 +3,12 @@ import type { VerifiedSession } from '../../platform/session-verifier.js'
 import type { CoreTeamPerson } from '../../platform/team-identity.js'
 
 /** Identity operations required by Projects routes and services. */
-type CoreClient = ReturnType<typeof import('@876/core/platform').create876PlatformClient>
-type WorkspaceClient = ReturnType<typeof import('@876/workspace/service').create876WorkspaceServiceClient>
+type CoreClient = ReturnType<
+  typeof import('@876/core/platform').create876PlatformClient
+>
+type WorkspaceClient = ReturnType<
+  typeof import('@876/workspace/service').create876WorkspaceServiceClient
+>
 type ProjectsCoreClient = {
   users: Pick<CoreClient['users'], 'retrieve'>
   memberships: Pick<CoreClient['memberships'], 'list'>
@@ -13,22 +17,55 @@ type ProjectsCoreClient = {
 type ProjectsWorkspaceClient = {
   apps: {
     entitlements: Pick<WorkspaceClient['apps']['entitlements'], 'retrieve'>
-    resourceEntitlements: Pick<WorkspaceClient['apps']['resourceEntitlements'], 'retrieve'>
+    resourceEntitlements: Pick<
+      WorkspaceClient['apps']['resourceEntitlements'],
+      'retrieve'
+    >
   }
   modules: {
     entitlements: Pick<WorkspaceClient['modules']['entitlements'], 'list'>
   }
 }
 export interface IdentityProvider {
+  exchangeProjectsServiceToken(
+    secretKey: string,
+    input: { audience: 'projects'; organizationId?: string }
+  ): Promise<{ status: number; payload: unknown }>
+  createHostPlatformClient(
+    requestId?: string
+  ): import('@876/projects/host-contracts/platform').PlatformOperations
+  createHostWorkspaceClient(
+    accessToken?: string,
+    requestId?: string
+  ): import('@876/projects/host-contracts/workspace').WorkspaceOperations
+  createHostAccountClient(
+    accessToken?: string,
+    requestId?: string
+  ): import('@876/projects/host-contracts/account').AccountOperations
   serviceCredential(): import('@876/core/service-auth/client').ServiceCredential
   readonly apiKeyHeader: string
   readonly serviceTokenHeader: string
-  createPlatformClient(...args: Parameters<typeof import('@876/core/platform').create876PlatformClient>): ProjectsCoreClient
+  createPlatformClient(
+    ...args: Parameters<
+      typeof import('@876/core/platform').create876PlatformClient
+    >
+  ): ProjectsCoreClient
   sendClientRequest: typeof import('@876/core/client').sendClientRequest
-  createWorkspaceClient(...args: Parameters<typeof import('@876/workspace/service').create876WorkspaceServiceClient>): ProjectsWorkspaceClient
+  createWorkspaceClient(
+    ...args: Parameters<
+      typeof import('@876/workspace/service').create876WorkspaceServiceClient
+    >
+  ): ProjectsWorkspaceClient
   verifySessionToken(token: string): Promise<VerifiedSession | null>
-  resolveSessionAccess(input: { token: string; userId: string; organizationId: string }): Promise<SessionAccessResult>
-  isWorkspaceMember(organizationId: string, userId: string): Promise<boolean | null>
+  resolveSessionAccess(input: {
+    token: string
+    userId: string
+    organizationId: string
+  }): Promise<SessionAccessResult>
+  isWorkspaceMember(
+    organizationId: string,
+    userId: string
+  ): Promise<boolean | null>
   loadCoreTeamPeople(organizationId: string): Promise<CoreTeamPerson[]>
   coreTeamGet(path: string, organizationId: string): Promise<unknown>
   resolveCommercialModules(organizationId: string): Promise<string[] | null>

@@ -2,6 +2,13 @@
 
 Typed client and wire contracts for the 876 Projects data service.
 
+First-party hosts use `host.<capability>.<resource>.<method>()` for the bounded
+platform, Workspace, Account access, Storage, Billing projection, and Time
+operations. `host.withContext()` binds the original user session and organization;
+`createProjectsServiceCredential()` exchanges a service key at the Projects API.
+All requests stay on the Projects origin. See the [Phase 4b endpoint and authority
+contract](../../docs/architecture/standalone-phase-4b.md).
+
 ## Entrypoints
 
 Work structure contracts include semantic Task validation, effective Task

@@ -1,12 +1,9 @@
 import 'server-only'
 
-import { create876TimeSessionClient } from '@876/time/session'
+import { getHostServices } from './host'
 import { redirect } from 'next/navigation'
 
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
-
-const baseUrl = process.env.TIME_API_URL?.trim()
-const apiKey = process.env.API_876_SECRET_KEY?.trim()
 
 export const TIME_CONTEXT_SERVICE = 'projects'
 export const TIME_PROJECT_RESOURCE = 'project'
@@ -59,12 +56,7 @@ export function createTimeSessionClient(
   accessToken?: string,
   requestId?: string
 ) {
-  return create876TimeSessionClient({
-    baseUrl,
-    apiKey,
-    accessToken,
-    requestId,
-  })
+  return getHostServices({ accessToken, requestId }).time
 }
 
 export async function getTimeClient() {

@@ -1,4 +1,5 @@
 import 'server-only'
+export { createProjectsServiceCredential } from './service-credential'
 
 import { create876ProjectsClient } from './client'
 import type { ClientOptions } from './types'

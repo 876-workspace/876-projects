@@ -15,13 +15,15 @@ Set these variables in `apps/projects-mcp/.env` or in the MCP client definition:
 | Variable                   | Required | Purpose                                                                                                                       |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
-| `API_876_SECRET_KEY`       | Yes      | Service key used to mint the Projects and Time audience tokens.                                                               |
-| `API_URL`                  | Yes      | Core API origin used to exchange service keys for audience tokens.                                                            |
+| `API_876_SECRET_KEY`       | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                    |
 | `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
 | `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
 | `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
 
 Startup fails with exit code 1 if any required variable is missing. The target organization must already have a provisioned tenant (`POST /v1/tenants/ensure`).
+
+Time configuration lives on Projects API (`TIME_API_URL`). MCP discovers it through
+the Projects SDK and never connects to Time or Core directly.
 
 See [the agent guide](../../docs/projects/mcp-agent-guide.md) and the `876://rules/orchestrator` and `876://rules/worker` resources.
 

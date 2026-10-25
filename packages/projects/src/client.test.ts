@@ -147,6 +147,7 @@ describe('client / runtime', () => {
       'goals',
       'guidance',
       'homeDashboard',
+      'host',
       'issueDependencies',
       'issueRelations',
       'issues',
