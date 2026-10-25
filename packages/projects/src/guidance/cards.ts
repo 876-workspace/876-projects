@@ -107,6 +107,9 @@ export function delegationCard(): GuidanceCard {
       'Each worker binds its own native identity and admission.',
       'Parent presence, credentials and todo state are never inherited as proof.',
       'Use the existing Issue/Run only when the delegated work belongs to that scope.',
+      'Any harness: pre-create session_start(parent, title=assignment, plan), then pass its id and workerBrief.',
+      'Each worker submits execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Without access, the orchestrator saves its written report.',
+      'Reports attach to Executions and Runs, never new Issues.',
     ].join('\n'),
   }
 }
@@ -118,6 +121,7 @@ export function issueCard(): GuidanceCard {
       'Issue = independently verifiable unit of work/result.',
       'Reuse an existing Issue when the assignment is the same.',
       'Do not create an Issue for ordinary conversation or for each tool call/file.',
+      'Agent work reports belong to the session Execution and Run via execution_report_submit, never a new Issue.',
     ].join('\n'),
   }
 }

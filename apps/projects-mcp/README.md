@@ -2,7 +2,7 @@
 
 The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools.
 
-The default `agent` profile includes session tracking, `docs_check` / `docs_write`, issue basics and Goals. The `worker` profile updates an assigned child session. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools.
+The default `agent` profile includes session tracking (including children), Execution Report submission and reading, on-demand guidance, `docs_check` / `docs_write`, issue basics and Goals. The `worker` profile updates an assigned child session and submits its report. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools. Profiles select tool surfaces, not harnesses; no profile configuration is needed for ordinary orchestration.
 
 Use `eight76 login --org <id> --project <key>` and `eight76 setup` to configure a harness. Login stores credentials in `~/.config/876/credentials.json`. Hooks synchronize native todos and use the saved project when project environment variables are absent.
 

@@ -191,8 +191,8 @@ describe('agent sessions', () => {
       const childId = child.data!.session.id
       expect(child.data!.workerBrief)
         .toBe(`876 tracking — your session: ${childId} (parent ${id}).
-If you have the 876-projects MCP: session_update(session="${childId}", tasks=[…]) as your steps start/finish; session_end(session="${childId}", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
-If you don't: end your final reply with
+Update with session_update. Save written report via execution_report_submit(execution="${childId}", bodyMarkdown, status="final", result), then session_end(session="${childId}", outcome, summary, changedPaths). No new Issue; no session_start. Docs only if assigned.
+Without Projects access, return report for orchestrator to save, then:
 876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`)
       expect(child.data!.workerBrief.length).toBeLessThanOrEqual(600)
     }
@@ -266,6 +266,10 @@ If you don't: end your final reply with
     })
     expect(mocks.issue).not.toHaveBeenCalled()
     expect(mocks.run).not.toHaveBeenCalled()
+    expect(result.data!.workerBrief).toContain('(parent parent).')
+    expect(result.data!.workerBrief).toContain(
+      `execution_report_submit(execution="${result.data!.session.id}"`
+    )
   })
   it('replaces tasks and preserves ids by normalized title', async () => {
     const tasks = [

@@ -1,7 +1,7 @@
 # 876 Projects agent instructions
 
 This standalone repository is the active source of truth for **876 Projects**.
-[FREEZE.md](FREEZE.md) records its reactivation and extraction history. Feature
+[FREEZE.md](docs/history/FREEZE.md) records its reactivation and extraction history. Feature
 work is authorized here. Core identity and Billing services remain owned by the
 876 monorepo and are consumed through typed, bounded clients; local shared
 packages do not transfer ownership of those services.
@@ -44,7 +44,7 @@ and API, and `pnpm dev:mcp` starts MCP.
 - Keep secrets and privileged credentials out of source and browser bundles.
 - Vercel is the deployment target; Cloudflare is for development Tunnels.
   Deployment wiring and live infrastructure require verification against
-  [FREEZE.md](FREEZE.md) and the deployment skill.
+  [FREEZE.md](docs/history/FREEZE.md) and the deployment skill.
 
 ## Read only what matches the task
 

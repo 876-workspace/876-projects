@@ -14,6 +14,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates'
+import { withSessionActivity } from './agent-session-tools'
 import { discoverProjectIdentity } from './project-identity-discovery'
 import { z } from 'zod'
 
@@ -3355,10 +3356,12 @@ export async function handleExecutionReportSubmit(
   const { execution, ...input } = parsed.data
   const ownAuthz = requireExecutionWrite(config, execution)
   if (ownAuthz) return ownAuthz
-  const created = await client.delivery.executions.reports.create(
-    config.organizationId,
-    execution,
-    input
+  const created = await withSessionActivity(execution, () =>
+    client.delivery.executions.reports.create(
+      config.organizationId,
+      execution,
+      input
+    )
   )
   if (created.error !== null) return toolError(created.error)
   return toolSuccess(formatExecutionReport(created.data), {

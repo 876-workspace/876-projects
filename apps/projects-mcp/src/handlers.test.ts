@@ -45,6 +45,21 @@ describe('handlers', () => {
     })
   })
 
+  it.each([
+    { title: 'Production release report' },
+    { title: 'Release results', description: 'What I did: shipped and verified.' },
+    { title: 'Fix report export' },
+  ])('warns without blocking report-like issue creation: $title', async (input) => {
+    const issue = { ...mockIssue, ...input }
+    const create = vi.spyOn(client.issues, 'create').mockResolvedValue({ data: issue, error: null })
+    const result = await handleIssueCreate(client, config, input)
+    expect(result.isError).toBeUndefined()
+    expect(create).toHaveBeenCalledWith(config.organizationId, input)
+    expect(textOf(result)).toContain('Warning [ISSUE_LOOKS_LIKE_RUN_REPORT]')
+    expect(textOf(result)).toContain('execution_report_submit(execution=session id')
+    expect(result.structuredContent).toHaveProperty('issue.id', issue.id)
+  })
+
   it('issues_list forwards tenant-configured workflow-state keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
       data: {

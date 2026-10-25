@@ -153,6 +153,15 @@ describe('MCP_TOOL_POLICY structure', () => {
 })
 
 describe('policy and registration consistency', () => {
+  it('exposes child sessions, reports and on-demand guidance on the default surface', () => {
+    const tools = captureRegistrations('agent').map((tool) => tool.name)
+    for (const name of ['session_start', 'session_end', 'execution_report_submit',
+      'execution_reports_list', 'execution_report_get', 'guidance_get', 'guidance_resolve'])
+      expect(tools).toContain(name)
+    expect(MCP_TOOL_POLICY.execution_report_submit.capability).toBe('execution.self.write')
+    expect(tools).not.toContain('execution_create')
+    expect(tools).not.toContain('delegation_token_create')
+  })
   it('registers every policy tool on the full surface', () => {
     const registered = new Set(
       captureRegistrations('full').map((tool) => tool.name)

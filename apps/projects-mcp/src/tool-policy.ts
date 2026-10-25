@@ -131,8 +131,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   goal_get: read('projects.read', ['agent', 'orchestrator']),
   goals_list: read('projects.read', ['agent', 'orchestrator']),
   authorization_record: orchestratorWrite('work.prepare'),
-  guidance_resolve: read('projects.read', MINIMAL_PROFILES),
-  guidance_get: read('projects.read', MINIMAL_PROFILES),
+  guidance_resolve: withAgent(read('projects.read', MINIMAL_PROFILES)),
+  guidance_get: withAgent(read('projects.read', MINIMAL_PROFILES)),
   // ---- Worker surface: reads ----
   planning_capabilities_get: read('projects.read'),
   development_policy_get: read('projects.read'),
@@ -147,7 +147,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   execution_turns_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_items_list: read('execution.self.read', MINIMAL_PROFILES),
   execution_rollup_get: read('execution.self.read', MINIMAL_PROFILES),
-  execution_reports_list: read('run.read'),
+  execution_reports_list: withAgent(read('run.read')),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),
   ai_catalog_harnesses_list: read('projects.read'),
@@ -212,10 +212,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope',
     MINIMAL_PROFILES
   ),
-  execution_report_submit: workerWrite(
-    'execution.self.write',
-    'args.execution must equal the authenticated caller execution',
-    MINIMAL_PROFILES
+  execution_report_submit: withAgent(
+    workerWrite(
+      'execution.self.write',
+      'args.execution must equal the authenticated caller execution',
+      MINIMAL_PROFILES
+    )
   ),
   issue_development_link: workerWrite(
     'development_link.create.assigned',
@@ -236,7 +238,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   briefs_list: orchestratorRead('run.read'),
   briefs_get: orchestratorRead('run.read'),
   decisions_get: orchestratorRead('run.read'),
-  execution_report_get: orchestratorRead('run.read'),
+  execution_report_get: withAgent(read('run.read')),
   issue_development_links: orchestratorRead('issue.read'),
   acceptance_criteria_list: orchestratorRead('issue.read'),
   acceptance_criteria_get: orchestratorRead('issue.read'),
@@ -309,7 +311,17 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 
 /** Tools presented on the worker surface, derived from the registry. */
 export function workerPolicyTools(): string[] {
-  return ['session_update', 'session_end', 'sessions_list', 'docs_check']
+  return [
+    'session_update',
+    'session_end',
+    'sessions_list',
+    'docs_check',
+    'execution_report_submit',
+    'execution_reports_list',
+    'execution_report_get',
+    'guidance_resolve',
+    'guidance_get',
+  ]
 }
 
 /** Tools on the minimal worker surface, derived from the registry. */
