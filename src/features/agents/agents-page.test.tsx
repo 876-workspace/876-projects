@@ -47,44 +47,69 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
-it('renders identity provenance, unknown values, progress and issue link', () => {
+it('renders the Live card with identity, progress and issue link', () => {
   render(
     <AgentSessionRow
       session={session}
       now={Date.parse(session.startedAt) / 1000}
+      projectName="876 Projects"
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getAllByText('gpt-6')[0]).toBeInTheDocument()
-  expect(screen.queryByText(/unknown/)).toBeNull()
-  expect(screen.getAllByText(/Codex · Orchestrator/)[0]).toBeInTheDocument()
-  expect(screen.getByLabelText('Plan progress')).toHaveTextContent('2/4')
-  expect(screen.getByRole('link', { name: 'APP-1' })).toHaveAttribute(
+  expect(screen.getByTestId('agent-model-name')).toHaveTextContent('GPT 6')
+  expect(screen.queryByText(/unknown/i)).toBeNull()
+  expect(screen.getByTestId('agent-meta')).toHaveTextContent(
+    'Codex · Orchestrator'
+  )
+  expect(screen.getByText('876 Projects')).toBeInTheDocument()
+  expect(screen.getByText('Live')).toBeInTheDocument()
+  expect(screen.getByText('2/4')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Build Agents' })).toHaveAttribute(
     'href',
     '/issues/APP-1'
   )
 })
-it('expands a recursive worker tree with descendant counts', () => {
+it('labels quiet and stalled sessions from server activity', () => {
+  const start = Date.parse(session.startedAt) / 1000
+  const { rerender } = render(
+    <AgentSessionRow session={session} now={start + 300} onSelect={vi.fn()} />
+  )
+  expect(screen.getByText('Quiet')).toBeInTheDocument()
+  rerender(
+    <AgentSessionRow session={session} now={start + 3600} onSelect={vi.fn()} />
+  )
+  expect(screen.getByText('Telemetry lost')).toBeInTheDocument()
+})
+it('summarizes subagents and expands the execution list and todos', () => {
   const child = {
     ...session,
     id: 'child',
+    parentId: 'root',
     title: 'Worker',
     depth: 1,
-    children: [{ ...session, id: 'nested', title: 'Nested worker', depth: 2 }],
+    children: [{ ...session, id: 'nested', title: 'Nested', depth: 2 }],
   }
+  const onSelect = vi.fn()
   render(
     <AgentSessionRow
-      session={{ ...session, children: [child] }}
-      now={0}
-      onSelect={vi.fn()}
+      session={{
+        ...session,
+        tasks: [
+          { id: 't1', title: 'Build rows', status: 'in_progress', position: 1 },
+        ],
+        children: [child],
+      }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={onSelect}
     />
   )
-  expect(screen.queryByText('Worker')).toBeNull()
   expect(screen.getByText(/Subagents 2/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '▸ 2 workers' }))
-  expect(screen.getAllByText('Worker')[0]).toBeInTheDocument()
-  fireEvent.click(screen.getAllByRole('button', { name: '▸ 1 workers' })[0]!)
-  expect(screen.getAllByText('Nested worker').length).toBeGreaterThan(0)
+  expect(screen.queryByText('Todos')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(screen.getByText('Todos')).toBeInTheDocument()
+  expect(screen.getByLabelText('In progress')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: /^Open/ })[1]!)
+  expect(onSelect).toHaveBeenCalledWith('child')
 })
 it('builds encoded filters and omits blank values', () => {
   expect(
@@ -148,7 +173,8 @@ it('loads selected session tasks and notes', async () => {
     }))
   )
   render(<AgentsPage initialSessions={[session]} generatedAt={1000} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Build Agents' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'done' })).toBeInTheDocument()

@@ -206,7 +206,6 @@ export function AgentsPage({
                 key={session.id}
                 session={session}
                 now={live.now}
-                selectedId={selectedId}
                 onSelect={(id) => {
                   setSelectedId(id)
                   setDetail(null)
