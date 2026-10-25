@@ -83,6 +83,7 @@ const {
       retrieveWorkItemType: vi.fn(),
       retrieveWorkItemTypeByKey: vi.fn(),
       retrieveDefaultWorkItemType: vi.fn(),
+      listWorkflowStates: vi.fn(),
       retrieveGoal: vi.fn(),
       listCustomFields: vi.fn(),
       listCustomFieldValues: vi.fn(),
@@ -151,6 +152,7 @@ const {
       findRelation: vi.fn(),
       findRelationBetween: vi.fn(),
       findUnorderedRelation: vi.fn(),
+      findDirectedRelationFrom: vi.fn(),
       createRelation: vi.fn(),
       deleteRelation: vi.fn(),
       listPredecessorLinks: vi.fn(),
@@ -200,10 +202,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../issues.repository.js', () => repository)
@@ -351,6 +350,7 @@ function relationRow(overrides: Record<string, unknown> = {}) {
     sourceIssueId: issueA.id,
     targetIssueId: issueB.id,
     type: 'blocks',
+    directed: false,
     createdBy: null,
     createdAt: SECOND,
     ...overrides,
@@ -527,6 +527,18 @@ beforeEach(() => {
     async (_tenantId: string, key: string) => ({ ...taskType, key })
   )
   workStructureRepo.retrieveDefaultWorkItemType.mockResolvedValue(taskType)
+  workStructureRepo.listWorkflowStates.mockResolvedValue([
+    todoState,
+    {
+      ...todoState,
+      id: 'wfs_canceled_1',
+      key: 'canceled',
+      name: 'Canceled',
+      category: 'canceled',
+      isDefault: false,
+      position: 5,
+    },
+  ])
   workStructureRepo.retrieveGoal.mockResolvedValue(null)
   workStructureRepo.listCustomFields.mockResolvedValue([])
   workStructureRepo.listCustomFieldValues.mockResolvedValue([])
@@ -535,6 +547,7 @@ beforeEach(() => {
   issueLinksRepo.findRelation.mockResolvedValue(null)
   issueLinksRepo.findRelationBetween.mockResolvedValue(null)
   issueLinksRepo.findUnorderedRelation.mockResolvedValue(null)
+  issueLinksRepo.findDirectedRelationFrom.mockResolvedValue(null)
   issueLinksRepo.createRelation.mockImplementation(
     async (params: Record<string, unknown>) => ({ ...params })
   )
@@ -582,6 +595,7 @@ describe('issue relations', () => {
       sourceIssueId: issueA.id,
       targetIssueId: issueB.id,
       type: 'blocks',
+      directed: false,
       createdBy: null,
       createdAt: expect.any(Number),
     })
@@ -591,6 +605,7 @@ describe('issue relations', () => {
         sourceIssueId: issueA.id,
         targetIssueId: issueB.id,
         type: 'blocks',
+        directed: false,
       }),
       txMock.transactionClient
     )
@@ -1049,6 +1064,233 @@ describe('issue relations', () => {
     // ASSERT
     expect(response.status).toBe(404)
     expect(response.body.error.code).toBe('projects/issue-not-found')
+  })
+})
+
+describe('mark duplicate', () => {
+  it('creates a directed relation, cancels the duplicate and records both sides', async () => {
+    txMock.updateIssue.mockImplementation(
+      async (_id: string, params: Record<string, unknown>) => ({
+        ...issueA,
+        status: 'canceled',
+        workflowStateId: 'wfs_canceled_1',
+        ...params,
+      })
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      relation: {
+        object: 'issue-relation',
+        sourceIssueId: issueA.id,
+        targetIssueId: issueB.id,
+        type: 'duplicates',
+        directed: true,
+      },
+      duplicate: {
+        id: issueA.id,
+        identifier: issueA.identifier,
+        status: 'canceled',
+      },
+      canonical: { id: issueB.id, identifier: issueB.identifier },
+      statusChanged: true,
+      canceledStateKey: 'canceled',
+    })
+    expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceIssueId: issueA.id,
+        targetIssueId: issueB.id,
+        type: 'duplicates',
+        directed: true,
+      }),
+      txMock.transactionClient
+    )
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      issueA.id,
+      expect.objectContaining({
+        status: 'canceled',
+        workflowStateId: 'wfs_canceled_1',
+        completedAt: null,
+        canceledAt: expect.any(BigInt),
+      })
+    )
+    expect(txMock.updateIssue).not.toHaveBeenCalledWith(
+      issueB.id,
+      expect.anything()
+    )
+    expect(issueLinksRepo.deleteRelation).not.toHaveBeenCalled()
+    expect(repository.softDelete).not.toHaveBeenCalled()
+    expect(repository.hardDelete).not.toHaveBeenCalled()
+
+    const events = txMock.createEvent.mock.calls.map(
+      (call) => call[0] as { type: string; issueId: string }
+    )
+    expect(events.map((event) => event.type)).toEqual([
+      'status-changed',
+      'duplicate-marked',
+      'duplicate-marked',
+    ])
+    expect(events.map((event) => event.issueId)).toEqual([
+      issueA.id,
+      issueA.id,
+      issueB.id,
+    ])
+  })
+
+  it('keeps the current status when the workspace has no canceled state', async () => {
+    workStructureRepo.listWorkflowStates.mockResolvedValue([todoState])
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      statusChanged: false,
+      canceledStateKey: null,
+      duplicate: { status: issueA.status },
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+    expect(txMock.createEvent).toHaveBeenCalledTimes(2)
+    expect(
+      txMock.createEvent.mock.calls.every(
+        (call) => (call[0] as { type: string }).type === 'duplicate-marked'
+      )
+    ).toBe(true)
+  })
+
+  it('leaves an existing undirected duplicate row untouched', async () => {
+    issueLinksRepo.findUnorderedRelation.mockResolvedValue(
+      relationRow({ type: 'duplicates', directed: false })
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-relation-exists',
+      httpStatus: 409,
+    })
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+    expect(txMock.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('emits the state-changed outbox event when it cancels the duplicate', async () => {
+    txMock.updateIssue.mockImplementation(
+      async (_id: string, params: Record<string, unknown>) => ({
+        ...issueA,
+        ...params,
+      })
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.error).toBeNull()
+    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(
+      txMock.transactionClient,
+      expect.objectContaining({
+        type: 'work-item.state-changed',
+        subjectId: issueA.id,
+        payload: expect.objectContaining({
+          fromStatus: issueA.status,
+          toStatus: 'canceled',
+        }),
+      })
+    )
+  })
+
+  it('rejects an issue that is already a duplicate of another issue', async () => {
+    issueLinksRepo.findDirectedRelationFrom.mockImplementation(
+      async (_tenantId: string, sourceIssueId: string) =>
+        sourceIssueId === issueA.id
+          ? relationRow({ type: 'duplicates', directed: true })
+          : null
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-duplicate-invalid',
+    })
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+  })
+
+  it('rejects a canonical issue that is already a directed duplicate', async () => {
+    issueLinksRepo.findDirectedRelationFrom.mockResolvedValue(
+      relationRow({ type: 'duplicates', directed: true })
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-duplicate-invalid',
+      httpStatus: 422,
+    })
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+
+  it('rejects marking an issue as its own duplicate', async () => {
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueA.id }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-self-link',
+      httpStatus: 400,
+    })
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+
+  it('rejects a stale expected revision before writing', async () => {
+    repository.retrieve.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === issueA.id
+          ? { ...issueA, revision: 3 }
+          : { ...issueB, revision: 1 }
+    )
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id, expectedRevision: 2 }
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-revision-conflict',
+      httpStatus: 409,
+    })
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
   })
 })
 

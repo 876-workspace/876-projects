@@ -6,6 +6,7 @@ import {
   createIssueRelationBodySchema,
   issueLinkIdParamsSchema,
   issueLinkParamsSchema,
+  markDuplicateBodySchema,
   scheduleSuggestionBodySchema,
   updateIssueDependencyBodySchema,
 } from './issue-links.schemas.js'
@@ -43,6 +44,20 @@ export async function removeRelation(req: Request, res: Response) {
       params.organizationId,
       params.issueRef,
       params.id,
+      mutationContext(req, res).actor
+    )
+  )
+}
+
+export async function markDuplicate(req: Request, res: Response) {
+  const params = issueLinkParamsSchema.parse(req.params)
+  const body = markDuplicateBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.markDuplicate(
+      params.organizationId,
+      params.issueRef,
+      body,
       mutationContext(req, res).actor
     )
   )

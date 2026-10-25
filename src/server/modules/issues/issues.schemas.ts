@@ -151,25 +151,71 @@ export type IssueOrder = z.infer<typeof issueOrderSchema>
 export type IssueWorkKind = z.infer<typeof issueWorkKindSchema>
 export type ListIssuesQuery = z.infer<typeof listIssuesQuerySchema>
 export type CreateIssueBody = z.infer<typeof createIssueBodySchema>
+export const createSubIssuesBodySchema = z.strictObject({
+  titles: z.array(z.string().trim().min(1).max(300)).min(1).max(50),
+})
+export type CreateSubIssuesBody = z.infer<typeof createSubIssuesBodySchema>
+export const reorderIssueBodySchema = z
+  .strictObject({
+    beforeIssueRef: z.string().trim().min(1).optional(),
+    afterIssueRef: z.string().trim().min(1).optional(),
+  })
+  .refine((body) => Boolean(body.beforeIssueRef || body.afterIssueRef), {
+    message: 'Choose at least one neighbouring issue.',
+  })
+export type ReorderIssueBody = z.infer<typeof reorderIssueBodySchema>
 export type UpdateIssueBody = z.infer<typeof updateIssueBodySchema>
 
 export const bulkIssueOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('set-status'), value: issueStatusSchema }),
-  z.strictObject({ type: z.literal('set-priority'), value: issuePrioritySchema }),
-  z.strictObject({ type: z.literal('set-assignee'), userId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-project'), projectId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-cycle'), cycleId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-estimate'), estimate: z.number().int().min(0).max(100).nullable() }),
-  z.strictObject({ type: z.literal('set-due-date'), dueDate: z.number().int().nullable() }),
-  z.strictObject({ type: z.literal('add-label'), labelId: z.string().trim().min(1) }),
-  z.strictObject({ type: z.literal('remove-label'), labelId: z.string().trim().min(1) }),
-  z.strictObject({ type: z.literal('set-parent'), parentIssueId: z.string().trim().min(1).nullable() }),
+  z.strictObject({
+    type: z.literal('set-priority'),
+    value: issuePrioritySchema,
+  }),
+  z.strictObject({
+    type: z.literal('set-assignee'),
+    userId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-project'),
+    projectId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-cycle'),
+    cycleId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-estimate'),
+    estimate: z.number().int().min(0).max(100).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-due-date'),
+    dueDate: z.number().int().nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('add-label'),
+    labelId: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    type: z.literal('remove-label'),
+    labelId: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    type: z.literal('set-parent'),
+    parentIssueId: z.string().trim().min(1).nullable(),
+  }),
   z.strictObject({ type: z.literal('archive') }),
 ])
 
 export const bulkUpdateIssuesBodySchema = z.strictObject({
-  issueIds: z.array(z.string().trim().min(1)).min(1).max(100)
-    .refine((ids) => new Set(ids).size === ids.length, 'Issue IDs must be unique.'),
+  issueIds: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'Issue IDs must be unique.'
+    ),
   operations: z.array(bulkIssueOperationSchema).min(1).max(10),
   expectedRevisions: z.record(z.string(), z.number().int().min(0)).optional(),
 })

@@ -12,6 +12,7 @@ export type CreateRelationParams = {
   sourceIssueId: string
   targetIssueId: string
   type: string
+  directed: boolean
   createdBy: string | null
   createdAt: bigint
 }
@@ -84,13 +85,26 @@ export async function findRelationBetween(
   return row as unknown as IssueRelationRow | null
 }
 
+export async function findDirectedRelationFrom(
+  tenantId: string,
+  sourceIssueId: string,
+  type: string,
+  client: IssueLinkClient = prisma
+): Promise<IssueRelationRow | null> {
+  const row = await client.issueRelation.findFirst({
+    where: { tenantId, sourceIssueId, type, directed: true },
+  })
+  return row as unknown as IssueRelationRow | null
+}
+
 export async function findUnorderedRelation(
   tenantId: string,
   firstIssueId: string,
   secondIssueId: string,
-  type: string
+  type: string,
+  client: IssueLinkClient = prisma
 ): Promise<IssueRelationRow | null> {
-  const row = await prisma.issueRelation.findFirst({
+  const row = await client.issueRelation.findFirst({
     where: {
       tenantId,
       type,
@@ -243,6 +257,7 @@ export async function listRelationsForIssues(
       sourceIssueId: true,
       targetIssueId: true,
       type: true,
+      directed: true,
       createdBy: true,
       createdAt: true,
     },

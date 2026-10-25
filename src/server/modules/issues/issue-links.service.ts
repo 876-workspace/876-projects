@@ -1,8 +1,10 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as automation from '../automation/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { issueLifecycle } from './issue-lifecycle.js'
 import * as issuesRepository from './issues.repository.js'
 import * as repository from './issue-links.repository.js'
 import type { DependencyWithPredecessor } from './issue-links.repository.js'
@@ -10,6 +12,7 @@ import type { IssueActor } from './issue-authorization.js'
 import type {
   CreateIssueDependencyBody,
   CreateIssueRelationBody,
+  MarkDuplicateBody,
   UpdateIssueDependencyBody,
 } from './issue-links.schemas.js'
 import {
@@ -168,6 +171,7 @@ export async function createRelation(
         sourceIssueId,
         targetIssueId,
         type: body.type,
+        directed: false,
         createdBy: body.actorUserId ?? null,
         createdAt: timestamp,
       },
@@ -191,6 +195,270 @@ export async function createRelation(
     return created
   })
   return { data: serializeIssueRelation(row), error: null }
+}
+
+export type SerializedMarkDuplicate = {
+  relation: SerializedIssueRelation
+  duplicate: {
+    id: string
+    identifier: string
+    status: string
+    revision: number
+  }
+  canonical: { id: string; identifier: string }
+  statusChanged: boolean
+  canceledStateKey: string | null
+}
+
+class MarkDuplicateAbort extends Error {
+  constructor(readonly projectsError: ProjectsError) {
+    super(projectsError.message)
+  }
+}
+
+/**
+ * Marks a duplicate without deleting it.
+ *
+ * The relation is directed (source = duplicate, target = canonical). Legacy
+ * `duplicates` rows stay undirected and are never rewritten by this action.
+ */
+export async function markDuplicate(
+  organizationId: string,
+  issueRef: string,
+  body: MarkDuplicateBody,
+  actor?: IssueActor
+): Promise<ServiceResult<SerializedMarkDuplicate>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error || !resolved.tenant)
+    return { data: null, error: resolved.error }
+  const tenantId = resolved.tenant.id
+  const duplicate = await resolveAnchorIssue(tenantId, issueRef)
+  if (!duplicate || duplicate.archivedAt != null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  const canonical = await resolveAnchorIssue(tenantId, body.canonicalIssueRef)
+  if (!canonical || canonical.archivedAt != null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  if (duplicate.id === canonical.id)
+    return { data: null, error: getError('projects/issue-self-link') }
+
+  const existing = await repository.findUnorderedRelation(
+    tenantId,
+    duplicate.id,
+    canonical.id,
+    'duplicates'
+  )
+  if (existing)
+    return { data: null, error: getError('projects/issue-relation-exists') }
+  if (
+    await repository.findDirectedRelationFrom(
+      tenantId,
+      canonical.id,
+      'duplicates'
+    )
+  )
+    return { data: null, error: getError('projects/issue-duplicate-invalid') }
+
+  const states = await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { data: null, error: states.error }
+  const canceledState =
+    states.data
+      .filter(
+        (state) => state.category === 'canceled' && state.archivedAt === null
+      )
+      .sort(
+        (a, b) => a.position - b.position || a.key.localeCompare(b.key)
+      )[0] ?? null
+
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const result = await issuesRepository.transaction(async (tx) => {
+      // Lock both rows in id order so opposite concurrent marks can't deadlock.
+      const lockedRows = new Map<string, IssueRow | null>()
+      for (const id of [duplicate.id, canonical.id].sort())
+        lockedRows.set(id, await tx.retrieveIssueForUpdate(tenantId, id))
+      const lockedDuplicate = lockedRows.get(duplicate.id) ?? null
+      const lockedCanonical = lockedRows.get(canonical.id) ?? null
+      if (
+        !lockedDuplicate ||
+        lockedDuplicate.deletedAt !== null ||
+        lockedDuplicate.archivedAt != null
+      )
+        throw new MarkDuplicateAbort(getError('projects/issue-not-found'))
+      if (
+        body.expectedRevision !== undefined &&
+        (lockedDuplicate.revision ?? 0) !== body.expectedRevision
+      )
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-revision-conflict', {
+            param: 'expectedRevision',
+            details: {
+              expectedRevision: body.expectedRevision,
+              currentRevision: lockedDuplicate.revision ?? 0,
+            },
+          })
+        )
+      if (
+        !lockedCanonical ||
+        lockedCanonical.deletedAt !== null ||
+        lockedCanonical.archivedAt != null
+      )
+        throw new MarkDuplicateAbort(getError('projects/issue-not-found'))
+
+      const currentRelation = await repository.findUnorderedRelation(
+        tenantId,
+        lockedDuplicate.id,
+        lockedCanonical.id,
+        'duplicates',
+        tx.transactionClient
+      )
+      if (currentRelation)
+        throw new MarkDuplicateAbort(getError('projects/issue-relation-exists'))
+      const canonicalDuplicate = await repository.findDirectedRelationFrom(
+        tenantId,
+        lockedCanonical.id,
+        'duplicates',
+        tx.transactionClient
+      )
+      if (canonicalDuplicate)
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-duplicate-invalid')
+        )
+      // A duplicate points at exactly one canonical issue.
+      if (
+        await repository.findDirectedRelationFrom(
+          tenantId,
+          lockedDuplicate.id,
+          'duplicates',
+          tx.transactionClient
+        )
+      )
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-duplicate-invalid')
+        )
+
+      const relation = await repository.createRelation(
+        {
+          id: generateId('issueRelation'),
+          tenantId,
+          sourceIssueId: lockedDuplicate.id,
+          targetIssueId: lockedCanonical.id,
+          type: 'duplicates',
+          directed: true,
+          createdBy:
+            body.actorUserId ??
+            (actor?.type === 'user' ? (actor.id ?? null) : null),
+          createdAt: timestamp,
+        },
+        tx.transactionClient
+      )
+
+      const statusChanged =
+        canceledState !== null && lockedDuplicate.status !== canceledState.key
+      let updated = lockedDuplicate
+      if (statusChanged && canceledState) {
+        const lifecycle = issueLifecycle(canceledState.category, timestamp)
+        updated = await tx.updateIssue(lockedDuplicate.id, {
+          status: canceledState.key,
+          workflowStateId: canceledState.id,
+          completedAt: lifecycle.completedAt,
+          canceledAt: lifecycle.canceledAt,
+          updatedAt: timestamp,
+        })
+        await tx.createEvent({
+          id: generateId('issueEvent'),
+          tenantId,
+          issueId: lockedDuplicate.id,
+          ...linkActor(actor),
+          type: 'status-changed',
+          fromValue: lockedDuplicate.status,
+          toValue: canceledState.key,
+          createdAt: timestamp,
+        })
+        await automation.appendOutboxEvent(tx.transactionClient, {
+          tenantId,
+          type: 'work-item.state-changed',
+          subjectType: 'work-item',
+          subjectId: lockedDuplicate.id,
+          payload: {
+            organizationId,
+            projectId: lockedDuplicate.projectId,
+            fromStatus: lockedDuplicate.status,
+            toStatus: canceledState.key,
+          },
+          causationDepth: 0,
+        })
+      }
+
+      const metadata = {
+        relationId: relation.id,
+        duplicateIssueId: lockedDuplicate.id,
+        canonicalIssueId: lockedCanonical.id,
+        statusChanged,
+        previousStatus: lockedDuplicate.status,
+        status: updated.status,
+        canceledStateKey: canceledState?.key ?? null,
+      }
+      await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId,
+        issueId: lockedDuplicate.id,
+        ...linkActor(actor),
+        type: 'duplicate-marked',
+        fromValue: null,
+        toValue: lockedCanonical.identifier,
+        metadata,
+        createdAt: timestamp,
+      })
+      await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId,
+        issueId: lockedCanonical.id,
+        ...linkActor(actor),
+        type: 'duplicate-marked',
+        fromValue: null,
+        toValue: lockedDuplicate.identifier,
+        metadata,
+        createdAt: timestamp,
+      })
+
+      return {
+        relation,
+        updated,
+        statusChanged,
+        canceledStateKey: canceledState?.key ?? null,
+      }
+    })
+
+    return {
+      data: {
+        relation: serializeIssueRelation(result.relation),
+        duplicate: {
+          id: result.updated.id,
+          identifier: result.updated.identifier,
+          status: result.updated.status,
+          revision: result.updated.revision ?? 0,
+        },
+        canonical: {
+          id: canonical.id,
+          identifier: canonical.identifier,
+        },
+        statusChanged: result.statusChanged,
+        canceledStateKey: result.canceledStateKey,
+      },
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof MarkDuplicateAbort)
+      return { data: null, error: error.projectsError }
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    )
+      return { data: null, error: getError('projects/issue-relation-exists') }
+    throw error
+  }
 }
 
 export async function removeRelation(

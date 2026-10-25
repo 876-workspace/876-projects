@@ -146,6 +146,34 @@ export type IssueTransactionClient = Omit<
   '$connect' | '$disconnect' | '$extends' | '$on' | '$transaction' | '$use'
 >
 
+export type IssueOrderScopeRow = {
+  id: string
+  identifier: string
+  position: number
+}
+
+/** Manual order is scoped to the tenant, project and parent issue. */
+export async function listIssueOrderScope(
+  tenantId: string,
+  projectId: string | null,
+  parentIssueId: string | null,
+  excludeIssueId: string | null,
+  client: Pick<typeof prisma, 'issue'> = prisma
+): Promise<IssueOrderScopeRow[]> {
+  return client.issue.findMany({
+    where: {
+      tenantId,
+      projectId,
+      parentIssueId,
+      deletedAt: null,
+      archivedAt: null,
+      ...(excludeIssueId ? { id: { not: excludeIssueId } } : {}),
+    },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, identifier: true, position: true },
+  })
+}
+
 export type TransactionRepo = {
   transactionClient: IssueTransactionClient
   retrieveIssueForUpdate: (
@@ -570,9 +598,9 @@ export async function listIssuesDueBetween(
 }
 
 export function createIssueTransaction(
-  txPrisma: Prisma.TransactionClient
+  txPrisma: IssueTransactionClient
 ): TransactionRepo {
-  const transactionClient = txPrisma as IssueTransactionClient
+  const transactionClient = txPrisma
   const txRepo: TransactionRepo = {
     transactionClient,
     retrieveIssueForUpdate: async (tenantId, issueRef) => {
@@ -799,7 +827,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 
 /** PostgreSQL upsert locks the prefix row until the Issue transaction commits. */
 async function allocatePrefix(
-  tx: Prisma.TransactionClient,
+  tx: IssueTransactionClient,
   tenantId: string,
   prefix: string
 ) {
