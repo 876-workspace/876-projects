@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 
 import type { HostEnvironment } from '../env.js'
+import { syncAllHarnesses } from '../sync.js'
 import {
   DEFAULT_API_URL,
   DEFAULT_PROJECTS_API_URL,
@@ -12,6 +13,7 @@ import {
 } from './credentials.js'
 import { commandConnect, type ConnectOptions } from './connect.js'
 import { renderCheck, runDoctor } from './doctor.js'
+import { HOOK_TIMEOUT_SECONDS } from './hook-config.js'
 import { HOOK_HARNESSES, type HookHarness } from './hook-normalize.js'
 import { runHook } from './hook-run.js'
 import {
@@ -33,6 +35,9 @@ export interface IntegrationIo {
 }
 
 export const INTEGRATION_COMMANDS = ['login', 'setup', 'doctor', 'hook', 'connect']
+
+/** Margin under the harness hook timeout for process start and exit. */
+const HOOK_DEADLINE_MS = (HOOK_TIMEOUT_SECONDS - 3) * 1000
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name)
@@ -198,16 +203,27 @@ export async function runIntegrationCommand(
       return checks.every((c) => c.ok) ? 0 : 1
     }
     case 'hook': {
-      // Never blocks the harness: always exit 0, stdout only for injection.
+      // Never blocks the harness: always exit 0 within the hook budget,
+      // stdout only for injection. A slow API loses this event, not the turn.
       try {
         const [harness, event] = args
         if (!HOOK_HARNESSES.includes(harness as HookHarness) || !event) return 0
-        const out = await runHook(
-          harness as HookHarness,
-          event,
-          await io.readStdin(),
-          { homeDir: env.homeDir, env: io.env }
-        )
+        const work = (async () => {
+          // Self-heal: a session start repairs MCP registrations that
+          // cannot launch (a moved checkout, a workspace-relative command).
+          if (/^session[._-]?(start|created)$/i.test(event))
+            await syncAllHarnesses(env, { repairOnly: true }).catch(() => {})
+          return runHook(harness as HookHarness, event, await io.readStdin(), {
+            homeDir: env.homeDir,
+            env: io.env,
+          })
+        })()
+        const out = await Promise.race([
+          work,
+          new Promise<null>((done) =>
+            setTimeout(done, HOOK_DEADLINE_MS, null).unref()
+          ),
+        ])
         if (out) io.log(out)
       } catch {
         // swallow

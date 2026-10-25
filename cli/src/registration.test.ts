@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
-import { canonicalEntry, registrationStatus } from './registration.js'
+import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import {
+  canonicalEntry,
+  entryLaunchProblem,
+  registrationStatus,
+} from './registration.js'
+
+const WORKSPACE_SCRIPT = {
+  command: 'pnpm',
+  args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
+}
+
+function codexConfig(command: string, args: string[]): string {
+  const q = (value: string) => JSON.stringify(value)
+  return `[mcp_servers.876-projects]\ncommand = ${q(command)}\nargs = [${args.map(q).join(', ')}]\n`
+}
 
 describe('registrationStatus', () => {
   it.each(['claude', 'gemini', 'cline', 'agy'] as const)(
@@ -14,8 +29,14 @@ describe('registrationStatus', () => {
         registrationStatus(config({ ...entry, disabled: true }), harness)
       ).toBe('missing')
       expect(
-        registrationStatus(config({ ...entry, command: 'untrusted' }), harness)
-      ).toBe('missing')
+        registrationStatus(
+          config({ command: 'untrusted-not-on-path', args: [] }),
+          harness
+        )
+      ).toBe('broken')
+      expect(registrationStatus(config(WORKSPACE_SCRIPT), harness)).toBe(
+        'broken'
+      )
       expect(
         registrationStatus(
           JSON.stringify({ description: '876-projects' }),
@@ -33,7 +54,7 @@ describe('registrationStatus', () => {
       'registered'
     )
     expect(registrationStatus(config(canonicalEntry(false)), 'opencode')).toBe(
-      'missing'
+      'broken'
     )
     expect(
       registrationStatus(
@@ -46,19 +67,58 @@ describe('registrationStatus', () => {
     )
   })
 
-  it('parses Codex tables and rejects disabled, incomplete, commented and malformed entries', () => {
-    const config =
-      '[mcp_servers.876-projects]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+  it('parses Codex tables and rejects disabled, broken, commented and malformed entries', () => {
+    const config = codexConfig(
+      CANONICAL_PROJECTS_MCP.command,
+      CANONICAL_PROJECTS_MCP.args
+    )
     expect(registrationStatus(config, 'codex')).toBe('registered')
     expect(registrationStatus(`${config}enabled = false\n`, 'codex')).toBe(
       'missing'
     )
     expect(
-      registrationStatus(config.replace('"--silent", ', ''), 'codex')
-    ).toBe('missing')
+      registrationStatus(
+        codexConfig(WORKSPACE_SCRIPT.command, WORKSPACE_SCRIPT.args),
+        'codex'
+      )
+    ).toBe('broken')
     expect(registrationStatus('# 876-projects\n', 'codex')).toBe('missing')
     expect(registrationStatus(`${config}invalid = [`, 'codex')).toBe(
       'unreadable'
     )
+  })
+})
+
+describe('entryLaunchProblem', () => {
+  it('accepts launches that work from any directory', () => {
+    expect(entryLaunchProblem(canonicalEntry(false), false)).toBeNull()
+    expect(entryLaunchProblem(canonicalEntry(true), true)).toBeNull()
+    expect(
+      entryLaunchProblem(
+        { command: 'npx', args: ['-y', '@876/projects-mcp'] },
+        false
+      )
+    ).toBeNull()
+    expect(
+      entryLaunchProblem({ command: process.execPath, args: [] }, false)
+    ).toBeNull()
+  })
+
+  it('names why a launch cannot start', () => {
+    expect(entryLaunchProblem(WORKSPACE_SCRIPT, false)).toMatch(
+      /only works inside the 876 Projects checkout/
+    )
+    expect(
+      entryLaunchProblem({ command: '/nonexistent/876-projects-mcp' }, false)
+    ).toMatch(/does not exist/)
+    expect(
+      entryLaunchProblem(
+        { command: process.execPath, args: ['/nonexistent/dist/index.js'] },
+        false
+      )
+    ).toMatch(/does not exist/)
+    expect(
+      entryLaunchProblem({ command: 'node', args: ['dist/index.js'] }, false)
+    ).toMatch(/does not exist/)
   })
 })

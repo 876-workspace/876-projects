@@ -85,7 +85,7 @@ describe('discoverHarnesses', () => {
     await mkdir(join(homeDir, '.codex'), { recursive: true })
     await writeFile(
       join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers.876-projects]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+      '[mcp_servers.876-projects]\ncommand = "npx"\nargs = ["-y", "@876/projects-mcp"]\n'
     )
     const detections = await discoverHarnesses(env)
     const codex = detections.find((detection) => detection.id === 'codex')

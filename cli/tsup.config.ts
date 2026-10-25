@@ -24,7 +24,9 @@ export default defineConfig({
   target: 'node22',
   platform: 'node',
   sourcemap: true,
-  clean: true,
+  // Harness hooks run dist/cli.js while it rebuilds; cleaning first leaves a
+  // window with no entry, and every hook in it fails past its 10 s budget.
+  clean: false,
   noExternal: ['@876/projects'],
   define: {
     __AGENT_RUNTIME_VERSION__: JSON.stringify(

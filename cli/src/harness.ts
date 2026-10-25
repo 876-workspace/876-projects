@@ -4,7 +4,7 @@ export type HarnessId =
   'claude' | 'codex' | 'opencode' | 'cline' | 'gemini' | 'agy'
 
 export type HarnessMcpState =
-  'registered' | 'missing' | 'unreadable' | 'not-installed'
+  'registered' | 'broken' | 'missing' | 'unreadable' | 'not-installed'
 
 export interface HarnessDetection {
   id: HarnessId

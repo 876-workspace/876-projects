@@ -29,6 +29,8 @@ function mcpLabel(state: HarnessMcpState): string {
   switch (state) {
     case 'registered':
       return 'registered'
+    case 'broken':
+      return 'broken launch (run eight76 mcp sync)'
     case 'missing':
       return 'missing'
     case 'unreadable':
@@ -95,6 +97,9 @@ async function commandStatus(
   const unreadable = installed.filter(
     (detection) => detection.projectsMcp === 'unreadable'
   )
+  const broken = installed.filter(
+    (detection) => detection.projectsMcp === 'broken'
+  )
   if (json) {
     out.log(
       JSON.stringify(
@@ -105,6 +110,7 @@ async function commandStatus(
             (detection) => detection.projectsMcp === 'registered'
           ).length,
           missing: missing.map((detection) => detection.id),
+          broken: broken.map((detection) => detection.id),
           unreadable: unreadable.map((detection) => detection.id),
         },
         null,
@@ -131,6 +137,7 @@ async function commandDoctor(
   const problems = installed.filter(
     (detection) =>
       detection.projectsMcp === 'missing' ||
+      detection.projectsMcp === 'broken' ||
       detection.projectsMcp === 'unreadable'
   )
   const provenance = agentRuntimeProvenance()

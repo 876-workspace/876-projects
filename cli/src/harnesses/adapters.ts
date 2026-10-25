@@ -2,14 +2,17 @@ import { join } from 'node:path'
 
 import type { HostEnvironment } from '../env.js'
 import type { HarnessAdapter, HarnessDetection, HarnessId } from '../harness.js'
-import { registrationStatus } from '../registration.js'
+import {
+  registrationStatus,
+  type RegistrationState,
+} from '../registration.js'
 import { fileExists, findBinary, readTextFile } from './shared.js'
 
 async function configStatus(
   configPaths: string[],
   harness: HarnessId
 ): Promise<{
-  state: 'registered' | 'missing' | 'unreadable'
+  state: RegistrationState
   detail?: string
 }> {
   for (const path of configPaths) {
@@ -18,7 +21,10 @@ async function configStatus(
     if (text === null) return { state: 'unreadable', detail: path }
     const state = registrationStatus(text, harness)
     if (state !== 'missing')
-      return { state, detail: state === 'unreadable' ? path : undefined }
+      return {
+        state,
+        detail: state === 'unreadable' || state === 'broken' ? path : undefined,
+      }
   }
   return { state: 'missing' }
 }

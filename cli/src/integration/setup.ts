@@ -2,9 +2,16 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { applyEdits, modify, parse } from 'jsonc-parser'
+import { parse as parseToml } from 'smol-toml'
 
+import {
+  checkoutMcpLaunch,
+  resolveMcpLaunch,
+  type McpLaunch,
+} from '../canonical.js'
 import type { HostEnvironment } from '../env.js'
 import { fileExists, findBinary } from '../harnesses/shared.js'
+import { entryLaunchProblem } from '../registration.js'
 import {
   hooksPresent,
   mergeHooks,
@@ -123,23 +130,12 @@ export async function detectTargets(
   return found
 }
 
-export interface McpLaunch {
-  command: string
-  args: string[]
-}
+export type { McpLaunch }
 
 export function mcpLaunch(local: { repoRoot: string } | null): McpLaunch {
-  const override = process.env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
-  if (override?.[0]) return { command: override[0], args: override.slice(1) }
-  return local
-    ? {
-        command: 'node',
-        args: [
-          '--conditions=react-server',
-          join(local.repoRoot, 'mcp', 'dist', 'index.js'),
-        ],
-      }
-    : { command: 'npx', args: ['-y', '@876/projects-mcp'] }
+  if (local && !process.env.EIGHT76_MCP_COMMAND?.trim())
+    return checkoutMcpLaunch(local.repoRoot)
+  return resolveMcpLaunch()
 }
 
 /** How hooks invoke the CLI: local dist, an installed binary, else npx. */
@@ -223,6 +219,28 @@ export function applyMcpEntry(
   }
   const text = jsonBase(before)
   return setJson(text, [mcpKey(id), MCP_SERVER_NAME], mcpEntryFor(id, launch))
+}
+
+/** Why a present entry cannot launch from any directory, else `null`. */
+export function mcpEntryProblem(
+  id: SetupHarnessId,
+  text: string | null
+): string | null {
+  if (text === null) return null
+  let entry: unknown
+  try {
+    const parsed = (id === 'codex' ? parseToml(text) : parse(text)) as
+      | Record<string, Record<string, unknown> | undefined>
+      | undefined
+    entry = parsed?.[id === 'codex' ? 'mcp_servers' : mcpKey(id)]?.[
+      MCP_SERVER_NAME
+    ]
+  } catch {
+    return null
+  }
+  return entry === undefined
+    ? null
+    : entryLaunchProblem(entry, id === 'opencode')
 }
 
 export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
