@@ -2,8 +2,11 @@ import { z } from 'zod'
 import { sendClientRequest } from '@876/core/client'
 import { create876PlatformClient } from '@876/core/platform'
 import type { HumanPrincipal, TeamFlag } from '@876/projects/teams'
+import { getLogger } from './logger.js'
 import { serviceCredential } from './service-credential.js'
 import { SessionIdentityUnavailable } from './session-verifier.js'
+
+const log = getLogger('team-identity')
 
 const membership = z.object({
   id: z.string(),
@@ -150,9 +153,15 @@ export function teamPrincipal(
   }
 }
 const FLAG_CACHE_TTL_MS = 30_000
+// Core denies an unscoped key with api-key codes before reaching the handler.
+const FLAG_DENIAL_CODES = new Set([
+  'auth/forbidden',
+  'api-key/insufficient-scope',
+  'api-key/boundary-denied',
+])
 const flagCache = new Map<string, { flags: Set<TeamFlag>; expiresAt: number }>()
 
-/** Only successful evaluations are cached; Core failures still fail closed. */
+/** Cache evaluations and forbidden fallbacks for 30s; other Core failures fail closed. */
 export async function resolveTeamFlags(
   organizationId: string
 ): Promise<Set<TeamFlag>> {
@@ -184,7 +193,17 @@ async function evaluateTeamFlags(
     appSlug: '876-projects',
     includeGlobal: false,
   })
-  if (result.error) throw new SessionIdentityUnavailable()
+  if (result.error) {
+    // The platform client exposes Core's code/message, without the HTTP status.
+    if (FLAG_DENIAL_CODES.has(result.error.code)) {
+      log.warn(
+        { organizationId, code: result.error.code },
+        'teams.flags.forbidden'
+      )
+      return new Set()
+    }
+    throw new SessionIdentityUnavailable()
+  }
   return new Set(
     result.data.data
       .filter((feature) => feature.enabled)
