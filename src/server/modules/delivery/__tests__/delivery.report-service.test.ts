@@ -138,6 +138,23 @@ function create(overrides: Record<string, unknown> = {}) {
 }
 
 describe('execution report domain', () => {
+  it('defaults research reports from the brief kind and marks zero sources unsourced', async () => {
+    store.briefKind = 'research'
+    const result = await create({ status: 'final', result: 'completed' })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ kind: 'research', sourcing: 'unsourced', verifiedSourceCount: 0, unverifiedSourceCount: 0 })
+  })
+
+  it('validates research sources on submit and counts verified assertions', async () => {
+    store.briefKind = 'research'
+    const malformed = await create({ artifactType: 'research-sources', artifactMetadata: { sources: [{ url: 'bad', verified: 'yes' }] } })
+    expect(malformed.error?.code).toBe('projects/invalid-request')
+    expect(rows).toHaveLength(0)
+    const source = { url: 'https://example.com/research', title: 'Reference', claim: 'A bounded claim', verified: true }
+    const result = await create({ artifactType: 'research-sources', artifactMetadata: { sources: [source, { ...source, verified: false }] } })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ kind: 'research', sourcing: 'sourced', verifiedSourceCount: 1, unverifiedSourceCount: 1, artifactMetadata: { sources: [source, { ...source, verified: false }] } })
+  })
   it('enforces final result inside the service independently of HTTP validation', async () => {
     const result = await service.createExecutionReport('org_1', 'agex_1', {
       bodyMarkdown: 'Missing result',

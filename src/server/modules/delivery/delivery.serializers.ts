@@ -1,5 +1,8 @@
 import {
   runStatusSchema,
+  briefKindSchema,
+  researchSourcesSchema,
+  type BriefKind,
   executionReportSchema,
   executionReportSummarySchema,
   runPlanAdoptionSchema,
@@ -26,6 +29,16 @@ import {
 type DbTime = bigint | number
 type NullableDbTime = bigint | number | null
 
+function sourceCounts(kind: string, metadata: unknown) {
+  const parsed = researchSourcesSchema.safeParse(metadata)
+  const sources = parsed.success ? parsed.data.sources : []
+  return {
+    ...(kind === 'research' ? { sourcing: sources.length ? 'sourced' : 'unsourced' } : {}),
+    verifiedSourceCount: sources.filter((source) => source.verified).length,
+    unverifiedSourceCount: sources.filter((source) => !source.verified).length,
+  }
+}
+
 export function serializeExecutionReport(
   row: ExecutionReportRow
 ): ExecutionReport {
@@ -37,6 +50,7 @@ export function serializeExecutionReport(
       : null
   return executionReportSchema.parse({
     ...row,
+    ...sourceCounts(row.kind, row.artifactMetadata),
     artifactMetadata: metadata,
     object: 'projects.execution-report',
     submittedAt: fromDbUnixSeconds(row.submittedAt),
@@ -53,6 +67,7 @@ export function serializeExecutionReportSummary(
   const { run, ...attribution } = execution
   return executionReportSummarySchema.parse({
     ...report,
+    ...sourceCounts(report.kind, report.artifactMetadata),
     ...attribution,
     object: 'projects.execution-report',
     runId: run.id,
@@ -146,6 +161,7 @@ export type RunStepRow = {
 }
 
 export type BriefRow = {
+  kind?: string
   id: string
   tenantId: string
   runId: string
@@ -377,6 +393,7 @@ export type SerializedRunStep = {
 }
 
 export type SerializedBrief = {
+  kind: BriefKind
   object: 'projects.brief'
   id: string
   tenantId: string
@@ -616,6 +633,7 @@ export function serializeRunStep(row: RunStepRow): SerializedRunStep {
 
 export function serializeBrief(row: BriefRow): SerializedBrief {
   return {
+    kind: briefKindSchema.parse(row.kind ?? 'implementation'),
     object: 'projects.brief',
     id: row.id,
     tenantId: row.tenantId,

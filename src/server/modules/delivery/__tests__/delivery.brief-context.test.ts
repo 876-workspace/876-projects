@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  brief: { id: 'brief', runId: 'run', kind: 'implementation', predecessorBriefId: 'research', key: 'implement', title: 'Implement', bodyMarkdown: 'Build from research', status: 'draft', stepId: null, scopePaths: [], forbiddenPaths: [], recommendedCapability: null, position: 1 },
+  predecessor: vi.fn(),
+  comments: vi.fn(),
+}))
+vi.mock('../../tenants/index.js', () => ({ resolveTenant: async () => ({ id: 'tenant' }) }))
+vi.mock('../delivery.service.js', () => ({
+  requireDeliveryEnabled: async () => null,
+  resolveRun: async () => ({ data: { id: 'run', issueId: 'issue', title: 'Run', number: 1, status: 'planning', strategy: 'delegated', targets: [] }, error: null }),
+}))
+vi.mock('../../issues/index.js', () => ({ retrieve: async () => ({ data: { id: 'issue', identifier: 'P-1', title: 'Issue', description: 'Description' }, error: null }) }))
+vi.mock('../../comments/index.js', () => ({ list: mocks.comments }))
+vi.mock('../delivery.report-repository.js', () => ({ latestFinalReportForBrief: mocks.predecessor }))
+vi.mock('../delivery.repository.js', () => ({
+  retrieveBrief: async () => mocks.brief,
+  listStepsByRun: async () => [], listBriefsByRun: async () => [mocks.brief], listDecisionsByRun: async () => [],
+  listDependenciesByRun: async () => [], listCriteriaByIssue: async () => [], listChecksByRun: async () => [],
+}))
+vi.mock('../delivery.serializers.js', () => ({
+  serializeBrief: (row: unknown) => row, serializeRun: (row: unknown) => row,
+  serializeRunStep: (row: unknown) => row, serializeDecision: (row: unknown) => row,
+  serializeRunDependency: (row: unknown) => row, serializeAcceptanceCriterion: (row: unknown) => row,
+  serializeVerification: (row: unknown) => row,
+}))
+const { getBriefContext } = await import('../delivery.context-service.js')
+
+describe('delegate pull context', () => {
+  it('includes comments, predecessor final summary and expected kind contract', async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [{ id: 'comment', body: 'Use the verified findings.' }] }, error: null })
+    mocks.predecessor.mockResolvedValue({ id: 'report', kind: 'research', summary: 'Use the documented pull contract.', result: 'completed' })
+    const result = await getBriefContext('org', 'brief')
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      issue: { id: 'issue' }, brief: { id: 'brief', kind: 'implementation' },
+      comments: [{ id: 'comment' }],
+      predecessorReport: { id: 'report', kind: 'research', summary: 'Use the documented pull contract.', result: 'completed' },
+      reportContract: { kind: 'implementation', requiredSections: ['Changes', 'Verification', 'Remaining risks'] },
+    })
+    expect(result.data?.markdown).toContain('Use the documented pull contract.')
+    expect(result.data?.markdown).toContain('Use the verified findings.')
+    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'research')
+  })
+})
