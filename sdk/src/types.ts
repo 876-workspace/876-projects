@@ -1,5 +1,9 @@
 export * from './types/agent-sessions.js'
-import { briefKindSchema, reportContractSchema, type BriefKind } from './brief-kind.js'
+import {
+  briefKindSchema,
+  reportContractSchema,
+  type BriefKind,
+} from './brief-kind.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
 import {
   projectIdentitySchema,
@@ -353,9 +357,7 @@ export const workBreakdownGoalSchema = z.object({
   taskLists: z.array(workBreakdownTaskListSchema),
   unlistedIssues: z.array(workBreakdownIssueSchema),
 })
-export type WorkBreakdownGoal = z.infer<
-  typeof workBreakdownGoalSchema
->
+export type WorkBreakdownGoal = z.infer<typeof workBreakdownGoalSchema>
 
 export const workBreakdownSchema = z.object({
   object: z.literal('work-breakdown'),
@@ -689,6 +691,7 @@ export const issueRelationSchema = z.object({
   sourceIssueId: z.string(),
   targetIssueId: z.string(),
   type: issueRelationTypeSchema,
+  directed: z.boolean(),
   createdBy: z.string().nullable(),
   createdAt: z.number(),
 })
@@ -918,6 +921,29 @@ export type IssueEventList = z.infer<typeof issueEventListSchema>
 
 export const issueRelationListSchema = createListSchema(issueRelationSchema)
 export type IssueRelationList = z.infer<typeof issueRelationListSchema>
+
+export const markDuplicateResultSchema = z.object({
+  relation: issueRelationSchema,
+  duplicate: z.object({
+    id: z.string(),
+    identifier: z.string(),
+    status: z.string(),
+    revision: z.number(),
+  }),
+  canonical: z.object({
+    id: z.string(),
+    identifier: z.string(),
+  }),
+  statusChanged: z.boolean(),
+  canceledStateKey: z.string().nullable(),
+})
+export type MarkDuplicateResult = z.infer<typeof markDuplicateResultSchema>
+
+export const reorderIssueResultSchema = z.object({
+  issue: issueSchema,
+  renumbered: z.boolean(),
+})
+export type ReorderIssueResult = z.infer<typeof reorderIssueResultSchema>
 
 export const commentListSchema = createListSchema(commentSchema)
 export type CommentList = z.infer<typeof commentListSchema>
@@ -1261,28 +1287,79 @@ export interface UpdateIssueInput {
 }
 
 export const bulkIssueOperationSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('set-status'), value: workflowStateKeySchema }),
-  z.strictObject({ type: z.literal('set-priority'), value: issuePrioritySchema }),
-  z.strictObject({ type: z.literal('set-assignee'), userId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-project'), projectId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-cycle'), cycleId: z.string().trim().min(1).nullable() }),
-  z.strictObject({ type: z.literal('set-estimate'), estimate: z.number().int().min(0).max(100).nullable() }),
-  z.strictObject({ type: z.literal('set-due-date'), dueDate: z.number().int().nullable() }),
-  z.strictObject({ type: z.literal('add-label'), labelId: z.string().trim().min(1) }),
-  z.strictObject({ type: z.literal('remove-label'), labelId: z.string().trim().min(1) }),
-  z.strictObject({ type: z.literal('set-parent'), parentIssueId: z.string().trim().min(1).nullable() }),
+  z.strictObject({
+    type: z.literal('set-status'),
+    value: workflowStateKeySchema,
+  }),
+  z.strictObject({
+    type: z.literal('set-priority'),
+    value: issuePrioritySchema,
+  }),
+  z.strictObject({
+    type: z.literal('set-assignee'),
+    userId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-project'),
+    projectId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-cycle'),
+    cycleId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-estimate'),
+    estimate: z.number().int().min(0).max(100).nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('set-due-date'),
+    dueDate: z.number().int().nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('add-label'),
+    labelId: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    type: z.literal('remove-label'),
+    labelId: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    type: z.literal('set-parent'),
+    parentIssueId: z.string().trim().min(1).nullable(),
+  }),
   z.strictObject({ type: z.literal('archive') }),
 ])
 
 export const bulkUpdateIssuesInputSchema = z.strictObject({
-  issueIds: z.array(z.string().trim().min(1)).min(1).max(100)
-    .refine((ids) => new Set(ids).size === ids.length, 'Issue IDs must be unique.'),
+  issueIds: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'Issue IDs must be unique.'
+    ),
   operations: z.array(bulkIssueOperationSchema).min(1).max(10),
   expectedRevisions: z.record(z.string(), z.number().int().min(0)).optional(),
 })
 
 export type BulkIssueOperation = z.infer<typeof bulkIssueOperationSchema>
 export type BulkUpdateIssuesInput = z.infer<typeof bulkUpdateIssuesInputSchema>
+
+export interface CreateSubIssuesInput {
+  titles: string[]
+}
+
+export interface ReorderIssueInput {
+  beforeIssueRef?: string
+  afterIssueRef?: string
+}
+
+export interface MarkDuplicateInput {
+  canonicalIssueRef: string
+  expectedRevision?: number
+  actorUserId?: string | null
+}
 
 export interface CreateIssueRelationInput {
   targetIssueId: string
@@ -2945,15 +3022,11 @@ export const portalGoalCommentSchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
 })
-export type PortalGoalComment = z.infer<
-  typeof portalGoalCommentSchema
->
+export type PortalGoalComment = z.infer<typeof portalGoalCommentSchema>
 export const portalGoalCommentListSchema = createListSchema(
   portalGoalCommentSchema
 )
-export type PortalGoalCommentList = z.infer<
-  typeof portalGoalCommentListSchema
->
+export type PortalGoalCommentList = z.infer<typeof portalGoalCommentListSchema>
 
 export const portalDiscussionSchema = z.object({
   legacyTitle: z.string().nullable().optional(),
@@ -3048,19 +3121,13 @@ export type PortalInvoice = z.infer<typeof portalInvoiceSchema>
 export const portalCommentArraySchema = z.array(portalCommentSchema)
 export type PortalCommentArray = z.infer<typeof portalCommentArraySchema>
 
-export const portalGoalCommentArraySchema = z.array(
-  portalGoalCommentSchema
-)
+export const portalGoalCommentArraySchema = z.array(portalGoalCommentSchema)
 export type PortalGoalCommentArray = z.infer<
   typeof portalGoalCommentArraySchema
 >
 
-export const portalGoalHoursArraySchema = z.array(
-  portalGoalHoursSchema
-)
-export type PortalGoalHoursArray = z.infer<
-  typeof portalGoalHoursArraySchema
->
+export const portalGoalHoursArraySchema = z.array(portalGoalHoursSchema)
+export type PortalGoalHoursArray = z.infer<typeof portalGoalHoursArraySchema>
 
 export const portalInvoiceArraySchema = z.array(portalInvoiceSchema)
 export type PortalInvoiceArray = z.infer<typeof portalInvoiceArraySchema>
@@ -4743,7 +4810,15 @@ export type RunContext = z.infer<typeof runContextSchema>
 
 export const briefContextSchema = z.object({
   comments: z.array(commentSchema).optional(),
-  predecessorReport: z.object({ id: z.string(), kind: z.string(), summary: z.string(), result: z.string().nullable() }).nullable().optional(),
+  predecessorReport: z
+    .object({
+      id: z.string(),
+      kind: z.string(),
+      summary: z.string(),
+      result: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
   reportContract: reportContractSchema.optional(),
   object: z.literal('projects.brief-context'),
   issue: issueSchema,

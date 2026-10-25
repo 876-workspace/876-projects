@@ -6,9 +6,14 @@ import {
   issueEventListSchema,
   issueListSchema,
   issueSchema,
+  markDuplicateResultSchema,
+  reorderIssueResultSchema,
   type CreateIssueInput,
   type BulkUpdateIssuesInput,
+  type CreateSubIssuesInput,
   type ListIssuesQuery,
+  type MarkDuplicateInput,
+  type ReorderIssueInput,
   type RequestOptions,
   type UpdateIssueInput,
 } from '../types.js'
@@ -100,6 +105,57 @@ export function createIssuesResource(runtime: Runtime) {
           signal: options.signal,
         },
         issueSchema
+      )
+    },
+    createSubIssues(
+      organizationId: string,
+      issueRef: string,
+      input: CreateSubIssuesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/sub-issues`,
+          body: input,
+          signal: options.signal,
+        },
+        issueSchema.array()
+      )
+    },
+    reorder(
+      organizationId: string,
+      issueRef: string,
+      input: ReorderIssueInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/reorder`,
+          body: input,
+          signal: options.signal,
+        },
+        reorderIssueResultSchema
+      )
+    },
+    markDuplicate(
+      organizationId: string,
+      issueRef: string,
+      input: MarkDuplicateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/mark-duplicate`,
+          body: input,
+          signal: options.signal,
+        },
+        markDuplicateResultSchema
       )
     },
     retrieve(
