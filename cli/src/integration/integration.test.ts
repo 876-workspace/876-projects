@@ -635,7 +635,7 @@ describe('automatic harness lifecycle', () => {
     ['codex', 'UserPromptSubmit', 'update_plan', { plan: [{ step: 'Work', status: 'completed' }] }],
     ['opencode', 'UserPromptSubmit', 'todowrite', { todos: [{ content: 'Work', status: 'completed' }] }],
     ['gemini-cli', 'BeforeAgent', 'write_todos', { todos: [{ description: 'Work', status: 'completed' }] }],
-  ] as const)('starts, titles, mirrors and ends %s without MCP calls', async (harness, promptEvent, tool, input) => {
+  ] as const)('starts, mirrors and ends %s without MCP calls or prompt titles', async (harness, promptEvent, tool, input) => {
     const h = home()
     const { api, calls } = mockApi()
     const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
@@ -650,9 +650,8 @@ describe('automatic harness lifecycle', () => {
       title: `${harness} session`, projectKey: 'WEB',
       identity: { harness, harnessVersion: '1.0.0', model: 'own-model', reasoningEffort: 'high', source: 'observed' },
     }]])
-    expect(calls.filter(([, , value]) => value && typeof value === 'object' && 'title' in value)).toEqual([
-      ['update', 'ses_1', { title: 'Build the feature' }],
-    ])
+    // Prompt text is private and must never become a session title.
+    expect(calls.filter(([, , value]) => value && typeof value === 'object' && 'title' in value)).toEqual([])
     expect(calls).toContainEqual(['update', 'ses_1', { tasks: [{ title: 'Work', status: 'done' }] }])
     expect(calls).toContainEqual(['update', 'ses_1', { tasks: [] }])
     await send('Stop', {})

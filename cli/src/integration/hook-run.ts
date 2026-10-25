@@ -145,20 +145,16 @@ async function handle(
       await save()
       const parent = state.parentNativeId ? await readState(homeDir, state.parentNativeId) : null
       if (state.parentNativeId && !parent?.sessionId) return ''
-      await ensureSession(event.prompt ?? `${harness} session`, parent?.sessionId)
+      await ensureSession(`${harness} session`, parent?.sessionId)
       if (api && state.sessionId) await api.update(state.sessionId, { identity: identityOf(harness, state) })
       if (state.sessionId)
         return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
       return ''
     }
     case 'prompt': {
-      await ensureSession(event.prompt)
+      // Prompt text is private chat content; never publish it as a title.
+      await ensureSession(`${harness} session`)
       if (!state.sessionId || !api) return ''
-      if (!state.titled && !deps.env.PROJECTS_EXECUTION_ID) {
-        await api.update(state.sessionId, { title: event.prompt.replace(/\s+/g, ' ').slice(0, 200) })
-        state.titled = true
-        await save()
-      }
       return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
     }
     case 'identity': {
