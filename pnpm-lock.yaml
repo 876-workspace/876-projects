@@ -437,6 +437,9 @@ importers:
 
   apps/projects-api:
     dependencies:
+      '@876/account':
+        specifier: workspace:*
+        version: link:../../packages/account
       '@876/ai-branding':
         specifier: workspace:*
         version: link:../../packages/ai-branding
@@ -452,6 +455,9 @@ importers:
       '@876/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@876/time':
+        specifier: workspace:*
+        version: link:../../packages/time
       '@876/work':
         specifier: workspace:*
         version: link:../../packages/work
@@ -546,9 +552,6 @@ importers:
       '@876/projects':
         specifier: workspace:*
         version: link:../../packages/projects
-      '@876/time':
-        specifier: workspace:*
-        version: link:../../packages/time
       '@modelcontextprotocol/server':
         specifier: 2.0.0
         version: 2.0.0

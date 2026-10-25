@@ -97,3 +97,7 @@ MCP/CLI ─┼──►  @876/projects SDK  ──►  Projects API  ──►  
 Each phase must pass `pnpm typecheck`, the product test suites and a preview
 deployment before merge. Phases 3–5 move thousands of files, so they run after
 open PRs merge, to avoid conflicts.
+
+Phase 4b (PROJ-6) service routes, provider contracts, environment ownership, and
+the remaining web authentication exception are recorded in
+[standalone-phase-4b.md](standalone-phase-4b.md).

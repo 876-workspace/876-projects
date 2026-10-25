@@ -1,42 +1,14 @@
 import 'server-only'
-
-import { getServiceCredential } from './credential'
-
-import {
-  create876StorageServiceClient,
-  type StorageServiceClient,
-} from '@876/storage/service'
-
-let serviceClient: StorageServiceClient | undefined
-
-function getServiceClient() {
-  if (serviceClient) return serviceClient
-
-  const baseUrl = process.env.STORAGE_API_URL?.trim() || 'http://localhost:4005'
-  serviceClient = create876StorageServiceClient({
-    baseUrl,
-    credential: getServiceCredential(),
-  })
-
-  return serviceClient
-}
-
-/**
- * The app's server-only Storage client.
- *
- * Storage owns every file: Projects stores an opaque `fileId` association in
- * Storage's resource links and never a file record of its own. This is the
- * `service` tier, and the same lazy shape as `@/lib/clients/projects` because
- * the build imports route modules before runtime secrets exist.
- */
+import { getHostServices } from './host'
+/** Storage is reached exclusively through the Projects API provider. */
 export const storage = {
   get uploads() {
-    return getServiceClient().uploads
+    return getHostServices().storage.uploads
   },
   get files() {
-    return getServiceClient().files
+    return getHostServices().storage.files
   },
   get resourceLinks() {
-    return getServiceClient().resourceLinks
+    return getHostServices().storage.resourceLinks
   },
 }

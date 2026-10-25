@@ -1,16 +1,15 @@
-import {
-  createServiceCredential,
-  type ServiceCredential,
-} from '@876/core/service-auth/client'
+import { createProjectsServiceCredential } from '@876/projects/service'
+import type { ServiceCredential } from '@876/core/service-auth/client'
+import { DEFAULT_PROJECTS_API_URL } from './config'
 
 let credential: ServiceCredential | undefined
 
 /**
- * The MCP server's one service credential for every outbound 876 call.
+ * The MCP server's credential for the Projects API.
  *
  * Initialization is lazy so module import never captures the deployment
  * secret before runtime configuration is available. The credential exchanges
- * `API_876_SECRET_KEY` for audience-bound service tokens (Projects, Time)
+ * `API_876_SECRET_KEY` at Projects API for Projects audience tokens
  * and fails closed with `service-auth/not-configured` when the secret is
  * absent, which each SDK client maps to its own not-configured error.
  *
@@ -20,14 +19,15 @@ let credential: ServiceCredential | undefined
  * way `??` would.
  */
 export function serviceCredential(
-  validatedSecretKey?: string
+  validatedSecretKey?: string,
+  baseUrl = process.env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
 ): ServiceCredential {
-  credential ??= createServiceCredential({
+  credential ??= createProjectsServiceCredential({
     secretKey:
       validatedSecretKey?.trim() ||
       process.env.API_876_SECRET_KEY?.trim() ||
       process.env.PROJECTS_INTERNAL_KEY?.trim(),
-    apiUrl: process.env.API_URL,
+    baseUrl,
   })
   return credential
 }

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   timeList: vi.fn(),
@@ -6,8 +6,9 @@ const mocks = vi.hoisted(() => ({
   createTimeOperator: vi.fn(),
 }))
 
-vi.mock('@876/time/operator', () => ({
-  create876TimeOperatorClient: mocks.createTimeOperator,
+vi.mock('./time-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./time-client')>()),
+  getTimeOperatorClient: mocks.createTimeOperator,
 }))
 
 import { config, createClient, textOf } from './handlers.test-fixtures'
@@ -42,12 +43,10 @@ const TIME_ENTRY = {
 
 describe('time tools Time cutover', () => {
   const { client, fetchMock } = createClient()
-  const savedUrl = process.env.TIME_API_URL
 
   beforeEach(() => {
     fetchMock.mockReset()
     vi.clearAllMocks()
-    process.env.TIME_API_URL = 'http://localhost:4050'
     mocks.timeList.mockResolvedValue({
       data: { data: [TIME_ENTRY], has_more: false },
       error: null,
@@ -56,11 +55,6 @@ describe('time tools Time cutover', () => {
     mocks.createTimeOperator.mockReturnValue({
       entries: { list: mocks.timeList, create: mocks.timeCreate },
     })
-  })
-
-  afterEach(() => {
-    if (savedUrl === undefined) delete process.env.TIME_API_URL
-    else process.env.TIME_API_URL = savedUrl
   })
 
   it('lists through Time with the projects context when no billable filter is set', async () => {
@@ -143,7 +137,7 @@ describe('time tools Time cutover', () => {
   })
 
   it('falls back to legacy when Time is not configured', async () => {
-    delete process.env.TIME_API_URL
+    mocks.createTimeOperator.mockResolvedValueOnce(null)
     const legacy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
       data: {
         object: 'list',

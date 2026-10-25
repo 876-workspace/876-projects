@@ -9,7 +9,7 @@ import {
 import { getTimeOperatorClient } from './time-client'
 
 const SECRET = '876_sk_test_mcp_secret'
-const CORE_URL = 'https://core.example.test'
+const PROJECTS_URL = 'https://876-projects-api.vercel.app'
 
 function fakeCredential(headers: Record<string, string>) {
   const headersFor = vi.fn(
@@ -57,10 +57,9 @@ const config = {
 describe('projects-mcp service credential', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.API_URL = CORE_URL
+    delete process.env.PROJECTS_API_URL
     process.env.API_876_SECRET_KEY = SECRET
     delete process.env.PROJECTS_INTERNAL_KEY
-    process.env.TIME_API_URL = 'https://time.example.test'
     resetServiceCredentialForTest(undefined)
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue(jsonResponse(400, { data: null, error: null }))
@@ -68,7 +67,7 @@ describe('projects-mcp service credential', () => {
 
   function mockProjectsTokenExchange(expectedSecret: string) {
     fetchMock.mockImplementation(async (input, init) => {
-      expect(String(input)).toBe(`${CORE_URL}/service-tokens`)
+      expect(String(input)).toBe(`${PROJECTS_URL}/service-tokens`)
       const headers = new Headers(init?.headers)
       expect(headers.get('x-876-api-key')).toBe(expectedSecret)
       return jsonResponse(200, {
@@ -90,7 +89,7 @@ describe('projects-mcp service credential', () => {
   it('exchanges the secret for a projects token with no legacy header', async () => {
     const now = Math.floor(Date.now() / 1000)
     fetchMock.mockImplementation(async (input, init) => {
-      expect(String(input)).toBe(`${CORE_URL}/service-tokens`)
+      expect(String(input)).toBe(`${PROJECTS_URL}/service-tokens`)
       const headers = new Headers(init?.headers)
       expect(headers.get('x-876-api-key')).toBe(SECRET)
       expect(headers.get('x-internal-key')).toBeNull()
@@ -150,18 +149,30 @@ describe('projects-mcp service credential', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('sends exactly the credential headers on a Time request with no legacy key', async () => {
+  it('routes Time configuration and operations through Projects with Projects credentials', async () => {
     const { credential, headersFor } = fakeCredential({
-      'x-876-service-token': 'tok_time',
+      'x-876-service-token': 'tok_projects',
     })
     resetServiceCredentialForTest(credential)
 
-    await getTimeOperatorClient(config)!.entries.list('org_test_123')
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { data: { enabled: true }, error: null })
+    )
+    const client = await getTimeOperatorClient(config)
+    await client!.entries.list('org_test_123')
 
-    expect(headersFor).toHaveBeenCalledWith('time')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const headers = sentHeaders()
-    expect(headers.get('x-876-service-token')).toBe('tok_time')
+    expect(headersFor).toHaveBeenCalledWith('projects')
+    expect(headersFor).not.toHaveBeenCalledWith('time')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      `${config.apiUrl}/v1/host/time/configuration`
+    )
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe(
+      `${config.apiUrl}/v1/host/time/entries/list`
+    )
+    const headers = sentHeaders(1)
+    expect(headers.get('x-projects-actor-user-id')).toBe('mcp')
+    expect(headers.get('x-876-service-token')).toBe('tok_projects')
     expect(headers.get('x-internal-key')).toBeNull()
     expect(headers.get('x-876-api-key')).toBeNull()
   })
@@ -197,16 +208,15 @@ describe('projects-mcp service credential', () => {
     })
   })
 
-  it('maps a Time credential failure to time/not-configured without a request', async () => {
+  it('surfaces a Projects credential failure without a Time request', async () => {
     const { credential } = failingCredential()
     resetServiceCredentialForTest(credential)
 
-    const result =
-      await getTimeOperatorClient(config)!.entries.list('org_test_123')
+    const result = await getTimeOperatorClient(config)
 
-    expect(result).toEqual({
+    expect(await result!.entries.list('org_test_123')).toEqual({
       data: null,
-      error: { code: 'time/not-configured', message: expect.any(String) },
+      error: { code: 'projects/not-configured', message: expect.any(String) },
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })

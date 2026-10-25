@@ -31,11 +31,13 @@
     "test:issues-db": "vitest run --config vitest.issues-db.config.ts"
   },
   "dependencies": {
+    "@876/account": "workspace:*",
     "@876/ai-branding": "workspace:*",
     "@876/billing": "workspace:*",
     "@876/core": "workspace:*",
     "@876/projects": "workspace:*",
     "@876/storage": "workspace:*",
+    "@876/time": "workspace:*",
     "@876/work": "workspace:*",
     "@876/workspace": "workspace:*",
     "@prisma/adapter-pg": "7.9.1",

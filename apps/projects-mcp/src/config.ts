@@ -181,9 +181,6 @@ export function loadConfig(
 ): Config {
   try {
     const merged = withCredentialsFile(env)
-    // The service-credential client reads API_URL from the process env.
-    if (merged.API_URL && !process.env.API_URL)
-      process.env.API_URL = merged.API_URL
     return validateConfig(merged)
   } catch (error) {
     if (error instanceof ConfigError) {

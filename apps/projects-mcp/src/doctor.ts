@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
-import { createServiceCredential } from '@876/core/service-auth/client'
+import { createProjectsServiceCredential } from '@876/projects/service'
 
 import { ConfigError, hasWriteScope, validateConfig } from './config.js'
 
@@ -80,9 +80,9 @@ async function defaultRetrieveTenant(
 ): Promise<TenantProbe> {
   const client = create876ProjectsOperatorClient({
     baseUrl: apiUrl,
-    credential: createServiceCredential({
+    credential: createProjectsServiceCredential({
       secretKey,
-      apiUrl: process.env.API_URL,
+      baseUrl: apiUrl,
     }),
   })
   const result = await client.tenants.retrieve(organizationId, {
@@ -181,9 +181,9 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
         (async () => {
           const client = create876ProjectsOperatorClient({
             baseUrl: config.apiUrl,
-            credential: createServiceCredential({
+            credential: createProjectsServiceCredential({
               secretKey: config.secretKey,
-              apiUrl: deps.env.API_URL,
+              baseUrl: config.apiUrl,
             }),
           })
           // A read-only missing-session response proves the route exists;
