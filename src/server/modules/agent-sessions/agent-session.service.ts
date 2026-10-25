@@ -411,6 +411,7 @@ export function update(
       where: { id },
       data: {
         sessionStage: input.stage,
+        sessionTitle: input.title,
         sessionNote: input.note,
         updatedAt: timestamp,
         ...identityPatch(input.identity, row),

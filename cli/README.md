@@ -27,7 +27,7 @@ No platform keys are ever requested; the published skill file
 @876/projects@latest connect` and then `doctor`. See
 [../docs/architecture/agent-connect.md] for the design.
 
-Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses.
+Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Hooks start a session before the first tool call, title it from the first prompt, and mirror native todo changes, including clears. Review/trust the new hooks in the harness when required. See the [agent guide](../docs/projects/mcp-agent-guide.md) for the per-harness mappings and platform limits.
 
 The credential file is versioned. Version 1 is the legacy flat platform-key
 shape written by `login`; version 2 adds an OAuth `connect` session (per-user
@@ -38,6 +38,12 @@ expiry and persists the rotation (still 0600), and
 `createConnectServiceCredential` for token-based Projects clients. The key
 flow stays available as a fallback while `connect` server endpoints are not
 deployed.
+
+Hooks pick their credential in this order: a delegation token
+(`PROJECTS_DELEGATION_TOKEN` with `PROJECTS_API_URL` and
+`PROJECTS_ORGANIZATION_ID`), then the legacy platform key, then the `connect`
+session. All three build the same hook client (`createHookClient`), which
+attaches the per-session `agentSessionId` to each update and end call.
 
 All commands accept `--json` for agent consumption. `discover`/`status`/
 `doctor` are read-only. `sync`/`ensure` merge the canonical registration

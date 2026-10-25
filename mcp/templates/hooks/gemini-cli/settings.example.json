@@ -1,12 +1,34 @@
 {
   "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli BeforeAgent",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeModel": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook gemini-cli BeforeModel",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "eight76 hook gemini-cli SessionStart",
-            "timeout": 2000
+            "timeout": 10000
           }
         ]
       }
@@ -18,7 +40,7 @@
           {
             "type": "command",
             "command": "eight76 hook gemini-cli AfterTool",
-            "timeout": 2000
+            "timeout": 10000
           }
         ]
       }
@@ -29,7 +51,7 @@
           {
             "type": "command",
             "command": "eight76 hook gemini-cli PreCompress",
-            "timeout": 2000
+            "timeout": 10000
           }
         ]
       }
@@ -40,7 +62,7 @@
           {
             "type": "command",
             "command": "eight76 hook gemini-cli SessionEnd",
-            "timeout": 2000
+            "timeout": 10000
           }
         ]
       }

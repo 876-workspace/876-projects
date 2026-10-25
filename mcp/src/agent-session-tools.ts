@@ -6,6 +6,9 @@ import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
 import { requireWriteCapability } from './authorization.js'
+import { homedir } from 'node:os'
+import { readState, writeState, withSessionStateLock } from '@876/projects/agent-session-state'
+import { nativeWorkSessionKey } from './work-session.js'
 
 const requestSession = new AsyncLocalStorage<string>()
 export const getRequestSession = () =>
@@ -166,6 +169,20 @@ export function registerAgentSessionTools(
               'parent: use your bound session to create a child'
             )
           const observed = identity()
+          const nativeId = !a.parent ? nativeWorkSessionKey() : null
+          const start = async () => {
+          const binding = nativeId ? await readState(homedir(), nativeId) : null
+          const boundId = binding?.organizationId === org ? binding.sessionId : undefined
+          const bound = boundId ? await client.agentSessions.retrieve(org, boundId) : null
+          if (bound?.error) return toolError(bound.error)
+          if (bound?.data && bound.data.state !== 'ended') {
+            const updated = await withSessionActivity(bound.data.id, () => client.agentSessions.update(org, bound.data.id, {
+              identity: { model: a.model, reasoningEffort: a.reasoningEffort, role: a.role, source: 'reported' },
+            }))
+            if (updated.error) return toolError(updated.error)
+            setCurrentSession(bound.data.id)
+            return toolSuccess(`session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.`, { session: updated.data, sessionId: bound.data.id })
+          }
           const project = a.project ?? process.env.PROJECTS_PROJECT_ID
           const result = await client.agentSessions.start(org, {
             title: a.title,
@@ -187,32 +204,29 @@ export function registerAgentSessionTools(
                     ? harnessKey(observed.name)
                     : a.harness,
               harnessVersion: a.parent ? undefined : observed?.version,
-              ...(a.parent || !observed
-                ? {
-                    model: a.model,
-                    reasoningEffort: a.reasoningEffort,
-                    role: a.role,
-                  }
-                : {}),
-              source: observed && !a.parent ? 'observed' : 'reported',
+              model: a.model,
+              reasoningEffort: a.reasoningEffort,
+              role: a.role,
+              source: 'reported',
             },
           })
           if (result.error) return toolError(result.error)
           const { session, url } = result.data
           if (!a.parent) setCurrentSession(session.id)
+          if (nativeId) await writeState(homedir(), nativeId, {
+            ...binding,
+            harness: observed ? harnessKey(observed.name) : a.harness ?? 'unknown',
+            organizationId: org,
+            sessionId: session.id,
+          })
           let identityWarning: string | undefined
-          if (
-            !a.parent &&
-            observed &&
-            (a.model || a.reasoningEffort || a.role)
-          ) {
+          if (!a.parent && observed) {
             const reported = await withSessionActivity(session.id, () =>
               client.agentSessions.update(org, session.id, {
                 identity: {
-                  model: a.model,
-                  reasoningEffort: a.reasoningEffort,
-                  role: a.role,
-                  source: 'reported',
+                  harness: harnessKey(observed.name),
+                  harnessVersion: observed.version,
+                  source: 'observed',
                 },
               })
             )
@@ -229,12 +243,14 @@ export function registerAgentSessionTools(
               url,
               a.parent
                 ? brief
-                : 'Pre-create worker sessions with parent and paste the returned workerBrief into each worker prompt.',
+                : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
               ...(identityWarning ? [identityWarning] : []),
               'next: keep using your own todo tool; send plan progress with session_update',
             ].join('\n'),
             { ...result.data, sessionId: session.id }
           )
+          }
+          return nativeId ? withSessionStateLock(homedir(), nativeId, start) : start()
         }
         if (name === 'sessions_list') {
           const root =

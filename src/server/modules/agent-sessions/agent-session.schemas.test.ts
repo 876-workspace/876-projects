@@ -6,6 +6,11 @@ import {
   listSchema,
 } from './agent-session.schemas.js'
 describe('agent session input leniency', () => {
+  it('accepts a bounded first-prompt display title', () => {
+    expect(updateSchema.parse({ title: '  First prompt  ' })).toEqual({ title: 'First prompt' })
+    expect(updateSchema.safeParse({ title: 'x'.repeat(201) }).success).toBe(false)
+    expect(updateSchema.safeParse({ title: ' ' }).success).toBe(false)
+  })
   it('accepts aliases, a single plan step and uppercase stage', () => {
     expect(
       startSchema.parse({

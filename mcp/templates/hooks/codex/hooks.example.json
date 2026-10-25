@@ -1,12 +1,23 @@
 {
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook codex UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "eight76 hook codex SessionStart",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -17,7 +28,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex PreCompact",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -28,7 +39,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex PostCompact",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -40,7 +51,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex PostToolUse",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -51,7 +62,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex SubagentStart",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -62,7 +73,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex SubagentStop",
-            "timeout": 2
+            "timeout": 10
           }
         ]
       }
@@ -73,7 +84,7 @@
           {
             "type": "command",
             "command": "eight76 hook codex SessionEnd",
-            "timeout": 2
+            "timeout": 3
           }
         ]
       }

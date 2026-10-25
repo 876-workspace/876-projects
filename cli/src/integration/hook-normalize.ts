@@ -20,7 +20,13 @@ export type HookEvent =
       source?: string
       model?: string
       effort?: string
+      version?: string
+      prompt?: string
+      parentNativeId?: string
+      role?: string
     }
+  | { kind: 'prompt'; nativeId: string; prompt: string }
+  | { kind: 'identity'; nativeId: string; model?: string; effort?: string; version?: string; role?: string; agentId?: string }
   | {
       kind: 'tool'
       nativeId: string
@@ -29,6 +35,7 @@ export type HookEvent =
       toolResponse: unknown
       agentId?: string
       model?: string
+      effort?: string
     }
   | {
       kind: 'subagent-start' | 'subagent-stop'
@@ -36,6 +43,7 @@ export type HookEvent =
       agentId: string
       agentType?: string
       model?: string
+      effort?: string
     }
   | { kind: 'pre-compact' | 'post-compact'; nativeId: string }
   | { kind: 'session-end'; nativeId: string }
@@ -56,6 +64,7 @@ function canonicalEvent(event: string): string {
     sessiondeleted: 'sessionend',
     sessioncreated: 'sessionstart',
     toolexecuteafter: 'posttooluse',
+    beforeagent: 'userpromptsubmit',
   }
   return alias[key] ?? key
 }
@@ -73,6 +82,9 @@ export function normalizeHookPayload(
     str(p.sessionID)
   if (!nativeId) return { kind: 'ignore' }
   const model = str(p.model) ?? str(rec(p.model).id) ?? str(p.model_id)
+  // Claude's effective effort is an object; generic adapters may supply a string.
+  // code.claude.com/docs/en/hooks#common-input-fields, verified 2026-10-25.
+  const effort = str(rec(p.effort).level) ?? str(p.reasoning_effort) ?? str(p.effort) ?? str(p.reasoningEffort)
   switch (canonicalEvent(event)) {
     case 'sessionstart':
       return {
@@ -80,9 +92,22 @@ export function normalizeHookPayload(
         nativeId,
         source: str(p.source),
         model,
-        effort:
-          str(p.reasoning_effort) ?? str(p.effort) ?? str(p.reasoningEffort),
+        effort,
+        ...(str(p.harness_version) ? { version: str(p.harness_version) } : {}),
+        ...(str(p.prompt) ? { prompt: str(p.prompt) } : {}),
+        ...(str(p.parent_session_id) ? { parentNativeId: str(p.parent_session_id) } : {}),
+        ...(str(p.role) ? { role: str(p.role) } : {}),
       }
+    case 'userpromptsubmit':
+      return str(p.prompt)
+        ? { kind: 'prompt', nativeId, prompt: str(p.prompt)! }
+        : { kind: 'ignore' }
+    case 'beforemodel':
+      return { kind: 'identity', nativeId, model: str(rec(p.llm_request).model) }
+    case 'postmodelswitch':
+      return { kind: 'identity', nativeId, model: str(p.to_model) }
+    case 'stop':
+      return model || effort ? { kind: 'identity', nativeId, model, effort, agentId: str(p.agent_id) } : { kind: 'ignore' }
     case 'posttooluse': {
       const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
       if (!toolName) return { kind: 'ignore' }
@@ -95,6 +120,7 @@ export function normalizeHookPayload(
           p.tool_response ?? p.tool_output ?? p.toolResponse ?? p.output,
         agentId: str(p.agent_id) ?? str(p.agentId),
         model,
+        ...(effort ? { effort } : {}),
       }
     }
     case 'subagentstart':
@@ -112,6 +138,7 @@ export function normalizeHookPayload(
         agentType:
           str(p.agent_type) ?? str(p.subagent_type) ?? str(p.agentType),
         model,
+        ...(effort ? { effort } : {}),
       }
     }
     case 'precompact':
@@ -213,7 +240,7 @@ export function extractSessionId(response: unknown, depth = 0): string | null {
   const r = rec(response)
   const direct = str(r.sessionId)
   if (direct) return direct
-  for (const key of ['structuredContent', 'structured_content', 'content', 'text', 'result', 'output', 'data']) {
+  for (const key of ['structuredContent', 'structured_content', 'content', 'llmContent', 'text', 'result', 'output', 'data']) {
     const id = extractSessionId(r[key], depth + 1)
     if (id) return id
   }

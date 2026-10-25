@@ -64,7 +64,7 @@ export const SETUP_TARGETS: SetupTarget[] = [
     name: 'OpenCode',
     hooks: true,
     mcpFile: (h) => join(h, '.config', 'opencode', 'opencode.json'),
-    hooksFile: (h) => join(h, '.config', 'opencode', 'plugin', 'eight76.js'),
+    hooksFile: (h) => join(h, '.config', 'opencode', 'plugins', 'eight76.js'),
     async detect(env) {
       return (
         (await firstExisting([join(env.homeDir, '.config', 'opencode')])) ??

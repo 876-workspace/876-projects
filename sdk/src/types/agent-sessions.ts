@@ -100,6 +100,7 @@ export interface StartAgentSessionInput {
   }
 }
 export interface UpdateAgentSessionInput {
+  title?: string // ≤ 200 chars; session display title
   stage?: AgentSessionStage
   note?: string // ≤ 1000
   tasks?: { title: string; status: AgentSessionTaskStatus }[] // full replacement; match existing by normalized title to keep ids
