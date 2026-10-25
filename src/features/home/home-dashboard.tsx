@@ -402,18 +402,20 @@ export function HomeDashboard({
             ) : null}
             <ul className="space-y-3">
               {liveAgents.map((session) => (
-                <AgentSessionRow
-                  key={session.id}
-                  session={session}
-                  now={agents.now}
-                  projectName={
-                    projects.find((project) => project.id === session.projectId)
-                      ?.name
-                  }
-                  onSelect={(id) => {
-                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                  }}
-                />
+                <li key={session.id} className="min-w-0">
+                  <AgentSessionRow
+                    session={session}
+                    now={agents.now}
+                    projectName={
+                      projects.find(
+                        (project) => project.id === session.projectId
+                      )?.name
+                    }
+                    onSelect={(id) => {
+                      window.location.href = `/agents?session=${encodeURIComponent(id)}`
+                    }}
+                  />
+                </li>
               ))}
             </ul>
           </div>
