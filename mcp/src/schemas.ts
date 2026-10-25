@@ -1553,10 +1553,12 @@ export const issueDevelopmentLinksOutputSchema = z.object({
 
 export const issueCreateOutputSchema = z.object({
   issue: issueSchema,
+  lints: z.array(z.object({ code: z.string(), message: z.string() }).passthrough()),
 })
 
 export const issueUpdateOutputSchema = z.object({
   issue: issueSchema,
+  lints: z.array(z.object({ code: z.string(), message: z.string() }).passthrough()),
 })
 
 export const issueCommentOutputSchema = z.object({

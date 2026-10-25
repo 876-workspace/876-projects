@@ -78,3 +78,8 @@ profile. Server activity determines liveness. A turn Stop/AfterAgent or root
 session.idle does not end a harness session; telemetry and transcript capture
 never prove completion. End hooks record session shutdown without marking
 unfinished RunTasks done or replacing the required delegated written report.
+
+## Native-session binding and subagent reuse
+
+- Only a root `session_start` (no `parent`) binds or replaces the caller's native-session binding. A child `session_start` (with `parent`) never touches it; hooks ignore the PostToolUse of a child start.
+- When a Claude Code SubagentStart hook fires, it reuses a worker child of the bound root session instead of creating a duplicate if that child is open, has role `worker`, was started within the last 5 minutes, and is not already bound to another native subagent. The oldest such child wins (ties by id). Otherwise the hook creates a child as before.

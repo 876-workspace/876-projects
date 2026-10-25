@@ -46,6 +46,7 @@ function mockApi() {
   const calls: [string, ...unknown[]][] = []
   const open = new Set<string>()
   let n = 0
+  const workers: { id: string; parent: string; startedAt: number }[] = []
   const api: HookSessionApi = {
     async start(input) {
       const id = `ses_${++n}`
@@ -56,6 +57,9 @@ function mockApi() {
     async update(id, input) {
       calls.push(['update', id, input])
     },
+    async listWorkers(parentId) {
+      return workers.filter((w) => w.parent === parentId && open.has(w.id)).map(({ id, startedAt }) => ({ id, startedAt }))
+    },
     async isOpen(id) {
       return open.has(id)
     },
@@ -64,8 +68,37 @@ function mockApi() {
       calls.push(['end', id, input])
     },
   }
-  return { api, calls, open }
+  return { api, calls, open, workers }
 }
+
+describe('session binding', () => {
+  it('child session_start does not rebind the caller', async () => {
+    const h = home()
+    const { api } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    await runHook('claude-code', 'PostToolUse', JSON.stringify({
+      session_id: 'p',
+      tool_name: 'mcp__876-projects__session_start',
+      tool_input: { parent: 'ses_root', role: 'worker' },
+      tool_response: { structuredContent: { sessionId: 'ses_worker' } },
+    }), { homeDir: h, env: {}, api })
+    expect((await readState(h, 'p'))?.sessionId).toBe('ses_root')
+  })
+
+  it('subagent start reuses a fresh unbound precreated worker', async () => {
+    const h = home()
+    const { api, calls, open, workers } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    open.add('ses_root'); open.add('w1'); open.add('old')
+    workers.push({ id: 'old', parent: 'ses_root', startedAt: Date.now() - 3_600_000 }, { id: 'w1', parent: 'ses_root', startedAt: Date.now() - 1000 })
+    const payload = JSON.stringify({ session_id: 'p', agent_id: 'a1', agent_type: 'worker' })
+    await runHook('claude-code', 'SubagentStart', payload, { homeDir: h, env: {}, api })
+    expect((await readState(h, 'p'))?.children).toEqual({ a1: 'w1' })
+    expect(calls.some((c) => c[0] === 'start')).toBe(false)
+    await runHook('claude-code', 'SubagentStart', JSON.stringify({ session_id: 'p', agent_id: 'a2', agent_type: 'worker' }), { homeDir: h, env: {}, api })
+    expect(calls.filter((c) => c[0] === 'start')).toHaveLength(1)
+  })
+})
 
 describe('payload normalizers', () => {
   it('claude-code', () => {
@@ -355,6 +388,7 @@ describe('never blocks', () => {
   it('swallows api errors, bad json and times out', async () => {
     const h = home()
     const failing: HookSessionApi = {
+      listWorkers: () => Promise.reject(new Error('boom')),
       start: () => Promise.reject(new Error('boom')),
       update: () => Promise.reject(new Error('boom')),
       isOpen: () => Promise.reject(new Error('boom')),
