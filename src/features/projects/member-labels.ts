@@ -6,6 +6,7 @@ import { getWorkspace } from '@/lib/clients/workspace'
 import { memberDisplayName } from '@/lib/people/display'
 
 type MemberLabelResult = {
+  memberOptions?: ReadonlyArray<{ userId: string; label: string }>
   avatars?: Readonly<Record<string, string | null>>
   labels: Readonly<Record<string, string>>
   error: { code: string; message: string } | null
@@ -37,6 +38,14 @@ export const loadMemberLabels = cache(
           : null,
       ])
     )
-    return { labels, avatars, error: null }
+    return {
+      labels,
+      avatars,
+      memberOptions: (result.data?.data ?? []).map((member) => ({
+        userId: member.user_id,
+        label: memberDisplayName(member),
+      })),
+      error: null,
+    }
   }
 )

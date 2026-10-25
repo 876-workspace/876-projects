@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ListIssuesQuery } from '@876/projects/contracts'
 import { createIssueGroups } from '@/features/projects/issue-grouping'
 import { IssueSelectionBar } from '@/features/projects/components/issue-selection-bar'
+import { IssueBulkActions } from '@/features/projects/components/issue-bulk-actions'
 import { IssueSelectionProvider } from '@/features/projects/issue-selection'
 import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 
@@ -23,13 +24,14 @@ export async function IssuesData({
   paginationHref?: string
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const [result, members, stateOptions] = await Promise.all([
+  const [result, members, stateOptions, labels] = await Promise.all([
     projects.issues.list(orgId, query),
     loadMemberLabels(orgId),
     loadWorkflowStateOptions(orgId),
+    projects.labels.list(orgId),
   ])
   const rows = result.data?.data ?? []
-  const loadError = result.error ?? members.error ?? stateOptions.error
+  const loadError = result.error ?? members.error ?? stateOptions.error ?? labels.error
   if (result.error)
     return (
       <ProjectsNotice
@@ -121,7 +123,15 @@ export async function IssuesData({
             Next page
           </Link>
         ) : null}
-        <IssueSelectionBar />
+        <IssueSelectionBar>
+          <IssueBulkActions
+            issues={rows}
+            statuses={actions.statuses}
+            members={members.memberOptions ?? []}
+            labels={labels.data?.data ?? []}
+            currentUserId={userId}
+          />
+        </IssueSelectionBar>
       </div>
     </IssueSelectionProvider>
   )
