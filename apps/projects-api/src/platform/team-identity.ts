@@ -150,10 +150,14 @@ export function teamPrincipal(
   }
 }
 export { clearTeamFlagCache }
-export async function resolveTeamFlags(organizationId: string): Promise<Set<TeamFlag>> {
+export async function resolveTeamFlags(
+  organizationId: string
+): Promise<Set<TeamFlag>> {
   return providers.flags.resolveTeamFlags(organizationId)
 }
-export async function evaluateTeamFlags(organizationId: string): Promise<Set<TeamFlag>> {
+export async function evaluateTeamFlags(
+  organizationId: string
+): Promise<Set<TeamFlag>> {
   return providers.flags.evaluateTeamFlags(organizationId)
 }
 
