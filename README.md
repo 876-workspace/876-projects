@@ -1,14 +1,20 @@
 # 876 Projects
 
-Active standalone source of truth for personal development of 876 Projects, reactivated on 2026-10-22. The current roadmap is Progressive Docs: project-owned documentation that accumulates through learning and development without requiring GitHub.
+876 Projects is a project and issue tracker built for teams that work alongside AI coding agents. It tracks projects, issues, goals, docs and time, and shows live agent sessions next to the work they belong to.
 
-Track implementation in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Start with the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md) for implementation, verification and deployment evidence.
+| Surface    | Path                | What it is                        |
+| ---------- | ------------------- | --------------------------------- |
+| Web app    | `apps/projects`     | Next.js application               |
+| API        | `apps/projects-api` | Express + Prisma service          |
+| MCP server | `apps/projects-mcp` | MCP server and agent CLI commands |
 
-This repository was extracted from `876-workspace/876` during the October 2026 Invoice-first consolidation. [FREEZE.md](FREEZE.md) preserves that history. Projects development belongs here; the active monorepo continues to focus on 876 Invoice.
+The current roadmap is Progressive Docs, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019); start with the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md).
 
-The extracted pnpm workspace and [shared dependencies](FROZEN_DEPENDENCIES.md) have been recovered locally. Use Node 22 and pnpm 11.3.0. The original Invoice monorepo is unchanged.
+Projects was extracted from the 876 monorepo in October 2026. Extraction records live in [docs/history](docs/history/README.md). Identity, billing and storage are still provided by 876 platform services.
 
 ## Development
+
+Use Node 22 and pnpm 11.3.0.
 
 ```sh
 pnpm install --frozen-lockfile
