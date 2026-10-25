@@ -47,6 +47,12 @@ async function execute<T>(
   } catch (error) {
     if (error instanceof SessionError)
       return { data: null, error: getError(error.code) }
+    // P2028: interactive transaction expired or could not start in time.
+    if ((error as { code?: string } | null)?.code === 'P2028')
+      return {
+        data: null,
+        error: getError('agent-sessions/transaction-timeout'),
+      }
     throw error
   }
 }
@@ -208,12 +214,13 @@ function findSession(
 async function mapped(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  id: string
+  id: string,
+  runId?: string
 ) {
-  const result = findSession(
-    sessionTree(await repository.list(tx, tenantId)),
-    id
-  )
+  const rows = runId
+    ? await repository.listRun(tx, tenantId, runId)
+    : await repository.list(tx, tenantId)
+  const result = findSession(sessionTree(rows), id)
   return result ?? fail('agent-sessions/not-found')
 }
 function workerBrief(id: string, parentId: string): string {
@@ -222,10 +229,45 @@ Update with session_update. Save written report via execution_report_submit(exec
 Without Projects access, return report for orchestrator to save, then:
 876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
 }
-export function start(
+type StartContext = {
+  project: { id: string }
+  issue: { id: string } | null
+  state: { id: string; key: string } | null
+  type: { id: string; key: string } | null
+}
+/** Catalogue and parent-less lookups need no atomicity; keep them off the transaction clock. */
+async function startContext(
+  tenantId: string,
+  input: StartAgentSessionInput
+): Promise<StartContext> {
+  if (!input.projectId && !input.projectKey)
+    return fail('agent-sessions/project-required')
+  const found = await repository.startLookups(tenantId, input)
+  if (!found.project) return fail('projects/project-not-found')
+  if (input.goalId && !found.goal) return fail('projects/invalid-request')
+  if (input.issueKey && !found.issue)
+    return fail('agent-sessions/issue-not-found')
+  const { project, issue, state, type } = found
+  if (issue) return { project, issue, state: null, type: null }
+  if (!state || !type) return fail('projects/invalid-request')
+  return { project, issue: null, state, type }
+}
+export async function start(
   organizationId: string,
   input: StartAgentSessionInput
 ): Promise<ServiceResult<AgentSessionStartResult>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  let context: StartContext | null = null
+  if (!input.parentSessionId) {
+    try {
+      context = await startContext(tenant.data.id, input)
+    } catch (error) {
+      if (error instanceof SessionError)
+        return { data: null, error: getError(error.code) }
+      throw error
+    }
+  }
   return execute(organizationId, async (tx, tenantId) => {
     const timestamp = now()
     const parent = input.parentSessionId
@@ -234,45 +276,12 @@ export function start(
     if (parent && parent.delegationDepth + 1 > MAX_DELEGATION_DEPTH)
       fail('agent-sessions/depth-exceeded')
     let runId = parent?.runId
+    let projectId = parent?.run.projectId
+    let issueId = parent?.run.issueId
     if (!parent) {
-      if (!input.projectId && !input.projectKey)
-        fail('agent-sessions/project-required')
-      const project = await tx.project.findFirst({
-        where: {
-          tenantId,
-          ...(input.projectId
-            ? { id: input.projectId }
-            : { key: input.projectKey }),
-        },
-      })
-      if (!project) return fail('projects/project-not-found')
-      if (
-        input.goalId &&
-        !(await tx.goal.findFirst({
-          where: { tenantId, projectId: project.id, id: input.goalId },
-        }))
-      )
-        fail('projects/invalid-request')
-      let issue: { id: string } | null = input.issueKey
-        ? await tx.issue.findFirst({
-            where: {
-              tenantId,
-              projectId: project.id,
-              identifier: input.issueKey,
-              deletedAt: null,
-            },
-          })
-        : null
-      if (input.issueKey && !issue) fail('agent-sessions/issue-not-found')
+      const { project, state, type } = context!
+      let issue = context!.issue
       if (!issue) {
-        const state = await tx.workflowState.findFirst({
-          where: { tenantId, archivedAt: null, isDefault: true },
-          orderBy: { position: 'asc' },
-        })
-        const type = await tx.workItemType.findFirst({
-          where: { tenantId, archivedAt: null, isDefault: true },
-        })
-        if (!state || !type) return fail('projects/invalid-request')
         issue = await createIssueInTransaction(
           tx,
           {
@@ -282,10 +291,10 @@ export function start(
             title: input.title,
             description: input.summary ?? null,
             goalId: input.goalId ?? null,
-            status: state.key,
-            workflowStateId: state.id,
-            typeKey: type.key,
-            workItemTypeId: type.id,
+            status: state!.key,
+            workflowStateId: state!.id,
+            typeKey: type!.key,
+            workItemTypeId: type!.id,
             priority: 'none',
             position: 0,
             createdAt: timestamp,
@@ -320,13 +329,15 @@ export function start(
         tx
       )
       runId = run.id
+      projectId = project.id
+      issueId = issue.id
       await tx.run.update({
         where: { id: runId },
         data: { status: 'implementing', startedAt: timestamp },
       })
     }
     if (parent) {
-      const roots = sessionTree(await repository.list(tx, tenantId))
+      const roots = sessionTree(await repository.listRun(tx, tenantId, runId!))
       const rootId = findSession(roots, parent.id)!.rootId
       const root = findSession(roots, rootId)!
       if (root.identity.role === null)
@@ -374,14 +385,59 @@ export function start(
         ...identityPatch(input.identity),
       },
     })
-    const row = (await repository.retrieve(tx, tenantId, id))!
-    await replaceTasks(
-      tx,
-      row,
-      (input.plan ?? []).map((title) => ({ title, status: 'pending' })),
-      timestamp
-    )
-    const session = await mapped(tx, tenantId, id)
+    // A fresh execution has no prior tasks: insert the plan in two batches
+    // (the Run is already locked by the execution insert above).
+    const plan = input.plan ?? []
+    if (plan.length) {
+      const taskIds = plan.map(() => generateId('runTask'))
+      await tx.runTask.createMany({
+        data: plan.map((title, position) => ({
+          id: taskIds[position],
+          tenantId,
+          projectId: projectId!,
+          issueId: issueId!,
+          planId: null,
+          goalKey: null,
+          parentTaskId: null,
+          key: null,
+          title,
+          description: '',
+          status: 'pending',
+          position,
+          priority: 'none',
+          origin: 'projects',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: id,
+          assignedExecutionId: id,
+          blockingReason: null,
+          startedAt: null,
+          completedAt: null,
+          canceledAt: null,
+          revision: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })),
+      })
+      await tx.runTaskAttempt.createMany({
+        data: taskIds.map((taskId) => ({
+          id: generateId('runTaskAttempt'),
+          tenantId,
+          taskId,
+          runId: runId!,
+          executionId: id,
+          status: 'pending',
+          startedAt: null,
+          completedAt: null,
+          failureReason: null,
+          sourceRef: null,
+          attemptNumber: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })),
+      })
+    }
+    const session = await mapped(tx, tenantId, id, runId)
     const origin =
       process.env.PROJECTS_WEB_URL ??
       process.env.NEXT_PUBLIC_PROJECTS_URL ??

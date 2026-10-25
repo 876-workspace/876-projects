@@ -175,7 +175,9 @@ describe('execution read attribution', () => {
     expect(result.data).toMatchObject([
       {
         modelName: 'GPT 6 Sol',
-        modelIconKey: 'providers/openai',
+        // The model brand key comes only from the catalogue; the harness key
+        // has a static identity fallback.
+        modelIconKey: null,
         harnessIconKey: 'harnesses/codex-cli',
       },
     ])

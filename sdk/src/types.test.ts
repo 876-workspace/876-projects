@@ -175,13 +175,13 @@ describe('enumerations', () => {
     ])
   })
 
-  it('ISSUE_PRIORITIES contains exactly the five values in order', () => {
+  it('ISSUE_PRIORITIES contains exactly the five values, most urgent first', () => {
     expect(ISSUE_PRIORITIES).toEqual([
-      'none',
-      'low',
-      'medium',
-      'high',
       'urgent',
+      'high',
+      'medium',
+      'low',
+      'none',
     ])
   })
 
