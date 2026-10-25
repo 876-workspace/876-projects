@@ -2,6 +2,7 @@
 
 import type {
   Comment,
+  BulkUpdateIssuesInput,
   CreateCustomFieldInput,
   CreateIssueInput,
   CreateGoalInput,
@@ -66,6 +67,13 @@ export const projectsClient = {
 }
 
 export const issuesClient = {
+  bulkUpdate(params: BulkUpdateIssuesInput) {
+    return request<{ object: 'list'; data: Issue[] }>('/api/issues/bulk', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params),
+    })
+  },
   retrieve(issueRef: string, signal?: AbortSignal) {
     return request<Issue>(`/api/issues/${encodeURIComponent(issueRef)}`, {
       signal,
