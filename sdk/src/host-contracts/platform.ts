@@ -20,8 +20,8 @@ export const platformUserProjectionSchema = z.object({
   last_name: z.union([z.null(), z.string()]),
   avatar: z.union([z.null(), z.string()]),
   avatar_file_id: z.union([z.null(), z.string()]),
-  role: z.union([z.null(), z.string()]),
-  permissions: z.union([z.null(), z.array(z.string())]),
+  role: z.union([z.null(), z.string()]).default(null),
+  permissions: z.union([z.null(), z.array(z.string())]).default(null),
   status: z.union([z.null(), z.string()]),
   banned: z.union([z.null(), z.literal(false), z.literal(true)]),
 })
