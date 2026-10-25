@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './http/error-handler.js'
 import { requestContext } from './http/middleware/request-context.js'
 import { buildRoutes } from './http/routes.js'
 import type { TeamEntitlementResolver } from './modules/teams/index.js'
+import { createLocalStorageRouter } from './modules/local-access/index.js'
 
 export function createApp(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
@@ -18,6 +19,7 @@ export function createApp(
   app.use(helmet())
   app.use(cors({ origin: false }))
   app.use('/auth', createAuthRouter())
+  app.use(createLocalStorageRouter())
   const defaultJson = express.json({ limit: '1mb' })
   const importJson = express.json({ limit: '6mb' })
   const docsJson = express.json({ limit: '4mb' })

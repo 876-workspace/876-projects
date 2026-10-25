@@ -10,7 +10,7 @@ const exchangeSchema = z.strictObject({
 
 export function createServiceTokenRouter() {
   const router = Router()
-  // Unauthenticated bootstrap: the presented key is verified by Core itself.
+  // Bootstrap: the selected identity provider validates the presented key.
   router.post('/service-tokens', async (req, res) => {
     const input = exchangeSchema.safeParse(req.body)
     const key = req.header('x-876-api-key')?.trim()

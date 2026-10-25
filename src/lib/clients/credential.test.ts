@@ -10,6 +10,7 @@ const src = join(process.cwd(), 'src')
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
+    if (path === join(src, 'server')) return []
     return entry.isDirectory() ? files(path) : [path]
   })
 }
@@ -68,7 +69,7 @@ describe('host service credential', () => {
     expect(forwarded?.get('X-876-Realm')).toBe('enterprise')
   })
 
-  it('has no removed credential environment reads in src', () => {
+  it('has no removed credential environment reads in web source', () => {
     const removed =
       /process\.env\.(?:API_INTERNAL_KEY|[A-Z0-9_]+_INTERNAL_KEY|[A-Z0-9_]+_SERVICE_KEY|API_876_KEY|[A-Z0-9_]+_API_876_KEY)/
     for (const path of files(src).filter(

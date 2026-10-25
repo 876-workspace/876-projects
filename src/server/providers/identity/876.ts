@@ -50,7 +50,11 @@ export const identity876: IdentityProvider = {
   proxyAuth: proxyIdentityAuth,
   exchangeProjectsServiceToken,
   createHostPlatformClient: (requestId) =>
-    create876PlatformClient({ credential: serviceCredential(), requestId }),
+    create876PlatformClient({
+      baseUrl: process.env.API_URL,
+      credential: serviceCredential(),
+      requestId,
+    }),
   createHostWorkspaceClient: (accessToken, requestId) =>
     create876WorkspaceSessionClient({
       baseUrl: process.env.API_URL?.trim() || 'http://localhost:4000',
