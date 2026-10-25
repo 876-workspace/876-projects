@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useId, useState, type ReactNode } from 'react'
 import { cn } from '@876/core/utils'
-import { ChevronRightIcon, XIcon } from '@876/ui/icons'
+import { ChevronRightIcon, XIcon } from '@/components/ui/icons'
 
 import {
   StatusDot,

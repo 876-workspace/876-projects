@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon } from '@876/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 

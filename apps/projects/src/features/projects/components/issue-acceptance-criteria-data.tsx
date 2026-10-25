@@ -1,7 +1,7 @@
 import type { AcceptanceCriterion } from '@876/projects/contracts'
-import { CheckIcon } from '@876/ui/icons'
+import { CheckIcon } from '@/components/ui/icons'
 
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'

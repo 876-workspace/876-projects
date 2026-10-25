@@ -1,4 +1,4 @@
-import type { ArtifactSource } from '@876/projects-ui/artifact/dialog'
+import type { ArtifactSource } from '@/features/artifact/artifact-dialog'
 
 import { planArtifactsClient } from '@/lib/client/plan-artifacts'
 

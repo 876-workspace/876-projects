@@ -1,6 +1,6 @@
 'use client'
 
-import { TimerControl } from '@876/time-ui/timer-control'
+import { TimerControl } from '@/features/time/ui/timer-control'
 
 import { useTimerState, type TimerProject } from './use-timer-state'
 

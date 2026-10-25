@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { Execution, Plan, PlanPageSummary } from '@876/projects/contracts'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import {
   documentKindLabel,
   formatDocumentCount,
@@ -14,7 +14,7 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryAuthor } from './delivery-author'
 import { plansClient } from '@/lib/client/plans'
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 
 function ArtifactReader({
   page,

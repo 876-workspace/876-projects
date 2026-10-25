@@ -1,6 +1,6 @@
 'use client'
 
-import { ACTION_LABELS } from '@876/projects-ui/automation/labels'
+import { ACTION_LABELS } from '@/features/automation/labels'
 import type { ClientAppError } from '@876/core/client'
 import { useState, type FormEvent } from 'react'
 

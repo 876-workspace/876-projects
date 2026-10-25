@@ -1,5 +1,5 @@
-import { formatDay } from '@876/projects-ui/finance/format-money'
-import type { IntegrationClient } from '@876/projects-ui/platform/types'
+import { formatDay } from '@/features/finance/format-money'
+import type { IntegrationClient } from '@/features/platform/types'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'

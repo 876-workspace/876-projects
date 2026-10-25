@@ -47,7 +47,7 @@ describe('Projects design tokens', () => {
 
     expect(globals).toContain("@import '../design-system/theme/tokens.css';")
     expect(globals).toContain("@import '../design-system/theme/theme.css';")
-    expect(globals.indexOf('@876/ui/876.css')).toBeLessThan(
+    expect(globals.indexOf('@/components/ui/876.css')).toBeLessThan(
       globals.indexOf('../design-system/theme/tokens.css')
     )
   })

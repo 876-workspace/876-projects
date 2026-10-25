@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import { useId, type ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'

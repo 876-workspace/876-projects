@@ -2,12 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { formatMinutesToHMM } from '@876/time-ui/duration'
+import { formatMinutesToHMM } from '@/features/time/ui/duration'
 import {
   DropdownMenu,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@876/ui/dropdown-menu'
+} from '@/components/ui/components/dropdown-menu'
 
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import {

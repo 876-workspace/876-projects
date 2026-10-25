@@ -2,8 +2,8 @@ import {
   PROJECT_STATUS_OPTIONS,
   isProjectStatus,
   type ProjectFilterStatus,
-} from '@876/projects-ui/status-options'
-import { Plus } from '@876/ui/icons'
+} from '@/features/projects/status-options'
+import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 

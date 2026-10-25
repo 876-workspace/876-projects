@@ -1,8 +1,8 @@
 'use client'
 
-import { ArtifactEnhancer } from '@876/projects-ui/artifact/enhancer'
-import { RichDocReader } from '@876/projects-ui/richdoc/reader'
-import { ReferenceEnhancer } from '@876/projects-ui/richdoc/references'
+import { ArtifactEnhancer } from '@/features/artifact/artifact-enhancer'
+import { RichDocReader } from '@/features/richdoc/reader'
+import { ReferenceEnhancer } from '@/features/richdoc/references'
 import type { RichDoc } from '@876/projects/richdoc'
 import { useCallback, useMemo } from 'react'
 

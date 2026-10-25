@@ -4,7 +4,7 @@ import type { Gantt, GanttZoom } from '@876/projects/contracts'
 import {
   ProjectGantt,
   type GanttReschedule,
-} from '@876/projects-ui/project-gantt'
+} from '@/features/projects/project-gantt'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 

@@ -3,12 +3,12 @@ import {
   resolveGoalStatusFilter,
   goalQueryStatus,
   type GoalFilterStatus,
-} from '@876/projects-ui/status-options'
+} from '@/features/projects/status-options'
 export {
   resolveGoalStatusFilter,
   goalQueryStatus,
   type GoalFilterStatus,
-} from '@876/projects-ui/status-options'
+} from '@/features/projects/status-options'
 
 export type GoalFilterOption = {
   value: GoalFilterStatus

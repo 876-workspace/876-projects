@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { EllipsisHorizontalIcon } from '@876/ui/icons'
+import { EllipsisHorizontalIcon } from '@/components/ui/icons'
 
 import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
 import { isProjectsTabActive } from '@/design-system/layout/projects-tab-strip'

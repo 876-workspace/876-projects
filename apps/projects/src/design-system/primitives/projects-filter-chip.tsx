@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { XMarkIcon } from '@876/ui/icons'
+import { XMarkIcon } from '@/components/ui/icons'
 
 /**
  * Applied filter chip: the reference's warm active chip, removable. Links to the filter-less URL so clearing

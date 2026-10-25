@@ -1,6 +1,6 @@
 'use client'
 
-import type { Blueprint } from '@876/projects-ui/automation/types'
+import type { Blueprint } from '@/features/automation/types'
 import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'

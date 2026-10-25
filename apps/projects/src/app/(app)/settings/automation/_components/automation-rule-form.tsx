@@ -1,6 +1,6 @@
 'use client'
 
-import type { AutomationRule } from '@876/projects-ui/automation/types'
+import type { AutomationRule } from '@/features/automation/types'
 import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'

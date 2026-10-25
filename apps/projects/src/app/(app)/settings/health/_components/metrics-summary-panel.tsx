@@ -1,4 +1,4 @@
-import type { MetricsSummary } from '@876/projects-ui/platform/types'
+import type { MetricsSummary } from '@/features/platform/types'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'

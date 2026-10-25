@@ -5,7 +5,7 @@ import {
   type RichDoc,
   type RichDocBlock,
 } from '@876/projects/richdoc'
-import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
+import { parseStoredRichDoc } from '@/features/richdoc/format'
 
 export interface DiffableBody {
   contentFormat: 'markdown' | 'richdoc'

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ListIssuesQuery } from '@876/projects/contracts'
-import { createIssueGroups } from '@876/projects-ui/issue-grouping'
+import { createIssueGroups } from '@/features/projects/issue-grouping'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'

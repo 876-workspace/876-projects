@@ -9,14 +9,14 @@ import type {
   GoalPlanning,
   GoalIssueSummary,
 } from '@876/projects/contracts'
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import type { ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { HatchBar } from '@/design-system/data/hatch-bar'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { CheckCircle, Minus } from '@876/ui/icons'
+import { CheckCircle, Minus } from '@/components/ui/icons'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {

@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { MapIcon } from '@876/ui/icons'
+import { MapIcon } from '@/components/ui/icons'
 import { nowUnixSeconds } from '@876/core/timestamps'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

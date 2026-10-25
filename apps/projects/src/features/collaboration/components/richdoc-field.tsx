@@ -1,10 +1,10 @@
 'use client'
 
-import type { PickedReference } from '@876/projects-ui/richdoc/editor'
+import type { PickedReference } from '@/features/richdoc/editor'
 import {
   RichDocField,
   type RichDocFieldValue,
-} from '@876/projects-ui/richdoc/field'
+} from '@/features/richdoc/field'
 import type { RichDoc } from '@876/projects/richdoc'
 import { useMemo, useRef, useState } from 'react'
 

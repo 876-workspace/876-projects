@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { cn } from '@876/core/utils'
 import type { Result } from '@876/projects/contracts'
 import type { TrackingHealthResult } from '@876/projects/contracts'
-import { Markdown } from '@876/ui/markdown'
-import { CheckCircle, Clock, Minus } from '@876/ui/icons'
+import { Markdown } from '@/components/ui/components/markdown'
+import { CheckCircle, Clock, Minus } from '@/components/ui/icons'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,

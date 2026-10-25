@@ -4,7 +4,7 @@ import Link from 'next/link'
 import {
   formatDay,
   formatMoneyOrUnpriced,
-} from '@876/projects-ui/finance/format-money'
+} from '@/features/finance/format-money'
 import {
   ProjectsTable,
   ProjectsTableEmpty,

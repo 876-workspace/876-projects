@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import type { Issue } from '@876/projects/contracts'
-import { Sheet } from '@876/ui/sheet'
+import { Sheet } from '@/components/ui/components/sheet'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({

@@ -1,11 +1,11 @@
 'use client'
 
-import { ChevronDown, Copy } from '@876/ui/icons'
+import { ChevronDown, Copy } from '@/components/ui/icons'
 import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@876/ui/dropdown-menu'
+} from '@/components/ui/components/dropdown-menu'
 import { useState, type ReactElement } from 'react'
 
 import { formatAgentPrompt } from '@876/projects/agent-brief'

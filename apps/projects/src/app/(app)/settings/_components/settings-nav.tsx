@@ -16,7 +16,7 @@ import {
   UserIcon,
   UsersIcon,
   type IconComponent,
-} from '@876/ui/icons'
+} from '@/components/ui/icons'
 
 import type { SettingsNavGroup } from '../_lib/settings-nav'
 

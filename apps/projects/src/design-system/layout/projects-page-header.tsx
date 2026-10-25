@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Fragment, type ReactNode } from 'react'
-import { ChevronRightIcon } from '@876/ui/icons'
+import { ChevronRightIcon } from '@/components/ui/icons'
 
 export type ProjectsBreadcrumb = { label: string; href?: string }
 

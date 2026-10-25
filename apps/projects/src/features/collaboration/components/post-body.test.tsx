@@ -21,7 +21,7 @@ import { PostComposer } from './post-composer'
 
 beforeAll(async () => {
   // Keep reply submission assertions independent of the editor's cold import.
-  await import('@876/projects-ui/richdoc/editor')
+  await import('@/features/richdoc/editor')
 })
 
 beforeEach(() => {

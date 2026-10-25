@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
 
-import { ServiceWorkerRegistration } from '@876/ui/service-worker-registration'
-import { Toaster } from '@876/ui/sonner'
-import { ThemeProvider } from '@876/ui/theme'
-import { ThemeScript } from '@876/ui/theme-script'
+import { ServiceWorkerRegistration } from '@/components/ui/components/service-worker-registration'
+import { Toaster } from '@/components/ui/components/sonner'
+import { ThemeProvider } from '@/components/ui/components/theme'
+import { ThemeScript } from '@/components/ui/components/theme-script'
 import './globals.css'
 
 const PROJECTS_URL =

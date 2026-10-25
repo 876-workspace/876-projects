@@ -1,11 +1,11 @@
 'use client'
 
 import type { GoalComment } from '@876/projects/contracts'
-import { Markdown } from '@876/ui/markdown'
-import { MarkdownEditor } from '@876/ui/markdown-editor'
+import { Markdown } from '@/components/ui/components/markdown'
+import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
 
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { goalsClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

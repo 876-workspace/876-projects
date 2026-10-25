@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { SidebarUserMenuUser } from '@876/ui/sidebar-user-menu'
+import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
 import {
   ArrowDownFromLine,
   ChevronLeft,
@@ -10,8 +10,8 @@ import {
   Moon,
   Sun,
   SunMoon,
-} from '@876/ui/icons'
-import { useTheme } from '@876/ui/theme'
+} from '@/components/ui/icons'
+import { useTheme } from '@/components/ui/components/theme'
 
 import { request } from '@/lib/client/request'
 import {

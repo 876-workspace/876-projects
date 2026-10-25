@@ -1,7 +1,7 @@
 import {
   PermissionMatrix,
   matrixModulesFromCatalog,
-} from '@876/access-ui/permission-matrix'
+} from '@/components/access/permission-matrix'
 import { appPermissionCatalogs } from '@876/core/access/catalogs'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'

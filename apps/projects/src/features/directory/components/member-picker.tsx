@@ -9,9 +9,9 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from '@876/ui/combobox'
-import { CustomerAvatar } from '@876/ui/customer-avatar'
-import { UserIcon } from '@876/ui/icons'
+} from '@/components/ui/components/combobox'
+import { CustomerAvatar } from '@/components/ui/components/customer-avatar'
+import { UserIcon } from '@/components/ui/icons'
 
 import type { DirectoryMember } from '@/types/directory'
 

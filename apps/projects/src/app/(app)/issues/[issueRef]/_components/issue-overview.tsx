@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import type { ReactNode } from 'react'
 import { GOAL_LOWER } from '@/lib/goal-term'
 

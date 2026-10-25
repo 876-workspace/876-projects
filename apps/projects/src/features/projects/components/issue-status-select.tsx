@@ -1,6 +1,6 @@
 'use client'
 
-import { toast } from '@876/ui/sonner'
+import { toast } from '@/components/ui/components/sonner'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 

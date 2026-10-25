@@ -1,4 +1,4 @@
-import type { UnmappedField } from '@876/projects-ui/platform/types'
+import type { UnmappedField } from '@/features/platform/types'
 
 import {
   ProjectsTable,

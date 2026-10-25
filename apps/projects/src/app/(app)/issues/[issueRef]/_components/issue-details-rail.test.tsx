@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { Sheet, SheetTrigger } from '@876/ui/sheet'
+import { Sheet, SheetTrigger } from '@/components/ui/components/sheet'
 import { IssueDetailsRail } from './issue-details-rail'
 
 function renderRail() {

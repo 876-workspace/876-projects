@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ProjectMark } from '@876/projects-ui/project-mark'
+import { ProjectMark } from '@/features/projects/project-mark'
 import { useCallback } from 'react'
 import type {
   AgentSession,
@@ -16,7 +16,7 @@ import {
   InboxIcon,
   SignalIcon,
   XCircle,
-} from '@876/ui/icons'
+} from '@/components/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'

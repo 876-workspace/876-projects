@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { Plus, ShareIcon, Building2 } from '@876/ui/icons'
+import { Plus, ShareIcon, Building2 } from '@/components/ui/icons'
 
 import '../src/app/globals.css'
 import { ProjectsFrame } from '../src/design-system/layout/projects-frame'

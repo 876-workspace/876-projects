@@ -1,4 +1,4 @@
-import type { IssueBoardGroupBy } from '@876/projects-ui/issue-board'
+import type { IssueBoardGroupBy } from '@/features/projects/issue-board'
 import type {
   IssueDependencyType,
   IssueRelationType,

@@ -18,7 +18,7 @@ vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: async () => ({ labels: {}, error: null }),
 }))
 
-vi.mock('@876/ui/app-error', () => ({
+vi.mock('@/components/ui/components/app-error', () => ({
   AppError: ({ title }: { title: string }) => <div>{title}</div>,
 }))
 

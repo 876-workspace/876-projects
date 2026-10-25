@@ -1,7 +1,7 @@
 'use client'
 
 import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
-import { MarkdownEditor } from '@876/ui/markdown-editor'
+import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { issuesClient } from '@/lib/client'

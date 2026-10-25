@@ -6,13 +6,13 @@ import { cn } from '@876/core/utils'
 import {
   evaluateLayoutRules,
   DEFAULT_FIELD_STATE,
-} from '@876/projects-ui/layouts/evaluate-rules'
+} from '@/features/layouts/evaluate-rules'
 import type {
   FieldState,
   Layout,
   LayoutField,
   LayoutValues,
-} from '@876/projects-ui/layouts/types'
+} from '@/features/layouts/types'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'

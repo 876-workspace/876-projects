@@ -1,4 +1,4 @@
-import type { ImportRowPreview } from '@876/projects-ui/platform/types'
+import type { ImportRowPreview } from '@/features/platform/types'
 
 import {
   ProjectsTable,

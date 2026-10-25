@@ -1,6 +1,6 @@
 'use client'
 
-import type { ProjectNotification } from '@876/projects-ui/automation/types'
+import type { ProjectNotification } from '@/features/automation/types'
 import type { ClientAppError } from '@876/core/client'
 import { useState } from 'react'
 

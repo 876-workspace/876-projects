@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronRightIcon } from '@876/ui/icons'
+import { ChevronRightIcon } from '@/components/ui/icons'
 
 import { projectName } from '@/lib/metadata/record-titles'
 

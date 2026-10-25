@@ -1,7 +1,7 @@
 import type { Execution } from '@876/projects/contracts'
 import Link from 'next/link'
 import { AiBrandIcon } from '@876/ai-branding/react'
-import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/components/popover'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import { personLabel } from '@/lib/people/display'
 

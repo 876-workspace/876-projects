@@ -7,12 +7,12 @@ import type {
   WorkBreakdownTaskList,
 } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/core/client'
-import { ChevronDown, ChevronUp, Pencil } from '@876/ui/icons'
+import { ChevronDown, ChevronUp, Pencil } from '@/components/ui/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import { taskListsClient } from '@/lib/client'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

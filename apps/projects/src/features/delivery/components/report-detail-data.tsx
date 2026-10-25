@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { loadReportDetail } from '../lib/load-report-detail'

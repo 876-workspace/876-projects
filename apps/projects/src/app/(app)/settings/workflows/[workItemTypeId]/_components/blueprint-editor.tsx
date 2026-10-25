@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import type { Blueprint, Transition } from '@876/projects-ui/automation/types'
+import type { Blueprint, Transition } from '@/features/automation/types'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'

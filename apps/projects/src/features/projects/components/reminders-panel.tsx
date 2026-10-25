@@ -1,7 +1,7 @@
 'use client'
 
 import type { Reminder } from '@876/projects/contracts'
-import { XIcon } from '@876/ui/icons'
+import { XIcon } from '@/components/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 

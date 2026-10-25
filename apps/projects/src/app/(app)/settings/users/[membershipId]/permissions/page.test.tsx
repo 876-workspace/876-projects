@@ -17,7 +17,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 vi.mock('../../_data', () => ({
   loadMemberAppMemberships: mocks.loadMemberships,
 }))
-vi.mock('@876/access-ui/permission-matrix', () => ({
+vi.mock('@/components/access/permission-matrix', () => ({
   matrixModulesFromCatalog: vi.fn(() => []),
   PermissionMatrix: (props: { held: string[] }) => {
     mocks.matrix(props)

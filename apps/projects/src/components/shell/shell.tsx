@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
-import type { AppSwitcherApp } from '@876/ui/app-switcher'
-import { NavProgress } from '@876/ui/nav-progress'
-import type { OrgSwitcherOrg } from '@876/ui/org-switcher'
-import type { SidebarUserMenuUser } from '@876/ui/sidebar-user-menu'
-import { AnnouncementRegion } from '@876/ui/announcements'
+import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
+import { NavProgress } from '@/components/ui/components/nav-progress'
+import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
+import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
+import { AnnouncementRegion } from '@/components/ui/announcements/index'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/core/access'

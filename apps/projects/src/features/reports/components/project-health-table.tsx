@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type {
   HealthReport,
   ProjectHealthRow,
-} from '@876/projects-ui/reports/types'
+} from '@/features/reports/types'
 
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import {

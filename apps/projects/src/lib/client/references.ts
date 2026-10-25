@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReferenceResolver } from '@876/projects-ui/richdoc/references'
+import type { ReferenceResolver } from '@/features/richdoc/references'
 
 import { deliveryClient } from './delivery'
 import { issuesClient, goalsClient } from './projects'

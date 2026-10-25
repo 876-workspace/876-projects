@@ -2,7 +2,7 @@
 
 import type { Comment } from '@876/projects/contracts'
 import { IssueComments } from './issue-comments'
-import type { RichDocEditorMember } from '@876/projects-ui/richdoc/editor'
+import type { RichDocEditorMember } from '@/features/richdoc/editor'
 import { useMemo } from 'react'
 
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'

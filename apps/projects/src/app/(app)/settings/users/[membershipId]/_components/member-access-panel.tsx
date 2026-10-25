@@ -1,8 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { AppAccessPanel } from '@876/access-ui/app-access-panel'
-import type { AccessAppEntry } from '@876/access-ui/types'
+import { AppAccessPanel } from '@/components/access/app-access-panel'
+import type { AccessAppEntry } from '@/components/access/types'
 
 import { appMemberships } from '@/lib/client/app-memberships'
 

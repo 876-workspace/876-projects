@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Plan } from '@876/projects/contracts'
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { PlanSupersedeForm } from './plan-supersede-form'

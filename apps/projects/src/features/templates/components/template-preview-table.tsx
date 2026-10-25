@@ -1,5 +1,5 @@
-import type { TemplatePreview } from '@876/projects-ui/templates/types'
-import { formatDay } from '@876/projects-ui/finance/format-money'
+import type { TemplatePreview } from '@/features/templates/types'
+import { formatDay } from '@/features/finance/format-money'
 
 import {
   ProjectsTable,

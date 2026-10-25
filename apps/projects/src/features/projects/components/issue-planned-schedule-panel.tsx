@@ -1,6 +1,6 @@
 'use client'
 
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 

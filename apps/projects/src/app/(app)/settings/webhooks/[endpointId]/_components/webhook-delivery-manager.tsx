@@ -1,6 +1,6 @@
 'use client'
 
-import type { WebhookDelivery } from '@876/projects-ui/platform/types'
+import type { WebhookDelivery } from '@/features/platform/types'
 import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'

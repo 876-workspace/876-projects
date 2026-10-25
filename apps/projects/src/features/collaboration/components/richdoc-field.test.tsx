@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
+import type { RichDocFieldValue } from '@/features/richdoc/field'
 import type { RichDoc } from '@876/projects/richdoc'
 
 import { ReferencePicker, RichDocFieldHost } from './richdoc-field'
@@ -106,7 +106,7 @@ describe('ReferencePicker', () => {
 describe('RichDocFieldHost', () => {
   beforeAll(async () => {
     // Keep picker assertions independent of the editor chunk's cold import time.
-    await import('@876/projects-ui/richdoc/editor')
+    await import('@/features/richdoc/editor')
   })
 
   it('wires the host picker into reference inserts', async () => {

@@ -11,7 +11,7 @@ vi.mock('@/lib/client', () => ({ issuesClient: mocks }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }))
-vi.mock('@876/ui/markdown-editor', () => ({
+vi.mock('@/components/ui/components/markdown-editor', () => ({
   MarkdownEditor: ({
     id,
     value,

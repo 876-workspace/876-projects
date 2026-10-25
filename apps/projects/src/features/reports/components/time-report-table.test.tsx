@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import type { TimeReport } from '@876/projects-ui/reports/types'
+import type { TimeReport } from '@/features/reports/types'
 import { TimeReportTable } from './time-report-table'
 
 function makeReport(overrides?: Partial<TimeReport>): TimeReport {

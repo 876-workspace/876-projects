@@ -6,7 +6,7 @@ import {
   SheetContent as SharedContent,
   SheetTitle as SharedTitle,
   SheetTrigger as SharedTrigger,
-} from '@876/ui/sheet'
+} from '@/components/ui/components/sheet'
 
 /**
  * Projects-styled sheet over shared Base UI mechanics. Used for mobile

@@ -1,4 +1,4 @@
-import type { WebhookEndpoint } from '@876/projects-ui/platform/types'
+import type { WebhookEndpoint } from '@/features/platform/types'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 

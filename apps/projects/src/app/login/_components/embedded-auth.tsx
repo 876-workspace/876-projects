@@ -12,7 +12,7 @@ import {
   AuthPageShell,
   AuthProvider,
   type SocialProvider,
-} from '@876/ui/auth'
+} from '@/components/ui/auth/index'
 import Link from 'next/link'
 import { useEffect } from 'react'
 

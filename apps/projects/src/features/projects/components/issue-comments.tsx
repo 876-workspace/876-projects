@@ -2,25 +2,25 @@
 
 import type { Comment } from '@876/projects/contracts'
 import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 import {
   RichDocField,
   richDocFieldIsEmpty,
   type RichDocFieldValue,
-} from '@876/projects-ui/richdoc/field'
-import { RichDocReader } from '@876/projects-ui/richdoc/reader'
+} from '@/features/richdoc/field'
+import { RichDocReader } from '@/features/richdoc/reader'
 import {
   ReferenceEnhancer,
   type ReferenceResolver,
-} from '@876/projects-ui/richdoc/references'
+} from '@/features/richdoc/references'
 import type {
   PickedReference,
   RichDocEditorMember,
-} from '@876/projects-ui/richdoc/editor'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon, Pencil, Trash } from '@876/ui/icons'
-import { Markdown } from '@876/ui/markdown'
-import { MarkdownEditor } from '@876/ui/markdown-editor'
+} from '@/features/richdoc/editor'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { MoreHorizontalIcon, Pencil, Trash } from '@/components/ui/icons'
+import { Markdown } from '@/components/ui/components/markdown'
+import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
 
 import {

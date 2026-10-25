@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import type { CustomModuleStatus } from '@876/projects-ui/custom-modules/types'
+import type { CustomModuleStatus } from '@/features/custom-modules/types'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'

@@ -4,7 +4,7 @@ import {
   DropdownMenuCheckboxItem as SharedCheckboxItem,
   DropdownMenuContent as SharedContent,
   DropdownMenuItem as SharedItem,
-} from '@876/ui/dropdown-menu'
+} from '@/components/ui/components/dropdown-menu'
 
 /**
  * Projects-styled dropdown menu parts over shared Base UI mechanics.

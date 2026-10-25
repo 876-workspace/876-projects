@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { GoalDetail } from '@876/projects/contracts'
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'

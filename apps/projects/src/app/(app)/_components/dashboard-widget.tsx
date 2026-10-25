@@ -1,8 +1,8 @@
-import { formatDay } from '@876/projects-ui/finance/format-money'
+import { formatDay } from '@/features/finance/format-money'
 import type {
   CustomModuleWidget,
   WidgetData,
-} from '@876/projects-ui/custom-modules/types'
+} from '@/features/custom-modules/types'
 
 function barWidth(count: number, largest: number): number {
   if (largest <= 0) return 0

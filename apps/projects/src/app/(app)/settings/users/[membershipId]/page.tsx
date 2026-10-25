@@ -6,7 +6,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
-import { buildAccessEntries } from '@876/access-ui/entries'
+import { buildAccessEntries } from '@/components/access/entries'
 import { loadMember, loadMemberAppMemberships, loadUsers } from '../_data'
 import { MemberOverview } from './_components/member-overview'
 

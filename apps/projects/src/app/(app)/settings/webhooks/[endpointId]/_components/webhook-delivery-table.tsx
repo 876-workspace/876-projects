@@ -1,5 +1,5 @@
-import { formatDay } from '@876/projects-ui/finance/format-money'
-import type { WebhookDelivery } from '@876/projects-ui/platform/types'
+import { formatDay } from '@/features/finance/format-money'
+import type { WebhookDelivery } from '@/features/platform/types'
 
 import {
   ProjectsTable,

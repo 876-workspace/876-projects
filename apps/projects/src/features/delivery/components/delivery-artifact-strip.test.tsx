@@ -47,7 +47,7 @@ function planDetail(id: string, overrides?: Partial<Plan>): Plan {
     ...overrides,
   }
 }
-vi.mock('@876/ui/markdown', () => ({
+vi.mock('@/components/ui/components/markdown', () => ({
   Markdown: ({ content }: { content: string }) => <p>{content}</p>,
 }))
 

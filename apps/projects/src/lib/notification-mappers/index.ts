@@ -1,4 +1,4 @@
-import type { ProjectNotification as UiProjectNotification } from '@876/projects-ui/automation/types'
+import type { ProjectNotification as UiProjectNotification } from '@/features/automation/types'
 
 import type { ServiceNotification } from '@/types/notifications'
 

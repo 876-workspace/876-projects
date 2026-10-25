@@ -5,8 +5,8 @@ import type {
   IssueRelationType,
 } from '@876/projects/contracts'
 import Link from 'next/link'
-import { XMarkIcon } from '@876/ui/icons'
-import { toast } from '@876/ui/sonner'
+import { XMarkIcon } from '@/components/ui/icons'
+import { toast } from '@/components/ui/components/sonner'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
