@@ -678,16 +678,19 @@ describe('automatic harness lifecycle', () => {
     await send('SessionStart', { source: 'resume' })
     await send(promptEvent, { prompt: 'Build the feature' })
     await send(promptEvent, { prompt: 'Another prompt' })
+    expect(calls).toEqual([])
     await send('PostToolUse', { tool_name: tool, tool_input: input })
+    await send(promptEvent, { prompt: 'Continue the same work' })
     await send('PostToolUse', { tool_name: tool, tool_input: { todos: [] } })
     expect(calls.filter(([kind]) => kind === 'start')).toEqual([['start', {
-      title: `${harness} session`, projectKey: 'WEB',
+      title: 'Work', plan: ['Work'], stage: 'planning', projectKey: 'WEB',
       identity: { harness, harnessVersion: '1.0.0', model: 'own-model', reasoningEffort: 'high', source: 'observed' },
     }]])
     // Prompt text is private and must never become a session title.
     expect(calls.filter(([, , value]) => value && typeof value === 'object' && 'title' in value)).toEqual([])
     expect(calls).toContainEqual(['update', 'ses_1', { tasks: [{ title: 'Work', status: 'done' }] }])
     expect(calls).toContainEqual(['update', 'ses_1', { tasks: [] }])
+    expect(calls).toContainEqual(['update', 'ses_1', {}])
     await send('Stop', {})
     expect(calls.filter(([kind]) => kind === 'end')).toEqual([])
     await send('SessionEnd', {})
@@ -702,6 +705,8 @@ describe('automatic harness lifecycle', () => {
     const { api, calls } = mockApi()
     const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
     await runHook('codex', 'SessionStart', JSON.stringify({ session_id: 'c' }), deps)
+    expect(calls).toEqual([])
+    await runHook('codex', 'PostToolUse', JSON.stringify({ session_id: 'c', tool_name: 'update_plan', tool_input: { plan: [{ step: 'Implement', status: 'in_progress' }] } }), deps)
     expect(calls[0]).toMatchObject(['start', { identity: { model: 'configured', reasoningEffort: 'xhigh' } }])
     await runHook('codex', 'SessionStart', JSON.stringify({ session_id: 'c', model: 'actual', reasoning_effort: 'low' }), deps)
     expect(calls.at(-1)).toMatchObject(['update', 'ses_1', { identity: { model: 'actual', reasoningEffort: 'low' } }])
@@ -733,6 +738,7 @@ describe('automatic harness lifecycle', () => {
     await runHook('codex', 'SessionEnd', JSON.stringify({ session_id: 'd' }), deps)
     expect(calls).toEqual([
       ['update', 'delegated', { identity: { harness: 'codex', model: 'child-model', source: 'observed' } }],
+      ['update', 'delegated', {}],
       ['update', 'delegated', { tasks: [{ title: 'Child work', status: 'in_progress' }] }],
     ])
   })
@@ -742,6 +748,8 @@ describe('automatic harness lifecycle', () => {
     const { api, calls } = mockApi()
     const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
     await Promise.all([1, 2].map(() => runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'race' }), deps)))
+    expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(0)
+    await Promise.all([1, 2].map(() => runHook('claude-code', 'PostToolUse', JSON.stringify({ session_id: 'race', tool_name: 'TodoWrite', tool_input: { todos: [{ content: 'Implement', status: 'in_progress' }] } }), deps)))
     expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(1)
     await writeState(h, 'manual', { harness: 'claude-code', sessionId: 'manual-session' })
     await runHook('claude-code', 'SessionStart', JSON.stringify({ session_id: 'manual', model: 'actual' }), deps)
