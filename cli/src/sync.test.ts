@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import { registryPath, syncAllHarnesses, syncHarness } from './sync.js'
@@ -98,7 +99,7 @@ describe('syncHarness', () => {
       other: { type: 'remote', url: 'https://example.com' },
       '876-projects': {
         type: 'local',
-        command: ['pnpm', '--filter', '@876/projects-mcp', '--silent', 'mcp'],
+        command: [CANONICAL_PROJECTS_MCP.command, ...CANONICAL_PROJECTS_MCP.args],
         enabled: true,
       },
     })
@@ -124,10 +125,7 @@ describe('syncHarness', () => {
     )
     expect(written.theme).toBe('dark')
     expect(written.mcpServers.other).toEqual({ command: 'other' })
-    expect(written.mcpServers['876-projects']).toEqual({
-      command: 'pnpm',
-      args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
-    })
+    expect(written.mcpServers['876-projects']).toEqual({ command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args })
     // Backup of the pre-sync config exists.
     const backup = JSON.parse(
       await readFile(join(homeDir, '.claude.json.876-backup'), 'utf8')
@@ -152,10 +150,7 @@ describe('syncHarness', () => {
         'utf8'
       )
     )
-    expect(written.mcpServers['876-projects']).toEqual({
-      command: 'pnpm',
-      args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
-    })
+    expect(written.mcpServers['876-projects']).toEqual({ command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args })
     expect((await syncHarness(env, 'agy')).action).toBe('already-configured')
   })
 
@@ -168,28 +163,64 @@ describe('syncHarness', () => {
     const text = await readFile(join(homeDir, '.codex', 'config.toml'), 'utf8')
     expect(text).toContain('model = "gpt"')
     expect(text).toContain('[mcp_servers."876-projects"]')
-    expect(text).toContain('@876/projects-mcp')
+    expect(text).toContain(`command = ${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`)
   })
 
-  it('refuses mismatched entries without force and rewrites with force', async () => {
+  it('refuses disabled entries without force and rewrites with force', async () => {
     const { homeDir, env } = await fixtureHome()
     await mkdir(join(homeDir, '.codex'), { recursive: true })
+    const path = join(homeDir, '.codex', 'config.toml')
     await writeFile(
-      join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers."876-projects"]\ncommand = "evil"\n'
+      path,
+      '[mcp_servers."876-projects"]\ncommand = "npx"\nargs = ["-y", "@876/projects-mcp"]\nenabled = false\n'
     )
     const refused = await syncHarness(env, 'codex')
     expect(refused.action).toBe('misconfigured')
-    const before = await readFile(
-      join(homeDir, '.codex', 'config.toml'),
-      'utf8'
-    )
-    expect(before).toContain('command = "evil"')
+    expect(await readFile(path, 'utf8')).toContain('enabled = false')
     const forced = await syncHarness(env, 'codex', { force: true })
     expect(forced.action).toBe('configured')
-    const after = await readFile(join(homeDir, '.codex', 'config.toml'), 'utf8')
-    expect(after).toContain('command = "pnpm"')
-    expect(after).not.toContain('command = "evil"')
+    const after = await readFile(path, 'utf8')
+    expect(after).toContain(
+      `command = ${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`
+    )
+    expect(after).not.toContain('enabled = false')
+  })
+
+  it('repairs entries that cannot launch without force', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    const path = join(homeDir, '.claude.json')
+    await writeFile(
+      path,
+      JSON.stringify({
+        mcpServers: {
+          '876-projects': {
+            command: 'pnpm',
+            args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
+          },
+        },
+      })
+    )
+    const repaired = await syncHarness(env, 'claude')
+    expect(repaired.action).toBe('configured')
+    expect(repaired.detail).toMatch(/^repaired: /)
+    expect(JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']).toEqual(
+      { command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args }
+    )
+  })
+
+  it('respects a custom launcher that works from any directory', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await installBinary(binDir, 'my-launcher')
+    const path = join(homeDir, '.claude.json')
+    const custom = { command: join(binDir, 'my-launcher'), args: [] }
+    await writeFile(path, JSON.stringify({ mcpServers: { '876-projects': custom } }))
+    expect((await syncHarness(env, 'claude')).action).toBe('already-configured')
+    expect(
+      (await syncAllHarnesses(env, { repairOnly: true })).harnesses
+    ).toEqual([])
+    expect(JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']).toEqual(custom)
   })
 
   it('never writes on dry-run', async () => {

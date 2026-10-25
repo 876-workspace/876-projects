@@ -20,7 +20,8 @@ import { discoverHarnesses } from './harnesses/index.js'
 import { fileExists, readTextFile } from './harnesses/shared.js'
 import {
   canonicalEntry,
-  entryMatchesCanonical,
+  entryLaunchProblem,
+  entryState,
   registrationStatus,
 } from './registration.js'
 
@@ -28,6 +29,8 @@ export interface SyncOptions {
   dryRun?: boolean
   /** Rewrite registrations whose endpoint does not match canonical. */
   force?: boolean
+  /** Only rewrite registrations that cannot launch; add none. */
+  repairOnly?: boolean
 }
 
 export type SyncAction =
@@ -88,22 +91,30 @@ async function writeJsonConfig(
       ? (serversRaw as Record<string, unknown>)
       : {}
   const current = servers[PROJECTS_MCP_SERVER_NAME]
-  if (current !== undefined) {
-    if (entryMatchesCanonical(current, serversKey === 'mcp'))
-      return { action: 'already-configured' }
-    if (!options.force)
-      return {
-        action: 'misconfigured',
-        detail: `${path}: entry differs from canonical; run \`eight76 mcp sync --force\` to repair`,
-      }
-  }
+  const opencode = serversKey === 'mcp'
+  const state = current === undefined ? null : entryState(current, opencode)
+  // A launch that works from any directory is respected, canonical or not;
+  // one that cannot launch is repaired without --force.
+  if (state === 'registered' && !options.force)
+    return { action: 'already-configured' }
+  if (state === 'missing' && !options.force)
+    return {
+      action: 'misconfigured',
+      detail: `${path}: entry is disabled; run \`eight76 mcp sync --force\` to re-enable`,
+    }
+  if (state !== 'broken' && options.repairOnly)
+    return { action: 'already-configured' }
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
-  servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry(serversKey === 'mcp')
+  const repaired =
+    state === 'broken' ? entryLaunchProblem(current, opencode) : null
+  servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry(opencode)
   parsed[serversKey] = servers
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)
   await writeFile(path, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8')
-  return { action: 'configured' }
+  return repaired
+    ? { action: 'configured', detail: `repaired: ${repaired}` }
+    : { action: 'configured' }
 }
 
 const CODEX_SECTION = `[mcp_servers."${PROJECTS_MCP_SERVER_NAME}"]`
@@ -120,12 +131,17 @@ function codexSection(text: string): { start: number; end: number } | null {
   return { start, end: nextHeader ? bodyStart + nextHeader.index : text.length }
 }
 
-function codexSectionStatus(text: string): 'match' | 'mismatch' | 'absent' {
+function codexSectionStatus(
+  text: string
+): 'match' | 'broken' | 'mismatch' | 'absent' {
   const bounds = codexSection(text)
   if (!bounds) return 'absent'
-  return registrationStatus(text, 'codex') === 'registered'
+  const state = registrationStatus(text, 'codex')
+  return state === 'registered'
     ? 'match'
-    : 'mismatch'
+    : state === 'broken'
+      ? 'broken'
+      : 'mismatch'
 }
 
 function codexDesiredSection(): string {
@@ -149,12 +165,15 @@ async function writeCodexConfig(
       detail: `${path}: unparseable; refusing to overwrite`,
     }
   const status = codexSectionStatus(text)
-  if (status === 'match') return { action: 'already-configured' }
+  if (status === 'match' && !options.force)
+    return { action: 'already-configured' }
   if (status === 'mismatch' && !options.force)
     return {
       action: 'misconfigured',
-      detail: `${path}: entry differs from canonical; run \`eight76 mcp sync --force\` to repair`,
+      detail: `${path}: entry is disabled or unparseable; run \`eight76 mcp sync --force\` to repair`,
     }
+  if (status !== 'broken' && options.repairOnly)
+    return { action: 'already-configured' }
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
   let next: string
   if (status === 'absent') {
@@ -168,7 +187,9 @@ async function writeCodexConfig(
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)
   await writeFile(path, next, 'utf8')
-  return { action: 'configured' }
+  return status === 'broken'
+    ? { action: 'configured', detail: 'repaired: launch did not work' }
+    : { action: 'configured' }
 }
 
 async function syncJsonHarness(
@@ -346,6 +367,7 @@ export async function syncAllHarnesses(
   const detections = await discoverHarnesses(env)
   const harnesses: HarnessSyncResult[] = []
   for (const detection of detections) {
+    if (options.repairOnly && detection.projectsMcp !== 'broken') continue
     harnesses.push(await syncHarness(env, detection.id, options))
   }
   // Verify every write took effect; a write that does not verify is a failure.
