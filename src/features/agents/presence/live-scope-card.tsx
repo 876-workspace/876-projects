@@ -2,13 +2,13 @@
 
 import Link from 'next/link'
 import { useId, useState } from 'react'
-import { ChevronDown } from '@/components/ui/icons'
+import { AlertCircle, ChevronDown } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import {
   formatCompactRelativeTime,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
-import { AgentAvatar, AgentRow, CurrentTaskLine } from './agent-row'
+import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
   DetailsLink,
@@ -18,6 +18,7 @@ import {
   WorkerTimeline,
 } from './execution-list'
 import { LiveTodos } from './live-todos'
+import { StageTrack } from './stage-track'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel } from './types'
 import './live-delivery.css'
@@ -36,6 +37,16 @@ function Dot({ live }: { live: boolean }) {
   )
 }
 
+const ATTENTION = {
+  waiting: { label: 'Waiting on you', tone: 'warn' },
+  blocked: { label: 'Blocked', tone: 'bad' },
+} as const
+
+/**
+ * One Run on Live: the Issue it serves, who leads it, the stage it is in,
+ * what it is doing now and how far along it is. Workers stay folded behind
+ * an avatar strip until the card is expanded.
+ */
 export function LiveScopeCard({
   model,
   now,
@@ -60,11 +71,18 @@ export function LiveScopeCard({
   const orchestrated = shape !== 'solo' && children.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
   const earlier = shape === 'chain' ? [] : children
+  const attention =
+    model.stage === 'waiting' || model.stage === 'blocked'
+      ? ATTENTION[model.stage]
+      : null
   const hasDetails =
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
     children.length > 0 ||
     earlier.some(isFinished)
+  const activity = [lead?.currentTask, model.description].find(
+    (text) => text && text !== title && text !== 'Working'
+  )
 
   const titleNode = model.destination ? (
     <Link href={model.destination} className="hover:underline">
@@ -82,15 +100,27 @@ export function LiveScopeCard({
   return (
     <article
       data-shape={shape}
+      data-attention={attention?.tone}
       className={cn(
         'live-delivery @container min-w-0',
         variant === 'embedded'
           ? 'py-3'
-          : 'border-line bg-card rounded-2xl border p-4 @min-[30rem]:p-5'
+          : 'bg-card rounded-[18px] border p-4 @min-[30rem]:p-5',
+        variant !== 'embedded' &&
+          (attention?.tone === 'warn'
+            ? 'border-warn/40'
+            : attention?.tone === 'bad'
+              ? 'border-bad/40'
+              : 'border-line')
       )}
     >
       <header className="flex min-w-0 items-center gap-2 text-xs">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
+          {model.issueKey ? (
+            <span className="text-fg shrink-0 font-mono font-medium">
+              {model.issueKey}
+            </span>
+          ) : null}
           {model.projectName ? (
             <span
               className="text-fg-muted min-w-0 truncate"
@@ -99,19 +129,31 @@ export function LiveScopeCard({
               {model.projectName}
             </span>
           ) : null}
-          {model.projectName && model.issueKey ? (
-            <span aria-hidden className="text-fg-subtle">
-              ·
-            </span>
-          ) : null}
-          {model.issueKey ? (
-            <span className="text-fg shrink-0 font-mono">{model.issueKey}</span>
-          ) : null}
         </span>
         <span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
-          <Dot live={isLive} />
-          <span className={isLive ? 'text-good' : 'text-fg-muted'}>
-            {model.status}
+          {attention ? (
+            <span
+              aria-hidden
+              className={cn(
+                'size-2 rounded-full',
+                attention.tone === 'warn' ? 'bg-warn' : 'bg-bad'
+              )}
+            />
+          ) : (
+            <Dot live={isLive} />
+          )}
+          <span
+            className={cn(
+              attention
+                ? attention.tone === 'warn'
+                  ? 'text-warn'
+                  : 'text-bad'
+                : isLive
+                  ? 'text-good'
+                  : 'text-fg-muted'
+            )}
+          >
+            {attention && !terminal ? attention.label : model.status}
           </span>
           <time
             suppressHydrationWarning
@@ -119,9 +161,8 @@ export function LiveScopeCard({
             dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
             title={`Last updated ${formatRelativeTime(model.lastActivityAt, now)}`}
           >
-            <span className="sr-only @min-[26rem]:not-sr-only">
-              Last updated{' '}
-            </span>
+            <span aria-hidden>· </span>
+            <span className="sr-only">Last updated </span>
             {formatCompactRelativeTime(model.lastActivityAt, now)}
           </time>
         </span>
@@ -132,11 +173,11 @@ export function LiveScopeCard({
             aria-expanded={expanded}
             aria-controls={id}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
-            className="text-fg-muted hover:text-fg focus-visible:outline-info -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg focus-visible:outline-2"
+            className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
           >
             <ChevronDown
               className={cn(
-                'size-4 transition-transform duration-200 motion-reduce:transition-none',
+                'size-[18px] transition-transform duration-200 motion-reduce:transition-none',
                 expanded && 'rotate-180'
               )}
             />
@@ -144,78 +185,95 @@ export function LiveScopeCard({
         ) : null}
       </header>
 
-      <div className="mt-3 space-y-3">
+      <h3
+        data-testid="agent-title"
+        title={title}
+        className="text-fg mt-2.5 line-clamp-2 text-base leading-[22px] font-semibold tracking-[-0.005em] break-words"
+      >
+        {titleNode}
+      </h3>
+
+      <div className="mt-3.5 space-y-3.5">
         {lead ? (
-          <AgentRow
-            execution={lead}
-            now={now}
-            titleNode={titleNode}
-            trailing={
-              <>
-                <DetailsLink execution={lead} onSelect={onSelect} />
-              </>
-            }
-          />
+          <div className="flex min-w-0 items-center gap-1">
+            <div className="min-w-0 flex-1">
+              <AgentIdentity execution={lead} now={now} />
+            </div>
+            <DetailsLink execution={lead} onSelect={onSelect} />
+          </div>
         ) : null}
 
         {orchestrated ? (
-          <div className="flex min-w-0 items-center gap-3">
-            <span aria-hidden className="flex shrink-0 -space-x-1">
-              {children.slice(0, 5).map((child) => (
-                <AgentAvatar key={child.id} execution={child} size="sm" />
+          <div className="bg-surface-2/70 flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5">
+            <span aria-hidden className="flex shrink-0 ps-1.5">
+              {children.slice(0, 4).map((child) => (
+                <span
+                  key={child.id}
+                  className="ring-card -ms-1.5 rounded-[10px] ring-2"
+                >
+                  <AgentAvatar execution={child} size="sm" />
+                </span>
               ))}
             </span>
             <span
               data-testid="agent-rollup"
-              className="text-fg-muted min-w-0 text-xs tabular-nums"
+              className="text-fg-muted flex min-w-0 flex-1 items-center gap-2 text-xs tabular-nums"
             >
-              {executions.length} agents · {liveCount} live · {doneCount} done
-              {children.length > 5 ? ` · +${children.length - 5}` : ''}
+              <span className="text-fg text-[13px]">
+                {executions.length} agents
+              </span>
+              <span className="ml-auto shrink-0">
+                {liveCount} live · {doneCount} done
+                {children.length > 4 ? ` · +${children.length - 4}` : ''}
+              </span>
             </span>
           </div>
         ) : null}
 
-        <div
-          className="flex min-w-0 flex-wrap items-center gap-2"
-          aria-label="Current work"
-        >
-          <span
+        {attention ? (
+          <p
+            role="status"
             className={cn(
-              'shrink-0 rounded-full px-2 py-0.5 text-xs',
-              model.phase.tone === 'good'
-                ? 'bg-good-soft text-fg'
-                : model.phase.tone === 'bad'
-                  ? 'bg-bad-soft text-fg'
-                  : 'bg-surface-2 text-fg-muted'
+              'flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[13px] leading-[18px]',
+              attention.tone === 'warn' ? 'bg-warn-soft' : 'bg-bad-soft'
             )}
           >
-            {model.phase.label}
-          </span>
-          <div className="min-w-0 flex-1">
-            <CurrentTaskLine
-              text={
-                (lead?.currentTask ?? model.description) === lead?.title
-                  ? null
-                  : (lead?.currentTask ?? model.description)
-              }
-              live={Boolean(lead?.live)}
+            <AlertCircle
+              aria-hidden
+              className={cn(
+                'mt-px size-4 shrink-0',
+                attention.tone === 'warn' ? 'text-warn' : 'text-bad'
+              )}
             />
-          </div>
-        </div>
+            <span className="text-fg min-w-0 break-words">
+              {model.note ?? activity ?? attention.label}
+            </span>
+          </p>
+        ) : (
+          <StageTrack
+            stage={model.stage}
+            shipped={terminal && model.phase.tone === 'good'}
+          />
+        )}
+
+        {attention ? null : (
+          <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
+        )}
 
         {model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
             <TaskProgress counts={model.taskCounts} />
           </section>
         ) : null}
-
       </div>
 
       {hasDetails ? (
         <Collapse open={expanded} id={id}>
-          <div className="live-delivery-expand border-line mt-4 space-y-4 border-t pt-4">
+          <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
             {model.summary?.trim() ? (
-              <p className="text-fg-muted text-sm">{model.summary}</p>
+              <p className="text-fg-muted text-[13px] leading-5">
+                {model.summary}
+              </p>
             ) : null}
             {lead ? <LiveTodos todos={model.todos} owner={lead} /> : null}
             {orchestrated && shape === 'chain' ? (

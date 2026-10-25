@@ -4,17 +4,55 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
-import { formatReasoningEffortLabel, reasoningEffortOrdinal } from './reasoning-label'
+import {
+  formatReasoningEffortLabel,
+  reasoningEffortFraction,
+  reasoningEffortOrdinal,
+} from './reasoning-label'
 
+const RING = 2 * Math.PI * 5
+
+/**
+ * Reasoning effort as a small ring that fills with the level, plus its word.
+ * Any level works: known ones fill proportionally, unknown ones draw a dashed
+ * ring and keep their own label, `none` stays empty.
+ */
 export function ReasoningChip({ effort }: { effort: string }) {
+  const label = formatReasoningEffortLabel(effort)
+  const fraction = reasoningEffortFraction(effort)
   return (
     <span
       data-testid="agent-reasoning"
       data-ordinal={reasoningEffortOrdinal(effort)}
-      aria-label={`Reasoning effort: ${formatReasoningEffortLabel(effort)}`}
-      className="text-tiny bg-surface-2 text-fg-muted inline-flex shrink-0 items-center rounded-full px-2 py-0.5"
+      aria-label={`Reasoning effort: ${label}`}
+      title={`Reasoning effort: ${label}`}
+      className="bg-surface-2 text-fg-muted text-tiny inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5"
     >
-      {formatReasoningEffortLabel(effort)}
+      <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0">
+        <circle
+          cx="7"
+          cy="7"
+          r="5"
+          fill="none"
+          strokeWidth="2"
+          className="stroke-line"
+          strokeDasharray={fraction === undefined ? '2 2' : undefined}
+        />
+        {fraction ? (
+          <circle
+            cx="7"
+            cy="7"
+            r="5"
+            fill="none"
+            strokeWidth="2"
+            strokeLinecap="round"
+            className="stroke-info"
+            strokeDasharray={`${RING * fraction} ${RING}`}
+            transform="rotate(-90 7 7)"
+          />
+        ) : null}
+      </svg>
+      {label}
     </span>
   )
 }
@@ -175,7 +213,46 @@ export function AgentAvatar({
   )
 }
 
-/** One agent: avatar, assignment title, and model · harness · role + effort. */
+/**
+ * The lead agent on a card: who is doing the work. The model is the primary
+ * line (the card's title already says what), harness and role beneath it.
+ */
+export function AgentIdentity({
+  execution,
+  now,
+}: {
+  execution: PresenceExecution
+  now: number
+}) {
+  const primary = execution.modelName ?? execution.harnessName
+  const meta = [
+    execution.modelName ? execution.harnessName : null,
+    execution.role ? capitalizeRole(execution.role) : null,
+  ].filter((part): part is string => Boolean(part))
+  return (
+    <div
+      data-testid="agent-identity"
+      role="group"
+      aria-label={agentChipLabel(execution, now)}
+      className="flex min-w-0 items-center gap-3"
+    >
+      <AgentAvatar execution={execution} />
+      <div className="min-w-0 flex-1">
+        <p data-testid="agent-model" className="text-fg truncate text-sm font-medium">
+          {primary}
+        </p>
+        {meta.length ? (
+          <p data-testid="agent-meta" className="text-fg-muted truncate text-xs">
+            {meta.join(' · ')}
+          </p>
+        ) : null}
+      </div>
+      {execution.reasoning ? <ReasoningChip effort={execution.reasoning} /> : null}
+    </div>
+  )
+}
+
+/** One worker: avatar, assignment title, and model · harness · role + effort. */
 export function AgentRow({
   execution,
   now,
@@ -201,7 +278,7 @@ export function AgentRow({
       <AgentAvatar execution={execution} size={size} />
       <div className="min-w-0 flex-1">
         <p
-          data-testid="agent-title"
+          data-testid="worker-title"
           title={execution.title}
           className={cn(
             'text-fg line-clamp-2 font-medium break-words',
@@ -212,7 +289,7 @@ export function AgentRow({
         </p>
         <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span
-            data-testid="agent-meta"
+            data-testid="worker-meta"
             title={meta}
             className="text-fg-muted min-w-0 text-xs"
           >
@@ -229,7 +306,7 @@ export function AgentRow({
   )
 }
 
-/** The agent's current task with an animated live indicator. */
+/** What the agent is doing right now: one quiet line, a breathing dot while live. */
 export function CurrentTaskLine({
   text,
   live,
@@ -242,18 +319,13 @@ export function CurrentTaskLine({
     <p
       data-testid="agent-current-task"
       title={text}
-      className={cn(
-        'text-fg-muted flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs',
-        live ? 'bg-good-soft live-delivery-sheen' : 'bg-surface-2'
-      )}
+      className="text-fg-muted flex min-w-0 items-center gap-2 text-[13px] leading-[18px]"
     >
       <span
         aria-hidden
         className={cn(
           'size-1.5 shrink-0 rounded-full',
-          live
-            ? 'bg-good motion-safe:animate-pulse motion-reduce:animate-none'
-            : 'bg-fg-subtle'
+          live ? 'bg-good live-delivery-breathe' : 'bg-fg-subtle'
         )}
       />
       <span className="min-w-0 truncate">{text}</span>

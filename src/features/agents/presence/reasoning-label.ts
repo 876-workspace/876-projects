@@ -15,6 +15,13 @@ export function reasoningEffortOrdinal(value: string): number | undefined {
   return index < 0 ? undefined : index
 }
 
+/** How full the effort ring is: none is empty, max and beyond are full. */
+export function reasoningEffortFraction(value: string): number | undefined {
+  const ordinal = reasoningEffortOrdinal(value)
+  if (ordinal === undefined) return undefined
+  return Math.min(1, ordinal / (reasoningEffortOrdinal('max') ?? 6))
+}
+
 // Human-readable reasoning effort for Live surfaces. Known values use
 // reviewed labels (xhigh keeps its semantic XHigh capitalization);
 // unknown values are humanized conservatively without changing storage.

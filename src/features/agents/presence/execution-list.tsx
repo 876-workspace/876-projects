@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { ChevronDown } from '@/components/ui/icons'
+import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 import {
   formatDuration,
@@ -79,10 +79,11 @@ export function DetailsLink({
     <button
       type="button"
       onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg focus-visible:outline-info inline-flex min-h-8 shrink-0 items-center rounded px-2 text-xs underline focus-visible:outline-2"
+      className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
       aria-label={`Open ${execution.role ?? 'agent'} session`}
+      title="Open session"
     >
-      Details
+      <ChevronRight aria-hidden className="size-4" />
     </button>
   )
 }
@@ -99,7 +100,7 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
-/** One worker: identity, current task, mini progress, expandable todos. Flat, never a nested card. */
+/** One worker as a quiet inset panel: identity, current task, its own progress and todos. */
 function WorkerRow({
   execution,
   depth,
@@ -126,7 +127,11 @@ function WorkerRow({
           ? { marginInlineStart: Math.min(depth, 2) * 12 }
           : undefined
       }
-      className={className}
+      className={cn(
+        'bg-surface-2/60 rounded-[14px] border p-3',
+        execution.live ? 'border-good/30' : 'border-line',
+        className
+      )}
     >
       <AgentRow
         execution={execution}
@@ -135,7 +140,7 @@ function WorkerRow({
         trailing={
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
             {execution.live ? null : (
-              <span className="text-warn text-xs">
+              <span className="text-fg-muted text-xs">
                 {STATE_LABELS[execution.state]}
               </span>
             )}
@@ -194,8 +199,10 @@ export function LiveWorkers({
   if (!current.length) return null
   return (
     <section aria-label="Current" data-testid="agent-workers">
-      <h4 className="text-fg-muted mb-2 text-xs font-medium">Current</h4>
-      <ol className="divide-line divide-y">
+      <h4 className="text-fg-muted mb-2.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
+        Agents <span className="font-normal tracking-normal normal-case">· {current.length} running</span>
+      </h4>
+      <ol className="space-y-2.5">
         {executionTree(current).map(({ execution, depth }) => (
           <WorkerRow
             key={execution.id}
@@ -203,7 +210,6 @@ export function LiveWorkers({
             depth={depth}
             now={now}
             onSelect={onSelect}
-            className="py-3 first:pt-0 last:pb-0"
           />
         ))}
       </ol>

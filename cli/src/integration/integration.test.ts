@@ -26,6 +26,7 @@ import {
   normalizeHookPayload,
 } from './hook-normalize.js'
 import { ACTIVE_LINE, contextOutput, runHook } from './hook-run.js'
+import { transcriptModel } from './hook-identity.js'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import {
   detectTargets,
@@ -160,10 +161,34 @@ describe('payload normalizers', () => {
       nativeId: 'o',
     })
   })
-  it('ignores Stop, unknown events and payloads without a session id', () => {
+  it('turns Stop into an identity refresh only when it can carry one', () => {
     expect(
       normalizeHookPayload('claude-code', 'Stop', { session_id: 's' })
     ).toEqual({ kind: 'ignore' })
+    expect(
+      normalizeHookPayload('claude-code', 'Stop', {
+        session_id: 's',
+        transcript_path: '/t.jsonl',
+      })
+    ).toMatchObject({ kind: 'identity', nativeId: 's', transcriptPath: '/t.jsonl' })
+  })
+  it('reads the exact model from the transcript tail, skipping synthetic entries', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'transcript-'))
+    const path = join(dir, 'session.jsonl')
+    writeFileSync(
+      path,
+      [
+        JSON.stringify({ message: { model: 'claude-sonnet-5-5' } }),
+        'x'.repeat(70 * 1024),
+        JSON.stringify({ message: { model: 'claude-opus-5-5' } }),
+        JSON.stringify({ message: { model: '<synthetic>' } }),
+      ].join('\n')
+    )
+    expect(await transcriptModel(path)).toBe('claude-opus-5-5')
+    expect(await transcriptModel(join(dir, 'missing.jsonl'))).toBeUndefined()
+    expect(await transcriptModel(undefined)).toBeUndefined()
+  })
+  it('ignores unknown events and payloads without a session id', () => {
     expect(normalizeHookPayload('claude-code', 'SessionEnd', {})).toEqual({
       kind: 'ignore',
     })

@@ -50,6 +50,15 @@ export type PresenceTodo = {
 
 export type PresenceTone = 'neutral' | 'good' | 'bad'
 
+/** The agent's declared working stage; mirrors the session contract. */
+export type PresenceStage =
+  | 'planning'
+  | 'implementing'
+  | 'verifying'
+  | 'reviewing'
+  | 'blocked'
+  | 'waiting'
+
 export type PresenceCardModel = {
   id: string
   title: string
@@ -60,6 +69,10 @@ export type PresenceCardModel = {
   status: string
   terminal: boolean
   phase: { label: string; tone: PresenceTone }
+  /** Working stage; `null` once the card is terminal. */
+  stage: PresenceStage | null
+  /** The agent's latest note (what it needs, when waiting or blocked). */
+  note: string | null
   /** solo: no workers; orchestrated: parallel workers; chain: sequential or nested. */
   shape: PresenceShape
   description: string

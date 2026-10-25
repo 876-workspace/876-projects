@@ -39,18 +39,22 @@ export function LiveTodos({ todos, owner }: { todos: PresenceTodo[]; owner: Pres
   if (!todos.length) return null
   return (
     <section aria-label="Todos" className="space-y-2">
-      <h4 className="text-fg flex items-center gap-2 text-base font-medium">
-        Todos
+      <h4 className="flex min-w-0 items-center gap-2">
+        <span className="text-fg-muted text-[11px] font-semibold tracking-[0.06em] uppercase">
+          Todos
+        </span>
         <AgentAvatar execution={owner} size="sm" />
-        <span className="text-fg-muted text-xs">{owner.title}</span>
+        <span className="text-fg-muted min-w-0 truncate text-xs">
+          {owner.title}
+        </span>
       </h4>
-      <ul className="space-y-3">
+      <ul className="space-y-2.5">
         {todos.map((task) => {
           const completed = task.status === 'completed'
           const state = TODO_STATE[task.status]
           const Icon = state.icon
           return (
-            <li key={task.id} className="flex items-start gap-2 text-sm">
+            <li key={task.id} className="flex items-start gap-2.5 text-[13px] leading-[18px]">
               <span
                 role="img"
                 aria-label={state.label}
@@ -70,7 +74,15 @@ export function LiveTodos({ todos, owner }: { todos: PresenceTodo[]; owner: Pres
                 )}
               </span>
               <span className="min-w-0 flex-1 break-words">
-                <span className={cn(completed && 'text-fg-muted line-through')}>
+                <span
+                  className={cn(
+                    completed || task.status === 'skipped'
+                      ? 'text-fg-muted'
+                      : task.status === 'in-progress'
+                        ? 'text-fg font-medium'
+                        : 'text-fg'
+                  )}
+                >
                   <TaskTitle title={task.title} />
                 </span>
               </span>
