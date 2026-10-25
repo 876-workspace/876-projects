@@ -131,7 +131,7 @@ export async function createRule(
     tenantId: resolved.tenant.id,
     projectId: body.projectId ?? null,
     name: body.name,
-    enabled: body.enabled ?? true,
+    enabled: body.enabled ?? !body.trigger.startsWith('development.'),
     trigger: body.trigger,
     conditions: toJson(body.conditions ?? []),
     actions: toJson(body.actions),

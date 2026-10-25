@@ -6,5 +6,6 @@ export {
   type MergedPullRequestEvent,
 } from './development-links.github.js'
 export * from './development-links.service.js'
+export * from './development-links.webhook.js'
 export * from './development-links.schemas.js'
 export * from './development-links.serializers.js'
