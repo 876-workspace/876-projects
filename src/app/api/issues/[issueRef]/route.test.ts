@@ -76,6 +76,32 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('returns a stale revision as 409 with the Projects error code', async () => {
+    mocks.update.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/issue-revision-conflict',
+        message: 'The issue changed since it was read.',
+      },
+    })
+
+    const response = await PATCH(
+      request({ priority: 'high', expectedRevision: 2 }),
+      context
+    )
+
+    expect(response.status).toBe(409)
+    expect(mocks.update).toHaveBeenCalledWith(
+      'org_1',
+      'CONSOLE-12',
+      expect.objectContaining({ priority: 'high', expectedRevision: 2 })
+    )
+    await expect(response.json()).resolves.toMatchObject({
+      data: null,
+      error: { code: 'projects/issue-revision-conflict' },
+    })
+  })
+
   it('rejects empty and unknown-field updates', async () => {
     const emptyResponse = await PATCH(request({}), context)
     const unknownResponse = await PATCH(

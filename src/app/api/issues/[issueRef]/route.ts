@@ -96,9 +96,14 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     { ...parsed.data, actorUserId: auth.userId }
   )
   if (result.error)
+    // Keep the Projects code so the browser can tell a revision conflict
+    // or an unmet transition requirement from other failures.
     return apiJson(
       { error: result.error.message },
-      { status: projectsErrorStatus(result.error.code) }
+      {
+        status: projectsErrorStatus(result.error.code),
+        code: result.error.code,
+      }
     )
 
   return apiJson({ data: result.data })
