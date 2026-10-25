@@ -8,6 +8,8 @@ import {
   IssueLabelsControl,
   IssuePriorityControl,
 } from '@/features/projects/components/issue-property-controls'
+import { IssueDuplicateAction } from '@/features/projects/components/issue-duplicate-action'
+import { IssueParentControl } from '@/features/projects/components/issue-parent-control'
 import { useId, type ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
@@ -49,6 +51,7 @@ export type IssueMetaRailEditable = {
  */
 export function IssueMetaRail({
   issue,
+  parentIssue = null,
   customFields = [],
   userLabels = {},
   projectHref,
@@ -56,6 +59,7 @@ export function IssueMetaRail({
   editable,
 }: {
   issue: Issue
+  parentIssue?: Issue | null
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
   projectHref?: string
@@ -104,15 +108,34 @@ export function IssueMetaRail({
     issue.state?.category !== 'completed'
   const rows: [string, ReactNode][] = [['Project', project]]
   if (editable)
+    rows.push(
+      [
+        'Parent',
+        <IssueParentControl
+          key="parent"
+          issueRef={editable.issueRef}
+          issueId={issue.id}
+          projectId={issue.projectId}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          parentIssue={parentIssue}
+        />,
+      ],
+      [
+        'Priority',
+        <IssuePriorityControl
+          key="priority"
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          priority={issue.priority}
+        />,
+      ]
+    )
+  if (editable?.canEdit)
     rows.push([
-      'Priority',
-      <IssuePriorityControl
-        key="priority"
-        issueRef={editable.issueRef}
-        revision={editable.revision}
-        canEdit={editable.canEdit}
-        priority={issue.priority}
-      />,
+      'Duplicate',
+      <IssueDuplicateAction key="duplicate" issue={issue} />,
     ])
   rows.push(
     [

@@ -3,6 +3,7 @@ import type { Issue } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
 import type { ReactNode } from 'react'
 import { GOAL_LOWER } from '@/lib/goal-term'
+import { IssueSubIssues } from './issue-sub-issues'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
@@ -19,11 +20,13 @@ export function IssueOverview({
   subIssues = [],
   editHref,
   acceptanceCriteria,
+  canEdit = true,
 }: {
   issue: Issue
   subIssues?: readonly Issue[]
   editHref?: string
   acceptanceCriteria?: ReactNode
+  canEdit?: boolean
 }) {
   const goalWord = GOAL_LOWER
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
@@ -34,15 +37,6 @@ export function IssueOverview({
     (subIssue) => subIssue.state?.category === 'in-progress'
   ).length
   const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
-  const goalGroups = Array.from(
-    subIssues.reduce((groups, subIssue) => {
-      const goal = subIssue.goal?.name ?? `No ${goalWord}`
-      const group = groups.get(goal) ?? []
-      group.push(subIssue)
-      groups.set(goal, group)
-      return groups
-    }, new Map<string, Issue[]>())
-  )
 
   return (
     <div className="space-y-5">
@@ -82,63 +76,12 @@ export function IssueOverview({
                 <li className="text-warn">{blocked} blocked</li>
               ) : null}
             </ul>
-            {goalGroups.length ? (
-              <div className="mt-4 space-y-1">
-                <h3 className="text-fg-muted text-tiny font-medium">
-                  Child work by {goalWord}
-                </h3>
-                {goalGroups.map(([goal, items]) => (
-                  <details
-                    key={goal}
-                    className="group border-line min-w-0 border-t py-2"
-                  >
-                    <summary className="text-small flex min-h-9 cursor-pointer items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                      <span className="text-fg min-w-0 font-medium break-words">
-                        {goal}
-                      </span>
-                      <span className="text-fg-muted text-caption shrink-0 tabular-nums">
-                        {
-                          items.filter(
-                            (item) => item.state?.category === 'completed'
-                          ).length
-                        }{' '}
-                        / {items.length}
-                      </span>
-                    </summary>
-                    <ul className="divide-line divide-y">
-                      {items.map((item) => (
-                        <li key={item.id} className="min-w-0 py-2">
-                          <Link
-                            href={`/issues/${encodeURIComponent(item.identifier)}`}
-                            title={`${item.identifier} — ${item.title}`}
-                            className="focus-visible:outline-info text-small flex min-h-9 min-w-0 items-center gap-2 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="size-1.5 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor:
-                                  item.state?.color ??
-                                  'var(--projects-fg-subtle)',
-                              }}
-                            />
-                            <span className="text-caption shrink-0 font-mono">
-                              {item.identifier}
-                            </span>
-                            <span className="line-clamp-2 min-w-0 flex-1 break-words">
-                              {item.title}
-                            </span>
-                            <span className="text-fg-muted text-caption shrink-0">
-                              {item.state?.name ?? item.status}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ))}
-              </div>
-            ) : null}
+            <IssueSubIssues
+              issue={issue}
+              subIssues={subIssues}
+              goalWord={goalWord}
+              canEdit={canEdit}
+            />
           </ProjectsCard>
         </ProjectsSection>
       ) : null}

@@ -94,6 +94,7 @@ const relation = {
   sourceIssueId: 'iss_2',
   targetIssueId: 'iss_1',
   type: 'relates-to',
+  directed: false,
   createdBy: 'usr_1',
   createdAt: 1788400000,
 }
@@ -159,6 +160,7 @@ describe('IssueLinksData', () => {
       {
         id: 'isr_1',
         type: 'relates-to',
+        directed: false,
         direction: 'outgoing',
         item: {
           id: 'iss_1',

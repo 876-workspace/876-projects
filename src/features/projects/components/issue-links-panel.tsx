@@ -90,11 +90,13 @@ function dependencyTooltip(type: IssueDependencyType, lagMinutes: number) {
   return `${dependencyName(type)}, ${count} ${unit}${count === 1 ? '' : 's'} lag`
 }
 
-function relationGroup(link: RelationLink): string {
+export function relationGroup(link: RelationLink): string {
   if (link.type === 'blocks')
     return link.direction === 'incoming' ? 'Blocked by' : 'Blocks'
-  if (link.type === 'duplicates')
-    return link.direction === 'incoming' ? 'Duplicated by' : 'Duplicates'
+  if (link.type === 'duplicates') {
+    if (!link.directed) return 'Related duplicate'
+    return link.direction === 'incoming' ? 'Duplicated by' : 'Duplicate of'
+  }
   return 'Relates to'
 }
 
@@ -151,6 +153,7 @@ export function IssueLinksPanel({
     const optimistic: RelationLink = {
       id: `pending-${Date.now()}`,
       type: storedType,
+      directed: false,
       direction: blockedBy ? 'incoming' : 'outgoing',
       item,
     }
@@ -265,7 +268,8 @@ export function IssueLinksPanel({
     'Blocked by',
     'Blocks',
     'Relates to',
-    'Duplicates',
+    'Related duplicate',
+    'Duplicate of',
     'Duplicated by',
   ]
     .map((name) => ({
@@ -327,7 +331,7 @@ export function IssueLinksPanel({
                   <option value="relates-to">Relates to</option>
                   <option value="blocks">Blocks</option>
                   <option value="blocked-by">Is blocked by</option>
-                  <option value="duplicates">Duplicates</option>
+                  <option value="duplicates">Related duplicate</option>
                 </ProjectsNativeSelect>
                 <WorkItemCombobox
                   projectId={projectId}

@@ -21,10 +21,12 @@ import {
 } from '@/design-system/primitives/projects-menu'
 import { issuesClient } from '@/lib/client'
 
+import { IssueDuplicateAction } from './issue-duplicate-action.js'
 import {
   currentIssueRevision,
   recordIssueRevision,
 } from './issue-property-mutation.js'
+import { WorkItemCombobox } from './work-item-combobox.js'
 
 export type IssueActionStatus = { key: string; label: string }
 
@@ -64,12 +66,14 @@ export function IssueActionsMenu({
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
   const href = `${issuesHref}/${issue.identifier}`
 
   async function mutate(patch: {
     status?: string
     priority?: IssuePriority
     assigneeUserId?: string | null
+    parentIssueId?: string | null
   }) {
     if (pending) return
     setPending(true)
@@ -126,85 +130,118 @@ export function IssueActionsMenu({
     currentUserId !== undefined && issue.assigneeUserId === currentUserId
 
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger
-        aria-label={`More actions for ${issue.identifier}`}
-        className={projectsButtonClass('ghost', 'icon-sm')}
-      >
-        <MoreHorizontalIcon aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <ProjectsMenuContent align="end" aria-label="Issue actions">
-        <ProjectsMenuItem onClick={openIssue}>Open</ProjectsMenuItem>
-        <ProjectsMenuItem onClick={openIssueInNewTab}>
-          Open in new tab
-        </ProjectsMenuItem>
-        <ProjectsMenuItem
-          onClick={() =>
-            void copy(
-              new URL(href, window.location.origin).toString(),
-              'Link copied'
-            )
-          }
+    <>
+      <DropdownMenu open={open} onOpenChange={onOpenChange}>
+        <DropdownMenuTrigger
+          aria-label={`More actions for ${issue.identifier}`}
+          className={projectsButtonClass('ghost', 'icon-sm')}
         >
-          Copy link
-        </ProjectsMenuItem>
-        <ProjectsMenuItem
-          onClick={() => void copy(issue.identifier, 'ID copied')}
-        >
-          Copy ID
-        </ProjectsMenuItem>
-        <DropdownMenuSeparator />
-        {statuses.length > 0 ? (
+          <MoreHorizontalIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <ProjectsMenuContent align="end" aria-label="Issue actions">
+          <ProjectsMenuItem onClick={openIssue}>Open</ProjectsMenuItem>
+          <ProjectsMenuItem onClick={openIssueInNewTab}>
+            Open in new tab
+          </ProjectsMenuItem>
+          <ProjectsMenuItem
+            onClick={() =>
+              void copy(
+                new URL(href, window.location.origin).toString(),
+                'Link copied'
+              )
+            }
+          >
+            Copy link
+          </ProjectsMenuItem>
+          <ProjectsMenuItem
+            onClick={() => void copy(issue.identifier, 'ID copied')}
+          >
+            Copy ID
+          </ProjectsMenuItem>
+          <DropdownMenuSeparator />
+          {statuses.length > 0 ? (
+            <DropdownMenuSub>
+              <ProjectsMenuSubTrigger>Set status</ProjectsMenuSubTrigger>
+              <ProjectsMenuSubContent>
+                {statuses.map((status) => (
+                  <ProjectsMenuItem
+                    key={status.key}
+                    disabled={pending}
+                    onClick={() => void mutate({ status: status.key })}
+                  >
+                    {status.label}
+                  </ProjectsMenuItem>
+                ))}
+              </ProjectsMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
           <DropdownMenuSub>
-            <ProjectsMenuSubTrigger>Set status</ProjectsMenuSubTrigger>
+            <ProjectsMenuSubTrigger>Set priority</ProjectsMenuSubTrigger>
             <ProjectsMenuSubContent>
-              {statuses.map((status) => (
+              {PRIORITIES.map((priority) => (
                 <ProjectsMenuItem
-                  key={status.key}
+                  key={priority.value}
                   disabled={pending}
-                  onClick={() => void mutate({ status: status.key })}
+                  onClick={() => void mutate({ priority: priority.value })}
                 >
-                  {status.label}
+                  {priority.label}
                 </ProjectsMenuItem>
               ))}
             </ProjectsMenuSubContent>
           </DropdownMenuSub>
-        ) : null}
-        <DropdownMenuSub>
-          <ProjectsMenuSubTrigger>Set priority</ProjectsMenuSubTrigger>
-          <ProjectsMenuSubContent>
-            {PRIORITIES.map((priority) => (
-              <ProjectsMenuItem
-                key={priority.value}
-                disabled={pending}
-                onClick={() => void mutate({ priority: priority.value })}
-              >
-                {priority.label}
-              </ProjectsMenuItem>
-            ))}
-          </ProjectsMenuSubContent>
-        </DropdownMenuSub>
-        {currentUserId !== undefined ? (
-          <ProjectsMenuItem
-            disabled={pending}
-            onClick={() =>
-              void mutate({
-                assigneeUserId: assignedToMe ? null : currentUserId,
-              })
-            }
-          >
-            {assignedToMe ? 'Unassign' : 'Assign to me'}
+          {currentUserId !== undefined ? (
+            <ProjectsMenuItem
+              disabled={pending}
+              onClick={() =>
+                void mutate({
+                  assigneeUserId: assignedToMe ? null : currentUserId,
+                })
+              }
+            >
+              {assignedToMe ? 'Unassign' : 'Assign to me'}
+            </ProjectsMenuItem>
+          ) : null}
+          <DropdownMenuSub>
+            <ProjectsMenuSubTrigger>Set parent…</ProjectsMenuSubTrigger>
+            <ProjectsMenuSubContent>
+              <div className="w-72 p-2">
+                <WorkItemCombobox
+                  projectId={issue.projectId}
+                  excludedIds={[issue.id]}
+                  autoFocus
+                  placeholder="Search for a parent issue…"
+                  onSelect={(item) => void mutate({ parentIssueId: item.id })}
+                />
+              </div>
+            </ProjectsMenuSubContent>
+          </DropdownMenuSub>
+          {issue.parentIssueId ? (
+            <ProjectsMenuItem
+              disabled={pending}
+              onClick={() => void mutate({ parentIssueId: null })}
+            >
+              Remove parent
+            </ProjectsMenuItem>
+          ) : null}
+          <ProjectsMenuItem onClick={() => setDuplicateOpen(true)}>
+            Mark as duplicate…
           </ProjectsMenuItem>
-        ) : null}
-        <DropdownMenuSeparator />
-        <ProjectsMenuItem
-          variant="destructive"
-          disabled={pending}
-          onClick={() => void archive()}
-        >
-          Archive
-        </ProjectsMenuItem>
-      </ProjectsMenuContent>
-    </DropdownMenu>
+          <DropdownMenuSeparator />
+          <ProjectsMenuItem
+            variant="destructive"
+            disabled={pending}
+            onClick={() => void archive()}
+          >
+            Archive
+          </ProjectsMenuItem>
+        </ProjectsMenuContent>
+      </DropdownMenu>
+      <IssueDuplicateAction
+        issue={issue}
+        open={duplicateOpen}
+        onOpenChange={setDuplicateOpen}
+        showTrigger={false}
+      />
+    </>
   )
 }

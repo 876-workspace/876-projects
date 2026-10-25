@@ -3,7 +3,10 @@ import { IssueArchiveAction } from '@/features/projects/components/issue-archive
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { formatAgentBrief } from '@876/projects/agent-brief'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '@/components/ui/components/dropdown-menu'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
@@ -34,6 +37,7 @@ import { IssueHeader } from './issue-header.js'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
 import { IssueMetaRail } from './issue-meta-rail.js'
+import { IssueDuplicateNotices } from './issue-duplicate-notices.js'
 import { IssueOverview } from './issue-overview.js'
 import { IssueVisibilityData } from './issue-visibility-data.js'
 import { IssueDetailsRail } from './issue-details-rail.js'
@@ -91,14 +95,16 @@ export async function IssueDetailData({
 
   const subIssuesPromise = projects.issues.list(orgId, {
     parent: issue.id,
+    order: 'manual',
     limit: 100,
   })
   const commentsPromise = projects.comments.list(orgId, issue.id, {
     limit: 100,
   })
-  const timelineEventsPromise = section === 'overview'
-    ? projects.issues.events.list(orgId, issue.identifier, { limit: 100 })
-    : Promise.resolve(null)
+  const timelineEventsPromise =
+    section === 'overview'
+      ? projects.issues.events.list(orgId, issue.identifier, { limit: 100 })
+      : Promise.resolve(null)
   const parentPromise = issue.parentIssueId
     ? projects.issues.retrieve(orgId, issue.parentIssueId)
     : Promise.resolve({ data: null, error: null })
@@ -129,16 +135,33 @@ export async function IssueDetailData({
   const following = followResult.data
     ? followResult.data.data.some((follower) => follower.userId === userId)
     : false
-  const executionIds = [...new Set((timelineEventsResult?.data?.data ?? [])
-    .filter((event) => event.actorType === 'agent')
-    .map((event) => typeof event.metadata?.executionId === 'string' ? event.metadata.executionId : event.actorId)
-    .filter((id): id is string => Boolean(id?.startsWith('agex_'))))]
-  const executionResults = await Promise.all(executionIds.map((id) => projects.delivery.executions.retrieve(orgId, id)))
-  const agentLabels = Object.fromEntries(executionResults.flatMap((result, index) => {
-    if (!result.data || result.error) return []
-    const identity = resolveExecutionAttribution(result.data)
-    return [[executionIds[index], `${identity.model.name} · ${identity.harness.name}`]]
-  }))
+  const executionIds = [
+    ...new Set(
+      (timelineEventsResult?.data?.data ?? [])
+        .filter((event) => event.actorType === 'agent')
+        .map((event) =>
+          typeof event.metadata?.executionId === 'string'
+            ? event.metadata.executionId
+            : event.actorId
+        )
+        .filter((id): id is string => Boolean(id?.startsWith('agex_')))
+    ),
+  ]
+  const executionResults = await Promise.all(
+    executionIds.map((id) => projects.delivery.executions.retrieve(orgId, id))
+  )
+  const agentLabels = Object.fromEntries(
+    executionResults.flatMap((result, index) => {
+      if (!result.data || result.error) return []
+      const identity = resolveExecutionAttribution(result.data)
+      return [
+        [
+          executionIds[index],
+          `${identity.model.name} · ${identity.harness.name}`,
+        ],
+      ]
+    })
+  )
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -214,7 +237,11 @@ export async function IssueDetailData({
                 className="hidden sm:inline-flex"
               />
               <Suspense fallback={null}>
-                <IssueRemindMeData orgId={orgId} userId={userId} issueId={issue.id} />
+                <IssueRemindMeData
+                  orgId={orgId}
+                  userId={userId}
+                  issueId={issue.id}
+                />
               </Suspense>
               <IssueStatusSelect
                 issueRef={issue.identifier}
@@ -249,7 +276,11 @@ export async function IssueDetailData({
           mobileActions={
             <>
               <Suspense fallback={null}>
-                <IssueRemindMeData orgId={orgId} userId={userId} issueId={issue.id} />
+                <IssueRemindMeData
+                  orgId={orgId}
+                  userId={userId}
+                  issueId={issue.id}
+                />
               </Suspense>
               <IssueStatusSelect
                 issueRef={issue.identifier}
@@ -298,10 +329,7 @@ export async function IssueDetailData({
           />
         </ProjectsMenuContent>
       </DropdownMenu>
-      <IssueTabs
-        issueRef={issue.identifier}
-        canViewDelivery={canUseDelivery}
-      />
+      <IssueTabs issueRef={issue.identifier} canViewDelivery={canUseDelivery} />
       {enrichmentError ? (
         <div className="pt-3">
           <ProjectsNotice
@@ -316,10 +344,17 @@ export async function IssueDetailData({
         <main className="min-w-0 outline-none">
           {section === 'overview' ? (
             <>
+              <Suspense fallback={null}>
+                <IssueDuplicateNotices
+                  orgId={orgId}
+                  issueRef={issue.identifier}
+                />
+              </Suspense>
               <IssueOverview
                 {...detailProps}
 
                 editHref={editHref}
+                canEdit={canEdit}
                 acceptanceCriteria={
                   <Suspense
                     fallback={
@@ -344,13 +379,20 @@ export async function IssueDetailData({
                   currentUserId={userId}
                   canToggleClientVisibility={canToggleVisibility}
                   userLabels={membersResult.labels}
-                  initialComments={commentsResult.error ? undefined : (commentsResult.data?.data ?? [])}
+                  initialComments={
+                    commentsResult.error
+                      ? undefined
+                      : (commentsResult.data?.data ?? [])
+                  }
                   events={timelineEventsResult?.data?.data ?? []}
                   agentLabels={agentLabels}
                 />
               </div>
               {timelineEventsResult?.error ? (
-                <ProjectsNotice title="Some activity could not be loaded" description={timelineEventsResult.error.message} />
+                <ProjectsNotice
+                  title="Some activity could not be loaded"
+                  description={timelineEventsResult.error.message}
+                />
               ) : null}
               {canViewDocs && issue.projectId ? (
                 <Suspense

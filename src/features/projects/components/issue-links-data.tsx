@@ -101,6 +101,7 @@ export async function IssueLinksData({
     return {
       id: relation.id,
       type: relation.type,
+      directed: relation.directed,
       direction: outgoing ? 'outgoing' : 'incoming',
       item: item(outgoing ? relation.targetIssueId : relation.sourceIssueId),
     }

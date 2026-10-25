@@ -1,0 +1,108 @@
+'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
+import type { Issue } from '@876/projects/contracts'
+
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+
+import { useIssuePropertyMutation } from './issue-property-mutation.js'
+import { WorkItemCombobox } from './work-item-combobox.js'
+
+/** Changes or removes the parent from the issue details rail. */
+export function IssueParentControl({
+  issueRef,
+  issueId,
+  projectId,
+  revision,
+  canEdit,
+  parentIssue,
+}: {
+  issueRef: string
+  issueId: string
+  projectId: string | null
+  revision: number
+  canEdit: boolean
+  parentIssue: Issue | null
+}) {
+  const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
+  const [picking, setPicking] = useState(false)
+
+  async function setParent(parentIssueId: string | null) {
+    const saved = await mutate({ parentIssueId })
+    if (saved) setPicking(false)
+  }
+
+  if (!canEdit) {
+    return parentIssue ? (
+      <Link
+        href={`/issues/${encodeURIComponent(parentIssue.identifier)}`}
+        title={`${parentIssue.identifier} — ${parentIssue.title}`}
+        className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {parentIssue.identifier}
+      </Link>
+    ) : (
+      <span className="text-fg-muted">No parent</span>
+    )
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col items-end gap-1">
+      {picking ? (
+        <div className="flex w-full min-w-0 items-center gap-1">
+          <WorkItemCombobox
+            projectId={projectId}
+            excludedIds={[issueId]}
+            autoFocus
+            label="Search for a parent issue"
+            onSelect={(item) => void setParent(item.id)}
+            onEscape={() => setPicking(false)}
+          />
+          <ProjectsButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setPicking(false)}
+          >
+            Cancel
+          </ProjectsButton>
+        </div>
+      ) : (
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          {parentIssue ? (
+            <Link
+              href={`/issues/${encodeURIComponent(parentIssue.identifier)}`}
+              title={`${parentIssue.identifier} — ${parentIssue.title}`}
+              className="focus-visible:outline-info min-w-0 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {parentIssue.identifier}
+            </Link>
+          ) : (
+            <span className="text-fg-muted">No parent</span>
+          )}
+          <ProjectsButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => setPicking(true)}
+          >
+            {parentIssue ? 'Change' : 'Set parent'}
+          </ProjectsButton>
+          {parentIssue ? (
+            <ProjectsButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => void setParent(null)}
+            >
+              Remove parent
+            </ProjectsButton>
+          ) : null}
+        </div>
+      )}
+    </div>
+  )
+}
