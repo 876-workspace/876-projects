@@ -24,7 +24,8 @@ export function isOurHookCommand(command: unknown, harness: HookHarness) {
   )
 }
 
-const TODO_MATCHER_CLAUDE = 'TodoWrite|mcp__.*876.*__session_start'
+const TODO_MATCHER_CLAUDE =
+  'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
 const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__session_start'
 const TODO_MATCHER_GEMINI = 'write_todos|mcp_.*876.*_session_start'
 

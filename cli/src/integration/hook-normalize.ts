@@ -219,6 +219,65 @@ export function mapNativeTodos(
   return out.slice(0, 50)
 }
 
+export type TrackedTask = MappedTodo & { id: string }
+
+function taskId(value: unknown): string | undefined {
+  return typeof value === 'number' ? String(value) : str(value)
+}
+
+/**
+ * Applies one incremental task tool call (Claude Code `TaskCreate` /
+ * `TaskUpdate`) to the plan kept for the session; null when the tool is not
+ * one of them or the call cannot be placed. `TaskCreate` answers with
+ * `{task:{id,subject}}`; older builds answer in text ("Task #3 created").
+ */
+export function applyTaskTool(
+  toolName: string,
+  toolInput: unknown,
+  toolResponse: unknown,
+  list: readonly TrackedTask[] = []
+): TrackedTask[] | null {
+  const bare = toolName.split(/__|\./).pop() ?? toolName
+  const input = rec(toolInput)
+  if (bare === 'TaskCreate') {
+    let response: unknown = toolResponse
+    if (typeof toolResponse === 'string') {
+      try {
+        response = JSON.parse(toolResponse)
+      } catch {
+        response = { id: /#(\d+)/.exec(toolResponse)?.[1] }
+      }
+    }
+    const result = rec(response)
+    const task = rec(result.task)
+    const title = (str(task.subject) ?? str(input.subject))?.slice(0, 300)
+    if (!title) return null
+    const id =
+      taskId(task.id) ?? taskId(result.taskId) ?? taskId(result.id) ?? String(list.length + 1)
+    return [
+      ...list.filter((entry) => entry.id !== id),
+      { id, title, status: 'pending' as const },
+    ].slice(-50)
+  }
+  if (bare === 'TaskUpdate') {
+    const id = taskId(input.taskId)
+    if (!id || !list.some((entry) => entry.id === id)) return null
+    const raw = str(input.status)?.toLowerCase()
+    if (raw === 'deleted') return list.filter((entry) => entry.id !== id)
+    const status = raw ? STATUS[raw] : undefined
+    return list.map((entry) =>
+      entry.id === id
+        ? {
+            ...entry,
+            title: str(input.subject)?.slice(0, 300) ?? entry.title,
+            status: status ?? entry.status,
+          }
+        : entry
+    )
+  }
+  return null
+}
+
 /** True when the tool is the 876 `session_start` MCP tool. */
 export function isSessionStartTool(toolName: string): boolean {
   return /(^|__|\.|:|-|_)session_start$/.test(toolName) && /876/.test(toolName)

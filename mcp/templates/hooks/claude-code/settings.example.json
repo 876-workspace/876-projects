@@ -58,7 +58,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "TodoWrite|mcp__.*876.*__session_start",
+        "matcher": "TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start",
         "hooks": [
           {
             "type": "command",

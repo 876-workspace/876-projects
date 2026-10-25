@@ -14,6 +14,11 @@ export interface SessionState {
   parentNativeId?: string
   /** Child 876 sessions keyed by the harness subagent id. */
   children?: Record<string, string>
+  /**
+   * The plan rebuilt from incremental task tools (Claude Code TaskCreate /
+   * TaskUpdate), which never send the whole list at once.
+   */
+  tasks?: { id: string; title: string; status: 'pending' | 'in_progress' | 'done' | 'skipped' }[]
 }
 
 /** Serializes hooks and MCP calls for one native session across processes. */

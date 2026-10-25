@@ -22,6 +22,7 @@ import { hookCommand, mergeHooks, opencodePluginSource } from './hook-config.js'
 import type { HookSessionApi } from './hook-client.js'
 import {
   extractSessionId,
+  applyTaskTool,
   mapNativeTodos,
   normalizeHookPayload,
 } from './hook-normalize.js'
@@ -192,6 +193,25 @@ describe('payload normalizers', () => {
     expect(normalizeHookPayload('claude-code', 'SessionEnd', {})).toEqual({
       kind: 'ignore',
     })
+  })
+})
+
+describe('incremental task tools', () => {
+  it('rebuilds a Claude Code plan from TaskCreate and TaskUpdate', () => {
+    let list = applyTaskTool('TaskCreate', { subject: 'Read the spec' }, { task: { id: '1', subject: 'Read the spec' } })!
+    list = applyTaskTool('TaskCreate', { subject: 'Fix the card' }, 'Task #2 created successfully', list)!
+    list = applyTaskTool('TaskUpdate', { taskId: '1', status: 'completed' }, {}, list)!
+    list = applyTaskTool('TaskUpdate', { taskId: 2, status: 'in_progress', subject: 'Fix the live card' }, {}, list)!
+    expect(list).toEqual([
+      { id: '1', title: 'Read the spec', status: 'done' },
+      { id: '2', title: 'Fix the live card', status: 'in_progress' },
+    ])
+    expect(applyTaskTool('TaskUpdate', { taskId: '1', status: 'deleted' }, {}, list)).toEqual([list[1]])
+  })
+  it('ignores other tools and updates to unknown tasks', () => {
+    expect(applyTaskTool('Bash', {}, {})).toBeNull()
+    expect(applyTaskTool('TaskUpdate', { taskId: '9', status: 'completed' }, {}, [])).toBeNull()
+    expect(applyTaskTool('TaskCreate', {}, {})).toBeNull()
   })
 })
 

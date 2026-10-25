@@ -12,6 +12,7 @@ import {
 import {
   extractSessionId,
   isSessionStartTool,
+  applyTaskTool,
   mapNativeTodos,
   normalizeHookPayload,
   type HookEvent,
@@ -182,7 +183,11 @@ async function handle(
         (event.effort !== undefined && event.effort !== state.effort) ||
         (event.version !== undefined && event.version !== state.version) ||
         (event.role !== undefined && event.role !== state.role)
-      if (!changed) return ''
+      if (!changed) {
+        // A turn ended: that is activity, even when nothing about the agent changed.
+        if (api && state.sessionId && !event.agentId) await api.update(state.sessionId, {})
+        return ''
+      }
       if (model) state.model = model
       if (event.effort) state.effort = event.effort
       if (event.version) state.version = event.version
@@ -220,7 +225,17 @@ async function handle(
         }
         return ''
       }
-      const todos = mapNativeTodos(event.toolName, event.toolInput)
+      // Incremental task tools never send the whole plan; rebuild it here.
+      const rebuilt = event.agentId
+        ? null
+        : applyTaskTool(event.toolName, event.toolInput, event.toolResponse, state.tasks)
+      if (rebuilt) {
+        state.tasks = rebuilt
+        await save()
+      }
+      const todos =
+        rebuilt?.map(({ title, status }) => ({ title, status })) ??
+        mapNativeTodos(event.toolName, event.toolInput)
       if (!todos || !api) return ''
       // Never attach an unbound subagent's plan to the parent.
       if (event.agentId && !state.children?.[event.agentId]) return ''
