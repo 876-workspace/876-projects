@@ -123,7 +123,7 @@ export interface EndAgentSessionInput {
 export interface ListAgentSessionsQuery {
   rootId?: string
   projectId?: string
-  state?: 'live' | 'ended' | 'all' // live = active|idle|stalled; default 'live'
+  state?: 'live' | 'ended' | 'all' // live = active|idle; stalled remains in all/history
   harness?: string
   limit?: number // roots; default 50, max 200
 }

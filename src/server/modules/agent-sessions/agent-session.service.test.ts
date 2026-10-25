@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   listRun: vi.fn(),
   reports: vi.fn(),
   startLookups: vi.fn(),
+  reconcile: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolve,
@@ -30,9 +31,11 @@ vi.mock('./agent-session.repository.js', () => ({
   listRun: mocks.listRun,
   reports: mocks.reports,
   startLookups: mocks.startLookups,
+  reconcile: mocks.reconcile,
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
+import { sessionTree } from './agent-session.mapper.js'
 const timestamp = 1792800000n
 function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
   return {
@@ -83,6 +86,7 @@ const tx = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.resolve.mockResolvedValue({ data: { id: 'tenant' }, error: null })
   mocks.transaction.mockImplementation((work) => work(tx))
@@ -425,11 +429,11 @@ Without Projects access, return report for orchestrator to save, then:
       )
     }
   )
-  it('lists nested trees and filters ended/live roots while retaining ancestors of matching workers', async () => {
+  it('lists root trees and preserves all owned workers independent of their state', async () => {
     rows.push(
       row('live'),
       row('child', { parentExecutionId: 'live', delegationDepth: 1 }),
-      row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' })
+      row('ended', { runId: 'ended-run', finishedAt: timestamp, sessionOutcome: 'completed' })
     )
     expect(
       (await service.list('org')).data?.sessions.map((row) => row.id)
@@ -446,6 +450,55 @@ Without Projects access, return report for orchestrator to save, then:
       (await service.list('org', { state: 'all', limit: 1 })).data?.sessions
     ).toHaveLength(1)
     expect((await service.retrieve('org', 'child')).data?.rootId).toBe('live')
+  })
+  it('does not retain ended or lost roots because their workers are live', async () => {
+    rows.push(
+      row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' }),
+      row('worker', { parentExecutionId: 'ended', delegationDepth: 1 }),
+      row('lost', { runId: 'other', lastServerActivityAt: timestamp - 900n }),
+      row('fresh-child', { runId: 'other', parentExecutionId: 'lost', delegationDepth: 1 })
+    )
+    expect((await service.list('org')).data?.sessions).toEqual([])
+    expect(mocks.reconcile).toHaveBeenCalledWith(tx, 'tenant', timestamp)
+    expect((await service.list('org', { state: 'all' })).data?.sessions).toHaveLength(2)
+  })
+  it('repairs missing parents, duplicate roots and cycles inside their own Run', () => {
+    const sessions = sessionTree([
+      row('root'),
+      row('orphan', { parentExecutionId: 'missing', delegationDepth: 1 }),
+      row('unlinked', { delegationDepth: 1 }),
+      row('duplicate-root'),
+      row('cycle-a', { parentExecutionId: 'cycle-b', delegationDepth: 1 }),
+      row('cycle-b', { parentExecutionId: 'cycle-a', delegationDepth: 2 }),
+      row('cross-run', { runId: 'other', parentExecutionId: 'root', delegationDepth: 1 }),
+    ], Number(timestamp) * 1000)
+    // Equal start timestamps use ids deterministically; choose the explicit root.
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]?.id).toBe('duplicate-root')
+    expect(sessions[0]?.children?.map((child) => child.id).sort()).toEqual([
+      'cycle-a', 'cycle-b', 'orphan', 'root', 'unlinked',
+    ])
+    expect(sessions[0]?.children?.every((child) => child.rootId === 'duplicate-root')).toBe(true)
+  })
+  it('keeps deep fan-out under one root and never surfaces a worker-only Run', () => {
+    const sessions = sessionTree([
+      row('root'),
+      row('child', { parentExecutionId: 'root', delegationDepth: 1 }),
+      row('grandchild', { parentExecutionId: 'child', delegationDepth: 2 }),
+      row('unavailable-root', { runId: 'other', parentExecutionId: 'absent', delegationDepth: 1 }),
+    ])
+    expect(sessions.map((session) => session.id)).toEqual(['root'])
+    expect(sessions[0]?.children?.[0]?.children?.[0]?.id).toBe('grandchild')
+  })
+  it('uses the Issue assignment for generic execution titles', () => {
+    const generic = row('root', { sessionTitle: 'general-purpose' })
+    generic.run.issue.title = 'Repair hierarchy'
+    expect(sessionTree([generic])[0]?.title).toBe('Repair hierarchy')
+  })
+  it('records activity on every successful update without relying on adapter headers', async () => {
+    rows.push(row('root', { lastServerActivityAt: timestamp - 60n }))
+    await service.update('org', 'root', {})
+    expect(rows[0]?.lastServerActivityAt).toBe(timestamp)
   })
   it('rejects absent project, missing issue, excessive depth and ended updates', async () => {
     expect((await service.start('org', { title: 'Root' })).error?.code).toBe(

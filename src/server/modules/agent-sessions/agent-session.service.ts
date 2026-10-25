@@ -483,7 +483,10 @@ export async function start(
   })
 }
 export function retrieve(organizationId: string, id: string) {
-  return execute(organizationId, (tx, tenantId) => mapped(tx, tenantId, id))
+  return execute(organizationId, async (tx, tenantId) => {
+    await repository.reconcile(tx, tenantId, now())
+    return mapped(tx, tenantId, id)
+  })
 }
 export function update(
   organizationId: string,
@@ -499,6 +502,7 @@ export function update(
         sessionStage: input.stage,
         sessionTitle: input.title,
         sessionNote: input.note,
+        lastServerActivityAt: timestamp,
         updatedAt: timestamp,
         ...identityPatch(input.identity, row),
       },
@@ -582,6 +586,7 @@ export function list(
   query: ListAgentSessionsQuery = {}
 ) {
   return execute(organizationId, async (tx, tenantId) => {
+    await repository.reconcile(tx, tenantId, now())
     const roots = await treeWithReports(tx, tenantId, await repository.list(tx, tenantId))
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
@@ -589,20 +594,11 @@ export function list(
       (query.state === 'all' ||
         (query.state === 'ended'
           ? session.state === 'ended'
-          : session.state !== 'ended'))
-    const prune = (session: AgentSession): AgentSession | null => {
-      const children = (session.children ?? [])
-        .map(prune)
-        .filter((child): child is AgentSession => child !== null)
-      return matches(session) || children.length
-        ? { ...session, children }
-        : null
-    }
+          : session.state === 'active' || session.state === 'idle'))
     return {
       sessions: roots
         .filter((root) => !query.rootId || root.id === query.rootId)
-        .map(prune)
-        .filter((root): root is AgentSession => root !== null)
+        .filter(matches)
         .slice(0, Math.min(query.limit ?? 50, 200)),
     }
   })

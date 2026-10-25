@@ -18,6 +18,19 @@ export type SessionRow = Prisma.ExecutionGetPayload<{
 }>
 const iso = (value: bigint | null) =>
   value === null ? null : new Date(Number(value) * 1000).toISOString()
+const placeholder =
+  /^(agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown)$/i
+function assignmentTitle(row: SessionRow): string {
+  for (const title of [row.sessionTitle, row.run.issue.title]) {
+    const trimmed = title?.trim()
+    if (
+      trimmed &&
+      !placeholder.test(trimmed) &&
+      trimmed.toLowerCase() !== row.role?.toLowerCase()
+    ) return trimmed
+  }
+  return `${row.harnessKey ?? 'Unknown harness'} · ${row.run.issue.identifier ?? 'Work'}`
+}
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -59,7 +72,7 @@ export function mapSession(
     issueKey: row.run.issue.identifier,
     runId: row.runId,
     goalId: row.run.issue.goalId,
-    title: row.sessionTitle!,
+    title: assignmentTitle(row),
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state: row.sessionOutcome
       ? 'ended'
@@ -104,29 +117,49 @@ export function sessionTree(
   reports: ReadonlyMap<string, AgentSessionReport> = new Map()
 ): AgentSession[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const root = (row: SessionRow): string => {
+  const runRoots = new Map<string, SessionRow>()
+  const ordered = [...rows].sort((a, b) =>
+    Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
+    a.id.localeCompare(b.id)
+  )
+  for (const row of ordered) {
+    if (
+      !row.parentExecutionId &&
+      row.delegationDepth === 0 &&
+      !runRoots.has(row.runId)
+    )
+      runRoots.set(row.runId, row)
+  }
+  const parentOf = (row: SessionRow): string | null => {
+    const root = runRoots.get(row.runId)
+    if (!root || root.id === row.id) return null
     const seen = new Set([row.id])
-    while (
-      row.parentExecutionId &&
-      byId.has(row.parentExecutionId) &&
-      !seen.has(row.parentExecutionId)
-    ) {
-      row = byId.get(row.parentExecutionId)!
-      seen.add(row.id)
+    let ancestor = row
+    while (ancestor.parentExecutionId) {
+      const parent = byId.get(ancestor.parentExecutionId)
+      if (!parent || parent.runId !== row.runId || seen.has(parent.id))
+        return root.id
+      if (parent.id === root.id) return row.parentExecutionId
+      seen.add(parent.id)
+      ancestor = parent
     }
-    return row.id
+    return root.id
   }
   const mapped = new Map(
     rows.map((row) => [
       row.id,
-      { ...mapSession(row, root(row), now, reports.get(row.id) ?? null), children: [] as AgentSession[] },
+      {
+        ...mapSession(row, runRoots.get(row.runId)?.id ?? row.id, now, reports.get(row.id) ?? null),
+        parentId: parentOf(row),
+        children: [] as AgentSession[],
+      },
     ])
   )
   const roots: AgentSession[] = []
   for (const session of mapped.values()) {
     const parent = session.parentId ? mapped.get(session.parentId) : null
     if (parent) parent.children.push(session)
-    else roots.push(session)
+    else if (runRoots.get(session.runId)?.id === session.id) roots.push(session)
   }
   const sort = (items: AgentSession[]) => {
     items.sort(
