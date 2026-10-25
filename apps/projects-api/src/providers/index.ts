@@ -4,6 +4,12 @@ import { storage876 } from './storage/876.js'
 import { billing876 } from './billing/876.js'
 import { work876 } from './work/876.js'
 import { time876 } from './time/876.js'
+import { identityLocal } from './identity/local.js'
+import { flagsLocal } from './flags/local.js'
+import { storageLocal } from './storage/local.js'
+import { billingLocal } from './billing/local.js'
+import { workLocal } from './work/local.js'
+import { timeLocal } from './time/local.js'
 import type { IdentityProvider } from './identity/types.js'
 import type { FlagsProvider } from './flags/types.js'
 import type { StorageProvider } from './storage/types.js'
@@ -29,6 +35,10 @@ const defaults: ProviderMap = {
   identity: identity876, flags: flags876, storage: storage876,
   billing: billing876, work: work876, time: time876,
 }
+const locals: ProviderMap = {
+  identity: identityLocal, flags: flagsLocal, storage: storageLocal,
+  billing: billingLocal, work: workLocal, time: timeLocal,
+}
 let overrides: Override = {}
 const resolved = new Map<Key, ProviderMap[Key]>()
 
@@ -37,10 +47,10 @@ function get<K extends Key>(key: K): ProviderMap[K] {
   const existing = resolved.get(key)
   if (existing) return existing as ProviderMap[K]
   const selected = (process.env[ENV[key]] ?? '876').trim()
-  if (selected !== '876') {
-    throw new Error(`Invalid ${ENV[key]} value "${selected}". Supported providers: 876.`)
+  if (selected !== '876' && selected !== 'local' && !(key === 'storage' && selected === 'disk')) {
+    throw new Error(`Invalid ${ENV[key]} value "${selected}". Supported providers: 876, local${key === 'storage' ? ', disk' : ''}.`)
   }
-  const provider = defaults[key]
+  const provider = selected === '876' ? defaults[key] : locals[key]
   resolved.set(key, provider)
   return provider
 }

@@ -1,5 +1,6 @@
 import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
 import { Router } from 'express'
+import { createLocalAuthRouter } from '../modules/local-access/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import {
@@ -79,6 +80,7 @@ export function buildRoutes(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
 ) {
   const router = Router()
+  router.use(createLocalAuthRouter())
   router.use(
     '/v1/organizations/:organizationId/teams',
     createTeamsRouter(options.teamEntitlements)

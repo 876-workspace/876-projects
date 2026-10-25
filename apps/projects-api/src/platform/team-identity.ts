@@ -42,6 +42,8 @@ export async function coreTeamGet(
   path: string,
   organizationId: string
 ): Promise<unknown> {
+  if (providers.identity.coreTeamGet !== coreTeamGet)
+    return providers.identity.coreTeamGet(path, organizationId)
   const auth = await serviceCredential().headersFor('core', { organizationId })
   if (auth.error || !process.env.API_URL) throw new SessionIdentityUnavailable()
   const result = await providers.identity.sendClientRequest(
