@@ -404,6 +404,10 @@ export function HomeDashboard({
                   key={session.id}
                   session={session}
                   now={agents.now}
+                  projectName={
+                    projects.find((project) => project.id === session.projectId)
+                      ?.name
+                  }
                   onSelect={(id) => {
                     window.location.href = `/agents?session=${encodeURIComponent(id)}`
                   }}
