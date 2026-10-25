@@ -56,10 +56,10 @@ it('renders the Live card with identity, progress and issue link', () => {
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByTestId('agent-model-name')).toHaveTextContent('GPT 6')
+  expect(screen.getByTestId('agent-title')).toHaveTextContent('Build Agents')
   expect(screen.queryByText(/unknown/i)).toBeNull()
   expect(screen.getByTestId('agent-meta')).toHaveTextContent(
-    'Codex · Orchestrator'
+    'GPT 6 · Codex · Orchestrator'
   )
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
   expect(screen.getByText('Live')).toBeInTheDocument()
@@ -103,13 +103,67 @@ it('summarizes subagents and expands the execution list and todos', () => {
       onSelect={onSelect}
     />
   )
-  expect(screen.getByText(/Subagents 2/)).toBeInTheDocument()
+  expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
+    '3 agents · 3 live · 0 done'
+  )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByText('Todos')).toBeInTheDocument()
   expect(screen.getByLabelText('In progress')).toBeInTheDocument()
   fireEvent.click(screen.getAllByRole('button', { name: /^Open/ })[1]!)
   expect(onSelect).toHaveBeenCalledWith('child')
+})
+it('moves ended workers into the Earlier dropdown and out of Current', () => {
+  const ended = {
+    ...session,
+    id: 'done',
+    parentId: 'root',
+    title: 'Finished worker',
+    depth: 1,
+    endedAt: '2026-10-24T00:00:30Z',
+    outcome: 'completed' as const,
+  }
+  const live = {
+    ...session,
+    id: 'live',
+    parentId: 'root',
+    title: 'Live worker',
+  }
+  render(
+    <AgentSessionRow
+      session={{ ...session, children: [ended, live] }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  expect(screen.getByText('Live worker')).toBeInTheDocument()
+  expect(screen.queryByText('Finished worker')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  expect(screen.getByText('Finished worker')).toBeInTheDocument()
+})
+it('never names a worker by a raw model id or general-purpose', () => {
+  render(
+    <AgentSessionRow
+      session={{
+        ...session,
+        title: 'general-purpose',
+        currentTask: null,
+        identity: {
+          ...session.identity,
+          model: { value: 'claude-sonnet-5-5', source: 'reported' },
+          harness: { value: 'claude-code', source: 'reported' },
+          role: 'worker',
+        },
+      }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  expect(screen.getByTestId('agent-title')).toHaveTextContent('worker')
+  expect(screen.getByTestId('agent-meta')).toHaveTextContent(
+    'Claude Sonnet 5.5 · Claude Code · Worker'
+  )
 })
 it('builds encoded filters and omits blank values', () => {
   expect(
@@ -173,7 +227,6 @@ it('loads selected session tasks and notes', async () => {
     }))
   )
   render(<AgentsPage initialSessions={[session]} generatedAt={1000} />)
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()

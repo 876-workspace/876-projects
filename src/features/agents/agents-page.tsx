@@ -6,6 +6,7 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
+import { isLiveSession } from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import type {
   LiveSnapshotRequest,
@@ -146,11 +147,15 @@ export function AgentsPage({
       })
     return () => controller.abort()
   }, [selectedId, live.data])
-  const roots = [...live.data].sort(
-    (a, b) =>
-      Date.parse(b.lastActivityAt ?? b.startedAt) -
-      Date.parse(a.lastActivityAt ?? a.startedAt)
-  )
+  const roots = live.data
+    .filter(
+      (session) => filters.state !== 'live' || isLiveSession(session, live.now)
+    )
+    .sort(
+      (a, b) =>
+        Date.parse(b.lastActivityAt ?? b.startedAt) -
+        Date.parse(a.lastActivityAt ?? a.startedAt)
+    )
   const update = (key: keyof AgentFilters, value: string) => {
     setSelectedId(null)
     setDetail(null)

@@ -1,0 +1,117 @@
+import {
+  resolveAiIdentity,
+  resolveHarnessKey,
+} from '@876/projects/shared/ai-branding/identity'
+import { resolveBrandIcon } from '@876/projects/shared/ai-branding/resolver'
+
+/**
+ * Presentation identity for a reported (harness, model) pair. Reported values
+ * are free text from many harnesses ("codex", "claude-sonnet-5-5",
+ * "opencode/glm-5.3-flash-free"), so this layers lenient matching over the
+ * canonical branding resolver and never returns raw ids as display names.
+ */
+export type PresenceIdentity = {
+  harnessName: string
+  harnessIconKey: string | null
+  modelName: string | null
+  /** Model brand: provider mark for the model family, else null. */
+  modelIconKey: string | null
+}
+
+const PROVIDER_PATTERNS: readonly [RegExp, string][] = [
+  [/(^|[/\s-])claude|anthropic/i, 'providers/anthropic'],
+  [/(^|[/\s-])(gpt|chatgpt|o[1-9]\b|codex)|openai/i, 'providers/openai'],
+  [/gemini|gemma|google/i, 'providers/google'],
+  [/glm|zhipu|z-ai/i, 'providers/zhipu'],
+  [/kimi|moonshot/i, 'providers/moonshot'],
+  [/deepseek/i, 'providers/deepseek'],
+  [/qwen/i, 'providers/qwen'],
+  [/grok|xai/i, 'providers/xai'],
+  [/mistral|codestral|devstral/i, 'providers/mistral'],
+  [/llama|muse|meta\//i, 'providers/meta'],
+  [/minimax/i, 'providers/minimax'],
+  [/mimo|xiaomi/i, 'providers/xiaomi'],
+]
+
+const HARNESS_PATTERNS: readonly [RegExp, string][] = [
+  [/claude/i, 'claude-code'],
+  [/codex/i, 'codex-cli'],
+  [/open[-\s]?code/i, 'opencode'],
+  [/gemini/i, 'gemini-cli'],
+  [/cursor/i, 'cursor'],
+]
+
+const ACRONYMS = new Set(['gpt', 'glm', 'xai', 'ai'])
+const GENERIC = /^(general[-\s]?purpose|default|unknown|agent|subagent)$/i
+
+const harnessLabels: Record<string, string> = {
+  'claude-code': 'Claude Code',
+  'codex-cli': 'Codex',
+  opencode: 'OpenCode',
+}
+
+/** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; drops vendor prefix and dates. */
+export function prettifyModelName(raw: string): string {
+  const stem = raw.trim().replace(/^[\w.-]+\//, '')
+  const tokens = stem
+    .split(/[-_\s]+/)
+    .filter((token) => token && !/^\d{8}$/.test(token))
+  const merged: string[] = []
+  for (const token of tokens) {
+    const last = merged[merged.length - 1]
+    if (/^\d$/.test(token) && last && /^\d+(\.\d+)*$/.test(last)) {
+      merged[merged.length - 1] = `${last}.${token}`
+    } else merged.push(token)
+  }
+  return merged
+    .map((token) =>
+      ACRONYMS.has(token.toLowerCase())
+        ? token.toUpperCase()
+        : /^\d/.test(token)
+          ? token
+          : token.charAt(0).toUpperCase() + token.slice(1)
+    )
+    .join(' ')
+}
+
+const firstMatch = (patterns: readonly [RegExp, string][], value: string) =>
+  patterns.find(([pattern]) => pattern.test(value))?.[1] ?? null
+
+/** True for placeholder values that must never be shown as a name. */
+export const isGenericAgentName = (value: string | null | undefined) =>
+  !value || GENERIC.test(value.trim())
+
+export function resolvePresenceIdentity({
+  harness,
+  model,
+}: {
+  harness?: string | null
+  model?: string | null
+}): PresenceIdentity {
+  const rawHarness = harness?.trim() ?? ''
+  const rawModel = model?.trim() ?? ''
+  const base = resolveAiIdentity({ harness: rawHarness, model: rawModel })
+
+  const harnessKey = firstMatch(HARNESS_PATTERNS, rawHarness)
+    ? firstMatch(HARNESS_PATTERNS, rawHarness)!
+    : resolveHarnessKey(rawHarness)
+  const harnessIconKey =
+    resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ?? base.harness.iconKey
+  const harnessName = !rawHarness
+    ? 'Unknown harness'
+    : (harnessLabels[harnessKey] ??
+      (base.harness.iconKey
+        ? base.harness.name
+        : prettifyModelName(rawHarness)))
+
+  const hasModel = rawModel.length > 0 && !isGenericAgentName(rawModel)
+  const iconKey = hasModel
+    ? (base.model.iconKey ?? firstMatch(PROVIDER_PATTERNS, rawModel))
+    : null
+  return {
+    harnessName,
+    harnessIconKey,
+    modelName: hasModel ? prettifyModelName(rawModel) : null,
+    modelIconKey: iconKey && resolveBrandIcon(iconKey) ? iconKey : null,
+  }
+}

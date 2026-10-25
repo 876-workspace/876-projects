@@ -13,6 +13,12 @@ export type PresenceExecution = {
   harnessName: string
   harnessIconKey: string | null
   modelName: string | null
+  /** Model/provider brand mark; the main avatar. */
+  modelIconKey: string | null
+  /** Assignment: the session title, never a raw id. */
+  title: string
+  todos: PresenceTodo[]
+  taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
   /** Display label, e.g. "High". */
   reasoning: string | null

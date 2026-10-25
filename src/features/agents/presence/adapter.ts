@@ -3,7 +3,7 @@ import {
   type AgentSession,
   type AgentSessionState,
 } from '@876/projects/contracts'
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import { isGenericAgentName, resolvePresenceIdentity } from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
 import type {
@@ -30,17 +30,49 @@ function flatten(session: AgentSession): AgentSession[] {
   ]
 }
 
+function toTodos(session: AgentSession): PresenceTodo[] {
+  return [...(session.tasks ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      status:
+        task.status === 'in_progress'
+          ? 'in-progress'
+          : task.status === 'done'
+            ? 'completed'
+            : task.status,
+    }))
+}
+
+/** Assignment title; placeholders and raw ids fall back to the task or role. */
+function assignmentTitle(session: AgentSession): string {
+  const title = session.title?.trim()
+  const raw = [
+    session.identity.model.value,
+    session.identity.harness.value,
+  ].map((value) => value?.trim().toLowerCase())
+  if (title && !isGenericAgentName(title) && !raw.includes(title.toLowerCase()))
+    return title
+  return session.currentTask?.trim() || session.identity.role || 'Agent session'
+}
+
+/** A root session is live work only while not ended. */
+export function isLiveSession(session: AgentSession, now: number): boolean {
+  return agentSessionState(session, now * 1000) !== 'ended'
+}
+
 export function toPresenceExecution(
   session: AgentSession,
   now: number
 ): PresenceExecution {
   const state = STATE_MAP[agentSessionState(session, now * 1000)]
-  const { harness, model } = resolveAiIdentity({
+  const identity = resolvePresenceIdentity({
     harness: session.identity.harness.value,
     model: session.identity.model.value,
-    role: session.identity.role,
   })
   const effort = session.identity.reasoningEffort.value?.trim()
+  const todos = toTodos(session)
   return {
     id: session.id,
     parentId: session.parentId,
@@ -49,14 +81,23 @@ export function toPresenceExecution(
     lastActivityAt: seconds(session.lastActivityAt ?? session.startedAt),
     state,
     live: state === 'live',
-    harnessName: session.identity.harness.value
-      ? harness.name
-      : 'Unknown harness',
-    harnessIconKey: harness.iconKey,
-    modelName: session.identity.model.value ? model.name : null,
+    harnessName: identity.harnessName,
+    harnessIconKey: identity.harnessIconKey,
+    modelName: identity.modelName,
+    modelIconKey: identity.modelIconKey,
+    title: assignmentTitle(session),
     role: session.identity.role,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
-    currentTask: session.currentTask,
+    currentTask:
+      session.currentTask ??
+      todos.find((todo) => todo.status === 'in-progress')?.title ??
+      null,
+    todos,
+    taskCounts: {
+      total: session.taskCounts.total,
+      completed: session.taskCounts.done,
+      inProgress: todos.filter((todo) => todo.status === 'in-progress').length,
+    },
   }
 }
 
@@ -104,22 +145,11 @@ export function toPresenceCard(
             : 'neutral') as PresenceTone,
       }
     : STAGE_PHASE[session.stage]
-  const todos: PresenceTodo[] = [...(session.tasks ?? [])]
-    .sort((a, b) => a.position - b.position)
-    .map((task) => ({
-      id: task.id,
-      title: task.title,
-      status:
-        task.status === 'in_progress'
-          ? 'in-progress'
-          : task.status === 'done'
-            ? 'completed'
-            : task.status,
-    }))
+  const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
   return {
     id: session.id,
-    title: session.title,
+    title: own.title,
     issueKey: session.issueKey,
     projectName: projectName?.trim() || null,
     destination: session.issueKey

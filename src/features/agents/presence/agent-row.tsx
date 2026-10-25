@@ -1,5 +1,6 @@
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
-import { Sparkles, Terminal } from '@/components/ui/icons'
+import { Terminal } from '@/components/ui/icons'
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
@@ -43,59 +44,6 @@ export function ReasoningChip({ effort }: { effort: string }) {
   )
 }
 
-export function HarnessChip({
-  iconKey,
-  name,
-  state,
-  size = 'md',
-  label,
-  className,
-}: {
-  iconKey: string | null | undefined
-  name: string
-  state: 'live' | 'queued' | 'idle'
-  size?: 'md' | 'sm'
-  label?: string
-  className?: string
-}) {
-  const stateLabel =
-    state === 'live' ? 'Live' : state === 'queued' ? 'Queued' : 'Last active'
-  const text = label ?? `${name} · ${stateLabel}`
-  return (
-    <span
-      role="img"
-      aria-label={text}
-      title={text}
-      className={cn(
-        'border-line bg-surface-2 relative inline-flex shrink-0 items-center justify-center rounded-[8px] border',
-        size === 'md' ? 'size-7' : 'size-6',
-        className
-      )}
-    >
-      {iconKey ? (
-        <AiBrandIcon
-          iconKey={iconKey}
-          name={name}
-          size={size === 'md' ? 20 : 16}
-        />
-      ) : (
-        <Terminal aria-hidden className={size === 'md' ? 'size-5' : 'size-4'} />
-      )}
-      <span
-        aria-hidden
-        className={cn(
-          'ring-surface absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2',
-          state === 'live'
-            ? 'bg-good motion-safe:animate-pulse motion-reduce:animate-none'
-            : state === 'queued'
-              ? 'bg-info'
-              : 'bg-fg-subtle'
-        )}
-      />
-    </span>
-  )
-}
-
 function capitalizeRole(role: string): string {
   const words = role.replace(/-/g, ' ')
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
@@ -104,9 +52,14 @@ function capitalizeRole(role: string): string {
 const chipState = (execution: PresenceExecution) =>
   execution.live ? 'live' : 'idle'
 
-/** Model line; falls back to the harness when the model is not reported. */
-const displayName = (execution: PresenceExecution) =>
-  execution.modelName ?? execution.harnessName
+/** Secondary line parts: model, harness, role. Never raw ids. */
+export function agentMetaParts(execution: PresenceExecution): string[] {
+  return [
+    execution.modelName,
+    execution.harnessName,
+    execution.role ? capitalizeRole(execution.role) : null,
+  ].filter((part): part is string => Boolean(part))
+}
 
 export function agentChipLabel(
   execution: PresenceExecution,
@@ -116,6 +69,7 @@ export function agentChipLabel(
     ? 'Live'
     : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
   return [
+    execution.title,
     execution.modelName,
     execution.harnessName,
     execution.reasoning,
@@ -125,91 +79,172 @@ export function agentChipLabel(
     .join(' · ')
 }
 
-export function ExecutionHarnessChip({
+function BrandTile({
+  iconKey,
+  name,
+  px,
+  className,
+}: {
+  iconKey: string | null | undefined
+  name: string
+  px: 14 | 16 | 20
+  className?: string
+}) {
+  return iconKey ? (
+    <AiBrandIcon
+      iconKey={iconKey}
+      name={name}
+      size={px}
+      className={className}
+    />
+  ) : (
+    <Terminal aria-hidden className={px === 20 ? 'size-5' : 'size-4'} />
+  )
+}
+
+/**
+ * Model/provider mark as the main avatar, a small harness badge, and the
+ * live dot. Falls back to the harness mark when the model brand is unknown.
+ */
+export function AgentAvatar({
+  execution,
+  size = 'md',
+  label,
+}: {
+  execution: PresenceExecution
+  size?: 'md' | 'sm'
+  label?: string
+}) {
+  const main = execution.modelIconKey ?? execution.harnessIconKey
+  const showBadge = Boolean(execution.modelIconKey && execution.harnessIconKey)
+  const text =
+    label ??
+    [execution.modelName, execution.harnessName].filter(Boolean).join(' · ')
+  return (
+    <span
+      role="img"
+      aria-label={text}
+      title={text}
+      className={cn(
+        'border-line bg-surface-2 relative inline-flex shrink-0 items-center justify-center rounded-[10px] border',
+        size === 'md' ? 'size-9' : 'size-7'
+      )}
+    >
+      <BrandTile
+        iconKey={main}
+        name={execution.modelName ?? execution.harnessName}
+        px={size === 'md' ? 20 : 16}
+      />
+      {showBadge ? (
+        <span
+          aria-hidden
+          className="border-line bg-card absolute -right-1 -bottom-1 inline-flex size-4 items-center justify-center rounded-full border"
+        >
+          <AiBrandIcon
+            iconKey={execution.harnessIconKey}
+            name={execution.harnessName}
+            size={14}
+            className="size-2.5"
+          />
+        </span>
+      ) : null}
+      <span
+        aria-hidden
+        className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
+      >
+        {execution.live ? <span className="live-delivery-ping" /> : null}
+        <span
+          className={cn(
+            'ring-card relative size-2.5 rounded-full ring-2',
+            execution.live ? 'bg-good' : 'bg-fg-subtle'
+          )}
+        />
+      </span>
+    </span>
+  )
+}
+
+/** One agent: avatar, assignment title, and model · harness · role + effort. */
+export function AgentRow({
   execution,
   now,
-  size = 'sm',
+  size = 'md',
+  trailing,
+  titleNode,
 }: {
   execution: PresenceExecution
   now: number
   size?: 'md' | 'sm'
+  trailing?: ReactNode
+  /** Replaces the plain title text, e.g. a link; keep it a single line. */
+  titleNode?: ReactNode
 }) {
-  return (
-    <HarnessChip
-      iconKey={execution.harnessIconKey}
-      name={execution.harnessName}
-      state={chipState(execution)}
-      size={size}
-      label={agentChipLabel(execution, now)}
-    />
-  )
-}
-
-// One structured agent row: harness icon, model name, harness + role +
-// recency metadata, reasoning chip, and the executing count.
-export function AgentRow({
-  execution,
-  now,
-  executingCount,
-}: {
-  execution: PresenceExecution
-  now: number
-  executingCount?: number
-}) {
-  const name = displayName(execution)
-  const roleLabel = execution.role ? capitalizeRole(execution.role) : null
-  const stateLabel = execution.live ? 'Live' : 'Last active'
-  const activityAge = formatCompactRelativeTime(execution.lastActivityAt, now)
-  const meta = [execution.harnessName, roleLabel, activityAge]
-    .filter(Boolean)
-    .join(' · ')
+  const meta = agentMetaParts(execution).join(' · ')
   return (
     <div
       data-testid="agent-identity"
       role="group"
-      aria-label={`${name}, running via ${execution.harnessName}${execution.reasoning ? `, ${execution.reasoning} reasoning` : ''}${roleLabel ? `, ${roleLabel}` : ''}, ${stateLabel}`}
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 @min-[34rem]:flex @min-[34rem]:flex-wrap @min-[34rem]:gap-y-1"
+      aria-label={agentChipLabel(execution, now)}
+      className="flex min-w-0 items-center gap-3"
     >
-      <HarnessChip
-        iconKey={execution.harnessIconKey}
-        name={execution.harnessName}
-        state={chipState(execution)}
-        className="row-span-2"
-      />
-      <span
-        data-testid="agent-model-name"
-        title={name}
-        className="text-fg text-small col-start-2 row-start-1 line-clamp-2 min-w-0 font-medium break-words @min-[34rem]:flex-1 @min-[34rem]:basis-24 @min-[34rem]:text-sm"
-      >
-        {name}
-      </span>
-      <span
-        data-testid="agent-meta"
-        title={meta}
-        className="text-fg-muted col-start-2 row-start-2 min-w-0 truncate text-xs"
-      >
-        {execution.harnessName}
-        {roleLabel ? ` · ${roleLabel}` : ''} ·{' '}
-        <span data-testid="agent-activity-age" suppressHydrationWarning>
-          {activityAge}
-        </span>
-      </span>
-      {execution.reasoning ? (
-        <span className="col-start-3 row-start-2 justify-self-end">
-          <ReasoningChip effort={execution.reasoning} />
-        </span>
-      ) : null}
-      {executingCount != null ? (
-        <span
-          data-testid="agent-count"
-          aria-label={`${executingCount} executing`}
-          title={`${executingCount} executing`}
-          className="text-fg-muted col-start-3 row-start-1 inline-flex items-center gap-1 self-start justify-self-end text-xs @min-[34rem]:self-center"
+      <AgentAvatar execution={execution} size={size} />
+      <div className="min-w-0 flex-1">
+        <p
+          data-testid="agent-title"
+          title={execution.title}
+          className={cn(
+            'text-fg truncate font-medium',
+            size === 'md' ? 'text-base leading-6' : 'text-sm'
+          )}
         >
-          <Sparkles aria-hidden className="size-3.5" />
-          {executingCount}
-        </span>
-      ) : null}
+          {titleNode ?? execution.title}
+        </p>
+        <div className="mt-0.5 flex min-w-0 items-center gap-2">
+          <span
+            data-testid="agent-meta"
+            title={meta}
+            className="text-fg-muted min-w-0 truncate text-xs"
+          >
+            {meta}
+          </span>
+          {execution.reasoning ? (
+            <ReasoningChip effort={execution.reasoning} />
+          ) : null}
+        </div>
+      </div>
+      {trailing}
     </div>
+  )
+}
+
+/** The agent's current task with an animated live indicator. */
+export function CurrentTaskLine({
+  text,
+  live,
+}: {
+  text: string | null
+  live: boolean
+}) {
+  if (!text) return null
+  return (
+    <p
+      data-testid="agent-current-task"
+      title={text}
+      className={cn(
+        'text-fg-muted flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs',
+        live ? 'bg-good-soft live-delivery-sheen' : 'bg-surface-2'
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'size-1.5 shrink-0 rounded-full',
+          live
+            ? 'bg-good motion-safe:animate-pulse motion-reduce:animate-none'
+            : 'bg-fg-subtle'
+        )}
+      />
+      <span className="min-w-0 truncate">{text}</span>
+    </p>
   )
 }
