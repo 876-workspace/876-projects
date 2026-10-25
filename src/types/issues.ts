@@ -57,6 +57,7 @@ export type IssueSearchPage = {
 export type RelationLink = {
   id: string
   type: IssueRelationType
+  directed: boolean
   direction: 'outgoing' | 'incoming'
   item: WorkItemOption
 }

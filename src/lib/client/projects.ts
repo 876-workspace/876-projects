@@ -5,6 +5,7 @@ import type {
   BulkUpdateIssuesInput,
   CreateCustomFieldInput,
   CreateIssueInput,
+  CreateSubIssuesInput,
   CreateGoalInput,
   CreateWorkItemTypeInput,
   CreateWorkflowStateInput,
@@ -15,7 +16,11 @@ import type {
   GoalComment,
   GoalCustomFieldValue,
   GoalDetail,
+  MarkDuplicateInput,
+  MarkDuplicateResult,
   Project,
+  ReorderIssueInput,
+  ReorderIssueResult,
   UpdateProjectInput,
   SetCustomFieldValueInput,
   UpdateCustomFieldInput,
@@ -86,6 +91,37 @@ export const issuesClient = {
       body: JSON.stringify(params),
     })
   },
+  createSubIssues(issueRef: string, titles: string[]) {
+    const input: CreateSubIssuesInput = { titles }
+    return request<Issue[]>(
+      `/api/issues/${encodeURIComponent(issueRef)}/sub-issues`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
+  reorder(issueRef: string, params: ReorderIssueInput) {
+    return request<ReorderIssueResult>(
+      `/api/issues/${encodeURIComponent(issueRef)}/reorder`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(params),
+      }
+    )
+  },
+  markDuplicate(issueRef: string, params: MarkDuplicateInput) {
+    return request<MarkDuplicateResult>(
+      `/api/issues/${encodeURIComponent(issueRef)}/mark-duplicate`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(params),
+      }
+    )
+  },
   update(issueRef: string, params: UpdateIssueParams) {
     return request<Issue>(`/api/issues/${encodeURIComponent(issueRef)}`, {
       method: 'PATCH',
@@ -117,10 +153,9 @@ export const issuesClient = {
 
 export const goalsClient = {
   retrieve(goalId: string, signal?: AbortSignal) {
-    return request<GoalDetail>(
-      `/api/goals/${encodeURIComponent(goalId)}`,
-      { signal }
-    )
+    return request<GoalDetail>(`/api/goals/${encodeURIComponent(goalId)}`, {
+      signal,
+    })
   },
   create(params: CreateGoalParams) {
     return request<GoalDetail>('/api/goals', {
@@ -130,14 +165,11 @@ export const goalsClient = {
     })
   },
   update(goalId: string, params: UpdateGoalParams) {
-    return request<GoalDetail>(
-      `/api/goals/${encodeURIComponent(goalId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      }
-    )
+    return request<GoalDetail>(`/api/goals/${encodeURIComponent(goalId)}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params),
+    })
   },
   delete(goalId: string) {
     return request<{ object: string; id: string; deleted: true }>(
