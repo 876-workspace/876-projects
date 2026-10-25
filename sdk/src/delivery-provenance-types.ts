@@ -5,7 +5,7 @@ import { trackingWarningSchema, workIntentSchema } from './work-intake.js'
 import {
   taskClassSchema,
   taskStatusSchema,
-  executionRoleSchema,
+  executionRoleReadSchema,
   executionStatusSchema,
   reasoningEffortSchema,
   reportResultSchema,
@@ -86,7 +86,7 @@ export const executionReportSummarySchema = executionReportSchema
     harnessKey: z.string().nullable(),
     routeKey: z.string().nullable(),
     artifactType: z.string().nullable().default(null),
-    role: executionRoleSchema,
+    role: executionRoleReadSchema,
     issueId: z.string(),
     issueIdentifier: z.string(),
     projectId: z.string(),
@@ -442,7 +442,7 @@ const compactRunContextInputSchema = z.strictObject({
   executions: z.array(
     z.object({
       id: z.string(),
-      role: executionRoleSchema,
+      role: executionRoleReadSchema,
       status: executionStatusSchema,
       parentExecutionId: z.string().nullable(),
       modelKey: z.string().nullable(),
@@ -583,7 +583,7 @@ export const aiDeliveryResultRowSchema = z.object({
   modelKey: z.string().nullable(),
   harnessKey: z.string().nullable(),
   routeKey: z.string().nullable(),
-  role: executionRoleSchema,
+  role: executionRoleReadSchema,
   status: executionStatusSchema.nullable(),
   result: reportResultSchema.nullable(),
   accepted: z.boolean(),

@@ -10,7 +10,8 @@ export function AgentAttribution({
   attribution: ExecutionAttributionDisplay
   compact?: boolean
 }) {
-  const role = attribution.role
+  // Legacy rows can carry a role outside the canonical set; it reads as null.
+  const role = (attribution.role ?? 'agent')
     .replaceAll('-', ' ')
     .replace(/^\w/, (letter) => letter.toUpperCase())
   const reasoningEffort = attribution.reasoningEffort

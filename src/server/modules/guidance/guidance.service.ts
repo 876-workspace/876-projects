@@ -58,7 +58,9 @@ export async function resolve(
     input = {
       ...input,
       harnessKey: execution.data.harnessKey ?? undefined,
-      role: execution.data.parentExecutionId ? 'worker' : execution.data.role,
+      role: execution.data.parentExecutionId
+        ? 'worker'
+        : (execution.data.role ?? input.role),
       runId: execution.data.runId,
     }
   }
