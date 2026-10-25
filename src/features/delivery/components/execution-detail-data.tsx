@@ -106,8 +106,8 @@ export async function ExecutionDetailData({
         className="text-fg text-small flex flex-wrap gap-4"
         aria-label="Execution context"
       >
-        <Link className={linkClass} href={`/delivery/runs/${execution.runId}`}>
-          Open Delivery run
+        <Link className={linkClass} href={`/runs/${execution.runId}`}>
+          Open Run
         </Link>
         {issue.data && 'identifier' in issue.data ? (
           <Link className={linkClass} href={`/issues/${issue.data.identifier}`}>
@@ -165,7 +165,7 @@ export async function ExecutionDetailData({
               {execution.parentExecutionId ? (
                 <Link
                   className={`${linkClass} text-small`}
-                  href={`/delivery/executions/${execution.parentExecutionId}`}
+                  href={`/runs/executions/${execution.parentExecutionId}`}
                 >
                   Parent execution
                 </Link>
@@ -181,7 +181,7 @@ export async function ExecutionDetailData({
                     <li key={child.id}>
                       <Link
                         className={`${linkClass} block`}
-                        href={`/delivery/executions/${child.id}`}
+                        href={`/runs/executions/${child.id}`}
                       >
                         <ExecutionAttribution execution={child} />
                       </Link>
@@ -241,7 +241,7 @@ export async function ExecutionDetailData({
                   <li key={report.id}>
                     <Link
                       className={`${linkClass} text-fg font-medium`}
-                      href={`/reports/delivery/${report.id}`}
+                      href={`/reports/runs/${report.id}`}
                     >
                       {report.title}
                     </Link>
@@ -263,7 +263,7 @@ export async function ExecutionDetailData({
                 {query.reportCursor ? (
                   <Link
                     className={linkClass}
-                    href={`/delivery/executions/${execution.id}`}
+                    href={`/runs/executions/${execution.id}`}
                   >
                     Newest reports
                   </Link>
@@ -271,7 +271,7 @@ export async function ExecutionDetailData({
                 {reports.data.has_more && reports.data.data.at(-1) ? (
                   <Link
                     className={linkClass}
-                    href={`/delivery/executions/${execution.id}?reportCursor=${encodeURIComponent(reports.data.data.at(-1)!.id)}`}
+                    href={`/runs/executions/${execution.id}?reportCursor=${encodeURIComponent(reports.data.data.at(-1)!.id)}`}
                   >
                     Older reports
                   </Link>

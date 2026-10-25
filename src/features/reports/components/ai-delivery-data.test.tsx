@@ -157,7 +157,7 @@ describe('AiDeliveryData', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Model A' })).toHaveAttribute(
       'href',
-      '/reports/delivery?modelKey=model-a'
+      '/reports/runs?modelKey=model-a'
     )
     for (const name of [
       'Usage by provider',
@@ -218,11 +218,11 @@ it('links provider and route usage to supported report filters and preserves unk
   await renderAnalytics()
   expect(screen.getByRole('link', { name: 'OpenAI' })).toHaveAttribute(
     'href',
-    '/reports/delivery?modelProviderKey=openai'
+    '/reports/runs?modelProviderKey=openai'
   )
   expect(screen.getByRole('link', { name: 'Direct' })).toHaveAttribute(
     'href',
-    '/reports/delivery?routeKey=direct'
+    '/reports/runs?routeKey=direct'
   )
   expect(
     screen.queryByRole('link', { name: 'Unknown' })
@@ -254,7 +254,7 @@ it('preserves project scope in CSV and report-history links', async () => {
   })
   expect(screen.getByRole('link', { name: 'Model A' })).toHaveAttribute(
     'href',
-    '/reports/delivery?modelKey=model-a&projectId=prj_1'
+    '/reports/runs?modelKey=model-a&projectId=prj_1'
   )
   expect(
     screen.getByRole('link', { name: 'Export usage by model CSV' })

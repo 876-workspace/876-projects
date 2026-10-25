@@ -48,6 +48,7 @@ const harnessLabels: Record<string, string> = {
   'claude-code': 'Claude Code',
   'codex-cli': 'Codex',
   opencode: 'OpenCode',
+  'gemini-cli': 'Gemini CLI',
 }
 
 /** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; drops vendor prefix and dates. */

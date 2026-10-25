@@ -16,10 +16,10 @@ describe('IssueTabs', () => {
     expect(
       screen.getAllByRole('link', { name: 'Overview' })[0]
     ).toHaveAttribute('href', '/issues/PROJ-388')
-    expect(screen.getAllByRole('link', { name: 'Delivery' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Runs' })).toHaveLength(2)
     expect(
-      screen.getAllByRole('link', { name: 'Delivery' })[0]
-    ).toHaveAttribute('href', '/issues/PROJ-388/delivery')
+      screen.getAllByRole('link', { name: 'Runs' })[0]
+    ).toHaveAttribute('href', '/issues/PROJ-388/runs')
     expect(
       screen.getAllByRole('link', { name: /Comments.*3/ })[0]
     ).toHaveAttribute('href', '/issues/PROJ-388/discussion')
@@ -29,11 +29,11 @@ describe('IssueTabs', () => {
     expect(screen.getByRole('button', { name: /More/ })).toBeInTheDocument()
   })
 
-  it('hides the Delivery route from users without permission', () => {
+  it('hides the Runs route from users without permission', () => {
     render(
       <IssueTabs issueRef="PROJ-388" commentCount={0} canViewDelivery={false} />
     )
 
-    expect(screen.queryAllByRole('link', { name: 'Delivery' })).toHaveLength(0)
+    expect(screen.queryAllByRole('link', { name: 'Runs' })).toHaveLength(0)
   })
 })

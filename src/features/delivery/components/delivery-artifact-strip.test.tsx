@@ -189,7 +189,7 @@ describe('linked documents', () => {
       screen.getByRole('link', {
         name: 'AI contribution · View author execution',
       })
-    ).toHaveAttribute('href', '/delivery/executions/execution')
+    ).toHaveAttribute('href', '/runs/executions/execution')
   })
 
   it('paginates within the same Issue and Run without duplicating documents', async () => {

@@ -86,7 +86,7 @@ it('renders historical attribution, failure and parent navigation without fake e
   expect(screen.getByText('Quota exhausted')).toBeInTheDocument()
   expect(
     screen.getByRole('link', { name: 'Parent execution' })
-  ).toHaveAttribute('href', '/delivery/executions/parent')
+  ).toHaveAttribute('href', '/runs/executions/parent')
   expect(screen.getByText('No reports on this page.')).toBeInTheDocument()
   expect(screen.getByText('No brief assigned.')).toBeInTheDocument()
 })

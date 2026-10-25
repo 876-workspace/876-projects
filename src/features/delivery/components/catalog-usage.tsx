@@ -44,7 +44,7 @@ export async function CatalogUsageData({
           <li key={row.routeKey ?? 'unknown'}>
             {row.routeKey ? (
               <Link
-                href={`/delivery/ai-catalog/routes/${encodeURIComponent(row.routeKey)}`}
+                href={`/runs/ai-catalog/routes/${encodeURIComponent(row.routeKey)}`}
               >
                 {row.routeKey}
               </Link>
@@ -61,7 +61,7 @@ export async function CatalogUsageData({
             Controller{' '}
             {row.harnessKey ? (
               <Link
-                href={`/delivery/ai-catalog/harnesses/${encodeURIComponent(row.harnessKey)}`}
+                href={`/runs/ai-catalog/harnesses/${encodeURIComponent(row.harnessKey)}`}
               >
                 {row.harnessKey}
               </Link>

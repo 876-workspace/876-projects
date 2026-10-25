@@ -28,6 +28,27 @@ export const list = (tx: Prisma.TransactionClient, tenantId: string) =>
     where: { tenantId, sessionTitle: { not: null } },
     include: sessionInclude,
   })
+export const reports = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+) =>
+  tx.executionReport.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    orderBy: [
+      { submittedAt: 'desc' },
+      { sequence: 'desc' },
+      { id: 'desc' },
+    ],
+    select: {
+      id: true,
+      executionId: true,
+      status: true,
+      result: true,
+      title: true,
+      submittedAt: true,
+    },
+  })
 export async function touch(tenantId: string, id: string) {
   await prisma.execution.updateMany({
     where: {

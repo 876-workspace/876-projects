@@ -32,7 +32,7 @@ export async function ReportLibraryFilters({
     typeof query[key] === 'string' ? query[key] : ''
   return (
     <form
-      action="/reports/delivery"
+      action="/reports/runs"
       method="get"
       className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
       aria-label="Report filters"
@@ -136,7 +136,7 @@ export async function ReportLibraryFilters({
         <ProjectsButton type="submit">Apply filters</ProjectsButton>
         <Link
           className="focus-visible:outline-info text-small rounded-sm pb-2 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          href="/reports/delivery"
+          href="/reports/runs"
         >
           Clear
         </Link>

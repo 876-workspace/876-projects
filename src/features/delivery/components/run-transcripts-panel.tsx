@@ -190,7 +190,7 @@ export function RunTranscriptsPanel({
                 const participant = row.sourceAgentId
                   ? `Sub-agent ${row.sourceAgentId}`
                   : (row.modelKey ?? row.harnessKey ?? 'Main session')
-                const href = `/api/delivery/runs/${encodeURIComponent(runId)}/agent-artifacts/transcript/${encodeURIComponent(row.id)}`
+                const href = `/api/runs/${encodeURIComponent(runId)}/agent-artifacts/transcript/${encodeURIComponent(row.id)}`
 
                 return (
                   <li
@@ -249,7 +249,7 @@ export function RunTranscriptsPanel({
                   (row.captureStatus === 'captured' ||
                     row.captureStatus === 'incomplete') &&
                   row.redactionStatus === 'redacted'
-                const href = `/api/delivery/runs/${encodeURIComponent(runId)}/agent-artifacts/trace/${encodeURIComponent(row.id)}`
+                const href = `/api/runs/${encodeURIComponent(runId)}/agent-artifacts/trace/${encodeURIComponent(row.id)}`
 
                 return (
                   <li

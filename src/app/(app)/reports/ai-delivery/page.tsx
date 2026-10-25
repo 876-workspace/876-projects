@@ -22,7 +22,7 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-export const metadata: Metadata = { title: 'AI Delivery analytics' }
+export const metadata: Metadata = { title: 'AI runs analytics' }
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string; projectId?: string }>
@@ -47,7 +47,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
   if (!project.success)
     return (
       <div className="projects-page">
-        <ProjectsPageHeader title="AI Delivery" />
+        <ProjectsPageHeader title="AI runs" />
         <ProjectsNotice
           title="Invalid project filter"
           description="Choose a valid project."
@@ -62,7 +62,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
   return (
     <div className="projects-page">
       <ProjectsPageHeader
-        title="AI Delivery"
+        title="AI runs"
         description={`Execution, orchestration, and ${'Result'.toLowerCase()} analytics for the selected period.`}
       />
 

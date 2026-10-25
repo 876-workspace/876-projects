@@ -109,7 +109,7 @@ function RuntimeExecutionStrip({
         return (
           <Link
             key={execution.id}
-            href={`/delivery/runs/${runId}?section=runtime&runtimeExecution=${execution.id}`}
+            href={`/runs/${runId}?section=runtime&runtimeExecution=${execution.id}`}
             aria-current={active ? 'true' : undefined}
             className={
               active

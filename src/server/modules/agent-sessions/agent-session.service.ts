@@ -220,8 +220,38 @@ async function mapped(
   const rows = runId
     ? await repository.listRun(tx, tenantId, runId)
     : await repository.list(tx, tenantId)
-  const result = findSession(sessionTree(rows), id)
+  const result = findSession(await treeWithReports(tx, tenantId, rows), id)
   return result ?? fail('agent-sessions/not-found')
+}
+async function treeWithReports(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rows: SessionRow[]
+) {
+  if (!rows.length) return []
+  const reports = await repository.reports(tx, tenantId, rows.map((row) => row.id))
+  const preferred = new Map<string, (typeof reports)[number]>()
+  for (const report of reports) {
+    const previous = preferred.get(report.executionId)
+    if (!previous || (previous.status !== 'final' && report.status === 'final'))
+      preferred.set(report.executionId, report)
+  }
+  return sessionTree(
+    rows,
+    Date.now(),
+    new Map(
+      [...preferred].map(([id, report]) => [
+        id,
+        {
+          id: report.id,
+          status: report.status,
+          result: report.result,
+          title: report.title,
+          submittedAt: new Date(Number(report.submittedAt) * 1000).toISOString(),
+        },
+      ])
+    )
+  )
 }
 function workerBrief(id: string, parentId: string): string {
   return `876 tracking — your session: ${id} (parent ${parentId}).
@@ -508,6 +538,33 @@ export function end(
         updatedAt: timestamp,
       },
     })
+    const taskStatus = input.outcome === 'completed' ? 'completed' : 'skipped'
+    await tx.runTask.updateMany({
+      where: {
+        tenantId,
+        assignedExecutionId: id,
+        status: { in: ['pending', 'in-progress', 'in_progress'] },
+      },
+      data: {
+        status: taskStatus,
+        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
+        updatedAt: timestamp,
+        revision: { increment: 1 },
+      },
+    })
+    await tx.runTaskAttempt.updateMany({
+      where: {
+        tenantId,
+        runId: row.runId,
+        executionId: id,
+        status: { in: ['pending', 'in-progress', 'in_progress'] },
+      },
+      data: {
+        status: taskStatus,
+        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
+        updatedAt: timestamp,
+      },
+    })
     if (!row.parentExecutionId)
       await tx.run.update({
         where: { id: row.runId },
@@ -525,7 +582,7 @@ export function list(
   query: ListAgentSessionsQuery = {}
 ) {
   return execute(organizationId, async (tx, tenantId) => {
-    const roots = sessionTree(await repository.list(tx, tenantId))
+    const roots = await treeWithReports(tx, tenantId, await repository.list(tx, tenantId))
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
       (!query.harness || session.identity.harness.value === query.harness) &&

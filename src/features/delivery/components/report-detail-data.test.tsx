@@ -98,19 +98,19 @@ it('preserves partial/final history and renders one Markdown body with provenanc
   ).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '#1 Progress' })).toHaveAttribute(
     'href',
-    '/reports/delivery/partial'
+    '/reports/runs/partial'
   )
   expect(screen.getByText(/Latest report/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'previous report' })).toHaveAttribute(
     'href',
-    '/reports/delivery/previous'
+    '/reports/runs/previous'
   )
   expect(
     screen.getByRole('link', { name: 'Parent orchestrator' })
-  ).toHaveAttribute('href', '/delivery/executions/root')
+  ).toHaveAttribute('href', '/runs/executions/root')
   expect(screen.getByRole('link', { name: 'Older reports' })).toHaveAttribute(
     'href',
-    '/reports/delivery/final?reportCursor=partial'
+    '/reports/runs/final?reportCursor=partial'
   )
 })
 it('shows a primary failure without an empty success document', async () => {
@@ -126,7 +126,7 @@ it('shows a primary failure without an empty success document', async () => {
     })
   )
   expect(
-    screen.getByText('Delivery report could not be loaded')
+    screen.getByText('Run report could not be loaded')
   ).toBeInTheDocument()
   expect(screen.queryByText('Report history')).not.toBeInTheDocument()
 })

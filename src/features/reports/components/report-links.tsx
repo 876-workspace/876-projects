@@ -29,12 +29,12 @@ export function ReportLinks({
       <Link
         href={
           projectId
-            ? `/reports/delivery?projectId=${encodeURIComponent(projectId)}`
-            : '/reports/delivery'
+            ? `/reports/runs?projectId=${encodeURIComponent(projectId)}`
+            : '/reports/runs'
         }
         className={LINK_CLASS}
       >
-        Delivery report library
+        Run report library
       </Link>
       {REPORT_LINKS.map((link) =>
         link.key === current ? (

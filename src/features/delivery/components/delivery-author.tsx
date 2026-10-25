@@ -64,7 +64,7 @@ export function DeliveryAuthor({
             <span>Version: {execution.harnessVersion}</span>
           ) : null}
           <Link
-            href={`/delivery/executions/${encodeURIComponent(execution.id ?? executionId ?? '')}`}
+            href={`/runs/executions/${encodeURIComponent(execution.id ?? executionId ?? '')}`}
           >
             View author execution
           </Link>
@@ -73,7 +73,7 @@ export function DeliveryAuthor({
     ) : executionId ? (
       <Link
         className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-        href={`/delivery/executions/${encodeURIComponent(executionId)}`}
+        href={`/runs/executions/${encodeURIComponent(executionId)}`}
       >
         AI contribution · View author execution
       </Link>

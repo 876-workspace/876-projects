@@ -804,7 +804,7 @@ export function formatIssueDeliveryProjection(
     ? `declared, ${projection.acceptance.satisfied ? 'satisfied' : 'unsatisfied'}`
     : 'not declared'
   const lines = [
-    `${projection.identifier} delivery: ${projection.deliveryState} (workflow: ${projection.workflowState})`,
+    `${projection.identifier} run state: ${projection.deliveryState} (workflow: ${projection.workflowState})`,
     `Evidence: ${parts.join(', ')}`,
     `Acceptance: ${acceptance}`,
     ...(projection.attributionStatus === 'unavailable'

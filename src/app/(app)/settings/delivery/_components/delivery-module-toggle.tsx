@@ -39,7 +39,7 @@ export function DeliveryModuleToggle({
       <ProjectsSwitch
         checked={enabled}
         disabled={!canManage || isPending}
-        aria-label="Delivery enabled"
+        aria-label="Runs enabled"
         onCheckedChange={update}
       />
       {error ? (

@@ -75,14 +75,14 @@ function ExecutionNode({
         <div className="text-fg text-caption flex flex-wrap gap-x-3 gap-y-1">
           <Link
             className={linkClass}
-            href={`/delivery/executions/${execution.id}`}
+            href={`/runs/executions/${execution.id}`}
           >
             Open execution
           </Link>
           {latestReport ? (
             <Link
               className={linkClass}
-              href={`/reports/delivery/${latestReport.id}`}
+              href={`/reports/runs/${latestReport.id}`}
             >
               {reportsComplete ? '' : 'Visible '}
               {latestReport.status} report #{latestReport.sequence}

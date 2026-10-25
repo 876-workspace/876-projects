@@ -41,6 +41,6 @@ it('preserves project scope when entering report history', () => {
     <ReportLinks current="ai-delivery" period={PERIOD} projectId="prj_1" />
   )
   expect(
-    screen.getByRole('link', { name: 'Delivery report library' })
-  ).toHaveAttribute('href', '/reports/delivery?projectId=prj_1')
+    screen.getByRole('link', { name: 'Run report library' })
+  ).toHaveAttribute('href', '/reports/runs?projectId=prj_1')
 })

@@ -194,7 +194,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'integrations', permission: 'projects.view' },
       },
       {
-        label: 'Delivery',
+        label: 'Runs',
         icon: 'automation',
         availability: 'available',
         href: '/settings/delivery',

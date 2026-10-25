@@ -211,7 +211,7 @@ describe('shared Delivery presentation', () => {
     expect(screen.getByText('Worker')).toBeInTheDocument()
     expect(screen.getByText('final report #2')).toHaveAttribute(
       'href',
-      '/reports/delivery/report-2'
+      '/reports/runs/report-2'
     )
     expect(screen.getAllByText('completed')).toHaveLength(2)
   })

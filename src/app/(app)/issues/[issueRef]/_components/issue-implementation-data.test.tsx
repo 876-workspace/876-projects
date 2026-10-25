@@ -116,7 +116,7 @@ describe('IssueImplementationData', () => {
     ).toHaveLength(2)
     expect(
       screen.getAllByRole('link', { name: 'View run details' })[0]
-    ).toHaveAttribute('href', '/delivery/runs/imprun_2?issueRef=PROJ-234')
+    ).toHaveAttribute('href', '/runs/imprun_2?issueRef=PROJ-234')
   })
 
   it('shows tracking as secondary state for the latest terminal run', async () => {

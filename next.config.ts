@@ -26,6 +26,16 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   allowedDevOrigins: previewDevOrigins,
   outputFileTracingRoot: path.join(__dirname),
+  async redirects() {
+    return [
+      { source: '/delivery', destination: '/runs', permanent: true },
+      { source: '/delivery/runs/:runId', destination: '/runs/:runId', permanent: true },
+      { source: '/delivery/:path*', destination: '/runs/:path*', permanent: true },
+      { source: '/reports/delivery', destination: '/reports/runs', permanent: true },
+      { source: '/reports/delivery/:path*', destination: '/reports/runs/:path*', permanent: true },
+      { source: '/issues/:issueRef/delivery', destination: '/issues/:issueRef/runs', permanent: true },
+    ]
+  },
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },

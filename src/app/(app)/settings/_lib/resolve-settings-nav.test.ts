@@ -44,7 +44,7 @@ describe('resolveSettingsNav', () => {
 
     expect(labels(groups)).toContain('GitHub issue tracking')
     expect(labels(groups)).toContain('Automation rules')
-    expect(labels(groups)).toContain('Delivery')
+    expect(labels(groups)).toContain('Runs')
     expect(labels(groups)).toContain('Health')
     expect(labels(groups)).toContain('Users')
     expect(labels(groups)).toContain('Teams')

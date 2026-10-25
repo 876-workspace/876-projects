@@ -12,7 +12,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryCatalog } from './_components/delivery-catalog.js'
 import { DeliveryModuleToggle } from './_components/delivery-module-toggle.js'
 
-export const metadata = { title: 'Delivery' }
+export const metadata = { title: 'Runs' }
 
 export default async function DeliverySettingsPage() {
   const access = await requireAppAccess({
@@ -24,7 +24,7 @@ export default async function DeliverySettingsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ProjectsPageHeader
-        title="Delivery"
+        title="Runs"
         description="Orchestration providers and module state."
         actions={
           <Suspense fallback={null}>
@@ -51,7 +51,7 @@ async function ModuleState({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Delivery status could not be loaded"
+        title="Run status could not be loaded"
         description={result.error.message}
       />
     )

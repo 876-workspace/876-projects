@@ -27,7 +27,7 @@ export function IssueTabs({
   const tabs = [
     { label: 'Overview', href: base, exact: true },
     ...(canViewDelivery
-      ? [{ label: 'Delivery', href: `${base}/delivery` }]
+      ? [{ label: 'Runs', href: `${base}/runs` }]
       : []),
     {
       label: (

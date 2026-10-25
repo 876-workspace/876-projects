@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
   list: vi.fn(),
   listRun: vi.fn(),
+  reports: vi.fn(),
   startLookups: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
@@ -27,6 +28,7 @@ vi.mock('./agent-session.repository.js', () => ({
   retrieve: mocks.retrieve,
   list: mocks.list,
   listRun: mocks.listRun,
+  reports: mocks.reports,
   startLookups: mocks.startLookups,
 }))
 import * as service from './agent-session.service.js'
@@ -76,7 +78,7 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
-  runTask: { createMany: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  runTask: { createMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
 }
 beforeEach(() => {
@@ -88,6 +90,7 @@ beforeEach(() => {
     (_tx, _tenant, id) => rows.find((row) => row.id === id) ?? null
   )
   mocks.list.mockImplementation(() => rows)
+  mocks.reports.mockResolvedValue([])
   mocks.listRun.mockImplementation((_tx, _tenant, runId) =>
     rows.filter((row) => row.runId === runId)
   )
@@ -271,6 +274,44 @@ Without Projects access, return report for orchestrator to save, then:
       changedPaths: ['old'],
     })
   })
+  it('serves the latest final report for each session with one batched lookup', async () => {
+    rows.push(row('root'), row('child', { parentExecutionId: 'root' }))
+    mocks.reports.mockResolvedValue([
+      { id: 'partial', executionId: 'root', status: 'partial', result: null, title: 'Draft', submittedAt: timestamp + 20n },
+      { id: 'final', executionId: 'root', status: 'final', result: 'completed', title: 'Result', submittedAt: timestamp + 10n },
+    ])
+    const result = await service.list('org', { state: 'all' })
+    expect(mocks.reports).toHaveBeenCalledOnce()
+    expect(mocks.reports).toHaveBeenCalledWith(tx, 'tenant', ['root', 'child'])
+    expect(result.data?.sessions[0]?.report).toEqual({
+      id: 'final', status: 'final', result: 'completed', title: 'Result',
+      submittedAt: new Date(Number(timestamp + 10n) * 1000).toISOString(),
+    })
+    expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
+    expect((await service.retrieve('org', 'root')).data?.report?.id).toBe('final')
+  })
+  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
+    'closes open assigned tasks when a session ends %s',
+    async (outcome) => {
+      rows.push(row('root'))
+      await service.end('org', 'root', { outcome, summary: 'Done' })
+      const status = outcome === 'completed' ? 'completed' : 'skipped'
+      expect(tx.runTask.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 'tenant', assignedExecutionId: 'root',
+          status: { in: ['pending', 'in-progress', 'in_progress'] },
+        },
+        data: expect.objectContaining({ status }),
+      })
+      expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 'tenant', runId: 'run', executionId: 'root',
+          status: { in: ['pending', 'in-progress', 'in_progress'] },
+        },
+        data: expect.objectContaining({ status }),
+      })
+    }
+  )
   it('starts a fresh run on an explicitly named issue without creating an issue', async () => {
     await service.start('org', {
       projectId: 'project',

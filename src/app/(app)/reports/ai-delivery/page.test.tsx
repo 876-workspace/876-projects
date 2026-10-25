@@ -50,7 +50,7 @@ describe('AI Delivery analytics route', () => {
       permission: 'delivery.view',
     })
     expect(
-      screen.getByRole('heading', { name: 'AI Delivery' })
+      screen.getByRole('heading', { name: 'AI runs' })
     ).toBeInTheDocument()
     expect(mocks.data).toHaveBeenCalledTimes(8)
     for (const [props] of mocks.data.mock.calls)

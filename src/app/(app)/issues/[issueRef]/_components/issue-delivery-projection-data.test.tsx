@@ -88,7 +88,7 @@ describe('IssueDeliveryProjectionData', () => {
     await renderProjection()
 
     expect(mocks.forIssue).toHaveBeenCalledWith('org_1', 'PROJ-1')
-    expect(screen.getByText('Delivery state')).toBeInTheDocument()
+    expect(screen.getByText('Run state')).toBeInTheDocument()
     expect(screen.getByText('Todo')).toBeInTheDocument()
     expect(screen.getByText('Completed evidence')).toBeInTheDocument()
     expect(screen.getByText('Workflow behind delivery')).toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('IssueDeliveryProjectionData', () => {
     })
     await renderProjection()
     expect(
-      screen.getByText('Delivery state could not be loaded')
+      screen.getByText('Run state could not be loaded')
     ).toBeInTheDocument()
   })
 })

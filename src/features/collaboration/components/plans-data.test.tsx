@@ -302,7 +302,7 @@ describe('PlanData reader', () => {
     expect(screen.getAllByText('Ada')).toHaveLength(2)
     expect(
       screen.getByRole('link', { name: 'Agent execution' })
-    ).toHaveAttribute('href', '/delivery/executions/agex_1')
+    ).toHaveAttribute('href', '/runs/executions/agex_1')
     expect(screen.getByText('Unknown editor')).toBeInTheDocument()
     const hrefs = Array.from(container.querySelectorAll('a')).map(
       (anchor) => anchor.getAttribute('href') ?? ''
@@ -385,7 +385,7 @@ describe('PlanData reader', () => {
     )
     expect(screen.getByRole('link', { name: 'run_1' })).toHaveAttribute(
       'href',
-      '/delivery/runs/run_1'
+      '/runs/run_1'
     )
     expect(screen.getByText('rev_human')).toBeInTheDocument()
   })
