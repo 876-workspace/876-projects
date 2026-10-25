@@ -13,7 +13,7 @@ time-to-invoice flow. Core/Billing/Time service implementations remain upstream 
 | Question                  | Owner         | Package / service                    |
 | ------------------------- | ------------- | ------------------------------------ |
 | Did work happen?          | 876 Time      | upstream Time API, `@876/time`       |
-| Project and Issue context | 876 Projects  | `apps/projects-api`, `@876/projects` |
+| Project and Issue context | 876 Projects  | `src/server`, `@876/projects` |
 | What is it worth?         | Billing       | upstream Billing API, `@876/billing` |
 | How is it shown?          | Projects host | `@876/time-ui`, host adapters        |
 
@@ -31,7 +31,7 @@ time-to-invoice flow. Core/Billing/Time service implementations remain upstream 
   invoice column and no currency; its schemas reject those keys. Rates,
   rounding to money, write-offs, and invoice lines belong to Billing.
 - **Projects owns work context.** Resolve Projects and Issues through
-  `apps/projects-api` and `@876/projects`. Preserve persisted opaque context
+  `src/server` and `@876/projects`. Preserve persisted opaque context
   values (`projects/work-item|<id>`, `projects/project|<id>`) where still used;
   do not rename durable IDs as part of a terminology edit. Goals group Issues;
   agent sessions and RunTasks are execution evidence, not billable time entries.
@@ -60,6 +60,6 @@ time-to-invoice flow. Core/Billing/Time service implementations remain upstream 
    its typed client; never to a host BFF or a parallel table.
 4. Keep timestamps Unix seconds and money in integer minor units.
 
-Inspect `packages/time`, `packages/time-ui`, and the Projects host adapters for
+Inspect `sdk/src/shared/time`, `src/features/time`, and the Projects host adapters for
 local client/presentation contracts. Time and Billing services are upstream;
 changing a client does not establish deployment of an upstream capability.

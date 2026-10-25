@@ -57,7 +57,7 @@ operator action, not something the provider performs on startup:
 ```bash
 pnpm --filter @876/projects-api db:deploy
 pnpm --filter @876/projects-api generate
-pnpm --filter @876/projects-api local:seed-admin
+pnpm local:seed-admin
 pnpm --filter @876/projects-api dev
 ```
 

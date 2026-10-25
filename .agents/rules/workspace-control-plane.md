@@ -132,7 +132,7 @@ belong to `platform`. Account-owned current-user operations stay on `$876`.
 
 ## Composition rules
 
-- Projects defines named server clients under `apps/projects/src/lib/clients/`.
+- Projects defines named server clients under `src/lib/clients/`.
   Reuse only the root the caller needs; do not compose an ecosystem facade.
 - Product applications import only the Account, Workspace, Platform, and
   product roots they genuinely need, at the caller-specific entrypoint.

@@ -1,0 +1,48 @@
+import express from 'express'
+import request from 'supertest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { identity876 } from '../../providers/identity/876.js'
+import { setProvidersForTest } from '../../providers/index.js'
+import { createAuthRouter } from './auth.routes.js'
+
+afterEach(() => setProvidersForTest())
+
+describe('identity provider auth bridge', () => {
+  it('preserves request bytes and cookies without exposing arbitrary provider URLs', async () => {
+    const proxyAuth = vi.fn().mockResolvedValue(
+      new Response('signed in', {
+        status: 201,
+        headers: {
+          'set-cookie': 'session=value; HttpOnly',
+          'content-type': 'text/plain',
+        },
+      })
+    )
+    setProvidersForTest({ identity: { ...identity876, proxyAuth } })
+    const app = express().use('/auth', createAuthRouter())
+    const response = await request(app)
+      .post('/auth/login?returnTo=%2F')
+      .set('Cookie', 'existing=value')
+      .send({ email: 'person@example.com' })
+    expect(response.status).toBe(201)
+    expect(response.headers['set-cookie']).toEqual(['session=value; HttpOnly'])
+    expect(proxyAuth.mock.calls[0]?.[0]).toBe('/auth/login')
+    const init = proxyAuth.mock.calls[0]?.[1]
+    expect(init.search).toBe('?returnTo=%2F')
+    expect(init.headers.get('cookie')).toBe('existing=value')
+    expect(init.headers.get('x-876-realm')).toBe('enterprise')
+    expect(Buffer.from(init.body).toString()).toBe(
+      '{"email":"person@example.com"}'
+    )
+  })
+
+  it('rejects encoded separators before calling the provider', async () => {
+    const proxyAuth = vi.fn()
+    setProvidersForTest({ identity: { ...identity876, proxyAuth } })
+    const response = await request(
+      express().use('/auth', createAuthRouter())
+    ).get('/auth/login%2F..')
+    expect(response.status).toBe(404)
+    expect(proxyAuth).not.toHaveBeenCalled()
+  })
+})

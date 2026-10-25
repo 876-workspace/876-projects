@@ -128,7 +128,7 @@ Couriers verifies RS256 using Core JWKS, validates access-token purpose/audience
 
 ## Explicitly deferred to the local Muse/Codex implementation
 
-- creating `apps/projects-mobile`;
+- creating `.-mobile`;
 - Expo app config/package identifier/scheme finalization;
 - SecureStore token persistence;
 - AuthSession UI lifecycle;

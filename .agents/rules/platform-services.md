@@ -10,15 +10,15 @@ Projects; Core identity and Billing service implementations remain upstream.
 | Bucket                    | Owner                                                                                         | Access                                        |
 | ------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Identity/platform         | Core upstream: users, organizations, memberships, app assignments, roles, flags, entitlements | Account, Workspace, or Platform typed clients |
-| Projects operational data | `apps/projects-api`: Projects, Issues, Goals, Cycles, Runs, Executions, RunTasks, Docs, Teams | `@876/projects` through host/MCP adapters     |
+| Projects operational data | `src/server`: Projects, Issues, Goals, Cycles, Runs, Executions, RunTasks, Docs, Teams | `@876/projects` through host/MCP adapters     |
 | Shared service data       | Billing money/commercial records; Time facts/approvals; Storage files                         | Each owner's bounded typed client             |
 
 ## Placement
 
 1. Identity or shared platform governance belongs to Core. A local Tenant or
    Team row does not grant app access or duplicate an organization membership.
-2. Projects-specific behavior belongs in `apps/projects-api`, with contracts
-   in `packages/projects` and reusable presentation in `packages/projects-ui`.
+2. Projects-specific behavior belongs in `src/server`, with contracts
+   in `sdk` and reusable presentation in `sdk-ui`.
    Pages, Next.js routes, and MCP tools do not own alternate domain logic.
 3. Existing shared service capabilities stay with their owner. Do not create
    fallback invoice, ledger, time-entry, identity, or storage tables in Projects.

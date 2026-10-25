@@ -5,7 +5,7 @@
 **Skip when:** the task does not involve moving components, hooks, modules, or Next.js app files.
 
 Read this before creating **any** component, hook, or module file in a Next.js
-app (`apps/projects`), and before moving one. It fixes where a
+app (`.`), and before moving one. It fixes where a
 file lives so that "where does this go?" has exactly one answer, and so a
 directory listing tells you what an app does rather than what its authors
 happened to name things.
@@ -28,7 +28,7 @@ allowed to use it_, and the directory it lives in is the enforcement of that.
 ## The five buckets
 
 ```
-apps/<app>/src/
+src/
   app/
     (app)/
       widgets/
@@ -60,11 +60,11 @@ Ask **"who imports this?"** — not "what kind of thing is it?".
 | The app frame itself (sidebar, topbar, nav, shell)       | `components/shell/`             |
 | A React context provider                                 | `components/providers/`         |
 | Anywhere in this app, domain-agnostic, not yet cross-app | `components/patterns/`          |
-| Two or more apps, with no API/session/domain knowledge   | `packages/ui`                   |
+| Two or more apps, with no API/session/domain knowledge   | `src/components/ui`                   |
 
 **Default to the narrowest bucket that works.** A component starts in
 `_components/`, moves to `features/` when a second route needs it, and moves to
-`packages/ui` when a second _app_ needs it. Promotion is cheap and reviewable;
+`src/components/ui` when a second _app_ needs it. Promotion is cheap and reviewable;
 demotion never happens, which is why starting broad is the expensive mistake.
 
 ## The buckets in detail
@@ -122,12 +122,12 @@ provider is getting business logic, that logic belongs in `src/lib/`.
 ### 4. `components/patterns/` — app-wide, domain-agnostic
 
 Composed UI used across unrelated routes that is **not** a design-system
-primitive (those are `packages/ui`) and **not** tied to one domain (that is
+primitive (those are `src/components/ui`) and **not** tied to one domain (that is
 `features/`). Examples: a list pagination control, a status-filter heading, a
 detail-field row, a metric card.
 
 `patterns/` is a **waiting room, not a destination.** A pattern that a second
-app needs should be promoted to `packages/ui`.
+app needs should be promoted to `src/components/ui`.
 
 One level of grouping is allowed for a **cohesive cluster of pieces that are
 only ever used together** — `patterns/detail/` (the detail-view accordion,
@@ -158,7 +158,7 @@ Rules:
   something is either a `patterns/` component or belongs in `src/lib/`. Sibling
   imports are how a "modular" tree turns back into a ball of mud.
 - **`features/` may not import from `app/`.** Dependencies point inward:
-  `app/` → `features/` → `components/` → `packages/ui`. Never the reverse.
+  `app/` → `features/` → `components/` → `src/components/ui`. Never the reverse.
 - `components/` may not import from `features/` — a shell that knows about a
   product domain is no longer a shell.
 - A feature directory is not a _layer_. Do not create
@@ -188,7 +188,7 @@ diff which module a route actually depends on. See
 `.agents/rules/performance-bundle-size.md` §2.1.
 
 The one sanctioned exception is a package's declared public entry point
-(`packages/ui`'s subpath exports, `src/lib/records/index.ts`) — a boundary that
+(`src/components/ui`'s subpath exports, `src/lib/records/index.ts`) — a boundary that
 is _deliberately_ a contract, not a convenience.
 
 ## `src/lib/` — a closed root, not a pile
@@ -286,7 +286,7 @@ that landed in the wrong bucket.
 - **Do not prefix a file _or its exported symbol_ with its own app name inside
   that app.** `components/shell/sidebar.tsx` exporting `Sidebar`, not
   `components/projects-sidebar.tsx` exporting `ProjectsSidebar` — the path
-  already says `apps/projects`, and the prefix is noise that survives only
+  already says `.`, and the prefix is noise that survives only
   because the flat folder gave no other way to group. This applies to
   components, their prop types (`ShellUser`, not `ConsoleShellUser`), local
   helpers, and nav config.
@@ -328,5 +328,5 @@ and place the first component by the placement rule rather than
 - Do not prefix files with the app's own name inside that app.
 - Do not add `db/` or `records/` to an app with no data of its own.
 - Do not put JSX in `src/lib/`.
-- Do not treat `components/patterns/` as permanent — promote to `packages/ui`
+- Do not treat `components/patterns/` as permanent — promote to `src/components/ui`
   once a second app needs it.

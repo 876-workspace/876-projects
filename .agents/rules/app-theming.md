@@ -4,8 +4,8 @@
 
 **Skip when:** the task does not involve themes or branding.
 
-Use the existing Projects theme provider and shared `packages/ui` tokens.
-Inspect the shell in `apps/projects` before changing theme ownership.
+Use the existing Projects theme provider and shared `src/components/ui` tokens.
+Inspect the shell in `.` before changing theme ownership.
 Shared branding contracts in `@876/core/branding` do not imply that Projects
 owns Billing's branding preferences or has a branding editor.
 

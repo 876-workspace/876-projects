@@ -48,45 +48,32 @@ upstream error codes/messages and resource payloads remain compatible.
 
 Implementation owners:
 
-- `apps/projects-api/src/modules/host-services/`: explicit routes, validation,
+- `src/server/modules/host-services/`: explicit routes, validation,
   and provider-backed service operations.
-- `apps/projects-api/src/providers/`: outbound SDK adapters and bounded provider
+- `src/server/providers/`: outbound SDK adapters and bounded provider
   interfaces. Time and Account SDK dependencies now belong to this API too.
-- `packages/projects/src/host-contracts/`: Projects-owned input/output schemas
+- `sdk/src/host-contracts/`: Projects-owned input/output schemas
   and narrow operation interfaces; no external service SDK type dependencies.
-- `packages/projects/src/resources/host*.ts`: typed SDK operations using only
+- `sdk/src/resources/host*.ts`: typed SDK operations using only
   the Projects transport.
-- `apps/projects/src/lib/clients/`: host facades that bind user sessions without
+- `src/lib/clients/`: host facades that bind user sessions without
   constructing external service clients. Bootstrap reads avoid Team actor
   resolution because that resolution itself needs Workspace membership reads.
-- `apps/projects-mcp/src/{time-client,service-credential,server,doctor}.ts`:
+- `mcp/src/{time-client,service-credential,server,doctor}.ts`:
   Projects-only transport, API-owned Time discovery, and token bootstrap.
 
-## Remaining direct 876 calls
+## Phase 5 follow-up
 
-Only web authentication/session establishment remains outside Projects API:
-
-- `apps/projects/src/app/api/auth/[...path]/route.ts` bridges the bounded Core
-  `/auth/*` surface and copies response cookies onto the web origin.
-- `apps/projects/src/app/callback/route.ts` exchanges the single-use OAuth code
-  at Core `/auth/callback`, forwarding the resulting session cookies on the
-  web origin and preserving duplicate-callback handling.
-- `apps/projects/src/app/login/_components/embedded-auth.tsx` and
-  `apps/projects/src/app/register/_components/registration-auth.tsx` construct
-  the Account authentication widget client. Its auth URLs use the web host's
-  same-origin auth bridge.
-
-Local session-cookie verification remains in the web host; it makes no network
-request. Core experiment resolver helpers are pure functions and now evaluate
-through the Projects-backed platform facade. Remaining imports of Billing,
-Storage, Time, Work, Workspace, and platform DTOs in UI/test files are type-only;
-they do not call services. Dependency manifests and Next transpilation entries
-are also not service calls. MCP has no remaining direct Core or Time calls.
+Authentication and OAuth callbacks now pass through `projects.auth.request()`
+to the Projects API `/auth/*` route. The API identity provider owns the outbound
+Core request. The web host still forwards cookies on its own origin and verifies
+session cookies locally. Browser authentication uses `projects.auth` through the
+same-origin web adapter. MCP and CLI exchange credentials only with Projects.
 
 Signed upload/download URLs still send file bytes to the object store directly,
 as required by canonical Storage ownership. Creating/completing upload sessions,
 metadata, links, and read-URL issuance all go through Projects API.
 
-`API_URL` remains in the web example solely for the authentication bridges.
+`API_URL` belongs only in the API environment.
 Billing, Storage, Work, and Time origins belong only in the API environment.
 MCP needs only the Projects API origin and its existing service credential.

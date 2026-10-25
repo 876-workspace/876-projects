@@ -1,0 +1,129 @@
+import { createAgentSessionsResource } from './resources/agent-sessions.js'
+import { createProjectsAuthResource } from './auth.js'
+import { createHostResources } from './resources/host.js'
+import { createModulesResource } from './resources/modules.js'
+import { createTeamsResource } from './resources/teams.js'
+import { createProjectTeamsResource } from './resources/project-teams.js'
+import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
+import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
+import { createGuidanceResource } from './resources/guidance.js'
+import { createExternalWorkItemsResource } from './resources/external-work-items.js'
+import { createSoftwareResource } from './resources/software.js'
+import { createDocsResource } from './resources/docs.js'
+import { createPlanArtifactsResource } from './resources/plan-artifacts.js'
+import { createPlansResource } from './resources/plans.js'
+import { createRecordAttachmentsResource } from './resources/record-attachments.js'
+
+import { createCommentsResource } from './resources/comments.js'
+import { createCustomFieldsResource } from './resources/custom-fields.js'
+import { createCustomModulesResource } from './resources/custom-modules.js'
+import { createCustomFieldValuesResource } from './resources/custom-field-values.js'
+import { createIssuesResource } from './resources/issues.js'
+import { createIssueDependenciesResource } from './resources/issue-dependencies.js'
+import { createIssueRelationsResource } from './resources/issue-relations.js'
+import { createLabelsResource } from './resources/labels.js'
+import { createCapturesResource } from './resources/captures.js'
+import { createDevelopmentLinksResource } from './resources/development-links.js'
+import { createDeliveryResource } from './resources/delivery.js'
+import { createLayoutsResource } from './resources/layouts.js'
+import { createProjectCustomFieldsResource } from './resources/project-custom-fields.js'
+import { createBaselinesResource } from './resources/baselines.js'
+import { createBudgetsResource } from './resources/budgets.js'
+import { createCapacityResource } from './resources/capacity.js'
+import { createProjectBillingResource } from './resources/project-billing.js'
+import { createRatesResource } from './resources/rates.js'
+import { createReportsResource } from './resources/reports.js'
+import { createCalendarResource } from './resources/calendar.js'
+import { createEventsResource } from './resources/events.js'
+import { createMyWorkResource } from './resources/my-work.js'
+import { createRuntimeResource } from './resources/runtime.js'
+import { createRemindersResource } from './resources/reminders.js'
+import { createTimeEntriesResource } from './resources/time-entries.js'
+import { createTimesheetsResource } from './resources/timesheets.js'
+import { createCyclesResource } from './resources/cycles.js'
+import { createGanttResource } from './resources/gantt.js'
+import { createGoalsResource } from './resources/goals.js'
+import { createTaskListsResource } from './resources/task-lists.js'
+import { createPresetsResource } from './resources/presets.js'
+import { createProjectsResource } from './resources/projects.js'
+import { createProjectTemplatesResource } from './resources/project-templates.js'
+import { createTenantsResource } from './resources/tenants.js'
+import { createAutomationRulesResource } from './resources/automation-rules.js'
+import { createActivityResource } from './resources/activity.js'
+import { createClientGrantsResource } from './resources/client-grants.js'
+import { createDiscussionsResource } from './resources/discussions.js'
+import { createFollowersResource } from './resources/followers.js'
+import { createNotificationsResource } from './resources/notifications.js'
+import { createWorkflowStatesResource } from './resources/workflow-states.js'
+import { createHomeDashboardResource } from './resources/home-dashboard.js'
+import { createWorkflowsResource } from './resources/workflows.js'
+import { createWorkItemTypesResource } from './resources/work-item-types.js'
+import { buildRuntime } from './runtime.js'
+import type { ClientOptions } from './types.js'
+
+export function create876ProjectsClient(options: ClientOptions) {
+  const runtime = buildRuntime(options)
+  return {
+    auth: createProjectsAuthResource(runtime),
+    host: createHostResources(runtime),
+    teams: createTeamsResource(runtime),
+    docsTeamspaces: createDocsTeamspacesResource(runtime),
+    projectTeams: createProjectTeamsResource(runtime),
+    projectCollaborators: createProjectCollaboratorsResource(runtime),
+    modules: createModulesResource(runtime),
+    guidance: createGuidanceResource(runtime),
+    tenants: createTenantsResource(runtime),
+    projects: createProjectsResource(runtime),
+    software: createSoftwareResource(runtime),
+    docs: createDocsResource(runtime),
+    projectTemplates: createProjectTemplatesResource(runtime),
+    issues: createIssuesResource(runtime),
+    issueRelations: createIssueRelationsResource(runtime),
+    issueDependencies: createIssueDependenciesResource(runtime),
+    labels: createLabelsResource(runtime),
+    captures: createCapturesResource(runtime),
+    developmentLinks: createDevelopmentLinksResource(runtime),
+    externalWorkItems: createExternalWorkItemsResource(runtime),
+    delivery: createDeliveryResource(runtime),
+    agentSessions: createAgentSessionsResource(runtime),
+    layouts: createLayoutsResource(runtime),
+    projectCustomFields: createProjectCustomFieldsResource(runtime),
+    comments: createCommentsResource(runtime),
+    workItemTypes: createWorkItemTypesResource(runtime),
+    workflowStates: createWorkflowStatesResource(runtime),
+    homeDashboard: createHomeDashboardResource(runtime),
+    workflows: createWorkflowsResource(runtime),
+    automationRules: createAutomationRulesResource(runtime),
+    notifications: createNotificationsResource(runtime),
+    followers: createFollowersResource(runtime),
+    activity: createActivityResource(runtime),
+    discussions: createDiscussionsResource(runtime),
+    plans: createPlansResource(runtime),
+    planArtifacts: createPlanArtifactsResource(runtime),
+    recordAttachments: createRecordAttachmentsResource(runtime),
+    clientGrants: createClientGrantsResource(runtime),
+    goals: createGoalsResource(runtime),
+    taskLists: createTaskListsResource(runtime),
+    cycles: createCyclesResource(runtime),
+    customFields: createCustomFieldsResource(runtime),
+    customModules: createCustomModulesResource(runtime),
+    customFieldValues: createCustomFieldValuesResource(runtime),
+    presets: createPresetsResource(runtime),
+    gantt: createGanttResource(runtime),
+    baselines: createBaselinesResource(runtime),
+    projectBilling: createProjectBillingResource(runtime),
+    budgets: createBudgetsResource(runtime),
+    capacity: createCapacityResource(runtime),
+    rates: createRatesResource(runtime),
+    reports: createReportsResource(runtime),
+    events: createEventsResource(runtime),
+    reminders: createRemindersResource(runtime),
+    timeEntries: createTimeEntriesResource(runtime),
+    timesheets: createTimesheetsResource(runtime),
+    calendar: createCalendarResource(runtime),
+    myWork: createMyWorkResource(runtime),
+    runtime: createRuntimeResource(runtime),
+  }
+}
+
+export type ProjectsClient = ReturnType<typeof create876ProjectsClient>

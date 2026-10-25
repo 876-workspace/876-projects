@@ -1,0 +1,669 @@
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync as read,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { HostEnvironment } from '../env.js'
+import {
+  credentialsPath,
+  readCredentials,
+  writeCredentials,
+} from './credentials.js'
+import { runIntegrationCommand, type IntegrationIo } from './commands.js'
+import { runDoctor } from './doctor.js'
+import { hookCommand, mergeHooks, opencodePluginSource } from './hook-config.js'
+import type { HookSessionApi } from './hook-client.js'
+import {
+  extractSessionId,
+  mapNativeTodos,
+  normalizeHookPayload,
+} from './hook-normalize.js'
+import { ACTIVE_LINE, contextOutput, runHook } from './hook-run.js'
+import { readState, writeState } from './hook-state.js'
+import {
+  detectTargets,
+  mcpLaunch,
+  setupTarget,
+  SETUP_TARGETS,
+} from './setup.js'
+
+const home = () => mkdtempSync(join(tmpdir(), 'eight76-'))
+const envFor = (homeDir: string): HostEnvironment => ({
+  homeDir,
+  pathDirs: [],
+  platform: 'linux',
+  pathSeparator: ':',
+})
+
+function mockApi() {
+  const calls: [string, ...unknown[]][] = []
+  const open = new Set<string>()
+  let n = 0
+  const api: HookSessionApi = {
+    async start(input) {
+      const id = `ses_${++n}`
+      open.add(id)
+      calls.push(['start', input])
+      return { id }
+    },
+    async update(id, input) {
+      calls.push(['update', id, input])
+    },
+    async isOpen(id) {
+      return open.has(id)
+    },
+    async end(id, input) {
+      open.delete(id)
+      calls.push(['end', id, input])
+    },
+  }
+  return { api, calls, open }
+}
+
+describe('payload normalizers', () => {
+  it('claude-code', () => {
+    expect(
+      normalizeHookPayload('claude-code', 'SessionStart', {
+        session_id: 's1',
+        source: 'compact',
+        model: 'claude-opus-4',
+      })
+    ).toEqual({
+      kind: 'session-start',
+      nativeId: 's1',
+      source: 'compact',
+      model: 'claude-opus-4',
+      effort: undefined,
+    })
+    expect(
+      normalizeHookPayload('claude-code', 'SubagentStart', {
+        session_id: 's1',
+        agent_id: 'a1',
+        agent_type: 'Explore',
+      })
+    ).toMatchObject({
+      kind: 'subagent-start',
+      agentId: 'a1',
+      agentType: 'Explore',
+    })
+  })
+  it('codex, cursor, gemini, opencode spellings', () => {
+    expect(
+      normalizeHookPayload('codex', 'subagent_stop', {
+        session_id: 'c',
+        agent_id: 'x',
+      })
+    ).toMatchObject({ kind: 'subagent-stop' })
+    expect(
+      normalizeHookPayload('cursor', 'postToolUse', {
+        conversation_id: 'cur',
+        tool_name: 'TodoWrite',
+        tool_input: {},
+      })
+    ).toMatchObject({ kind: 'tool', nativeId: 'cur' })
+    expect(
+      normalizeHookPayload('gemini-cli', 'AfterTool', {
+        session_id: 'g',
+        tool_name: 'write_todos',
+      })
+    ).toMatchObject({ kind: 'tool' })
+    expect(
+      normalizeHookPayload('gemini-cli', 'PreCompress', { session_id: 'g' })
+    ).toEqual({
+      kind: 'pre-compact',
+      nativeId: 'g',
+    })
+    expect(
+      normalizeHookPayload('opencode', 'SessionEnd', { session_id: 'o' })
+    ).toEqual({
+      kind: 'session-end',
+      nativeId: 'o',
+    })
+  })
+  it('ignores Stop, unknown events and payloads without a session id', () => {
+    expect(
+      normalizeHookPayload('claude-code', 'Stop', { session_id: 's' })
+    ).toEqual({ kind: 'ignore' })
+    expect(normalizeHookPayload('claude-code', 'SessionEnd', {})).toEqual({
+      kind: 'ignore',
+    })
+  })
+})
+
+describe('todo mapping and binding', () => {
+  it('maps Claude, Codex and Gemini todo tools', () => {
+    expect(
+      mapNativeTodos('TodoWrite', {
+        todos: [
+          { content: 'a', status: 'completed', activeForm: 'A' },
+          { content: 'b', status: 'in_progress' },
+          { content: 'c', status: 'pending' },
+        ],
+      })
+    ).toEqual([
+      { title: 'a', status: 'done' },
+      { title: 'b', status: 'in_progress' },
+      { title: 'c', status: 'pending' },
+    ])
+    expect(
+      mapNativeTodos('update_plan', {
+        plan: [{ step: 'x', status: 'completed' }],
+      })
+    ).toEqual([{ title: 'x', status: 'done' }])
+    expect(
+      mapNativeTodos('write_todos', {
+        todos: [{ description: 'y', status: 'cancelled' }],
+      })
+    ).toEqual([{ title: 'y', status: 'skipped' }])
+    expect(mapNativeTodos('Bash', { todos: [] })).toBeNull()
+  })
+  it('extracts sessionId from structured and text MCP responses', () => {
+    expect(
+      extractSessionId({ structuredContent: { sessionId: 'ses_a' } })
+    ).toBe('ses_a')
+    expect(
+      extractSessionId({
+        content: [{ type: 'text', text: '{"sessionId":"ses_b"}' }],
+      })
+    ).toBe('ses_b')
+    expect(extractSessionId('nothing')).toBeNull()
+  })
+  it('binds on session_start and updates the bound session on todo writes', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: {}, api }
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'n1',
+        tool_name: 'mcp__876-projects__session_start',
+        tool_response: { structuredContent: { sessionId: 'ses_bound' } },
+      }),
+      deps
+    )
+    expect((await readState(h, 'n1'))?.sessionId).toBe('ses_bound')
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'n1',
+        tool_name: 'TodoWrite',
+        tool_input: { todos: [{ content: 'a', status: 'pending' }] },
+      }),
+      deps
+    )
+    expect(calls).toEqual([
+      ['update', 'ses_bound', { tasks: [{ title: 'a', status: 'pending' }] }],
+    ])
+  })
+  it('starts and binds a session from the todo list when none is bound', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    await runHook(
+      'codex',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'n2',
+        tool_name: 'update_plan',
+        tool_input: {
+          plan: [
+            { step: 'one', status: 'completed' },
+            { step: 'two', status: 'in_progress' },
+          ],
+        },
+      }),
+      { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
+    )
+    expect(calls[0]).toMatchObject([
+      'start',
+      { title: 'two', plan: ['one', 'two'], projectKey: 'WEB' },
+    ])
+    expect(calls[1]![0]).toBe('update')
+    expect((await readState(h, 'n2'))?.sessionId).toBe('ses_1')
+  })
+  it('records observed model on session start', async () => {
+    const h = home()
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'n3', model: 'm', source: 'startup' }),
+      {
+        homeDir: h,
+        env: {},
+        api: null,
+      }
+    )
+    expect(await readState(h, 'n3')).toMatchObject({
+      harness: 'claude-code',
+      model: 'm',
+    })
+  })
+})
+
+describe('child sessions', () => {
+  it('starts a child under the bound session and ends it on stop', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', {
+      harness: 'claude-code',
+      sessionId: 'ses_root',
+      model: 'opus',
+    })
+    open.add('ses_root')
+    const deps = { homeDir: h, env: {}, api }
+    await runHook(
+      'claude-code',
+      'SubagentStart',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'a1',
+        agent_type: 'reviewer',
+      }),
+      deps
+    )
+    expect(calls[0]).toMatchObject([
+      'start',
+      {
+        parentSessionId: 'ses_root',
+        identity: { role: 'reviewer', model: 'opus' },
+      },
+    ])
+    await runHook(
+      'claude-code',
+      'SubagentStop',
+      JSON.stringify({ session_id: 'p', agent_id: 'a1' }),
+      deps
+    )
+    expect(calls[1]).toMatchObject(['end', 'ses_1', { outcome: 'completed' }])
+  })
+  it('session end closes the bound session only if still open', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'q', { harness: 'codex', sessionId: 'ses_x' })
+    await runHook('codex', 'SessionEnd', JSON.stringify({ session_id: 'q' }), {
+      homeDir: h,
+      env: {},
+      api,
+    })
+    expect(calls).toEqual([])
+    expect(await readState(h, 'q')).toBeNull()
+    await writeState(h, 'q', { harness: 'codex', sessionId: 'ses_y' })
+    open.add('ses_y')
+    await runHook('codex', 'SessionEnd', JSON.stringify({ session_id: 'q' }), {
+      homeDir: h,
+      env: {},
+      api,
+    })
+    expect(calls).toEqual([
+      ['end', 'ses_y', { outcome: 'completed', summary: 'Session ended' }],
+    ])
+  })
+})
+
+describe('compaction output', () => {
+  it('has the harness-specific shape and the exact line', async () => {
+    const line = ACTIVE_LINE('ses_1')
+    expect(line).toBe(
+      '876 session ses_1 is active; your todo updates sync automatically. End with session_end.'
+    )
+    expect(
+      JSON.parse(contextOutput('claude-code', 'session-start', line))
+    ).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'SessionStart',
+        additionalContext: line,
+      },
+    })
+    expect(contextOutput('claude-code', 'pre-compact', line)).toBe(line)
+    expect(
+      JSON.parse(contextOutput('codex', 'post-compact', line))
+        .hookSpecificOutput.hookEventName
+    ).toBe('PostCompact')
+    expect(JSON.parse(contextOutput('cursor', 'session-start', line))).toEqual({
+      additional_context: line,
+    })
+    const h = home()
+    await writeState(h, 'z', { harness: 'claude-code', sessionId: 'ses_1' })
+    const out = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'z', source: 'compact' }),
+      { homeDir: h, env: {}, api: null }
+    )
+    expect(JSON.parse(out).hookSpecificOutput.additionalContext).toBe(line)
+    const none = await runHook(
+      'claude-code',
+      'PreCompact',
+      JSON.stringify({ session_id: 'unbound' }),
+      { homeDir: h, env: {}, api: null }
+    )
+    expect(none).toBe('')
+  })
+})
+
+describe('never blocks', () => {
+  it('swallows api errors, bad json and times out', async () => {
+    const h = home()
+    const failing: HookSessionApi = {
+      start: () => Promise.reject(new Error('boom')),
+      update: () => Promise.reject(new Error('boom')),
+      isOpen: () => Promise.reject(new Error('boom')),
+      end: () => Promise.reject(new Error('boom')),
+    }
+    const payload = JSON.stringify({
+      session_id: 'f',
+      tool_name: 'TodoWrite',
+      tool_input: { todos: [{ content: 'a', status: 'pending' }] },
+    })
+    await expect(
+      runHook('claude-code', 'PostToolUse', payload, {
+        homeDir: h,
+        env: { PROJECTS_PROJECT_KEY: 'W' },
+        api: failing,
+      })
+    ).resolves.toBe('')
+    await expect(
+      runHook('claude-code', 'PostToolUse', '{not json', {
+        homeDir: h,
+        env: {},
+        api: failing,
+      })
+    ).resolves.toBe('')
+    const hang: HookSessionApi = {
+      ...failing,
+      start: () => new Promise(() => {}),
+      update: () => new Promise(() => {}),
+    }
+    const t0 = Date.now()
+    await expect(
+      runHook('claude-code', 'PostToolUse', payload, {
+        homeDir: h,
+        env: { PROJECTS_PROJECT_KEY: 'W' },
+        api: hang,
+        timeoutMs: 100,
+      })
+    ).resolves.toBe('')
+    expect(Date.now() - t0).toBeLessThan(1000)
+  })
+  it('the hook command always exits 0', async () => {
+    const out: string[] = []
+    const io = {
+      log: (m: string) => out.push(m),
+      readStdin: () => Promise.reject(new Error('x')),
+      env: {},
+    } as unknown as IntegrationIo
+    expect(
+      await runIntegrationCommand(
+        'hook',
+        ['claude-code', 'SessionStart'],
+        envFor(home()),
+        io
+      )
+    ).toBe(0)
+  })
+})
+
+describe('credentials', () => {
+  it('writes 0600 and reads back with defaults', async () => {
+    const h = home()
+    const path = await writeCredentials(h, {
+      apiKey: '876_sk_x',
+      apiUrl: 'https://a',
+      projectsApiUrl: 'https://p',
+      organizationId: 'org',
+      userId: 'u',
+    })
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+    expect(await readCredentials(h)).toMatchObject({
+      apiKey: '876_sk_x',
+      organizationId: 'org',
+    })
+    expect(await readCredentials(home())).toBeNull()
+  })
+  it('login validates by token exchange and writes the file', async () => {
+    const h = home()
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ data: {} }), { status: 401 })
+    ) as unknown as typeof fetch
+    const logs: string[] = []
+    const io = {
+      log: (m: string) => logs.push(m),
+      ask: async () => '',
+      readStdin: async () => '',
+      stdinIsTTY: false,
+      env: {},
+      fetch: fetchMock,
+      cwd: h,
+    } satisfies IntegrationIo
+    const code = await runIntegrationCommand(
+      'login',
+      ['--key', '876_sk_bad', '--org', 'org_1'],
+      envFor(h),
+      io
+    )
+    expect(code).toBe(1)
+    expect(existsSync(credentialsPath(h))).toBe(false)
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--key', 'nope', '--org', 'o'],
+        envFor(h),
+        io
+      )
+    ).toBe(1)
+  })
+})
+
+describe('setup', () => {
+  const cli = ['eight76']
+  const launch = mcpLaunch(null)
+  it('detects only harnesses present in HOME', async () => {
+    const h = home()
+    mkdirSync(join(h, '.claude'))
+    mkdirSync(join(h, '.codex'))
+    const found = await detectTargets(envFor(h))
+    expect(found.map((f) => f.target.id)).toEqual(['claude-code', 'codex'])
+  })
+  it('is idempotent, backs up changed files, preserves foreign config', async () => {
+    const h = home()
+    const env = envFor(h)
+    mkdirSync(join(h, '.claude'))
+    const settings = join(h, '.claude', 'settings.json')
+    writeFileSync(
+      settings,
+      JSON.stringify({
+        theme: 'dark',
+        hooks: {
+          PostToolUse: [
+            {
+              matcher: 'Bash',
+              hooks: [{ type: 'command', command: 'echo hi' }],
+            },
+          ],
+        },
+      })
+    )
+    writeFileSync(
+      join(h, '.claude.json'),
+      JSON.stringify({ mcpServers: { other: { command: 'x' } } })
+    )
+    const target = SETUP_TARGETS.find((t) => t.id === 'claude-code')!
+    const first = await setupTarget(target, env, { cli, launch })
+    expect(first).toMatchObject({ mcp: 'updated', hooks: 'updated' })
+    expect(existsSync(`${settings}.876-backup`)).toBe(true)
+    const snapshot = read(settings, 'utf8')
+    const parsed = JSON.parse(snapshot)
+    expect(parsed.theme).toBe('dark')
+    expect(parsed.hooks.PostToolUse).toHaveLength(2)
+    expect(parsed.hooks.SubagentStart).toBeDefined()
+    expect(
+      JSON.parse(read(join(h, '.claude.json'), 'utf8')).mcpServers.other
+    ).toBeDefined()
+    const second = await setupTarget(target, env, { cli, launch })
+    expect(second).toMatchObject({ mcp: 'unchanged', hooks: 'unchanged' })
+    expect(read(settings, 'utf8')).toBe(snapshot)
+    // switching invocation replaces our entries instead of duplicating them
+    await setupTarget(target, env, { cli: ['npx', '-y', 'eight76'], launch })
+    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(2)
+  })
+  it('writes codex toml, opencode plugin, cursor, gemini and cline entries idempotently', async () => {
+    const h = home()
+    const env = envFor(h)
+    for (const dir of ['.codex', '.cursor', '.gemini']) mkdirSync(join(h, dir))
+    mkdirSync(join(h, '.config', 'opencode'), { recursive: true })
+    for (const target of SETUP_TARGETS) {
+      const a = await setupTarget(target, env, { cli, launch })
+      const b = await setupTarget(target, env, { cli, launch })
+      expect(a.mcp).toBe('created')
+      expect(b.mcp).toBe('unchanged')
+      expect(b.hooks === 'unchanged' || b.hooks === 'n/a').toBe(true)
+    }
+    expect(read(join(h, '.codex', 'config.toml'), 'utf8')).toContain(
+      '[mcp_servers."876-projects"]'
+    )
+    expect(
+      read(join(h, '.config', 'opencode', 'plugin', 'eight76.js'), 'utf8')
+    ).toContain("'opencode'")
+    expect(
+      JSON.parse(read(join(h, '.cursor', 'hooks.json'), 'utf8')).hooks
+        .sessionStart
+    ).toHaveLength(1)
+    const gemini = JSON.parse(read(join(h, '.gemini', 'settings.json'), 'utf8'))
+    expect(gemini.mcpServers['876-projects']).toBeDefined()
+    expect(gemini.hooks.AfterTool).toHaveLength(1)
+  })
+  it('hook templates stay in sync with the generator', () => {
+    const dir = join(__dirname, '../../../mcp/templates/hooks')
+    const cmd = ['eight76']
+    for (const [harness, file] of [
+      ['claude-code', 'claude-code/settings.example.json'],
+      ['codex', 'codex/hooks.example.json'],
+      ['cursor', 'cursor/hooks.example.json'],
+      ['gemini-cli', 'gemini-cli/settings.example.json'],
+    ] as const) {
+      const tpl = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+      expect(tpl.hooks).toEqual(mergeHooks(harness, undefined, cmd))
+    }
+    expect(readFileSync(join(dir, 'opencode/eight76.plugin.js'), 'utf8')).toBe(
+      opencodePluginSource(cmd)
+    )
+    expect(hookCommand(cmd, 'codex', 'SessionStart')).toBe(
+      'eight76 hook codex SessionStart'
+    )
+    expect(readdirSync(dir).sort()).toEqual([
+      'claude-code',
+      'codex',
+      'cursor',
+      'gemini-cli',
+      'opencode',
+    ])
+  })
+})
+
+describe('doctor', () => {
+  it('reports one line per check and fails without credentials', async () => {
+    const h = home()
+    mkdirSync(join(h, '.codex'))
+    const fetchMock = (async () =>
+      new Response('', { status: 200 })) as unknown as typeof fetch
+    const checks = await runDoctor(envFor(h), fetchMock)
+    expect(checks.map((c) => c.name)).toEqual([
+      'credentials',
+      'codex mcp',
+      'codex hooks',
+    ])
+    expect(checks.every((c) => !c.ok)).toBe(true)
+    await setupTarget(
+      SETUP_TARGETS.find((t) => t.id === 'codex')!,
+      envFor(h),
+      { cli: ['eight76'], launch: mcpLaunch(null) }
+    )
+    const after = await runDoctor(envFor(h), fetchMock)
+    expect(
+      after.filter((c) => c.name.startsWith('codex')).every((c) => c.ok)
+    ).toBe(true)
+  })
+})
+
+describe('default project', () => {
+  it.each([
+    [{}, { projectKey: 'SAVED' }],
+    [{ PROJECTS_PROJECT_KEY: 'ENV' }, { projectKey: 'ENV' }],
+    [{ PROJECTS_PROJECT_ID: 'prj_env' }, { projectId: 'prj_env' }],
+  ])(
+    'uses credentials only without an explicit project: %j',
+    async (env, expected) => {
+      const h = home()
+      await writeCredentials(h, {
+        apiKey: '876_sk_test',
+        apiUrl: 'https://api.test',
+        projectsApiUrl: 'https://projects.test',
+        organizationId: 'org_1',
+        userId: '',
+        projectKey: 'SAVED',
+      })
+      const { api, calls } = mockApi()
+      await runHook(
+        'codex',
+        'PostToolUse',
+        JSON.stringify({
+          session_id: 'default-project',
+          tool_name: 'update_plan',
+          tool_input: { plan: [{ step: 'Implement', status: 'in_progress' }] },
+        }),
+        { homeDir: h, env, api }
+      )
+      expect(calls[0]).toMatchObject(['start', expected])
+      expect((await readCredentials(h))?.projectKey).toBe('SAVED')
+    }
+  )
+})
+
+it.each([true, false])(
+  'login saves an optional default project (interactive: %s)',
+  async (interactive) => {
+    const h = home()
+    const ask = vi.fn(async () => 'PROMPT')
+    const io: IntegrationIo = {
+      log: () => {},
+      ask,
+      readStdin: async () => '',
+      stdinIsTTY: interactive,
+      env: {},
+      cwd: h,
+      fetch: vi.fn(async () =>
+        Response.json({
+          object: 'service-token',
+          accessToken: 'signed',
+          tokenType: 'Bearer',
+          expiresIn: 300,
+          expiresAt: Math.floor(Date.now() / 1000) + 300,
+          audience: 'projects',
+          scopes: [],
+          organizationId: 'org_1',
+        })
+      ) as typeof fetch,
+    }
+    const args = [
+      '--key',
+      '876_sk_test',
+      '--org',
+      'org_1',
+      ...(interactive ? [] : ['--project', 'FLAG']),
+    ]
+    expect(await runIntegrationCommand('login', args, envFor(h), io)).toBe(0)
+    expect((await readCredentials(h))?.projectKey).toBe(
+      interactive ? 'PROMPT' : 'FLAG'
+    )
+    if (interactive)
+      expect(ask).toHaveBeenCalledWith('Default project key (optional): ')
+  }
+)

@@ -3,7 +3,7 @@
 **Status:** provisionally selected 2026-10-10 (B1), pending the release gates
 below. Tiptap 3.x is the Projects rich plan editor engine. D1 promotes only the Tiptap spike dependencies and must close
 the bundle mitigation below. The Editor.js spike stays under
-`apps/projects/spikes/editorjs/` as evidence and is not imported by
+`./spikes/editorjs/` as evidence and is not imported by
 production code.
 
 ## Context
@@ -15,7 +15,7 @@ against the shared fixture (`RICHDOC_SPIKE_MARKDOWN` /
 `createRichDocSpikeDoc`) covering paragraph, headings, bulleted/numbered
 lists, checklist, quote, divider, callout, code, table, image, reference,
 dependency and Mermaid, plus marks and mentions. Budgets were agreed before
-measurement in `apps/projects/spikes/harness/measure.ts`.
+measurement in `./spikes/harness/measure.ts`.
 
 The user's stated preference was Editor.js. Per the brief it counted only
 if the evidence supported it.

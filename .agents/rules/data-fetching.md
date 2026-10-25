@@ -11,7 +11,7 @@ this file defines **where data comes from**; `data-loading.md` defines **how pag
 wait for it without blocking the UI**.
 
 All database access, provider calls, and business logic belong in the owning
-HTTP data service: `apps/projects-api` for Projects data; upstream Core,
+HTTP data service: `src/server` for Projects data; upstream Core,
 Billing, Time, and Storage services for their owned records. Next.js apps **must
 not** contain raw service fetches or direct DB/provider access.
 

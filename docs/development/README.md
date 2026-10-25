@@ -1,0 +1,88 @@
+# Development
+
+Use Node 22.13+ and pnpm 11.3.0. The four workspaces are `.`, `sdk`, `mcp`,
+and `cli`. The root manifest owns both Next.js and Express; the API remains
+a separate process and deployment.
+
+```sh
+pnpm install --offline
+pnpm generate
+pnpm dev
+```
+
+Copy `.env.example` to an ignored root environment file for the web host and
+`src/server/.env.example` to `src/server/.env` for the API. Provider origins,
+including `API_URL`, belong only to the API. The web, MCP, and CLI use
+`PROJECTS_API_URL`. Keep service keys out of browser code.
+
+The TypeScript API/MCP commands select the `projects-source` export condition.
+Web development builds the SDK before starting Turbopack; rebuild the SDK after
+editing its source during a running web development session.
+
+`pnpm build:next` builds the web app into `.next`; `pnpm build:api` generates
+Prisma and builds `dist/server/{server,index}.js`. `server.js` is the Vercel
+Express entrypoint; it exports the compiled app without starting a listener.
+Use `pnpm start:api` for a standalone Node listener.
+
+Verification commands:
+
+```sh
+NODE_OPTIONS=--max-old-space-size=8192 pnpm -s typecheck
+pnpm --filter @876/projects exec vitest run
+pnpm --filter @876/projects-mcp exec vitest run
+pnpm test:web
+pnpm test:api
+pnpm test:shared # folded contract suites
+pnpm build:next
+pnpm check:instructions
+```
+
+The SDK's historical `ISSUE_PRIORITIES` order assertion is a known baseline
+failure. Report actual suite output and distinguish it from new failures.
+API tests that need a listener can fail with `EPERM` in restricted runners;
+the orchestrator must run them in a runner that permits listening.
+
+## SDK and ownership
+
+`sdk/` is the only public SDK, `@876/projects`. It exposes
+`createProjectsClient()` and resource methods such as `projects.issues.list()`
+and `projects.auth.login()`. Its default npm exports are compiled JavaScript
+with declarations; repository tools use the `projects-source` export condition.
+
+Contracts and transport primitives shared by adapters live in
+`sdk/src/shared/`; outbound service clients live in `src/server/providers/`.
+Core identity and Billing still belong upstream. The original SDK suite and
+folded shared-contract suites have separate Vitest configs; `pnpm test:shared`
+runs the latter. React branding is at
+`src/ai/branding/react/`; its shared manifest and identity resolver are in
+`sdk/src/shared/ai-branding/`. Brand assets and generation tools remain at
+`src/ai/branding/{assets,scripts}/`.
+
+Build publishable packages with `pnpm --filter @876/projects build`,
+`pnpm --filter @876/projects-mcp build`, and
+`pnpm --filter @876/agent-runtime build`. Publishing and deployment are
+separate authorized actions. See [deployment](deploy.md).
+
+## Local MCP launcher
+
+The orchestrator must update `/root/.local/bin/876-projects-mcp` to use
+`/root/projects/876-projects-sol2/mcp/`, replacing its former
+`apps/projects-mcp/` expectation. The launcher should execute the `mcp` package
+script (build, then serve), preserving its existing environment and arguments.
+No launcher outside this repository is modified by this phase.
+
+## Path map
+
+| Before                                    | After                                    |
+| ----------------------------------------- | ---------------------------------------- |
+| `apps/projects/src/`                      | `src/`                                   |
+| `apps/projects/public/` and web configs   | `public/` and repository root            |
+| `apps/projects-api/src/`                  | `src/server/`                            |
+| `apps/projects-api/prisma/`               | `prisma/`                                |
+| `apps/projects-api/scripts/`              | `src/server/scripts/`                    |
+| `apps/projects-mcp/`                      | `mcp/`                                   |
+| `packages/projects/`                      | `sdk/`                                   |
+| `packages/agent-runtime/`                 | `cli/`                                   |
+| Other internal packages' shared contracts | `sdk/src/shared/<former-package>/`       |
+| Other internal packages' service clients  | `src/server/providers/<former-package>/` |
+| AI branding React, assets and scripts     | `src/ai/branding/`                       |

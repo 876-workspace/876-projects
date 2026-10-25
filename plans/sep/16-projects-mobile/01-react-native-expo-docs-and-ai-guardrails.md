@@ -855,7 +855,7 @@ A report without this section is incomplete.
 Search the changed mobile files for suspicious patterns before committing/merging:
 
 ```bash
-rg -n "SafeAreaView|TouchableOpacity|@react-navigation/|newArchEnabled|watchFolders|extraNodeModules|disableHierarchicalLookup|AsyncStorage|EXPO_PUBLIC_.*(SECRET|KEY|TOKEN)|PROJECTS_INTERNAL_KEY|API_INTERNAL_KEY|876_app_secret_|localhost|127\\.0\\.0\\.1|window\\.|document\\.|localStorage|sessionStorage|<div|<span|<button|className=" apps/projects-mobile packages/projects apps/projects-api
+rg -n "SafeAreaView|TouchableOpacity|@react-navigation/|newArchEnabled|watchFolders|extraNodeModules|disableHierarchicalLookup|AsyncStorage|EXPO_PUBLIC_.*(SECRET|KEY|TOKEN)|PROJECTS_INTERNAL_KEY|API_INTERNAL_KEY|876_app_secret_|localhost|127\\.0\\.0\\.1|window\\.|document\\.|localStorage|sessionStorage|<div|<span|<button|className=" .-mobile sdk src/server
 ```
 
 This is a review aid, not an automatic failure list. Some strings may be valid in tests/docs or deliberate code. Every hit must be classified, not blindly deleted.
@@ -863,7 +863,7 @@ This is a review aid, not an automatic failure list. Some strings may be valid i
 Also search for repo-wide AI-slop escapes:
 
 ```bash
-rg -n "eslint-disable|@ts-ignore|@ts-expect-error|as any" apps/projects-mobile packages/projects apps/projects-api
+rg -n "eslint-disable|@ts-ignore|@ts-expect-error|as any" .-mobile sdk src/server
 ```
 
 Any new hit needs explicit justification or removal under existing 876 rules.

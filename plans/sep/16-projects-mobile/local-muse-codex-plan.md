@@ -218,14 +218,14 @@ The purpose is to route session authority to existing capabilities, not reimplem
 Inspect:
 
 ```text
-packages/projects/package.json
-packages/projects/src/client.ts
-packages/projects/src/runtime.ts
-packages/projects/src/request.ts
-packages/projects/src/resources/*
-packages/projects/src/service-client.ts
-packages/projects/src/operator.ts
-packages/projects/src/integration.ts
+sdk/package.json
+sdk/src/client.ts
+sdk/src/runtime.ts
+sdk/src/request.ts
+sdk/src/resources/*
+sdk/src/service-client.ts
+sdk/src/operator.ts
+sdk/src/integration.ts
 ```
 
 Determine exactly where `server-only` enters the graph and the smallest refactor that allows a native-safe `@876/projects/session` entrypoint without duplicating resources.
@@ -275,7 +275,7 @@ When the scaffold phase is authorized, use the repository package manager and cu
 Conceptual creation command:
 
 ```bash
-pnpm create expo-app apps/projects-mobile
+pnpm create expo-app .-mobile
 ```
 
 Select/ensure the current SDK 57-compatible default template at execution time.

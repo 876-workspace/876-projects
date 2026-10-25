@@ -13,7 +13,7 @@ state is not a reason to change external service implementations opportunistical
 
 The registered error catalogs are the **only source of truth** for public application error codes, messages, HTTP statuses, descriptions, and supported parameter metadata.
 
-- Shared/platform and cross-package catalogs live under `packages/core/src/lib/errors/`.
+- Shared/platform and cross-package catalogs live under `sdk/src/shared/core/lib/errors/`.
 - A product may own a focused catalog in its owning package when the contract is not shared, but it must still have exactly one canonical definition per code.
 - Call sites must never restate a registered public message or status.
 - Do not pass raw provider, database, framework, or caught exception messages through as public application messages.

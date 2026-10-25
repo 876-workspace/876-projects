@@ -1,0 +1,320 @@
+import {
+  authorizeCapability,
+  mcpProfileToAuthorityRole,
+  type AgentAuthorityRole,
+  type AgentCapability,
+  type AgentResourceRef,
+  type AgentResourceScope,
+} from '@876/projects/agent-authority'
+
+import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config.js'
+import { toolError, type ToolResult } from './format.js'
+
+/**
+ * Transitional identity channels, set by trusted delegation launchers for
+ * local stdio MCP processes. Goal 2 replaces them with server-verified
+ * delegated claims; until then, worker-scoped writes require them and fail
+ * closed when they are absent.
+ */
+export const CALLER_EXECUTION_ENV = 'PROJECTS_CALLER_EXECUTION_ID'
+export const WORKER_PROJECT_ENV = 'PROJECTS_WORKER_PROJECT_ID'
+export const WORKER_RUN_ENV = 'PROJECTS_WORKER_RUN_ID'
+export const WORKER_ISSUES_ENV = 'PROJECTS_WORKER_ISSUE_IDS'
+
+export function callerExecutionId(
+  env: Record<string, string | undefined> = process.env
+): string | null {
+  const value = env[CALLER_EXECUTION_ENV]?.trim()
+  return value ? value : null
+}
+
+/**
+ * Loads the worker resource grant from the transitional env channels. An
+ * unset or blank channel means no binding for that dimension; issue IDs are
+ * comma-separated. Returns null when no channel carries a binding, which
+ * denies every scoped operation for non-orchestrator roles.
+ */
+export function loadGrantScope(
+  env: Record<string, string | undefined> = process.env
+): AgentResourceScope | null {
+  const scope: AgentResourceScope = {}
+  const projectId = env[WORKER_PROJECT_ENV]?.trim()
+  if (projectId) scope.projectId = projectId
+  const runId = env[WORKER_RUN_ENV]?.trim()
+  if (runId) scope.runId = runId
+  const rawIssues = env[WORKER_ISSUES_ENV]?.trim()
+  if (rawIssues) {
+    const issueIds = rawIssues
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0)
+    if (issueIds.length > 0) scope.issueIds = issueIds
+  }
+  const caller = callerExecutionId(env)
+  if (caller) scope.executionId = caller
+  return Object.keys(scope).length > 0 ? scope : null
+}
+
+/**
+ * Capabilities that always operate on a concrete target. Handlers must
+ * resolve the authoritative resource (parse, then authorize) and pass every
+ * listed dimension; a missing dimension denies instead of widening into an
+ * unscoped grant. Dimensions: project, run, issue, execution.
+ */
+const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
+  'issue.comment.write': ['issueId'],
+  'issue.progress.write': ['runId'],
+  'decision.propose': ['runId'],
+  'documentation.propose': ['runId'],
+  'verification.self.create': ['runId', 'executionId'],
+  'verification.self.update': ['runId', 'executionId'],
+  'development_link.create.assigned': ['issueId'],
+  'run.reconcile.self': ['projectId', 'runId'],
+  'execution.self.write': ['executionId'],
+  'execution.self.read': ['executionId'],
+  'execution.delegate': ['executionId', 'runId'],
+}
+
+export function resourceBoundDimensions(
+  capability: AgentCapability
+): (keyof AgentResourceRef)[] {
+  return RESOURCE_BOUND_DIMENSIONS[capability] ?? []
+}
+
+type EnvLike = Record<string, string | undefined>
+
+function scopeError(): ToolResult {
+  return toolError({
+    code: 'auth/insufficient-scope',
+    message: `This tool requires the '${PROJECTS_WRITE_SCOPE}' scope.`,
+  })
+}
+
+function forbiddenError(reason: string): ToolResult {
+  return toolError({ code: 'auth/forbidden-capability', message: reason })
+}
+
+function missingIdentityError(): ToolResult {
+  return callerIdentityError()
+}
+
+/** Denies operations that require a proven caller execution identity. */
+export function callerIdentityError(): ToolResult {
+  return toolError({
+    code: 'auth/missing-caller-identity',
+    message:
+      'This operation requires an authenticated caller execution identity ' +
+      `(${CALLER_EXECUTION_ENV}). Unidentified callers cannot prove ownership.`,
+  })
+}
+
+/** Denies delegation where the claimed parent is not the caller itself. */
+export function notOwnParentError(): ToolResult {
+  return toolError({
+    code: 'auth/forbidden-capability',
+    message:
+      'parentExecutionId must equal the calling execution: delegation may only create children of the caller itself.',
+  })
+}
+
+function missingResourceError(
+  capability: AgentCapability,
+  dimension: keyof AgentResourceRef
+): ToolResult {
+  return toolError({
+    code: 'auth/missing-resource',
+    message: `Capability '${capability}' requires a resolved '${dimension}' target; refusing to authorize an untargeted mutation.`,
+  })
+}
+
+function expiredCredentialError(): ToolResult {
+  return toolError({
+    code: 'auth/credential-expired',
+    message: 'The delegation credential has expired; refusing to authorize.',
+  })
+}
+
+/**
+ * Effective authority: the credential intersects the profile. A delegation
+ * principal caps authority at worker even on the full surface, so a broad
+ * tool presentation can never escalate a scoped credential.
+ */
+export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
+  const profileRole = mcpProfileToAuthorityRole(
+    config.profile === 'agent' ? 'orchestrator' : config.profile
+  )
+  if (!config.principal) return profileRole
+  if (profileRole === 'orchestrator') return 'worker'
+  return profileRole
+}
+
+/** Verified principal identity wins over the transitional env channel. */
+export function effectiveCallerExecutionId(
+  config: Config,
+  env: EnvLike = process.env
+): string | null {
+  return config.principal?.grant.executionId ?? callerExecutionId(env)
+}
+
+function effectiveGrant(
+  config: Config,
+  env: EnvLike
+): AgentResourceScope | null {
+  // A verified principal supersedes the transitional env grant channels.
+  if (config.principal) return config.principal.grant
+  return loadGrantScope(env)
+}
+
+function checkPrincipal(
+  config: Config,
+  capability: AgentCapability
+): ToolResult | null {
+  const principal = config.principal
+  if (!principal) return null
+  if (Math.floor(Date.now() / 1000) >= principal.expiresAt)
+    return expiredCredentialError()
+  if (
+    principal.capabilities !== null &&
+    !principal.capabilities.includes(capability)
+  )
+    return forbiddenError(
+      `capability '${capability}' is outside the delegated subset`
+    )
+  return null
+}
+
+function checkBoundDimensions(
+  capability: AgentCapability,
+  resource: AgentResourceRef | null | undefined
+): ToolResult | null {
+  for (const dimension of resourceBoundDimensions(capability)) {
+    if ((resource?.[dimension] ?? null) === null) {
+      return missingResourceError(capability, dimension)
+    }
+  }
+  return null
+}
+
+/** Tool-level authority; handlers additionally authorize resolved resources. */
+export function requireToolCapability(
+  config: Config,
+  capability: AgentCapability,
+  access: 'read' | 'write'
+): ToolResult | null {
+  if (access === 'write' && !hasWriteScope(config)) return scopeError()
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const decision = authorizeCapability({
+    role: effectiveAuthorityRole(config),
+    capability,
+  })
+  return decision.allowed ? null : forbiddenError(decision.reason)
+}
+
+/**
+ * Write authorization gate. Evaluates write scope first (preserving the
+ * historical denial for unscoped callers), then the role/capability matrix.
+ * The orchestrator is unrestricted once it holds the capability;
+ * non-orchestrator roles must additionally satisfy every bound resource
+ * dimension against their grant, and fail closed on missing grants or
+ * missing bindings. Returns null when the call is allowed.
+ */
+export function requireWriteCapability(
+  config: Config,
+  capability: AgentCapability,
+  resource?: AgentResourceRef | null,
+  env: EnvLike = process.env
+): ToolResult | null {
+  if (!hasWriteScope(config)) return scopeError()
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
+  if (role === 'orchestrator') {
+    const decision = authorizeCapability({ role, capability })
+    if (!decision.allowed) return forbiddenError(decision.reason)
+    return null
+  }
+  const bound = checkBoundDimensions(capability, resource)
+  if (bound) return bound
+  const decision = authorizeCapability({
+    role,
+    capability,
+    scope: effectiveGrant(config, env),
+    resource,
+  })
+  if (!decision.allowed) return forbiddenError(decision.reason)
+  return null
+}
+
+/**
+ * Read authorization gate. Reads check the capability matrix without the
+ * write-scope requirement; resource bindings apply to non-orchestrator
+ * roles the same way writes do.
+ */
+export function requireReadCapability(
+  config: Config,
+  capability: AgentCapability,
+  resource?: AgentResourceRef | null,
+  env: EnvLike = process.env
+): ToolResult | null {
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
+  if (role === 'orchestrator') {
+    const decision = authorizeCapability({ role, capability })
+    if (!decision.allowed) return forbiddenError(decision.reason)
+    return null
+  }
+  const bound = checkBoundDimensions(capability, resource)
+  if (bound) return bound
+  const decision = authorizeCapability({
+    role,
+    capability,
+    scope: effectiveGrant(config, env),
+    resource,
+  })
+  if (!decision.allowed) return forbiddenError(decision.reason)
+  return null
+}
+
+/**
+ * Execution-write gate with fail-closed ownership. The orchestrator role may
+ * touch any execution; a worker must present caller identity matching the
+ * target execution exactly, and readers cannot write at all. Missing caller
+ * identity denies: it means ownership cannot be proven, not that it can be
+ * assumed.
+ */
+export function requireExecutionWrite(
+  config: Config,
+  executionId: string,
+  env: EnvLike = process.env
+): ToolResult | null {
+  if (!hasWriteScope(config)) return scopeError()
+  const principalCheck = checkPrincipal(config, 'execution.self.write')
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
+  if (role === 'orchestrator') {
+    const decision = authorizeCapability({
+      role,
+      capability: 'execution.manage',
+    })
+    if (!decision.allowed) return forbiddenError(decision.reason)
+    return null
+  }
+  if (role === 'reader') {
+    return forbiddenError(
+      "role 'reader' lacks capability 'execution.self.write'"
+    )
+  }
+  // Verified claims supersede the transitional env identity channel.
+  const caller = effectiveCallerExecutionId(config, env)
+  if (caller === null) return missingIdentityError()
+  const decision = authorizeCapability({
+    role,
+    capability: 'execution.self.write',
+    scope: effectiveGrant(config, env),
+    resource: { executionId },
+  })
+  if (!decision.allowed) return forbiddenError(decision.reason)
+  return null
+}

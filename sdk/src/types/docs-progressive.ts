@@ -1,0 +1,97 @@
+import { z } from 'zod'
+import { docsCollectorSnapshotSchema } from './docs-collectors.js'
+import { projectIdentityObservationSchema } from '../project-identity.js'
+
+export * from './docs-provenance.js'
+
+import { docsSourceEvidenceSchema } from './docs-publication.js'
+export * from './docs-publication.js'
+export const docsPublishInputSchema = z
+  .strictObject({
+    boundary: z.enum([
+      'local-commit',
+      'run-completion',
+      'workspace-observation',
+    ]),
+    revision: z.string().trim().min(1).max(200).nullable(),
+    sourceId: z.string().min(1).optional(),
+    source: docsSourceEvidenceSchema.optional(),
+  })
+  .refine(
+    (value) => value.boundary !== 'local-commit' || value.revision !== null,
+    {
+      message: 'Local commit publication requires an observed commit revision.',
+      path: ['revision'],
+    }
+  )
+export type DocsPublishInput = z.infer<typeof docsPublishInputSchema>
+
+const sourceRemoteSchema = z
+  .string()
+  .url()
+  .max(2000)
+  .refine((value) => {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    )
+  }, 'Source remote must be an HTTPS identity without credentials or query parameters.')
+
+export const projectSourceObservationSchema = z.strictObject({
+  key: z.string().min(1).max(200),
+  kind: z.enum([
+    'workspace',
+    'git',
+    'package',
+    'service',
+    'runtime',
+    'shared',
+    'other',
+  ]),
+  rootPath: z.string().max(1024).nullable(),
+  worktree: docsSourceEvidenceSchema.shape.worktree,
+  vcs: z
+    .strictObject({
+      provider: z.enum(['github', 'gitlab', 'bitbucket', 'other']).nullable(),
+      remoteUrl: sourceRemoteSchema.nullable(),
+      branch: z.string().max(300).nullable(),
+      revision: z.string().max(200).nullable(),
+    })
+    .nullable(),
+  packageIdentity: z.string().max(300).nullable(),
+  manifests: projectIdentityObservationSchema.shape.manifests.max(10),
+  workspaceEntries: z.array(z.string().max(200)).max(40).optional(),
+  trust: z.literal('client-observed'),
+  observedAt: z.number().int().nonnegative(),
+})
+export type ProjectSourceObservation = z.infer<
+  typeof projectSourceObservationSchema
+>
+
+export const projectSourceSchema = projectSourceObservationSchema.extend({
+  object: z.literal('projects.project-source'),
+  id: z.string(),
+  projectId: z.string(),
+  providerConnectionId: z.string().nullable(),
+})
+export type ProjectSource = z.infer<typeof projectSourceSchema>
+
+export const DURABLE_DOCS_CHANGES = [
+  'business-rule',
+  'public-behavior',
+  'endpoint',
+  'schema',
+  'error',
+  'permission',
+  'configuration',
+  'workflow',
+  'job',
+  'sdk',
+  'event',
+  'recovery',
+] as const
+export const docsChangeKindSchema = z.enum(DURABLE_DOCS_CHANGES)

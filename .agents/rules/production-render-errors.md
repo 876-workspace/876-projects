@@ -38,7 +38,7 @@ pnpm dlx vercel logs https://<app>-api.vercel.app --since 30m   # the service it
    `prisma:error`, validation issue, or stack.
 3. A `prisma:error … column … does not exist` means a migration is not applied
    in production. Check migration status for the affected owning service against the verified
-   target database. Projects migrations live in `apps/projects-api/prisma`;
+   target database. Projects migrations live in `src/server/prisma`;
    apply only under the current deployment/migration authorization.
 4. Vercel runtime logs are short-lived. Reproduce first, then pull immediately.
 

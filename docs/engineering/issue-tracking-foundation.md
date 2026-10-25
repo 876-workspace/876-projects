@@ -18,7 +18,7 @@ Project and workflow references use composite workspace foreign keys. User ident
 
 ## Commands and adapters
 
-Use `apps/projects-api/src/modules/issues/index.ts`, the public domain entrypoint:
+Use `src/server/modules/issues/index.ts`, the public domain entrypoint:
 
 - `createIssue`, `updateIssue` (title/description), `changeIssueStatus`, `changeIssuePriority`.
 - `assignIssue`, `moveIssueToProject`, `setIssueDueDate`, `archiveIssue`, `restoreIssue`.

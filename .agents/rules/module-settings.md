@@ -200,5 +200,5 @@ mandatory platform state generally belongs in provisioning instead.
 7. Declare RSC-safe settings navigation and readiness requirements.
 8. Add migration tests whenever a durable key changes.
 
-Reference pattern: use `packages/settings` and the Projects module registry for a module
+Reference pattern: use `src/components/settings` and the Projects module registry for a module
 identity projected across settings, access, and commercial entitlement planes.

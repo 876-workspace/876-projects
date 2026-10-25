@@ -1,0 +1,80 @@
+'use client'
+
+import type { ClientAppError } from '@876/projects/shared/core/client/index'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+
+import { importJobsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+type Props = {
+  jobId: string
+  status: string
+  failureCount: number
+}
+
+export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
+  const router = useRouter()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<ClientAppError | null>(null)
+  const [committed, setCommitted] = useState(false)
+
+  const committable = status === 'preview' || status === 'partial'
+
+  async function onCommit() {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    const result = await importJobsClient.commit(jobId)
+    setPending(false)
+    if (result.error || !result.data) {
+      setError({
+        code: result.error?.code ?? 'projects/import-commit-failed',
+        message: result.error?.message ?? 'The import could not be committed.',
+      })
+      return
+    }
+    setCommitted(true)
+    router.refresh()
+  }
+
+  return (
+    <ProjectsCard className="flex flex-col gap-3">
+      <ProjectsSectionHeading title="Commit" />
+      {failureCount > 0 ? (
+        <p className="text-fg-muted text-small">
+          {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
+          and will be skipped. Committing is idempotent per job and row.
+        </p>
+      ) : (
+        <p className="text-fg-muted text-small">
+          Committing writes the previewed rows. Committing is idempotent per job
+          and row.
+        </p>
+      )}
+      {error ? (
+        <ProjectsNotice
+          title="Import not committed"
+          description={error.message}
+        />
+      ) : null}
+      {committed ? (
+        <p role="status" className="text-good text-small font-medium">
+          Import committed.
+        </p>
+      ) : null}
+      <div>
+        <ProjectsButton
+          type="button"
+          disabled={pending || !committable}
+          onClick={() => void onCommit()}
+        >
+          {pending ? 'Committing…' : 'Commit import'}
+        </ProjectsButton>
+      </div>
+    </ProjectsCard>
+  )
+}

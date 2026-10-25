@@ -229,7 +229,7 @@ for the full boundary.
 - The `876-time` catalog (`time.view`, `time.log`, `time.view-team`,
   `time.approve`, `time.manage`) gates these surfaces. Approval forbids
   self-approval and locks submitted and approved entries.
-- `apps/projects-api`'s `modules/time` is deprecated in place: tables and legacy
+- `src/server`'s `modules/time` is deprecated in place: tables and legacy
   read routes remain for back-compat, `billedInvoiceId` writes stopped, and it is
   deleted once every environment is backfilled and a release has run on Time.
 - Project finance is a projection: rates, invoices, and profitability come from
@@ -281,7 +281,7 @@ the Projects operator workspace.
 
 ## Environment
 
-`apps/projects-api`:
+`src/server`:
 
 | Variable                                            | Required    | Purpose                                                                            |
 | --------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
@@ -290,7 +290,7 @@ the Projects operator workspace.
 | `PROJECTS_INTERNAL_KEY`                             | yes, secret | every `/v1` route requires it as `x-internal-key`; empty means every route rejects |
 | `PORT`, `ENVIRONMENT`, `LOG_LEVEL`, `DELETION_MODE` | no          | defaults in code                                                                   |
 
-`apps/projects`:
+`.`:
 
 | Variable                      | Required    | Purpose                                                  |
 | ----------------------------- | ----------- | -------------------------------------------------------- |
@@ -433,7 +433,7 @@ The predefined presets are `software-development`, `business-operations`, and
 
 ## Permissions
 
-Declared once in `packages/core/src/access/catalogs.ts` as
+Declared once in `sdk/src/shared/core/access/catalogs.ts` as
 `projectsPermissionCatalog` and seeded into the identity core by
 `pnpm --filter @876/api seed --only=bootstrap,appAccess`.
 
@@ -464,9 +464,9 @@ app and no Console role grants.
 
 ## MCP server
 
-`apps/projects-mcp` exposes the workspace to an agent over stdio and is
+`mcp` exposes the workspace to an agent over stdio and is
 registered in `.mcp.json` as `876-projects`. It needs its own
-`apps/projects-mcp/.env`:
+`mcp/.env`:
 
 | Variable                   | Purpose                                           |
 | -------------------------- | ------------------------------------------------- |
@@ -494,7 +494,7 @@ server, see the [MCP Agent Guide](projects/mcp-agent-guide.md).
 
 ## Not built yet
 
-From `apps/projects/src/lib/modules/catalog.ts`, **Reports** is the remaining
+From `src/lib/modules/catalog.ts`, **Reports** is the remaining
 surface marked `available: false`.
 
 Beyond Phase 7 the rollout plans still own: workload/resource planning, advanced
@@ -506,5 +506,5 @@ value in Billing Projects, hour budgets here (see "Time tracking" above).
 
 Also absent by decision: generic feature flags (none in v1, so nothing is seeded
 into PostHog), stored module preference overrides, and any published
-provisioning profile. `apps/projects/src/lib/provisioning/manifest.ts` defines
+provisioning profile. `src/lib/provisioning/manifest.ts` defines
 and validates the profile contract; no profile data ships.

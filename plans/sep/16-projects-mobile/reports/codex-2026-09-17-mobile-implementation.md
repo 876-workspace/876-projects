@@ -52,7 +52,7 @@ authorize" premise was false. Implemented instead:
 
 ## What was built
 
-- `apps/projects-mobile` (`@876/projects-mobile`): expo-router tabs
+- `.-mobile` (`@876/projects-mobile`): expo-router tabs
   (Home/Projects/Issues/Notifications/More), project detail, issue
   list/detail/create/edit, comment thread + create/delete, org switcher,
   sign-in with org picker, SecureStore atomic token blob, proactive refresh,
