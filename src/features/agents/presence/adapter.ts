@@ -52,7 +52,15 @@ function assignmentTitle(session: AgentSession): string {
     session.identity.model.value,
     session.identity.harness.value,
   ].map((value) => value?.trim().toLowerCase())
-  if (title && !isGenericAgentName(title) && !raw.includes(title.toLowerCase()))
+  const placeholder = raw.some(
+    (value) => value && title?.toLowerCase() === `${value} session`
+  )
+  if (
+    title &&
+    !placeholder &&
+    !isGenericAgentName(title) &&
+    !raw.includes(title.toLowerCase())
+  )
     return title
   return session.currentTask?.trim() || session.identity.role || 'Agent session'
 }

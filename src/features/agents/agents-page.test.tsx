@@ -165,6 +165,25 @@ it('never names a worker by a raw model id or general-purpose', () => {
     'Claude Sonnet 5.5 · Claude Code · Worker'
   )
 })
+it('names hook placeholder sessions after their current task', () => {
+  render(
+    <AgentSessionRow
+      session={{
+        ...session,
+        title: 'claude-code session',
+        currentTask: 'Fix the live card',
+        identity: {
+          ...session.identity,
+          harness: { value: 'claude-code', source: 'observed' },
+        },
+      }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  expect(screen.queryByText('claude-code session')).toBeNull()
+  expect(screen.getAllByText('Fix the live card').length).toBeGreaterThan(0)
+})
 it('builds encoded filters and omits blank values', () => {
   expect(
     new URLSearchParams(
