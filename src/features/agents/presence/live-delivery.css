@@ -38,3 +38,120 @@
     animation: live-delivery-expand 160ms ease-out;
   }
 }
+
+/* Animated stripe for in-progress work; static under reduced motion. */
+@keyframes live-delivery-stripe {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 1rem 0;
+  }
+}
+
+@keyframes live-delivery-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes live-delivery-ping {
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes live-delivery-pop {
+  from {
+    opacity: 0;
+    transform: translateY(2px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.live-delivery-active-block {
+  background-image: linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--projects-positive) 55%, transparent) 25%,
+    transparent 25%,
+    transparent 50%,
+    color-mix(in srgb, var(--projects-positive) 55%, transparent) 50%,
+    color-mix(in srgb, var(--projects-positive) 55%, transparent) 75%,
+    transparent 75%
+  );
+  background-size: 1rem 1rem;
+}
+
+.live-delivery-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.live-delivery-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--projects-positive) 16%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+}
+
+.live-delivery-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--projects-positive);
+  opacity: 0.55;
+}
+
+/* Smooth expand/collapse without measuring height. */
+.live-delivery-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease;
+}
+
+.live-delivery-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.live-delivery-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-delivery-active-block {
+    animation: live-delivery-stripe 900ms linear infinite;
+  }
+
+  .live-delivery-sheen::after {
+    animation: live-delivery-sheen 2.2s ease-in-out infinite;
+  }
+
+  .live-delivery-ping {
+    animation: live-delivery-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .live-delivery-pop {
+    animation: live-delivery-pop 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-delivery-collapse {
+    transition: none;
+  }
+}

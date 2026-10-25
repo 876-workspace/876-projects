@@ -32,6 +32,7 @@ import { cn } from '../../lib/utils.js'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { formatCompactRelativeTime as relativeActivity } from '@/features/agents/polling/relative-time'
 import { AgentSessionRow } from '@/features/agents/agents-page'
+import { isLiveSession } from '@/features/agents/presence/adapter'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -380,6 +381,9 @@ export function HomeDashboard({
     fetchSnapshot,
     pollInterval
   )
+  const liveAgents = agents.data.filter((session) =>
+    isLiveSession(session, agents.now)
+  )
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
       <SummaryStrip summary={summary} />
@@ -397,9 +401,9 @@ export function HomeDashboard({
           ) : null}
           {!canViewDelivery ? (
             <p>Agent activity is not available for this workspace.</p>
-          ) : agents.data.length ? (
+          ) : liveAgents.length ? (
             <ul>
-              {agents.data.map((session) => (
+              {liveAgents.map((session) => (
                 <AgentSessionRow
                   key={session.id}
                   session={session}

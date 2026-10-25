@@ -7,7 +7,9 @@ import {
   formatDuration,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
-import { AgentRow } from './agent-row'
+import { AgentRow, CurrentTaskLine } from './agent-row'
+import { LiveTodos } from './live-todos'
+import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
 
 export const STATE_LABELS: Record<PresenceState, string> = {
@@ -16,6 +18,9 @@ export const STATE_LABELS: Record<PresenceState, string> = {
   lost: 'Telemetry lost',
   ended: 'Ended',
 }
+
+export const isFinished = (execution: PresenceExecution) =>
+  execution.state === 'ended'
 
 export function executionTree(executions: PresenceExecution[]) {
   const byId = new Map(executions.map((execution) => [execution.id, execution]))
@@ -35,9 +40,34 @@ export function executionTree(executions: PresenceExecution[]) {
   return rows
 }
 
-const isTerminal = (execution: PresenceExecution) => execution.state === 'ended'
+/**
+ * Animated open/close wrapper. Content mounts on first open and then stays so
+ * the collapse can animate; `inert` removes it from focus and the a11y tree.
+ */
+export function Collapse({
+  open,
+  id,
+  children,
+}: {
+  open: boolean
+  id?: string
+  children: React.ReactNode
+}) {
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  return (
+    <div
+      id={id}
+      data-open={open}
+      inert={!open}
+      className="live-delivery-collapse"
+    >
+      <div>{mounted ? children : null}</div>
+    </div>
+  )
+}
 
-function DetailsLink({
+export function DetailsLink({
   execution,
   onSelect,
 }: {
@@ -49,7 +79,7 @@ function DetailsLink({
     <button
       type="button"
       onClick={() => onSelect(execution.id)}
-      className="text-fg-muted flex min-h-11 shrink-0 items-center px-2 underline"
+      className="text-fg-muted hover:text-fg focus-visible:outline-info shrink-0 rounded px-2 py-1 text-xs underline focus-visible:outline-2"
       aria-label={`Open ${execution.role ?? 'agent'} session`}
     >
       Details
@@ -57,7 +87,20 @@ function DetailsLink({
   )
 }
 
-function CurrentAttemptRow({
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <ChevronDown
+      aria-hidden
+      className={cn(
+        'size-4 transition-transform duration-200 motion-reduce:transition-none',
+        open && 'rotate-180'
+      )}
+    />
+  )
+}
+
+/** One live worker: identity, current task, mini progress, expandable todos. */
+function WorkerRow({
   execution,
   depth,
   now,
@@ -68,34 +111,98 @@ function CurrentAttemptRow({
   now: number
   onSelect?: (id: string) => void
 }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const expandable = execution.todos.length > 0
   return (
     <li
       data-depth={depth}
-      style={{ marginInlineStart: Math.min(depth, 2) * 8 }}
+      style={{ marginInlineStart: Math.min(depth, 2) * 12 }}
+      className="border-line bg-surface rounded-xl border p-3"
     >
-      <div className="border-line border-b py-2 last:border-0">
-        <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 text-xs">
-          <div className="min-w-0">
-            <AgentRow execution={execution} now={now} />
-            <span className="text-fg-muted">
-              {STATE_LABELS[execution.state]} ·{' '}
-              {formatDuration(Math.max(0, now - execution.startedAt))}
-            </span>
-            {!execution.live ? (
-              <p className="text-warn mt-1 text-xs">
-                {STATE_LABELS[execution.state]} · last seen{' '}
-                {formatRelativeTime(execution.lastActivityAt, now)}
-              </p>
+      <AgentRow
+        execution={execution}
+        now={now}
+        size="sm"
+        trailing={
+          <div className="flex shrink-0 items-center gap-1">
+            {execution.live ? null : (
+              <span className="text-warn text-xs">
+                {STATE_LABELS[execution.state]}
+              </span>
+            )}
+            <DetailsLink execution={execution} onSelect={onSelect} />
+            {expandable ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={id}
+                aria-label={`${open ? 'Hide' : 'Show'} todos for ${execution.title}`}
+                onClick={() => setOpen(!open)}
+                className="text-fg-muted hover:text-fg focus-visible:outline-info rounded p-1 focus-visible:outline-2"
+              >
+                <Chevron open={open} />
+              </button>
             ) : null}
           </div>
-          <DetailsLink execution={execution} onSelect={onSelect} />
-        </div>
+        }
+      />
+      <div className="mt-2.5 space-y-2">
+        <CurrentTaskLine
+          text={
+            execution.currentTask === execution.title
+              ? null
+              : execution.currentTask
+          }
+          live={execution.live}
+        />
+        <TaskProgress
+          counts={execution.taskCounts}
+          label={`${execution.title} tasks`}
+        />
       </div>
+      {expandable ? (
+        <Collapse open={open} id={id}>
+          <div className="pt-3">
+            <LiveTodos todos={execution.todos} />
+          </div>
+        </Collapse>
+      ) : null}
     </li>
   )
 }
 
-function PreviousAttemptRow({
+/** Workers that are still running (not ended), nested by parent. */
+export function LiveWorkers({
+  executions,
+  now,
+  onSelect,
+}: {
+  executions: PresenceExecution[]
+  now: number
+  onSelect?: (id: string) => void
+}) {
+  const current = executions.filter((execution) => !isFinished(execution))
+  if (!current.length) return null
+  return (
+    <section aria-label="Current">
+      <h4 className="text-fg-muted mb-2 text-xs font-medium">Current</h4>
+      <ol className="space-y-2">
+        {executionTree(current).map(({ execution, depth }) => (
+          <WorkerRow
+            key={execution.id}
+            execution={execution}
+            depth={depth}
+            now={now}
+            onSelect={onSelect}
+          />
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function FinishedRow({
   execution,
   now,
   onSelect,
@@ -108,35 +215,26 @@ function PreviousAttemptRow({
     execution.finishedAt != null
       ? ` · finished ${formatRelativeTime(execution.finishedAt, now)}`
       : ''
-  const title = [
-    execution.modelName,
-    execution.harnessName,
-    execution.role
-      ? `${execution.role[0]?.toLocaleUpperCase()}${execution.role.slice(1)}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  const label = `${title} — Ended${finished}`
+  const duration = formatDuration(
+    Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
+  )
   return (
-    <li>
-      <div className="border-line border-b py-2 last:border-0">
-        <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 text-xs">
-          <span
-            className="text-fg-muted min-w-0 truncate"
-            title={label}
-            aria-label={label}
-          >
-            {label}
-          </span>
-          <DetailsLink execution={execution} onSelect={onSelect} />
-        </div>
-      </div>
+    <li className="border-line flex min-w-0 items-center gap-2 border-b py-2 text-xs last:border-0">
+      <span
+        className="text-fg-muted min-w-0 flex-1 truncate"
+        title={`${execution.title}${finished}`}
+      >
+        <span className="text-fg">{execution.title}</span>
+        {execution.modelName ? ` · ${execution.modelName}` : ''}
+        {finished} · {duration}
+      </span>
+      <DetailsLink execution={execution} onSelect={onSelect} />
     </li>
   )
 }
 
-export function ExecutionList({
+/** Disclosure for stopped agents: "Earlier · N finished". */
+export function EarlierAgents({
   executions,
   now,
   onSelect,
@@ -146,67 +244,38 @@ export function ExecutionList({
   onSelect?: (id: string) => void
 }) {
   const id = useId()
-  const [showPrevious, setShowPrevious] = useState(false)
-  const current = executions.filter((execution) => !isTerminal(execution))
-  const previous = executions
-    .filter(isTerminal)
+  const [open, setOpen] = useState(false)
+  const finished = executions
+    .filter(isFinished)
     .sort(
       (a, b) =>
         (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
     )
-  if (!current.length && !previous.length) return null
+  if (!finished.length) return null
   return (
-    <>
-      {current.length ? (
-        <section aria-label="Current attempt">
-          <h4 className="text-fg mb-2 text-sm font-medium">Current</h4>
-          <ol>
-            {executionTree(current).map(({ execution, depth }) => (
-              <CurrentAttemptRow
-                key={execution.id}
-                execution={execution}
-                depth={depth}
-                now={now}
-                onSelect={onSelect}
-              />
-            ))}
-          </ol>
-        </section>
-      ) : null}
-      {previous.length ? (
-        <section aria-label="Previous attempts">
-          <button
-            type="button"
-            onClick={() => setShowPrevious((show) => !show)}
-            aria-expanded={showPrevious}
-            aria-controls={showPrevious ? id : undefined}
-            aria-label={`${showPrevious ? 'Hide' : 'Show'} previous attempts (${previous.length})`}
-            className="focus-visible:outline-info mb-2 flex min-h-11 items-center gap-1 rounded focus-visible:outline-2"
-          >
-            <span className="text-fg text-sm font-medium">
-              Previous attempts ({previous.length})
-            </span>
-            <ChevronDown
-              className={cn(
-                'text-fg-muted size-4 transition-transform motion-reduce:transition-none',
-                showPrevious && 'rotate-180'
-              )}
+    <section aria-label="Earlier agents">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={id}
+        className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-8 items-center gap-1 rounded text-xs font-medium focus-visible:outline-2"
+      >
+        Earlier · {finished.length} finished
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open} id={id}>
+        <ol className="pt-1">
+          {finished.map((execution) => (
+            <FinishedRow
+              key={execution.id}
+              execution={execution}
+              now={now}
+              onSelect={onSelect}
             />
-          </button>
-          {showPrevious ? (
-            <ol id={id}>
-              {previous.map((execution) => (
-                <PreviousAttemptRow
-                  key={execution.id}
-                  execution={execution}
-                  now={now}
-                  onSelect={onSelect}
-                />
-              ))}
-            </ol>
-          ) : null}
-        </section>
-      ) : null}
-    </>
+          ))}
+        </ol>
+      </Collapse>
+    </section>
   )
 }
