@@ -38,7 +38,7 @@ export async function ReportLibraryData({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Delivery reports unavailable"
+        title="Run reports unavailable"
         description={result.error.message}
       />
     )
@@ -49,7 +49,7 @@ export async function ReportLibraryData({
         page
       </p>
       <ProjectsTable
-        caption="Delivery reports"
+        caption="Run reports"
         columns={[
           { key: 'report', header: 'Report' },
           { key: 'kind', header: 'Kind' },
@@ -68,12 +68,12 @@ export async function ReportLibraryData({
         {result.data.data.map((report) => (
           <ProjectsTableRow
             key={report.id}
-            href={`/reports/delivery/${report.id}`}
+            href={`/reports/runs/${report.id}`}
           >
             <td>
               <Link
                 className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
-                href={`/reports/delivery/${report.id}`}
+                href={`/reports/runs/${report.id}`}
               >
                 {report.title}
               </Link>
@@ -87,7 +87,7 @@ export async function ReportLibraryData({
                 ·{' '}
                 <Link
                   className={linkClass}
-                  href={`/delivery/runs/${report.runId}`}
+                  href={`/runs/${report.runId}`}
                 >
                   Run #{report.runNumber}
                 </Link>{' '}

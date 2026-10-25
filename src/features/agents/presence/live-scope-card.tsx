@@ -15,6 +15,7 @@ import {
   EarlierAgents,
   isFinished,
   LiveWorkers,
+  WorkerTimeline,
 } from './execution-list'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
@@ -55,11 +56,14 @@ export function LiveScopeCard({
   const liveCount = executions.filter((execution) => execution.live).length
   const doneCount = executions.filter(isFinished).length
   const isLive = liveCount > 0 && !terminal
-  const orchestrated = children.length > 0
+  const { shape } = model
+  const orchestrated = shape !== 'solo' && children.length > 0
+  // A chain keeps finished steps on its timeline, so Earlier would repeat them.
+  const earlier = shape === 'chain' ? [] : children
   const hasDetails =
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
-    children.some(isFinished)
+    earlier.some(isFinished)
 
   const titleNode = model.destination ? (
     <Link href={model.destination} className="hover:underline">
@@ -68,7 +72,7 @@ export function LiveScopeCard({
   ) : (
     <button
       type="button"
-      className="max-w-full truncate text-left hover:underline"
+      className="max-w-full text-left break-words hover:underline"
       onClick={() => onSelect?.(model.id)}
     >
       {title}
@@ -76,6 +80,7 @@ export function LiveScopeCard({
   )
   return (
     <article
+      data-shape={shape}
       className={cn(
         'live-delivery @container min-w-0',
         variant === 'embedded'
@@ -203,7 +208,9 @@ export function LiveScopeCard({
           </section>
         ) : null}
 
-        {orchestrated ? (
+        {orchestrated && shape === 'chain' ? (
+          <WorkerTimeline executions={children} now={now} onSelect={onSelect} />
+        ) : orchestrated ? (
           <LiveWorkers executions={children} now={now} onSelect={onSelect} />
         ) : null}
       </div>
@@ -215,11 +222,7 @@ export function LiveScopeCard({
               <p className="text-fg-muted text-sm">{model.summary}</p>
             ) : null}
             <LiveTodos todos={model.todos} />
-            <EarlierAgents
-              executions={children}
-              now={now}
-              onSelect={onSelect}
-            />
+            <EarlierAgents executions={earlier} now={now} onSelect={onSelect} />
           </div>
         </Collapse>
       ) : null}

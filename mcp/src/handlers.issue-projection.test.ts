@@ -51,7 +51,7 @@ describe('issue delivery projection handler', () => {
 
     expect(forIssueSpy).toHaveBeenCalledWith('org_test_123', 'PROJ-1')
     const text = textOf(result)
-    expect(text).toContain('PROJ-1 delivery: completed-evidence')
+    expect(text).toContain('PROJ-1 run state: completed-evidence')
     expect(text).toContain('workflow: todo')
     expect(text).toContain('Drift: workflow-behind-delivery')
     expect(text).toContain('Recommended: todo -> done (evidence-complete)')

@@ -271,7 +271,7 @@ export async function RunDetailData({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Delivery run could not be loaded"
+        title="Run could not be loaded"
         description={result.error.message}
       />
     )

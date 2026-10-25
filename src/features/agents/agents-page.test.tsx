@@ -251,3 +251,132 @@ it('loads selected session tasks and notes', async () => {
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'done' })).toBeInTheDocument()
 })
+
+const START = Date.parse(session.startedAt) / 1000
+const worker = (
+  id: string,
+  extra: Partial<AgentSession> = {}
+): AgentSession => ({
+  ...session,
+  id,
+  parentId: 'root',
+  depth: 1,
+  title: `Worker ${id}`,
+  ...extra,
+})
+const ended = (id: string, extra: Partial<AgentSession> = {}) =>
+  worker(id, {
+    endedAt: '2026-10-24T00:00:30Z',
+    outcome: 'completed',
+    ...extra,
+  })
+const report = (status = 'final') => ({
+  id: 'r1',
+  status,
+  result: 'completed',
+  title: 'Shipped the thing',
+  submittedAt: '2026-10-24T00:00:30Z',
+})
+const renderRow = (root: AgentSession) =>
+  render(<AgentSessionRow session={root} now={START} onSelect={vi.fn()} />)
+
+it('renders a solo run as a compact card without a worker section', () => {
+  const { container } = renderRow(session)
+  expect(container.querySelector('article')).toHaveAttribute(
+    'data-shape',
+    'solo'
+  )
+  expect(screen.queryByTestId('agent-workers')).toBeNull()
+  expect(screen.queryByTestId('agent-rollup')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
+  expect(screen.getByText('2/4')).toBeInTheDocument()
+})
+it('keeps parallel workers as a flat list, not a timeline', () => {
+  const { container } = renderRow({
+    ...session,
+    children: [worker('a'), worker('b')],
+  })
+  expect(container.querySelector('article')).toHaveAttribute(
+    'data-shape',
+    'orchestrated'
+  )
+  expect(screen.getByRole('region', { name: 'Current' })).toBeInTheDocument()
+  expect(screen.queryByTestId('worker-timeline')).toBeNull()
+})
+it('renders a nested worker chain as a vertical timeline', () => {
+  const { container } = renderRow({
+    ...session,
+    children: [worker('a', { children: [worker('b', { depth: 2 })] })],
+  })
+  expect(container.querySelector('article')).toHaveAttribute(
+    'data-shape',
+    'chain'
+  )
+  const timeline = screen.getByTestId('worker-timeline')
+  expect(timeline.querySelectorAll('li')).toHaveLength(2)
+  expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
+})
+it('renders workers that ran one after another as a timeline', () => {
+  renderRow({
+    ...session,
+    children: [
+      ended('a', { endedAt: '2026-10-24T00:00:10Z' }),
+      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
+    ],
+  })
+  const steps = screen.getByTestId('worker-timeline').querySelectorAll('li')
+  expect(steps).toHaveLength(2)
+  expect(steps[0]).toHaveAttribute('data-state', 'ended')
+  expect(screen.getByText('Worker a')).toBeInTheDocument()
+  expect(screen.getByText('Worker b')).toBeInTheDocument()
+})
+it('flags an ended worker that filed no report', () => {
+  renderRow({
+    ...session,
+    children: [
+      ended('a', { report: null, endedAt: '2026-10-24T00:00:10Z' }),
+      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
+    ],
+  })
+  expect(screen.getByText('No report')).toBeInTheDocument()
+})
+it('flags a missing report in the Earlier list too', () => {
+  renderRow({
+    ...session,
+    children: [ended('a', { report: null }), worker('b')],
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  expect(screen.getByText('No report')).toBeInTheDocument()
+})
+it('shows a Report chip titled after a final report', () => {
+  renderRow({
+    ...session,
+    children: [ended('a', { report: report() }), worker('b')],
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  const chip = screen.getByText('Report')
+  expect(chip).toHaveAttribute('title', 'Shipped the thing')
+  expect(chip).toHaveAttribute('data-report', 'final')
+  expect(screen.queryByText('No report')).toBeNull()
+})
+it('marks a partial report as neutral', () => {
+  renderRow({
+    ...session,
+    children: [ended('a', { report: report('partial') }), worker('b')],
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  expect(screen.getByText('Report')).toHaveAttribute('data-report', 'partial')
+})
+it('shows no report marker while the report is unknown', () => {
+  renderRow({
+    ...session,
+    children: [
+      ended('a', { endedAt: '2026-10-24T00:00:10Z' }),
+      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
+    ],
+  })
+  expect(screen.queryByTestId('agent-report')).toBeNull()
+})

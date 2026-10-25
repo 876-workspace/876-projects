@@ -7,7 +7,7 @@ import {
   formatDuration,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
-import { AgentRow, CurrentTaskLine } from './agent-row'
+import { AgentRow, CurrentTaskLine, ReportMarker } from './agent-row'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -79,7 +79,7 @@ export function DetailsLink({
     <button
       type="button"
       onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg focus-visible:outline-info shrink-0 rounded px-2 py-1 text-xs underline focus-visible:outline-2"
+      className="text-fg-muted hover:text-fg focus-visible:outline-info inline-flex min-h-8 shrink-0 items-center rounded px-2 text-xs underline focus-visible:outline-2"
       aria-label={`Open ${execution.role ?? 'agent'} session`}
     >
       Details
@@ -99,33 +99,41 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
-/** One live worker: identity, current task, mini progress, expandable todos. */
+/** One worker: identity, current task, mini progress, expandable todos. Flat, never a nested card. */
 function WorkerRow({
   execution,
   depth,
   now,
   onSelect,
+  as: Tag = 'li',
+  className,
 }: {
   execution: PresenceExecution
   depth: number
   now: number
   onSelect?: (id: string) => void
+  as?: 'li' | 'div'
+  className?: string
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const expandable = execution.todos.length > 0
   return (
-    <li
+    <Tag
       data-depth={depth}
-      style={{ marginInlineStart: Math.min(depth, 2) * 12 }}
-      className="border-line bg-surface rounded-xl border p-3"
+      style={
+        Tag === 'li'
+          ? { marginInlineStart: Math.min(depth, 2) * 12 }
+          : undefined
+      }
+      className={className}
     >
       <AgentRow
         execution={execution}
         now={now}
         size="sm"
         trailing={
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
             {execution.live ? null : (
               <span className="text-warn text-xs">
                 {STATE_LABELS[execution.state]}
@@ -139,7 +147,7 @@ function WorkerRow({
                 aria-controls={id}
                 aria-label={`${open ? 'Hide' : 'Show'} todos for ${execution.title}`}
                 onClick={() => setOpen(!open)}
-                className="text-fg-muted hover:text-fg focus-visible:outline-info rounded p-1 focus-visible:outline-2"
+                className="text-fg-muted hover:text-fg focus-visible:outline-info flex size-8 items-center justify-center rounded focus-visible:outline-2"
               >
                 <Chevron open={open} />
               </button>
@@ -168,7 +176,7 @@ function WorkerRow({
           </div>
         </Collapse>
       ) : null}
-    </li>
+    </Tag>
   )
 }
 
@@ -185,9 +193,9 @@ export function LiveWorkers({
   const current = executions.filter((execution) => !isFinished(execution))
   if (!current.length) return null
   return (
-    <section aria-label="Current">
+    <section aria-label="Current" data-testid="agent-workers">
       <h4 className="text-fg-muted mb-2 text-xs font-medium">Current</h4>
-      <ol className="space-y-2">
+      <ol className="divide-line divide-y">
         {executionTree(current).map(({ execution, depth }) => (
           <WorkerRow
             key={execution.id}
@@ -195,11 +203,23 @@ export function LiveWorkers({
             depth={depth}
             now={now}
             onSelect={onSelect}
+            className="py-3 first:pt-0 last:pb-0"
           />
         ))}
       </ol>
     </section>
   )
+}
+
+function finishedLine(execution: PresenceExecution, now: number): string {
+  const finished =
+    execution.finishedAt != null
+      ? `finished ${formatRelativeTime(execution.finishedAt, now)}`
+      : null
+  const duration = formatDuration(
+    Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
+  )
+  return [execution.modelName, finished, duration].filter(Boolean).join(' · ')
 }
 
 function FinishedRow({
@@ -211,22 +231,17 @@ function FinishedRow({
   now: number
   onSelect?: (id: string) => void
 }) {
-  const finished =
-    execution.finishedAt != null
-      ? ` · finished ${formatRelativeTime(execution.finishedAt, now)}`
-      : ''
-  const duration = formatDuration(
-    Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
-  )
+  const line = finishedLine(execution, now)
   return (
-    <li className="border-line flex min-w-0 items-center gap-2 border-b py-2 text-xs last:border-0">
-      <span
-        className="text-fg-muted min-w-0 flex-1 truncate"
-        title={`${execution.title}${finished}`}
-      >
-        <span className="text-fg">{execution.title}</span>
-        {execution.modelName ? ` · ${execution.modelName}` : ''}
-        {finished} · {duration}
+    <li className="live-delivery-settle border-line flex min-w-0 items-start gap-2 border-b py-2 text-xs last:border-0">
+      <span className="min-w-0 flex-1" title={`${execution.title} · ${line}`}>
+        <span className="text-fg line-clamp-2 break-words">
+          {execution.title}
+        </span>
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-fg-muted min-w-0 break-words">{line}</span>
+          <ReportMarker execution={execution} />
+        </span>
       </span>
       <DetailsLink execution={execution} onSelect={onSelect} />
     </li>
@@ -276,6 +291,103 @@ export function EarlierAgents({
           ))}
         </ol>
       </Collapse>
+    </section>
+  )
+}
+
+const STEP_DOT: Record<PresenceState, string> = {
+  live: 'bg-good',
+  quiet: 'bg-warn',
+  lost: 'bg-warn',
+  ended: 'bg-fg-subtle',
+}
+
+/**
+ * Chain workflow: every worker as a step on a vertical timeline (connector
+ * line, step dots), in start order. Finished steps stay here with their
+ * report marker instead of moving to Earlier.
+ */
+export function WorkerTimeline({
+  executions,
+  now,
+  onSelect,
+}: {
+  executions: PresenceExecution[]
+  now: number
+  onSelect?: (id: string) => void
+}) {
+  if (!executions.length) return null
+  const ordered = [...executions].sort((a, b) => a.startedAt - b.startedAt)
+  const steps = executionTree(ordered)
+  return (
+    <section
+      aria-label="Run timeline"
+      data-testid="agent-workers"
+      data-layout="timeline"
+    >
+      <h4 className="text-fg-muted mb-2 text-xs font-medium">Run timeline</h4>
+      <ol data-testid="worker-timeline">
+        {steps.map(({ execution, depth }, index) => {
+          const last = index === steps.length - 1
+          return (
+            <li
+              key={execution.id}
+              data-depth={depth}
+              data-state={execution.state}
+              className={cn(
+                'relative min-w-0 pl-6',
+                isFinished(execution) && 'live-delivery-settle',
+                last ? 'pb-0' : 'pb-4'
+              )}
+            >
+              {last ? null : (
+                <span
+                  aria-hidden
+                  className="bg-line absolute top-[22px] -bottom-2.5 left-1.5 w-px"
+                />
+              )}
+              <span
+                aria-hidden
+                className="absolute top-2.5 left-0 inline-flex size-3"
+              >
+                {execution.live ? (
+                  <span className="live-delivery-ping" />
+                ) : null}
+                <span
+                  className={cn(
+                    'ring-card relative size-3 rounded-full ring-2 transition-colors duration-300 motion-reduce:transition-none',
+                    STEP_DOT[execution.state]
+                  )}
+                />
+              </span>
+              {isFinished(execution) ? (
+                <div className="pt-1.5">
+                  <AgentRow
+                    execution={execution}
+                    now={now}
+                    size="sm"
+                    trailing={
+                      <DetailsLink execution={execution} onSelect={onSelect} />
+                    }
+                  />
+                  <p className="text-fg-muted mt-1 text-xs break-words">
+                    {finishedLine(execution, now)}
+                  </p>
+                </div>
+              ) : (
+                <WorkerRow
+                  as="div"
+                  execution={execution}
+                  depth={depth}
+                  now={now}
+                  onSelect={onSelect}
+                  className="pt-1.5"
+                />
+              )}
+            </li>
+          )
+        })}
+      </ol>
     </section>
   )
 }

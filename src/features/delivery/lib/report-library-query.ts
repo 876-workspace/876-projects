@@ -60,5 +60,5 @@ export function reportLibraryHref(
       params.set(key, value)
   }
   if (cursor) params.set('startingAfter', cursor)
-  return `/reports/delivery${params.size ? `?${params}` : ''}`
+  return `/reports/runs${params.size ? `?${params}` : ''}`
 }

@@ -119,7 +119,7 @@ describe('Projects navigation access binding', () => {
       '/goals',
       '/cycles',
       '/calendar',
-      '/delivery',
+      '/runs',
       '/issues',
       '/board',
       '/inbox',
@@ -130,7 +130,7 @@ describe('Projects navigation access binding', () => {
     ])
   })
 
-  it('shows Delivery and composed My Work with delivery entitlement and view permission', () => {
+  it('shows Runs and composed My Work with delivery entitlement and view permission', () => {
     const hrefs = (access: AccessContext) =>
       resolveNavigation(navConfig, access).flatMap((group) =>
         group.entries.map(({ href }) => href)
@@ -138,13 +138,13 @@ describe('Projects navigation access binding', () => {
 
     expect(hrefs(context(['delivery.view'], [], ['delivery']))).toEqual([
       '/my-work',
-      '/delivery',
+      '/runs',
     ])
     expect(
       hrefs(context(['delivery.view'], [], ['projects', 'issues']))
-    ).not.toContain('/delivery')
+    ).not.toContain('/runs')
     expect(hrefs(context(['projects.view'], [], ['delivery']))).not.toContain(
-      '/delivery'
+      '/runs'
     )
   })
 
@@ -208,7 +208,7 @@ describe('Projects navigation access binding', () => {
     ])
     expect(group('track')).toEqual([
       '/agents',
-      '/delivery',
+      '/runs',
       '/issues',
       '/board',
       '/inbox',

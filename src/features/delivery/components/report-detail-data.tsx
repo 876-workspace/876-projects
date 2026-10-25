@@ -24,7 +24,7 @@ export async function ReportDetailData({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Delivery report could not be loaded"
+        title="Run report could not be loaded"
         description={result.error.message}
       />
     )
@@ -59,13 +59,13 @@ export async function ReportDetailData({
           <>
             <Link
               className={linkClass}
-              href={`/delivery/runs/${execution.runId}`}
+              href={`/runs/${execution.runId}`}
             >
-              Delivery run
+              Run
             </Link>
             <Link
               className={linkClass}
-              href={`/delivery/executions/${execution.id}`}
+              href={`/runs/executions/${execution.id}`}
             >
               Execution and evidence
             </Link>
@@ -115,7 +115,7 @@ export async function ReportDetailData({
           {execution.parentExecutionId ? (
             <Link
               className={linkClass}
-              href={`/delivery/executions/${execution.parentExecutionId}`}
+              href={`/runs/executions/${execution.parentExecutionId}`}
             >
               Parent orchestrator
             </Link>
@@ -123,20 +123,20 @@ export async function ReportDetailData({
           {execution.stepId || execution.briefId ? (
             <Link
               className={linkClass}
-              href={`/delivery/executions/${execution.id}#assignment`}
+              href={`/runs/executions/${execution.id}#assignment`}
             >
               Assigned step and brief
             </Link>
           ) : null}
           <Link
             className={linkClass}
-            href={`/delivery/executions/${execution.id}#verification`}
+            href={`/runs/executions/${execution.id}#verification`}
           >
             Independent verification
           </Link>
           <Link
             className={linkClass}
-            href={`/delivery/runs/${execution.runId}?section=development#development`}
+            href={`/runs/${execution.runId}?section=development#development`}
           >
             Branch, commits and pull requests
           </Link>
@@ -162,7 +162,7 @@ export async function ReportDetailData({
           Supersedes{' '}
           <Link
             className={linkClass}
-            href={`/reports/delivery/${report.supersedesReportId}`}
+            href={`/reports/runs/${report.supersedesReportId}`}
           >
             previous report
           </Link>
@@ -188,7 +188,7 @@ export async function ReportDetailData({
                   <Link
                     className={linkClass}
                     aria-current={version.id === report.id ? 'page' : undefined}
-                    href={`/reports/delivery/${version.id}`}
+                    href={`/reports/runs/${version.id}`}
                   >
                     #{version.sequence} {version.title}
                   </Link>{' '}
@@ -209,7 +209,7 @@ export async function ReportDetailData({
               {query.reportCursor ? (
                 <Link
                   className={linkClass}
-                  href={`/reports/delivery/${report.id}`}
+                  href={`/reports/runs/${report.id}`}
                 >
                   Newest reports
                 </Link>
@@ -217,7 +217,7 @@ export async function ReportDetailData({
               {history.data.has_more && history.data.data.at(-1) ? (
                 <Link
                   className={linkClass}
-                  href={`/reports/delivery/${report.id}?reportCursor=${encodeURIComponent(history.data.data.at(-1)!.id)}`}
+                  href={`/reports/runs/${report.id}?reportCursor=${encodeURIComponent(history.data.data.at(-1)!.id)}`}
                 >
                   Older reports
                 </Link>

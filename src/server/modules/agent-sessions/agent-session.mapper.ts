@@ -5,6 +5,7 @@ import {
   type AgentSessionOutcome,
   type AgentIdentitySource,
   type AgentSessionTaskStatus,
+  type AgentSessionReport,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
@@ -20,7 +21,8 @@ const iso = (value: bigint | null) =>
 export function mapSession(
   row: SessionRow,
   rootId: string,
-  now = Date.now()
+  now = Date.now(),
+  report: AgentSessionReport | null = null
 ): AgentSession {
   const sources = (row.identitySources ?? {}) as Record<
     string,
@@ -93,11 +95,13 @@ export function mapSession(
     startedAt,
     lastActivityAt,
     endedAt,
+    report,
   }
 }
 export function sessionTree(
   rows: SessionRow[],
-  now = Date.now()
+  now = Date.now(),
+  reports: ReadonlyMap<string, AgentSessionReport> = new Map()
 ): AgentSession[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const root = (row: SessionRow): string => {
@@ -115,7 +119,7 @@ export function sessionTree(
   const mapped = new Map(
     rows.map((row) => [
       row.id,
-      { ...mapSession(row, root(row), now), children: [] as AgentSession[] },
+      { ...mapSession(row, root(row), now, reports.get(row.id) ?? null), children: [] as AgentSession[] },
     ])
   )
   const roots: AgentSession[] = []

@@ -45,13 +45,47 @@ export function ReasoningChip({ effort }: { effort: string }) {
   )
 }
 
+/**
+ * Report marker for an ended agent: "Report" when it filed one (final reads
+ * as good, partial as neutral), "No report" when a delegated worker ended
+ * without one. Unknown (`undefined`) shows nothing.
+ */
+export function ReportMarker({ execution }: { execution: PresenceExecution }) {
+  if (execution.state !== 'ended' || execution.report === undefined) return null
+  const { report } = execution
+  if (report === null) {
+    if (execution.depth < 1) return null
+    return (
+      <span
+        data-testid="agent-report"
+        data-report="missing"
+        title="This worker ended without filing an Execution Report"
+        className="bg-warn-soft text-fg text-tiny inline-flex shrink-0 items-center rounded-full px-2 py-0.5"
+      >
+        No report
+      </span>
+    )
+  }
+  const final = report.status === 'final'
+  return (
+    <span
+      data-testid="agent-report"
+      data-report={final ? 'final' : 'partial'}
+      title={report.title}
+      className={cn(
+        'text-tiny inline-flex shrink-0 items-center rounded-full px-2 py-0.5',
+        final ? 'bg-good-soft text-fg' : 'bg-surface-2 text-fg-muted'
+      )}
+    >
+      Report
+    </span>
+  )
+}
+
 function capitalizeRole(role: string): string {
   const words = role.replace(/-/g, ' ')
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
-
-const chipState = (execution: PresenceExecution) =>
-  execution.live ? 'live' : 'idle'
 
 /** Secondary line parts: model, harness, role. Never raw ids. */
 export function agentMetaParts(execution: PresenceExecution): string[] {
@@ -213,6 +247,7 @@ export function AgentRow({
           {execution.reasoning ? (
             <ReasoningChip effort={execution.reasoning} />
           ) : null}
+          <ReportMarker execution={execution} />
         </div>
       </div>
       {trailing}

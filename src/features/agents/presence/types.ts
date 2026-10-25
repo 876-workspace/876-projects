@@ -1,9 +1,23 @@
 /** Presentational view models for the restored Live card. */
 export type PresenceState = 'live' | 'quiet' | 'lost' | 'ended'
 
+/** Latest Execution Report marker; `undefined` on the execution means unknown. */
+export type PresenceReport = {
+  title: string
+  /** `final` or `partial`. */
+  status: string
+}
+
+/** How the run is organised, derived from the session tree. */
+export type PresenceShape = 'solo' | 'orchestrated' | 'chain'
+
 export type PresenceExecution = {
   id: string
   parentId: string | null
+  /** Distance from the root session; 0 for the lead. */
+  depth: number
+  /** `null` = no report filed; `undefined` = not known (server not filled in). */
+  report?: PresenceReport | null
   /** Unix seconds. */
   startedAt: number
   finishedAt: number | null
@@ -46,6 +60,8 @@ export type PresenceCardModel = {
   status: string
   terminal: boolean
   phase: { label: string; tone: PresenceTone }
+  /** solo: no workers; orchestrated: parallel workers; chain: sequential or nested. */
+  shape: PresenceShape
   description: string
   summary: string | null
   lastActivityAt: number

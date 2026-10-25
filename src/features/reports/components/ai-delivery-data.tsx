@@ -77,7 +77,7 @@ export async function AiDeliveryOverviewData({
     <Section title="Overview" report="overview" period={period}>
       {overview.error ? (
         <ProjectsNotice
-          title="The AI Delivery overview could not be loaded"
+          title="The AI runs overview could not be loaded"
           description={overview.error.message}
         />
       ) : (
@@ -356,7 +356,7 @@ function UsageTable({
               <td className="text-fg">
                 {row.key !== 'unknown' ? (
                   <Link
-                    href={`/reports/delivery?${params}`}
+                    href={`/reports/runs?${params}`}
                     className={linkClass}
                   >
                     {row.label}

@@ -221,7 +221,7 @@ async function SoftwareEntityData({
       </section>
       <section aria-labelledby="software-delivery">
         <ProjectsCard>
-          <ProjectsSectionHeading id="software-delivery" title="Delivery" />
+          <ProjectsSectionHeading id="software-delivery" title="Runs" />
           {links.length === 0 ? (
             <p className="text-fg-muted text-small">
               No linked delivery records yet.
@@ -248,7 +248,7 @@ async function SoftwareEntityData({
                   ) : link.subjectType === 'run' ? (
                     <Link
                       className={linkClass}
-                      href={`/delivery/runs/${encodeURIComponent(link.subjectId)}`}
+                      href={`/runs/${encodeURIComponent(link.subjectId)}`}
                     >
                       Open {termLabel('run')}
                     </Link>

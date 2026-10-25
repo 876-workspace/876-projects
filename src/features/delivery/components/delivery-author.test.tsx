@@ -71,7 +71,7 @@ describe('DeliveryAuthor', () => {
       screen.getByRole('link', {
         name: 'AI contribution · View author execution',
       })
-    ).toHaveAttribute('href', '/delivery/executions/agex_1')
+    ).toHaveAttribute('href', '/runs/executions/agex_1')
     expect(screen.getByText('Ada')).toBeInTheDocument()
   })
 

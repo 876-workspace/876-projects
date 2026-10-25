@@ -9,6 +9,8 @@ import { STATE_LABELS } from './execution-list'
 import type {
   PresenceCardModel,
   PresenceExecution,
+  PresenceReport,
+  PresenceShape,
   PresenceState,
   PresenceTodo,
   PresenceTone,
@@ -28,6 +30,47 @@ function flatten(session: AgentSession): AgentSession[] {
     session,
     ...(session.children ?? []).flatMap((child) => flatten(child)),
   ]
+}
+
+/** Tree depth per session id; independent of the server `depth` field. */
+function depths(
+  session: AgentSession,
+  depth = 0,
+  out = new Map<string, number>()
+) {
+  out.set(session.id, depth)
+  for (const child of session.children ?? []) depths(child, depth + 1, out)
+  return out
+}
+
+/**
+ * solo: no workers. chain: a worker has workers of its own, or workers ran
+ * strictly one after another. Otherwise orchestrated (parallel workers).
+ */
+export function workflowShape(session: AgentSession): PresenceShape {
+  const workers = flatten(session).slice(1)
+  if (!workers.length) return 'solo'
+  if (workers.some((worker) => (worker.children?.length ?? 0) > 0))
+    return 'chain'
+  if (workers.length < 2) return 'orchestrated'
+  const ordered = [...workers].sort(
+    (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)
+  )
+  const sequential = ordered.every((worker, index) => {
+    const previous = ordered[index - 1]
+    if (!previous) return true
+    return (
+      previous.endedAt != null &&
+      Date.parse(worker.startedAt) >= Date.parse(previous.endedAt)
+    )
+  })
+  return sequential ? 'chain' : 'orchestrated'
+}
+
+function toReport(session: AgentSession): PresenceReport | null | undefined {
+  if (session.report === undefined || session.report === null)
+    return session.report
+  return { title: session.report.title, status: session.report.status }
 }
 
 function toTodos(session: AgentSession): PresenceTodo[] {
@@ -72,7 +115,8 @@ export function isLiveSession(session: AgentSession, now: number): boolean {
 
 export function toPresenceExecution(
   session: AgentSession,
-  now: number
+  now: number,
+  depth: number = session.depth
 ): PresenceExecution {
   const state = STATE_MAP[agentSessionState(session, now * 1000)]
   const identity = resolvePresenceIdentity({
@@ -84,6 +128,8 @@ export function toPresenceExecution(
   return {
     id: session.id,
     parentId: session.parentId,
+    depth,
+    report: toReport(session),
     startedAt: seconds(session.startedAt),
     finishedAt: session.endedAt ? seconds(session.endedAt) : null,
     lastActivityAt: seconds(session.lastActivityAt ?? session.startedAt),
@@ -135,7 +181,10 @@ export function toPresenceCard(
   projectName?: string | null
 ): PresenceCardModel {
   const all = flatten(session)
-  const executions = all.map((entry) => toPresenceExecution(entry, now))
+  const levels = depths(session)
+  const executions = all.map((entry) =>
+    toPresenceExecution(entry, now, levels.get(entry.id) ?? entry.depth)
+  )
   const own = executions[0]!
   const terminal = own.state === 'ended'
   const status = terminal
@@ -166,6 +215,7 @@ export function toPresenceCard(
     status,
     terminal,
     phase,
+    shape: workflowShape(session),
     description: session.currentTask ?? session.note ?? 'Working',
     summary: session.summary,
     lastActivityAt: own.lastActivityAt,

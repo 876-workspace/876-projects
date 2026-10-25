@@ -64,13 +64,13 @@ export function OptionDescriptorsList({
           <p className="text-fg text-small font-medium">
             {'harnessKey' in binding ? (
               <Link
-                href={`/delivery/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
+                href={`/runs/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
               >
                 {binding.harnessKey}
               </Link>
             ) : (
               <Link
-                href={`/delivery/ai-catalog/providers/${encodeURIComponent(binding.providerKey)}`}
+                href={`/runs/ai-catalog/providers/${encodeURIComponent(binding.providerKey)}`}
               >
                 {binding.providerKey}
               </Link>

@@ -20,7 +20,7 @@ export function registerReconciliationCandidateTools(
     'development_reconciliation_candidates',
     {
       description:
-        'Bounded metadata-only related delivery candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Goal; no project-wide scans.',
+        'Bounded metadata-only related run candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Goal; no project-wide scans.',
       annotations: read,
       inputSchema: z
         .object({

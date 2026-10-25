@@ -66,6 +66,18 @@
   }
 }
 
+/* A worker settling into Earlier / a finished timeline step. */
+@keyframes live-delivery-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes live-delivery-pop {
   from {
     opacity: 0;
@@ -147,6 +159,10 @@
 
   .live-delivery-pop {
     animation: live-delivery-pop 180ms ease-out;
+  }
+
+  .live-delivery-settle {
+    animation: live-delivery-settle 320ms ease-out both;
   }
 }
 

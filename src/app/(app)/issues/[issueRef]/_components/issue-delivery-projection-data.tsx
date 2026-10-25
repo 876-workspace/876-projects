@@ -83,7 +83,7 @@ export async function IssueDeliveryProjectionData({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Delivery state could not be loaded"
+        title="Run state could not be loaded"
         description={result.error.message}
       />
     )
@@ -95,8 +95,8 @@ export async function IssueDeliveryProjectionData({
     : 'not declared'
 
   return (
-    <ProjectsSection aria-label="Delivery state" className="min-w-0">
-      <ProjectsSectionHeader title="Delivery state" />
+    <ProjectsSection aria-label="Run state" className="min-w-0">
+      <ProjectsSectionHeader title="Run state" />
       <ProjectsCard>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <span className="text-small inline-flex items-center gap-2">
@@ -108,7 +108,7 @@ export async function IssueDeliveryProjectionData({
             </StatusDot>
           </span>
           <span className="text-small inline-flex items-center gap-2">
-            <span className="text-fg-muted">Delivery</span>
+            <span className="text-fg-muted">Runs</span>
             <StatusDot tone={DELIVERY_TONE[projection.deliveryState]}>
               {label(projection.deliveryState)}
             </StatusDot>

@@ -261,7 +261,7 @@ function RecentReports({
     <ProjectsSection className="lg:col-span-5">
       <ProjectsSectionHeader
         title="Recently completed"
-        href="/reports/delivery"
+        href="/reports/runs"
       />
       <ProjectsCard>
         {reports.length ? (
@@ -269,7 +269,7 @@ function RecentReports({
             {reports.slice(0, REPORTS_LIMIT).map((report) => (
               <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
                 <Link
-                  href={`/reports/delivery/${report.id}`}
+                  href={`/reports/runs/${report.id}`}
                   className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {report.result === 'failed' ? (
@@ -328,7 +328,7 @@ function RecentReports({
             description="Finished runs and their reports will appear here."
             action={
               <ProjectsButton
-                href="/reports/delivery"
+                href="/reports/runs"
                 variant="ghost"
                 size="sm"
               >
@@ -402,18 +402,20 @@ export function HomeDashboard({
             ) : null}
             <ul className="space-y-3">
               {liveAgents.map((session) => (
-                <AgentSessionRow
-                  key={session.id}
-                  session={session}
-                  now={agents.now}
-                  projectName={
-                    projects.find((project) => project.id === session.projectId)
-                      ?.name
-                  }
-                  onSelect={(id) => {
-                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                  }}
-                />
+                <li key={session.id} className="min-w-0">
+                  <AgentSessionRow
+                    session={session}
+                    now={agents.now}
+                    projectName={
+                      projects.find(
+                        (project) => project.id === session.projectId
+                      )?.name
+                    }
+                    onSelect={(id) => {
+                      window.location.href = `/agents?session=${encodeURIComponent(id)}`
+                    }}
+                  />
+                </li>
               ))}
             </ul>
           </div>

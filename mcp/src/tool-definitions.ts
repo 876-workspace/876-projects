@@ -659,7 +659,7 @@ export function registerProjectTools(
     'goals_list',
     {
       description:
-        'List Goals with optional project and status filters. Omit projectId to list across the organization. Goals group Issues by delivery result; Cycles group work by time.',
+        'List Goals with optional project and status filters. Omit projectId to list across the organization. Goals group Issues by result; Cycles group work by time.',
       inputSchema: goalsListSchema,
       outputSchema: goalsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -672,7 +672,7 @@ export function registerProjectTools(
     'goal_get',
     {
       description:
-        'Retrieve one Goal by ID with member issues and record attachments. A Goal groups Issues by delivery result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
+        'Retrieve one Goal by ID with member issues and record attachments. A Goal groups Issues by result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
       inputSchema: goalGetSchema,
       outputSchema: goalGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -923,7 +923,7 @@ export function registerProjectTools(
     'repositories_create',
     {
       description:
-        'Register a repository for delivery runs. Requires the projects:write scope.',
+        'Register a repository for runs. Requires the projects:write scope.',
       inputSchema: repositoriesCreateSchema,
       outputSchema: repositoryOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -977,7 +977,7 @@ export function registerProjectTools(
     'issue_delivery_projection',
     {
       description:
-        'Read the delivery projection for one issue: workflow state, derived delivery state, durable evidence (runs, pull requests, checks, tasks, reports), acceptance posture, declared scope, unattributed candidates, drift, and an advisory recommended transition. Read-only; it never mutates workflow state.',
+        'Read the Run projection for one issue: workflow state, derived run state, durable evidence (runs, pull requests, checks, tasks, reports), acceptance posture, declared scope, unattributed candidates, drift, and an advisory recommended transition. Read-only; it never mutates workflow state.',
       inputSchema: deliveryProjectionSchema,
       outputSchema: deliveryProjectionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

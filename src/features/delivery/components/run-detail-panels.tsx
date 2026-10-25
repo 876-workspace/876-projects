@@ -84,7 +84,7 @@ function pageHref(
   const key = section === 'reports' ? 'reportCursor' : 'activityCursor'
   if (cursor) params.set(key, cursor)
   else params.delete(key)
-  return `/delivery/runs/${encodeURIComponent(runId)}?${params.toString()}#${section}`
+  return `/runs/${encodeURIComponent(runId)}?${params.toString()}#${section}`
 }
 
 function safeDevelopmentUrl(url: string) {
@@ -343,7 +343,7 @@ export function RunPlanPanel({
         )}
       </ResultRegion>
       <ProjectsCard>
-        <ProjectsSectionHeading title="Delivery targets" />
+        <ProjectsSectionHeading title="Run targets" />
         {run.targets.length ? (
           <ul className="text-fg text-small list-disc space-y-1 pl-5">
             {run.targets.map((target) => (
@@ -555,7 +555,7 @@ export function RunReportsPanel({
                   <li key={report.id}>
                     <ProjectsCard>
                       <Link
-                        href={`/reports/delivery/${report.id}`}
+                        href={`/reports/runs/${report.id}`}
                         className={`${linkClass} text-fg font-medium`}
                       >
                         {report.title}
@@ -753,7 +753,7 @@ export function RunDevelopmentPanel({
                       {link.state ? ` · ${link.state}` : ''}
                       {link.executionId ? (
                         <Link
-                          href={`/delivery/executions/${link.executionId}`}
+                          href={`/runs/executions/${link.executionId}`}
                           className={`${linkClass} ml-3`}
                         >
                           Execution
@@ -782,7 +782,7 @@ export function RunActivityPanel({
     <div className="flex flex-col gap-4">
       <ResultRegion
         result={activity}
-        title="Delivery activity could not be loaded"
+        title="Run activity could not be loaded"
       >
         {(data) => (
           <div className="flex flex-col gap-4">
@@ -875,7 +875,7 @@ export function RunTabs({
 
   return (
     <div className="min-w-0">
-      <nav aria-label="Delivery run sections" className="mt-4 min-w-0">
+      <nav aria-label="Run sections" className="mt-4 min-w-0">
         <div className="border-line grid grid-cols-5 border-b sm:hidden">
           {sectionGroups.map((group) => {
             const active = group.key === activeGroup.key

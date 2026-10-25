@@ -48,7 +48,7 @@ describe('Composed report guards', () => {
     }
   })
 
-  it('keeps single-module guards on the index and AI delivery views', () => {
+  it('keeps single-module guards on the index and AI runs views', () => {
     expect(guardedModulesOf('app/(app)/reports/page.tsx')).toEqual(['reports'])
     expect(guardedPermissionOf('app/(app)/reports/page.tsx')).toBe(
       'projects.view'

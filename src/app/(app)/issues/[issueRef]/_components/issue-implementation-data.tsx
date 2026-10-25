@@ -111,7 +111,7 @@ export async function IssueImplementationData({
                 </p>
               ) : null}
               <Link
-                href={`/delivery/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
+                href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
                 className="focus-visible:outline-info text-fg text-small mt-2 inline-flex min-h-8 items-center rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 View run details

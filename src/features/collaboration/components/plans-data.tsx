@@ -29,7 +29,7 @@ function targetHref(link: DocumentLink) {
   if (link.targetType === 'issue') return `/issues/${id}`
   if (link.targetType === 'goal') return `/goals/${id}`
   if (link.targetType === 'project') return `/projects/${id}`
-  if (link.targetType === 'run') return `/delivery/runs/${id}`
+  if (link.targetType === 'run') return `/runs/${id}`
   if (link.targetType === 'capture') return '/inbox?status=promoted'
   return null
 }
@@ -325,7 +325,7 @@ export async function PlanData({
                 <li key={run.id}>
                   <Link
                     className={`${linkClass} break-all`}
-                    href={`/delivery/runs/${encodeURIComponent(run.id)}`}
+                    href={`/runs/${encodeURIComponent(run.id)}`}
                   >
                     {run.id}
                   </Link>
@@ -360,7 +360,7 @@ export async function PlanData({
                     {revision.authorExecutionId ? (
                       <Link
                         className={linkClass}
-                        href={`/delivery/executions/${encodeURIComponent(revision.authorExecutionId)}`}
+                        href={`/runs/executions/${encodeURIComponent(revision.authorExecutionId)}`}
                       >
                         Agent execution
                       </Link>

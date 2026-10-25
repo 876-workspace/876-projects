@@ -49,12 +49,12 @@ it('passes tenant filters and renders historical summary navigation without bodi
   )
   expect(screen.getByRole('link', { name: 'Retry review' })).toHaveAttribute(
     'href',
-    '/reports/delivery/report'
+    '/reports/runs/report'
   )
   expect(screen.getByText(/Historical model/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Older reports' })).toHaveAttribute(
     'href',
-    '/reports/delivery?result=failed&q=retry&startingAfter=report'
+    '/reports/runs?result=failed&q=retry&startingAfter=report'
   )
 })
 it('rejects invalid query before making an API request', async () => {
@@ -90,7 +90,7 @@ it('distinguishes empty results from API failure', async () => {
       searchParams: Promise.resolve({}),
     })
   )
-  expect(screen.getByText('Delivery reports unavailable')).toBeInTheDocument()
+  expect(screen.getByText('Run reports unavailable')).toBeInTheDocument()
   expect(
     screen.queryByText('No reports match these filters')
   ).not.toBeInTheDocument()

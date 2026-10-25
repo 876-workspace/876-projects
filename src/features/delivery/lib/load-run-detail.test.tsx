@@ -183,16 +183,16 @@ describe('standalone run detail', () => {
       />
     )
     expect(
-      screen.getByRole('navigation', { name: 'Delivery run sections' })
+      screen.getByRole('navigation', { name: 'Run sections' })
     ).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Reports' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'Reports' })[0]).toHaveAttribute(
       'href',
-      '/delivery/runs/run?section=reports&activityCursor=event-9#reports'
+      '/runs/run?section=reports&activityCursor=event-9#reports'
     )
     expect(screen.getByRole('link', { name: 'Report title' })).toHaveAttribute(
       'href',
-      '/reports/delivery/report-1'
+      '/reports/runs/report-1'
     )
     expect(
       screen.getByRole('link', { name: 'Older reports' }).getAttribute('href')
@@ -211,7 +211,7 @@ describe('standalone run detail', () => {
       })
     )
     expect(
-      screen.getByText('Delivery run could not be loaded')
+      screen.getByText('Run could not be loaded')
     ).toBeInTheDocument()
   })
   it('retains safe development evidence and rejects unsafe links', async () => {
@@ -306,7 +306,7 @@ describe('standalone run detail', () => {
     )
     expect(
       screen.getByRole('link', { name: 'step status changed' })
-    ).toHaveAttribute('href', '/delivery/runs/run?section=steps#steps')
+    ).toHaveAttribute('href', '/runs/run?section=steps#steps')
     expect(screen.getByText('System · running → completed')).toBeInTheDocument()
     expect(screen.queryByText('SECRET RAW LOG')).not.toBeInTheDocument()
   })

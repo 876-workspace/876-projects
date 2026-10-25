@@ -4,12 +4,12 @@ import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 
 function subjectHref(event: DeliveryEvent) {
   if (event.subjectType === 'execution')
-    return `/delivery/executions/${event.subjectId}`
+    return `/runs/executions/${event.subjectId}`
   if (event.subjectType === 'report')
-    return `/reports/delivery/${event.subjectId}`
-  if (event.subjectType === 'run') return `/delivery/runs/${event.runId}`
+    return `/reports/runs/${event.subjectId}`
+  if (event.subjectType === 'run') return `/runs/${event.runId}`
   if (event.subjectType === 'delegation-token')
-    return `/delivery/runs/${event.runId}?section=executions#executions`
+    return `/runs/${event.runId}?section=executions#executions`
   const sections = {
     step: 'steps',
     task: 'tasks',
@@ -19,7 +19,7 @@ function subjectHref(event: DeliveryEvent) {
     'development-link': 'development',
   } as const
   const section = sections[event.subjectType]
-  return `/delivery/runs/${event.runId}?section=${section}#${section}`
+  return `/runs/${event.runId}?section=${section}#${section}`
 }
 
 export function ActivityTimeline({
@@ -86,7 +86,7 @@ export function ActivityTimeline({
             <p className="text-fg-muted mt-1">
               {event.actorExecutionId ? (
                 <Link
-                  href={`/delivery/executions/${event.actorExecutionId}`}
+                  href={`/runs/executions/${event.actorExecutionId}`}
                   className={linkClass}
                 >
                   {actor}
