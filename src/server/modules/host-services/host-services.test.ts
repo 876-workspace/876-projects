@@ -49,12 +49,10 @@ describe('host service routes on the assembled Projects API', () => {
   })
 
   it('forwards the original session and organization without replacing user authority', async () => {
-    const list = vi
-      .fn()
-      .mockResolvedValue({
-        data: null,
-        error: { code: 'organization/forbidden', message: 'Access denied.' },
-      })
+    const list = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: 'organization/forbidden', message: 'Access denied.' },
+    })
     const factory = vi.fn().mockReturnValue({ members: { list } })
     setProvidersForTest({
       identity: { ...providers.identity, createHostWorkspaceClient: factory },
@@ -73,6 +71,51 @@ describe('host service routes on the assembled Projects API', () => {
     })
   })
 
+  it.each([
+    ['auth/forbidden', 403],
+    ['api-key/boundary-denied', 403],
+    ['organization/not-found', 404],
+    ['service-auth/credential-rejected', 401],
+  ])('answers operation error %s with HTTP %i', async (code, status) => {
+    const list = vi
+      .fn()
+      .mockResolvedValue({ data: null, error: { code, message: 'Denied.' } })
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        createHostWorkspaceClient: vi
+          .fn()
+          .mockReturnValue({ members: { list } }),
+      },
+    })
+    const response = await request(createApp())
+      .post('/v1/host/workspace/members/list')
+      .set('x-876-service-token', 'host')
+      .send(['org_1'])
+    expect(response.status).toBe(status)
+    expect(response.body.data).toBeNull()
+    expect(response.body.error).toMatchObject({ code, message: 'Denied.' })
+  })
+
+  it('keeps successful operations at 200 with an unchanged body', async () => {
+    const body = { data: [{ id: 'member_1' }], error: null }
+    const list = vi.fn().mockResolvedValue(body)
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        createHostWorkspaceClient: vi
+          .fn()
+          .mockReturnValue({ members: { list } }),
+      },
+    })
+    const response = await request(createApp())
+      .post('/v1/host/workspace/members/list')
+      .set('x-876-service-token', 'host')
+      .send(['org_1'])
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual(body)
+  })
+
   it('rejects invalid input before invoking the provider', async () => {
     const factory = vi.fn()
     setProvidersForTest({ storage: { createClient: factory } })
@@ -85,18 +128,16 @@ describe('host service routes on the assembled Projects API', () => {
   })
 
   it('limits token bootstrap to the Projects audience and presents the caller key', async () => {
-    const exchange = vi
-      .fn()
-      .mockResolvedValue({
-        status: 401,
-        payload: {
-          data: null,
-          error: {
-            code: 'service-auth/credential-rejected',
-            message: 'Service credential rejected.',
-          },
+    const exchange = vi.fn().mockResolvedValue({
+      status: 401,
+      payload: {
+        data: null,
+        error: {
+          code: 'service-auth/credential-rejected',
+          message: 'Service credential rejected.',
         },
-      })
+      },
+    })
     setProvidersForTest({
       identity: {
         ...providers.identity,
