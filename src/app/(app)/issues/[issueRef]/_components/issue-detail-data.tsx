@@ -173,6 +173,8 @@ export async function IssueDetailData({
           parentIssue={parentResult.data}
           issuesHref="/issues"
           editHref={editHref}
+          canEdit={canEdit}
+          revision={issue.revision}
           mobileOverflow={
             <DropdownMenuTrigger
               aria-label="More issue actions"
@@ -198,6 +200,7 @@ export async function IssueDetailData({
                 issueRef={issue.identifier}
                 currentStatus={issue.status}
                 variant="compact"
+                revision={issue.revision}
                 statuses={(statesResult.data?.data ?? []).map((state) => ({
                   key: state.key,
                   label: state.name,
@@ -229,6 +232,7 @@ export async function IssueDetailData({
                 issueRef={issue.identifier}
                 currentStatus={issue.status}
                 variant="compact"
+                revision={issue.revision}
                 statuses={(statesResult.data?.data ?? []).map((state) => ({
                   key: state.key,
                   label: state.name,
@@ -417,6 +421,12 @@ export async function IssueDetailData({
             <IssueMetaRail
               {...detailProps}
 
+              editable={{
+                canEdit,
+                issueRef: issue.identifier,
+                revision: issue.revision,
+                currentUserId: userId,
+              }}
               externalTracking={
                 <Suspense
                   fallback={

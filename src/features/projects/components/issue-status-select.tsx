@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import {
+  currentIssueRevision,
+  recordIssueRevision,
+} from './issue-property-mutation.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -21,6 +25,7 @@ type Props = {
   currentStatus: string
   statuses: readonly IssueStatusOption[]
   canEdit: boolean
+  revision?: number
   variant?: 'compact'
   className?: string
 }
@@ -36,6 +41,7 @@ export function IssueStatusSelect({
   currentStatus,
   statuses,
   canEdit,
+  revision,
   variant = 'compact',
   className = '',
 }: Props) {
@@ -67,6 +73,9 @@ export function IssueStatusSelect({
       ...(withComment && withComment.trim() !== ''
         ? { comment: withComment.trim() }
         : {}),
+      ...(revision === undefined
+        ? {}
+        : { expectedRevision: currentIssueRevision(issueRef, revision) }),
     })
     setPending(false)
     if (result.error || !result.data) {
@@ -83,6 +92,7 @@ export function IssueStatusSelect({
       toast.error("Couldn't change status. Try again.")
       return
     }
+    recordIssueRevision(issueRef, result.data.revision)
     setSelected(nextStatus)
     setRetryStatus(null)
     setComment('')

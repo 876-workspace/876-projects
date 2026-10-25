@@ -1,6 +1,13 @@
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import {
+  IssueAssigneeControl,
+  IssueDueDateControl,
+  IssueEstimateControl,
+  IssueLabelsControl,
+  IssuePriorityControl,
+} from '@/features/projects/components/issue-property-controls'
 import { useId, type ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
@@ -30,6 +37,13 @@ function initials(name: string): string {
     .toUpperCase()
 }
 
+export type IssueMetaRailEditable = {
+  canEdit: boolean
+  issueRef: string
+  revision: number
+  currentUserId: string
+}
+
 /**
  * Projects-native issue facts rail. Replaces the shared IssueMetaRail.
  */
@@ -39,12 +53,14 @@ export function IssueMetaRail({
   userLabels = {},
   projectHref,
   externalTracking = <span className="text-fg-muted">Not linked</span>,
+  editable,
 }: {
   issue: Issue
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
   projectHref?: string
   externalTracking?: ReactNode
+  editable?: IssueMetaRailEditable
 }) {
   const typeName = issue.type?.name ?? issue.typeKey
   const typeValue = typeName
@@ -86,9 +102,34 @@ export function IssueMetaRail({
     dueUtcDay !== null &&
     dueUtcDay < currentUtcDay &&
     issue.state?.category !== 'completed'
-  const rows: [string, ReactNode][] = [
-    ['Project', project],
-    ['Assignee', assignee],
+  const rows: [string, ReactNode][] = [['Project', project]]
+  if (editable)
+    rows.push([
+      'Priority',
+      <IssuePriorityControl
+        key="priority"
+        issueRef={editable.issueRef}
+        revision={editable.revision}
+        canEdit={editable.canEdit}
+        priority={issue.priority}
+      />,
+    ])
+  rows.push(
+    [
+      'Assignee',
+      editable ? (
+        <IssueAssigneeControl
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          assigneeUserId={issue.assigneeUserId}
+          userLabels={userLabels}
+          currentUserId={editable.currentUserId}
+        />
+      ) : (
+        assignee
+      ),
+    ],
     [
       'Creator',
       issue.creatorActorType === 'agent'
@@ -101,17 +142,48 @@ export function IssueMetaRail({
     ],
     [
       'Due date',
-      <span key="due-date">
-        {formatDate(issue.dueDate)}
-        {isOverdue ? <span className="text-bad ml-1">Overdue</span> : null}
-      </span>,
+      editable ? (
+        <IssueDueDateControl
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          dueDate={issue.dueDate}
+          stateCategory={issue.state?.category}
+        />
+      ) : (
+        <span key="due-date">
+          {formatDate(issue.dueDate)}
+          {isOverdue ? <span className="text-bad ml-1">Overdue</span> : null}
+        </span>
+      ),
     ],
-    ['Estimate', issue.estimate === null ? '—' : `${issue.estimate} points`],
+    [
+      'Estimate',
+      editable ? (
+        <IssueEstimateControl
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          estimate={issue.estimate}
+        />
+      ) : issue.estimate === null ? (
+        '—'
+      ) : (
+        `${issue.estimate} points`
+      ),
+    ],
     ['Started', formatDate(issue.startedAt)],
     ['Type', typeValue],
     [
       'Labels',
-      issue.labels.length ? (
+      editable ? (
+        <IssueLabelsControl
+          issueRef={editable.issueRef}
+          revision={editable.revision}
+          canEdit={editable.canEdit}
+          labels={issue.labels}
+        />
+      ) : issue.labels.length ? (
         <span className="flex flex-wrap justify-end gap-x-2 gap-y-0.5">
           {issue.labels.map((label) => (
             <span
@@ -144,8 +216,8 @@ export function IssueMetaRail({
             ],
           ]
     }),
-    ['GitHub', externalTracking],
-  ]
+    ['GitHub', externalTracking]
+  )
   return (
     <section data-issue-details-card aria-labelledby={titleId}>
       <h2
