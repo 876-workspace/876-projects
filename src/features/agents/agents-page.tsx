@@ -8,6 +8,8 @@ import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-stat
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
 import { isLiveSession } from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
+import { toPresenceExecution } from './presence/adapter'
+import { LiveTodos } from './presence/live-todos'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -27,10 +29,11 @@ export function agentSessionsQuery(filters: AgentFilters) {
 const pollInterval = () => 5000
 export const AgentSessionRow = AgentPresenceCard
 
-function SessionDetails({ session }: { session: AgentSession }) {
+function SessionDetails({ session, now }: { session: AgentSession; now: number }) {
+  const owner = toPresenceExecution(session, now)
   return (
     <section aria-label="Selected agent session" className="space-y-3">
-      <h2 className="text-fg font-medium">{session.title}</h2>
+      <h2 className="text-fg font-medium">{owner.title}</h2>
       {session.note ? (
         <p className="text-fg-muted text-sm whitespace-pre-wrap">
           {session.note}
@@ -41,32 +44,8 @@ function SessionDetails({ session }: { session: AgentSession }) {
           {session.summary}
         </p>
       ) : null}
-      <h3 className="text-fg-muted text-xs">Plan tasks</h3>
       {session.tasks?.length ? (
-        <ol className="space-y-2">
-          {[...session.tasks]
-            .sort((a, b) => a.position - b.position)
-            .map((task) => (
-              <li key={task.id} className="text-fg flex gap-2 text-sm">
-                <span role="img" aria-label={task.status}>
-                  {
-                    { done: '✓', in_progress: '◉', pending: '○', skipped: '−' }[
-                      task.status
-                    ]
-                  }
-                </span>
-                <span
-                  className={
-                    task.status === 'done' || task.status === 'skipped'
-                      ? 'text-fg-subtle line-through'
-                      : ''
-                  }
-                >
-                  {task.title}
-                </span>
-              </li>
-            ))}
-        </ol>
+        <LiveTodos todos={owner.todos} owner={owner} />
       ) : (
         <p className="text-fg-subtle text-sm">No plan tasks reported.</p>
       )}
@@ -148,6 +127,7 @@ export function AgentsPage({
     return () => controller.abort()
   }, [selectedId, live.data])
   const roots = live.data
+    .filter((session) => session.parentId === null && session.rootId === session.id)
     .filter(
       (session) => filters.state !== 'live' || isLiveSession(session, live.now)
     )
@@ -234,7 +214,7 @@ export function AgentsPage({
               description="Select the session again to retry."
             />
           ) : detail ? (
-            <SessionDetails session={detail} />
+            <SessionDetails session={detail} now={live.now} />
           ) : (
             <p role="status" className="text-fg-muted text-sm">
               Loading agent session…

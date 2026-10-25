@@ -128,7 +128,7 @@ async function handle(
     if (!parentSessionId && !projectId && !projectKey) return
     const started = await api.start({
       title: title.slice(0, 200),
-      ...(plan ? { plan } : {}),
+      ...(plan ? { plan, stage: 'planning' as const } : {}),
       ...(parentSessionId ? { parentSessionId } : projectId ? { projectId } : { projectKey }),
       identity: identityOf(harness, state),
     })
@@ -147,7 +147,8 @@ async function handle(
       await save()
       const parent = state.parentNativeId ? await readState(homeDir, state.parentNativeId) : null
       if (state.parentNativeId && !parent?.sessionId) return ''
-      await ensureSession(`${harness} session`, parent?.sessionId)
+      // Connection establishment discovers identity; only work creates presence.
+      if (parent?.sessionId) await ensureSession('Delegated work', parent.sessionId)
       if (api && state.sessionId) await api.update(state.sessionId, { identity: identityOf(harness, state) })
       if (state.sessionId)
         return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
@@ -155,8 +156,8 @@ async function handle(
     }
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
-      await ensureSession(`${harness} session`)
       if (!state.sessionId || !api) return ''
+      await api.update(state.sessionId, {})
       return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
     }
     case 'identity': {

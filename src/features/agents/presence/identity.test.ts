@@ -9,6 +9,22 @@ describe('resolvePresenceIdentity', () => {
   it.each([
     [
       'claude-code',
+      'gpt-6.1-stealth',
+      'harnesses/claude-code',
+      'providers/openai',
+      'Claude Code',
+      'GPT 6.1 Stealth',
+    ],
+    [
+      'claude-code',
+      'Claude Opus 5 5',
+      'harnesses/claude-code',
+      'providers/anthropic',
+      'Claude Code',
+      'Claude Opus 5.5',
+    ],
+    [
+      'claude-code',
       'claude-sonnet-5-5',
       'harnesses/claude-code',
       'providers/anthropic',
@@ -64,6 +80,11 @@ describe('resolvePresenceIdentity', () => {
     expect(id.modelName).toBeNull()
     expect(id.modelIconKey).toBeNull()
     expect(id.harnessName).toBe('Unknown harness')
+  })
+  it('keeps a pre-release provider namespace and uses a generic model mark', () => {
+    expect(resolvePresenceIdentity({ harness: 'codex', model: 'secret-labs/stealth-v7-preview' })).toMatchObject({
+      modelName: 'Secret Labs/stealth V7 Preview', modelIconKey: null,
+    })
   })
 })
 

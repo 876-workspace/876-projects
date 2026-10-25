@@ -8,7 +8,7 @@ import { resolveBrandIcon } from '@876/projects/shared/ai-branding/resolver'
  * Presentation identity for a reported (harness, model) pair. Reported values
  * are free text from many harnesses ("codex", "claude-sonnet-5-5",
  * "opencode/glm-5.3-flash-free"), so this layers lenient matching over the
- * canonical branding resolver and never returns raw ids as display names.
+ * canonical branding resolver, preserving unknown model identifiers.
  */
 export type PresenceIdentity = {
   harnessName: string
@@ -39,10 +39,11 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
   [/open[-\s]?code/i, 'opencode'],
   [/gemini/i, 'gemini-cli'],
   [/cursor/i, 'cursor'],
+  [/command[-\s]?code/i, 'command-code'],
 ]
 
 const ACRONYMS = new Set(['gpt', 'glm', 'xai', 'ai'])
-const GENERIC = /^(general[-\s]?purpose|default|unknown|agent|subagent)$/i
+const GENERIC = /^(general[-\s]?purpose|default|unknown|agent|subagent|orchestrator|explore|worker|agent session|.* session)$/i
 
 const harnessLabels: Record<string, string> = {
   'claude-code': 'Claude Code',
@@ -53,7 +54,7 @@ const harnessLabels: Record<string, string> = {
 
 /** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; drops vendor prefix and dates. */
 export function prettifyModelName(raw: string): string {
-  const stem = raw.trim().replace(/^[\w.-]+\//, '')
+  const stem = raw.trim().replace(/^(anthropic|openai|opencode|google)\//i, '')
   const tokens = stem
     .split(/[-_\s]+/)
     .filter((token) => token && !/^\d{8}$/.test(token))
@@ -107,7 +108,7 @@ export function resolvePresenceIdentity({
 
   const hasModel = rawModel.length > 0 && !isGenericAgentName(rawModel)
   const iconKey = hasModel
-    ? (base.model.iconKey ?? firstMatch(PROVIDER_PATTERNS, rawModel))
+    ? (firstMatch(PROVIDER_PATTERNS, rawModel) ?? base.model.iconKey)
     : null
   return {
     harnessName,

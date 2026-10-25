@@ -23,6 +23,7 @@ export interface HookSessionApi {
   start(input: {
     title: string
     plan?: string[]
+    stage?: 'planning' | 'implementing'
     projectId?: string
     projectKey?: string
     parentSessionId?: string

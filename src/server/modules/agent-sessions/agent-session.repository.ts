@@ -2,6 +2,16 @@ import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { sessionInclude } from './agent-session.mapper.js'
 
+// Include launcher-created workers and roots whose session metadata is absent.
+// Session-enabled Runs are the boundary; a partial row set can invent roots.
+const sessionRun = {
+  executions: { some: { sessionTitle: { not: null } } },
+} satisfies Prisma.RunWhereInput
+const sessionExecution = {
+  run: sessionRun,
+  OR: [{ sessionTitle: { not: null } }, { startedAt: { not: null } }],
+} satisfies Prisma.ExecutionWhereInput
+
 export const transaction = <T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ) => prisma.$transaction(work, { maxWait: 10_000, timeout: 15_000 })
@@ -11,7 +21,7 @@ export const listRun = (
   runId: string
 ) =>
   tx.execution.findMany({
-    where: { tenantId, runId, sessionTitle: { not: null } },
+    where: { tenantId, runId, ...sessionExecution },
     include: sessionInclude,
   })
 export const retrieve = (
@@ -20,12 +30,12 @@ export const retrieve = (
   id: string
 ) =>
   tx.execution.findFirst({
-    where: { tenantId, id, sessionTitle: { not: null } },
+    where: { tenantId, id, ...sessionExecution },
     include: sessionInclude,
   })
 export const list = (tx: Prisma.TransactionClient, tenantId: string) =>
   tx.execution.findMany({
-    where: { tenantId, sessionTitle: { not: null } },
+    where: { tenantId, ...sessionExecution },
     include: sessionInclude,
   })
 export const reports = (
@@ -49,12 +59,68 @@ export const reports = (
       submittedAt: true,
     },
   })
+
+/** Lazy reconciliation: database predicates protect concurrent fresh activity. */
+export async function reconcile(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint
+) {
+  const open = {
+    tenantId,
+    run: sessionRun,
+    finishedAt: null,
+    sessionOutcome: null,
+    status: 'running',
+  }
+  const cutoff = timestamp - 60n * 60n
+  await tx.execution.updateMany({
+    where: {
+      ...open,
+      OR: [
+        { lastServerActivityAt: { lte: cutoff } },
+        { lastServerActivityAt: null, startedAt: { lte: cutoff } },
+        { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+      ],
+    },
+    data: {
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: timestamp,
+      updatedAt: timestamp,
+      reportSummary: 'Auto-ended after one hour without server activity.',
+    },
+  })
+  await tx.execution.updateMany({
+    where: {
+      ...open,
+      run: {
+        ...sessionRun,
+        issue: {
+          OR: [
+            { completedAt: { not: null } },
+            { canceledAt: { not: null } },
+            { archivedAt: { not: null } },
+            { deletedAt: { not: null } },
+          ],
+        },
+      },
+    },
+    data: {
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: timestamp,
+      updatedAt: timestamp,
+      reportSummary: 'Ended because the issue is closed.',
+    },
+  })
+}
 export async function touch(tenantId: string, id: string) {
   await prisma.execution.updateMany({
     where: {
       tenantId,
       id,
-      sessionTitle: { not: null },
+      run: sessionRun,
       finishedAt: null,
       status: 'running',
     },

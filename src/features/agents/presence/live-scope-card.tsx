@@ -63,6 +63,7 @@ export function LiveScopeCard({
   const hasDetails =
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
+    children.length > 0 ||
     earlier.some(isFinished)
 
   const titleNode = model.destination ? (
@@ -159,7 +160,7 @@ export function LiveScopeCard({
 
         {orchestrated ? (
           <div className="flex min-w-0 items-center gap-3">
-            <span aria-hidden className="flex shrink-0 gap-1.5">
+            <span aria-hidden className="flex shrink-0 -space-x-1">
               {children.slice(0, 5).map((child) => (
                 <AgentAvatar key={child.id} execution={child} size="sm" />
               ))}
@@ -208,11 +209,6 @@ export function LiveScopeCard({
           </section>
         ) : null}
 
-        {orchestrated && shape === 'chain' ? (
-          <WorkerTimeline executions={children} now={now} onSelect={onSelect} />
-        ) : orchestrated ? (
-          <LiveWorkers executions={children} now={now} onSelect={onSelect} />
-        ) : null}
       </div>
 
       {hasDetails ? (
@@ -221,7 +217,12 @@ export function LiveScopeCard({
             {model.summary?.trim() ? (
               <p className="text-fg-muted text-sm">{model.summary}</p>
             ) : null}
-            <LiveTodos todos={model.todos} />
+            {lead ? <LiveTodos todos={model.todos} owner={lead} /> : null}
+            {orchestrated && shape === 'chain' ? (
+              <WorkerTimeline executions={children} now={now} onSelect={onSelect} />
+            ) : orchestrated ? (
+              <LiveWorkers executions={children} now={now} onSelect={onSelect} />
+            ) : null}
             <EarlierAgents executions={earlier} now={now} onSelect={onSelect} />
           </div>
         </Collapse>

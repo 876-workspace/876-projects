@@ -102,15 +102,17 @@ function assignmentTitle(session: AgentSession): string {
     title &&
     !placeholder &&
     !isGenericAgentName(title) &&
+    title.toLowerCase() !== session.identity.role?.toLowerCase() &&
     !raw.includes(title.toLowerCase())
   )
     return title
-  return session.currentTask?.trim() || session.identity.role || 'Agent session'
+  return session.currentTask?.trim() || `${resolvePresenceIdentity({ harness: session.identity.harness.value }).harnessName} · ${session.issueKey ?? 'Work'}`
 }
 
 /** A root session is live work only while not ended. */
 export function isLiveSession(session: AgentSession, now: number): boolean {
-  return agentSessionState(session, now * 1000) !== 'ended'
+  const state = agentSessionState(session, now * 1000)
+  return session.parentId === null && session.rootId === session.id && session.state !== 'ended' && !session.outcome && (state === 'active' || state === 'idle')
 }
 
 export function toPresenceExecution(
@@ -118,7 +120,7 @@ export function toPresenceExecution(
   now: number,
   depth: number = session.depth
 ): PresenceExecution {
-  const state = STATE_MAP[agentSessionState(session, now * 1000)]
+  const state = session.outcome || session.state === 'ended' ? 'ended' : STATE_MAP[agentSessionState(session, now * 1000)]
   const identity = resolvePresenceIdentity({
     harness: session.identity.harness.value,
     model: session.identity.model.value,
@@ -171,7 +173,7 @@ const STAGE_PHASE: Record<
   verifying: { label: 'Verifying', tone: 'good' },
   reviewing: { label: 'Reviewing', tone: 'neutral' },
   blocked: { label: 'Blocked', tone: 'bad' },
-  waiting: { label: 'Waiting', tone: 'neutral' },
+  waiting: { label: 'Waiting on you', tone: 'neutral' },
 }
 
 /** Maps an agent-session tree to the props the restored Live card expects. */

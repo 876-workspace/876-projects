@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { CheckCircle, Loader2Icon, Minus } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
-import type { PresenceTodo, PresenceTodoStatus } from './types'
+import type { PresenceExecution, PresenceTodo, PresenceTodoStatus } from './types'
+import { AgentAvatar } from './agent-row'
 
 const TODO_STATE = {
   pending: { label: 'Pending', icon: null, tone: 'text-fg-muted' },
@@ -34,11 +35,15 @@ function TaskTitle({ title }: { title: string }) {
 }
 
 /** Mounted only while the card is expanded. */
-export function LiveTodos({ todos }: { todos: PresenceTodo[] }) {
+export function LiveTodos({ todos, owner }: { todos: PresenceTodo[]; owner: PresenceExecution }) {
   if (!todos.length) return null
   return (
     <section aria-label="Todos" className="space-y-2">
-      <h4 className="text-fg text-base font-medium">Todos</h4>
+      <h4 className="text-fg flex items-center gap-2 text-base font-medium">
+        Todos
+        <AgentAvatar execution={owner} size="sm" />
+        <span className="text-fg-muted text-xs">{owner.title}</span>
+      </h4>
       <ul className="space-y-3">
         {todos.map((task) => {
           const completed = task.status === 'completed'
