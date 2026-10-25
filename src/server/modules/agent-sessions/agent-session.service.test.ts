@@ -495,6 +495,16 @@ Without Projects access, return report for orchestrator to save, then:
     generic.run.issue.title = 'Repair hierarchy'
     expect(sessionTree([generic])[0]?.title).toBe('Repair hierarchy')
   })
+  it('titles hook-started work by its task, never by the harness', () => {
+    const hooked = row('root', { sessionTitle: 'claude-code session' })
+    hooked.run.issue.title = 'claude-code session'
+    expect(sessionTree([hooked])[0]?.title).toBe('Untitled work')
+    hooked.assignedTasks = [
+      { ...hooked.assignedTasks[0], id: 't1', title: 'Ship it', status: 'completed', position: 1 },
+      { ...hooked.assignedTasks[0], id: 't2', title: 'Fix the live card', status: 'pending', position: 2 },
+    ] as typeof hooked.assignedTasks
+    expect(sessionTree([hooked])[0]?.title).toBe('Fix the live card')
+  })
   it('records activity on every successful update without relying on adapter headers', async () => {
     rows.push(row('root', { lastServerActivityAt: timestamp - 60n }))
     await service.update('org', 'root', {})

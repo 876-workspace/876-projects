@@ -98,15 +98,27 @@ function assignmentTitle(session: AgentSession): string {
   const placeholder = raw.some(
     (value) => value && title?.toLowerCase() === `${value} session`
   )
+  // Older servers fell back to "<harness> · <ISSUE-KEY>"; the card already
+  // shows both, so that is a placeholder too.
+  const legacy =
+    title === 'Untitled work' ||
+    Boolean(session.issueKey && title?.endsWith(` · ${session.issueKey}`))
   if (
     title &&
     !placeholder &&
+    !legacy &&
     !isGenericAgentName(title) &&
     title.toLowerCase() !== session.identity.role?.toLowerCase() &&
     !raw.includes(title.toLowerCase())
   )
     return title
-  return session.currentTask?.trim() || `${resolvePresenceIdentity({ harness: session.identity.harness.value }).harnessName} · ${session.issueKey ?? 'Work'}`
+  const tasks = [...(session.tasks ?? [])].sort((a, b) => a.position - b.position)
+  return (
+    session.currentTask?.trim() ||
+    tasks.find((task) => task.status === 'pending')?.title.trim() ||
+    tasks.findLast((task) => task.status === 'done')?.title.trim() ||
+    'Untitled work'
+  )
 }
 
 /** A root session is live work only while not ended. */
@@ -217,6 +229,8 @@ export function toPresenceCard(
     status,
     terminal,
     phase,
+    stage: terminal ? null : session.stage,
+    note: session.note?.trim() || null,
     shape: workflowShape(session),
     description: session.currentTask ?? session.note ?? 'Working',
     summary: session.summary,

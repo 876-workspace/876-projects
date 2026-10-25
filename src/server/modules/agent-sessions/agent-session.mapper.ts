@@ -20,6 +20,11 @@ const iso = (value: bigint | null) =>
   value === null ? null : new Date(Number(value) * 1000).toISOString()
 const placeholder =
   /^(agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown)$/i
+/**
+ * What the agent is working on: a real session or Issue title, else the task
+ * it is on (in progress, next pending, last done). Never the harness name:
+ * the card already shows the harness and the Issue key.
+ */
 function assignmentTitle(row: SessionRow): string {
   for (const title of [row.sessionTitle, row.run.issue.title]) {
     const trimmed = title?.trim()
@@ -29,7 +34,12 @@ function assignmentTitle(row: SessionRow): string {
       trimmed.toLowerCase() !== row.role?.toLowerCase()
     ) return trimmed
   }
-  return `${row.harnessKey ?? 'Unknown harness'} · ${row.run.issue.identifier ?? 'Work'}`
+  const tasks = row.assignedTasks
+  const task =
+    tasks.find((t) => t.status === 'in-progress' || t.status === 'in_progress') ??
+    tasks.find((t) => t.status === 'pending') ??
+    tasks.findLast((t) => t.status === 'completed')
+  return task?.title.trim() || 'Untitled work'
 }
 export function mapSession(
   row: SessionRow,
