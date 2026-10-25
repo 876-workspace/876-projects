@@ -1,13 +1,9 @@
 /**
- * @deprecated Time tracking in 876 Projects is superseded by the shared Time
- * service (`apps/time-api` + `@876/time`).
+ * Projects-owned time persistence and business rules. The local Time provider
+ * adapts the host contract to this service without an external Time API.
  *
- * The host (`apps/projects`) reads/writes exclusively through `@876/time`
- * with context `projects/work-item|project/<id>` and parent
- * `project/<projectId>`. These routes/tables are unused by the host.
- *
- * Tables are kept with no destructive migration. Removal condition: after all
- * environments backfilled and one release on Time.
+ * Hosted mode uses the shared Time service. Keep its records separate from
+ * these local tables; selecting a provider does not migrate historical data.
  */
 export * from './time.routes.js'
 export * from './time.service.js'

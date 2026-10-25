@@ -1,0 +1,111 @@
+// Self-hosted records are used only by explicitly selected local providers.
+model LocalResourceLink {
+  id           String @id
+  fileId       String
+  appId        String
+  resourceType String
+  resourceId   String
+  relation     String
+  createdBy    String
+  createdAt    Int
+  deleted      Boolean @default(false)
+  @@index([appId, resourceType, resourceId])
+  @@map("projects_local_resource_links")
+}
+
+model LocalUser {
+  id           String @id
+  email        String @unique
+  name         String
+  passwordHash String
+  active       Boolean @default(true)
+  memberships  LocalMembership[]
+  sessions     LocalSession[]
+  @@map("projects_local_users")
+}
+
+model LocalOrganization {
+  id          String @id
+  name        String
+  slug        String @unique
+  active      Boolean @default(true)
+  memberships LocalMembership[]
+  modules     LocalModule[]
+  flags       LocalFeatureFlag[]
+  sessions    LocalSession[]
+  @@map("projects_local_organizations")
+}
+
+model LocalMembership {
+  id             String @id
+  organizationId String
+  userId         String
+  role           String @default("member")
+  memberType     String @default("member")
+  active         Boolean @default(true)
+  permissions    String[]
+  organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([organizationId, userId])
+  @@map("projects_local_memberships")
+}
+
+model LocalModule {
+  organizationId String
+  key            String
+  enabled        Boolean @default(true)
+  organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@id([organizationId, key])
+  @@map("projects_local_modules")
+}
+
+model LocalFeatureFlag {
+  organizationId String
+  key            String
+  enabled        Boolean @default(false)
+  organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@id([organizationId, key])
+  @@map("projects_local_feature_flags")
+}
+
+model LocalSession {
+  id             String @id
+  userId         String
+  organizationId String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  user           LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([userId, organizationId])
+  @@map("projects_local_sessions")
+}
+
+model LocalWorkRecord {
+  id             String @id
+  organizationId String
+  kind           String
+  parentId       String?
+  data           Json
+  deleted        Boolean @default(false)
+  @@index([organizationId, kind, deleted, id])
+  @@map("projects_local_work_records")
+}
+
+model LocalInvoice {
+  id             String @id
+  organizationId String
+  idempotencyKey String
+  requestHash    String
+  data           Json
+  @@unique([organizationId, idempotencyKey])
+  @@map("projects_local_invoices")
+}
+
+model LocalFile {
+  id        String @id
+  actorUserId String
+  uploadId  String @unique
+  expiresAt DateTime
+  data      Json
+  @@map("projects_local_files")
+}

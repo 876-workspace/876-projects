@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "local:seed-admin": "tsx -C react-server --env-file-if-exists=.env scripts/seed-local-admin.ts",
     "teams:identity-audit": "tsx -C react-server --env-file-if-exists=.env scripts/audit-team-identities.ts",
     "teams:test-db": "tsx -C react-server scripts/test-teams-foundation.ts",
     "teams:migration-plan": "tsx -C react-server --env-file-if-exists=.env scripts/plan-team-migration.ts",

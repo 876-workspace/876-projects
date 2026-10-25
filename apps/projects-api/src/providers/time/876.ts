@@ -4,6 +4,7 @@ import { create876TimeOperatorClient } from '@876/time/operator'
 import { serviceCredential } from '../../platform/service-credential.js'
 
 export const time876: TimeProvider = {
+  kind: '876',
   get enabled() {
     return Boolean(process.env.TIME_API_URL?.trim())
   },
