@@ -14,7 +14,7 @@ export function ProjectsTable({
 }: {
   columns: ReadonlyArray<{
     key: string
-    header: string
+    header: ReactNode
     className?: string
     ariaLabel?: string
   }>
