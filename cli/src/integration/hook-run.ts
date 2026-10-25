@@ -97,6 +97,8 @@ export function contextOutput(
   })
 }
 
+const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
+
 async function handle(
   harness: HookHarness,
   event: HookEvent,
@@ -185,6 +187,9 @@ async function handle(
       if (!event.agentId && event.model) state.model = event.model
       if (!event.agentId && event.effort) state.effort = event.effort
       if (isSessionStartTool(event.toolName)) {
+        // Only a root start binds the caller; a child start (parent set) never touches the binding.
+        const input = (event.toolInput ?? {}) as { parent?: unknown; parentSessionId?: unknown }
+        if (input.parent || input.parentSessionId) return ''
         const id = extractSessionId(event.toolResponse)
         if (id) {
           if (event.agentId) state.children = { ...state.children, [event.agentId]: id }
@@ -226,6 +231,22 @@ async function handle(
     case 'subagent-start': {
       if (!api || !state.sessionId) return ''
       if (state.children?.[event.agentId]) return contextOutput(harness, event.kind, ACTIVE_LINE(state.children[event.agentId]!))
+      // Reuse an orchestrator-precreated worker (<=5 min old, not yet bound) instead of duplicating it.
+      const bound = new Set(Object.values(state.children ?? {}))
+      const reusable = (await api.listWorkers(state.sessionId).catch(() => []))
+        .filter((w) => !bound.has(w.id) && Date.now() - w.startedAt <= PRECREATED_WORKER_WINDOW_MS)
+        .sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))[0]
+      if (reusable) {
+        state.children = { ...state.children, [event.agentId]: reusable.id }
+        await save()
+        await api.update(reusable.id, { identity: {
+          harness,
+          ...(event.model ? { model: event.model } : {}),
+          ...(event.effort ? { reasoningEffort: event.effort } : {}),
+          source: 'observed',
+        } })
+        return contextOutput(harness, event.kind, ACTIVE_LINE(reusable.id))
+      }
       const child = await api.start({
         title: (event.agentType ?? 'subagent').slice(0, 200),
         parentSessionId: state.sessionId,

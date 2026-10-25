@@ -509,6 +509,14 @@ describe('handlers', () => {
     )
   })
 
+  it('issue_update structured output satisfies the tool output schema', async () => {
+    vi.spyOn(client.issues, 'update').mockResolvedValue({ data: mockIssue, error: null })
+    const { issueUpdateOutputSchema, issueCreateOutputSchema } = await import('./schemas.js')
+    const result = await handleIssueUpdate(client, config, { issue: 'CONSOLE-12', title: 'x' })
+    expect(issueUpdateOutputSchema.safeParse(result.structuredContent).success).toBe(true)
+    expect(issueCreateOutputSchema.safeParse(result.structuredContent).success).toBe(true)
+  })
+
   it('issues_list forwards the workKind filter', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {

@@ -32,6 +32,8 @@ export interface HookSessionApi {
     id: string,
     input: { title?: string; tasks?: HookTask[]; identity?: HookIdentity; note?: string }
   ): Promise<void>
+  /** Open worker children of a parent session, with start time (ms). */
+  listWorkers(parentId: string): Promise<{ id: string; startedAt: number }[]>
   /** Returns false when the session is already ended (or unknown). */
   isOpen(id: string): Promise<boolean>
   end(
@@ -100,6 +102,12 @@ export function createHookClient(
     },
     async update(id, input) {
       unwrap(await projectsFor(id).agentSessions.update(org, id, input, options()))
+    },
+    async listWorkers(parentId) {
+      const parent = unwrap(await projects.agentSessions.retrieve(org, parentId, options()))
+      return (parent.children ?? [])
+        .filter((c) => c.parentId === parentId && c.state !== 'ended' && c.endedAt == null && c.identity.role === 'worker')
+        .map((c) => ({ id: c.id, startedAt: Date.parse(c.startedAt) }))
     },
     async isOpen(id) {
       const result = await projects.agentSessions.retrieve(org, id, options())
