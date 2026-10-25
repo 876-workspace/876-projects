@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+import { briefKindSchema, reportContractSchema, type BriefKind } from './brief-kind.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
 import {
   projectIdentitySchema,
@@ -3956,6 +3957,7 @@ export const runTaskDeletedSchema = z.object({
 export type RunTaskDeleted = z.infer<typeof runTaskDeletedSchema>
 
 export const briefSchema = z.object({
+  kind: briefKindSchema.default('implementation'),
   object: z.literal('projects.brief'),
   id: z.string(),
   tenantId: z.string(),
@@ -3989,6 +3991,7 @@ export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
 export type BriefList = z.infer<typeof briefListSchema>
 export type CreateBriefInput = {
+  kind?: BriefKind
   key: string
   title: string
   bodyMarkdown: string
@@ -4005,6 +4008,7 @@ export type CreateBriefInput = {
   executionId?: string | null
 }
 export type UpdateBriefInput = {
+  kind?: BriefKind
   title?: string
   bodyMarkdown?: string
   objective?: string | null
@@ -4707,6 +4711,9 @@ export const runContextSchema = z.object({
 export type RunContext = z.infer<typeof runContextSchema>
 
 export const briefContextSchema = z.object({
+  comments: z.array(commentSchema).optional(),
+  predecessorReport: z.object({ id: z.string(), kind: z.string(), summary: z.string(), result: z.string().nullable() }).nullable().optional(),
+  reportContract: reportContractSchema.optional(),
   object: z.literal('projects.brief-context'),
   issue: issueSchema,
   run: runSchema,

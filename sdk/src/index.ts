@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './brief-kind.js'
 export { create876ProjectsClient } from './client.js'
 export { create876ProjectsClient as createProjectsClient } from './client.js'
 export { createProjectsServiceCredential } from './service-credential.js'

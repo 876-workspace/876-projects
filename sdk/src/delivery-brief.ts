@@ -1,3 +1,5 @@
+import { reportContract, type BriefKind } from './brief-kind.js'
+
 export type BriefMarkdownIssue = {
   identifier: string
   title: string
@@ -24,6 +26,7 @@ export type BriefMarkdownStep = {
 }
 
 export type BriefMarkdownBrief = {
+  kind?: BriefKind
   id: string
   key: string
   title: string
@@ -311,6 +314,12 @@ export function formatBrief(input: BriefInput): string {
     '',
     '## Report Contract',
     '',
+    `- Expected report kind: ${focus?.kind ?? 'implementation'}.`,
+    `- Required sections: ${reportContract(focus?.kind).requiredSections.join('; ')}.`,
+    ...(focus?.kind === 'research' ? [
+      '- Submit sources in artifactMetadata: { sources: [{ url, title, claim, verified: boolean }] }, with artifactType: "research-sources". Use HTTP(S) URLs and mark verification truthfully.',
+      '- Include an Unverified section even when empty and a recommendation. Zero sources are accepted and labeled unsourced.',
+    ] : []),
     '- Submit the execution report with `reportMarkdown`, `reportSummary`, and `reportResult` (completed, partial, or failed).',
     '- A completed report must reference the verification checks above and every acceptance criterion.',
     ...(capabilities.length > 0

@@ -1,4 +1,6 @@
 import { request } from '../request.js'
+import { type WorkflowTemplate } from '../brief-kind.js'
+import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
 import { issueDeliveryProjectionSchema } from '../issue-delivery-projection.js'
 import {
@@ -327,6 +329,9 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   const runs = {
+    applyWorkflow(organizationId: string, runId: string, template: WorkflowTemplate, options: RequestOptions = {}) {
+      return request(runtime, { method: 'POST', path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/workflow`, body: { template }, signal: options.signal }, z.array(briefSchema))
+    },
     list(
       organizationId: string,
       issueRef: string,
@@ -1403,6 +1408,9 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     reports: {
+      promote(organizationId: string, reportId: string, options: RequestOptions = {}) {
+        return request(runtime, { method: 'POST', path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}/promote`, body: {}, signal: options.signal }, docsApplyPatchResultSchema)
+      },
       list(
         organizationId: string,
         query: ListExecutionReportsQuery & RequestOptions = {}
