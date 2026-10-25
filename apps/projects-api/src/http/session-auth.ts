@@ -1,15 +1,10 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
-import { resolveSessionAccess } from '../platform/session-access.js'
 import {
   SessionIdentityUnavailable,
-  verifySessionToken,
 } from '../platform/session-verifier.js'
-import {
-  API_KEY_HEADER,
-  SERVICE_TOKEN_HEADER,
-} from '@876/core/service-auth/claims'
+import { providers } from '../providers/index.js'
 
 import { requireInternalKey } from './internal-auth.js'
 import { sendProjectsError } from './result.js'
@@ -70,7 +65,7 @@ export function requireSessionAccess(
       const token = readBearerToken(req)
       if (!token) return sendProjectsError(res, 'projects/unauthorized')
 
-      const verified = await verifySessionToken(token)
+      const verified = await providers.identity.verifySessionToken(token)
       if (!verified) return sendProjectsError(res, 'projects/unauthorized')
 
       const { organizationId } = req.params as {
@@ -79,7 +74,7 @@ export function requireSessionAccess(
       if (!organizationId || verified.organizationId !== organizationId)
         return sendProjectsError(res, 'projects/forbidden')
 
-      const result = await resolveSessionAccess({
+      const result = await providers.identity.resolveSessionAccess({
         token,
         userId: verified.userId,
         organizationId,
@@ -140,8 +135,8 @@ export function requireInternalKeyOrSession(
   const session = requireSessionAccess(requirement)
   return (req: Request, res: Response, next: NextFunction) => {
     const presentsServiceCredential = [
-      SERVICE_TOKEN_HEADER,
-      API_KEY_HEADER,
+      providers.identity.serviceTokenHeader,
+      providers.identity.apiKeyHeader,
     ].some((name) => req.header(name)?.trim())
 
     if (presentsServiceCredential || readBearerToken(req)?.startsWith('pjdt_'))

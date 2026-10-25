@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { retrieve } = vi.hoisted(() => ({ retrieve: vi.fn() }))
+vi.mock('../../../providers/index.js', () => ({
+  providers: {
+    identity: {
+      createWorkspaceClient: () => ({
+        apps: { resourceEntitlements: { retrieve } },
+      }),
+    },
+  },
+}))
 vi.mock('@876/workspace/service', () => ({
   create876WorkspaceServiceClient: () => ({
     apps: { resourceEntitlements: { retrieve } },

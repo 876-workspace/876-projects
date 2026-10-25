@@ -22,7 +22,7 @@ import * as tenants from '../tenants/index.js'
 import {
   createGitHubIssueProvider,
   GitHubProviderError,
-} from '../../providers/github-issues.js'
+} from '../../providers/github/github-issues.js'
 
 const log = getLogger('github-webhooks')
 

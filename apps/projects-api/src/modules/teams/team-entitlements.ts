@@ -1,5 +1,5 @@
-import { appResourceEntitlementsSchema } from '@876/core/platform'
-import { create876WorkspaceServiceClient } from '@876/workspace/service'
+import { appResourceEntitlementsSchema } from '../../providers/identity/876.js'
+import { providers } from '../../providers/index.js'
 import { serviceCredential } from '../../platform/service-credential.js'
 
 /** Implemented by the shared Core billing/entitlement adapter, never local plan data. */
@@ -23,7 +23,7 @@ export const unavailableTeamEntitlements: TeamEntitlementResolver = async () =>
 export const resolveCoreTeamEntitlements: TeamEntitlementResolver = async (
   organizationId
 ) => {
-  const core = create876WorkspaceServiceClient({
+  const core = providers.identity.createWorkspaceClient({
     baseUrl: process.env.API_URL,
     credential: serviceCredential(),
     fetch: (url, init) =>

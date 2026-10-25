@@ -1,12 +1,13 @@
-import { create876WorkspaceServiceClient } from '@876/workspace/service'
+import { providers } from '../providers/index.js'
+import type { IdentityProvider } from '../providers/identity/types.js'
 import { getLogger } from './logger.js'
 import { serviceCredential } from './service-credential.js'
 
 const log = getLogger('module-access')
-let workspace: ReturnType<typeof create876WorkspaceServiceClient> | undefined
+let workspace: ReturnType<IdentityProvider['createWorkspaceClient']> | undefined
 
 function getWorkspace() {
-  workspace ??= create876WorkspaceServiceClient({
+  workspace ??= providers.identity.createWorkspaceClient({
     baseUrl: process.env.API_URL,
     credential: serviceCredential(),
     fetch: (url, options) =>

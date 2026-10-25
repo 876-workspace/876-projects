@@ -1,4 +1,4 @@
-import { create876PlatformClient } from '@876/core/platform'
+import { providers } from '../providers/index.js'
 import { serviceCredential } from './service-credential.js'
 
 /** Membership lives in Core. Never infer membership from an arbitrary user ID. */
@@ -7,7 +7,7 @@ export async function isWorkspaceMember(
   userId: string
 ): Promise<boolean | null> {
   try {
-    const core = create876PlatformClient({
+    const core = providers.identity.createPlatformClient({
       baseUrl: process.env.API_URL,
       credential: serviceCredential(),
       fetch: (url, options) =>

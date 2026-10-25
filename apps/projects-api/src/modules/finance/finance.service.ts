@@ -1,9 +1,6 @@
-import {
-  create876BillingServiceClient,
-  type BillingInvoiceCreateParams,
-} from '@876/billing/service'
+import type { BillingInvoiceCreateParams } from '../../providers/billing/types.js'
+import { providers } from '../../providers/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { serviceCredential } from '../../platform/service-credential.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -66,10 +63,7 @@ async function resolveTenant(
 }
 
 function billing() {
-  return create876BillingServiceClient({
-    baseUrl: process.env.BILLING_API_URL,
-    credential: serviceCredential(),
-  })
+  return providers.billing.createClient()
 }
 
 function toRateInput(row: RateRow): RateInput {

@@ -1,9 +1,10 @@
 import type { AppError } from '@876/core'
 import { create876WorkServiceClient } from '@876/work/service'
 
-import { getError, type ProjectsError } from '../http/errors.js'
-import { getLogger } from '../platform/logger.js'
-import { serviceCredential } from '../platform/service-credential.js'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
+import { serviceCredential } from '../../platform/service-credential.js'
+import type { WorkProvider } from './types.js'
 
 const log = getLogger('providers.work')
 const projectsCalendarIds = new Map<string, Promise<string | ProjectsError>>()
@@ -140,4 +141,14 @@ export function workErrorToProjects(
   )
 
   return mapped
+}
+
+export const work876: WorkProvider = {
+  workClient,
+  resolveProjectsCalendarId,
+  workErrorToProjects,
+  projectsIssueWorkContext,
+  projectsGoalWorkContext,
+  projectsEventWorkContext,
+  projectsProjectWorkContext,
 }

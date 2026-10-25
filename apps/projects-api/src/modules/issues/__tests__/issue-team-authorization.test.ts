@@ -22,6 +22,7 @@ vi.mock('../../../platform/team-identity.js', () => ({
   resolveTeamFlags: mocks.flags,
   loadCoreTeamPeople: mocks.people,
   teamPrincipal: mocks.principal,
+  coreTeamGet: vi.fn(),
 }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))

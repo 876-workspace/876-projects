@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   invalidateBranch: vi.fn(),
   runs: vi.fn(),
 }))
-vi.mock('../../../providers/github-issues.js', () => ({
+vi.mock('../../../providers/github/github-issues.js', () => ({
   observeGitHubPullRequest: mocks.observe,
 }))
 vi.mock('../../development-links/index.js', () => ({
