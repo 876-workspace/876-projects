@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const { transport, features } = vi.hoisted(() => ({
+const { transport, features, warn } = vi.hoisted(() => ({
+  warn: vi.fn(),
   transport: vi.fn(),
   features: vi.fn(),
 }))
@@ -15,6 +16,7 @@ vi.mock('@876/core/platform', async () => ({
   )),
   create876PlatformClient: () => ({ features: { evaluate: features } }),
 }))
+vi.mock('./logger.js', () => ({ getLogger: () => ({ warn }) }))
 vi.mock('./service-credential.js', () => ({
   serviceCredential: () => ({
     headersFor: async () => ({
@@ -23,6 +25,7 @@ vi.mock('./service-credential.js', () => ({
     }),
   }),
 }))
+import { SessionIdentityUnavailable } from './session-verifier.js'
 import {
   clearTeamFlagCache,
   loadCoreTeamPeople,
@@ -60,6 +63,7 @@ function page(data: unknown[], has_more = false) {
 beforeEach(() => {
   clearTeamFlagCache()
   features.mockReset()
+  warn.mockReset()
   vi.stubEnv('API_URL', 'https://core.example')
   transport.mockImplementation(async (_runtime, input) =>
     input.path.startsWith('/memberships?') ? page([member]) : page([assignment])
@@ -131,6 +135,49 @@ describe('canonical Core People projection', () => {
     expect(await resolveTeamFlags('org1')).toEqual(
       new Set(['projects_teams_schema'])
     )
+  })
+  it('falls back to legacy flags on Core 403 and retries after the 30s cache TTL', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    try {
+      features.mockResolvedValue({
+        data: null,
+        error: {
+          code: 'api-key/insufficient-scope',
+          message: 'You do not have permission to perform this action.',
+        },
+      })
+      expect(await resolveTeamFlags('org1')).toEqual(new Set())
+      expect(await resolveTeamFlags('org1')).toEqual(new Set())
+      expect(features).toHaveBeenCalledOnce()
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        { organizationId: 'org1', code: 'api-key/insufficient-scope' },
+        'teams.flags.forbidden'
+      )
+      now.mockReturnValue(31_000)
+      await resolveTeamFlags('org1')
+      expect(features).toHaveBeenCalledTimes(2)
+    } finally {
+      now.mockRestore()
+    }
+  })
+  it.each([
+    ['500', 'platform/error'],
+    ['network', 'network/offline'],
+    ['timeout', 'network/offline'],
+    ['not configured', 'service-auth/not-configured'],
+  ])('fails closed without caching %s errors', async (_label, code) => {
+    features.mockResolvedValue({
+      data: null,
+      error: { code, message: 'Core unavailable.' },
+    })
+    await expect(resolveTeamFlags('org1')).rejects.toBeInstanceOf(
+      SessionIdentityUnavailable
+    )
+    await expect(resolveTeamFlags('org1')).rejects.toBeInstanceOf(
+      SessionIdentityUnavailable
+    )
+    expect(features).toHaveBeenCalledTimes(2)
+    expect(warn).not.toHaveBeenCalled()
   })
   it('caches successful flag evaluations but not Core failures', async () => {
     await resolveTeamFlags('org1')
