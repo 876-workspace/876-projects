@@ -15,10 +15,19 @@ export interface CanonicalMcpServer {
   cwdNote: string
 }
 
+/**
+ * `EIGHT76_MCP_COMMAND` replaces the launch command (whitespace-separated,
+ * e.g. a launcher script that works from any directory). The default only
+ * works when the harness starts inside the 876 Projects checkout.
+ */
+const override = process.env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
+
 export const CANONICAL_PROJECTS_MCP: CanonicalMcpServer = {
   name: PROJECTS_MCP_SERVER_NAME,
   transport: 'stdio',
-  command: 'pnpm',
-  args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
+  command: override?.[0] || 'pnpm',
+  args: override?.[0]
+    ? override.slice(1)
+    : ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
   cwdNote: 'Repository root of the 876 checkout the harness works in.',
 }
