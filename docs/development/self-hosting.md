@@ -6,12 +6,11 @@ selected independently; unset selectors retain the hosted `876` implementation.
 Local records use separate `projects_local_*` tables in the Projects PostgreSQL
 database and do not read or change hosted Core/Billing records.
 
-**Current client limitation:** the existing Next.js sign-in/account adapters and
-MCP service-token exchange still depend on Core. These provider implementations
-make the API independently usable; setting API selectors alone does not convert
-those client login flows. Use the local API login or operator key below. Moving
-those remaining clients to the Projects auth boundary is still required for an
-entirely standalone browser/MCP experience.
+The phase 4b host-service boundary now supports local directory, workspace,
+account and Time reads and mutations as described below. Browser sign-in still
+requires the local API login flow; provider selectors do not configure a browser
+password sign-in screen. MCP can exchange the local operator key at the Projects
+service-token boundary without contacting Core.
 
 ## Configure
 
@@ -75,7 +74,11 @@ change.
 Send JSON to `POST /local/auth/login`:
 
 ```json
-{"email":"admin@example.org","password":"your password","organizationId":"org_local"}
+{
+  "email": "admin@example.org",
+  "password": "your password",
+  "organizationId": "org_local"
+}
 ```
 
 The `{ data: { token, expiresAt }, error: null }` response contains an eight-hour
@@ -85,12 +88,19 @@ Session verification checks its signature, issuer, audience, expiry, persisted
 session, active user, active organization and current membership. Access reads
 permissions and modules from the database on every request. Disabling a member
 or revoking a session takes effect immediately. Rotating `LOCAL_AUTH_SECRET`
-invalidates all existing local sessions and signed storage URLs.
+invalidates all existing local sessions, local service tokens and signed storage URLs.
 
 For operator endpoints, send `X-876-API-Key: <LOCAL_SERVICE_KEY>` directly to the
-Projects API. Do not use the hosted SDK's Core service-token exchange with this
-key. A hosted service-token header is rejected in local identity mode, including
-when accompanied by a valid local operator key. Put the API behind HTTPS and an
+Projects API. The Projects `POST /service-tokens` endpoint exchanges that key
+with `{ "audience": "projects" }` for a five-minute
+HS256 token signed with `LOCAL_AUTH_SECRET`. Send its `accessToken` in
+`X-876-Service-Token`. Its issuer and token type are distinct from user sessions
+and hosted tokens. Omitting `organizationId` retains the key's full operator
+authority, as required by the current Projects operator and host routes. Optional
+organization-bound tokens cannot act for another organization or satisfy the
+platform operator tier. Hosted
+tokens and requests containing both key and token headers are rejected. Do not
+send the local key to Core. Put the API behind HTTPS and an
 ingress login rate limit before exposing password login publicly.
 
 ## Manage local access and flags
@@ -111,6 +121,12 @@ are off, inactive organizations resolve no flags, and local evaluation is not
 cached. New organizations, users and memberships are persisted in the matching
 local models; hash passwords with `hashLocalPassword`, never store plaintext.
 Group synchronization is unavailable because local identity has no Core groups.
+Host clients can read routing memberships, users, subscriptions, feature decisions,
+workspace members and the current account's Projects membership. Workspace and
+account reads require an active local session for the requested organization.
+Hosted organization/subscription provisioning, app-role administration, employee
+directories and group operations return explicit `identity/local-unavailable`
+errors; local access remains operator-managed through the records above.
 
 ## Disk storage
 
@@ -133,10 +149,11 @@ overwrite an existing disk object. Deletes tombstone metadata; physical files
 are retained for operator-managed cleanup. Storage does not enforce per-tenant
 quotas in this initial local implementation.
 
-Local resource-link listing returns an empty list: no resource-link creation
-method exists in the current provider interface. Artifact file references are
-stored by Projects. Imported attachments that depend on external Storage links
-are not discovered by this local adapter.
+Resource-link creation, listing and deletion persist in
+`projects_local_resource_links` (migration `20261027120000_local_resource_links`).
+Links require an authorized ready file with matching owner and source app.
+Lists omit inaccessible or deleted files; link deletion tombstones the association.
+Hosted Storage records are not imported automatically.
 
 S3 is future work. `@aws-sdk/client-s3` is not a dependency of the API, so this
 phase adds no S3 SDK, `S3_*` variables or `s3` selector. Selecting `s3` fails with
@@ -149,12 +166,26 @@ the supported-provider list rather than silently using disk.
   use exact BigInt arithmetic. Only EXCLUSIVE manual tax calculations are
   supported. Catalog-only prices and inclusive-tax invoices return error values.
   No payment capture, invoice sending or financial-service synchronization runs.
+  Host finance project listings and profitability return explicit
+  `billing/local-unavailable` errors because priced snapshots and rates belong
+  to hosted Billing.
 - **Work:** persists calendars, events, participants, reminders and recurrence
   configuration in PostgreSQL. Lists filter by organization, user, context and
   event range; mutations are organization-scoped. Local mode does not dispatch
   reminders, expand recurring occurrences or synchronize external calendars.
 - **Time:** selects Projects' existing PostgreSQL-backed timers, entries and
-  timesheets. There are no external Time methods in the provider contract.
+  timesheets, with `enabled: true` regardless of `TIME_API_URL`. Host methods
+  adapt worker IDs to local user IDs and use the existing tenant-scoped Time
+  service, including locks, approval transitions and audit events. User sessions
+  can access only their own organization and worker; trusted operator clients
+  can supply an actor and worker. Dates use UTC `YYYY-MM-DD`. Entries require
+  a `projects/project/<id>` context or `projects/work-item/<id>` with a parent
+  project. Manual entries accept timestamps or a work date plus duration.
+  Unsupported external contexts, source types, independent work-date updates,
+  deletion reasons and submit/recall notes return explicit errors. Existing
+  tables do not retain source provenance: running entries project as `timer`,
+  completed entries as `manual`. Lists support filters and cursor pagination;
+  summaries group persisted minutes by worker, day, context and approval status.
 
 ## Verification
 

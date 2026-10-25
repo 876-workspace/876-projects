@@ -1,8 +1,16 @@
-/** Projects billing operations are exposed by the finance service adapter. */
-type BillingSdkClient = ReturnType<typeof import('@876/billing/service').create876BillingServiceClient>
+import type { BillingOperations } from '@876/projects/host-contracts/billing'
+import type { InvoicesOperations } from '@876/projects/host-contracts/invoices'
+import type { z } from 'zod'
+import type { invoicesCreateArgsSchema } from '@876/projects/host-contracts/invoices'
+/** Only invoice drafting and the finance projection used by Projects. */
 export interface BillingProvider {
-  createClient(): {
-    invoices: Pick<BillingSdkClient['invoices'], 'create' | 'retrieve'>
-  }
+  createClient(): InvoicesOperations
+  createSessionClient(
+    organizationId: string,
+    accessToken?: string,
+    requestId?: string
+  ): BillingOperations
 }
-export type { BillingInvoiceCreateParams } from '@876/billing/service'
+export type BillingInvoiceCreateParams = z.output<
+  typeof invoicesCreateArgsSchema
+>[1]

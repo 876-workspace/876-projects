@@ -1632,7 +1632,7 @@ export async function handleTimeEntriesList(
         .join(', '),
     })
 
-  const timeClient = getTimeOperatorClient(config)
+  const timeClient = await getTimeOperatorClient(config, client)
   if (timeClient && parsed.data.billable === undefined) {
     const context = toTimeContext(
       parsed.data.projectId ?? undefined,
@@ -2070,7 +2070,7 @@ export async function handleTimeEntryCreate(
         'A user ID is required to log time so ownership remains enforceable. Pass userId or configure a default user.',
     })
 
-  const timeClient = getTimeOperatorClient(config)
+  const timeClient = await getTimeOperatorClient(config, client)
   const hasTimeOnlyFields =
     parsed.data.goalId === undefined &&
     parsed.data.taskListId === undefined &&

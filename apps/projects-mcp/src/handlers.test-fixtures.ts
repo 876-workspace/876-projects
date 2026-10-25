@@ -36,7 +36,12 @@ export function createClient() {
   const client = create876ProjectsOperatorClient({
     baseUrl: 'http://localhost:4030',
     credential: fixtureCredential,
-    fetch: fetchMock,
+    fetch: (input, init) =>
+      String(input).endsWith('/v1/host/time/configuration')
+        ? Promise.resolve(
+            Response.json({ data: { enabled: false }, error: null })
+          )
+        : fetchMock(input, init),
   })
 
   return { client, fetchMock }

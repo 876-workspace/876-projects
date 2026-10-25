@@ -24,7 +24,6 @@
   "dependencies": {
     "@876/core": "workspace:*",
     "@876/projects": "workspace:*",
-    "@876/time": "workspace:*",
     "@modelcontextprotocol/server": "2.0.0",
     "typescript": "5.9.3",
     "yaml": "2.9.1",

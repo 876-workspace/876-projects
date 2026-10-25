@@ -1,25 +1,35 @@
-import { create876TimeOperatorClient } from '@876/time/operator'
+import { create876ProjectsServiceClient } from '@876/projects/service'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import type { TimeOperations } from '@876/projects/host-contracts/time'
 
 import type { Config } from './config'
 import { serviceCredential } from './service-credential'
 
 /**
- * The Time operator client, or null when Time is not configured.
- *
- * Time is opt-in: without an explicit `TIME_API_URL` the MCP server skips
- * time features instead of misrouting to a localhost default. Calls
- * authenticate with the same `API_876_SECRET_KEY` service credential as the
- * Projects client, exchanged for Time-audience service tokens.
+ * Projects owns Time configuration; MCP uses only the Projects transport.
  */
-export function getTimeOperatorClient(config: Config) {
-  const baseUrl = process.env.TIME_API_URL?.trim()
-  if (!baseUrl) return null
-  const actorUserId = config.defaultUserId ?? 'mcp'
-  return create876TimeOperatorClient({
-    baseUrl,
-    credential: serviceCredential(config.secretKey),
-    actorUserId,
-  })
+export async function getTimeOperatorClient(
+  config: Config,
+  suppliedClient?: Pick<ProjectsOperatorClient, 'host'>
+): Promise<{
+  entries: Pick<TimeOperations['entries'], 'list' | 'create'>
+} | null> {
+  const client =
+    suppliedClient ??
+    create876ProjectsServiceClient({
+      baseUrl: config.apiUrl,
+      credential: serviceCredential(config.secretKey, config.apiUrl),
+    })
+  const configuration = await client.host.timeConfiguration()
+  if (configuration.error) {
+    const failure = { data: null, error: configuration.error }
+    return {
+      entries: { list: async () => failure, create: async () => failure },
+    }
+  }
+  if (!configuration.data.enabled) return null
+  return client.host.withContext({ actorUserId: config.defaultUserId ?? 'mcp' })
+    .time
 }
 
 export function toTimeContext(projectId?: string, issueId?: string) {

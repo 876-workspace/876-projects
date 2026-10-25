@@ -1,4 +1,18 @@
 // Self-hosted records are used only by explicitly selected local providers.
+model LocalResourceLink {
+  id           String @id
+  fileId       String
+  appId        String
+  resourceType String
+  resourceId   String
+  relation     String
+  createdBy    String
+  createdAt    Int
+  deleted      Boolean @default(false)
+  @@index([appId, resourceType, resourceId])
+  @@map("projects_local_resource_links")
+}
+
 model LocalUser {
   id           String @id
   email        String @unique

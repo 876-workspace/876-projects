@@ -190,7 +190,8 @@
     "./docs-templates": "./src/docs-templates.ts",
     "./docs-classify": "./src/docs-classify.ts",
     "./guidance/agent-instructions": "./src/guidance/agent-instructions.ts",
-    "./docs-publication": "./src/docs-publication.ts"
+    "./docs-publication": "./src/docs-publication.ts",
+    "./host-contracts/*": "./src/host-contracts/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
