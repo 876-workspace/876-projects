@@ -55,6 +55,9 @@ import {
   handleIssueBrief,
   handleIssueDependenciesList,
   handleIssueDependencyCreate,
+  handleIssueDependencyDelete,
+  handleIssueRelationCreate,
+  handleIssueRelationDelete,
   handleIssueDevelopmentLink,
   handleIssueDevelopmentLinks,
   handleIssuesList,
@@ -182,6 +185,10 @@ import {
   issueDependenciesListSchema,
   issueDependencyCreateOutputSchema,
   issueDependencyCreateSchema,
+  issueRelationCreateOutputSchema,
+  issueRelationCreateSchema,
+  issueLinkDeleteOutputSchema,
+  issueLinkDeleteSchema,
   issueDevelopmentLinkOutputSchema,
   issueDevelopmentLinkSchema,
   issueDevelopmentLinksOutputSchema,
@@ -462,6 +469,27 @@ export function registerProjectTools(
       handleIssueDependencyCreate(client, config, args)
     )
   )
+
+  server.registerTool('issue_dependency_delete', {
+    description: 'Remove an issue dependency by its ID. Requires issue.update permission.',
+    inputSchema: issueLinkDeleteSchema,
+    outputSchema: issueLinkDeleteOutputSchema,
+    annotations: UPDATE_ANNOTATIONS,
+  }, withToolErrorBoundary((args) => handleIssueDependencyDelete(client, config, args)))
+
+  server.registerTool('issue_relation_create', {
+    description: 'Add a related, duplicate or blocking issue relation. Requires issue.update permission.',
+    inputSchema: issueRelationCreateSchema,
+    outputSchema: issueRelationCreateOutputSchema,
+    annotations: CREATE_ANNOTATIONS,
+  }, withToolErrorBoundary((args) => handleIssueRelationCreate(client, config, args)))
+
+  server.registerTool('issue_relation_delete', {
+    description: 'Remove an issue relation by its ID. Requires issue.update permission.',
+    inputSchema: issueLinkDeleteSchema,
+    outputSchema: issueLinkDeleteOutputSchema,
+    annotations: UPDATE_ANNOTATIONS,
+  }, withToolErrorBoundary((args) => handleIssueRelationDelete(client, config, args)))
 
   // 8. issue_brief
   server.registerTool(

@@ -15,6 +15,8 @@ import {
   healthReportSchema,
   issueEventSchema,
   issueDependencySchema,
+  issueRelationSchema,
+  issueRelationTypeSchema,
   issueDependencyTypeSchema,
   issueDependencyViewSchema,
   issueOrderSchema,
@@ -502,6 +504,17 @@ export const issueDependencyCreateSchema = z
       .describe('Optional signed lag in minutes; defaults to zero.'),
   })
   .strict()
+
+export const issueRelationCreateSchema = z.object({
+  issue: z.string().trim().min(1).describe('Source issue ID or identifier.'),
+  targetIssueId: z.string().trim().min(1).describe('Target issue ID or identifier.'),
+  type: issueRelationTypeSchema.describe('Relation type to create.'),
+}).strict()
+
+export const issueLinkDeleteSchema = z.object({
+  issue: z.string().trim().min(1).describe('Issue ID or identifier that owns the link.'),
+  id: z.string().trim().min(1).describe('ID of the relation or dependency to remove.'),
+}).strict()
 
 export const issueCreateSchema = z
   .object({
@@ -1487,6 +1500,9 @@ export const issueDependenciesListOutputSchema = z.object({
 export const issueDependencyCreateOutputSchema = z.object({
   dependency: issueDependencySchema,
 })
+
+export const issueRelationCreateOutputSchema = z.object({ relation: issueRelationSchema })
+export const issueLinkDeleteOutputSchema = z.object({ deleted: deletedPayloadSchema })
 
 export const issueDevelopmentLinkSchema = z
   .object({

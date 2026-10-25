@@ -57,7 +57,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(155)
+    expect(toolsRes.tools.length).toBe(158)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'run_workflow_apply',
@@ -156,6 +156,9 @@ describe('server', () => {
         'issue_create',
         'issue_dependencies_list',
         'issue_dependency_create',
+        'issue_dependency_delete',
+        'issue_relation_create',
+        'issue_relation_delete',
         'issue_delivery_projection',
         'issue_development_link',
         'issue_development_links',
@@ -427,8 +430,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(155)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(155)
+    expect(toolsRes.tools.length).toBe(158)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(158)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

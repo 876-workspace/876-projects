@@ -121,6 +121,8 @@ import {
   issueBriefSchema,
   issueDependenciesListSchema,
   issueDependencyCreateSchema,
+  issueRelationCreateSchema,
+  issueLinkDeleteSchema,
   issueDevelopmentLinkSchema,
   issueDevelopmentLinksSchema,
   issuesListSchema,
@@ -648,6 +650,34 @@ export async function handleIssueDependencyCreate(
     `Created ${result.data.type} dependency ${result.data.predecessorIssueId} → ${result.data.successorIssueId}.`,
     { dependency: result.data }
   )
+}
+
+export async function handleIssueRelationCreate(client: ProjectsOperatorClient, config: Config, args: unknown): Promise<ToolResult> {
+  const authz = requireWriteCapability(config, 'issue.update')
+  if (authz) return authz
+  const parsed = issueRelationCreateSchema.safeParse(args)
+  if (!parsed.success) return toolError({ code: 'validation/invalid-arguments', message: parsed.error.message })
+  const { issue, ...input } = parsed.data
+  const result = await client.issueRelations.create(config.organizationId, issue, { ...input, actorUserId: config.defaultUserId })
+  return result.error ? toolError(result.error) : toolSuccess('Issue relation added.', { relation: result.data })
+}
+
+export async function handleIssueRelationDelete(client: ProjectsOperatorClient, config: Config, args: unknown): Promise<ToolResult> {
+  const authz = requireWriteCapability(config, 'issue.update')
+  if (authz) return authz
+  const parsed = issueLinkDeleteSchema.safeParse(args)
+  if (!parsed.success) return toolError({ code: 'validation/invalid-arguments', message: parsed.error.message })
+  const result = await client.issueRelations.delete(config.organizationId, parsed.data.issue, parsed.data.id)
+  return result.error ? toolError(result.error) : toolSuccess('Issue relation removed.', { deleted: result.data })
+}
+
+export async function handleIssueDependencyDelete(client: ProjectsOperatorClient, config: Config, args: unknown): Promise<ToolResult> {
+  const authz = requireWriteCapability(config, 'issue.update')
+  if (authz) return authz
+  const parsed = issueLinkDeleteSchema.safeParse(args)
+  if (!parsed.success) return toolError({ code: 'validation/invalid-arguments', message: parsed.error.message })
+  const result = await client.issueDependencies.delete(config.organizationId, parsed.data.issue, parsed.data.id)
+  return result.error ? toolError(result.error) : toolSuccess('Issue dependency removed.', { deleted: result.data })
 }
 
 export async function handleIssueBrief(
