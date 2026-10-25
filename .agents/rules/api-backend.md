@@ -4,7 +4,7 @@
 
 **Skip when:** the task does not involve an Express service route, repository, provider, or API contract.
 
-Read this before editing `apps/projects-api`,
+Read this before editing `src/server`,
 API contracts, OpenAPI docs, provider integrations, repositories, or typed
 client methods.
 

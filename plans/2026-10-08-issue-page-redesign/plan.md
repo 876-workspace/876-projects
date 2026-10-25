@@ -1,7 +1,7 @@
 # Issue Detail Page Redesign — Implementation Plan
 
 **Date:** 2026-10-08
-**App:** `apps/projects` (Next.js App Router) + `apps/projects-api` (Express/Prisma)
+**App:** `.` (Next.js App Router) + `src/server` (Express/Prisma)
 **Plans in:** v1, v2, v3 — v3 wins where they conflict.
 
 ---
@@ -38,7 +38,7 @@
 
 ### Phase 1 — Schema changes (additive only)
 
-Files: `apps/projects-api/prisma/schema/*.prisma`
+Files: `prisma/schema/*.prisma`
 
 1. Add `Issue.summary String?` to `issue.prisma`
 2. Add `ImplementationRun.summary String?` to `delivery.prisma`
@@ -63,7 +63,7 @@ Files: New `_components/rail-section.tsx`, update `issue-detail.tsx`, `issue-det
 
 Files: New `_components/rail-work-panel.tsx`, `_components/rail-relations-panel.tsx`, `_components/rail-dependencies-panel.tsx`
 
-1. `formatLag` utility in `packages/projects-ui/src/format-duration.ts`
+1. `formatLag` utility in `sdk-ui/src/format-duration.ts`
 2. Work panel: parent + phase + progress bar + sub-item rows
 3. Relationships panel: grouped list by type, one-line add form
 4. Dependencies chain: vertical chain with `This issue` in middle
@@ -71,7 +71,7 @@ Files: New `_components/rail-work-panel.tsx`, `_components/rail-relations-panel.
 
 ### Phase 4 — AgentBadge + icon registry
 
-Files: New `packages/projects-ui/src/agent-badge.tsx`, `packages/projects-ui/src/agent-icons.tsx`
+Files: New `sdk-ui/src/agent-badge.tsx`, `sdk-ui/src/agent-icons.tsx`
 
 1. `AgentBadge` component with model/harness/role display
 2. Icon registry with monogram fallback

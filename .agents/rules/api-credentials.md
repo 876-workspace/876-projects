@@ -44,7 +44,7 @@ optionally carry an IP allowlist and an expiry.
 
 ## Scopes and boundaries
 
-A key's scopes come from the catalog in `packages/core/src/access/api-scopes.ts`
+A key's scopes come from the catalog in `sdk/src/shared/core/access/api-scopes.ts`
 (`<service>.<resource>.<action>`, e.g. `billing.invoices.read`,
 `crm.service.use`, `core.users.read`, `core.auth.session`).
 
@@ -123,7 +123,7 @@ Use `--app` to target one app, `--rotate` to replace an installed key, and
 ## Adding a scope
 
 1. Coordinate the scope with the upstream Core owner in
-   `packages/core/src/access/api-scopes.ts`.
+   `sdk/src/shared/core/access/api-scopes.ts`.
 2. Guard the route with it.
 3. Grant it to the calling app's key — in Console → Security → API
    credentials, or in the credential manifest.

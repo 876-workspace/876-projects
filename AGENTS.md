@@ -6,8 +6,8 @@ work is authorized here. Core identity and Billing services remain owned by the
 876 monorepo and are consumed through typed, bounded clients; local shared
 packages do not transfer ownership of those services.
 
-Projects owns `apps/projects` (Next.js), `apps/projects-api` (Express),
-`apps/projects-mcp`, and product contracts/UI/runtime packages under `packages/*`.
+Projects owns `.` (Next.js), `src/server` (Express),
+`mcp`, `cli`, and the publishable SDK at `sdk/`.
 Read package READMEs and `package.json` for commands; `pnpm dev` starts the app
 and API, and `pnpm dev:mcp` starts MCP.
 
@@ -32,7 +32,7 @@ and API, and `pnpm dev:mcp` starts MCP.
   [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md).
   Retired Live views/native checklists must not return as a parallel model.
 - Projects business rules, authorization, persistence, and provider integrations
-  belong in `apps/projects-api`; Next.js and MCP are adapters.
+  belong in `src/server`; Next.js and MCP are adapters.
 - Core owns identity, app assignments, shared access catalogs, flags, and
   entitlements. Billing owns money, rates, priced snapshots, and invoices.
   Reference external records by opaque IDs; no cross-service database joins or FKs.
@@ -68,7 +68,7 @@ during implementation. Ordinary React edits do not require performance rules.
 
 For Next.js routing, rendering, configuration, metadata, or proxy changes, read
 the matching version-local guide in `node_modules/next/dist/docs/` first.
-Preserve the generated Next.js block in `apps/projects/AGENTS.md`.
+Preserve the generated Next.js block in `./AGENTS.md`.
 
 ## Instruction ownership
 
@@ -77,3 +77,13 @@ This is the cross-harness charter. Root `CLAUDE.md` imports only this file;
 procedures live in `.agents/skills/`. Do not recreate a Claude rule mirror or
 eagerly import detailed rules. Keep package facts local and shared conventions
 in domain rules. Run `pnpm check:instructions` after routing or skill changes.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

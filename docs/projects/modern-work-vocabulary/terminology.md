@@ -1,7 +1,7 @@
 # Projects terminology (vocabulary v4)
 
 This document is generated. Do not hand-edit term definitions; edit
-`packages/projects/src/vocabulary.ts` and regenerate with:
+`sdk/src/vocabulary.ts` and regenerate with:
 
 ```bash
 pnpm tsx scripts/generate-projects-vocabulary.ts > docs/projects/modern-work-vocabulary/terminology.md

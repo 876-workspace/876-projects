@@ -85,7 +85,7 @@ export default async function DetailLayout({ children, params }: Props) {
 - **`notFound()` cannot be called from a client component.** When the header is
   `'use client'`, keep a small **server** component inside the boundary to
   resolve-and-decide, and pass the result down.
-- Inspect the matching layouts under `apps/projects/src/app/` for the current
+- Inspect the matching layouts under `src/app/` for the current
   implementation; do not copy routes from another host.
 
 ## Rule 3 — A guard cannot stream, so make it cheap

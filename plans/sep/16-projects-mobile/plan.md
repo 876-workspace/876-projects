@@ -25,7 +25,7 @@ The first production-capable mobile release must let an authorized organization 
 - view Projects notifications and a mobile-oriented Home/My Work surface;
 - always read and write Projects data against the production Projects API.
 
-The mobile app is **not** a second Projects backend and is **not** a wrapper around the Projects Next.js app. Business behavior remains owned by `apps/projects-api`; domain contracts remain owned by `@876/projects`; account/workspace authorization remains owned by Core.
+The mobile app is **not** a second Projects backend and is **not** a wrapper around the Projects Next.js app. Business behavior remains owned by `src/server`; domain contracts remain owned by `@876/projects`; account/workspace authorization remains owned by Core.
 
 ## 2. Explicit non-goals for the first implementation
 
@@ -92,7 +92,7 @@ The repository currently uses:
 - React `19.2.8` at the monorepo root;
 - workspace globs `apps/*` and `packages/*`.
 
-Therefore `apps/projects-mobile` will already be included by the existing pnpm workspace pattern. Do not add a second workspace mechanism.
+Therefore `.-mobile` will already be included by the existing pnpm workspace pattern. Do not add a second workspace mechanism.
 
 ### 4.2 There is no existing Expo host
 
@@ -263,7 +263,7 @@ That file is binding throughout implementation and must be re-read whenever a ph
 Create the future app at:
 
 ```text
-apps/projects-mobile/
+.-mobile/
 ```
 
 Recommended package name:
@@ -323,7 +323,7 @@ Store token material only in `expo-secure-store`. Do not use AsyncStorage for be
 
 ### AD-5 — Session-tier Projects API
 
-Add a dedicated session route family or typed route principal in `apps/projects-api`; do not weaken existing internal routes and do not reinterpret the internal key as a mobile credential.
+Add a dedicated session route family or typed route principal in `src/server`; do not weaken existing internal routes and do not reinterpret the internal key as a mobile credential.
 
 Session route requests use:
 
@@ -584,7 +584,7 @@ Before scaffold/dependency changes, repeat the current Expo SDK/monorepo/New Arc
 
 Tasks:
 
-- [ ] Create `apps/projects-mobile` using the current selected stable Expo template through pnpm/Expo tooling.
+- [ ] Create `.-mobile` using the current selected stable Expo template through pnpm/Expo tooling.
 - [ ] Use Expo Router.
 - [ ] Install `expo-dev-client` with Expo-compatible package resolution.
 - [ ] Add CNG-compatible app configuration and Android identifiers/scheme.

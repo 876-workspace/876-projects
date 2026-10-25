@@ -1,0 +1,42 @@
+import { defineConfig } from 'vitest/config'
+import base from './vitest.config.js'
+
+const databaseUrl =
+  process.env.PROJECTS_TEST_DATABASE_URL ??
+  'postgresql://postgres@127.0.0.1:55438/delivery_test'
+const target = new URL(databaseUrl)
+if (
+  target.hostname !== '127.0.0.1' ||
+  target.port !== '55438' ||
+  target.pathname !== '/delivery_test'
+) {
+  throw new Error(
+    'Delivery DB tests require the isolated loopback delivery_test database on port 55438.'
+  )
+}
+
+export default defineConfig({
+  ...base,
+  test: {
+    ...base.test,
+    include: [
+      'src/server/modules/delivery/__tests__/delivery.finalization.integration.test.ts',
+      'src/server/modules/module-state/module-state.migration.integration.test.ts',
+      'src/server/modules/delivery/__tests__/delivery.historical.integration.test.ts',
+      'src/server/modules/software/software.obligation.integration.test.ts',
+      'src/server/modules/delivery/__tests__/delivery.worker-auth.integration.test.ts',
+      'src/server/modules/guidance/guidance.integration.test.ts',
+      'src/server/modules/ai-catalog/__tests__/ai-catalog.integrity.integration.test.ts',
+      'src/server/modules/delivery/__tests__/delivery.foundation.integration.test.ts',
+      'src/server/modules/delivery/__tests__/delivery.policy-migration.integration.test.ts',
+      'src/server/modules/reports/__tests__/reports-ai.integration.test.ts',
+      'src/server/modules/delivery/__tests__/delivery.reports.integration.test.ts',
+    ],
+    maxWorkers: 1,
+    env: {
+      ...base.test?.env,
+      PROJECTS_DATABASE_URL: databaseUrl,
+      PROJECTS_DELIVERY_DB_TESTS: '1',
+    },
+  },
+})

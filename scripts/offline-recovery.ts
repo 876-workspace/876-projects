@@ -5,6 +5,6 @@
 // lives in `the local UI` so it can be unit tested; this file is only the entry
 // point esbuild compiles.
 
-import { startOfflineRecovery } from '../apps/projects/src/components/ui/lib/offline-recovery-runtime'
+import { startOfflineRecovery } from '../src/components/ui/lib/offline-recovery-runtime'
 
 startOfflineRecovery()

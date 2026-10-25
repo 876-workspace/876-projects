@@ -23,7 +23,7 @@ Authorized in the current turn:
 
 Explicitly out of scope in the current turn:
 
-- no `apps/projects-mobile` scaffold;
+- no `.-mobile` scaffold;
 - no dependency changes;
 - no Expo config;
 - no Core OAuth changes;

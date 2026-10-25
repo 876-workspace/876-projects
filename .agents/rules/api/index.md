@@ -9,7 +9,7 @@ Paths below are relative to this index. A companion reference is not a preload l
 | changing Express modules, middleware, service assembly, or backend tests | [express-api.md](../express-api.md)                   |
 | changing where pages or services obtain live data                        | [data-fetching.md](../data-fetching.md)               |
 | changing bounded data access in Projects                                 | [api-access.md](../api-access.md)                     |
-| adding or changing a typed SDK resource or client method                 | [sdk-conventions.md](../sdk-conventions.md)           |
+| changing the public SDK in `sdk/` or a typed resource method             | [sdk-conventions.md](../sdk-conventions.md)           |
 | placing new data or changing a service ownership boundary                | [platform-services.md](../platform-services.md)       |
 | selecting caller authority for a cross-service call                      | [access-tiers.md](../access-tiers.md)                 |
 | changing an Projects browser API or server facade                        | [product-api-boundary.md](../product-api-boundary.md) |

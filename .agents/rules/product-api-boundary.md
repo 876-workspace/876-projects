@@ -4,7 +4,7 @@
 
 **Skip when:** the task does not involve an Projects browser API or server facade.
 
-Read this before adding or changing data access in a first-party 876 product app that is backed by a dedicated service, including `apps/projects`.
+Read this before adding or changing data access in a first-party 876 product app that is backed by a dedicated service, including `.`.
 
 ## Core Rule
 
@@ -66,7 +66,7 @@ They must not own financial/domain business logic, database access, or provider 
 ## Projects and external service authorization
 
 Projects validates its session and active organization before calling
-`apps/projects-api`. The API remains authoritative for tenant access,
+`src/server`. The API remains authoritative for tenant access,
 permissions, and resource policy. MCP uses the same canonical API contracts.
 
 Core identity and Billing live in the monorepo. Consume their typed clients
@@ -75,9 +75,9 @@ a browser user access. Do not copy their business rules into Projects.
 
 ## Adding a capability
 
-1. Implement the canonical operation in `apps/projects-api`, or coordinate an
+1. Implement the canonical operation in `src/server`, or coordinate an
    upstream change when Core/Billing owns it.
-2. Expose it in the owning typed package, usually `packages/projects`.
+2. Expose it in the owning typed package, usually `sdk`.
 3. Bind the existing host server client and explicit `/api/<resource>` route.
 4. Add the typed browser resource only for client-driven interaction.
 5. Verify tenant permissions, actor attestation, response envelopes, and the

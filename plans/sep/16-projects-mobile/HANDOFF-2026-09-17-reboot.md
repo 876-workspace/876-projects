@@ -12,15 +12,15 @@
   Other similarly-named branches (`feat/projects-ios-mobile`, etc.) are old
   **web responsive** work, not Expo — no code to consolidate.
 - Uncommitted work (DO NOT LOSE — not committed per repo git rules):
-  - Modified: `apps/projects-api/package.json`, `src/http/errors.ts`,
+  - Modified: `src/server/package.json`, `src/http/errors.ts`,
     `modules/{automation,calendar,comments,issues,projects}/*controller|routes`,
-    `packages/projects/{package.json,src/request.ts,src/runtime.ts,src/types.ts}`,
+    `sdk/{package.json,src/request.ts,src/runtime.ts,src/types.ts}`,
     `pnpm-lock.yaml` (adds `jose@6.2.9`).
-  - New: `apps/projects-api/src/http/session-auth.ts` (+ `__tests__/session-auth.test.ts`),
+  - New: `src/server/http/session-auth.ts` (+ `__tests__/session-auth.test.ts`),
     `src/platform/session-verifier.ts`, `src/platform/session-access.ts`
     (+ `__tests__/session-access.test.ts`),
-    `packages/projects/src/session.ts` (+ `session.test.ts`).
-- `apps/projects-mobile` does NOT exist yet — scaffold was starting when `/tmp`
+    `sdk/src/session.ts` (+ `session.test.ts`).
+- `.-mobile` does NOT exist yet — scaffold was starting when `/tmp`
   filled up; decision made to scaffold directly in-repo instead.
 
 ## Verified green before reboot
@@ -41,7 +41,7 @@
 2. Optional: mount the new volume, and consider moving pnpm store or `/tmp`
    overflow onto it; clear stale `/tmp` dirs if `/tmp` is still full.
 3. Restart dev servers as needed (`pnpm dev:projects:api`, projects-mcp, etc.).
-4. Continue: scaffold `apps/projects-mobile` per `plan.md` §6 AD-1..AD-13
+4. Continue: scaffold `.-mobile` per `plan.md` §6 AD-1..AD-13
    (expo-router tabs, AuthSession PKCE `com.876.projects://oauth/callback`,
    SecureStore tokens, TanStack Query, `@876/projects/session` client).
 5. Native OAuth client still needs registering in Core with the exact redirect URI.

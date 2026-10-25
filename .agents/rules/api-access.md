@@ -5,8 +5,8 @@
 **Skip when:** the task does not involve data access.
 
 Next.js feature code uses the host's bounded server clients under
-`apps/projects/src/lib/clients/`. Browser components use typed same-origin
-resources under `apps/projects/src/lib/client/`. The API owns persistence and
+`src/lib/clients/`. Browser components use typed same-origin
+resources under `src/lib/client/`. The API owns persistence and
 domain decisions; neither pages nor route handlers access databases/providers.
 
 - Reuse the existing named domain client and its caller-specific authority.
@@ -16,7 +16,7 @@ domain decisions; neither pages nor route handlers access databases/providers.
 - Client-driven reads and mutations use explicit app-owned `/api/<resource>`
   routes. Backend versions, service origins, and credentials stay server-only.
 - Route handlers validate session, organization, permissions, and transport;
-  domain rules remain in `apps/projects-api` or the external owning service.
+  domain rules remain in `src/server` or the external owning service.
 - Core Account, Workspace, and Platform clients have different authority.
   Never substitute an operator credential for the user's session.
 - Server-resolved actor membership must override or remove caller-supplied

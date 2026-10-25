@@ -1,0 +1,321 @@
+import {
+  docsCheckUnitsInputSchema,
+  docsCheckUnitsResultSchema,
+  docsWriteUnitsInputSchema,
+  docsWriteUnitsResultSchema,
+} from '../types/docs-units.js'
+import { z } from 'zod'
+import {
+  errorAnnotationInputSchema,
+  errorAnnotationResultSchema,
+  type ErrorAnnotationInput,
+} from '../doc-generator-contracts.js'
+import {
+  docsCollectInputSchema,
+  docsCollectResultSchema,
+  type DocsCollectInput,
+} from '../types/docs-collectors.js'
+import {
+  docsPublishInputSchema,
+  type DocsPublishInput,
+} from '../types/docs-progressive.js'
+
+import { request } from '../request.js'
+import type { Runtime } from '../runtime.js'
+import type { RequestOptions } from '../types.js'
+import {
+  docsCoverageSchema,
+  docsApplyPatchInputSchema,
+  docsApplyPatchResultSchema,
+  docsMergeInputSchema,
+  docsMergeResultSchema,
+  docsNavPageSchema,
+  docsPageDetailSchema,
+  docsProjectConfigInputSchema,
+  docsProjectConfigSchema,
+  docsReviewDraftSchema,
+  docsRevisionSchema,
+  docsSearchResultListSchema,
+  type DocsMergeInput,
+  type DocsProjectConfigInput,
+} from '../types/docs.js'
+
+function root(organizationId: string, projectId: string) {
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}/docs`
+}
+
+export function createDocsResource(runtime: Runtime) {
+  return {
+    writeUnits(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsWriteUnitsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/units`,
+          body: docsWriteUnitsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsWriteUnitsResultSchema
+      )
+    },
+    checkUnits(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsCheckUnitsInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/check`,
+          body: docsCheckUnitsInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsCheckUnitsResultSchema
+      )
+    },
+    collect(
+      organizationId: string,
+      projectId: string,
+      input: DocsCollectInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/references/collect`,
+          body: docsCollectInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsCollectResultSchema
+      )
+    },
+    annotateError(
+      organizationId: string,
+      projectId: string,
+      code: string,
+      annotation: ErrorAnnotationInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId, projectId)}/errors/${encodeURIComponent(code)}`,
+          body: errorAnnotationInputSchema.parse(annotation),
+          signal: options.signal,
+        },
+        errorAnnotationResultSchema
+      )
+    },
+    publish(
+      organizationId: string,
+      projectId: string,
+      revisionId: string,
+      input: DocsPublishInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/revisions/${encodeURIComponent(revisionId)}/publish`,
+          body: docsPublishInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsRevisionSchema
+      )
+    },
+    projectConfig(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/project-config`,
+          signal: options.signal,
+        },
+        docsProjectConfigSchema
+      )
+    },
+    updateProjectConfig(
+      organizationId: string,
+      projectId: string,
+      input: DocsProjectConfigInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId, projectId)}/project-config`,
+          body: docsProjectConfigInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsProjectConfigSchema
+      )
+    },
+    patch(
+      organizationId: string,
+      projectId: string,
+      input: z.input<typeof docsApplyPatchInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/patch`,
+          body: docsApplyPatchInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsApplyPatchResultSchema
+      )
+    },
+    coverage(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/coverage`,
+          signal: options.signal,
+        },
+        docsCoverageSchema
+      )
+    },
+    pages(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/pages`,
+          signal: options.signal,
+        },
+        z.array(docsNavPageSchema)
+      )
+    },
+    pageByKey(
+      organizationId: string,
+      projectId: string,
+      key: string,
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams({ key })
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/pages/by-key?${params.toString()}`,
+          signal: options.signal,
+        },
+        docsPageDetailSchema
+      )
+    },
+    page(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}`,
+          signal: options.signal,
+        },
+        docsPageDetailSchema
+      )
+    },
+    revisions(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      query: { limit?: number } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      const suffix = params.size ? `?${params.toString()}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/revisions${suffix}`,
+          signal: options.signal,
+        },
+        z.array(docsRevisionSchema)
+      )
+    },
+    reviewDraft(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams({ runId })
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/review?${params.toString()}`,
+          signal: options.signal,
+        },
+        docsReviewDraftSchema
+      )
+    },
+    search(
+      organizationId: string,
+      projectId: string,
+      q: string,
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams({ q })
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/search?${params.toString()}`,
+          signal: options.signal,
+        },
+        docsSearchResultListSchema
+      )
+    },
+    merge(
+      organizationId: string,
+      projectId: string,
+      input: DocsMergeInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/merge-reconcile`,
+          body: docsMergeInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsMergeResultSchema
+      )
+    },
+  }
+}

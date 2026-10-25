@@ -2,11 +2,11 @@
 
 Thanks for contributing! This repository contains the 876 Projects tracker:
 
-| Surface    | Path                | Stack                             |
-| ---------- | ------------------- | --------------------------------- |
-| Web app    | `apps/projects`     | Next.js 16, React 19              |
-| API        | `apps/projects-api` | Express 5, Prisma 7, PostgreSQL   |
-| MCP server | `apps/projects-mcp` | MCP server and agent CLI commands |
+| Surface    | Path         | Stack                             |
+| ---------- | ------------ | --------------------------------- |
+| Web app    | `.`          | Next.js 16, React 19              |
+| API        | `src/server` | Express 5, Prisma 7, PostgreSQL   |
+| MCP server | `mcp`        | MCP server and agent CLI commands |
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ credentials stay in git-ignored environment files; `.env.example` files are the
 only env files committed.
 
 Persistence tests use the guarded isolated loopback Postgres database described
-by `apps/projects-api/vitest.docs-db.config.ts`; never point them at a hosted
+by `src/server/vitest.docs-db.config.ts`; never point them at a hosted
 database.
 
 ## Common commands
@@ -74,3 +74,5 @@ existing behavior, and prefer imperative subjects under ~72 characters.
 
 By contributing, you agree that your contributions are licensed under the
 license at LICENSE (AGPL-3.0-only) that already covers this repository.
+
+The root workspace owns the web app and API. Use `pnpm test:web`, `pnpm test:api`, `pnpm --filter @876/projects test`, and `pnpm --filter @876/projects-mcp test`. See [development](docs/development/README.md) and [deployment](docs/development/deploy.md).

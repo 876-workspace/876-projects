@@ -9,15 +9,15 @@ outside module gating.
 
 | Plane                   | Mechanism                                                                                                 | Where                                             |
 | ----------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| App module + permission | `requireAppAccess` (pages), `requireApiAccess` (BFF)                                                      | `apps/projects`                                   |
-| Session (mobile)        | `requireSessionAccess` / `requireInternalKeyOrSession`                                                    | `apps/projects-api/src/http/session-auth.ts`      |
-| Service module          | `[requireInternalKey, requireModules(...)]`                                                               | `apps/projects-api` route modules                 |
+| App module + permission | `requireAppAccess` (pages), `requireApiAccess` (BFF)                                                      | `.`                                   |
+| Session (mobile)        | `requireSessionAccess` / `requireInternalKeyOrSession`                                                    | `src/server/http/session-auth.ts`      |
+| Service module          | `[requireInternalKey, requireModules(...)]`                                                               | `src/server` route modules                 |
 | Settings (mixed)        | cross-cutting: `requireApiPermission('settings.*')`; module-owned: `requireAppAccess({ module })`         | app settings pages + nav bindings                 |
 | Portal                  | `requirePortalAccess` / `resolvePortalApiAccess` / `requirePortalGrant`                                   | app portal pages + BFF + service portal router    |
-| Integration client      | `requireIntegrationClient` + `requireIntegrationScope(scope)`                                             | `apps/projects-api/src/modules/integration`       |
+| Integration client      | `requireIntegrationClient` + `requireIntegrationScope(scope)`                                             | `src/server/modules/integration`       |
 | Capture scope           | `requireCaptureWrite` (`projects.capture.write`) + `delivery` module                                      | agent-capture, harness-session capture routes     |
 | Cron                    | `requireInternalKeyOrCron`                                                                                | obligation routes                                 |
-| MCP capability          | `MCP_TOOL_POLICY` + `withToolAuthorization`; modules inherited from service boundary (no second taxonomy) | `apps/projects-mcp` (`module-boundary.test.ts`)   |
+| MCP capability          | `MCP_TOOL_POLICY` + `withToolAuthorization`; modules inherited from service boundary (no second taxonomy) | `mcp` (`module-boundary.test.ts`)   |
 | Work intent             | Durable native-session/Issue authorization events, folded grants/revocations/prohibitions/lifts           | Projects API harness sessions + MCP mutation gate |
 | Console commercial      | persisted `application_modules` as the plan-selectable plane                                              | Console apps/[slug] plans + modules               |
 
@@ -101,7 +101,7 @@ verbatim as a tool error with a single service call; a 503
 across same-URL transport retries and never becomes a false
 "not found". Automation exposes no MCP tools, so it has no MCP
 surface to inherit through. Covered by
-`apps/projects-mcp/src/module-boundary.test.ts`.
+`mcp/src/module-boundary.test.ts`.
 
 ## Console discovery
 

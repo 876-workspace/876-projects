@@ -5,13 +5,13 @@ Branch: feature/projects-mobile
 Status: IN_PROGRESS (merged main; stack rerun for Expo Go on-device test; Projects issues pending MCP reconnect)
 
 ## Objectives
-- Make `apps/projects-mobile` look and behave like a native iOS app (Apple HIG, iOS 26 conventions: large titles,
+- Make `.-mobile` look and behave like a native iOS app (Apple HIG, iOS 26 conventions: large titles,
   inset grouped lists, native search, native tab bar, form sheets, SF Symbols, system colours, Dynamic Type).
 - Give it a conventional React Native structure (routes thin; theme, ui primitives, feature modules, api, auth).
 - Fix Expo Go blockers found on device: `crypto` global missing in Hermes (done: use `AuthRequest.state`).
 
 ## Scope
-apps/projects-mobile only (+ enterprise native-authorize origin fix already made).
+.-mobile only (+ enterprise native-authorize origin fix already made).
 
 ## Decisions
 - Claude owns theme, ui primitives, layouts and every screen (design work).

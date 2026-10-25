@@ -18,7 +18,7 @@ entitlements through the Workspace and Platform clients.
 | -------------------------------------------- | ------------------------------------ |
 | who the organization and its members are     | `apps/api` (identity core)           |
 | whether the org may open 876 Projects        | `subscriptions` in the identity core |
-| projects, issues, labels, comments, events   | `apps/projects-api`                  |
+| projects, issues, labels, comments, events   | `src/server`                  |
 | the operator view of another org's workspace | `apps/console`                       |
 
 ## The issue key lives on the project
@@ -87,7 +87,7 @@ older services still carry.
 
 ## Caller tiers
 
-A capability is implemented once by `apps/projects-api` and routed at more than
+A capability is implemented once by `src/server` and routed at more than
 one principal rather than reimplemented.
 
 | Caller                                            | Entrypoint               | Credential                                               |

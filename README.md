@@ -2,11 +2,13 @@
 
 876 Projects is a project and issue tracker built for teams that work alongside AI coding agents. It tracks projects, issues, goals, docs and time, and shows live agent sessions next to the work they belong to.
 
-| Surface    | Path                | What it is                        |
-| ---------- | ------------------- | --------------------------------- |
-| Web app    | `apps/projects`     | Next.js application               |
-| API        | `apps/projects-api` | Express + Prisma service          |
-| MCP server | `apps/projects-mcp` | MCP server and agent CLI commands |
+| Surface    | Path         | What it is                                  |
+| ---------- | ------------ | ------------------------------------------- |
+| Web app    | `src/`       | Next.js application                         |
+| API        | `src/server` | Express + Prisma service                    |
+| MCP server | `mcp/`       | Published MCP executable                    |
+| Agent CLI  | `cli/`       | Published harness executables               |
+| SDK        | `sdk/`       | Public `@876/projects` client and contracts |
 
 The current roadmap is Progressive Docs, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019); start with the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md).
 
@@ -18,7 +20,7 @@ Use Node 22 and pnpm 11.3.0.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @876/projects-api generate
+pnpm generate
 pnpm dev
 ```
 
@@ -26,8 +28,10 @@ Configure service credentials and application environment using the package READ
 
 `pnpm dev:mcp` starts the MCP runtime. Use `docs_check` with local paths for coverage, source-hash freshness and compact templates. Publish source-anchored documentation units with `docs_write`; identical payloads replay the original atomic publication. Repository writes default to disabled.
 
-Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests use the guarded isolated loopback Postgres database described by `apps/projects-api/vitest.docs-db.config.ts`; never point them at Supabase. Feature migrations and source changes remain local until deployed.
+Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests use the guarded isolated loopback Postgres database described by `src/server/vitest.docs-db.config.ts`; never point them at Supabase. Feature migrations and source changes remain local until deployed.
 
 ## License
 
 876 Projects is licensed under AGPL-3.0-only. See LICENSE.
+
+Development commands, package ownership, and deployment settings are documented in [docs/development](docs/development/README.md).

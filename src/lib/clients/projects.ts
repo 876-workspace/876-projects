@@ -1,0 +1,217 @@
+import 'server-only'
+
+import { getServiceCredential } from './credential.js'
+import { getProjectsApiContext } from '@/lib/auth/api-context'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { createActorAttestedFetch } from './actor-attested-fetch.js'
+
+import {
+  create876ProjectsServiceClient,
+  type ProjectsServiceClient,
+} from '@876/projects/service'
+
+let serviceClient: ProjectsServiceClient | undefined
+
+function getServiceClient() {
+  if (serviceClient) return serviceClient
+
+  const baseUrl =
+    process.env.PROJECTS_API_URL?.trim() ||
+    process.env.NEXT_PUBLIC_PROJECTS_API_URL?.trim() ||
+    'http://localhost:4030'
+  serviceClient = create876ProjectsServiceClient({
+    baseUrl,
+    credential: getServiceCredential(),
+    fetch: createActorAttestedFetch(async () => {
+      const context = await getProjectsApiContext()
+      if (!context) return null
+      const membershipId = await resolveTeamActorMembershipId(
+        context.orgId,
+        context.userId
+      )
+      return membershipId
+    }),
+  })
+
+  return serviceClient
+}
+
+/**
+ * The app's server-only Projects client.
+ *
+ * This is the `service` tier — a first-party 876 app calling the service that
+ * owns the domain — not `session`: `src/server` exposes only
+ * service credential routes today, so the app resolves the organization from the
+ * signed-in session itself and scopes every call by it. The same shape as
+ * `apps/crm/src/lib/clients/crm.ts`.
+ *
+ * Initialization is deferred to first use because the build imports route
+ * modules before runtime secrets exist.
+ */
+export const projects = {
+  get agentSessions() {
+    return getServiceClient().agentSessions
+  },
+  get modules() {
+    return getServiceClient().modules
+  },
+  get tenants() {
+    return getServiceClient().tenants
+  },
+  get projects() {
+    return getServiceClient().projects
+  },
+  get teams() {
+    return getServiceClient().teams
+  },
+  get docsTeamspaces() {
+    return getServiceClient().docsTeamspaces
+  },
+  get projectCollaborators() {
+    return getServiceClient().projectCollaborators
+  },
+  get projectTeams() {
+    return getServiceClient().projectTeams
+  },
+  get software() {
+    return getServiceClient().software
+  },
+  get homeDashboard() {
+    return getServiceClient().homeDashboard
+  },
+  get projectTemplates() {
+    return getServiceClient().projectTemplates
+  },
+  get issues() {
+    return getServiceClient().issues
+  },
+  get delivery() {
+    return getServiceClient().delivery
+  },
+  get runtime() {
+    return getServiceClient().runtime
+  },
+  get externalWorkItems() {
+    return getServiceClient().externalWorkItems
+  },
+  get developmentLinks() {
+    return getServiceClient().developmentLinks
+  },
+  get issueRelations() {
+    return getServiceClient().issueRelations
+  },
+  get issueDependencies() {
+    return getServiceClient().issueDependencies
+  },
+  get labels() {
+    return getServiceClient().labels
+  },
+  get captures() {
+    return getServiceClient().captures
+  },
+  get comments() {
+    return getServiceClient().comments
+  },
+  get workItemTypes() {
+    return getServiceClient().workItemTypes
+  },
+  get workflowStates() {
+    return getServiceClient().workflowStates
+  },
+  get workflows() {
+    return getServiceClient().workflows
+  },
+  get automationRules() {
+    return getServiceClient().automationRules
+  },
+  get notifications() {
+    return getServiceClient().notifications
+  },
+  get followers() {
+    return getServiceClient().followers
+  },
+  get activity() {
+    return getServiceClient().activity
+  },
+  get discussions() {
+    return getServiceClient().discussions
+  },
+  get plans() {
+    return getServiceClient().plans
+  },
+  get docs() {
+    return getServiceClient().docs
+  },
+  get planArtifacts() {
+    return getServiceClient().planArtifacts
+  },
+  get clientGrants() {
+    return getServiceClient().clientGrants
+  },
+  get goals() {
+    return getServiceClient().goals
+  },
+  get cycles() {
+    return getServiceClient().cycles
+  },
+  get events() {
+    return getServiceClient().events
+  },
+  get reminders() {
+    return getServiceClient().reminders
+  },
+  get calendar() {
+    return getServiceClient().calendar
+  },
+  get myWork() {
+    return getServiceClient().myWork
+  },
+  get taskLists() {
+    return getServiceClient().taskLists
+  },
+  get gantt() {
+    return getServiceClient().gantt
+  },
+  get baselines() {
+    return getServiceClient().baselines
+  },
+  get timeEntries() {
+    return getServiceClient().timeEntries
+  },
+  get timesheets() {
+    return getServiceClient().timesheets
+  },
+  get projectBilling() {
+    return getServiceClient().projectBilling
+  },
+  get budgets() {
+    return getServiceClient().budgets
+  },
+  get rates() {
+    return getServiceClient().rates
+  },
+  get customFields() {
+    return getServiceClient().customFields
+  },
+  get customModules() {
+    return getServiceClient().customModules
+  },
+  get projectCustomFields() {
+    return getServiceClient().projectCustomFields
+  },
+  get layouts() {
+    return getServiceClient().layouts
+  },
+  get customFieldValues() {
+    return getServiceClient().customFieldValues
+  },
+  get presets() {
+    return getServiceClient().presets
+  },
+  get reports() {
+    return getServiceClient().reports
+  },
+  get capacity() {
+    return getServiceClient().capacity
+  },
+}

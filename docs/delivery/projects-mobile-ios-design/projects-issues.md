@@ -3,7 +3,7 @@
 Project: the mobile app's project (key to confirm via workspace_get). Labels: projects-mobile.
 
 ## 1. Projects mobile: iOS-native redesign and React Native structure  (priority: medium, status: in review)
-Redesigned apps/projects-mobile to Apple HIG conventions (iOS 26): native tab bar (expo-router NativeTabs, SF Symbols,
+Redesigned .-mobile to Apple HIG conventions (iOS 26): native tab bar (expo-router NativeTabs, SF Symbols,
 unread badge), native large titles + header search bars, inset grouped lists, system semantic colours (light/dark),
 form sheets for create/edit, alert confirmations for destructive actions, haptics, pull-to-refresh, empty/error states.
 Structure: routes thin under app/; src/theme, src/components/ui primitives, src/features/{issues,projects,format},

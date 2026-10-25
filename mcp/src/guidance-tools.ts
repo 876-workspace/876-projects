@@ -1,0 +1,295 @@
+import { AGENT_INSTRUCTIONS, WORKER_INSTRUCTIONS } from './agent-instructions.js'
+import { vocabularyResourceText } from './vocabulary-instructions.js'
+import { z } from 'zod'
+import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import {
+  guidanceResolveInputSchema,
+  guidanceResolveResultSchema,
+  guidanceArtifactSchema,
+  guidanceRevisionSchema,
+  resolveGuidance,
+  systemGuidanceSeed,
+  type GuidanceResolveInput,
+  type GuidanceResolveResult,
+} from '@876/projects/guidance'
+import { guidanceBodyDigest } from '@876/projects/guidance/digest'
+import type { Config } from './config.js'
+import { GUIDANCE_CORE_VERSION } from './guidance-instructions.js'
+import { readGuidanceCache, writeGuidanceCache } from './guidance-cache.js'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+
+const resolutions = new Map<
+  string,
+  { at: number; result: GuidanceResolveResult }
+>()
+const bodies = new Map<
+  string,
+  {
+    artifact: z.infer<typeof guidanceArtifactSchema>
+    revision: z.infer<typeof guidanceRevisionSchema>
+  }
+>()
+
+export async function resolveAssignmentGuidance(
+  client: ProjectsOperatorClient,
+  config: Config,
+  input: Partial<GuidanceResolveInput>
+) {
+  const parsed = guidanceResolveInputSchema.parse({
+    bundledCoreVersion: GUIDANCE_CORE_VERSION,
+    channel: config.guidanceMode === 'canary' ? 'canary' : 'stable',
+    ...input,
+  })
+  const key = JSON.stringify([
+    config.apiUrl,
+    config.organizationId,
+    config.principal?.grant.executionId,
+    parsed,
+  ])
+  const previous = resolutions.get(key)
+  if (previous && !parsed.executionId && Date.now() - previous.at < 300000)
+    return previous.result
+  const response = await client.guidance.resolve(
+    config.organizationId,
+    parsed,
+    { signal: AbortSignal.timeout(3000) }
+  )
+  if (!response.error) {
+    if (resolutions.size >= 200)
+      resolutions.delete(resolutions.keys().next().value!)
+    resolutions.set(key, { at: Date.now(), result: response.data })
+    return response.data
+  }
+  if (previous)
+    return {
+      ...previous.result,
+      compliance: {
+        live: 'unknown' as const,
+        tasks: 'unknown' as const,
+        evidence: 'unknown' as const,
+      },
+      stale: true,
+      warnings: [
+        ...previous.result.warnings,
+        { code: 'GUIDANCE_NOT_RESOLVED', message: response.error.message },
+      ],
+    }
+  // Bundled cards preserve mandatory rules without impersonating published registry state.
+  const entries = systemGuidanceSeed.map((entry, index) => ({
+    artifact: {
+      ...entry.artifact,
+      id: `bundled:${entry.artifact.slug}`,
+      status: 'published' as const,
+      managedBy: 'seed' as const,
+      stableRevisionId: `bundled:${index}`,
+      canaryRevisionId: null,
+      createdAt: 0,
+      updatedAt: 0,
+    },
+    revision: {
+      ...entry.revision,
+      id: `bundled:${index}`,
+      guidanceId: `bundled:${entry.artifact.slug}`,
+      revision: 1,
+      checksum: guidanceBodyDigest(entry.revision.bodyMarkdown),
+      source: 'seed' as const,
+      createdByUserId: null,
+      createdAt: 0,
+    },
+  }))
+  const result = resolveGuidance(entries, { ...parsed, harnessKey: undefined })
+  return {
+    ...result,
+    guidanceDegraded: true,
+    warnings: [
+      ...result.warnings,
+      { code: 'GUIDANCE_NOT_RESOLVED', message: response.error.message },
+    ],
+  }
+}
+
+export function registerGuidanceTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  server.registerTool(
+    'guidance_resolve',
+    {
+      description:
+        'Resolve required workflow cards before authorized work and at role, topology, resume, verification or reconciliation boundaries. Execution identity selects harness guidance. Use mode catalog for published discovery. Guidance failures remain visibly degraded and do not block authorized engineering.',
+      inputSchema: guidanceResolveInputSchema,
+      outputSchema: guidanceResolveResultSchema,
+      annotations: { readOnlyHint: true },
+    },
+    withToolErrorBoundary(async (input) => {
+      const result = await resolveAssignmentGuidance(client, config, input)
+      return toolSuccess(
+        result.required
+          .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
+          .join('\n'),
+        result
+      )
+    })
+  )
+  server.registerTool(
+    'guidance_get',
+    {
+      description:
+        'Read an exact published guidance body by slug and optional immutable revision. Verify its digest against the resolved card; drafts are not runtime-readable. Use guidance_resolve mode catalog to discover artifacts.',
+      inputSchema: z.object({
+        slug: z.string().describe('Published artifact slug.'),
+        revision: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Exact immutable revision number; defaults to stable.'),
+        digest: z
+          .string()
+          .optional()
+          .describe('Expected body digest from the resolved card.'),
+      }),
+      outputSchema: z.object({
+        artifact: guidanceArtifactSchema,
+        revision: guidanceRevisionSchema,
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    withToolErrorBoundary(async (input) => {
+      const cached =
+        input.digest && input.revision !== undefined
+          ? (bodies.get(input.digest) ??
+            (await readGuidanceCache(input.digest, config.guidanceCacheDir)))
+          : undefined
+      if (
+        cached &&
+        input.revision !== undefined &&
+        cached.artifact.slug === input.slug &&
+        cached.revision.revision === input.revision
+      )
+        return toolSuccess(cached.revision.bodyMarkdown, cached)
+      const response = await client.guidance.retrieve(
+        config.organizationId,
+        input.slug,
+        input.revision,
+        { signal: AbortSignal.timeout(3000) }
+      )
+      if (response.error) return toolError(response.error)
+      const body = response.data
+      const digest = guidanceBodyDigest(body.revision.bodyMarkdown)
+      if (
+        digest !== body.revision.checksum ||
+        (input.digest && digest !== input.digest)
+      )
+        return toolError(
+          'projects/guidance-digest-mismatch',
+          'Guidance digest did not match. Re-resolve before retrying.'
+        )
+      bodies.set(digest, body)
+      try {
+        await writeGuidanceCache(body, config.guidanceCacheDir)
+      } catch {
+        console.error(
+          '[876 Projects guidance] Immutable cache write failed; verified remote content remains available.'
+        )
+      }
+      return toolSuccess(body.revision.bodyMarkdown, body)
+    })
+  )
+}
+
+export function registerGuidanceResources(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  const readGuidance = async (uri: URL, variables: Record<string, string>) => {
+    const slug = z.string().parse(variables.slug)
+    const revision = z.coerce
+      .number()
+      .int()
+      .positive()
+      .parse(variables.revision)
+    const response = await client.guidance.retrieve(
+      config.organizationId,
+      slug,
+      revision,
+      { signal: AbortSignal.timeout(3000) }
+    )
+    if (response.error) throw new Error(response.error.message)
+    const body = response.data.revision
+    if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
+      throw new Error('Guidance integrity violation')
+    return {
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: 'text/markdown',
+          text: body.bodyMarkdown,
+          _meta: { digest: body.checksum, revisionId: body.id },
+        },
+      ],
+    }
+  }
+  server.registerResource(
+    'projects-guidance',
+    new ResourceTemplate('projects-guidance://system/{slug}/{revision}', {
+      list: undefined,
+    }),
+    {
+      title: 'Immutable Projects guidance',
+      mimeType: 'text/markdown',
+      description:
+        'Published immutable revisions; use guidance_resolve to discover slugs and revision numbers.',
+    },
+    async (uri, variables) =>
+      readGuidance(uri, {
+        slug: String(variables.slug),
+        revision: String(variables.revision),
+      })
+  )
+  const staticResources: Record<string, { text: string; mimeType: string }> = {
+    '876://rules/orchestrator': {
+      text: AGENT_INSTRUCTIONS,
+      mimeType: 'text/plain',
+    },
+    '876://rules/worker': { text: WORKER_INSTRUCTIONS, mimeType: 'text/plain' },
+    '876://vocabulary': {
+      text: vocabularyResourceText(),
+      mimeType: 'text/markdown',
+    },
+  }
+  for (const [uri, entry] of Object.entries(staticResources))
+    server.registerResource(
+      uri,
+      uri,
+      { mimeType: entry.mimeType },
+      async () => ({
+        contents: [{ uri, mimeType: entry.mimeType, text: entry.text }],
+      })
+    )
+  // The contract's numeric URI scheme is rejected by WHATWG URL. Dispatch
+  // these exact identifiers before parsing URLs, preserving legacy resources.
+  server.server.setRequestHandler('resources/read', async (request) => {
+    const raw = request.params.uri
+    if (staticResources[raw])
+      return {
+        contents: [
+          {
+            uri: raw,
+            mimeType: staticResources[raw]!.mimeType,
+            text: staticResources[raw]!.text,
+          },
+        ],
+      }
+    const uri = new URL(raw)
+    const match = /^projects-guidance:\/\/system\/([^/]+)\/(\d+)$/.exec(raw)
+    if (!match) throw new Error(`Unknown resource: ${raw}`)
+    return readGuidance(uri, {
+      slug: decodeURIComponent(match[1]!),
+      revision: match[2]!,
+    })
+  })
+}

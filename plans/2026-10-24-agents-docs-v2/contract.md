@@ -12,7 +12,7 @@ work, stop and report why.
 - Never use the Supabase or Linear MCP servers, never run `prisma migrate deploy`
   or anything against a remote database, never push, never deploy.
 - Match surrounding code: naming, comment density, error catalog usage
-  (`apps/projects-api/src/http/errors.ts`), route/controller/service/repository
+  (`src/server/http/errors.ts`), route/controller/service/repository
   split, zod schemas, vitest tests next to the code.
 - Full replacement, with no compatibility aliases or redirects. The database is empty. Remove superseded engines and drop only unused storage. Keep git reconciliation, work authorization, delegated launch, transcript capture and runtime/OTLP ingestion.
 - Before you finish: `pnpm --filter <each package you touched> typecheck` and
@@ -31,14 +31,14 @@ work, stop and report why.
 
 ## Agent sessions (W1 API, W2 MCP, W3 UI)
 
-An agent session **is an `Execution` row** (`apps/projects-api/prisma/schema/delivery.prisma`).
+An agent session **is an `Execution` row** (`prisma/schema/delivery.prisma`).
 Its id is the execution id. A root session owns a new `Run` on an `Issue`.
 A child session is a child `Execution` (`parentExecutionId`, `delegationDepth + 1`)
 on its parent's `Run`. Plan tasks are `RunTask` rows assigned to that execution.
 
 ### Migration (W1 only)
 
-`apps/projects-api/prisma/migrations/20261026090000_agent_sessions/` adding to
+`prisma/migrations/20261026090000_agent_sessions/` adding to
 `projects_executions` (nullable, no backfill needed):
 
 - `session_title TEXT`
@@ -52,7 +52,7 @@ Existing `harnessKey`, `harnessVersion`, `rawModelIdentifier`/`modelKey`,
 `reasoningEffort`/`rawReasoningEffort`, `role`, `reportSummary`,
 `lastServerActivityAt`, `startedAt`, `finishedAt`, `status` are reused.
 
-### Types — `packages/projects/src/types/agent-sessions.ts` (W1 writes, others import)
+### Types — `sdk/src/types/agent-sessions.ts` (W1 writes, others import)
 
 ```ts
 export const AGENT_SESSION_STAGES = [
@@ -210,7 +210,7 @@ Errors use the error catalog with new codes under an `agent-sessions/` namespace
 (`agent-sessions/not-found`, `agent-sessions/ended`, `agent-sessions/project-required`,
 `agent-sessions/issue-not-found`, `agent-sessions/depth-exceeded`).
 
-### SDK (W1) — `packages/projects/src/resources/agent-sessions.ts`
+### SDK (W1) — `sdk/src/resources/agent-sessions.ts`
 
 `client.agentSessions.start(input)`, `.list(query)`, `.retrieve(id)`,
 `.update(id, input)`, `.end(id, input)`, following the existing resource
@@ -220,7 +220,7 @@ pattern (see `resources/delivery.ts`). The SDK accepts an optional
 
 ### MCP (W2)
 
-New tools (file `apps/projects-mcp/src/agent-session-tools.ts`), short
+New tools (file `mcp/src/agent-session-tools.ts`), short
 descriptions, small zod schemas:
 
 | Tool             | Input                                                                                                                               | Notes                                                                                                                                                                                   |
@@ -249,7 +249,7 @@ descriptions, small zod schemas:
 
 ## Progressive Docs v2 (W4)
 
-### Templates — `packages/projects/src/docs-templates.ts`
+### Templates — `sdk/src/docs-templates.ts`
 
 ```ts
 export const DOCS_UNIT_KINDS = [
@@ -350,7 +350,7 @@ for error, Nygard for decision, …).
   New unit pages are placed under the container's page (create it as a module
   stub when absent).
 
-### MCP (W4 writes `apps/projects-mcp/src/docs-unit-tools.ts`; W2 lists them in the `agent` profile)
+### MCP (W4 writes `mcp/src/docs-unit-tools.ts`; W2 lists them in the `agent` profile)
 
 - `docs_check({ paths, project? })`: hashes files locally (sha256 of content,
   first 16 hex), and on the first call for a project with no stored profile,
@@ -419,7 +419,7 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 ### W6 harness integration (after W1 + W2)
 
-`packages/agent-runtime`, published as the npm package **`eight76`** with bin
+`cli`, published as the npm package **`eight76`** with bin
 `eight76` (npm names cannot start with a digit; keep the internal workspace
 name `@876/agent-runtime`; the only bin is `eight76`):
 `eight76 setup` (discover installed harnesses,

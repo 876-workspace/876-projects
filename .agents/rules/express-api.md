@@ -35,10 +35,9 @@ A service is a modular monolith. Organize by bounded domain, then layer inside
 the module:
 
 ```text
-apps/<service>/
-  prisma/schema/
-  prisma/migrations/
-  src/
+prisma/schema/
+prisma/migrations/
+src/server/
     server.ts
     app.ts
     config/

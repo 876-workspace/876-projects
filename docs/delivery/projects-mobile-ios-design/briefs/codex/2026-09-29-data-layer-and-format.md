@@ -5,7 +5,7 @@ Run ONE verification command at a time. Never write logs into the repo. Never ad
 Rules (read only these): .claude/rules/ai-code-quality.md, .claude/rules/testing.md (test standard), .claude/rules/naming.md.
 Read budget: the 4 files named below, then write.
 
-Working dir: /root/projects/876/apps/projects-mobile (Expo/React Native, vitest env `node`, TypeScript strict).
+Working dir: /root/projects/876/.-mobile (Expo/React Native, vitest env `node`, TypeScript strict).
 
 ## Files you may edit/create
 - src/api/keys.ts, src/api/keys.test.ts

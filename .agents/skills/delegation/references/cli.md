@@ -367,7 +367,7 @@ draft that has never been executed, and read them as carefully as the module.
 ### Invocation
 
 ```bash
-cd apps/projects-api && muse exec \
+cd src/server && muse exec \
   --trust-workspace \
   --reasoning-effort high \
   --prompt-file <repository-root>/.876/delivery/briefs/<brief>.md

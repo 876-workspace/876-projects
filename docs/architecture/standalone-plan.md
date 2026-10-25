@@ -11,11 +11,11 @@ src/
   features/       product features (projects, issues, docs, delivery, time, …)
   components/     shared UI, including the former @876/ui primitives
   design-system/
-  domain/         Projects contracts (former @876/projects)
-  server/         API services, Prisma, auth (former apps/projects-api)
+  server/         API services, auth and providers
   ai/             catalog, branding, harness detection, runtime
   server/providers/  identity, flags, storage, billing, time (876 or local)
   lib/
+sdk/              Published @876/projects client and contracts
 mcp/              MCP server executable (published to npm)
 cli/              agent, guard and broker executables (published to npm)
 prisma/
@@ -78,15 +78,15 @@ MCP/CLI ─┼──►  @876/projects SDK  ──►  Projects API  ──►  
    `apps/api` and `apps/console` fragments, product-first README.
 2. Delete unused packages and inline the single-caller ones.
 3. UI collapse: `ui`, `projects-ui`, `time-ui`, `work-ui`, `access-ui`,
-   `editor`, `settings`, `ai-branding` into `apps/projects/src`.
+   `editor`, `settings`, `ai-branding` into `./src`.
 4. Service boundary: provider interfaces and `876` implementations in the
    API (`src/server/providers`); move the web app's and MCP server's direct
    Core, Billing, Storage, Time and Work calls behind Projects API endpoints;
    fold `workspace`, `account`, `storage`, `billing`, `reports`, `platform`,
    `work`, `time` and a pruned `core` into the providers or `src/domain`.
-5. SDK and flatten: make `@876/projects` the single published SDK; flatten: `apps/projects` to root `src/`, `apps/projects-api` to
+5. SDK and flatten: make `@876/projects` the single published SDK; flatten: `.` to root `src/`, `src/server` to
    `src/server`, executables to `mcp/` and `cli/`; one root `package.json`
-   plus the two publishable ones. Repoint both Vercel projects and redeploy.
+   plus publishable manifests in `sdk/`, `mcp/`, and `cli/`. Repoint both Vercel projects using [deployment settings](../development/deploy.md); deployment is a separate orchestrator action.
 6. Open-source readiness: LICENSE, CONTRIBUTING, SECURITY, `.env.example`,
    replace `UNLICENSED` markers, secret scan of the full git history
    (1,546 commits inherited from the monorepo; publish with fresh history if
@@ -101,3 +101,5 @@ open PRs merge, to avoid conflicts.
 Phase 4b (PROJ-6) service routes, provider contracts, environment ownership, and
 the remaining web authentication exception are recorded in
 [standalone-phase-4b.md](standalone-phase-4b.md).
+
+Phase 5 source layout and verification are recorded in [development](../development/README.md). Authentication now uses the Projects API identity provider; the Phase 4b direct-web-auth exception is retired.

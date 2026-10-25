@@ -12,8 +12,8 @@ remain online, automation was disabled at extraction, and live infrastructure
 was not verified. Reactivation authorizes feature development; it does not
 establish restored production wiring or an applied migration state.
 
-Deploy only the affected Projects targets: `apps/projects`,
-`apps/projects-api`, and `apps/projects-mcp` when its hosting is verified.
+Deploy only the affected Projects targets: `.`,
+`src/server`, and `mcp` when its hosting is verified.
 Core identity, Billing, Time, and Storage services are owned upstream. Do not
 deploy another service as a side effect of a Projects change.
 
@@ -30,7 +30,7 @@ deploy another service as a side effect of a Projects change.
 4. Verify typed shared clients against live upstream contracts. A passing local
    test does not prove Core has deployed Teams membership/entitlement endpoints.
    See [Teams contract](../../../../docs/projects/teams-core-contract.md).
-5. Verify `apps/projects-api`'s `API_876_SECRET_KEY` belongs to that service,
+5. Verify `src/server`'s `API_876_SECRET_KEY` belongs to that service,
    has the intended environment and organization boundary, and includes:
    - `billing.platform.manage`
    - `work.platform.manage`
@@ -56,7 +56,7 @@ Running from root without an explicit project can deploy the wrong linked app.
 Inspect the printed project name before continuing; exit code zero alone is
 not deployment evidence.
 
-For schema changes, inspect `apps/projects-api/prisma/` and the package's
+For schema changes, inspect `prisma/` and the package's
 migration commands. Verify production migration status against the intended
 database before shipping code that needs new columns. Apply migrations only
 within authorized scope, with verified backup/recovery arrangements. Never

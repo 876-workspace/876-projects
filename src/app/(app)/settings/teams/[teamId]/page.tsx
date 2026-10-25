@@ -1,0 +1,86 @@
+import { notFound } from 'next/navigation'
+import { requireAppPermission, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
+import { getWorkspace } from '@/lib/clients/workspace'
+import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { TeamMembersManager } from '../_components/team-members-manager.js'
+import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
+import { TeamHierarchyManager } from '../_components/team-hierarchy-manager.js'
+
+export const metadata = { title: 'Team members' }
+
+export default async function TeamMembersPage({ params }: { params: Promise<{ teamId: string }> }) {
+  const appAccess = await requireAppPermission('projects.view')
+  const { teamId } = await params
+  const { orgId, userId } = await requireProjectsContext()
+  const workspace = await getWorkspace()
+  const [actorId, teamResult, membersResult] = await Promise.all([
+    resolveTeamActorMembershipId(orgId, userId),
+    projects.teams.retrieve(orgId, teamId),
+    workspace.members.list(orgId),
+  ])
+  if (teamResult.error || !teamResult.data) notFound()
+  const team = teamResult.data
+  const members = membersResult.data?.data ?? []
+  const membersById = new Map(members.map((member) => [member.id, member]))
+  const activeMembers = members.filter((member) => member.status === 'active')
+  const teamMembersResult = actorId
+    ? await projects.teams.members.list(orgId, teamId, { actorMembershipId: actorId })
+    : null
+  const teamMembers = teamMembersResult?.data?.data ?? []
+  const ownMembership = teamMembers.find((member) => member.membershipId === actorId)
+  const canManage = ownMembership?.effectiveRole === 'owner'
+  const teamsResult = actorId
+    ? await projects.teams.list(orgId, {}, { actorMembershipId: actorId })
+    : null
+  const visibleTeams = teamsResult?.data?.data ?? []
+  const [groupList, groupBindingList] = canManage
+    ? await Promise.all([
+        workspace.groups.list(orgId, { status: 'active' }),
+        projects.teams.groupBindings.list(orgId, teamId, { actorMembershipId: actorId ?? '' }),
+      ])
+    : [null, null]
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader title={`${team.name} members`} description={`Manage membership and ownership for ${team.name}.`} />
+      {membersResult.error ? <ProjectsNotice title="People could not be loaded" description={membersResult.error.message} /> : null}
+      {teamMembersResult?.error ? <ProjectsNotice title="Team membership could not be loaded" description={teamMembersResult.error.message} /> : null}
+      <TeamMembersManager
+        teamId={teamId}
+        members={teamMembers.map((member) => ({
+          membershipId: member.membershipId,
+          role: member.effectiveRole,
+          status: member.status,
+          sourceTypes: [...new Set(member.sources.map((source) => source.sourceType))],
+          label: membersById.get(member.membershipId)?.email ?? member.membershipId,
+        }))}
+        candidates={activeMembers.map((member) => ({
+          id: member.id,
+          label: member.email ?? member.user_id,
+        })).filter((candidate) => !teamMembers.some((member) => member.membershipId === candidate.id))}
+        canManage={canManage}
+        actorMembershipId={actorId ?? ''}
+      />
+      {teamsResult?.error ? (
+        <ProjectsNotice title="Team hierarchy could not be loaded" description={teamsResult.error.message} />
+      ) : null}
+      <TeamHierarchyManager
+        teamId={teamId}
+        parentTeamId={team.parentTeamId ?? null}
+        teams={visibleTeams.filter((item) => item.status === 'active').map(({ id, name, key }) => ({ id, name, key }))}
+        canManage={canAccess(appAccess, 'teams.manage-hierarchy')}
+      />
+      {canManage && groupList?.data && groupBindingList?.data ? (
+        <TeamGroupBindingsManager
+          teamId={teamId}
+          groups={groupList.data.data.map((group) => ({ id: group.id, name: group.name }))}
+          bindings={groupBindingList.data.data.map((binding) => ({ id: binding.id, groupId: binding.orgGroupId, onUnbind: binding.onUnbind }))}
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,80 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const createProjectsServiceCredential = vi.fn(() => ({ headersFor: vi.fn() }))
+vi.mock('server-only', () => ({}))
+vi.mock('@876/projects/service', () => ({ createProjectsServiceCredential }))
+
+const src = join(process.cwd(), 'src')
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    return entry.isDirectory() ? files(path) : [path]
+  })
+}
+
+describe('host service credential', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  beforeEach(() => {
+    vi.resetModules()
+    createProjectsServiceCredential.mockClear()
+    vi.stubEnv('PROJECTS_API_URL', 'https://projects.test')
+  })
+
+  it('constructs lazily', async () => {
+    await import('./credential.js')
+    expect(createProjectsServiceCredential).not.toHaveBeenCalled()
+  })
+
+  it('uses the single secret key', async () => {
+    process.env.API_876_SECRET_KEY = 'test-secret'
+    const { getServiceCredential } = await import('./credential.js')
+    getServiceCredential()
+    expect(createProjectsServiceCredential).toHaveBeenCalledWith({
+      secretKey: 'test-secret',
+      baseUrl: 'https://projects.test',
+    })
+  })
+
+  it('returns the same credential for repeated calls', async () => {
+    const { getServiceCredential } = await import('./credential.js')
+    expect(getServiceCredential()).toBe(getServiceCredential())
+    expect(createProjectsServiceCredential).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the secret in the auth bridge header', async () => {
+    process.env.API_876_SECRET_KEY = '876_sk_test_secret'
+    let forwarded: Headers | undefined
+    vi.doMock('@876/projects/shared/core/fetch/bridge', () => ({
+      buildSafeBridgePath: () => '/auth/session',
+      copyBridgeResponse: (response: Response) => response,
+      fetchApiBridge: async (_path: string, init: { headers: Headers }) => {
+        forwarded = init.headers
+        return new Response('{}')
+      },
+    }))
+    const { GET } = await import('../../app/api/auth/[...path]/route.js')
+    const request = {
+      method: 'GET',
+      nextUrl: new URL('https://host.example/api/auth/session'),
+      headers: new Headers(),
+      text: async () => '',
+    }
+    await GET(request as Parameters<typeof GET>[0], {
+      params: Promise.resolve({ path: ['session'] }),
+    })
+    expect(forwarded?.get('X-876-API-Key')).toBe('876_sk_test_secret')
+    expect(forwarded?.get('X-876-Realm')).toBe('enterprise')
+  })
+
+  it('has no removed credential environment reads in src', () => {
+    const removed =
+      /process\.env\.(?:API_INTERNAL_KEY|[A-Z0-9_]+_INTERNAL_KEY|[A-Z0-9_]+_SERVICE_KEY|API_876_KEY|[A-Z0-9_]+_API_876_KEY)/
+    for (const path of files(src).filter(
+      (file) => /\.[jt]sx?$/.test(file) && !file.endsWith('.test.ts')
+    )) {
+      expect(readFileSync(path, 'utf8'), path).not.toMatch(removed)
+    }
+  })
+})

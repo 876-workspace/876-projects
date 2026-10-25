@@ -284,10 +284,10 @@ pnpm create expo-app --help
 
 Do not scaffold during planning/preflight.
 
-Once `apps/projects-mobile` exists, the authoritative Expo CLI becomes the app-local version. Check it from that app:
+Once `.-mobile` exists, the authoritative Expo CLI becomes the app-local version. Check it from that app:
 
 ```bash
-cd /root/projects/876/apps/projects-mobile
+cd /root/projects/876/.-mobile
 pnpm expo --version
 pnpm expo config --type public
 ```
@@ -319,14 +319,14 @@ This is a **known compatibility question, not permission to downgrade React**.
 When the scaffold phase is authorized, record the actual generated versions from:
 
 ```bash
-cat apps/projects-mobile/package.json
+cat .-mobile/package.json
 pnpm --filter @876/projects-mobile list expo react react-native
 ```
 
 Then run Expo Doctor from the mobile app directory:
 
 ```bash
-cd /root/projects/876/apps/projects-mobile
+cd /root/projects/876/.-mobile
 pnpm dlx expo-doctor
 ```
 
@@ -466,12 +466,12 @@ Expo recommends real-device testing and recommends development builds rather tha
 
 # 13. Development-build tools to install after the scaffold exists
 
-Do not run these before `apps/projects-mobile` exists and the scaffold phase is authorized.
+Do not run these before `.-mobile` exists and the scaffold phase is authorized.
 
 From the mobile app workspace, use Expo-aware installation so Expo selects SDK-compatible versions:
 
 ```bash
-cd /root/projects/876/apps/projects-mobile
+cd /root/projects/876/.-mobile
 
 pnpm expo install expo-dev-client
 pnpm expo install expo-auth-session expo-crypto
@@ -526,7 +526,7 @@ Expo's current guidance calls Expo Go a learning/playground environment and deve
 After the app scaffold exists and the user authorizes build setup:
 
 ```bash
-cd /root/projects/876/apps/projects-mobile
+cd /root/projects/876/.-mobile
 pnpm dlx eas-cli@latest whoami
 pnpm dlx eas-cli@latest init
 pnpm dlx eas-cli@latest build:configure
@@ -557,7 +557,7 @@ pnpm dlx eas-cli@latest build --platform android --profile development
 Because development happens on Hetzner and the phone is remote, tunnel mode is the default first connectivity test:
 
 ```bash
-cd /root/projects/876/apps/projects-mobile
+cd /root/projects/876/.-mobile
 pnpm expo start --tunnel
 ```
 
@@ -669,7 +669,7 @@ resolver.disableHierarchicalLookup
 Run once after scaffold if Metro behavior suggests stale config/cache:
 
 ```bash
-cd apps/projects-mobile
+cd .-mobile
 pnpm expo start --clear
 ```
 
@@ -810,6 +810,6 @@ curl -sS -o /dev/null -w "expo.dev: %{http_code}\n" https://expo.dev
 curl -sS -o /dev/null -w "Projects API origin: %{http_code}\n" https://876-projects-api.vercel.app
 ```
 
-This block must **not** create `apps/projects-mobile`, modify packages, initialize EAS, or start implementation.
+This block must **not** create `.-mobile`, modify packages, initialize EAS, or start implementation.
 
 After it completes, continue with Phase 0 from `local-muse-codex-plan.md` and record the observed values in the reconnaissance report.

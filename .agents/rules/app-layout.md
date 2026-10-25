@@ -81,7 +81,7 @@ row if any) → table or `Empty` state.
 - When the list is filtered by lifecycle status, use the status-filter heading
   pattern in §5 (not a separate segmented control or select).
 
-Use existing list pages in `apps/projects/src/app/` as the local reference; inspect the current shell before copying a pattern.
+Use existing list pages in `src/app/` as the local reference; inspect the current shell before copying a pattern.
 
 ---
 
@@ -202,7 +202,7 @@ page component when the page exposes a status filter — that silently breaks
 pagination (`has_more`/cursors are computed against the unfiltered set) and
 does the API's job in the wrong layer. If a resource's `list()` (or
 `search()`) does not yet accept a `status` param, that is a gap to close in
-`apps/projects-api` (repository filter + router query param) and the typed SDK client
+`src/server` (repository filter + router query param) and the typed SDK client
 method — not a reason to fake the filter in Next.js. See
 `.agents/rules/api-backend.md` and `.agents/rules/sdk-conventions.md`.
 
@@ -483,7 +483,7 @@ widget dock — and to nothing that is part of the page. `DetailCardBody` and
       breadcrumb.
 - [ ] Opening a record leaves the list beside it, not below it.
 
-Use the current Projects shell and shared `packages/projects-ui` panels as references. The host owns scroll height and authorization; shared panels own presentation.
+Use the current Projects shell and shared `sdk-ui` panels as references. The host owns scroll height and authorization; shared panels own presentation.
 
 ## 5b. Dedicated record pages (`DetailCard presentation="page"`)
 
@@ -557,7 +557,7 @@ very top of the container, above the page heading, using the shared
 <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
 ```
 
-- the Projects breadcrumb owner under `apps/projects/src/`
+- the Projects breadcrumb owner under `src/`
 
 Do not remove this to save vertical space — it was removed once in Console
 and restored; keep it even on small viewports. Every settings sub-route
@@ -635,7 +635,7 @@ reading as a ragged stack.
 ## 10b. Page headings — one size
 
 There is exactly one page-title size, `876-page-title` (20px/600, defined in
-`packages/ui/src/876.css`). Every page `<h1>` uses that class, including a
+`src/components/ui/876.css`). Every page `<h1>` uses that class, including a
 filterable list heading (`StatusFilterHeading`) and a detail-page entity name.
 
 Never write a heading as `text-xl`/`text-2xl` + `font-semibold` at a call site.

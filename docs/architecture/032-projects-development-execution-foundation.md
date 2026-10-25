@@ -12,9 +12,9 @@ a parallel execution history.
 
 ## Ownership and boundaries
 
-`apps/projects-api` owns persistence, validation, provider-independent business
-logic, and API routes. `packages/projects` owns request-only typed contracts
-and clients. `apps/projects-mcp` exposes bounded agent operations; the Projects
+`src/server` owns persistence, validation, provider-independent business
+logic, and API routes. `sdk` owns request-only typed contracts
+and clients. `mcp` exposes bounded agent operations; the Projects
 app presents active work and run details through its existing API client
 boundary. Other apps do not access Projects tables or providers directly.
 
@@ -203,10 +203,10 @@ remote harness control, or a broad Delivery UI redesign.
 
 ## Implementation references
 
-- Projects API modules: `apps/projects-api/src/modules/delivery/`,
+- Projects API modules: `src/server/modules/delivery/`,
   `harness-sessions/`, `implementation-tasks/`, and `ai-catalog/`.
-- Typed resources: `packages/projects/src/resources/delivery.ts`.
-- MCP tools and protocol: `apps/projects-mcp/src/handlers.ts`,
+- Typed resources: `sdk/src/resources/delivery.ts`.
+- MCP tools and protocol: `mcp/src/handlers.ts`,
   `tool-definitions.ts`, and `docs/projects/mcp-agent-guide.md`.
 - Canonical multi-issue work: PROJ-354; correction/final verification: PROJ-388.
   Historical Muse/OpenCode and Codex/GPT-6 records remain separately attributed.

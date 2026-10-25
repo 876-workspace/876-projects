@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+
+import { buildIntegrationRuntime } from './integration.js'
+import { integrationRequest } from './integration-request.js'
+import { request } from './request.js'
+import { buildRuntime } from './runtime.js'
+import { testCredential } from './test-credential.js'
+
+function conflictFetch() {
+  return vi.fn(async () => {
+    const payload = {
+      data: null,
+      error: {
+        code: 'projects/plan-revision-conflict',
+        message:
+          'Expected revision "wrv_1" but the current revision is "wrv_2".',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    }
+    return new Response(JSON.stringify(payload), {
+      status: 409,
+      headers: { 'content-type': 'application/json' },
+    })
+  })
+}
+
+const dataSchema = z.object({ id: z.string() })
+
+describe('client error envelopes', () => {
+  it('identifies an absent API route without leaking query credentials', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: { code: 'projects/not-found', message: 'Not found.' },
+          }),
+          { status: 404, headers: { 'content-type': 'application/json' } }
+        )
+    )
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      {
+        method: 'GET',
+        path: '/delivery/harness-sessions/hses_1/authorization?token=private',
+      },
+      dataSchema
+    )
+    expect(result.error).toMatchObject({
+      code: 'projects/not-found',
+      details: {
+        operation: 'GET /delivery/harness-sessions/hses_1/authorization',
+        recovery: expect.stringContaining('Deploy a compatible API build'),
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain('private')
+  })
+  it('preserves conflict details through the service request path', async () => {
+    const fetch = conflictFetch()
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      {
+        method: 'PATCH',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1',
+      },
+      dataSchema
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(result.error).toMatchObject({
+      code: 'projects/plan-revision-conflict',
+      details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+    })
+  })
+
+  it('preserves conflict details through the integration request path', async () => {
+    const fetch = conflictFetch()
+    const result = await integrationRequest(
+      buildIntegrationRuntime({
+        credential: testCredential().credential,
+        fetch,
+      }),
+      'internal',
+      { method: 'GET', path: '/v1/integration/exports/exp_1' },
+      dataSchema
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(result.error).toMatchObject({
+      code: 'projects/plan-revision-conflict',
+      details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+    })
+  })
+
+  it('parses errors without details', async () => {
+    const fetch = vi.fn(async () => {
+      const payload = {
+        data: null,
+        error: { code: 'projects/deleted-resource', message: 'Missing.' },
+      }
+      return new Response(JSON.stringify(payload), {
+        status: 404,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/pages/nope',
+      },
+      dataSchema
+    )
+    expect(result.error).toMatchObject({
+      code: 'projects/deleted-resource',
+    })
+    expect(result.error).not.toHaveProperty('details')
+  })
+})

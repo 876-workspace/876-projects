@@ -11,5 +11,5 @@ Paths below are relative to this index. A companion reference is not a preload l
 | changing organization branding, accent colors, or customer document themes | [app-theming.md](../app-theming.md)                           |
 | changing page/layout metadata, crawler policy, or sharing previews         | [page-metadata.md](../page-metadata.md)                       |
 | changing a page, layout, form, or Suspense boundary that renders live data | [data-loading.md](../data-loading.md)                         |
-| changing a shared product screen rendered by Projects or Console           | [shared-product-ui.md](../shared-product-ui.md)               |
+| changing a reused Projects feature screen or visual component              | [shared-product-ui.md](../shared-product-ui.md)               |
 | debugging production rendering or passing RSC props to client components   | [production-render-errors.md](../production-render-errors.md) |
