@@ -14,7 +14,7 @@ src/
   domain/         Projects contracts (former @876/projects)
   server/         API services, Prisma, auth (former apps/projects-api)
   ai/             catalog, branding, harness detection, runtime
-  integrations/   876 platform clients behind Projects-owned interfaces
+  server/providers/  identity, flags, storage, billing, time (876 or local)
   lib/
 mcp/              MCP server executable (published to npm)
 cli/              agent, guard and broker executables (published to npm)
@@ -42,15 +42,35 @@ Importing files per package, outside the package itself:
 ## Self-contained is more than structure
 
 Collapsing packages removes the `@876/*` indirection, not the runtime
-dependencies. Projects still calls 876 platform services over HTTP:
-Core (`API_URL`: sessions, memberships, permissions, modules, feature flags),
-Billing, Work, Time, Storage and Widgets. A fresh clone cannot sign in or load
-a workspace without them.
+dependencies. Today the web app and MCP server call 876 platform services
+directly: Core (`API_URL`: sessions, memberships, permissions, modules,
+feature flags), Billing, Work, Time, Storage and Widgets. A fresh clone cannot
+sign in or load a workspace without them.
 
-Each of those calls moves behind a Projects-owned interface in
-`src/integrations/876/`. A later phase decides whether open-source users get
-local providers (auth, flags, storage in the Projects database) or connect to
-hosted 876 services.
+## Target service boundary: one SDK, providers behind the API
+
+```
+web app ─┐
+MCP/CLI ─┼──►  @876/projects SDK  ──►  Projects API  ──►  providers (chosen by env)
+3rd party┘     projects.auth.login()                      ├─ 876 hosted (Core, Billing, Storage…)
+               projects.issues.list()                     └─ self-hosted (local auth, flags, storage)
+               projects.agents.list()
+```
+
+- **One published SDK, `@876/projects`.** Stripe-style resources
+  (`projects.<resource>.<method>()`) that talk only to the Projects API. The
+  web app, MCP server, CLI and third parties all use it. Nothing outside the
+  API calls another service.
+- **Providers inside the API.** `src/server/providers/` defines one interface
+  per capability (identity and sessions, memberships and permissions, feature
+  flags, storage, billing, time), with an `876` implementation and a `local`
+  one. Env selects them, for example `IDENTITY_PROVIDER=876|local` and
+  `STORAGE_PROVIDER=876|s3|disk`, with service URLs such as `API_URL`.
+- **Hosted production** sets the `876` providers and points them at 876
+  services. **Self-hosters** use `local` providers backed by the Projects
+  Postgres, or point the providers at their own servers.
+- The internal `@876/*` service clients disappear; the `876` provider
+  implementations absorb what they need.
 
 ## Phases (one PR each)
 
@@ -59,17 +79,20 @@ hosted 876 services.
 2. Delete unused packages and inline the single-caller ones.
 3. UI collapse: `ui`, `projects-ui`, `time-ui`, `work-ui`, `access-ui`,
    `editor`, `settings`, `ai-branding` into `apps/projects/src`.
-4. Domain collapse: `projects`, `time`, `work`, `workspace`, `account`,
-   `storage`, `billing`, `reports`, `platform`, and a pruned `core`, into
-   `src/domain` and `src/integrations/876`.
-5. Flatten: `apps/projects` to root `src/`, `apps/projects-api` to
+4. Service boundary: provider interfaces and `876` implementations in the
+   API (`src/server/providers`); move the web app's and MCP server's direct
+   Core, Billing, Storage, Time and Work calls behind Projects API endpoints;
+   fold `workspace`, `account`, `storage`, `billing`, `reports`, `platform`,
+   `work`, `time` and a pruned `core` into the providers or `src/domain`.
+5. SDK and flatten: make `@876/projects` the single published SDK; flatten: `apps/projects` to root `src/`, `apps/projects-api` to
    `src/server`, executables to `mcp/` and `cli/`; one root `package.json`
    plus the two publishable ones. Repoint both Vercel projects and redeploy.
 6. Open-source readiness: LICENSE, CONTRIBUTING, SECURITY, `.env.example`,
    replace `UNLICENSED` markers, secret scan of the full git history
    (1,546 commits inherited from the monorepo; publish with fresh history if
    anything is found), update `.agents/rules` paths.
-7. Self-hosting providers, if chosen.
+7. `local` providers for self-hosting (auth, memberships, flags in Postgres;
+   S3 or disk storage), with setup docs.
 
 Each phase must pass `pnpm typecheck`, the product test suites and a preview
 deployment before merge. Phases 3–5 move thousands of files, so they run after
