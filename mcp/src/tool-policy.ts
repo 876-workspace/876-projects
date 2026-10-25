@@ -254,6 +254,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'issue.update',
     'structural issue-graph mutation'
   ),
+  issue_mark_duplicate: orchestratorWrite(
+    'issue.update',
+    'args.issue identifies the duplicate issue'
+  ),
   development_reconciliation_candidates: orchestratorRead('run.read'),
   development_reconcile: workerWrite(
     'run.reconcile.self',
