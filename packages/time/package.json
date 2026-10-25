@@ -2,7 +2,7 @@
   "name": "@876/time",
   "version": "0.1.0",
   "description": "876 shared Time service client and contracts.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "private": false,
   "sideEffects": false,
