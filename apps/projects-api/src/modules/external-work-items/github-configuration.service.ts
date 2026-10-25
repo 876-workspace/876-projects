@@ -6,7 +6,7 @@ import { getError, isProjectsError } from '../../http/errors.js'
 import {
   createGitHubIssueProvider,
   inspectGitHubInstallation,
-} from '../../providers/github-issues.js'
+} from '../../providers/github/github-issues.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import * as delivery from '../delivery/index.js'

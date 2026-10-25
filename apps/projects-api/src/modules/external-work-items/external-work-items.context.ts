@@ -8,7 +8,7 @@ import type { ServiceResult } from '../../http/result.js'
 import {
   createGitHubIssueProvider,
   GitHubProviderError,
-} from '../../providers/github-issues.js'
+} from '../../providers/github/github-issues.js'
 import * as tenants from '../tenants/index.js'
 import * as issues from '../issues/index.js'
 import * as delivery from '../delivery/index.js'

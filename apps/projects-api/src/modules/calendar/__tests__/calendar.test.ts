@@ -2,6 +2,7 @@ import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
 import * as moduleStates from '../../module-state/module-state.repository.js'
 
 const moduleOverrides = vi.mocked(moduleStates.list)
@@ -268,8 +269,8 @@ vi.mock('../../comments/comments.repository.js', () => commentsRepo)
 vi.mock('../../projects/gantt.repository.js', () => ganttRepo)
 vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../calendar.repository.js', () => calendarRepo)
-vi.mock('../../../providers/work.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../providers/work.js')>()),
+vi.mock('../../../providers/work/876.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../providers/work/876.js')>()),
   workClient,
   resolveProjectsCalendarId,
 }))
@@ -463,7 +464,10 @@ async function requestJson(method: string, path: string, body?: unknown) {
   app.use('/v1/organizations/:organizationId', createCalendarRouter())
   app.use(errorHandler)
   const server = app.listen(0)
-  await new Promise<void>((resolve) => server.once('listening', resolve))
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve)
+    server.once('error', reject)
+  })
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('No port')
   try {
@@ -482,6 +486,9 @@ async function requestJson(method: string, path: string, body?: unknown) {
 }
 
 beforeEach(() => {
+  setProvidersForTest({
+    work: { ...providers.work, workClient, resolveProjectsCalendarId },
+  })
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])

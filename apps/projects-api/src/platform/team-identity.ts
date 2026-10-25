@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { sendClientRequest } from '@876/core/client'
-import { create876PlatformClient } from '@876/core/platform'
+import { providers } from '../providers/index.js'
 import type { HumanPrincipal, TeamFlag } from '@876/projects/teams'
+import { clearTeamFlagCache } from '../providers/flags/876.js'
 import { serviceCredential } from './service-credential.js'
 import { SessionIdentityUnavailable } from './session-verifier.js'
 
@@ -44,7 +44,7 @@ export async function coreTeamGet(
 ): Promise<unknown> {
   const auth = await serviceCredential().headersFor('core', { organizationId })
   if (auth.error || !process.env.API_URL) throw new SessionIdentityUnavailable()
-  const result = await sendClientRequest(
+  const result = await providers.identity.sendClientRequest(
     {
       baseUrl: process.env.API_URL.replace(/\/$/, ''),
       fetch: (url, init) =>
@@ -149,54 +149,19 @@ export function teamPrincipal(
     permissions: person.permissions,
   }
 }
-const FLAG_CACHE_TTL_MS = 30_000
-const flagCache = new Map<string, { flags: Set<TeamFlag>; expiresAt: number }>()
-
-/** Only successful evaluations are cached; Core failures still fail closed. */
-export async function resolveTeamFlags(
-  organizationId: string
-): Promise<Set<TeamFlag>> {
-  const cached = flagCache.get(organizationId)
-  if (cached && cached.expiresAt > Date.now()) return new Set(cached.flags)
-  const flags = await evaluateTeamFlags(organizationId)
-  flagCache.set(organizationId, {
-    flags,
-    expiresAt: Date.now() + FLAG_CACHE_TTL_MS,
-  })
-  return new Set(flags)
+export { clearTeamFlagCache }
+export async function resolveTeamFlags(organizationId: string): Promise<Set<TeamFlag>> {
+  return providers.flags.resolveTeamFlags(organizationId)
 }
-
-export function clearTeamFlagCache() {
-  flagCache.clear()
-}
-
-async function evaluateTeamFlags(
-  organizationId: string
-): Promise<Set<TeamFlag>> {
-  const core = create876PlatformClient({
-    baseUrl: process.env.API_URL,
-    credential: serviceCredential(),
-    fetch: (url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }),
-  })
-  const result = await core.features.evaluate({
-    organizationId,
-    appSlug: '876-projects',
-    includeGlobal: false,
-  })
-  if (result.error) throw new SessionIdentityUnavailable()
-  return new Set(
-    result.data.data
-      .filter((feature) => feature.enabled)
-      .map((feature) => feature.slug as TeamFlag)
-  )
+export async function evaluateTeamFlags(organizationId: string): Promise<Set<TeamFlag>> {
+  return providers.flags.evaluateTeamFlags(organizationId)
 }
 
 /** Used only by the identity audit to distinguish a global User with no org Membership. */
 export async function probeCoreUserIds(
   values: readonly string[]
 ): Promise<string[]> {
-  const core = create876PlatformClient({
+  const core = providers.identity.createPlatformClient({
     baseUrl: process.env.API_URL,
     credential: serviceCredential(),
     fetch: (url, init) =>

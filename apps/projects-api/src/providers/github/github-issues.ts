@@ -1,12 +1,12 @@
 import { importPKCS8, SignJWT } from 'jose'
 import { z } from 'zod'
 import type { ExternalIssue } from '@876/projects/external-work-items'
-import type { ProjectsErrorCode } from '../http/errors.js'
+import type { ProjectsErrorCode } from '../../http/errors.js'
 import type {
   AuthorizedExternalRepository,
   ExternalIssueProvider,
   PullRequestChangedFile,
-} from '../types/external-issue-provider.js'
+} from '../../types/external-issue-provider.js'
 
 export class GitHubProviderError extends Error {
   constructor(

@@ -1,4 +1,4 @@
-import { observeGitHubPullRequest } from '../../providers/github-issues.js'
+import { observeGitHubPullRequest } from '../../providers/github/github-issues.js'
 import {
   findRunPullRequest,
   listPullRequestRuns,

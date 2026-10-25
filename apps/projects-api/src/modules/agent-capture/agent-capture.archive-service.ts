@@ -5,10 +5,9 @@ import {
   agentTraceEventsResponseSchema,
   agentTranscriptSearchResponseSchema,
 } from '@876/projects/contracts'
-import { create876StorageServiceClient } from '@876/storage/service'
+import { providers } from '../../providers/index.js'
 
 import { getError } from '../../http/errors.js'
-import { serviceCredential } from '../../platform/service-credential.js'
 import { emitDeliveryEvent } from '../delivery/delivery.event-write.js'
 import { resolveEnabledTenant } from '../delivery/delivery.service.js'
 import * as repository from './agent-capture.repository.js'
@@ -22,10 +21,7 @@ const TRACE_MAX_EVENTS = 100
 type ArtifactKind = 'transcript' | 'trace'
 
 function storage() {
-  return create876StorageServiceClient({
-    baseUrl: process.env.STORAGE_API_URL,
-    credential: serviceCredential(),
-  })
+  return providers.storage.createClient()
 }
 
 function archiveUnavailable() {

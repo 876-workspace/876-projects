@@ -3,10 +3,9 @@ import {
   RECORD_ATTACHMENT_RELATION,
   RECORD_ATTACHMENT_SOURCE_APP_ID,
 } from '@876/projects/contracts'
-import { create876StorageServiceClient } from '@876/storage/service'
-import type { FileCallerAssertion } from '@876/storage'
+import { providers } from '../../providers/index.js'
+import type { FileCallerAssertion } from '../../providers/storage/types.js'
 
-import { serviceCredential } from '../../platform/service-credential.js'
 import {
   StreamLimitExceededError,
   readBoundedStream,
@@ -127,10 +126,7 @@ export type AttachmentStorageOptions = {
 }
 
 function storage() {
-  return create876StorageServiceClient({
-    baseUrl: process.env.STORAGE_API_URL,
-    credential: serviceCredential(),
-  })
+  return providers.storage.createClient()
 }
 
 function caller(

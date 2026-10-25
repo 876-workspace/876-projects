@@ -23,7 +23,7 @@ import {
   createGitHubIssueProvider,
   observeGitHubPullRequest,
   GitHubProviderError,
-} from '../github-issues.js'
+} from '../github/github-issues.js'
 const fetchMock = vi.fn()
 describe('PR change-set observation', () => {
   it.each([false, true])(

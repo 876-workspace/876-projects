@@ -1,5 +1,4 @@
-import { create876StorageServiceClient } from '@876/storage/service'
-import { serviceCredential } from '../../platform/service-credential.js'
+import { providers } from '../../providers/index.js'
 import { PLAN_ARTIFACT_MAX_SOURCE_BYTES } from '@876/projects/contracts'
 import { readBoundedStream } from '../../platform/read-bounded-stream.js'
 
@@ -62,10 +61,7 @@ export type ArtifactStorage = {
 }
 
 function storage() {
-  return create876StorageServiceClient({
-    baseUrl: process.env.STORAGE_API_URL,
-    credential: serviceCredential(),
-  })
+  return providers.storage.createClient()
 }
 
 export function createArtifactStorage(
