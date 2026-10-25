@@ -10,6 +10,7 @@ import type {
   CustomField,
   Issue,
   Label,
+  LabelList,
   Goal,
   GoalComment,
   GoalCustomFieldValue,
@@ -229,6 +230,9 @@ export const customFieldsClient = createWorkStructureClient<
 >('/api/custom-fields')
 
 export const labelsClient = {
+  list() {
+    return request<LabelList>('/api/labels')
+  },
   create(params: {
     name: string
     color?: string
