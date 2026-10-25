@@ -392,17 +392,15 @@ export function HomeDashboard({
           title="Agents"
           href={canViewDelivery ? '/agents' : undefined}
         />
-        <ProjectsCard>
-          {agents.failed || agents.authRequired ? (
-            <ProjectsNotice
-              title="Agents could not be refreshed"
-              description="Showing the last available sessions."
-            />
-          ) : null}
-          {!canViewDelivery ? (
-            <p>Agent activity is not available for this workspace.</p>
-          ) : liveAgents.length ? (
-            <ul>
+        {canViewDelivery && liveAgents.length ? (
+          <div className="space-y-3">
+            {agents.failed || agents.authRequired ? (
+              <ProjectsNotice
+                title="Agents could not be refreshed"
+                description="Showing the last available sessions."
+              />
+            ) : null}
+            <ul className="space-y-3">
               {liveAgents.map((session) => (
                 <AgentSessionRow
                   key={session.id}
@@ -418,14 +416,26 @@ export function HomeDashboard({
                 />
               ))}
             </ul>
-          ) : !agents.failed ? (
-            <ProjectsEmptyState
-              icon={<SignalIcon />}
-              title="No agents running."
-              description="Active agent sessions will appear here."
-            />
-          ) : null}
-        </ProjectsCard>
+          </div>
+        ) : (
+          <ProjectsCard>
+            {agents.failed || agents.authRequired ? (
+              <ProjectsNotice
+                title="Agents could not be refreshed"
+                description="Showing the last available sessions."
+              />
+            ) : null}
+            {!canViewDelivery ? (
+              <p>Agent activity is not available for this workspace.</p>
+            ) : !agents.failed ? (
+              <ProjectsEmptyState
+                icon={<SignalIcon />}
+                title="No agents running."
+                description="Active agent sessions will appear here."
+              />
+            ) : null}
+          </ProjectsCard>
+        )}
       </ProjectsSection>
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={agents.data} />
