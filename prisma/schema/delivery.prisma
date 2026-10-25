@@ -221,6 +221,7 @@ model RunTaskAttempt {
 }
 
 model Brief {
+  kind                  String   @default("implementation")
   id                    String   @id
   tenantId              String   @map("tenant_id")
   runId                 String   @map("run_id")
