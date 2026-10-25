@@ -2,7 +2,7 @@
   "name": "@876/ai-branding",
   "version": "0.1.0",
   "description": "Canonical AI/model/harness visual identity: generated brand manifest, fallback resolver, and React mark.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "private": true,
   "sideEffects": false,

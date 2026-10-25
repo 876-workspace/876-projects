@@ -2,7 +2,7 @@
   "name": "@876/sdk",
   "version": "0.1.0",
   "description": "Request-only JavaScript SDK for 876 authentication.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "private": false,
   "sideEffects": false,

@@ -2,7 +2,7 @@
   "name": "@876/time-ui",
   "version": "0.1.0",
   "description": "Reusable React surfaces for the 876 Time product domain.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "private": true,
   "sideEffects": false,

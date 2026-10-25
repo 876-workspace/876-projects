@@ -2,7 +2,7 @@
   "name": "@876/platform",
   "version": "0.1.0",
   "description": "Server-only operator client for the 876 platform control plane.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "exports": {
