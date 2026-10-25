@@ -103,6 +103,10 @@
       "types": "./src/request-context/index.ts",
       "default": "./src/request-context/index.ts"
     },
+    "./settings": {
+      "types": "./src/settings/index.ts",
+      "default": "./src/settings/index.ts"
+    },
     "./timestamps": {
       "types": "./src/lib/timestamps.ts",
       "default": "./src/lib/timestamps.ts"

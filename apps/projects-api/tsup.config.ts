@@ -16,7 +16,6 @@ export default defineConfig({
     '@876/projects',
     '@876/storage',
     '@876/ai-branding',
-    '@876/platform',
     '@876/workspace',
   ],
   esbuildOptions(options) {

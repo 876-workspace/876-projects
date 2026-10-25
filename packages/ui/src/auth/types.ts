@@ -6,7 +6,8 @@
 
 import type React from 'react'
 
-import type { SDK876AuthClient, SocialProvider, User } from '@876/sdk'
+import type { SDK876AuthClient } from '@876/account/compat'
+import type { SocialProvider, User } from '@876/account'
 
 /**
  * The product context the auth UI renders for. Controls which steps and tabs

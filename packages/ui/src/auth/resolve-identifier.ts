@@ -6,7 +6,7 @@
  * @module @876/ui/auth/resolve-identifier
  */
 
-import type { SDK876AuthClient } from '@876/sdk'
+import type { SDK876AuthClient } from '@876/account/compat'
 
 import type { AuthMethod, IdentifierResolution, SocialProvider } from './types'
 

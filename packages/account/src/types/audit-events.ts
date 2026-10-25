@@ -3,7 +3,7 @@ import * as z from 'zod'
 import {
   analyticsPropertiesSchema,
   type AnalyticsProperties,
-} from '@876/types/analytics'
+} from '../lib/types/analytics.ts'
 import type { AuthError } from './api.ts'
 
 const optionalStringSchema = z.string().trim().min(1).nullable().optional()

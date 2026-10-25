@@ -5,7 +5,7 @@
  * absolute or same-origin base URLs, query serialization, JSON headers and
  * body handling, and safe JSON payload parsing. It deliberately does **not**
  * shape errors: each tier package maps the raw transport result onto its own
- * client-safe error contract (`auth/*` with Zod validation in `@876/sdk`,
+ * client-safe error contract (`auth/*` with Zod validation in the auth client,
  * `admin/*` in `@876/admin`).
  *
  * @module @876/core/client

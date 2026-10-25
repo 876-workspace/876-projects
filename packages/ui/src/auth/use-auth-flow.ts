@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import { createAuthError, type SdkAuthErrorCode } from '@876/sdk'
+import { createAuthError, type SdkAuthErrorCode } from '@876/account'
 
 import { useAuthUI } from './context'
 import type { AuthIntent, AuthStep, IdentifierResolution, User } from './types'

@@ -1,7 +1,7 @@
 // @876/core — shared foundation for the 876 monorepo.
 //
 // Holds the cross-cutting primitives consumed by the domain SDK packages
-// (@876/sdk, @876/admin) and the apps: the error registry and
+// (@876/account, @876/admin) and the apps: the error registry and
 // getError, id generation, timestamp helpers, and base API/error contracts.
 // Subpath exports (e.g. '@876/core/errors') are also
 // available; this barrel is a convenience aggregate.

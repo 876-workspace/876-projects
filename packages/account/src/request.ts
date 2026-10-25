@@ -1,5 +1,5 @@
 import { sendClientRequest } from '@876/core/client'
-import { collectDeviceSignal, encodeDeviceSignal } from '@876/device'
+import { collectDeviceSignal, encodeDeviceSignal } from './lib/device/index.ts'
 import type { ClientHttpMethod } from '@876/core/client'
 import type { z } from 'zod'
 

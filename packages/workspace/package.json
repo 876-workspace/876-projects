@@ -37,7 +37,6 @@
   "dependencies": {
     "@876/core": "workspace:*",
     "@876/account": "workspace:*",
-    "@876/platform": "workspace:*",
     "server-only": "0.0.1"
   },
   "devDependencies": {
