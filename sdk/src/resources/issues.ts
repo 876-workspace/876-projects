@@ -1,11 +1,13 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  bulkIssueListSchema,
   deletedSchema,
   issueEventListSchema,
   issueListSchema,
   issueSchema,
   type CreateIssueInput,
+  type BulkUpdateIssuesInput,
   type ListIssuesQuery,
   type RequestOptions,
   type UpdateIssueInput,
@@ -130,6 +132,22 @@ export function createIssuesResource(runtime: Runtime) {
           signal: options.signal,
         },
         issueSchema
+      )
+    },
+    bulkUpdate(
+      organizationId: string,
+      input: BulkUpdateIssuesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${root(organizationId)}/bulk`,
+          body: input,
+          signal: options.signal,
+        },
+        bulkIssueListSchema
       )
     },
     archive(

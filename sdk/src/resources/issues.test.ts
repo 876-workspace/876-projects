@@ -359,6 +359,22 @@ describe('resources — issues', () => {
     )
   })
 
+  it('bulkUpdate sends selected revisions and parses the ordered list', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse({ object: 'list', data: [sampleIssue] }))
+    const input = {
+      issueIds: ['iss_1'],
+      operations: [{ type: 'set-priority' as const, value: 'urgent' as const }],
+      expectedRevisions: { iss_1: 0 },
+    }
+    const result = await client.issues.bulkUpdate('org_1', input)
+    expect(result.error).toBeNull()
+    expect(result.data).toEqual({ object: 'list', data: [sampleIssue] })
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/issues/bulk',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify(input) })
+    )
+  })
+
   it('delete issues a DELETE and parses the tombstone', async () => {
     const tombstone = {
       object: 'projects.issue',
