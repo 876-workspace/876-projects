@@ -1,3 +1,7 @@
+import { accessSync, constants, existsSync } from 'node:fs'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 /**
  * Canonical 876 Projects MCP server descriptor: the 876-owned source of
  * truth that harness adapters reconcile against. This is NOT a harness
@@ -5,6 +9,8 @@
  * registration format during `eight76 mcp sync`.
  */
 export const PROJECTS_MCP_SERVER_NAME = '876-projects'
+export const PROJECTS_MCP_BINARY = '876-projects-mcp'
+export const PROJECTS_MCP_PACKAGE = '@876/projects-mcp'
 
 export interface CanonicalMcpServer {
   name: string
@@ -15,19 +21,78 @@ export interface CanonicalMcpServer {
   cwdNote: string
 }
 
+export interface McpLaunch {
+  command: string
+  args: string[]
+}
+
+/** First executable `name` on PATH, as an absolute path. */
+export function findOnPath(
+  name: string,
+  path = process.env.PATH ?? ''
+): string | null {
+  for (const dir of path.split(delimiter)) {
+    if (!dir) continue
+    const candidate = join(dir, name)
+    try {
+      accessSync(candidate, constants.X_OK)
+      return candidate
+    } catch {
+      // not here
+    }
+  }
+  return null
+}
+
+/** Root of the 876 Projects checkout this CLI build runs from, if any. */
+function ownCheckoutRoot(): string | null {
+  try {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+    return existsSync(join(root, 'mcp', 'package.json')) ? root : null
+  } catch {
+    return null
+  }
+}
+
+/** Absolute launch of a checkout's built server, with its local `.env`. */
+export function checkoutMcpLaunch(repoRoot: string): McpLaunch {
+  return {
+    command: process.execPath,
+    args: [
+      `--env-file-if-exists=${join(repoRoot, 'mcp', '.env')}`,
+      '--conditions=react-server',
+      join(repoRoot, 'mcp', 'dist', 'index.js'),
+    ],
+  }
+}
+
 /**
- * `EIGHT76_MCP_COMMAND` replaces the launch command (whitespace-separated,
- * e.g. a launcher script that works from any directory). The default only
- * works when the harness starts inside the 876 Projects checkout.
+ * The launch every harness registers. It must start the server from any
+ * working directory, because harnesses spawn MCP servers in whatever folder
+ * the session opened (a workspace-relative `pnpm --filter` silently fails
+ * everywhere else). Order: `EIGHT76_MCP_COMMAND` (whitespace-separated),
+ * an installed `876-projects-mcp` binary, the checkout this CLI runs from,
+ * then the published package through npx.
  */
-const override = process.env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
+export function resolveMcpLaunch(
+  env: NodeJS.ProcessEnv = process.env
+): McpLaunch {
+  const override = env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
+  if (override?.[0]) return { command: override[0], args: override.slice(1) }
+  const binary = findOnPath(PROJECTS_MCP_BINARY, env.PATH)
+  if (binary) return { command: binary, args: [] }
+  const root = ownCheckoutRoot()
+  if (root && existsSync(join(root, 'mcp', 'dist', 'index.js')))
+    return checkoutMcpLaunch(root)
+  return { command: 'npx', args: ['-y', PROJECTS_MCP_PACKAGE] }
+}
+
+const launch = resolveMcpLaunch()
 
 export const CANONICAL_PROJECTS_MCP: CanonicalMcpServer = {
   name: PROJECTS_MCP_SERVER_NAME,
   transport: 'stdio',
-  command: override?.[0] || 'pnpm',
-  args: override?.[0]
-    ? override.slice(1)
-    : ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
-  cwdNote: 'Repository root of the 876 checkout the harness works in.',
+  command: launch.command,
+  args: launch.args,
+  cwdNote: 'Absolute launch; works from any working directory.',
 }
