@@ -129,12 +129,14 @@ export interface McpLaunch {
 }
 
 export function mcpLaunch(local: { repoRoot: string } | null): McpLaunch {
+  const override = process.env.EIGHT76_MCP_COMMAND?.trim().split(/\s+/)
+  if (override?.[0]) return { command: override[0], args: override.slice(1) }
   return local
     ? {
         command: 'node',
         args: [
           '--conditions=react-server',
-          join(local.repoRoot, 'apps', 'projects-mcp', 'dist', 'index.js'),
+          join(local.repoRoot, 'mcp', 'dist', 'index.js'),
         ],
       }
     : { command: 'npx', args: ['-y', '@876/projects-mcp'] }
@@ -146,7 +148,7 @@ export async function resolveCli(
   local: { repoRoot: string } | null
 ): Promise<CliInvocation> {
   if (local)
-    return ['node', join(local.repoRoot, 'packages', 'agent-runtime', 'dist', 'cli.js')]
+    return ['node', join(local.repoRoot, 'cli', 'dist', 'cli.js')]
   if (await findBinary(env, ['eight76'])) return ['eight76']
   // npx adds start-up latency to every hook; `npm i -g eight76` avoids it.
   return ['npx', '-y', 'eight76']

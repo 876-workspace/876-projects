@@ -77,7 +77,7 @@ export function defaultIo(
 function findRepoRoot(from: string): string | null {
   let dir = resolve(from)
   for (;;) {
-    if (existsSync(join(dir, 'apps', 'projects-mcp', 'package.json')))
+    if (existsSync(join(dir, 'mcp', 'package.json')))
       return dir
     const parent = dirname(dir)
     if (parent === dir) return null
