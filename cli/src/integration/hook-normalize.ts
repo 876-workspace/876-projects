@@ -24,9 +24,10 @@ export type HookEvent =
       prompt?: string
       parentNativeId?: string
       role?: string
+      transcriptPath?: string
     }
   | { kind: 'prompt'; nativeId: string; prompt: string }
-  | { kind: 'identity'; nativeId: string; model?: string; effort?: string; version?: string; role?: string; agentId?: string }
+  | { kind: 'identity'; nativeId: string; model?: string; effort?: string; version?: string; role?: string; agentId?: string; transcriptPath?: string }
   | {
       kind: 'tool'
       nativeId: string
@@ -36,6 +37,7 @@ export type HookEvent =
       agentId?: string
       model?: string
       effort?: string
+      transcriptPath?: string
     }
   | {
       kind: 'subagent-start' | 'subagent-stop'
@@ -85,6 +87,8 @@ export function normalizeHookPayload(
   // Claude's effective effort is an object; generic adapters may supply a string.
   // code.claude.com/docs/en/hooks#common-input-fields, verified 2026-10-25.
   const effort = str(rec(p.effort).level) ?? str(p.reasoning_effort) ?? str(p.effort) ?? str(p.reasoningEffort)
+  // Payloads often omit the model; the transcript records the exact id per turn.
+  const transcriptPath = str(p.transcript_path) ?? str(p.transcriptPath)
   switch (canonicalEvent(event)) {
     case 'sessionstart':
       return {
@@ -97,6 +101,7 @@ export function normalizeHookPayload(
         ...(str(p.prompt) ? { prompt: str(p.prompt) } : {}),
         ...(str(p.parent_session_id) ? { parentNativeId: str(p.parent_session_id) } : {}),
         ...(str(p.role) ? { role: str(p.role) } : {}),
+        ...(transcriptPath ? { transcriptPath } : {}),
       }
     case 'userpromptsubmit':
       return str(p.prompt)
@@ -107,7 +112,9 @@ export function normalizeHookPayload(
     case 'postmodelswitch':
       return { kind: 'identity', nativeId, model: str(p.to_model) }
     case 'stop':
-      return model || effort ? { kind: 'identity', nativeId, model, effort, agentId: str(p.agent_id) } : { kind: 'ignore' }
+      return model || effort || transcriptPath
+        ? { kind: 'identity', nativeId, model, effort, agentId: str(p.agent_id), ...(transcriptPath ? { transcriptPath } : {}) }
+        : { kind: 'ignore' }
     case 'posttooluse': {
       const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
       if (!toolName) return { kind: 'ignore' }
@@ -121,6 +128,7 @@ export function normalizeHookPayload(
         agentId: str(p.agent_id) ?? str(p.agentId),
         model,
         ...(effort ? { effort } : {}),
+        ...(transcriptPath ? { transcriptPath } : {}),
       }
     }
     case 'subagentstart':

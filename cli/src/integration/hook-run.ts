@@ -2,7 +2,7 @@ import {
   readConnectAccessToken,
   readCredentials,
 } from './credentials.js'
-import { readHookIdentity } from './hook-identity.js'
+import { readHookIdentity, transcriptModel } from './hook-identity.js'
 import {
   createConnectServiceCredential,
   createHookClient,
@@ -139,7 +139,11 @@ async function handle(
   switch (event.kind) {
     case 'session-start': {
       const configured = await readHookIdentity(harness, deps)
-      state.model = event.model ?? state.model ?? configured.model
+      state.model =
+        event.model ??
+        (await transcriptModel(event.transcriptPath)) ??
+        state.model ??
+        configured.model
       state.effort = event.effort ?? state.effort ?? configured.effort
       state.version = event.version ?? configured.version ?? state.version
       if (event.role) state.role = event.role
@@ -171,7 +175,15 @@ async function handle(
         } })
         return ''
       }
-      if (event.model) state.model = event.model
+      // Stop fires every turn: refresh from the transcript, write only on change.
+      const model = event.model ?? (await transcriptModel(event.transcriptPath))
+      const changed =
+        (model !== undefined && model !== state.model) ||
+        (event.effort !== undefined && event.effort !== state.effort) ||
+        (event.version !== undefined && event.version !== state.version) ||
+        (event.role !== undefined && event.role !== state.role)
+      if (!changed) return ''
+      if (model) state.model = model
       if (event.effort) state.effort = event.effort
       if (event.version) state.version = event.version
       if (event.role) state.role = event.role
@@ -187,6 +199,10 @@ async function handle(
     case 'tool': {
       if (!event.agentId && event.model) state.model = event.model
       if (!event.agentId && event.effort) state.effort = event.effort
+      if (!event.agentId && !state.model) {
+        state.model = await transcriptModel(event.transcriptPath)
+        if (state.model) await save()
+      }
       if (isSessionStartTool(event.toolName)) {
         // Only a root start binds the caller; a child start (parent set) never touches the binding.
         const input = (event.toolInput ?? {}) as { parent?: unknown; parentSessionId?: unknown }
