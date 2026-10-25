@@ -78,7 +78,7 @@
   },
   "dependencies": {
     "@876/core": "workspace:*",
-    "@876/sdk": "workspace:*",
+    "@876/account": "workspace:*",
     "@876/work-ui": "workspace:*",
     "@base-ui/react": "1.7.0",
     "@heroicons/react": "2.2.0",

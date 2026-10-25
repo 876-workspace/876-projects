@@ -140,7 +140,7 @@ const blockStyleSchema = textStyleSchema.extend({
 })
 
 /**
- * 876's own background artwork, drawn in code by `@876/documents`. Keys are
+ * 876's own background artwork, drawn in code by the document renderer. Keys are
  * durable; labels may change. An uploaded background image wins over a pattern.
  */
 export const DOCUMENT_BACKGROUND_PATTERNS = [

@@ -2,7 +2,7 @@
  * `@876/ui/auth` — Clerk-style embeddable auth UI for the 876 platform.
  *
  * Render an {@link AuthFlow} inside an {@link AuthProvider}, give it a configured
- * `@876/sdk` client and a `mode`, and it handles the entire progressive,
+ * `@876/account` client and a `mode`, and it handles the entire progressive,
  * email-first authentication experience. Each app keeps ownership of its own
  * session; this package is presentation + flow logic only.
  *

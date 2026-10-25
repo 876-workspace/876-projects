@@ -1,15 +1,15 @@
 /**
  * `@876/core/client` — the shared runtime every 876 client package builds on.
  *
- * Tier packages (`@876/sdk`, `@876/admin`, future `@876/<product>` clients)
+ * Client packages (`@876/admin` and future product clients)
  * compose resource factories over this runtime: base-URL/env resolution and
  * the JSON transport live here once; credential headers and error shaping
  * stay tier-specific.
  *
  * This module is intentionally a single file with no relative imports. It is
  * consumed as raw source through the package `exports` map, and is the one
- * multi-symbol core subpath imported by the `NodeNext` `@876/sdk` build —
- * keeping it self-contained avoids the `.js`-vs-extensionless resolution split
+ * multi-symbol core subpath imported by the auth client build — keeping it
+ * self-contained avoids the `.js`-vs-extensionless resolution split
  * between Turbopack (source bundling) and `tsc --moduleResolution nodenext`.
  *
  * @module @876/core/client
@@ -94,11 +94,11 @@ export type ResourceFactory<TRuntime, TResource> = (
 
 // ── HTTP transport ───────────────────────────────────────────────────────────
 //
-// Owns the mechanics every tier client repeats — URL resolution against
+// Owns the mechanics every client repeats — URL resolution against
 // absolute or same-origin base URLs, query serialization, JSON headers and
 // body handling, and safe JSON payload parsing. It deliberately does **not**
 // shape errors: each tier package maps the raw transport result onto its own
-// client-safe error contract (`auth/*` with Zod validation in `@876/sdk`,
+// client-safe error contract (`auth/*` with Zod validation in the auth client,
 // `admin/*` in `@876/admin`).
 
 /** HTTP methods used by 876 client packages. */

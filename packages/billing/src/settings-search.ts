@@ -1,4 +1,4 @@
-import type { ModuleCatalog } from '@876/settings'
+import type { ModuleCatalog } from '@876/core/settings'
 
 /**
  * A settings search entry. Mirrors the `@876/ui` search entry shape without

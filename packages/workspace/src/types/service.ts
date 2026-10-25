@@ -1,7 +1,7 @@
 import type {
   CoreOperatorClient,
   CoreOperatorClientOptions,
-} from '@876/platform/internal'
+} from '../lib/platform/internal'
 import type { Platform876Client } from '@876/core/platform'
 
 export type WorkspaceServiceClientOptions = CoreOperatorClientOptions

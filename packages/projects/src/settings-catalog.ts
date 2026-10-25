@@ -1,5 +1,5 @@
 import { PROJECTS_MODULE_REGISTRY } from '@876/core/modules'
-import { defineModuleCatalog } from '@876/settings'
+import { defineModuleCatalog } from '@876/core/settings'
 
 export const PROJECTS_MODULE_CATALOG = defineModuleCatalog(
   PROJECTS_MODULE_REGISTRY.modules.map((module) => ({

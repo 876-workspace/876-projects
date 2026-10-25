@@ -3,7 +3,7 @@ import 'server-only'
 import {
   create876CoreOperatorClient,
   type CoreOperatorClientOptions,
-} from '@876/platform/internal'
+} from './lib/platform/internal'
 
 type CoreOperator = ReturnType<typeof create876CoreOperatorClient>
 

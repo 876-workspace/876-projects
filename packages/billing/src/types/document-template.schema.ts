@@ -6,7 +6,7 @@ import {
   documentTemplateTypeSchema,
 } from '@876/core/document-templates'
 import { brandingSchema } from '@876/core/branding'
-import type { TemplatedDocumentData } from '@876/documents/types'
+import type { TemplatedDocumentData } from '../lib/documents/types'
 import { z } from 'zod'
 import { deletedResourceSchema, listSchema } from './common.schema'
 
@@ -123,7 +123,7 @@ export const documentSnapshotListSchema = listSchema(
 )
 
 /**
- * A document ready for `TemplatedDocument` from `@876/documents`. Billing owns
+ * A document ready for the templated document renderer. Billing owns
  * the mapping, so hosts render this as-is; the seller logo is a URL the
  * browser may load.
  */

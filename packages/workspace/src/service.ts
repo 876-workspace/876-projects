@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { create876CoreOperatorClient } from '@876/platform/internal'
+import { create876CoreOperatorClient } from './lib/platform/internal'
 import { create876PlatformClient } from '@876/core/platform'
 import type {
   WorkspaceServiceClient,

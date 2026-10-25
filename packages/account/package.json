@@ -60,8 +60,6 @@
   },
   "dependencies": {
     "@876/core": "workspace:*",
-    "@876/device": "workspace:*",
-    "@876/types": "workspace:*",
     "zod": "4.4.3"
   },
   "devDependencies": {

@@ -33,7 +33,6 @@ describe('richdoc portability', () => {
         '@tiptap',
         'react-dom',
         '@876/core',
-        '@876/editor',
         '@876/ui',
         'server-only',
       ]) {

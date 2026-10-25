@@ -1,7 +1,7 @@
 /**
  * Shared client-runtime primitives for 876 client packages.
  *
- * Every tier package (`@876/sdk`, `@876/admin`, future `@876/<product>`
+ * Every client package (`@876/admin` and future product clients)
  * clients) resolves its API base URL and reads the environment the same way;
  * only the env-var precedence and credential headers differ per tier. This
  * module owns those primitives so tier packages stay thin composition layers.

@@ -1,5 +1,5 @@
 import { FINANCE_MODULES } from '@876/core/modules'
-import { defineModuleCatalog } from '@876/settings'
+import { defineModuleCatalog } from '@876/core/settings'
 
 const SHARED_FINANCE_MODULE_CATALOG = defineModuleCatalog([
   {
