@@ -7,6 +7,7 @@ directly; they invoke this trusted layer instead.
 ## CLI
 
 ```bash
+eight76 connect [--url <origin>] [--device]
 eight76 login --org <organizationId> --project <projectKey>
 eight76 setup
 eight76 doctor
@@ -15,7 +16,28 @@ eight76 mcp sync
 eight76 mcp ensure codex
 ```
 
+`connect` is the one-step setup: it discovers the authorization server at
+`<origin>/.well-known/oauth-authorization-server` (RFC 8414), signs the user
+in with **one browser login** — authorization code + PKCE against a
+`127.0.0.1` loopback callback (RFC 8252) — or the RFC 8628 device grant when
+the machine is headless (`--device` or no TTY), then configures every
+detected harness (non-interactive `setup`) and prints a `doctor` summary.
+No platform keys are ever requested; the published skill file
+([../docs/projects/agent-connect-skill.md]) tells agents to run `npx -y
+@876/projects@latest connect` and then `doctor`. See
+[../docs/architecture/agent-connect.md] for the design.
+
 Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses.
+
+The credential file is versioned. Version 1 is the legacy flat platform-key
+shape written by `login`; version 2 adds an OAuth `connect` session (per-user
+per-device access + refresh tokens) and keeps any legacy fields readable for
+pre-2.0 consumers. Hook and MCP credential reads should use
+`readConnectAccessToken(homeDir)`, which refreshes the access token on
+expiry and persists the rotation (still 0600), and
+`createConnectServiceCredential` for token-based Projects clients. The key
+flow stays available as a fallback while `connect` server endpoints are not
+deployed.
 
 All commands accept `--json` for agent consumption. `discover`/`status`/
 `doctor` are read-only. `sync`/`ensure` merge the canonical registration

@@ -4,6 +4,7 @@ import type { HostEnvironment } from '../env.js'
 import {
   credentialsPath,
   readCredentials,
+  readCredentialsFile,
   validatePlatformKey,
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
@@ -23,15 +24,24 @@ async function readOptional(path: string): Promise<string | null> {
   }
 }
 
+const epochSeconds = () => Math.floor(Date.now() / 1000)
+
 export async function runDoctor(
   env: HostEnvironment,
-  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
+  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
+  now: () => number = epochSeconds
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = []
-  const creds = await readCredentials(env.homeDir)
+  const file = await readCredentialsFile(env.homeDir)
+  const creds = file?.legacy ?? (await readCredentials(env.homeDir))
+  const connect = file?.connect ?? null
   const path = credentialsPath(env.homeDir)
-  if (!creds) {
-    checks.push({ name: 'credentials', ok: false, detail: `missing or incomplete (${path}); run eight76 login` })
+  if (!creds && !connect) {
+    checks.push({
+      name: 'credentials',
+      ok: false,
+      detail: `missing or incomplete (${path}); run eight76 connect (or eight76 login --org)`,
+    })
   } else {
     let mode = ''
     try {
@@ -42,28 +52,32 @@ export async function runDoctor(
       ok: mode === '600' || env.platform === 'win32',
       detail: mode === '600' ? path : `${path} has mode ${mode}, expected 600`,
     })
-    const key = await validatePlatformKey(creds, fetchImpl)
-    checks.push({
-      name: 'platform key',
-      ok: key.ok,
-      detail: key.ok ? 'service-token exchange succeeded' : key.error,
-    })
-    try {
-      const response = await fetchImpl(creds.projectsApiUrl, {
-        method: 'GET',
-        signal: AbortSignal.timeout(5000),
-      })
+    if (connect) {
+      // Hosted/self-hosted connect sessions carry access + refresh tokens;
+      // a refreshable expired token still passes until refresh fails.
+      const ttl = connect.tokens.expiresAt - now()
+      const refreshable = Boolean(connect.tokens.refreshToken)
+      const ok = !expired(ttl, refreshable)
       checks.push({
-        name: 'projects api',
-        ok: response.status < 500,
-        detail: `${creds.projectsApiUrl} responded ${response.status}`,
+        name: 'connect tokens',
+        ok,
+        detail:
+          ttl >= 0
+            ? `access token valid for ${ttl}s`
+            : refreshable
+              ? 'expired; refreshable with the stored refresh token'
+              : 'expired without a refresh token',
       })
-    } catch (error) {
+      await reachabilityCheck("connect origin", connect.projectsApiUrl ?? connect.origin)
+    }
+    if (creds) {
+      const key = await validatePlatformKey(creds, fetchImpl)
       checks.push({
-        name: 'projects api',
-        ok: false,
-        detail: `${creds.projectsApiUrl} unreachable: ${error instanceof Error ? error.message : 'error'}`,
+        name: 'platform key',
+        ok: key.ok,
+        detail: key.ok ? 'service-token exchange succeeded' : key.error,
       })
+      await reachabilityCheck('projects api', creds.projectsApiUrl)
     }
   }
   const detected = await detectTargets(env)
@@ -74,7 +88,9 @@ export async function runDoctor(
     checks.push({
       name: `${target.id} mcp`,
       ok: hasMcpEntry(target.id, mcp),
-      detail: hasMcpEntry(target.id, mcp) ? 'entry present' : 'entry missing; run eight76 setup',
+      detail: hasMcpEntry(target.id, mcp)
+        ? 'entry present'
+        : 'entry missing; run eight76 setup',
     })
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
@@ -87,6 +103,30 @@ export async function runDoctor(
     }
   }
   return checks
+
+  function expired(ttl: number, refreshable: boolean): boolean {
+    return ttl < 0 && !refreshable
+  }
+
+  async function reachabilityCheck(name: string, baseUrl: string) {
+    try {
+      const response = await fetchImpl(baseUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(5000),
+      })
+      checks.push({
+        name,
+        ok: response.status < 500,
+        detail: `${baseUrl} responded ${response.status}`,
+      })
+    } catch (error) {
+      checks.push({
+        name,
+        ok: false,
+        detail: `${baseUrl} unreachable: ${error instanceof Error ? error.message : 'error'}`,
+      })
+    }
+  }
 }
 
 export const renderCheck = (c: DoctorCheck) =>

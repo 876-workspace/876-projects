@@ -10,6 +10,7 @@ import {
   validatePlatformKey,
   writeCredentials,
 } from './credentials.js'
+import { commandConnect, type ConnectOptions } from './connect.js'
 import { renderCheck, runDoctor } from './doctor.js'
 import { HOOK_HARNESSES, type HookHarness } from './hook-normalize.js'
 import { runHook } from './hook-run.js'
@@ -31,7 +32,7 @@ export interface IntegrationIo {
   cwd: string
 }
 
-export const INTEGRATION_COMMANDS = ['login', 'setup', 'doctor', 'hook']
+export const INTEGRATION_COMMANDS = ['login', 'setup', 'doctor', 'hook', 'connect']
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name)
@@ -181,11 +182,14 @@ export async function runIntegrationCommand(
   group: string,
   args: string[],
   env: HostEnvironment,
-  io: IntegrationIo
+  io: IntegrationIo,
+  options: ConnectOptions = {}
 ): Promise<number> {
   switch (group) {
     case 'login':
       return login(args, env, io)
+    case 'connect':
+      return commandConnect(args, env, io, options)
     case 'setup':
       return setup(args, env, io)
     case 'doctor': {

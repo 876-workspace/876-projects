@@ -51,3 +51,21 @@ export type {
   HarnessTelemetry,
   HarnessTelemetryMethod,
 } from './telemetry.js'
+export {
+  DEFAULT_CLIENT_ID,
+  discoverConnectEndpoints,
+  exchangeAuthorizationCode,
+  refreshTokens,
+  requestDeviceAuthorization,
+  type ConnectDiscovery,
+  type ConnectEndpoints,
+  type ConnectContext,
+  type TokenSet,
+} from './integration/connect-oauth.js'
+export { readConnectAccessToken } from './integration/credentials.js'
+export type {
+  ConnectSession,
+  ConnectTokens,
+  CredentialFile,
+} from './integration/credentials.js'
+export { createConnectServiceCredential } from './integration/hook-client.js'
