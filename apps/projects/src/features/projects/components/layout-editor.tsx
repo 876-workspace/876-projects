@@ -9,7 +9,7 @@ import type {
   LayoutField,
   LayoutRule,
   LayoutSection,
-} from '@876/projects-ui/layouts/types'
+} from '@/features/layouts/types'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'

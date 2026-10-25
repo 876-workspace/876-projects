@@ -3,7 +3,7 @@ import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-import { buildAccessEntries } from '@876/access-ui/entries'
+import { buildAccessEntries } from '@/components/access/entries'
 import type { AppMembership, AppRole } from '@/types/users'
 import { loadMemberAppMemberships } from '../../_data'
 import { MemberAccessPanel } from '../_components/member-access-panel'

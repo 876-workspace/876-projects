@@ -2,11 +2,11 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import type { Project } from '@876/projects/contracts'
 import { isIssueStarted, isIssueTerminal } from '@876/projects/issue-state'
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import {
   formatProjectHealth,
   formatProjectStatus,
-} from '@876/projects-ui/status-badges'
+} from '@/features/projects/status-badges'
 
 import { FollowData } from '@/features/collaboration/components/follow-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'

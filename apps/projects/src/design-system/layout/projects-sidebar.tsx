@@ -13,11 +13,11 @@ import {
   MoreHorizontalIcon,
   PanelLeftIcon,
   Sun,
-} from '@876/ui/icons'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { useTheme } from '@876/ui/theme'
+} from '@/components/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { useTheme } from '@/components/ui/components/theme'
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
-import type { OrgSwitcherOrg } from '@876/ui/org-switcher'
+import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import {

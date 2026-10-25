@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   HealthReport,
   ProjectHealthRow,
-} from '@876/projects-ui/reports/types'
+} from '@/features/reports/types'
 import { ProjectHealthTable } from './project-health-table'
 
 function makeRow(overrides?: Partial<ProjectHealthRow>): ProjectHealthRow {

@@ -1,5 +1,5 @@
 import type { IssueEvent } from '@876/projects/contracts'
-import { formatDateTime } from '@876/projects-ui/format-date'
+import { formatDateTime } from '@/features/projects/format-date'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {

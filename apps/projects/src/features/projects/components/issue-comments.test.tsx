@@ -619,7 +619,7 @@ describe('IssueComments', () => {
 
 describe('IssueComments rich comments', () => {
   beforeAll(async () => {
-    await import('@876/projects-ui/richdoc/editor')
+    await import('@/features/richdoc/editor')
   })
 
   afterEach(cleanup)

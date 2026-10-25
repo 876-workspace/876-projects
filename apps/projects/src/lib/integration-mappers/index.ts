@@ -14,7 +14,7 @@ import type {
   UnmappedField as UiUnmappedField,
   WebhookDelivery as UiWebhookDelivery,
   WebhookEndpoint as UiWebhookEndpoint,
-} from '@876/projects-ui/platform/types'
+} from '@/features/platform/types'
 
 export const WEBHOOK_EVENT_OPTIONS = [
   '*',

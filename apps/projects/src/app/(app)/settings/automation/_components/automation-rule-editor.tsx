@@ -5,14 +5,14 @@ import { useState } from 'react'
 import {
   ACTION_LABELS,
   TRIGGER_LABELS,
-} from '@876/projects-ui/automation/labels'
+} from '@/features/automation/labels'
 import type {
   AutomationAction,
   AutomationActionType,
   AutomationCondition,
   AutomationRule,
   AutomationTrigger,
-} from '@876/projects-ui/automation/types'
+} from '@/features/automation/types'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

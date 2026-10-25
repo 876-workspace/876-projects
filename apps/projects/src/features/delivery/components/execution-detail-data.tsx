@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { nowUnixSeconds } from '@876/core/timestamps'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'

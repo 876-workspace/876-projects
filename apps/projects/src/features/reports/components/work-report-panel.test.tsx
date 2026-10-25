@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import type { WorkReport } from '@876/projects-ui/reports/types'
+import type { WorkReport } from '@/features/reports/types'
 import { WorkReportPanel } from './work-report-panel'
 
 function makeReport(overrides?: Partial<WorkReport>): WorkReport {

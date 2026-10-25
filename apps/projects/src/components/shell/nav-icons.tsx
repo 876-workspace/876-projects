@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import type { IconComponent } from '@876/ui/icons'
+import type { IconComponent } from '@/components/ui/icons'
 import {
   Home,
   ArrowPathIcon,
@@ -15,7 +15,7 @@ import {
   Settings,
   TagIcon,
   Users,
-} from '@876/ui/icons'
+} from '@/components/ui/icons'
 
 /**
  * The Projects rail resolves serializable navigation icon keys here, rather

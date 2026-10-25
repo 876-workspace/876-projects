@@ -1,7 +1,7 @@
 'use client'
 
-import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
-import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
+import type { RichDocFieldValue } from '@/features/richdoc/field'
+import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {

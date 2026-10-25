@@ -18,7 +18,7 @@ import { WORK_ITEM_ICON_REGISTRY } from '@876/projects/work-item-icons'
 import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import type { SerializedTeam } from '@876/projects/teams'
-import { MarkdownEditor } from '@876/ui/markdown-editor'
+import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 

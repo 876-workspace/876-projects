@@ -11,7 +11,7 @@ import {
   RichDocField,
   richDocFieldIsEmpty,
   type RichDocFieldValue,
-} from '@876/projects-ui/richdoc/field'
+} from '@/features/richdoc/field'
 import { discussionsClient } from '@/lib/client/collaboration'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { MentionInput } from './mention-input'

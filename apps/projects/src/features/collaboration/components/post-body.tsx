@@ -1,11 +1,11 @@
 'use client'
 import { validateRichDoc } from '@876/projects/richdoc'
-import { RichDocReader } from '@876/projects-ui/richdoc/reader'
+import { RichDocReader } from '@/features/richdoc/reader'
 import {
   ReferenceEnhancer,
   type ReferenceResolver,
-} from '@876/projects-ui/richdoc/references'
-import { Markdown } from '@876/ui/markdown'
+} from '@/features/richdoc/references'
+import { Markdown } from '@/components/ui/components/markdown'
 import { stripMentionTokens } from '../mentions'
 import type { UiDiscussionPost } from '@/types/collaboration'
 export function PostReplyBody({

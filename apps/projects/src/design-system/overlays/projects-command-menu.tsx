@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { SearchIcon } from '@876/ui/icons'
+import { SearchIcon } from '@/components/ui/icons'
 import { cn } from '@876/core/utils'
 
 import {

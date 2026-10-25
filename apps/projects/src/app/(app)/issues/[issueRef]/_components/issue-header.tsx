@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
-import { ArrowLeft, Pencil } from '@876/ui/icons'
+import { ArrowLeft, Pencil } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
 
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

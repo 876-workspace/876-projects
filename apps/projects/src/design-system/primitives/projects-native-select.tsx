@@ -1,6 +1,6 @@
 import type { ReactNode, SelectHTMLAttributes } from 'react'
 import { cn } from '@876/core/utils'
-import { ChevronDown } from '@876/ui/icons'
+import { ChevronDown } from '@/components/ui/icons'
 
 /**
  * Form select: white field with a hairline, matching ProjectsInput.

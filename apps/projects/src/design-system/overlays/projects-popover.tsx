@@ -4,7 +4,7 @@ import {
   Popover as SharedPopover,
   PopoverContent as SharedContent,
   PopoverTrigger as SharedTrigger,
-} from '@876/ui/popover'
+} from '@/components/ui/components/popover'
 
 /**
  * Projects-styled popover over shared Base UI mechanics. Behavior stays

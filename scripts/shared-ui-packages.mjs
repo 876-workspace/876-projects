@@ -11,24 +11,19 @@
  * Forgetting an entry does not fail the build. It fails at runtime, in the
  * browser, as `Element type is invalid. Received a promise that resolves to:
  * undefined` at the first client component the package exports — which is how
- * `@876/crm-ui` and `@876/work-ui` broke Console's CRM workspace on
+ * `@876/crm-ui` broke Console's CRM workspace on
  * 2026-08-30. `pnpm check:transpile` exists so that cannot recur.
  */
 export const SHARED_UI_PACKAGES = [
-  '@876/ui',
-  '@876/work-ui',
   '@876/crm-ui',
-  '@876/access-ui',
   '@876/billing-ui',
   '@876/documents',
-  '@876/projects-ui',
   '@876/communications-ui',
-  '@876/time-ui',
   '@876/reports-ui',
 ]
 
 /**
- * Build a Next `transpilePackages` list: every shared UI package, plus the
+ * Build a Next `transpilePackages` list: every remaining shared UI package, plus the
  * app-specific packages the caller passes.
  */
 export function sharedTranspilePackages(extra = []) {
@@ -39,11 +34,11 @@ export function sharedTranspilePackages(extra = []) {
  * Shared product-UI packages whose component source trees must be scanned
  * by Tailwind via `@source` in host apps that transpile them.
  *
- * `@876/ui` is imported through its stylesheet. `@876/documents` carries
+ * `@876/documents` carries
  * its own scoped CSS, so neither package needs Tailwind scanning.
  */
 export const SHARED_PRODUCT_UI_PACKAGES = SHARED_UI_PACKAGES.filter(
-  (pkg) => pkg !== '@876/ui' && pkg !== '@876/documents'
+  (pkg) => pkg !== '@876/documents'
 )
 
 /**

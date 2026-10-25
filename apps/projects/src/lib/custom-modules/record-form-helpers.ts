@@ -6,7 +6,7 @@ import type {
 import type {
   CustomModuleWidget,
   WidgetData,
-} from '@876/projects-ui/custom-modules/types'
+} from '@/features/custom-modules/types'
 import type { Layout, LayoutEntity } from '@876/projects/contracts'
 
 import { customModuleLayoutEntity } from './module-access'

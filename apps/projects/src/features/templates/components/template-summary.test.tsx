@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { ProjectTemplate } from '@876/projects-ui/templates/types'
+import type { ProjectTemplate } from '@/features/templates/types'
 
 import { ProjectsTemplateSummary } from './template-summary'
 

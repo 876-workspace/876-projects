@@ -1,5 +1,5 @@
-import { AppAccessSummary } from '@876/access-ui/app-access-summary'
-import type { AccessAppEntry } from '@876/access-ui/types'
+import { AppAccessSummary } from '@/components/access/app-access-summary'
+import type { AccessAppEntry } from '@/components/access/types'
 
 import {
   formatMemberDate,

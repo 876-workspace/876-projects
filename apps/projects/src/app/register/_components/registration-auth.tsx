@@ -8,7 +8,7 @@ import {
   AuthPageShell,
   AuthProvider,
   type SocialProvider,
-} from '@876/ui/auth'
+} from '@/components/ui/auth/index'
 import Link from 'next/link'
 
 const SOCIAL_PROVIDERS: SocialProvider[] = ['google', 'microsoft', 'apple']

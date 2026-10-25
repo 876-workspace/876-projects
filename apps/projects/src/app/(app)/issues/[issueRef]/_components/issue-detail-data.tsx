@@ -3,8 +3,8 @@ import { IssueArchiveAction } from '@/features/projects/components/issue-archive
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { formatAgentBrief } from '@876/projects/agent-brief'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon } from '@876/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 

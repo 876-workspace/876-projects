@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
-import { formatDay } from '@876/projects-ui/finance/format-money'
-import type { CustomModule } from '@876/projects-ui/custom-modules/types'
+import { formatDay } from '@/features/finance/format-money'
+import type { CustomModule } from '@/features/custom-modules/types'
 
 import {
   ProjectsTable,

@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
-import { formatDate } from '@876/projects-ui/format-date'
-import { formatIssueStatus } from '@876/projects-ui/status-badges'
+import { formatDate } from '@/features/projects/format-date'
+import { formatIssueStatus } from '@/features/projects/status-badges'
 
 import {
   ProjectsTable,

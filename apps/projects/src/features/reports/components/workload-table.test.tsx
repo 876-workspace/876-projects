@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   WorkloadReport,
   WorkloadRow,
-} from '@876/projects-ui/reports/types'
+} from '@/features/reports/types'
 import { WorkloadTable } from './workload-table'
 
 function makeRow(overrides?: Partial<WorkloadRow>): WorkloadRow {

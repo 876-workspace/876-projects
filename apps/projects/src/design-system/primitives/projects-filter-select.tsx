@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronDown } from '@876/ui/icons'
+import { ChevronDown } from '@/components/ui/icons'
 
 /**
  * Filter select, styled as a filled secondary control (Last 12 months in

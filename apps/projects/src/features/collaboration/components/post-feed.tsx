@@ -10,7 +10,7 @@ import type {
   DiscussionPost,
   DiscussionPostList,
 } from '@876/projects'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { useRegisterPrimaryAction } from '@/components/shell/primary-action'

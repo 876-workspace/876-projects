@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
-import { formatDay } from '@876/projects-ui/finance/format-money'
-import type { ProjectNotification } from '@876/projects-ui/automation/types'
+import { formatDay } from '@/features/finance/format-money'
+import type { ProjectNotification } from '@/features/automation/types'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 

@@ -1,6 +1,6 @@
 import { PortalPosts, PortalPostReplies } from './portal-post-pages'
 import { portalReplyRows } from '../post-pages'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import { stripMentionTokens } from '@/features/collaboration/mentions'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import Link from 'next/link'

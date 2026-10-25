@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import { baselinesClient } from '@/lib/client'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'

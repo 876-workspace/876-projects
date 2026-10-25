@@ -4,8 +4,8 @@ import Link from 'next/link'
 import { usePrimaryAction } from './primary-action'
 import { useEffect, useState } from 'react'
 
-import { ExclamationCircleIcon, Folder, PlusIcon } from '@876/ui/icons'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
+import { ExclamationCircleIcon, Folder, PlusIcon } from '@/components/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { cn } from '@876/core/utils'
 
 import {

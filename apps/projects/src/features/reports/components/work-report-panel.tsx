@@ -1,4 +1,4 @@
-import type { CountRow, WorkReport } from '@876/projects-ui/reports/types'
+import type { CountRow, WorkReport } from '@/features/reports/types'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 

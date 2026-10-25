@@ -1,8 +1,8 @@
-import { formatRecordValue } from '@876/projects-ui/custom-modules/record-list'
+import { formatRecordValue } from '@/features/custom-modules/record-list'
 import type {
   CustomModuleRecord,
   CustomModuleStatus,
-} from '@876/projects-ui/custom-modules/types'
+} from '@/features/custom-modules/types'
 
 import { ProjectsRecordStatusBadge } from '@/features/projects/components/record-status-badge'
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { SETTINGS_HUB_ICON_KEYS } from '@876/ui/settings-hub'
+import { SETTINGS_HUB_ICON_KEYS } from '@/components/ui/components/settings-hub'
 import { SETTINGS_GROUPS } from './settings-nav'
 
 /** `src/app/(app)/settings/` — where an advertised href has to land. */

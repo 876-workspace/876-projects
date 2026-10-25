@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
-import { ChevronRightIcon } from '@876/ui/icons'
+import { ChevronRightIcon } from '@/components/ui/icons'
 import { cn } from '@876/core/utils'
 
 /**

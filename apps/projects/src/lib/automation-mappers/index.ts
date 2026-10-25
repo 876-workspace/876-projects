@@ -5,7 +5,7 @@ import type {
   AutomationTrigger as UiAutomationTrigger,
   Blueprint as UiBlueprint,
   Transition as UiTransition,
-} from '@876/projects-ui/automation/types'
+} from '@/features/automation/types'
 
 import type {
   AutomationActionInput,

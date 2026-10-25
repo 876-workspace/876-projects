@@ -1,4 +1,4 @@
-import type { WorkloadReport } from '@876/projects-ui/reports/types'
+import type { WorkloadReport } from '@/features/reports/types'
 
 import { formatDuration } from '@/features/reports/format-duration'
 

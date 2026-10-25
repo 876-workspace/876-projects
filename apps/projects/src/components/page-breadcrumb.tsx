@@ -1,4 +1,4 @@
-import { ChevronLeft } from '@876/ui/icons'
+import { ChevronLeft } from '@/components/ui/icons'
 import Link from 'next/link'
 
 /**

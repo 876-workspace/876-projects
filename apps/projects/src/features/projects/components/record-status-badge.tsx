@@ -1,4 +1,4 @@
-import type { CustomModuleStatus } from '@876/projects-ui/custom-modules/types'
+import type { CustomModuleStatus } from '@/features/custom-modules/types'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 

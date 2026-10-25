@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   BudgetVarianceReport,
   BudgetVarianceRow,
-} from '@876/projects-ui/reports/types'
+} from '@/features/reports/types'
 import { BudgetVarianceTable } from './budget-variance-table'
 
 function makeRow(overrides?: Partial<BudgetVarianceRow>): BudgetVarianceRow {

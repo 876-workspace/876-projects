@@ -1,5 +1,5 @@
-@import '@876/ui/styles.css';
-@import '@876/ui/876.css';
+@import '../components/ui/styles.css';
+@import '../components/ui/876.css';
 /* Projects-owned design system (namespaced tokens + Tailwind theme map). */
 @import '../design-system/theme/tokens.css';
 @import '../design-system/theme/theme.css';
@@ -9,10 +9,7 @@
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';
 @source '../../../../packages/ai-branding/src/**/*.{ts,tsx}';
-/* Shared product-UI packages. */
-@source '../../../../packages/access-ui/src/**/*.{ts,tsx}';
-@source '../../../../packages/projects-ui/src/**/*.{ts,tsx}';
-@source '../../../../packages/time-ui/src/**/*.{ts,tsx}';
+/* UI sources now live inside this app and are covered by @source '../'. */
 
 /* ─────────────────────────────────────────────────────────────────────────
    Projects-specific shell geometry. Visual tokens live in the design
@@ -49,7 +46,7 @@
 
 /* ─────────────────────────────────────────────────────────────────────────
    Shared 876 tokens → Projects tokens. Components still rendered from
-   @876/ui or @876/projects-ui read the shared names (bg-muted, border,
+   local UI surfaces read the shared names (bg-muted, border,
    text-muted-foreground, 876-card, …); pointing those names at the
    Projects tokens makes them match without per-component overrides.
    Declared on <body> rather than :root: it then outranks the shared

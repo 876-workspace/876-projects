@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { MetricsSummary } from '@876/projects-ui/platform/types'
+import type { MetricsSummary } from '@/features/platform/types'
 
 import { ProjectsMetricsSummaryPanel } from './metrics-summary-panel'
 

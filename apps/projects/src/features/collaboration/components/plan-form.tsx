@@ -2,9 +2,9 @@
 
 import { planKindSchema, type Plan } from '@876/projects/contracts'
 import { exportMarkdown } from '@876/projects/richdoc'
-import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
-import { richDocFieldIsEmpty } from '@876/projects-ui/richdoc/field'
-import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
+import type { RichDocFieldValue } from '@/features/richdoc/field'
+import { richDocFieldIsEmpty } from '@/features/richdoc/field'
+import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { plansClient } from '@/lib/client/plans'

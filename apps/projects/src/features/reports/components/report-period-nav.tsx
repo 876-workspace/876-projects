@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 
-import { formatDay } from '@876/projects-ui/finance/format-money'
+import { formatDay } from '@/features/finance/format-money'
 
 export type ReportPeriodNavProps = {
   basePath: string

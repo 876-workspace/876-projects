@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { formatDay } from '@876/projects-ui/finance/format-money'
+import { formatDay } from '@/features/finance/format-money'
 
 import { formatMinutesAsHours } from '../capacity-input'
 import {

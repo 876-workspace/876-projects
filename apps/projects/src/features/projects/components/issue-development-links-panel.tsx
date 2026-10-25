@@ -1,7 +1,7 @@
 'use client'
 
 import type { DevelopmentLink } from '@876/projects/contracts'
-import { ExternalLink, GitCommitVertical } from '@876/ui/icons'
+import { ExternalLink, GitCommitVertical } from '@/components/ui/icons'
 import { useState } from 'react'
 
 import { ProjectsRailSection } from '@/design-system/layout/projects-rail'

@@ -8,9 +8,9 @@ import {
   manualProjectIdentitySchema,
   projectTypeSchema,
 } from '@876/projects/project-identity'
-import { ProjectMark } from '@876/projects-ui/project-mark'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon } from '@876/ui/icons'
+import { ProjectMark } from '@/features/projects/project-mark'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { cn } from '@876/core/utils'
 
 import { client } from '@/lib/client'

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus } from '@876/ui/icons'
+import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 

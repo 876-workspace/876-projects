@@ -1,8 +1,8 @@
 import Link from 'next/link'
 
-import { formatDay } from '@876/projects-ui/finance/format-money'
-import { TRIGGER_LABELS } from '@876/projects-ui/automation/labels'
-import type { AutomationRule } from '@876/projects-ui/automation/types'
+import { formatDay } from '@/features/finance/format-money'
+import { TRIGGER_LABELS } from '@/features/automation/labels'
+import type { AutomationRule } from '@/features/automation/types'
 
 import {
   ProjectsTable,

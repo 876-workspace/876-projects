@@ -1,7 +1,7 @@
 'use client'
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { XMarkIcon } from '@876/ui/icons'
+import { XMarkIcon } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
 import { cn } from '@876/core/utils'
 

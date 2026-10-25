@@ -1,5 +1,5 @@
-import { formatMoney } from '@876/projects-ui/finance/format-money'
-import type { BudgetVarianceReport } from '@876/projects-ui/reports/types'
+import { formatMoney } from '@/features/finance/format-money'
+import type { BudgetVarianceReport } from '@/features/reports/types'
 
 import { formatDuration } from '@/features/reports/format-duration'
 

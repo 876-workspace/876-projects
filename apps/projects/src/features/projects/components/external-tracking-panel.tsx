@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { ZodError } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { MoreHorizontalIcon } from '@876/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import { MoreHorizontalIcon } from '@/components/ui/icons'
 import {
   ProjectsMenuContent,
   ProjectsMenuItem,

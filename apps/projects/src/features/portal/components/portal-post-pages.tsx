@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import type { PortalDiscussionList } from '@876/projects/portal'
-import { Markdown } from '@876/ui/markdown'
+import { Markdown } from '@/components/ui/components/markdown'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { request } from '@/lib/client/request'
 import { stripMentionTokens } from '@/features/collaboration/mentions'

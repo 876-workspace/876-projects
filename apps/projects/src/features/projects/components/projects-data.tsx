@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import type { Project } from '@876/projects/contracts'
-import { formatDate } from '@876/projects-ui/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import {
   formatProjectHealth,
   formatProjectStatus,
-} from '@876/projects-ui/status-badges'
-import type { ProjectFilterStatus } from '@876/projects-ui/status-options'
-import { Plus } from '@876/ui/icons'
+} from '@/features/projects/status-badges'
+import type { ProjectFilterStatus } from '@/features/projects/status-options'
+import { Plus } from '@/components/ui/icons'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'

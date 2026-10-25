@@ -1,5 +1,5 @@
 import type { ProjectTemplateVersion } from '@876/projects/contracts'
-import { formatDay } from '@876/projects-ui/finance/format-money'
+import { formatDay } from '@/features/finance/format-money'
 
 import {
   ProjectsTable,

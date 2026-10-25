@@ -1,4 +1,4 @@
-import type { TimeReport, TimeReportRow } from '@876/projects-ui/reports/types'
+import type { TimeReport, TimeReportRow } from '@/features/reports/types'
 
 import { formatDuration } from '@/features/reports/format-duration'
 
