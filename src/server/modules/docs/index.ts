@@ -1,4 +1,5 @@
 export { docsPageExists } from './docs.reads.js'
+export { writeReportDraft } from './docs.report-draft.js'
 export * from './docs.routes.js'
 export { evaluateRunDocs } from './docs.reconcile.js'
 export type { RunDocsEvaluation } from './docs.reconcile.js'

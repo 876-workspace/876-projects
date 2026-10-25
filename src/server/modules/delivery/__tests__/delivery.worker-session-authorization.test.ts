@@ -16,6 +16,9 @@ const grant: DelegationTokenClaims = {
 beforeEach(() => verify.mockResolvedValue({ data: grant, error: null }))
 
 describe('delegated hook session authority', () => {
+  it.each(['/delivery/runs/:runId/workflow', '/delivery/reports/:reportId/promote'])('denies operator mutation %s for scoped delegates', async (route) => {
+    expect(await authorizeWorkerRequest({ organizationId: 'org', token: 'scoped', method: 'POST', route, params: { runId: 'run', reportId: 'report' }, body: {} })).toBe(false)
+  })
   it.each([
     ['GET', '/delivery/agent-sessions/:sessionId', 'execution.self.read'],
     ['POST', '/delivery/agent-sessions/:sessionId/update', 'execution.self.write'],

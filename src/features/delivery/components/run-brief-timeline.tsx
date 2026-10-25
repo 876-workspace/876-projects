@@ -1,0 +1,44 @@
+import Link from 'next/link'
+import type { Brief, Execution, ExecutionReportSummary } from '@876/projects/contracts'
+import { Badge } from '@/components/ui/components/badge'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Markdown } from '@/components/ui/components/markdown'
+import { ExecutionAttribution } from './execution-attribution.js'
+import { PromoteReport } from './promote-report.js'
+
+export function RunBriefTimeline({ briefs, executions, reports, canPromote = false }: {
+  briefs: Brief[]
+  executions: Execution[]
+  reports: ExecutionReportSummary[]
+  canPromote?: boolean
+}) {
+  if (briefs.length === 0) return <p className="text-fg-muted text-small">No briefs recorded.</p>
+  return <ol aria-label="Brief timeline" className="border-line flex flex-col gap-4 border-l pl-4">
+    {[...briefs].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).map((brief) => (
+      <li key={brief.id}>
+        <ProjectsCard>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{brief.kind}</Badge>
+            <h3 className="text-fg text-small font-medium">{brief.title}</h3>
+            <span className="text-fg-muted text-caption">{brief.status}</span>
+          </div>
+          <details className="mt-2"><summary className="text-small cursor-pointer">Brief</summary><Markdown content={brief.bodyMarkdown} /></details>
+          {executions.filter((execution) => execution.briefId === brief.id).map((execution) => (
+            <div key={execution.id} className="border-line mt-3 border-t pt-3">
+              <Link className="text-small underline underline-offset-4" href={`/runs/executions/${encodeURIComponent(execution.id)}`}>Execution · {execution.status}</Link>
+              <ExecutionAttribution execution={execution} />
+              {reports.filter((report) => report.executionId === execution.id).map((report) => (
+                <div key={report.id} className="mt-3 space-y-2">
+                  <Link className="text-small font-medium underline underline-offset-4" href={`/reports/runs/${encodeURIComponent(report.id)}`}>{report.title}</Link>
+                  <p className="text-fg-muted text-caption">{report.kind} · {report.status} · {report.verifiedSourceCount ?? 0} verified · {report.unverifiedSourceCount ?? 0} unverified{report.sourcing === 'unsourced' ? ' · unsourced' : ''}</p>
+                  <p className="text-small">{report.summary}</p>
+                  {canPromote && report.status === 'final' && ['research', 'design'].includes(report.kind) ? <PromoteReport reportId={report.id} projectId={report.projectId} /> : null}
+                </div>
+              ))}
+            </div>
+          ))}
+        </ProjectsCard>
+      </li>
+    ))}
+  </ol>
+}

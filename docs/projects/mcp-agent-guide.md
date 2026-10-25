@@ -85,3 +85,21 @@ unfinished RunTasks done or replacing the required delegated written report.
 
 - Only a root `session_start` (no `parent`) binds or replaces the caller's native-session binding. A child `session_start` (with `parent`) never touches it; hooks ignore the PostToolUse of a child start.
 - When a Claude Code SubagentStart hook fires, it reuses a worker child of the bound root session instead of creating a duplicate if that child is open, has role `worker`, was started within the last 5 minutes, and is not already bound to another native subagent. The oldest such child wins (ties by id). Otherwise the hook creates a child as before.
+
+## Typed briefs and delegate context
+
+For delegated work, the orchestrator passes only the Brief ID. The delegate calls
+`brief_context(brief=id)` before starting; it returns the Issue, recent comments,
+Brief, predecessor's final report summary and the kind-specific report contract.
+Brief kinds default to `implementation`; templates are optional. Use
+`run_workflow_apply(run=id, template="research-then-implement")` to stage research,
+plan, implementation and review drafts with predecessor lineage. Reapplying a
+template does not duplicate its briefs.
+
+Research reports include Findings, Sources, Unverified and Recommendation. Submit
+`artifactType: "research-sources"` and `artifactMetadata: { sources: [{ url, title,
+claim, verified }] }`; `verified` is a boolean assertion by the researcher, not an
+independent verification by Projects. Zero sources are accepted and shown as
+`unsourced`. Use `execution_report_promote(report=id)` for a final research/design
+report to create or update an internal Docs draft with its sources and report link.
+Publish through the existing Docs review/publication path.

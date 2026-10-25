@@ -129,6 +129,7 @@ describe('delivery handlers', () => {
   }
 
   const mockBrief: Brief = {
+    kind: 'implementation',
     object: 'projects.brief',
     id: 'impbrf_1',
     tenantId: 'tnt_123',

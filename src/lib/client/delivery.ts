@@ -9,11 +9,15 @@ import type {
   CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
+  DocsApplyPatchResult,
 } from '@876/projects/contracts'
 
 import { request } from './request.js'
 
 export const deliveryClient = {
+  promoteReport(reportId: string) {
+    return request<DocsApplyPatchResult>(`/api/execution-reports/${encodeURIComponent(reportId)}/promote`, { method: 'POST' })
+  },
   resumeRun(runId: string) {
     return request<{ runId: string; issueId: string }>(
       `/api/delivery/runs/${encodeURIComponent(runId)}/resume`,

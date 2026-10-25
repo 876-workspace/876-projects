@@ -67,6 +67,7 @@ export async function withReportWrite<T>(
     const scope = { tenantId, executionId }
     return operation({
       execution,
+      briefKind: execution.briefId ? (await tx.brief.findFirst({ where: { tenantId, id: execution.briefId, runId: execution.runId }, select: { kind: true } }))?.kind ?? null : null,
       run: execution.run,
       report: async (id) =>
         (await tx.executionReport.findFirst({
@@ -142,6 +143,7 @@ export async function withReportWrite<T>(
 }
 
 export type ReportWriteStore = {
+  briefKind?: string | null
   execution: {
     id: string
     tenantId: string
@@ -167,6 +169,13 @@ export type ReportWriteStore = {
 
 export function retrieveExecutionReport(tenantId: string, id: string) {
   return prisma.executionReport.findFirst({ where: { tenantId, id } })
+}
+
+export function latestFinalReportForBrief(tenantId: string, runId: string, briefId: string) {
+  return prisma.executionReport.findFirst({
+    where: { tenantId, status: 'final', execution: { tenantId, runId, briefId } },
+    orderBy: [{ finalizedAt: 'desc' }, { id: 'desc' }],
+  })
 }
 
 export function listReportsByExecution(
@@ -210,6 +219,7 @@ export function listReportsByRun(
 }
 
 const REPORT_SUMMARY_SELECT = {
+  artifactMetadata: true,
   id: true,
   tenantId: true,
   executionId: true,

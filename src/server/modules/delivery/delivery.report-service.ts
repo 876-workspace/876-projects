@@ -3,6 +3,7 @@ import type {
   ExecutionReportSummary,
   ExecutionReportKind,
 } from '@876/projects/contracts'
+import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -167,7 +168,12 @@ export async function createExecutionReport(
     tenant.data.id,
     executionId,
     async (store) => {
-      const kind = body.kind ?? defaultReportKind(store.execution.role)
+      const kind = body.kind ?? (store.briefKind ? briefKindSchema.parse(store.briefKind) : defaultReportKind(store.execution.role))
+      if ((kind === 'research' && body.artifactMetadata != null) || body.artifactType === 'research-sources') {
+        const parsed = researchSourcesSchema.safeParse(body.artifactMetadata)
+        if (!parsed.success || body.artifactType !== 'research-sources')
+          return { data: null, error: getError('projects/invalid-request', { description: 'Research sources require artifactType research-sources and metadata { sources: [{ url, title, claim, verified }] }.' }) }
+      }
       if (body.sourceRef) {
         const existing = await store.source(body.sourceRef)
         if (existing)

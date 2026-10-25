@@ -3,6 +3,7 @@ import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
 import {
   executionMetadataSchema,
+  briefKindSchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -606,6 +607,7 @@ export type PlanQuery = z.infer<typeof planQuerySchema>
 export type PlanHistoryQuery = z.infer<typeof planHistoryQuerySchema>
 
 export const createBriefBodySchema = z.strictObject({
+  kind: briefKindSchema.optional(),
   key: z
     .string()
     .trim()
@@ -643,6 +645,7 @@ export const createBriefBodySchema = z.strictObject({
 
 export const updateBriefBodySchema = z
   .strictObject({
+    kind: briefKindSchema.optional(),
     title: z.string().trim().min(1).max(300).optional(),
     bodyMarkdown: z.string().trim().min(1).max(100000).optional(),
     objective: z.string().trim().min(1).max(500).nullable().optional(),

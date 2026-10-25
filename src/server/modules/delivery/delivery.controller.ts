@@ -1,4 +1,8 @@
 import type { Request, Response } from 'express'
+import { z } from 'zod'
+import { workflowTemplateSchema } from '@876/projects/contracts'
+import { applyWorkflow } from './delivery.workflow-service.js'
+import { promoteExecutionReport } from './delivery.report-promotion-service.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
@@ -69,6 +73,18 @@ import {
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+
+export async function applyRunWorkflow(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const body = z.strictObject({ template: workflowTemplateSchema }).parse(req.body)
+  const result = await applyWorkflow(params.organizationId, params.runId, body.template)
+  return sendProjectsResult(res, result)
+}
+
+export async function promoteReport(req: Request, res: Response) {
+  const params = executionReportParamsSchema.parse(req.params)
+  return sendProjectsResult(res, await promoteExecutionReport(params.organizationId, params.reportId))
+}
 
 export async function getDevelopmentPolicy(req: Request, res: Response) {
   const params = projectDevelopmentPolicyParamsSchema.parse(req.params)

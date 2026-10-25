@@ -20,6 +20,13 @@ export async function findPageByKey(
   })
 }
 
+export async function withReportDraft<T>(tenantId: string, projectId: string, work: (transaction: Prisma.TransactionClient) => Promise<T>) {
+  return withDocsTransaction(undefined, async (transaction) => {
+    await lockDocsHierarchy(transaction, tenantId, projectId)
+    return work(transaction)
+  })
+}
+
 export async function createPage(
   data: Prisma.DocsPageUncheckedCreateInput,
   transaction?: Prisma.TransactionClient

@@ -7,6 +7,8 @@ import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post('/delivery/runs/:runId/workflow', [requireInternalKey, requireModules('delivery')], controller.applyRunWorkflow)
+  router.post('/delivery/reports/:reportId/promote', [requireInternalKey, requireModules('delivery', 'documentation')], controller.promoteReport)
   router.post(
     '/delivery/runs/:runId/operator-finalize',
     [requireInternalKey, requireModules('delivery')],

@@ -1,4 +1,5 @@
 import { getError } from '../../http/errors.js'
+import { briefCapabilities } from './delivery.brief-policy.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -395,6 +396,7 @@ export async function createBrief(
     }
   }
   const row = await repository.createBrief({
+    kind: body.kind ?? 'implementation',
     id: generateId('brief'),
     tenantId,
     runId: run.data.id,
@@ -411,7 +413,7 @@ export async function createBrief(
     status: body.status ?? 'draft',
     scopePaths: body.scopePaths ?? [],
     forbiddenPaths: body.forbiddenPaths ?? [],
-    recommendedCapability: body.recommendedCapability ?? null,
+    recommendedCapability: body.recommendedCapability ?? (body.kind ? briefCapabilities[body.kind] ?? null : null),
     position: body.position ?? existing.length,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -483,6 +485,7 @@ export async function updateBrief(
     existing.id
   )
   const contentChanged =
+    (body.kind !== undefined && body.kind !== (existing.kind ?? 'implementation')) ||
     (body.bodyMarkdown !== undefined &&
       body.bodyMarkdown !== existing.bodyMarkdown) ||
     (body.objective !== undefined && body.objective !== existing.objective) ||
@@ -498,6 +501,7 @@ export async function updateBrief(
     if (step.error !== null) return step
   }
   const row = await repository.updateBrief(existing.id, {
+    ...(body.kind !== undefined ? { kind: body.kind } : {}),
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.bodyMarkdown !== undefined
       ? { bodyMarkdown: body.bodyMarkdown }

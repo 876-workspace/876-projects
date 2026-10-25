@@ -28,6 +28,9 @@ export const EXECUTION_REPORT_KINDS = [
   'implementation',
   'review',
   'research',
+  'design',
+  'plan',
+  'other',
   'verification',
   'investigation',
   'handoff',
@@ -61,6 +64,9 @@ export const executionReportSchema = z.object({
   sourceRef: z.string().nullable(),
   artifactType: z.string().nullable().default(null),
   artifactMetadata: z.record(z.string(), z.unknown()).nullable().default(null),
+  sourcing: z.enum(['unsourced', 'sourced']).optional(),
+  verifiedSourceCount: z.number().int().nonnegative().optional(),
+  unverifiedSourceCount: z.number().int().nonnegative().optional(),
   supersedesReportId: z.string().nullable(),
   submittedAt: z.number(),
   finalizedAt: z.number().nullable(),
@@ -99,6 +105,8 @@ export type ExecutionReportSummaryList = z.infer<
 >
 
 export interface CreateExecutionReportInput {
+  artifactType?: string | null
+  artifactMetadata?: Record<string, unknown> | null
   kind?: ExecutionReportKind
   title?: string
   summary?: string

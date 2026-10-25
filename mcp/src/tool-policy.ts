@@ -286,6 +286,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'briefs stage delegated work'
   ),
   briefs_update: orchestratorWrite('execution.delegate'),
+  run_workflow_apply: orchestratorWrite('execution.delegate'),
+  execution_report_promote: orchestratorWrite('documentation.manage'),
   decisions_update: orchestratorWrite(
     'decision.manage',
     'args.decision identifies the mutated decision'

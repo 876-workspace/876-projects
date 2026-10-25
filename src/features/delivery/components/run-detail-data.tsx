@@ -22,7 +22,6 @@ import {
   RunStepsPanel,
   RunTasksPanel,
   RunOrchestrationPanel,
-  RunBriefsPanel,
   RunReportsPanel,
   RunDecisionsPanel,
   RunVerificationPanel,
@@ -32,6 +31,7 @@ import {
 import { RunTranscriptsPanel } from './run-transcripts-panel.js'
 import { RunRuntimeData } from './run-runtime-data.js'
 import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
+import { RunBriefTimeline } from './run-brief-timeline.js'
 
 async function RunPanelData({
   orgId,
@@ -43,6 +43,7 @@ async function RunPanelData({
   canViewDocs,
   canViewTranscripts,
   canDownloadArchives,
+  canMaintainDocs,
 }: {
   orgId: string
   section: string
@@ -53,6 +54,7 @@ async function RunPanelData({
   canViewDocs: boolean
   canViewTranscripts: boolean
   canDownloadArchives: boolean
+  canMaintainDocs: boolean
 }) {
   switch (section) {
     case 'overview': {
@@ -166,8 +168,10 @@ async function RunPanelData({
       )
     }
     case 'briefs': {
-      const [briefs] = await Promise.all([sources.briefs])
-      return <RunBriefsPanel detail={{ briefs }} />
+      const [briefs, executions, reports] = await Promise.all([sources.briefs, sources.executions, sources.reports])
+      const failure = briefs.error ?? executions.error ?? reports.error
+      if (failure) return <ProjectsNotice title="Brief timeline could not be loaded" description={failure.message} />
+      return <RunBriefTimeline briefs={briefs.data!.data} executions={executions.data!.data} reports={reports.data!.data} canPromote={canMaintainDocs} />
     }
     case 'reports': {
       const [reports] = await Promise.all([sources.reports])
@@ -372,6 +376,7 @@ export async function RunDetailData({
               canViewDocs={canViewDocs}
               canViewTranscripts={canViewTranscripts}
               canDownloadArchives={canDownloadArchives}
+              canMaintainDocs={canMaintainDocs}
             />
           </Suspense>
         </section>
