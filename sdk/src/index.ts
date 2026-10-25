@@ -69,6 +69,8 @@ export {
   decisionStatusSchema,
   EXECUTION_ROLES,
   executionRoleSchema,
+  executionRoleReadSchema,
+  normalizeExecutionRole,
   REASONING_EFFORTS,
   reasoningEffortSchema,
   EXECUTION_STATUSES,

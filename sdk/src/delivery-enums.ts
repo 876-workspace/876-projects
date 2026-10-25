@@ -88,6 +88,21 @@ export const EXECUTION_ROLES = [
   'verifier',
 ] as const
 export const executionRoleSchema = z.enum(EXECUTION_ROLES)
+/**
+ * Execution.role is free text at write time, and the server itself stores
+ * `worker` for delegated children and an empty string for unclassified roots.
+ * Reads map the `worker` alias to `implementer` and anything else outside the
+ * canonical set to null, so one legacy row cannot fail a whole list.
+ */
+export function normalizeExecutionRole(value: unknown): ExecutionRole | null {
+  if (value === 'worker') return 'implementer'
+  const parsed = executionRoleSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+export const executionRoleReadSchema = z.preprocess(
+  normalizeExecutionRole,
+  executionRoleSchema.nullable()
+)
 export const REASONING_EFFORTS = [
   'none',
   'minimal',

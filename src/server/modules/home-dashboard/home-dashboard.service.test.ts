@@ -174,10 +174,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.listWorkflowStates.mockResolvedValue({
     data: [
-      { key: 'backlog', category: 'backlog' },
-      { key: 'in-progress', category: 'started' },
-      { key: 'done', category: 'completed' },
-      { key: 'canceled', category: 'canceled' },
+      { id: 'wfs_backlog', key: 'backlog', category: 'backlog' },
+      { id: 'wfs_started', key: 'in-progress', category: 'started' },
+      { id: 'wfs_done', key: 'done', category: 'completed' },
+      { id: 'wfs_canceled', key: 'canceled', category: 'canceled' },
     ],
     error: null,
   })
@@ -188,6 +188,40 @@ beforeEach(() => {
 })
 
 describe('Home dashboard projection', () => {
+  it('filters open issues by workflow state IDs for tenants with many custom states', async () => {
+    const customStates = Array.from({ length: 40 }, (_, index) => ({
+      id: `wfs_custom_${index}`,
+      key: `custom-state-${index}`,
+      category: index % 2 === 0 ? 'backlog' : 'started',
+    }))
+    const states = [
+      ...customStates,
+      { id: 'wfs_done', key: 'done', category: 'completed' },
+      { id: 'wfs_canceled', key: 'canceled', category: 'canceled' },
+    ]
+    mocks.listWorkflowStates.mockResolvedValue({ data: states, error: null })
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: false },
+      ['issues', 'projects']
+    )
+
+    expect(result.error).toBeNull()
+    expect(mocks.listIssues).toHaveBeenCalledTimes(2)
+    expect(mocks.listIssues).toHaveBeenNthCalledWith(1, 'org_1', {
+      status_ids: customStates.map((state) => state.id).join(','),
+      limit: 100,
+      order: 'updated',
+    })
+    expect(mocks.listIssues).toHaveBeenNthCalledWith(2, 'org_1', {
+      status_ids: customStates.map((state) => state.id).join(','),
+      assignee: 'user_1',
+      limit: 100,
+      order: 'priority',
+    })
+  })
+
   it('omits issue and project reads when their modules are disabled', async () => {
     const result = await retrieveHomeDashboard(
       'org_1',
