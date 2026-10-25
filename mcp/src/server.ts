@@ -15,6 +15,7 @@ import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
 import { forToolProfile } from './tool-profile.js'
+import { withConformingOutput } from './tool-output.js'
 import { withToolAuthorization } from './tool-authorization.js'
 
 /**
@@ -86,7 +87,7 @@ export function buildProjectsMcpServer(
   )
 
   const tools = withToolAuthorization(
-    forToolProfile(server, config.profile ?? 'agent'),
+    forToolProfile(withConformingOutput(server), config.profile ?? 'agent'),
     client,
     config
   )

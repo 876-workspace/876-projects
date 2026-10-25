@@ -94,7 +94,7 @@ async function writeJsonConfig(
     if (!options.force)
       return {
         action: 'misconfigured',
-        detail: `${path}: entry differs from canonical; rerun with --force`,
+        detail: `${path}: entry differs from canonical; run \`eight76 mcp sync --force\` to repair`,
       }
   }
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
@@ -153,7 +153,7 @@ async function writeCodexConfig(
   if (status === 'mismatch' && !options.force)
     return {
       action: 'misconfigured',
-      detail: `${path}: entry differs from canonical; rerun with --force`,
+      detail: `${path}: entry differs from canonical; run \`eight76 mcp sync --force\` to repair`,
     }
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
   let next: string

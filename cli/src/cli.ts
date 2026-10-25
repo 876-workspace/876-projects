@@ -2,6 +2,7 @@ import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
+import { readCredentials } from './integration/credentials.js'
 import { launchAgent, type LaunchRequest } from './launch.js'
 import {
   createLaunchProjectsClient,
@@ -187,7 +188,7 @@ function syncLabel(action: SyncAction): string {
     case 'skipped-not-installed':
       return 'skipped (not installed)'
     case 'misconfigured':
-      return 'misconfigured (rerun with --force)'
+      return 'misconfigured (run `eight76 mcp sync --force`)'
     case 'failed':
       return 'failed'
     case 'dry-run':
@@ -335,7 +336,10 @@ async function commandAgentRun(
 
   let projects: ReturnType<typeof createLaunchProjectsClient> | undefined
   if (!degraded) {
-    const resolved = resolveLaunchProjectsConfig()
+    const resolved = resolveLaunchProjectsConfig(
+      process.env,
+      await readCredentials(env.homeDir)
+    )
     if (resolved.data === null) {
       out.log(`tracked launch unavailable: ${resolved.error}`)
       return 1
