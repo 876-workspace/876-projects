@@ -230,7 +230,7 @@ describe('agent sessions', () => {
         title: 'Worker',
         parentSessionId: id,
       })
-      expect(child.data!.session.identity.role).toBe('worker')
+      expect(child.data!.session.identity.role).toBe('implementer')
       expect((await service.retrieve('org', id)).data!.identity.role).toBe(
         role ?? 'orchestrator'
       )

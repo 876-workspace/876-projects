@@ -6,6 +6,7 @@ import type {
   EndAgentSessionInput,
   ListAgentSessionsQuery,
 } from '@876/projects/contracts'
+import { normalizeExecutionRole } from '@876/projects/contracts'
 import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsErrorCode } from '../../http/errors.js'
@@ -389,7 +390,12 @@ export async function start(
         sourceRef: null,
         harnessSessionId: null,
         // Execution.role is non-nullable; an empty role maps to null in the API.
-        role: input.identity?.role ?? (parent ? 'worker' : ''),
+        // Store the canonical role so report summaries can parse it.
+        role: input.identity?.role
+          ? (normalizeExecutionRole(input.identity.role) ?? input.identity.role)
+          : parent
+            ? 'implementer'
+            : '',
         harnessKey: null,
         harnessVersion: null,
         routeKey: null,

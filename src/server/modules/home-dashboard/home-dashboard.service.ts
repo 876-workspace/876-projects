@@ -23,16 +23,16 @@ export async function retrieveHomeDashboard(
   const issuesEnabled = modules.includes('issues')
   const projectsEnabled = modules.includes('projects')
 
-  let status = ''
+  let statusIds = ''
   if (issuesEnabled) {
     const workflowResult = await listWorkflowStates(organizationId)
     if (workflowResult.error) return workflowResult
 
-    const openStatusKeys = workflowResult.data
+    const openStatusIds = workflowResult.data
       .filter((state) => !['completed', 'canceled'].includes(state.category))
-      .map((state) => state.key)
-    status = openStatusKeys.join(',')
-    if (!status) {
+      .map((state) => state.id)
+    statusIds = openStatusIds.join(',')
+    if (!statusIds) {
       return {
         data: null,
         error: getError('projects/workflow-state-not-found'),
@@ -53,14 +53,14 @@ export async function retrieveHomeDashboard(
     await Promise.all([
       issuesEnabled
         ? listIssues(organizationId, {
-            status,
+            status_ids: statusIds,
             limit: ISSUE_LIMIT,
             order: 'updated',
           })
         : Promise.resolve(emptyIssues),
       issuesEnabled
         ? listIssues(organizationId, {
-            status,
+            status_ids: statusIds,
             assignee: query.assigneeUserId,
             limit: ISSUE_LIMIT,
             order: 'priority',
