@@ -1,7 +1,12 @@
 import {
+  parseIssueFilterJson,
+  type IssueFilter,
+} from '@876/projects/contracts'
+import {
   authorizeIssueMutation,
   type IssueActor,
 } from './issue-authorization.js'
+import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
@@ -319,6 +324,27 @@ async function resolveChildWorkItemType(
   return { type, error: null }
 }
 
+/**
+ * The filter schema already blocks translator-rejected shapes, but a
+ * translator failure is still a client filter problem: surface it as a 422
+ * instead of an unhandled 500.
+ */
+export function issueFilterTranslationError(
+  tenantId: string,
+  filter: IssueFilter
+): ProjectsError | null {
+  try {
+    issueFilterToPrismaWhere(tenantId, filter)
+    return null
+  } catch (error) {
+    getLogger('issues').warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      'issues.filter_translation_failed'
+    )
+    return getError('projects/invalid-issue-filter')
+  }
+}
+
 export async function list(
   organizationId: string,
   query: ListIssuesQuery,
@@ -328,6 +354,15 @@ export async function list(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
+
+  const filter =
+    query.filter === undefined ? undefined : parseIssueFilterJson(query.filter)
+  if (query.filter !== undefined && filter === null)
+    return { data: null, error: getError('projects/invalid-issue-filter') }
+  if (filter) {
+    const translationError = issueFilterTranslationError(tenant.id, filter)
+    if (translationError) return { data: null, error: translationError }
+  }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const order = query.order ?? 'updated'
@@ -359,6 +394,7 @@ export async function list(
     : undefined
 
   const options: repository.ListIssuesOptions = {
+    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -394,6 +430,7 @@ export async function list(
   const hasMore = rows.length > limit
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(tenant.id, {
+    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,

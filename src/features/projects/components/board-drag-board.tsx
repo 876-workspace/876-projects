@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import type { Issue } from '@876/projects/contracts'
+import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
+import { formatIssuePriority } from '@876/projects/issue-state'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { Plus } from '@/components/ui/icons'
 import { issuesClient } from '@/lib/client'
 import {
   ProjectsBoardCard,
@@ -16,6 +18,8 @@ import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-la
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { formatDate } from '@/features/projects/format-date'
+import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { IssueActionsMenu } from './issue-actions-menu.js'
 
@@ -27,6 +31,8 @@ type Props = {
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
   currentUserId?: string
+  properties?: readonly IssueDisplayProperty[]
+  showEmptyGroups?: boolean
 }
 
 type FailedMove = {
@@ -48,8 +54,15 @@ export function BoardDragBoard({
   issuesHref,
   userLabels = {},
   currentUserId,
+  properties,
+  showEmptyGroups = true,
 }: Props) {
   const router = useRouter()
+  const visible = properties ? new Set(properties) : null
+  const shows = (property: IssueDisplayProperty) =>
+    visible
+      ? visible.has(property)
+      : property === 'identifier' || property === 'assignee'
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [openMenu, setOpenMenu] = useState<{
     id: string
@@ -63,10 +76,12 @@ export function BoardDragBoard({
   const [needsComment, setNeedsComment] = useState(false)
   const [failedMove, setFailedMove] = useState<FailedMove | null>(null)
 
-  const columns = states.map((state) => ({
-    state,
-    issues: issues.filter((issue) => issue.status === state.key),
-  }))
+  const columns = states
+    .map((state) => ({
+      state,
+      issues: issues.filter((issue) => issue.status === state.key),
+    }))
+    .filter((column) => showEmptyGroups || column.issues.length > 0)
   const orphaned = issues.filter(
     (issue) => !states.some((state) => state.key === issue.status)
   )
@@ -189,6 +204,7 @@ export function BoardDragBoard({
                 issue={issue}
                 issuesHref={issuesHref}
                 assigneeLabels={userLabels}
+                properties={properties}
                 actions={
                   <IssueActionsMenu
                     issue={issue}
@@ -230,6 +246,18 @@ export function BoardDragBoard({
             <ProjectsBoardColumn
               label={state.label}
               count={columnIssues.length}
+              action={
+                <button
+                  type="button"
+                  aria-label={`Create issue in ${state.label}`}
+                  onClick={() =>
+                    openQuickCreateIssue({ status: state.key })
+                  }
+                  className="text-fg-muted hover:text-fg focus-visible:outline-info rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-offset-1"
+                >
+                  <Plus aria-hidden="true" className="size-4" />
+                </button>
+              }
             >
               {columnIssues.length === 0 ? (
                 <p className="text-fg-muted flex items-center justify-center py-8 text-xs">
@@ -275,11 +303,53 @@ export function BoardDragBoard({
                     >
                       {issue.title}
                     </Link>
-                    <div className="text-fg-muted text-caption flex items-center gap-2">
-                      <span className="shrink-0 font-mono tabular-nums">
-                        {issue.identifier}
-                      </span>
-                      {issue.assigneeUserId ? (
+                    <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
+                      {shows('identifier') ? (
+                        <span className="shrink-0 font-mono tabular-nums">
+                          {issue.identifier}
+                        </span>
+                      ) : null}
+                      {shows('priority') && issue.priority !== 'none' ? (
+                        <span className="shrink-0">
+                          {formatIssuePriority(issue.priority)}
+                        </span>
+                      ) : null}
+                      {shows('project') ? (
+                        <span className="truncate">
+                          {issue.projectKey || 'No project'}
+                        </span>
+                      ) : null}
+                      {shows('dueDate') ? (
+                        <span>{formatDate(issue.dueDate)}</span>
+                      ) : null}
+                      {shows('estimate') ? (
+                        <span>{issue.estimate ?? '—'}</span>
+                      ) : null}
+                      {shows('subIssueProgress') ? (
+                        <span>{issue.subIssueCount ?? 0}</span>
+                      ) : null}
+                      {shows('labels')
+                        ? issue.labels.slice(0, 2).map((label) => (
+                            <span
+                              key={label.id}
+                              className="flex min-w-0 items-center gap-1"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor:
+                                    label.color ?? 'currentColor',
+                                }}
+                              />
+                              <span className="truncate">{label.name}</span>
+                            </span>
+                          ))
+                        : null}
+                      {shows('updated') ? (
+                        <span>{formatDate(issue.updatedAt)}</span>
+                      ) : null}
+                      {shows('assignee') && issue.assigneeUserId ? (
                         <span className="text-caption ml-auto max-w-[12ch] truncate">
                           {userLabels[issue.assigneeUserId] ??
                             issue.assigneeUserId}

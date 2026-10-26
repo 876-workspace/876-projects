@@ -13,7 +13,7 @@ import {
   resolveCustomModuleNavEntries,
   visibleModules,
 } from '@/lib/custom-modules/module-access'
-import { resolveAccessContext } from '@/lib/auth/access-context'
+import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { navConfig } from '@/components/shell/nav-config'
@@ -106,6 +106,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           : []
       }
       notificationCount={notificationCount}
+      orgId={orgId}
+      userId={userId}
+      canCreateIssue={
+        access.status === 'ok' && canAccess(access.context, 'issues.create')
+      }
       createActions={
         access.status === 'ok' ? resolveCreateActions(access.context) : []
       }

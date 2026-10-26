@@ -1,6 +1,8 @@
 import type { IssueBoardGroupBy } from '@/features/projects/issue-board'
 import type {
   IssueDependencyType,
+  IssueDisplayState,
+  IssueFilter,
   IssueRelationType,
   ListIssuesQuery,
   MyWork,
@@ -22,12 +24,16 @@ export type IssueSearchParams = {
   label?: string
   order?: string
   group?: string
+  f?: string
+  d?: string
 }
 
 export type ParsedIssueFilters = {
   query: ListIssuesQuery
   values: IssueSearchParams
   groupBy: IssueGroupBy
+  filter?: IssueFilter
+  display: IssueDisplayState
 }
 
 export type WorkItemOption = {

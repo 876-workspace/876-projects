@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import type { Issue } from '@876/projects/contracts'
+import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
 
 import {
   IssueActionsMenu,
@@ -26,6 +26,8 @@ export type IssueBoardProps = {
   userLabels?: Readonly<Record<string, string>>
   statuses?: readonly IssueActionStatus[]
   currentUserId?: string
+  properties?: readonly IssueDisplayProperty[]
+  showEmptyGroups?: boolean
 }
 
 export function IssueBoardCard({
@@ -34,14 +36,24 @@ export function IssueBoardCard({
   userLabels = {},
   statuses = [],
   currentUserId,
+  properties,
 }: {
   issue: Issue
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
   statuses?: readonly IssueActionStatus[]
   currentUserId?: string
+  properties?: readonly IssueDisplayProperty[]
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const visible = properties ? new Set(properties) : null
+  const shows = (property: IssueDisplayProperty) =>
+    visible
+      ? visible.has(property)
+      : property === 'identifier' ||
+        property === 'priority' ||
+        property === 'labels' ||
+        property === 'assignee'
 
   return (
     <div
@@ -69,26 +81,30 @@ export function IssueBoardCard({
       </div>
 
       <div className="text-muted-foreground flex items-center gap-2 text-[0.8125rem]">
-        <Link
-          href={`${issuesHref}/${issue.identifier}`}
-          className="focus-visible:ring-ring shrink-0 rounded-xs tabular-nums focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {issue.identifier}
-        </Link>
-        {issue.priority !== 'none' ? (
+        {shows('identifier') ? (
+          <Link
+            href={`${issuesHref}/${issue.identifier}`}
+            className="focus-visible:ring-ring shrink-0 rounded-xs tabular-nums focus-visible:ring-2 focus-visible:outline-none"
+          >
+            {issue.identifier}
+          </Link>
+        ) : null}
+        {shows('priority') && issue.priority !== 'none' ? (
           <span className="shrink-0">{formatIssuePriority(issue.priority)}</span>
         ) : null}
-        {issue.labels.map((label) => (
-          <span key={label.id} className="flex min-w-0 items-center gap-1">
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: label.color ?? 'currentColor' }}
-            />
-            <span className="truncate">{label.name}</span>
-          </span>
-        ))}
-        {issue.assigneeUserId ? (
+        {shows('labels')
+          ? issue.labels.map((label) => (
+              <span key={label.id} className="flex min-w-0 items-center gap-1">
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: label.color ?? 'currentColor' }}
+                />
+                <span className="truncate">{label.name}</span>
+              </span>
+            ))
+          : null}
+        {shows('assignee') && issue.assigneeUserId ? (
           <span className="ml-auto truncate text-xs">
             {userLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
           </span>
@@ -104,12 +120,14 @@ export function IssueBoardColumn({
   userLabels = {},
   statuses = [],
   currentUserId,
+  properties,
 }: {
   group: IssueGroup
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
   statuses?: readonly IssueActionStatus[]
   currentUserId?: string
+  properties?: readonly IssueDisplayProperty[]
 }) {
   return (
     <div className="bg-muted/40 flex min-w-0 flex-1 flex-col rounded-[1.375rem] p-2.5">
@@ -136,6 +154,7 @@ export function IssueBoardColumn({
               userLabels={userLabels}
               statuses={statuses}
               currentUserId={currentUserId}
+              properties={properties}
             />
           ))
         )}
@@ -151,8 +170,15 @@ export function IssueBoard({
   userLabels = {},
   statuses = [],
   currentUserId,
+  properties,
+  showEmptyGroups = true,
 }: IssueBoardProps) {
-  const groups = createIssueGroups(issues, groupBy, userLabels, groupBy === 'status')
+  const groups = createIssueGroups(
+    issues,
+    groupBy,
+    userLabels,
+    groupBy === 'status'
+  ).filter((group) => showEmptyGroups || group.issues.length > 0)
 
   return (
     <>
@@ -209,6 +235,7 @@ export function IssueBoard({
             userLabels={userLabels}
             statuses={statuses}
             currentUserId={currentUserId}
+            properties={properties}
           />
         ))}
       </div>

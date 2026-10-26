@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
-import type { Issue } from '@876/projects/contracts'
+import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
 import {
   IssueActionsMenu,
@@ -44,6 +44,7 @@ export function IssuesTable({
   emptyAction,
   selectable = false,
   actions,
+  properties,
 }: {
   issues: readonly Issue[]
   issuesHref: string
@@ -54,7 +55,19 @@ export function IssuesTable({
   emptyAction?: React.ReactNode
   selectable?: boolean
   actions?: IssueActionsConfig
+  properties?: readonly IssueDisplayProperty[]
 }) {
+  const visible = new Set<IssueDisplayProperty>(
+    properties ?? [
+      'identifier',
+      'status',
+      'priority',
+      ...(showProject ? (['project'] as const) : []),
+      'assignee',
+      'updated',
+    ]
+  )
+  const legacyProperties = properties === undefined
   const selection = useIssueSelectionOptional()
   const activeSelection = selectable ? selection : null
   const orderedIds = issues.map((issue) => issue.id)
@@ -159,13 +172,26 @@ export function IssuesTable({
           },
         ]
       : []),
-    { key: 'identifier', header: 'ID' },
+    ...(visible.has('identifier') ? [{ key: 'identifier', header: 'ID' }] : []),
     { key: 'title', header: 'Title' },
-    { key: 'status', header: 'Status' },
-    { key: 'priority', header: 'Priority' },
-    ...(showProject ? [{ key: 'project', header: 'Project' }] : []),
-    { key: 'assignee', header: 'Assignee' },
-    { key: 'updated', header: 'Updated' },
+    ...(visible.has('status') ? [{ key: 'status', header: 'Status' }] : []),
+    ...(visible.has('priority')
+      ? [{ key: 'priority', header: 'Priority' }]
+      : []),
+    ...(visible.has('project') ? [{ key: 'project', header: 'Project' }] : []),
+    ...(visible.has('assignee')
+      ? [{ key: 'assignee', header: 'Assignee' }]
+      : []),
+    ...(visible.has('dueDate') ? [{ key: 'dueDate', header: 'Due' }] : []),
+    ...(visible.has('estimate')
+      ? [{ key: 'estimate', header: 'Estimate' }]
+      : []),
+    ...(visible.has('labels') ? [{ key: 'labels', header: 'Labels' }] : []),
+    ...(visible.has('parent') ? [{ key: 'parent', header: 'Parent' }] : []),
+    ...(visible.has('subIssueProgress')
+      ? [{ key: 'subIssueProgress', header: 'Sub-issues' }]
+      : []),
+    ...(visible.has('updated') ? [{ key: 'updated', header: 'Updated' }] : []),
     ...(actions
       ? [{ key: 'actions', header: '', ariaLabel: 'Actions' }]
       : []),
@@ -218,14 +244,16 @@ export function IssuesTable({
                       />
                     </td>
                   ) : null}
-                  <td className="text-caption font-mono whitespace-nowrap tabular-nums">
-                    <Link
-                      href={`${issuesHref}/${issue.identifier}`}
-                      className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    >
-                      {issue.identifier}
-                    </Link>
-                  </td>
+                  {visible.has('identifier') ? (
+                    <td className="text-caption font-mono whitespace-nowrap tabular-nums">
+                      <Link
+                        href={`${issuesHref}/${issue.identifier}`}
+                        className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {issue.identifier}
+                      </Link>
+                    </td>
+                  ) : null}
                   <td>
                     <WorkItemRow
                       icon={
@@ -244,7 +272,9 @@ export function IssuesTable({
                         </Link>
                       }
                       metadata={
-                        issue.labels && issue.labels.length > 0 ? (
+                        legacyProperties &&
+                        issue.labels &&
+                        issue.labels.length > 0 ? (
                           <>
                             {issue.labels.map((label) => (
                               <span
@@ -269,38 +299,93 @@ export function IssuesTable({
                       metadataClassName="flex flex-wrap gap-x-2 gap-y-0.5"
                     />
                   </td>
-                  <td>
-                    <StatusChip
-                      tone={issueStatusTone(
-                        issue.state?.category ?? issue.status
-                      )}
-                    >
-                      {issue.state?.name ?? formatIssueStatus(issue.status)}
-                    </StatusChip>
-                  </td>
-                  <td>
-                    <StatusDot tone={issuePriorityTone(issue.priority)}>
-                      {formatIssuePriority(issue.priority)}
-                    </StatusDot>
-                  </td>
-                  {showProject ? (
+                  {visible.has('status') ? (
+                    <td>
+                      <StatusChip
+                        tone={issueStatusTone(
+                          issue.state?.category ?? issue.status
+                        )}
+                      >
+                        {issue.state?.name ?? formatIssueStatus(issue.status)}
+                      </StatusChip>
+                    </td>
+                  ) : null}
+                  {visible.has('priority') ? (
+                    <td>
+                      <StatusDot tone={issuePriorityTone(issue.priority)}>
+                        {formatIssuePriority(issue.priority)}
+                      </StatusDot>
+                    </td>
+                  ) : null}
+                  {visible.has('project') ? (
                     <td className="text-fg-muted text-caption font-mono">
                       {issue.projectKey || 'No project'}
                     </td>
                   ) : null}
-                  <td className="text-fg-muted text-xs">
-                    {issue.assigneeUserId ? (
-                      <span className="font-mono">
-                        {userLabels[issue.assigneeUserId] ??
-                          issue.assigneeUserId}
-                      </span>
-                    ) : (
-                      <span className="text-fg-subtle">—</span>
-                    )}
-                  </td>
-                  <td className="projects-numeric text-fg-muted text-xs">
-                    {formatDate(issue.updatedAt)}
-                  </td>
+                  {visible.has('assignee') ? (
+                    <td className="text-fg-muted text-xs">
+                      {issue.assigneeUserId ? (
+                        <span className="font-mono">
+                          {userLabels[issue.assigneeUserId] ??
+                            issue.assigneeUserId}
+                        </span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </td>
+                  ) : null}
+                  {visible.has('dueDate') ? (
+                    <td className="projects-numeric text-fg-muted text-xs">
+                      {formatDate(issue.dueDate)}
+                    </td>
+                  ) : null}
+                  {visible.has('estimate') ? (
+                    <td className="projects-numeric text-fg-muted text-xs">
+                      {issue.estimate ?? '—'}
+                    </td>
+                  ) : null}
+                  {visible.has('labels') ? (
+                    <td className="text-fg-muted text-xs">
+                      {issue.labels?.length ? (
+                        <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+                          {issue.labels.map((label) => (
+                            <span
+                              key={label.id}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="size-1 shrink-0 rounded-full"
+                                style={
+                                  label.color
+                                    ? { backgroundColor: label.color }
+                                    : undefined
+                                }
+                              />
+                              {label.name}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </td>
+                  ) : null}
+                  {visible.has('parent') ? (
+                    <td className="text-fg-muted text-caption font-mono">
+                      {issue.parentIssueId ?? '—'}
+                    </td>
+                  ) : null}
+                  {visible.has('subIssueProgress') ? (
+                    <td className="projects-numeric text-fg-muted text-xs">
+                      {issue.subIssueCount ?? 0}
+                    </td>
+                  ) : null}
+                  {visible.has('updated') ? (
+                    <td className="projects-numeric text-fg-muted text-xs">
+                      {formatDate(issue.updatedAt)}
+                    </td>
+                  ) : null}
                   {actions ? (
                     <td className="text-right">
                       <IssueActionsMenu
@@ -387,7 +472,12 @@ export function IssuesTable({
                     }
                     title={issue.title}
                     titleClassName="text-fg truncate text-small font-medium"
-                    metadata={`${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`}
+                    metadata={mobileMetadata(
+                      issue,
+                      visible,
+                      legacyProperties,
+                      userLabels
+                    )}
                     metadataClassName="text-fg-muted truncate text-caption"
                   />
                 </Link>
@@ -414,4 +504,32 @@ export function IssuesTable({
       </div>
     </div>
   )
+}
+
+function mobileMetadata(
+  issue: Issue,
+  visible: ReadonlySet<IssueDisplayProperty>,
+  legacyProperties: boolean,
+  userLabels: Readonly<Record<string, string>>
+): string {
+  if (legacyProperties)
+    return `${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`
+
+  const parts: string[] = []
+  if (visible.has('identifier')) parts.push(issue.identifier)
+  if (visible.has('status'))
+    parts.push(issue.state?.name ?? formatIssueStatus(issue.status))
+  if (visible.has('priority')) parts.push(formatIssuePriority(issue.priority))
+  if (visible.has('project')) parts.push(issue.projectKey || 'No project')
+  if (visible.has('assignee') && issue.assigneeUserId)
+    parts.push(userLabels[issue.assigneeUserId] ?? issue.assigneeUserId)
+  if (visible.has('dueDate')) parts.push(`Due ${formatDate(issue.dueDate)}`)
+  if (visible.has('estimate')) parts.push(`Estimate ${issue.estimate ?? '—'}`)
+  if (visible.has('labels') && issue.labels?.length)
+    parts.push(issue.labels.map((label) => label.name).join(', '))
+  if (visible.has('parent')) parts.push(`Parent ${issue.parentIssueId ?? '—'}`)
+  if (visible.has('subIssueProgress'))
+    parts.push(`${issue.subIssueCount ?? 0} sub-issues`)
+  if (visible.has('updated')) parts.push(formatDate(issue.updatedAt))
+  return parts.join(' · ')
 }

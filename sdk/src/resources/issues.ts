@@ -25,6 +25,7 @@ function root(organizationId: string) {
 function toQueryString(params?: ListIssuesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
+  if (params.filter) search.set('filter', JSON.stringify(params.filter))
   if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)

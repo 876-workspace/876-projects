@@ -144,6 +144,55 @@ describe('IssuesTable', () => {
 
     expect(markup).not.toContain('role="img"')
   })
+
+  it('renders only the chosen properties', () => {
+    const markup = renderToStaticMarkup(
+      <IssuesTable
+        issues={ISSUES}
+        issuesHref="/issues"
+        properties={['status']}
+      />
+    )
+
+    expect(markup).toContain('>Status<')
+    expect(markup).not.toContain('>ID<')
+    expect(markup).not.toContain('>Priority<')
+    expect(markup).not.toContain('>Assignee<')
+    expect(markup).not.toContain('>Updated<')
+    expect(markup).not.toContain('cleanup')
+  })
+
+  it('renders optional property columns when selected', () => {
+    const markup = renderToStaticMarkup(
+      <IssuesTable
+        issues={[
+          makeIssue({
+            dueDate: 1700000000,
+            estimate: 3,
+            parentIssueId: 'PROJ-9',
+            subIssueCount: 2,
+          }),
+        ]}
+        issuesHref="/issues"
+        properties={[
+          'identifier',
+          'dueDate',
+          'estimate',
+          'labels',
+          'parent',
+          'subIssueProgress',
+        ]}
+      />
+    )
+
+    expect(markup).toContain('>Due<')
+    expect(markup).toContain('>Estimate<')
+    expect(markup).toContain('>Labels<')
+    expect(markup).toContain('>Parent<')
+    expect(markup).toContain('>Sub-issues<')
+    expect(markup).toContain('PROJ-9')
+    expect(markup).toContain('3')
+  })
 })
 
 describe('IssuesTable selection', () => {

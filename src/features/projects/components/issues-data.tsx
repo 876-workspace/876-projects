@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import type { ListIssuesQuery } from '@876/projects/contracts'
+import type { IssueDisplayState, ListIssuesQuery } from '@876/projects/contracts'
+import { DEFAULT_ISSUE_DISPLAY } from '@876/projects/contracts'
 import { createIssueGroups } from '@/features/projects/issue-grouping'
 import { IssueSelectionBar } from '@/features/projects/components/issue-selection-bar'
 import { IssueBulkActions } from '@/features/projects/components/issue-bulk-actions'
@@ -17,10 +18,12 @@ import type { IssueGroupBy } from '@/types/issues'
 export async function IssuesData({
   query,
   groupBy,
+  display = DEFAULT_ISSUE_DISPLAY,
   paginationHref = '/issues',
 }: {
   query: ListIssuesQuery
   groupBy: IssueGroupBy
+  display?: IssueDisplayState
   paginationHref?: string
 }) {
   const { orgId, userId } = await requireProjectsContext()
@@ -30,7 +33,9 @@ export async function IssuesData({
     loadWorkflowStateOptions(orgId),
     projects.labels.list(orgId),
   ])
-  const rows = result.data?.data ?? []
+  const rows = (result.data?.data ?? []).filter(
+    (issue) => display.showSubIssues || !issue.parentIssueId
+  )
   const loadError = result.error ?? members.error ?? stateOptions.error ?? labels.error
   if (result.error)
     return (
@@ -47,7 +52,11 @@ export async function IssuesData({
     query.q || query.status || query.priority || query.assignee || query.creator
   )
   const groups =
-    groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
+    groupBy === 'none'
+      ? []
+      : createIssueGroups(rows, groupBy, members.labels).filter(
+          (group) => display.showEmptyGroups || group.issues.length > 0
+        )
   const actions = {
     statuses: stateOptions.states.map((state) => ({
       key: state.key,
@@ -70,7 +79,7 @@ export async function IssuesData({
             <IssuesTable
               issues={groupBy === 'none' ? rows : []}
               issuesHref="/issues"
-              showProject
+              properties={display.properties}
               userLabels={members.labels}
               selectable={rows.length > 0}
               actions={actions}
@@ -98,7 +107,7 @@ export async function IssuesData({
                 <IssuesTable
                   issues={group.issues}
                   issuesHref="/issues"
-                  showProject
+                  properties={display.properties}
                   userLabels={members.labels}
                   selectable
                   actions={actions}

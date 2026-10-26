@@ -247,6 +247,39 @@ describe('resources — issues', () => {
     )
   })
 
+  it('list serialises the versioned filter as one JSON query parameter', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/v1/organizations/org_1/issues',
+      })
+    )
+
+    const filter = {
+      v: 1 as const,
+      root: {
+        kind: 'group' as const,
+        op: 'and' as const,
+        children: [
+          {
+            kind: 'condition' as const,
+            field: 'priority' as const,
+            operator: 'is' as const,
+            value: 'urgent',
+          },
+        ],
+      },
+    }
+    const result = await client.issues.list('org_1', { filter, limit: 25 })
+    expect(result.error).toBeNull()
+    const url = new URL(String(fetch.mock.calls[0][0]))
+    expect(url.searchParams.get('limit')).toBe('25')
+    expect(JSON.parse(url.searchParams.get('filter') ?? 'null')).toEqual(filter)
+  })
+
   it('retrieve preserves enriched work-structure fields', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleIssue))
 

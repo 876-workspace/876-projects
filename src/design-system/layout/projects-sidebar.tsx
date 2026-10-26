@@ -17,6 +17,7 @@ import {
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { useTheme } from '@/components/ui/components/theme'
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
+import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 
 import type { ProjectsUiFeatures } from '@/types/features'
@@ -68,6 +69,7 @@ export function ProjectsSidebar({
   notificationCount = 0,
   searchNavigation,
   createActions,
+  quickCreateEnabled = false,
   defaultCollapsed = false,
 }: {
   navigation: NavGroupDefinition[]
@@ -78,6 +80,7 @@ export function ProjectsSidebar({
   notificationCount?: number
   searchNavigation: Array<{ title: string; href: string }>
   createActions: CreateAction[]
+  quickCreateEnabled?: boolean
   defaultCollapsed?: boolean
 }) {
   const pathname = usePathname()
@@ -126,6 +129,16 @@ export function ProjectsSidebar({
       href: action.href,
       keywords: ['create', 'add', 'new', action.label.toLowerCase()],
     })),
+    ...(quickCreateEnabled
+      ? [
+          {
+            group: 'Actions',
+            title: 'New issue quickly',
+            onSelect: () => openQuickCreateIssue(),
+            keywords: ['create', 'add', 'new', 'issue', 'quick'],
+          },
+        ]
+      : []),
   ]
 
   const orgRole =

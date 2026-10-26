@@ -5,6 +5,7 @@ import {
   type BriefKind,
 } from './brief-kind.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
+import type { IssueFilter } from './issue-filters.js'
 import {
   projectIdentitySchema,
   type ManualProjectIdentity,
@@ -1208,6 +1209,7 @@ export interface AddProjectMemberInput {
 }
 
 export interface ListIssuesQuery {
+  filter?: IssueFilter
   statusIds?: string[]
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string

@@ -11,6 +11,7 @@ import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 import { ProjectsFrame } from '@/design-system/layout/projects-frame'
 import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
+import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
 
 import { FloatingGlobalAdd } from './global-add.js'
@@ -29,6 +30,9 @@ export async function Shell({
   navigation,
   notificationCount = 0,
   createActions,
+  orgId,
+  userId,
+  canCreateIssue,
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -39,6 +43,9 @@ export async function Shell({
   navigation: NavGroupDefinition[]
   notificationCount?: number
   createActions: CreateAction[]
+  orgId: string
+  userId: string
+  canCreateIssue: boolean
 }) {
   const sidebarCookie = (await cookies()).get('sidebar_state')
   const defaultCollapsed = sidebarCookie
@@ -61,6 +68,7 @@ export async function Shell({
           notificationCount={notificationCount}
           searchNavigation={searchNavigation}
           createActions={createActions}
+          quickCreateEnabled={canCreateIssue}
           defaultCollapsed={defaultCollapsed}
         />
       }
@@ -89,6 +97,7 @@ export async function Shell({
                         <TopbarSearch
                           navigation={searchNavigation}
                           quickActions={createActions}
+                          quickCreateEnabled={canCreateIssue}
                         />
                       ) : null}
                       <UserMenu
@@ -110,6 +119,11 @@ export async function Shell({
     >
       <NavProgress />
       <AnnouncementRegion />
+      <QuickCreateIssueHost
+        orgId={orgId}
+        userId={userId}
+        enabled={canCreateIssue}
+      />
       {children}
     </ProjectsFrame>
   )

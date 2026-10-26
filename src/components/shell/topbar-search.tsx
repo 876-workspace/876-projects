@@ -3,14 +3,17 @@
 import { useRouter } from 'next/navigation'
 
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
+import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { CreateAction } from '@/lib/auth/create-actions'
 
 export function TopbarSearch({
   navigation,
   quickActions,
+  quickCreateEnabled = false,
 }: {
   navigation: Array<{ title: string; href: string }>
   quickActions: CreateAction[]
+  quickCreateEnabled?: boolean
 }) {
   const router = useRouter()
   const items = [
@@ -26,6 +29,16 @@ export function TopbarSearch({
       href: action.href,
       keywords: ['create', 'add', 'new', action.label.toLowerCase()],
     })),
+    ...(quickCreateEnabled
+      ? [
+          {
+            group: 'Actions',
+            title: 'New issue quickly',
+            onSelect: () => openQuickCreateIssue(),
+            keywords: ['create', 'add', 'new', 'issue', 'quick'],
+          },
+        ]
+      : []),
   ]
 
   return (

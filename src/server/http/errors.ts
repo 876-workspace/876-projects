@@ -1165,6 +1165,11 @@ export const PROJECTS_ERRORS = {
     message: 'One or more issues could not be updated.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/invalid-issue-filter': {
+    message:
+      'This issue filter is invalid. Remove the filter and try again.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/artifact-not-found': {
     message: 'The artifact could not be found.',
     httpStatus: 404 as HttpStatusCode,

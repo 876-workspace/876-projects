@@ -1,9 +1,12 @@
+import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
+import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 
 export type ListIssuesOptions = {
+  filter?: IssueFilter
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
@@ -29,6 +32,7 @@ export type ListIssuesOptions = {
 }
 
 export type CountIssuesOptions = {
+  filter?: IssueFilter
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
@@ -194,9 +198,22 @@ export type TransactionRepo = {
   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
+/**
+ * The default `archivedAt: null` scope yields only to an explicit top-level
+ * `archived` condition under an AND root. An `archived` condition inside an
+ * OR group must not widen results to archived issues.
+ */
+function governsArchivedVisibility(filter: IssueFilter | undefined): boolean {
+  if (!filter || filter.root.op !== 'and') return false
+  return filter.root.children.some(
+    (child) => child.kind === 'condition' && child.field === 'archived'
+  )
+}
+
 export function buildWhereClause(
   tenantId: string,
   options: {
+    filter?: IssueFilter
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
     team?: string
@@ -220,7 +237,8 @@ export function buildWhereClause(
   const where: Record<string, unknown> = { tenantId }
 
   if (!options.includeDeleted) where.deletedAt = null
-  if (!options.includeArchived) where.archivedAt = null
+  if (!options.includeArchived && !governsArchivedVisibility(options.filter))
+    where.archivedAt = null
   if (options.creator) where.creatorUserId = options.creator
   if (options.github) {
     const external = {
@@ -296,6 +314,8 @@ export function buildWhereClause(
   if (options.readableTeamIds !== undefined) {
     andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
   }
+  if (options.filter)
+    andConditions.push(issueFilterToPrismaWhere(tenantId, options.filter))
   if (andConditions.length > 0) where.AND = andConditions
   return where
 }

@@ -1,4 +1,8 @@
-import type { ListIssuesQuery } from '@876/projects/contracts'
+import type {
+  IssueDisplayState,
+  ListIssuesQuery,
+} from '@876/projects/contracts'
+import { DEFAULT_ISSUE_DISPLAY } from '@876/projects/contracts'
 import { createIssueGroups } from '@/features/projects/issue-grouping'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -13,9 +17,11 @@ import { BoardDragBoard } from './board-drag-board.js'
 export async function BoardData({
   query,
   groupBy,
+  display = DEFAULT_ISSUE_DISPLAY,
 }: {
   query: ListIssuesQuery
   groupBy: IssueGroupBy
+  display?: IssueDisplayState
 }) {
   const { orgId, userId } = await requireProjectsContext()
   const [result, statesResult, members] = await Promise.all([
@@ -23,14 +29,20 @@ export async function BoardData({
     projects.workflowStates.list(orgId),
     loadMemberLabels(orgId),
   ])
-  const rows = result.data?.data ?? []
+  const rows = (result.data?.data ?? []).filter(
+    (issue) => display.showSubIssues || !issue.parentIssueId
+  )
   const loadError = result.error ?? statesResult.error ?? members.error
   const states = (statesResult.data?.data ?? []).map((state) => ({
     key: state.key,
     label: state.name,
   }))
   const groups =
-    groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
+    groupBy === 'none'
+      ? []
+      : createIssueGroups(rows, groupBy, members.labels).filter(
+          (group) => display.showEmptyGroups || group.issues.length > 0
+        )
 
   return (
     <div className="flex flex-col gap-3">
@@ -47,12 +59,15 @@ export async function BoardData({
           issuesHref="/issues"
           userLabels={members.labels}
           currentUserId={userId}
+          properties={display.properties}
+          showEmptyGroups={display.showEmptyGroups}
         />
       ) : (
         <ProjectsBoard
           groups={groups}
           issuesHref="/issues"
           assigneeLabels={members.labels}
+          properties={display.properties}
         />
       )}
     </div>

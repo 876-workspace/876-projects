@@ -1,6 +1,17 @@
 'use client'
 
-import type { Label, Project } from '@876/projects/contracts'
+import {
+  DEFAULT_ISSUE_DISPLAY,
+  ISSUE_FILTER_FIELD_LABELS,
+  ISSUE_FILTER_OPERATOR_LABELS,
+  countIssueFilterConditions,
+  encodeIssueFilterParam,
+  type IssueDisplayState,
+  type IssueFilter,
+  type IssueFilterCondition,
+  type Label,
+  type Project,
+} from '@876/projects/contracts'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
@@ -21,7 +32,12 @@ import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
+import { IssueDisplayMenu } from './issue-display-menu.js'
+import { IssueFilterBuilder } from './issue-filter-builder.js'
+import { QuickCreateIssueButton } from './quick-create-issue.js'
+import { projectsToolbarTriggerClass } from './toolbar-trigger.js'
 type MemberOption = { userId: string; label: string }
+type StateOption = { key: string; label: string }
 
 type Props = {
   action: '/issues' | '/board'
@@ -30,7 +46,13 @@ type Props = {
   projects: readonly Project[]
   labels: readonly Label[]
   members: readonly MemberOption[]
+  states?: readonly StateOption[]
+  filter?: IssueFilter
+  display?: IssueDisplayState
+  orgId?: string
+  userId?: string
   allowUngrouped?: boolean
+  canCreate?: boolean
 }
 
 export const GROUP_OPTIONS: Array<{ value: IssueGroupBy; label: string }> = [
@@ -61,7 +83,12 @@ export const ORDER_LABELS: Record<string, string> = {
 type FilterParam =
   'github' | 'project' | 'priority' | 'assignee' | 'label' | 'order' | 'group'
 
-type Chip = { key: string; label: string; href: string }
+type Chip = {
+  key: string
+  label: string
+  href: string
+  removeLabel?: string
+}
 
 export function IssueFilterBar({
   action,
@@ -70,7 +97,13 @@ export function IssueFilterBar({
   projects,
   labels,
   members,
+  states = [],
+  filter,
+  display = DEFAULT_ISSUE_DISPLAY,
+  orgId,
+  userId,
   allowUngrouped = true,
+  canCreate = false,
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -85,6 +118,75 @@ export function IssueFilterBar({
     params.delete('before')
     const query = params.toString()
     router.push(query ? `${action}?${query}` : action)
+  }
+
+  function hrefWithFilter(next: IssueFilter | null): string {
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('after')
+    params.delete('before')
+    if (next) params.set('f', encodeIssueFilterParam(next))
+    else params.delete('f')
+    const query = params.toString()
+    return query ? `${action}?${query}` : action
+  }
+
+  function applyFilter(next: IssueFilter | null) {
+    const params = new URLSearchParams(searchParams.toString())
+    if (next) params.set('f', encodeIssueFilterParam(next))
+    else params.delete('f')
+    navigate(params)
+  }
+
+  function removeTopLevelFilter(index: number): IssueFilter | null {
+    if (!filter) return null
+    const children = filter.root.children.filter(
+      (_child, childIndex) => childIndex !== index
+    )
+    if (children.length === 0) return null
+    return { ...filter, root: { ...filter.root, children } }
+  }
+
+  function conditionLabel(condition: IssueFilterCondition): string {
+    const value = conditionValueLabel(condition)
+    return [
+      ISSUE_FILTER_FIELD_LABELS[condition.field],
+      ISSUE_FILTER_OPERATOR_LABELS[condition.operator],
+      value,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  function isFilterValueList(
+    value: IssueFilterCondition['value']
+  ): value is readonly string[] | readonly number[] {
+    return Array.isArray(value)
+  }
+
+  function conditionValueLabel(condition: IssueFilterCondition): string {
+    const value = condition.value
+    if (value === undefined) return ''
+    if (isFilterValueList(value)) return value.join(', ')
+    if (typeof value === 'boolean') return value ? 'yes' : 'no'
+    if (typeof value === 'number') {
+      if (condition.field === 'estimate') return String(value)
+      return new Date(value * 1000).toISOString().slice(0, 10)
+    }
+    switch (condition.field) {
+      case 'status':
+        return states.find((state) => state.key === value)?.label ?? value
+      case 'priority':
+        return PRIORITY_LABELS[value] ?? value
+      case 'assignee':
+      case 'creator':
+        return members.find((member) => member.userId === value)?.label ?? value
+      case 'project':
+        return projects.find((project) => project.id === value)?.name ?? value
+      case 'label':
+        return labels.find((label) => label.id === value)?.name ?? value
+      default:
+        return value
+    }
   }
 
   function hrefWithout(paramKey: string) {
@@ -180,6 +282,29 @@ export function IssueFilterBar({
     })
   }
 
+  if (filter) {
+    filter.root.children.forEach((child, index) => {
+      if (child.kind === 'condition') {
+        chips.push({
+          key: `filter-${index}`,
+          label: `Filter: ${conditionLabel(child)}`,
+          href: hrefWithFilter(removeTopLevelFilter(index)),
+          removeLabel: `Remove filter condition ${index + 1}`,
+        })
+      } else {
+        chips.push({
+          key: `filter-${index}`,
+          label: `Filter group: ${countIssueFilterConditions({
+            v: 1,
+            root: child,
+          })} conditions (${child.op.toUpperCase()})`,
+          href: hrefWithFilter(removeTopLevelFilter(index)),
+          removeLabel: `Remove filter group ${index + 1}`,
+        })
+      }
+    })
+  }
+
   const triggerLabel =
     chips.length > 0 ? `Filters · ${chips.length}` : 'Filters'
   const current = {
@@ -192,29 +317,49 @@ export function IssueFilterBar({
     group: groupBy,
   }
 
+  const filterPanel = (
+    <div className="grid gap-3">
+      <FilterFields
+        current={current}
+        projects={projects}
+        labels={labels}
+        members={members}
+        groupOptions={groupOptions}
+        onSelect={handleSelectChange}
+      />
+      <div className="border-line border-t pt-3">
+        <IssueFilterBuilder
+          key={values.f ?? 'no-filter'}
+          filter={filter}
+          states={states}
+          projects={projects}
+          labels={labels}
+          members={members}
+          onApply={applyFilter}
+        />
+      </div>
+    </div>
+  )
+
   return (
     <div className="mb-4 space-y-2">
       <div className="flex items-center gap-2">
         <div className="hidden sm:block">
           <ProjectsPopover>
-            <ProjectsPopoverTrigger className={projectsTriggerClass()}>
+            <ProjectsPopoverTrigger className={projectsToolbarTriggerClass()}>
               {triggerLabel}
             </ProjectsPopoverTrigger>
-            <ProjectsPopoverContent align="start">
-              <FilterFields
-                current={current}
-                projects={projects}
-                labels={labels}
-                members={members}
-                groupOptions={groupOptions}
-                onSelect={handleSelectChange}
-              />
+            <ProjectsPopoverContent
+              align="start"
+              className="max-h-[70vh] w-96 overflow-y-auto"
+            >
+              {filterPanel}
             </ProjectsPopoverContent>
           </ProjectsPopover>
         </div>
         <div className="sm:hidden">
           <ProjectsSheet>
-            <ProjectsSheetTrigger className={projectsTriggerClass()}>
+            <ProjectsSheetTrigger className={projectsToolbarTriggerClass()}>
               {triggerLabel}
             </ProjectsSheetTrigger>
             <ProjectsSheetContent
@@ -222,19 +367,30 @@ export function IssueFilterBar({
               className="max-h-[85svh] overflow-y-auto"
             >
               <ProjectsSheetTitle>Filters</ProjectsSheetTitle>
-              <div className="mt-3">
-                <FilterFields
-                  current={current}
-                  projects={projects}
-                  labels={labels}
-                  members={members}
-                  groupOptions={groupOptions}
-                  onSelect={handleSelectChange}
-                />
-              </div>
+              <div className="mt-3">{filterPanel}</div>
             </ProjectsSheetContent>
           </ProjectsSheet>
         </div>
+        <IssueDisplayMenu
+          action={action}
+          display={display}
+          orgId={orgId}
+          userId={userId}
+          allowUngrouped={allowUngrouped}
+        />
+        {canCreate ? (
+          <QuickCreateIssueButton
+            context={{
+              ...(values.project ? { projectId: values.project } : {}),
+              ...(values.assignee ? { assigneeUserId: values.assignee } : {}),
+              ...(values.status &&
+              values.status !== 'all' &&
+              values.status !== 'active'
+                ? { status: values.status }
+                : {}),
+            }}
+          />
+        ) : null}
         <form
           onSubmit={handleSearchSubmit}
           role="search"
@@ -264,7 +420,7 @@ export function IssueFilterBar({
               key={chip.key}
               label={chip.label}
               removeHref={chip.href}
-              removeLabel={`Remove ${chip.key} filter`}
+              removeLabel={chip.removeLabel ?? `Remove ${chip.key} filter`}
             />
           ))}
           <ProjectsButton variant="ghost" size="sm" href={action}>
@@ -274,12 +430,6 @@ export function IssueFilterBar({
       ) : null}
     </div>
   )
-}
-
-function projectsTriggerClass(): string {
-  // Mirrors the secondary small Projects button so popover/sheet triggers
-  // render identically without nesting a button inside a trigger.
-  return 'border-line bg-surface text-fg hover:bg-surface-2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border px-3 text-xs font-medium whitespace-nowrap transition-colors'
 }
 
 function FilterFields({

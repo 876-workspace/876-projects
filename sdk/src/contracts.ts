@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './issue-filters.js'
 export * from './brief-kind.js'
 export * from './types/external-work-item.js'
 export * from './project-identity.js'
