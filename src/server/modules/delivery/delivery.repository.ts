@@ -9,7 +9,7 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
-import { resolveWorkerTask } from '../run-tasks/index.js'
+import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import {

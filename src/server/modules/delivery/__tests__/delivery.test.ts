@@ -3,7 +3,9 @@ import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
 const milestoneReader = vi.hoisted(() => vi.fn(async () => new Map()))
 const attemptReader = vi.hoisted(() => vi.fn(async () => new Map()))
 const workerTask = vi.hoisted(() => vi.fn())
-vi.mock('../../run-tasks/index.js', () => ({ resolveWorkerTask: workerTask }))
+vi.mock('../../run-tasks/run-task.worker.repository.js', () => ({
+  resolveWorkerTask: workerTask,
+}))
 vi.mock('../delivery.milestone-service.js', () => ({
   readRunMilestones: milestoneReader,
 }))

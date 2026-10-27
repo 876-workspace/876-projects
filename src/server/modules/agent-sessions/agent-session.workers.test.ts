@@ -6,7 +6,8 @@ vi.mock('../../db/index.js', () => ({
     return mockPrismaRef.current
   },
 }))
-import { resolveWorkerTask, serializeTaskWorkers } from '../run-tasks/index.js'
+import { serializeTaskWorkers } from '../run-tasks/index.js'
+import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { replaceTaskWorkers } from './agent-session.repository.js'
 
 beforeEach(() => vi.clearAllMocks())
