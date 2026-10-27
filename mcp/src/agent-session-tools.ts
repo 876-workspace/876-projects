@@ -13,6 +13,8 @@ import {
   withSessionStateLock,
 } from '@876/projects/agent-session-state'
 import { nativeWorkSessionKey } from './work-session.js'
+import { instructionsForProfile } from './agent-instructions.js'
+import type { ProjectsMcpProfile } from './tool-profile.js'
 
 const requestSession = new AsyncLocalStorage<string>()
 export const getRequestSession = () =>
@@ -71,6 +73,7 @@ export const sessionSchemas = {
   }),
   session_update: z.object({
     session: text.optional(),
+    role: text.optional(),
     stage: stage.optional(),
     note: text.max(1000).optional(),
     tasks: z
@@ -99,8 +102,14 @@ export function registerAgentSessionTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config,
-  identity: () => { name: string; version: string } | undefined
+  identity: () => { name: string; version: string } | undefined,
+  onRole?: (role: string) => ProjectsMcpProfile
 ) {
+  const roleGuidance = (role?: string) => {
+    if (!role) return ''
+    const profile = onRole?.(role) ?? config.profile ?? 'agent'
+    return `\n${instructionsForProfile(profile)}`
+  }
   const descriptions: Record<string, string> = {
     title: 'Work title.',
     plan: 'Implementation steps.',
@@ -199,8 +208,9 @@ export function registerAgentSessionTools(
               )
               if (updated.error) return toolError(updated.error)
               setCurrentSession(bound.data.id)
+              const guidance = roleGuidance(a.role)
               return toolSuccess(
-                `session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.`,
+                `session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.${guidance}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
@@ -260,6 +270,7 @@ export function registerAgentSessionTools(
             const brief =
               (result.data as unknown as { workerBrief?: string })
                 .workerBrief ?? ''
+            const guidance = !a.parent ? roleGuidance(a.role) : ''
             return toolSuccess(
               [
                 `session: ${session.id}`,
@@ -269,7 +280,7 @@ export function registerAgentSessionTools(
                   ? brief
                   : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
                 ...(identityWarning ? [identityWarning] : []),
-                'next: keep using your own todo tool; send plan progress with session_update',
+                `next: keep using your own todo tool; send plan progress with session_update${guidance}`,
               ].join('\n'),
               { ...result.data, sessionId: session.id }
             )
@@ -344,6 +355,11 @@ export function registerAgentSessionTools(
                   stage: a.stage,
                   note: a.note,
                   tasks: a.tasks,
+                  ...(a.role
+                    ? {
+                        identity: { role: a.role, source: 'reported' as const },
+                      }
+                    : {}),
                 })
               )
             : await withSessionActivity(id, () =>
@@ -354,10 +370,18 @@ export function registerAgentSessionTools(
                 })
               )
         if (r.error) return toolError(r.error)
-        if (name === 'session_end' && id === getCurrentSession())
+        if (name === 'session_update' && !getCurrentSession())
+          setCurrentSession(id)
+        const guidance =
+          name === 'session_update' && id === getCurrentSession()
+            ? roleGuidance(a.role)
+            : ''
+        if (name === 'session_end' && id === getCurrentSession()) {
           setCurrentSession()
+          onRole?.('implementer')
+        }
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}`,
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${guidance}`,
           { ...r.data, sessionId: id }
         )
       })

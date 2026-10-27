@@ -53,13 +53,19 @@ export async function IssueImplementationData({
   const trackingContext = latestRunIsTerminal
     ? await projects.delivery.runs.compactContext(orgId, latestRun.id)
     : null
-  const agentWork = await Promise.all(runs.slice(0, 5).map(async (run) => {
-    const [executions, tasks] = await Promise.all([
-      projects.delivery.executions.list(orgId, run.id),
-      projects.delivery.tasks.list(orgId, run.id),
-    ])
-    return { runId: run.id, executions: executions.data?.data ?? [], tasks: tasks.data?.data ?? [] }
-  }))
+  const agentWork = await Promise.all(
+    runs.slice(0, 5).map(async (run) => {
+      const [executions, tasks] = await Promise.all([
+        projects.delivery.executions.list(orgId, run.id),
+        projects.delivery.tasks.list(orgId, run.id),
+      ])
+      return {
+        runId: run.id,
+        executions: executions.data?.data ?? [],
+        tasks: tasks.data?.data ?? [],
+      }
+    })
+  )
   if (runs.length === 0)
     return (
       <ProjectsSection aria-label="Runs" className="min-w-0">
@@ -119,8 +125,13 @@ export async function IssueImplementationData({
                 </p>
               ) : null}
               <IssueAgentWorkSummary
-                executions={agentWork.find((entry) => entry.runId === run.id)?.executions ?? []}
-                tasks={agentWork.find((entry) => entry.runId === run.id)?.tasks ?? []}
+                executions={
+                  agentWork.find((entry) => entry.runId === run.id)
+                    ?.executions ?? []
+                }
+                tasks={
+                  agentWork.find((entry) => entry.runId === run.id)?.tasks ?? []
+                }
               />
               <Link
                 href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
@@ -128,6 +139,35 @@ export async function IssueImplementationData({
               >
                 View run details
               </Link>
+              <nav
+                aria-label={`Run ${run.number} implementation`}
+                className="text-small mt-2 flex flex-wrap gap-x-4 gap-y-2"
+              >
+                {run.planId ? (
+                  <Link
+                    href={`/projects/${encodeURIComponent(run.projectId)}/plans/${encodeURIComponent(run.planId)}`}
+                    className="hover:underline"
+                  >
+                    Linked plan
+                  </Link>
+                ) : null}
+                {[
+                  'Steps',
+                  'Briefs',
+                  'Reports',
+                  'Decisions',
+                  'Verification',
+                  'Development',
+                ].map((section) => (
+                  <Link
+                    key={section}
+                    href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}&section=${section.toLowerCase()}`}
+                    className="hover:underline"
+                  >
+                    {section}
+                  </Link>
+                ))}
+              </nav>
             </li>
           ))}
         </ol>

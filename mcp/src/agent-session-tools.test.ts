@@ -13,6 +13,7 @@ import {
 import {
   AGENT_INSTRUCTIONS,
   WORKER_INSTRUCTIONS,
+  ORCHESTRATOR_INSTRUCTIONS,
 } from './agent-instructions.js'
 import { AGENT_TOOLS } from './tool-profile.js'
 import {
@@ -24,8 +25,12 @@ import {
 } from './agent-session-tools.js'
 import { lenientSchema } from './lenient.js'
 import { writeState } from '@876/projects/agent-session-state'
+import type { Config } from './config.js'
 
-async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
+async function setup(
+  profile: 'agent' | 'worker' | 'reader' | 'minimal' | undefined = undefined,
+  overrides: Partial<Config> = {}
+) {
   const { client: operator } = createClient()
   const session = (id: string) => ({
     id,
@@ -97,7 +102,10 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
         error: null,
       }
     })
-  const server = buildProjectsMcpServer({ ...config, profile }, operator)
+  const server = buildProjectsMcpServer(
+    { ...config, profile, ...overrides },
+    operator
+  )
   const [ct, st] = InMemoryTransport.createLinkedPair()
   await server.connect(st)
   const client = new Client({ name: 'Codex CLI', version: '1.2.3' })
@@ -112,6 +120,7 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
     retrieve,
     report,
     reportActivity,
+    operator,
     close: async () => {
       await client.close()
       await server.close()
@@ -131,6 +140,161 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('agent sessions', () => {
+  it('retains delegated capability enforcement after a reported orchestrator role', async () => {
+    const s = await setup(undefined, {
+      principal: {
+        role: 'worker',
+        grant: { executionId: 'root' },
+        capabilities: null,
+        expiresAt: 9999999999,
+      },
+    })
+    const create = vi.spyOn(s.operator.plans, 'create')
+    try {
+      const updated = await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root', role: 'orchestrator' },
+      })
+      expect(updated.isError).toBeFalsy()
+      const denied = await s.client.callTool({
+        name: 'plan_create',
+        arguments: {
+          projectId: 'project',
+          input: { title: 'Delivery', body: 'Scope and criteria' },
+        },
+      })
+      expect(denied.isError).toBe(true)
+      expect(textOf(denied)).toContain('auth/forbidden-capability')
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      await s.close()
+    }
+  })
+  it.each(['session_start', 'session_update'] as const)(
+    'unlocks planning tools after successful %s with orchestrator role',
+    async (name) => {
+      const s = await setup()
+      try {
+        const changed = vi.spyOn(s.server, 'sendToolListChanged')
+        expect(
+          (await s.client.listTools()).tools.map((t) => t.name)
+        ).not.toContain('plan_create')
+        const result = await s.client.callTool({
+          name,
+          arguments:
+            name === 'session_start'
+              ? { title: 'Coordinate delivery', role: 'orchestrator' }
+              : { session: 'root', role: 'orchestrator' },
+        })
+        expect(result.isError).toBeFalsy()
+        expect(textOf(result)).toContain(ORCHESTRATOR_INSTRUCTIONS)
+        expect(changed).toHaveBeenCalled()
+        const names = (await s.client.listTools()).tools.map((t) => t.name)
+        for (const tool of [
+          'plan_create',
+          'plan_get',
+          'plan_update',
+          'plan_history',
+          'plan_export',
+          'plan_supersede',
+          'plan_links_update',
+          'runs_create',
+          'run_steps_create',
+          'briefs_create',
+          'brief_context',
+          'decisions_create',
+          'verification_create',
+        ])
+          expect(names).toContain(tool)
+        expect(names).not.toContain('project_create')
+        expect(
+          (await s.client.readResource({ uri: '876://rules/orchestrator' }))
+            .contents[0]
+        ).toHaveProperty('text', ORCHESTRATOR_INSTRUCTIONS)
+      } finally {
+        await s.close()
+      }
+    }
+  )
+
+  it('restores the agent surface when the current session changes role', async () => {
+    const s = await setup()
+    try {
+      await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root', role: 'orchestrator' },
+      })
+      await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root', role: 'implementer' },
+      })
+      expect(
+        new Set((await s.client.listTools()).tools.map((t) => t.name))
+      ).toEqual(AGENT_TOOLS)
+      expect(s.update).toHaveBeenLastCalledWith(config.organizationId, 'root', {
+        stage: undefined,
+        note: undefined,
+        tasks: undefined,
+        identity: { role: 'implementer', source: 'reported' },
+      })
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('does not unlock planning tools when the role update fails', async () => {
+    const s = await setup()
+    s.update.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'auth/forbidden-capability', message: 'Denied' },
+    } as never)
+    try {
+      const result = await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root', role: 'orchestrator' },
+      })
+      expect(result.isError).toBe(true)
+      expect(
+        new Set((await s.client.listTools()).tools.map((t) => t.name))
+      ).toEqual(AGENT_TOOLS)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it.each(['worker', 'minimal'] as const)(
+    'keeps the explicit %s surface restricted after reporting a role',
+    async (profile) => {
+      const s = await setup(profile)
+      try {
+        const before = (await s.client.listTools()).tools.map((t) => t.name)
+        await s.client.callTool({
+          name: 'session_update',
+          arguments: { session: 'root', role: 'orchestrator' },
+        })
+        expect((await s.client.listTools()).tools.map((t) => t.name)).toEqual(
+          before
+        )
+      } finally {
+        await s.close()
+      }
+    }
+  )
+
+  it('does not change the root surface when pre-creating an orchestrator child', async () => {
+    const s = await setup()
+    try {
+      await s.client.callTool({
+        name: 'session_start',
+        arguments: { title: 'Child', parent: 'root', role: 'orchestrator' },
+      })
+      expect(
+        new Set((await s.client.listTools()).tools.map((t) => t.name))
+      ).toEqual(AGENT_TOOLS)
+    } finally {
+      await s.close()
+    }
+  })
   it.each([true, false])(
     'accepts reported model/effort/role with clientInfo present: %s',
     async (observed) => {
@@ -507,12 +671,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships exactly 18 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships exactly 19 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(18)
+      expect(tools).toHaveLength(19)
       const chars = tools.reduce(
         (n, t) =>
           n +

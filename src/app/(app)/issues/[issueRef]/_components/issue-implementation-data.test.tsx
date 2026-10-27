@@ -4,7 +4,12 @@ import { render, screen } from '@testing-library/react'
 import type { Run } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ listRuns: vi.fn(), compactContext: vi.fn(), listExecutions: vi.fn(), listTasks: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  listRuns: vi.fn(),
+  compactContext: vi.fn(),
+  listExecutions: vi.fn(),
+  listTasks: vi.fn(),
+}))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
@@ -73,6 +78,22 @@ async function renderRuns() {
 }
 
 describe('IssueImplementationData', () => {
+  it('links implementation records through the existing Plan and Run views', async () => {
+    mocks.listRuns.mockResolvedValue(list([makeRun({ planId: 'plan_1' })]))
+    await renderRuns()
+    expect(screen.getByRole('link', { name: 'Linked plan' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/plans/plan_1'
+    )
+    expect(screen.getByRole('link', { name: 'Briefs' })).toHaveAttribute(
+      'href',
+      '/runs/imprun_1?issueRef=PROJ-234&section=briefs'
+    )
+    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
+      'href',
+      '/runs/imprun_1?issueRef=PROJ-234&section=reports'
+    )
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.compactContext.mockResolvedValue({

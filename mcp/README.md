@@ -2,7 +2,18 @@
 
 The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools.
 
-The default `agent` profile includes session tracking (including children), Execution Report submission and reading, on-demand guidance, `docs_check` / `docs_write`, issue basics and Goals. The `worker` profile updates an assigned child session and submits its report. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools. Profiles select tool surfaces, not harnesses; no profile configuration is needed for ordinary orchestration.
+The default `agent` profile includes session tracking (including children), Execution Report submission and reading, on-demand guidance, `docs_check` / `docs_write`, issue basics, Brief context and Goals. The `worker` profile reads its assigned Issue and Brief, updates its child session and submits its report. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools. Profiles select tool surfaces, not harnesses; no profile configuration is needed for ordinary orchestration.
+
+On the default profile, a successful root `session_start(role="orchestrator")`
+or current `session_update(role="orchestrator")` exposes planning tools and emits
+`tools/list_changed`. Existing sessions use `session_update`; do not start a
+second session. Updated instructions arrive in the tool result and are available
+at `876://rules/orchestrator`. Reporting another role restores the agent surface.
+Explicit worker, minimal, reader and full profiles retain their configured surface.
+Roles select visibility; delegated capabilities and server authorization still
+control every operation. Keep Issues product-level, plans in Plans, phases in
+RunSteps and worker scope in Briefs. Launch workers with `--brief <briefId>`;
+workers read `brief_context` before starting.
 
 Use `eight76 login --org <id> --project <key>` and `eight76 setup` to configure a harness. Login stores credentials in `~/.config/876/credentials.json`. Hooks synchronize native todos and use the saved project when project environment variables are absent.
 
@@ -15,7 +26,7 @@ Set these variables in `mcp/.env` or in the MCP client definition:
 | Variable                   | Required | Purpose                                                                                                                       |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
-| `API_876_SECRET_KEY`       | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                    |
+| `API_876_SECRET_KEY`       | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                      |
 | `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
 | `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
 | `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |

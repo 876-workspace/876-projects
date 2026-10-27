@@ -104,11 +104,11 @@ export function delegationCard(): GuidanceCard {
   return {
     id: 'delegation',
     text: [
-      'Each worker binds its own native identity and admission.',
+      'Each worker binds native identity and admission.',
       'Parent presence, credentials and todo state are never inherited as proof.',
-      'Use the existing Issue/Run only when the delegated work belongs to that scope.',
-      'Any harness: pre-create session_start(parent, title=assignment, plan), then pass its id and workerBrief.',
-      'Each worker submits execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Without access, the orchestrator saves its written report.',
+      'Plans hold delivery, RunSteps phases, Briefs worker scope. Issues stay product-level.',
+      'Launch eight76 agent run --run --parent-execution --issue --brief. Workers read brief_context; retries use successor Briefs with continuationReason.',
+      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end.',
       'Reports attach to Executions and Runs, never new Issues.',
     ].join('\n'),
   }

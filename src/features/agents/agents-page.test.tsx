@@ -70,13 +70,19 @@ it.each([
   const ring = chip.querySelector('svg')!
   expect(ring.querySelectorAll('circle')).toHaveLength(1 + arcs)
   expect(chip.querySelector('rect')).toBeNull()
-  expect(chip).toHaveAttribute('aria-label', expect.stringContaining('Reasoning effort:'))
+  expect(chip).toHaveAttribute(
+    'aria-label',
+    expect.stringContaining('Reasoning effort:')
+  )
 })
 it('draws an unknown effort as a dashed ring that keeps its own label', () => {
   render(<ReasoningChip effort="future-level" />)
   const chip = screen.getByTestId('agent-reasoning')
   expect(chip).toHaveTextContent('Future Level')
-  expect(chip.querySelector('circle')).toHaveAttribute('stroke-dasharray', '2 2')
+  expect(chip.querySelector('circle')).toHaveAttribute(
+    'stroke-dasharray',
+    '2 2'
+  )
 })
 it('renders the Live card with identity, progress and issue link', () => {
   render(
@@ -96,10 +102,7 @@ it('renders the Live card with identity, progress and issue link', () => {
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
   expect(screen.getByText('Live')).toBeInTheDocument()
   expect(screen.getByText('2 of 4')).toBeInTheDocument()
-  expect(screen.getByTestId('stage-track')).toHaveAttribute(
-    'aria-label',
-    'Stage: Build'
-  )
+  expect(screen.queryByTestId('stage-track')).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Build Agents' })).toHaveAttribute(
     'href',
     '/issues/APP-1'
@@ -150,23 +153,56 @@ it('summarizes subagents and expands the execution list and todos', () => {
   expect(onSelect).toHaveBeenCalledWith('child')
 })
 it('labels root and child todos with their separate owning assignments', () => {
-  render(<AgentSessionRow session={{
-    ...session,
-    tasks: [{ id: 'root-task', title: 'Coordinate work', status: 'in_progress', position: 0 }],
-    children: [{
-      ...session, id: 'child', rootId: 'root', parentId: 'root', depth: 1,
-      title: 'Verify lifecycle', tasks: [{ id: 'child-task', title: 'Run checks', status: 'pending', position: 0 }],
-    }],
-  }} now={Date.parse(session.startedAt) / 1000} onSelect={vi.fn()} />)
+  render(
+    <AgentSessionRow
+      session={{
+        ...session,
+        tasks: [
+          {
+            id: 'root-task',
+            title: 'Coordinate work',
+            status: 'in_progress',
+            position: 0,
+          },
+        ],
+        children: [
+          {
+            ...session,
+            id: 'child',
+            rootId: 'root',
+            parentId: 'root',
+            depth: 1,
+            title: 'Verify lifecycle',
+            tasks: [
+              {
+                id: 'child-task',
+                title: 'Run checks',
+                status: 'pending',
+                position: 0,
+              },
+            ],
+          },
+        ],
+      }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
   expect(screen.queryByText('Run checks')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Show todos for Verify lifecycle' }))
-  const [rootTodos, childTodos] = screen.getAllByRole('region', { name: 'Todos' })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Show todos for Verify lifecycle' })
+  )
+  const [rootTodos, childTodos] = screen.getAllByRole('region', {
+    name: 'Todos',
+  })
   expect(within(rootTodos!).getByText('Build Agents')).toBeInTheDocument()
   expect(within(rootTodos!).queryByText('Run checks')).toBeNull()
   expect(within(childTodos!).getByText('Verify lifecycle')).toBeInTheDocument()
   expect(within(childTodos!).getByText('Run checks')).toBeInTheDocument()
-  expect(within(childTodos!).getByRole('img', { name: 'GPT 6 · Codex' })).toBeInTheDocument()
+  expect(
+    within(childTodos!).getByRole('img', { name: 'GPT 6 · Codex' })
+  ).toBeInTheDocument()
 })
 it('moves ended workers into the Earlier dropdown and out of Current', () => {
   const ended = {
@@ -217,7 +253,9 @@ it('never names a worker by a raw model id or general-purpose', () => {
     />
   )
   expect(screen.getByTestId('agent-title')).toHaveTextContent('Untitled work')
-  expect(screen.getByTestId('agent-model')).toHaveTextContent('Claude Sonnet 5.5')
+  expect(screen.getByTestId('agent-model')).toHaveTextContent(
+    'Claude Sonnet 5.5'
+  )
   expect(screen.getByTestId('agent-meta')).toHaveTextContent(
     'Claude Code · Worker'
   )
@@ -458,5 +496,7 @@ it('replaces the legacy harness · key title with the work itself', () => {
       { id: 'b', title: 'Fix the live card', status: 'pending', position: 2 },
     ],
   })
-  expect(screen.getByTestId('agent-title')).toHaveTextContent('Fix the live card')
+  expect(screen.getByTestId('agent-title')).toHaveTextContent(
+    'Fix the live card'
+  )
 })

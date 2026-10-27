@@ -74,6 +74,7 @@ function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
     assignedTasks: [],
     run: {
       id: 'run',
+      steps: [],
       projectId: 'project',
       issueId: 'issue',
       issue: { id: 'issue', identifier: 'PRJ-1', goalId: null },

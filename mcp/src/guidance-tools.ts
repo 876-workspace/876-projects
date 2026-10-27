@@ -1,4 +1,7 @@
-import { AGENT_INSTRUCTIONS, WORKER_INSTRUCTIONS } from './agent-instructions.js'
+import {
+  ORCHESTRATOR_INSTRUCTIONS,
+  WORKER_INSTRUCTIONS,
+} from './agent-instructions.js'
 import { vocabularyResourceText } from './vocabulary-instructions.js'
 import { z } from 'zod'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
@@ -252,7 +255,7 @@ export function registerGuidanceResources(
   )
   const staticResources: Record<string, { text: string; mimeType: string }> = {
     '876://rules/orchestrator': {
-      text: AGENT_INSTRUCTIONS,
+      text: ORCHESTRATOR_INSTRUCTIONS,
       mimeType: 'text/plain',
     },
     '876://rules/worker': { text: WORKER_INSTRUCTIONS, mimeType: 'text/plain' },

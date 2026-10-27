@@ -50,14 +50,27 @@ async function validateRunPlanPin(
   )
   if (snapshot.error !== null) return snapshot.error
   if (
-    snapshot.data.page.issueId !== issueId ||
-    (snapshot.data.page.kind !== 'plan' &&
-      snapshot.data.page.kind !== 'issue-plan')
+    snapshot.data.page.issueId === issueId &&
+    (snapshot.data.page.kind === 'plan' ||
+      snapshot.data.page.kind === 'issue-plan')
   )
-    return getError('projects/invalid-request', {
-      description: 'The pinned Plan must belong to the Run Issue.',
-    })
-  return null
+    return null
+  // A delivery Plan can explicitly plan several Issues; the legacy page
+  // projection contains only one primary Issue.
+  const plan = await plans.retrieve(organizationId, projectId, planId)
+  if (plan.error) return plan.error
+  if (
+    plan.data.associations.some(
+      (link) =>
+        link.targetType === 'issue' &&
+        link.targetId === issueId &&
+        (link.relation === 'plans' || link.relation === 'primary_plan')
+    )
+  )
+    return null
+  return getError('projects/invalid-request', {
+    description: 'The pinned Plan must belong to the Run Issue.',
+  })
 }
 import type {
   CreateCriterionBody,

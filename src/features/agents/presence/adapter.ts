@@ -112,7 +112,9 @@ function assignmentTitle(session: AgentSession): string {
     !raw.includes(title.toLowerCase())
   )
     return title
-  const tasks = [...(session.tasks ?? [])].sort((a, b) => a.position - b.position)
+  const tasks = [...(session.tasks ?? [])].sort(
+    (a, b) => a.position - b.position
+  )
   return (
     session.currentTask?.trim() ||
     tasks.find((task) => task.status === 'pending')?.title.trim() ||
@@ -124,7 +126,13 @@ function assignmentTitle(session: AgentSession): string {
 /** A root session is live work only while not ended. */
 export function isLiveSession(session: AgentSession, now: number): boolean {
   const state = agentSessionState(session, now * 1000)
-  return session.parentId === null && session.rootId === session.id && session.state !== 'ended' && !session.outcome && (state === 'active' || state === 'idle')
+  return (
+    session.parentId === null &&
+    session.rootId === session.id &&
+    session.state !== 'ended' &&
+    !session.outcome &&
+    (state === 'active' || state === 'idle')
+  )
 }
 
 export function toPresenceExecution(
@@ -132,7 +140,10 @@ export function toPresenceExecution(
   now: number,
   depth: number = session.depth
 ): PresenceExecution {
-  const state = session.outcome || session.state === 'ended' ? 'ended' : STATE_MAP[agentSessionState(session, now * 1000)]
+  const state =
+    session.outcome || session.state === 'ended'
+      ? 'ended'
+      : STATE_MAP[agentSessionState(session, now * 1000)]
   const identity = resolvePresenceIdentity({
     harness: session.identity.harness.value,
     model: session.identity.model.value,
@@ -230,6 +241,7 @@ export function toPresenceCard(
     terminal,
     phase,
     stage: terminal ? null : session.stage,
+    runSteps: session.runSteps,
     note: session.note?.trim() || null,
     shape: workflowShape(session),
     description: session.currentTask ?? session.note ?? 'Working',
