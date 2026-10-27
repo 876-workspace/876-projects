@@ -28,6 +28,21 @@ describe('tracked delegation', () => {
       tool_name: 'Bash',
       tool_input: { command },
     })
+    for (const command of [
+      'grep -rn "codex exec" docs',
+      "echo 'run codex exec later'",
+      'git commit -m "document opencode run and gemini usage"',
+      "t 'codex exec -m x' # quoted argument to another command",
+      'pgrep -f "bin/codex exec"',
+      'timeout 60 eight76 agent run codex --issue PROJ-1 -- codex exec task',
+    ])
+      expect(delegationDenial(payload(command))).toBeNull()
+    expect(
+      delegationDenial(payload('timeout 60 codex exec task'))
+    ).not.toBeNull()
+    expect(
+      delegationDenial(payload('echo "$(codex exec task)"'))
+    ).not.toBeNull()
     expect(delegationDenial(payload('codex --version'))).toBeNull()
     expect(delegationDenial(payload('codex exec --help'))).toBeNull()
     expect(
