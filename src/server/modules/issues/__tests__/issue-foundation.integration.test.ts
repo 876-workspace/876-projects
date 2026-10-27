@@ -484,6 +484,30 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
         expect(row.priority).toBe('high')
         expect(row.revision).toBe(issue.revision + 1)
       }
+
+      const inverse = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'set-priority', value: 'low' }],
+          operationsByIssue: Object.fromEntries(
+            issueIds.map((id, index) => [
+              id,
+              [{ type: 'set-priority', value: index === 0 ? 'low' : 'medium' }],
+            ])
+          ),
+          expectedRevisions: Object.fromEntries(
+            issues.map((issue) => [issue.id, issue.revision + 1])
+          ),
+        },
+        { actor }
+      )
+      expect(inverse.error).toBeNull()
+      expect(inverse.data?.data.map((issue) => issue.priority)).toEqual([
+        'low',
+        'medium',
+        'medium',
+      ])
     })
 
     it('rolls back a valid first update when a later issue fails validation', async () => {

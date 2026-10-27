@@ -1,7 +1,4 @@
-import {
-  parseIssueFilterJson,
-  type IssueFilter,
-} from '@876/projects/contracts'
+import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import {
   authorizeIssueMutation,
   type IssueActor,
@@ -1566,7 +1563,8 @@ export async function bulkUpdate(
         )
         let labelsChanged = false
         let archive = false
-        for (const operation of body.operations) {
+        for (const operation of body.operationsByIssue?.[issueId] ??
+          body.operations) {
           switch (operation.type) {
             case 'set-status':
               patch.status = operation.value

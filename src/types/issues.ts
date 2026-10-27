@@ -1,4 +1,4 @@
-import type { IssueBoardGroupBy } from '@/features/projects/issue-board'
+import type { IssueGrouping } from '@/features/projects/issue-grouping'
 import type {
   IssueDependencyType,
   IssueDisplayState,
@@ -9,7 +9,7 @@ import type {
   Result,
 } from '@876/projects/contracts'
 
-export type IssueGroupBy = 'none' | IssueBoardGroupBy
+export type IssueGroupBy = 'none' | IssueGrouping
 
 export type IssueSearchParams = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'

@@ -1332,18 +1332,33 @@ export const bulkIssueOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('archive') }),
 ])
 
-export const bulkUpdateIssuesInputSchema = z.strictObject({
-  issueIds: z
-    .array(z.string().trim().min(1))
-    .min(1)
-    .max(100)
-    .refine(
-      (ids) => new Set(ids).size === ids.length,
-      'Issue IDs must be unique.'
-    ),
-  operations: z.array(bulkIssueOperationSchema).min(1).max(10),
-  expectedRevisions: z.record(z.string(), z.number().int().min(0)).optional(),
-})
+export const bulkUpdateIssuesInputSchema = z
+  .strictObject({
+    issueIds: z
+      .array(z.string().trim().min(1))
+      .min(1)
+      .max(100)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        'Issue IDs must be unique.'
+      ),
+    operations: z.array(bulkIssueOperationSchema).min(1).max(10),
+    operationsByIssue: z
+      .record(z.string(), z.array(bulkIssueOperationSchema).min(1).max(10))
+      .optional(),
+    expectedRevisions: z.record(z.string(), z.number().int().min(0)).optional(),
+  })
+  .refine(
+    (body) =>
+      !body.operationsByIssue ||
+      (Object.keys(body.operationsByIssue).length === body.issueIds.length &&
+        body.issueIds.every(
+          (id) =>
+            body.operationsByIssue?.[id] &&
+            body.expectedRevisions?.[id] !== undefined
+        )),
+    'Per-issue operations require an operation and expected revision for every issue.'
+  )
 
 export type BulkIssueOperation = z.infer<typeof bulkIssueOperationSchema>
 export type BulkUpdateIssuesInput = z.infer<typeof bulkUpdateIssuesInputSchema>
