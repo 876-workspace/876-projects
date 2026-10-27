@@ -27,7 +27,7 @@ export const MCP_SERVER_NAME = '876-projects'
 const TOML_START = '# >>> eight76 mcp >>>'
 const TOML_END = '# <<< eight76 mcp <<<'
 
-export type SetupHarnessId = HarnessId | 'claude-code'
+export type SetupHarnessId = HarnessId | 'claude-code' | 'gemini'
 
 export interface SetupTarget {
   id: SetupHarnessId
@@ -40,6 +40,14 @@ export interface SetupTarget {
 }
 
 function setupProfile(id: SetupHarnessId) {
+  if (id === 'gemini')
+    return {
+      ...HARNESS_LAUNCH_PROFILES.agy,
+      mcp: {
+        ...HARNESS_LAUNCH_PROFILES.agy.mcp!,
+        paths: ['.gemini/settings.json'],
+      },
+    }
   return HARNESS_LAUNCH_PROFILES[id === 'claude-code' ? 'claude' : id]
 }
 
@@ -68,6 +76,21 @@ export const SETUP_TARGETS: SetupTarget[] = HARNESS_ADAPTERS.map((adapter) => {
       return null
     },
   }
+})
+SETUP_TARGETS.push({
+  id: 'gemini',
+  name: 'Gemini CLI',
+  hooks: true,
+  mcpFile: (home) => join(home, '.gemini/settings.json'),
+  hooksFile: (home) => join(home, '.gemini/settings.json'),
+  async detect(env) {
+    return (
+      (await findBinary(env, ['gemini'])) ??
+      ((await fileExists(join(env.homeDir, '.gemini/settings.json')))
+        ? join(env.homeDir, '.gemini/settings.json')
+        : null)
+    )
+  },
 })
 export async function detectTargets(
   env: HostEnvironment

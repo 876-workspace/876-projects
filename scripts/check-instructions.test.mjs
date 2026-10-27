@@ -27,7 +27,8 @@ function fixture(t) {
   // Stub repository evidence linked by the charter and rules.
   for (const file of [
     'README.md',
-    'FREEZE.md',
+    'docs/history/FREEZE.md',
+    'docs/development/README.md',
     'docs/projects/domain-model.md',
     'docs/projects/modern-work-vocabulary/terminology.md',
     'docs/projects/mcp-agent-guide.md',
@@ -49,7 +50,7 @@ test('the repository has reachable rules and valid lazy routing', () => {
 
 function projectsInstructions(t) {
   const directory = fixture(t)
-  const local = path.join(directory, '.')
+  const local = path.join(directory, 'apps/projects')
   mkdirSync(local, { recursive: true })
   for (const file of ['AGENTS.md', 'CLAUDE.md']) {
     writeFileSync(
@@ -75,8 +76,8 @@ test('enforces local charter and shim budgets', (t) => {
     '@AGENTS.md\n' + '\n'.repeat(26) + '# Oversized\n'
   )
   const { errors } = checkInstructions(directory)
-  assert(errors.includes('./AGENTS.md: exceeds 100-line budget'))
-  assert(errors.includes('./CLAUDE.md: exceeds 25-line budget'))
+  assert(errors.includes('apps/projects/AGENTS.md: exceeds 100-line budget'))
+  assert(errors.includes('apps/projects/CLAUDE.md: exceeds 25-line budget'))
 })
 
 test('rejects local eager detailed imports, including inline imports', (t) => {
@@ -90,8 +91,8 @@ test('rejects local eager detailed imports, including inline imports', (t) => {
     '@AGENTS.md\n@../../.agents/rules/api-backend.md\n'
   )
   const { errors } = checkInstructions(directory)
-  assert(errors.includes('./AGENTS.md: eager instruction import'))
-  assert(errors.includes('./CLAUDE.md must import only @AGENTS.md'))
+  assert(errors.includes('apps/projects/AGENTS.md: eager instruction import'))
+  assert(errors.includes('apps/projects/CLAUDE.md must import only @AGENTS.md'))
 })
 
 test('rejects a broken local shim instead of importing another package charter', (t) => {
@@ -100,15 +101,15 @@ test('rejects a broken local shim instead of importing another package charter',
   const { errors } = checkInstructions(directory)
   assert(
     errors.includes(
-      './CLAUDE.md: broken reference apps/other/AGENTS.md'
+      'apps/projects/CLAUDE.md: broken reference apps/other/AGENTS.md'
     )
   )
-  assert(errors.includes('./CLAUDE.md must import only @AGENTS.md'))
+  assert(errors.includes('apps/projects/CLAUDE.md must import only @AGENTS.md'))
   writeFileSync(path.join(local, 'CLAUDE.md'), '@AGENTS.md\n')
   rmSync(path.join(local, 'AGENTS.md'))
   assert(
     checkInstructions(directory).errors.includes(
-      './CLAUDE.md: broken reference ./AGENTS.md'
+      'apps/projects/CLAUDE.md: broken reference apps/projects/AGENTS.md'
     )
   )
 })

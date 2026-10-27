@@ -378,7 +378,7 @@ describe('launchAgent', () => {
           'xhigh',
         ])
         expect(command[flag.endsWith('=') ? 1 : 2]).toContain(
-          'issue_get PROJ-63 with comments'
+          'issue PROJ-63 with comments'
         )
         expect(command[flag.endsWith('=') ? 1 : 2]).toContain('do work')
         return { exitCode: 0, signal: null, timedOut: false }
@@ -426,7 +426,7 @@ describe('launchAgent', () => {
     const projects = stubProjects()
     let seenEnv: Record<string, string> = {}
     const spawn: SpawnFn = vi.fn(async (command, options) => {
-      expect(command.at(-1)).toContain('issue_get iss_1 with comments')
+      expect(command.at(-1)).toContain('issue iss_1 with comments')
       expect(command.at(-1)).toContain('do work')
       seenEnv = options.env
       return { exitCode: 0, signal: null, timedOut: false }

@@ -95,10 +95,15 @@ export function mergeHooks(
       if (Array.isArray(v)) hooks[k] = [...v]
   const flat = harness === 'cursor' || harness === 'agy'
   const profile =
-    HARNESS_LAUNCH_PROFILES[harness === 'claude-code' ? 'claude' : harness]
-      .hooks!
+    harness === 'gemini'
+      ? {
+          format: 'nested',
+          events: ['SessionStart', 'BeforeAgent', 'AfterTool', 'SessionEnd'],
+        }
+      : HARNESS_LAUNCH_PROFILES[harness === 'claude-code' ? 'claude' : harness]
+          .hooks
   const specs: Spec[] =
-    profile.format === 'plugin'
+    !profile || profile.format === 'plugin'
       ? []
       : profile.events.map((event) => ({
           event,
@@ -125,9 +130,11 @@ export function mergeHooks(
             cli,
             harness,
             spec,
-            harness === 'codex' && spec.event === 'SessionEnd'
-              ? 3
-              : HOOK_TIMEOUT_SECONDS
+            harness === 'gemini'
+              ? HOOK_TIMEOUT_SECONDS * 1000
+              : harness === 'codex' && spec.event === 'SessionEnd'
+                ? 3
+                : HOOK_TIMEOUT_SECONDS
           )
     )
     hooks[spec.event] = list
@@ -152,6 +159,7 @@ export function opencodePluginSource(cli: CliInvocation): string {
   return `// Managed by \`eight76 setup\`. Forwards OpenCode events to \`eight76 hook\`.
 import { spawn } from 'node:child_process'
 
+// prettier-ignore
 const CLI = ${JSON.stringify(cli)}
 const args = new Map()
 const models = new Map()
@@ -159,52 +167,94 @@ const parents = new Map()
 let queue = Promise.resolve()
 
 function send(event, payload) {
-  queue = queue.then(() => new Promise((resolve) => {
-    const child = spawn(CLI[0], [...CLI.slice(1), 'hook', 'opencode', event], {
-      stdio: ['pipe', 'ignore', 'ignore'],
-    })
-    const timer = setTimeout(() => child.kill('SIGKILL'), 10000)
-    const done = () => { clearTimeout(timer); resolve() }
-    child.on('exit', done)
-    child.on('error', done)
-    child.stdin.on('error', () => {})
-    child.stdin.end(JSON.stringify(payload))
-  })).catch(() => {})
+  queue = queue
+    .then(
+      () =>
+        new Promise((resolve) => {
+          const child = spawn(
+            CLI[0],
+            [...CLI.slice(1), 'hook', 'opencode', event],
+            {
+              stdio: ['pipe', 'ignore', 'ignore'],
+            }
+          )
+          const timer = setTimeout(() => child.kill('SIGKILL'), 10000)
+          const done = () => {
+            clearTimeout(timer)
+            resolve()
+          }
+          child.on('exit', done)
+          child.on('error', done)
+          child.stdin.on('error', () => {})
+          child.stdin.end(JSON.stringify(payload))
+        })
+    )
+    .catch(() => {})
   return queue
 }
 
 // Verified 2026-10-25: opencode.ai/docs/plugins/ (session and todo events).
 export const Eight76 = async () => ({
+  'experimental.chat.system.transform': async (_input, output) => {
+    output.system.push(
+      'Use the 876 Projects MCP server and follow its instructions for work tracking and guidance.'
+    )
+  },
   event: async ({ event }) => {
     const info = event?.properties?.info ?? event?.properties ?? {}
     const id = info.id ?? info.sessionID
     if (!id) return
     if (event.type === 'session.created') {
       if (info.parentID) parents.set(id, info.parentID)
-      await send('SessionStart', { session_id: id, parent_session_id: info.parentID })
+      await send('SessionStart', {
+        session_id: id,
+        parent_session_id: info.parentID,
+      })
     }
-    if (event.type === 'session.deleted' || (event.type === 'session.idle' && parents.has(id))) {
+    if (
+      event.type === 'session.deleted' ||
+      (event.type === 'session.idle' && parents.has(id))
+    ) {
       await send('SessionEnd', { session_id: id })
       parents.delete(id)
       models.delete(id)
     }
-    if (event.type === 'session.compacted') await send('PostCompact', { session_id: id })
-    if (event.type === 'todo.updated') await send('PostToolUse', {
-      session_id: id, tool_name: 'todowrite', tool_input: { todos: info.todos },
-    })
+    if (event.type === 'session.compacted')
+      await send('PostCompact', { session_id: id })
+    if (event.type === 'todo.updated')
+      await send('PostToolUse', {
+        session_id: id,
+        tool_name: 'todowrite',
+        tool_input: { todos: info.todos },
+      })
   },
   'chat.message': async (input, output) => {
     const m = input?.model
     const identity = JSON.stringify([m?.modelID, input?.variant, input?.agent])
-    if (input?.sessionID && m?.modelID && models.get(input.sessionID) !== identity) {
+    if (
+      input?.sessionID &&
+      m?.modelID &&
+      models.get(input.sessionID) !== identity
+    ) {
       models.set(input.sessionID, identity)
-      await send('SessionStart', { session_id: input.sessionID, model: m.modelID, reasoning_effort: input.variant, role: input.agent, parent_session_id: parents.get(input.sessionID) })
+      await send('SessionStart', {
+        session_id: input.sessionID,
+        model: m.modelID,
+        reasoning_effort: input.variant,
+        role: input.agent,
+        parent_session_id: parents.get(input.sessionID),
+      })
     }
-    const prompt = output?.parts?.filter((p) => p.type === 'text').map((p) => p.text).join(' ')
-    if (input?.sessionID && prompt) await send('UserPromptSubmit', { session_id: input.sessionID, prompt })
+    const prompt = output?.parts
+      ?.filter((p) => p.type === 'text')
+      .map((p) => p.text)
+      .join(' ')
+    if (input?.sessionID && prompt)
+      await send('UserPromptSubmit', { session_id: input.sessionID, prompt })
   },
   'tool.execute.before': async (input, output) => {
-    if (input?.callID && /todowrite|session_start/.test(input.tool)) args.set(input.callID, output?.args)
+    if (input?.callID && /todowrite|session_start/.test(input.tool))
+      args.set(input.callID, output?.args)
   },
   'tool.execute.after': async (input, output) => {
     const tool = input?.tool

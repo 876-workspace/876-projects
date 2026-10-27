@@ -26,7 +26,12 @@ import {
   mapNativeTodos,
   normalizeHookPayload,
 } from './hook-normalize.js'
-import { ACTIVE_LINE, contextOutput, runHook } from './hook-run.js'
+import {
+  ACTIVE_LINE,
+  GUIDANCE_NUDGE,
+  contextOutput,
+  runHook,
+} from './hook-run.js'
 import { transcriptModel } from './hook-identity.js'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import {
@@ -480,7 +485,9 @@ describe('compaction output', () => {
       JSON.stringify({ session_id: 'z', source: 'compact' }),
       { homeDir: h, env: {}, api: null }
     )
-    expect(JSON.parse(out).hookSpecificOutput.additionalContext).toBe(line)
+    expect(JSON.parse(out).hookSpecificOutput.additionalContext).toBe(
+      `${GUIDANCE_NUDGE} ${line}`
+    )
     const none = await runHook(
       'claude-code',
       'PreCompact',
@@ -700,6 +707,24 @@ describe('setup', () => {
     expect(read(join(h, '.codex', 'config.toml'), 'utf8')).toContain(
       '[mcp_servers."876-projects"]'
     )
+    expect(existsSync(join(h, '.codex', 'hooks.json'))).toBe(false)
+    const gemini = JSON.parse(read(join(h, '.gemini', 'settings.json'), 'utf8'))
+    expect(gemini.mcpServers['876-projects']).toBeDefined()
+    expect(gemini.hooks.BeforeAgent[0].hooks[0]).toEqual({
+      type: 'command',
+      command: 'eight76 hook gemini BeforeAgent',
+      timeout: 10000,
+    })
+    expect(
+      normalizeHookPayload('gemini', 'BeforeAgent', {
+        session_id: 's',
+        prompt: 'work',
+      })
+    ).toEqual({ kind: 'prompt', nativeId: 's', prompt: 'work' })
+    expect(
+      JSON.parse(contextOutput('gemini', 'prompt', 'guidance'))
+        .hookSpecificOutput.hookEventName
+    ).toBe('BeforeAgent')
     expect(
       read(join(h, '.config', 'opencode', 'plugins', 'eight76.js'), 'utf8')
     ).toContain("'opencode'")
@@ -722,7 +747,6 @@ describe('setup', () => {
     const cmd = ['eight76']
     for (const [harness, file] of [
       ['claude-code', 'claude-code/settings.example.json'],
-      ['codex', 'codex/hooks.example.json'],
       ['cursor', 'cursor/hooks.example.json'],
     ] as const) {
       const tpl = JSON.parse(readFileSync(join(dir, file), 'utf8'))
@@ -741,10 +765,34 @@ describe('setup', () => {
     expect(readdirSync(dir).sort()).toEqual([
       'agy',
       'claude-code',
-      'codex',
       'cursor',
       'opencode',
     ])
+  })
+  it('preserves other Gemini CLI hooks while replacing managed entries', async () => {
+    const h = home()
+    const target = SETUP_TARGETS.find((t) => t.id === 'gemini')!
+    mkdirSync(join(h, '.gemini'))
+    const path = join(h, '.gemini', 'settings.json')
+    writeFileSync(
+      path,
+      JSON.stringify({
+        hooks: {
+          BeforeAgent: [{ hooks: [{ type: 'command', command: 'custom' }] }],
+        },
+      })
+    )
+    await setupTarget(target, envFor(h), { cli, launch })
+    await setupTarget(target, envFor(h), {
+      cli: ['npx', '-y', 'eight76'],
+      launch,
+    })
+    const settings = JSON.parse(read(path, 'utf8'))
+    expect(settings.hooks.BeforeAgent).toHaveLength(2)
+    expect(settings.hooks.BeforeAgent[0].hooks[0].command).toBe('custom')
+    expect(settings.hooks.BeforeAgent[1].hooks[0].command).toBe(
+      'npx -y eight76 hook gemini BeforeAgent'
+    )
   })
 })
 
@@ -755,11 +803,7 @@ describe('doctor', () => {
     const fetchMock = (async () =>
       new Response('', { status: 200 })) as unknown as typeof fetch
     const checks = await runDoctor(envFor(h), fetchMock)
-    expect(checks.map((c) => c.name)).toEqual([
-      'credentials',
-      'codex mcp',
-      'codex hooks',
-    ])
+    expect(checks.map((c) => c.name)).toEqual(['credentials', 'codex mcp'])
     expect(checks.every((c) => !c.ok)).toBe(true)
     await setupTarget(
       SETUP_TARGETS.find((t) => t.id === 'codex')!,
@@ -808,6 +852,22 @@ describe('default project', () => {
 })
 
 describe('automatic harness lifecycle', () => {
+  it.each([
+    ['claude-code', 'SessionStart', { session_id: 'native' }],
+    ['cursor', 'sessionStart', { session_id: 'native' }],
+    ['agy', 'SessionStart', { conversationId: 'native' }],
+  ] as const)(
+    'points an unbound %s session to the server',
+    async (harness, event, payload) => {
+      const output = await runHook(harness, event, JSON.stringify(payload), {
+        homeDir: home(),
+        env: {},
+        api: null,
+      })
+      expect(output).toContain(GUIDANCE_NUDGE)
+    }
+  )
+
   it('binds agy to the launcher execution and observes model switches without ending on Stop', async () => {
     const h = home()
     const { api, calls } = mockApi()
@@ -824,7 +884,11 @@ describe('automatic harness lifecycle', () => {
     )
     expect(JSON.parse(output)).toEqual({
       injectSteps: [
-        { systemMessage: { systemMessage: ACTIVE_LINE('agex_worker') } },
+        {
+          systemMessage: {
+            systemMessage: `${GUIDANCE_NUDGE} ${ACTIVE_LINE('agex_worker')}`,
+          },
+        },
       ],
     })
     await runHook(

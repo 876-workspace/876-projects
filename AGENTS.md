@@ -11,6 +11,12 @@ Projects owns `.` (Next.js), `src/server` (Express),
 Read package READMEs and `package.json` for commands; `pnpm dev` starts the app
 and API, and `pnpm dev:mcp` starts MCP.
 
+## 876 work tracking
+
+Track work in 876 Projects using its MCP server.
+Delegate through `eight76 agent run`.
+Follow the server instructions and retrieve further guidance from 876.
+
 ## Working constraints
 
 - Use **pnpm only** for package operations.
