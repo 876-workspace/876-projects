@@ -188,6 +188,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     estimate: 5,
     dueDate: 1704153600,
     position: 1,
+    revision: 0,
     labels: [label],
     commentCount: 0,
     subIssueCount: 0,
@@ -308,6 +309,7 @@ describe('EditIssueForm', () => {
         plannedDurationMinutes: null,
         labelIds: [label.id],
         customFields: [{ fieldId: environmentField.id, value: 'production' }],
+        expectedRevision: 0,
       })
     )
     expect(mocks.push).toHaveBeenCalledWith('/issues/CONSOLE-2')

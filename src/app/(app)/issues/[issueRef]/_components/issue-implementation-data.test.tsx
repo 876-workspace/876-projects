@@ -4,12 +4,14 @@ import { render, screen } from '@testing-library/react'
 import type { Run } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ listRuns: vi.fn(), compactContext: vi.fn() }))
+const mocks = vi.hoisted(() => ({ listRuns: vi.fn(), compactContext: vi.fn(), listExecutions: vi.fn(), listTasks: vi.fn() }))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: {
       runs: { list: mocks.listRuns, compactContext: mocks.compactContext },
+      executions: { list: mocks.listExecutions },
+      tasks: { list: mocks.listTasks },
     },
   },
 }))
@@ -77,6 +79,8 @@ describe('IssueImplementationData', () => {
       data: { trackingHealth: { status: 'attention-required' } },
       error: null,
     })
+    mocks.listExecutions.mockResolvedValue(list([]))
+    mocks.listTasks.mockResolvedValue(list([]))
   })
 
   it('renders no run records when delivery is disabled', async () => {

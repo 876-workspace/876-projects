@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Label, Project } from '@876/projects/contracts'
+import {
+  createIssueFilter,
+  decodeIssueFilterParam,
+  encodeIssueFilterParam,
+  type IssueFilter,
+} from '@876/projects/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
@@ -81,12 +87,16 @@ function renderBar({
   groupBy = 'none',
   search = '',
   allowUngrouped,
+  filter,
+  canCreate,
 }: {
   action?: '/issues' | '/board'
   values?: IssueSearchParams
   groupBy?: IssueGroupBy
   search?: string
   allowUngrouped?: boolean
+  filter?: IssueFilter
+  canCreate?: boolean
 } = {}) {
   mocks.search = search
   return render(
@@ -97,6 +107,12 @@ function renderBar({
       projects={[makeProject()]}
       labels={[makeLabel()]}
       members={MEMBERS}
+      states={[
+        { key: 'todo', label: 'To do' },
+        { key: 'in-progress', label: 'In progress' },
+      ]}
+      filter={filter}
+      canCreate={canCreate}
       allowUngrouped={allowUngrouped}
     />
   )
@@ -269,5 +285,155 @@ describe('IssueFilterBar', () => {
 
     expect(mocks.push).toHaveBeenCalledTimes(1)
     expect(mocks.push).toHaveBeenCalledWith('/issues?q=PROJ-12')
+  })
+
+  it('builds a priority condition and applies it as the compact f param', () => {
+    renderBar()
+    openDesktopPopover()
+
+    fireEvent.change(screen.getByLabelText('Add condition'), {
+      target: { value: 'priority' },
+    })
+    fireEvent.change(screen.getByLabelText('Value for Priority'), {
+      target: { value: 'urgent' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(mocks.push).toHaveBeenCalledTimes(1)
+    const url = new URL(mocks.push.mock.calls[0][0], 'http://test')
+    expect(url.pathname).toBe('/issues')
+    const filter = decodeIssueFilterParam(url.searchParams.get('f') ?? '')
+    expect(filter?.root.children).toEqual([
+      {
+        kind: 'condition',
+        field: 'priority',
+        operator: 'is',
+        value: 'urgent',
+      },
+    ])
+  })
+
+  it('toggles the root group between AND and OR before applying', () => {
+    renderBar()
+    openDesktopPopover()
+
+    fireEvent.change(screen.getByLabelText('Add condition'), {
+      target: { value: 'priority' },
+    })
+    fireEvent.change(screen.getByLabelText('Value for Priority'), {
+      target: { value: 'high' },
+    })
+    fireEvent.change(screen.getByLabelText('Add condition'), {
+      target: { value: 'status' },
+    })
+    fireEvent.change(screen.getByLabelText('Value for Status'), {
+      target: { value: 'todo' },
+    })
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Root group match' })).getByRole(
+        'button',
+        { name: 'or' }
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    const url = new URL(mocks.push.mock.calls[0][0], 'http://test')
+    const filter = decodeIssueFilterParam(url.searchParams.get('f') ?? '')
+    expect(filter?.root.op).toBe('or')
+    expect(filter?.root.children).toHaveLength(2)
+  })
+
+  it('adds one nested group, toggles its operator and keeps both conditions', () => {
+    renderBar()
+    openDesktopPopover()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add group' }))
+    fireEvent.change(screen.getByLabelText('Add condition in group 1'), {
+      target: { value: 'assignee' },
+    })
+    fireEvent.change(screen.getByLabelText('Value for Assignee'), {
+      target: { value: 'user_1' },
+    })
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Group 1 match' })).getByRole(
+        'button',
+        { name: 'or' }
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    const url = new URL(mocks.push.mock.calls[0][0], 'http://test')
+    const filter = decodeIssueFilterParam(url.searchParams.get('f') ?? '')
+    expect(filter?.root.children[0]).toMatchObject({
+      kind: 'group',
+      op: 'or',
+      children: [
+        {
+          kind: 'condition',
+          field: 'assignee',
+          operator: 'is',
+          value: 'user_1',
+        },
+      ],
+    })
+  })
+
+  it('renders a removable chip for an applied complex filter', () => {
+    const filter = createIssueFilter([
+      {
+        kind: 'condition',
+        field: 'priority',
+        operator: 'is',
+        value: 'urgent',
+      },
+    ])
+    const encoded = encodeIssueFilterParam(filter)
+    renderBar({ filter, search: `f=${encoded}&project=prj_1` })
+
+    expect(screen.getByText('Filter: Priority is Urgent')).toBeInTheDocument()
+    const remove = screen.getByRole('link', {
+      name: 'Remove filter condition 1',
+    })
+    expect(remove).toHaveAttribute('href', '/issues?project=prj_1')
+  })
+
+  it('clears a complex filter through the builder Clear action', () => {
+    const filter = createIssueFilter([
+      {
+        kind: 'condition',
+        field: 'priority',
+        operator: 'is',
+        value: 'urgent',
+      },
+    ])
+    renderBar({ filter, search: `f=${encodeIssueFilterParam(filter)}` })
+    openDesktopPopover()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+    expect(mocks.push).toHaveBeenCalledWith('/issues')
+  })
+
+  it('offers quick create only when the caller can create issues', () => {
+    const { rerender } = renderBar()
+    expect(
+      screen.queryByRole('button', { name: 'Quick create' })
+    ).toBeNull()
+
+    mocks.search = ''
+    rerender(
+      <IssueFilterBar
+        action="/issues"
+        values={{ project: 'prj_1', status: 'todo' }}
+        groupBy="none"
+        projects={[makeProject()]}
+        labels={[makeLabel()]}
+        members={MEMBERS}
+        canCreate
+      />
+    )
+    expect(
+      screen.getByRole('button', { name: 'Quick create' })
+    ).toBeInTheDocument()
   })
 })

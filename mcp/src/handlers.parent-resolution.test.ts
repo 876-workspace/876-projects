@@ -52,4 +52,14 @@ describe('parent Issue identifiers', () => {
       expect.objectContaining({ parentIssueId: 'iss_parent' })
     )
   })
+  it('clears the parent through the issue service', async () => {
+    const { client } = createClient()
+    const update = vi.spyOn(client.issues, 'update').mockResolvedValue({ data: mockIssue, error: null })
+    await handleIssueUpdate(client, config, { issue: mockIssue.id, parentIssue: null })
+    expect(update).toHaveBeenCalledWith(
+      config.organizationId,
+      mockIssue.id,
+      expect.objectContaining({ parentIssueId: null })
+    )
+  })
 })

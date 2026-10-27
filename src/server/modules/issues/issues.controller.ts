@@ -1,20 +1,31 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
+  bulkUpdateIssuesBodySchema,
   createIssueBodySchema,
+  createSubIssuesBodySchema,
   issueParamsSchema,
   issueVisibilityBodySchema,
   issueActorSchema,
   listIssuesQuerySchema,
   organizationParamsSchema,
+  reorderIssueBodySchema,
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
-import type { IssueTeamAccessContext } from './issue-team-authorization.js'
+import {
+  canBulkEditIssue,
+  type IssueTeamAccessContext,
+  type IssueTeamIdentity,
+} from './issue-team-authorization.js'
 
 export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
@@ -33,7 +44,10 @@ export async function list(req: Request, res: Response) {
   )
 }
 
-function mutationContext(req: Request, res: Response): IssueMutationContext {
+export function mutationContext(
+  req: Request,
+  res: Response
+): IssueMutationContext {
   const raw = req.header('x-actor-permissions')
   const userId = getSessionUserId(res)
   const attestedType = req.header('x-issue-actor-type')
@@ -67,6 +81,35 @@ export async function create(req: Request, res: Response) {
   return sendProjectsResult(res, result, 201)
 }
 
+export async function createSubIssues(req: Request, res: Response) {
+  const params = issueParamsSchema.parse(req.params)
+  const body = createSubIssuesBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.createSubIssues(
+      params.organizationId,
+      params.issueRef,
+      body,
+      mutationContext(req, res)
+    ),
+    201
+  )
+}
+
+export async function reorder(req: Request, res: Response) {
+  const params = issueParamsSchema.parse(req.params)
+  const body = reorderIssueBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.reorder(
+      params.organizationId,
+      params.issueRef,
+      body,
+      mutationContext(req, res)
+    )
+  )
+}
+
 export async function retrieve(req: Request, res: Response) {
   const params = issueParamsSchema.parse(req.params)
   const result = await service.retrieve(params.organizationId, params.issueRef)
@@ -84,6 +127,29 @@ export async function update(req: Request, res: Response) {
     mutationContext(req, res)
   )
   return sendProjectsResult(res, result)
+}
+
+export async function bulkUpdate(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const parsed = bulkUpdateIssuesBodySchema.safeParse(req.body)
+  if (!parsed.success)
+    return sendProjectsError(res, 'projects/bulk-issue-update-invalid')
+  const body = parsed.data
+  const identity = (res.locals as Record<string, unknown>)
+    .bulkIssueTeamIdentity as IssueTeamIdentity | undefined
+  const context = mutationContext(req, res)
+  return sendProjectsResult(
+    res,
+    await service.bulkUpdate(params.organizationId, body, {
+      ...context,
+      ...(identity
+        ? {
+            authorizeBulkIssue: (issue: { teamId?: string | null }) =>
+              canBulkEditIssue(identity, issue),
+          }
+        : {}),
+    })
+  )
 }
 
 export async function remove(req: Request, res: Response) {

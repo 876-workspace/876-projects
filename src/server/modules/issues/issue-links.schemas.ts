@@ -51,6 +51,13 @@ export const updateIssueDependencyBodySchema = z
 
 export const scheduleSuggestionBodySchema = z.strictObject({})
 
+export const markDuplicateBodySchema = z.strictObject({
+  canonicalIssueRef: z.string().trim().min(1),
+  expectedRevision: z.number().int().min(0).optional(),
+  actorUserId: z.string().trim().min(1).nullable().optional(),
+})
+
+export type MarkDuplicateBody = z.infer<typeof markDuplicateBodySchema>
 export type CreateIssueRelationBody = z.infer<
   typeof createIssueRelationBodySchema
 >

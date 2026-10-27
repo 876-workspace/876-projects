@@ -1,14 +1,18 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as automation from '../automation/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { issueLifecycle } from './issue-lifecycle.js'
 import * as issuesRepository from './issues.repository.js'
 import * as repository from './issue-links.repository.js'
 import type { DependencyWithPredecessor } from './issue-links.repository.js'
+import type { IssueActor } from './issue-authorization.js'
 import type {
   CreateIssueDependencyBody,
   CreateIssueRelationBody,
+  MarkDuplicateBody,
   UpdateIssueDependencyBody,
 } from './issue-links.schemas.js'
 import {
@@ -45,6 +49,27 @@ export type LinkSummary = {
 
 const DEPENDENCY_TRAVERSAL_LIMIT = 1000
 const TERMINAL_STATUSES = new Set(['done', 'canceled'])
+
+function linkActor(actor: IssueActor | undefined, actorUserId?: string | null) {
+  const resolved =
+    actor ??
+    (actorUserId
+      ? { type: 'user' as const, id: actorUserId }
+      : { type: 'system' as const })
+  return {
+    actorType: resolved.type,
+    actorId: resolved.id ?? null,
+    actorUserId: resolved.type === 'user' ? (resolved.id ?? null) : null,
+  }
+}
+
+async function resolveLinkIssue(
+  tenantId: string,
+  id: string,
+  anchor: IssueRow
+): Promise<IssueRow | null> {
+  return id === anchor.id ? anchor : issuesRepository.retrieve(tenantId, id)
+}
 
 async function resolveTenant(organizationId: string) {
   const tenant = await tenants.resolveTenant(organizationId)
@@ -97,7 +122,8 @@ export async function listRelations(
 export async function createRelation(
   organizationId: string,
   issueRef: string,
-  body: CreateIssueRelationBody
+  body: CreateIssueRelationBody,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssueRelation>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -135,23 +161,311 @@ export async function createRelation(
     body.type === 'blocks' || source.id < target.id
       ? [source.id, target.id]
       : [target.id, source.id]
+  const eventTarget = targetIssueId === source.id ? source : target
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const row = await repository.createRelation({
-    id: generateId('issueRelation'),
-    tenantId: resolved.tenant.id,
-    sourceIssueId,
-    targetIssueId,
-    type: body.type,
-    createdBy: body.actorUserId ?? null,
-    createdAt: timestamp,
+  const row = await issuesRepository.transaction(async (tx) => {
+    const created = await repository.createRelation(
+      {
+        id: generateId('issueRelation'),
+        tenantId: resolved.tenant.id,
+        sourceIssueId,
+        targetIssueId,
+        type: body.type,
+        directed: false,
+        createdBy: body.actorUserId ?? null,
+        createdAt: timestamp,
+      },
+      tx.transactionClient
+    )
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: sourceIssueId,
+      ...linkActor(actor, body.actorUserId),
+      type: 'relation-added',
+      fromValue: null,
+      toValue: eventTarget.identifier,
+      metadata: {
+        linkId: created.id,
+        type: body.type,
+        targetIssueId,
+      },
+      createdAt: timestamp,
+    })
+    return created
   })
   return { data: serializeIssueRelation(row), error: null }
+}
+
+export type SerializedMarkDuplicate = {
+  relation: SerializedIssueRelation
+  duplicate: {
+    id: string
+    identifier: string
+    status: string
+    revision: number
+  }
+  canonical: { id: string; identifier: string }
+  statusChanged: boolean
+  canceledStateKey: string | null
+}
+
+class MarkDuplicateAbort extends Error {
+  constructor(readonly projectsError: ProjectsError) {
+    super(projectsError.message)
+  }
+}
+
+/**
+ * Marks a duplicate without deleting it.
+ *
+ * The relation is directed (source = duplicate, target = canonical). Legacy
+ * `duplicates` rows stay undirected and are never rewritten by this action.
+ */
+export async function markDuplicate(
+  organizationId: string,
+  issueRef: string,
+  body: MarkDuplicateBody,
+  actor?: IssueActor
+): Promise<ServiceResult<SerializedMarkDuplicate>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error || !resolved.tenant)
+    return { data: null, error: resolved.error }
+  const tenantId = resolved.tenant.id
+  const duplicate = await resolveAnchorIssue(tenantId, issueRef)
+  if (!duplicate || duplicate.archivedAt != null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  const canonical = await resolveAnchorIssue(tenantId, body.canonicalIssueRef)
+  if (!canonical || canonical.archivedAt != null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  if (duplicate.id === canonical.id)
+    return { data: null, error: getError('projects/issue-self-link') }
+
+  const existing = await repository.findUnorderedRelation(
+    tenantId,
+    duplicate.id,
+    canonical.id,
+    'duplicates'
+  )
+  if (existing)
+    return { data: null, error: getError('projects/issue-relation-exists') }
+  if (
+    await repository.findDirectedRelationFrom(
+      tenantId,
+      canonical.id,
+      'duplicates'
+    )
+  )
+    return { data: null, error: getError('projects/issue-duplicate-invalid') }
+
+  const states = await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { data: null, error: states.error }
+  const canceledState =
+    states.data
+      .filter(
+        (state) => state.category === 'canceled' && state.archivedAt === null
+      )
+      .sort(
+        (a, b) => a.position - b.position || a.key.localeCompare(b.key)
+      )[0] ?? null
+
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const result = await issuesRepository.transaction(async (tx) => {
+      // Lock both rows in id order so opposite concurrent marks can't deadlock.
+      const lockedRows = new Map<string, IssueRow | null>()
+      for (const id of [duplicate.id, canonical.id].sort())
+        lockedRows.set(id, await tx.retrieveIssueForUpdate(tenantId, id))
+      const lockedDuplicate = lockedRows.get(duplicate.id) ?? null
+      const lockedCanonical = lockedRows.get(canonical.id) ?? null
+      if (
+        !lockedDuplicate ||
+        lockedDuplicate.deletedAt !== null ||
+        lockedDuplicate.archivedAt != null
+      )
+        throw new MarkDuplicateAbort(getError('projects/issue-not-found'))
+      if (
+        body.expectedRevision !== undefined &&
+        (lockedDuplicate.revision ?? 0) !== body.expectedRevision
+      )
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-revision-conflict', {
+            param: 'expectedRevision',
+            details: {
+              expectedRevision: body.expectedRevision,
+              currentRevision: lockedDuplicate.revision ?? 0,
+            },
+          })
+        )
+      if (
+        !lockedCanonical ||
+        lockedCanonical.deletedAt !== null ||
+        lockedCanonical.archivedAt != null
+      )
+        throw new MarkDuplicateAbort(getError('projects/issue-not-found'))
+
+      const currentRelation = await repository.findUnorderedRelation(
+        tenantId,
+        lockedDuplicate.id,
+        lockedCanonical.id,
+        'duplicates',
+        tx.transactionClient
+      )
+      if (currentRelation)
+        throw new MarkDuplicateAbort(getError('projects/issue-relation-exists'))
+      const canonicalDuplicate = await repository.findDirectedRelationFrom(
+        tenantId,
+        lockedCanonical.id,
+        'duplicates',
+        tx.transactionClient
+      )
+      if (canonicalDuplicate)
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-duplicate-invalid')
+        )
+      // A duplicate points at exactly one canonical issue.
+      if (
+        await repository.findDirectedRelationFrom(
+          tenantId,
+          lockedDuplicate.id,
+          'duplicates',
+          tx.transactionClient
+        )
+      )
+        throw new MarkDuplicateAbort(
+          getError('projects/issue-duplicate-invalid')
+        )
+
+      const relation = await repository.createRelation(
+        {
+          id: generateId('issueRelation'),
+          tenantId,
+          sourceIssueId: lockedDuplicate.id,
+          targetIssueId: lockedCanonical.id,
+          type: 'duplicates',
+          directed: true,
+          createdBy:
+            body.actorUserId ??
+            (actor?.type === 'user' ? (actor.id ?? null) : null),
+          createdAt: timestamp,
+        },
+        tx.transactionClient
+      )
+
+      const statusChanged =
+        canceledState !== null && lockedDuplicate.status !== canceledState.key
+      let updated = lockedDuplicate
+      if (statusChanged && canceledState) {
+        const lifecycle = issueLifecycle(canceledState.category, timestamp)
+        updated = await tx.updateIssue(lockedDuplicate.id, {
+          status: canceledState.key,
+          workflowStateId: canceledState.id,
+          completedAt: lifecycle.completedAt,
+          canceledAt: lifecycle.canceledAt,
+          updatedAt: timestamp,
+        })
+        await tx.createEvent({
+          id: generateId('issueEvent'),
+          tenantId,
+          issueId: lockedDuplicate.id,
+          ...linkActor(actor),
+          type: 'status-changed',
+          fromValue: lockedDuplicate.status,
+          toValue: canceledState.key,
+          createdAt: timestamp,
+        })
+        await automation.appendOutboxEvent(tx.transactionClient, {
+          tenantId,
+          type: 'work-item.state-changed',
+          subjectType: 'work-item',
+          subjectId: lockedDuplicate.id,
+          payload: {
+            organizationId,
+            projectId: lockedDuplicate.projectId,
+            fromStatus: lockedDuplicate.status,
+            toStatus: canceledState.key,
+          },
+          causationDepth: 0,
+        })
+      }
+
+      const metadata = {
+        relationId: relation.id,
+        duplicateIssueId: lockedDuplicate.id,
+        canonicalIssueId: lockedCanonical.id,
+        statusChanged,
+        previousStatus: lockedDuplicate.status,
+        status: updated.status,
+        canceledStateKey: canceledState?.key ?? null,
+      }
+      await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId,
+        issueId: lockedDuplicate.id,
+        ...linkActor(actor),
+        type: 'duplicate-marked',
+        fromValue: null,
+        toValue: lockedCanonical.identifier,
+        metadata,
+        createdAt: timestamp,
+      })
+      await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId,
+        issueId: lockedCanonical.id,
+        ...linkActor(actor),
+        type: 'duplicate-marked',
+        fromValue: null,
+        toValue: lockedDuplicate.identifier,
+        metadata,
+        createdAt: timestamp,
+      })
+
+      return {
+        relation,
+        updated,
+        statusChanged,
+        canceledStateKey: canceledState?.key ?? null,
+      }
+    })
+
+    return {
+      data: {
+        relation: serializeIssueRelation(result.relation),
+        duplicate: {
+          id: result.updated.id,
+          identifier: result.updated.identifier,
+          status: result.updated.status,
+          revision: result.updated.revision ?? 0,
+        },
+        canonical: {
+          id: canonical.id,
+          identifier: canonical.identifier,
+        },
+        statusChanged: result.statusChanged,
+        canceledStateKey: result.canceledStateKey,
+      },
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof MarkDuplicateAbort)
+      return { data: null, error: error.projectsError }
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    )
+      return { data: null, error: getError('projects/issue-relation-exists') }
+    throw error
+  }
 }
 
 export async function removeRelation(
   organizationId: string,
   issueRef: string,
-  id: string
+  id: string,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssueRelationTombstone>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -165,7 +479,31 @@ export async function removeRelation(
     (link.sourceIssueId !== anchor.id && link.targetIssueId !== anchor.id)
   )
     return { data: null, error: getError('projects/issue-relation-not-found') }
-  await repository.deleteRelation(link.id)
+  const target = await resolveLinkIssue(
+    resolved.tenant.id,
+    link.targetIssueId,
+    anchor
+  )
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  await issuesRepository.transaction(async (tx) => {
+    await repository.deleteRelation(link.id, tx.transactionClient)
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: link.sourceIssueId,
+      ...linkActor(actor),
+      type: 'relation-removed',
+      // The other issue may be soft-deleted; never block link removal on it.
+      fromValue: target?.identifier ?? link.targetIssueId,
+      toValue: null,
+      metadata: {
+        linkId: link.id,
+        type: link.type,
+        targetIssueId: link.targetIssueId,
+      },
+      createdAt: timestamp,
+    })
+  })
   return {
     data: { object: 'issue-relation', id: link.id, deleted: true as const },
     error: null,
@@ -220,7 +558,8 @@ async function wouldCreateCycle(
 export async function createDependency(
   organizationId: string,
   issueRef: string,
-  body: CreateIssueDependencyBody
+  body: CreateIssueDependencyBody,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssueDependency>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -251,15 +590,40 @@ export async function createDependency(
     return { data: null, error: getError('projects/issue-dependency-cycle') }
 
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const row = await repository.createDependency({
-    id: generateId('issueDependency'),
-    tenantId: resolved.tenant.id,
-    predecessorIssueId: predecessor.id,
-    successorIssueId: successor.id,
-    type: body.type ?? 'finish-to-start',
-    lagMinutes: body.lagMinutes ?? 0,
-    createdBy: body.actorUserId ?? null,
-    createdAt: timestamp,
+  const type = body.type ?? 'finish-to-start'
+  const lagMinutes = body.lagMinutes ?? 0
+  const row = await issuesRepository.transaction(async (tx) => {
+    const created = await repository.createDependency(
+      {
+        id: generateId('issueDependency'),
+        tenantId: resolved.tenant.id,
+        predecessorIssueId: predecessor.id,
+        successorIssueId: successor.id,
+        type,
+        lagMinutes,
+        createdBy: body.actorUserId ?? null,
+        createdAt: timestamp,
+      },
+      tx.transactionClient
+    )
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: predecessor.id,
+      ...linkActor(actor, body.actorUserId),
+      type: 'dependency-added',
+      fromValue: null,
+      toValue: successor.identifier,
+      metadata: {
+        linkId: created.id,
+        type,
+        lagMinutes,
+        predecessorIssueId: predecessor.id,
+        successorIssueId: successor.id,
+      },
+      createdAt: timestamp,
+    })
+    return created
   })
   return { data: serializeIssueDependency(row), error: null }
 }
@@ -268,7 +632,8 @@ export async function updateDependency(
   organizationId: string,
   issueRef: string,
   id: string,
-  body: UpdateIssueDependencyBody
+  body: UpdateIssueDependencyBody,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssueDependency>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -296,9 +661,42 @@ export async function updateDependency(
   )
     return { data: null, error: getError('projects/issue-dependency-cycle') }
 
-  const row = await repository.updateDependency(link.id, {
-    ...(body.type !== undefined ? { type: body.type } : {}),
-    ...(body.lagMinutes !== undefined ? { lagMinutes: body.lagMinutes } : {}),
+  const successor = await resolveLinkIssue(
+    resolved.tenant.id,
+    link.successorIssueId,
+    anchor
+  )
+
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  const row = await issuesRepository.transaction(async (tx) => {
+    const updated = await repository.updateDependency(
+      link.id,
+      {
+        ...(body.type !== undefined ? { type: body.type } : {}),
+        ...(body.lagMinutes !== undefined
+          ? { lagMinutes: body.lagMinutes }
+          : {}),
+      },
+      tx.transactionClient
+    )
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: link.predecessorIssueId,
+      ...linkActor(actor),
+      type: 'dependency-updated',
+      fromValue: null,
+      toValue: successor?.identifier ?? link.successorIssueId,
+      metadata: {
+        linkId: updated.id,
+        type: updated.type,
+        lagMinutes: updated.lagMinutes,
+        predecessorIssueId: updated.predecessorIssueId,
+        successorIssueId: updated.successorIssueId,
+      },
+      createdAt: timestamp,
+    })
+    return updated
   })
   return { data: serializeIssueDependency(row), error: null }
 }
@@ -306,7 +704,8 @@ export async function updateDependency(
 export async function removeDependency(
   organizationId: string,
   issueRef: string,
-  id: string
+  id: string,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssueDependencyTombstone>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -324,7 +723,32 @@ export async function removeDependency(
       data: null,
       error: getError('projects/issue-dependency-not-found'),
     }
-  await repository.deleteDependency(link.id)
+  const successor = await resolveLinkIssue(
+    resolved.tenant.id,
+    link.successorIssueId,
+    anchor
+  )
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  await issuesRepository.transaction(async (tx) => {
+    await repository.deleteDependency(link.id, tx.transactionClient)
+    await tx.createEvent({
+      id: generateId('issueEvent'),
+      tenantId: resolved.tenant.id,
+      issueId: link.predecessorIssueId,
+      ...linkActor(actor),
+      type: 'dependency-removed',
+      fromValue: successor?.identifier ?? link.successorIssueId,
+      toValue: null,
+      metadata: {
+        linkId: link.id,
+        type: link.type,
+        lagMinutes: link.lagMinutes,
+        predecessorIssueId: link.predecessorIssueId,
+        successorIssueId: link.successorIssueId,
+      },
+      createdAt: timestamp,
+    })
+  })
   return {
     data: { object: 'issue-dependency', id: link.id, deleted: true as const },
     error: null,

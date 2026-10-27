@@ -147,6 +147,15 @@ export default async function IssuesPage({ searchParams }: Props) {
               projects={projectList.data?.data ?? []}
               labels={labelList.data?.data ?? []}
               members={memberOptions}
+              states={stateOptions.states.map((state) => ({
+                key: state.key,
+                label: state.name,
+              }))}
+              filter={filters.filter}
+              display={filters.display}
+              orgId={orgId}
+              userId={userId}
+              canCreate={canAccess(access, 'issues.create')}
             />
           }
         >
@@ -168,6 +177,7 @@ export default async function IssuesPage({ searchParams }: Props) {
             <IssuesData
               query={query}
               groupBy={filters.groupBy}
+              display={filters.display}
               paginationHref={paginationHref}
             />
           </Suspense>

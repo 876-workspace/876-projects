@@ -5,6 +5,12 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import {
+  announceIssueFailure,
+  currentIssueRevision,
+  recordIssueRevision,
+  offerPropertyUndo,
+} from './issue-property-mutation.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -21,6 +27,7 @@ type Props = {
   currentStatus: string
   statuses: readonly IssueStatusOption[]
   canEdit: boolean
+  revision?: number
   variant?: 'compact'
   className?: string
 }
@@ -36,6 +43,7 @@ export function IssueStatusSelect({
   currentStatus,
   statuses,
   canEdit,
+  revision,
   variant = 'compact',
   className = '',
 }: Props) {
@@ -60,6 +68,10 @@ export function IssueStatusSelect({
   async function attemptMove(nextStatus: string, withComment?: string) {
     if (!canEdit || pending || nextStatus === currentStatus) return
     setPending(true)
+    const expectedRevision =
+      revision === undefined
+        ? undefined
+        : currentIssueRevision(issueRef, revision)
     setError(null)
     setRetryStatus(nextStatus)
     const result = await issuesClient.update(issueRef, {
@@ -67,22 +79,30 @@ export function IssueStatusSelect({
       ...(withComment && withComment.trim() !== ''
         ? { comment: withComment.trim() }
         : {}),
+      ...(revision === undefined ? {} : { expectedRevision }),
     })
     setPending(false)
     if (result.error || !result.data) {
       setSelected(currentStatus)
       const code = result.error?.code ?? 'projects/status-change-failed'
-      setError({
+      const message = transitionMessage(
         code,
-        message: transitionMessage(
-          code,
-          result.error?.message ?? 'The status could not be changed.'
-        ),
-      })
+        result.error?.message ?? 'The status could not be changed.'
+      )
+      setError({ code, message })
       setNeedsComment(code === 'projects/transition-requirements-unmet')
       toast.error("Couldn't change status. Try again.")
+      announceIssueFailure("Couldn't change status. Try again.")
       return
     }
+    recordIssueRevision(issueRef, result.data.revision)
+    if (revision !== undefined && expectedRevision === revision && !withComment)
+      offerPropertyUndo(
+        issueRef,
+        result.data.revision,
+        { status: currentStatus },
+        () => router.refresh()
+      )
     setSelected(nextStatus)
     setRetryStatus(null)
     setComment('')

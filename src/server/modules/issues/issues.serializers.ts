@@ -48,6 +48,7 @@ export type IssueRow = {
   plannedFinishDate?: bigint | number | null
   plannedDurationMinutes?: number | null
   position: number
+  revision?: number
   clientVisible: boolean
   startedAt: bigint | number | null
   completedAt: bigint | number | null
@@ -119,6 +120,7 @@ export type SerializedIssue = {
   relationCount: number
   dependencyCount: number
   position: number
+  revision: number
   labels: SerializedLabel[]
   commentCount: number
   subIssueCount: number
@@ -227,6 +229,7 @@ export function serializeIssue(
     relationCount: options?.relationCount ?? 0,
     dependencyCount: options?.dependencyCount ?? 0,
     position: row.position,
+    revision: row.revision ?? 0,
     labels,
     commentCount,
     subIssueCount,

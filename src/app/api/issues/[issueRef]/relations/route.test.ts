@@ -33,6 +33,7 @@ const relation = {
   sourceIssueId: 'iss_1',
   targetIssueId: 'iss_2',
   type: 'relates-to',
+  directed: false,
   createdBy: 'usr_1',
   createdAt: 1788400000,
 }

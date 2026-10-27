@@ -1,6 +1,7 @@
 'use client'
 
-import type { Comment } from '@876/projects/contracts'
+import type { Comment, IssueEvent } from '@876/projects/contracts'
+import { buildIssueTimeline, issueEventActor, issueEventGroupText } from '@/features/projects/issue-timeline'
 import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
 import { formatDateTime } from '@/features/projects/format-date'
 import {
@@ -60,6 +61,8 @@ export type IssueCommentInput =
 
 export type IssueCommentsProps = {
   comments: readonly Comment[]
+  events?: readonly IssueEvent[]
+  agentLabels?: Readonly<Record<string, string>>
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
   members?: readonly RichDocEditorMember[]
@@ -102,6 +105,8 @@ function CommentBody({
 
 export function IssueComments({
   comments,
+  events = [],
+  agentLabels = {},
   currentUserId,
   userLabels = {},
   members = [],
@@ -172,26 +177,33 @@ export function IssueComments({
   }
 
   return (
-    <ProjectsSection aria-label="Comments">
-      <ProjectsSectionHeader title="Comments" />
+    <ProjectsSection aria-label={events.length ? 'Timeline' : 'Comments'}>
+      <ProjectsSectionHeader title={events.length ? 'Timeline' : 'Comments'} />
       <ProjectsCard className="space-y-4">
-        {items.length === 0 ? (
+        {items.length === 0 && events.length === 0 ? (
           <p className="text-fg-muted text-small">
             No comments yet. Start the discussion below.
           </p>
         ) : (
           <div>
-            {items.map((comment) => (
+            {buildIssueTimeline(events, items).map((entry) => entry.kind === 'event' ? (
+              <article key={`event-${entry.events[0].id}`} className="border-line border-b py-4 first:pt-0 last:border-b-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-fg text-small"><span className="font-medium">{issueEventActor(entry.events[0], userLabels, agentLabels)}</span>{' '}{issueEventGroupText(entry.events)}</p>
+                  <time className="text-fg-muted text-caption shrink-0" dateTime={new Date(entry.createdAt * 1000).toISOString()}>{formatDateTime(entry.createdAt)}</time>
+                </div>
+              </article>
+            ) : (
               <CommentItem
-                key={comment.id}
-                comment={comment}
+                key={entry.comment.id}
+                comment={entry.comment}
                 canModify={
                   currentUserId != null &&
-                  comment.authorUserId === currentUserId
+                  entry.comment.authorUserId === currentUserId
                 }
                 authorLabel={
-                  comment.authorUserId
-                    ? (userLabels[comment.authorUserId] ?? 'Unknown member')
+                  entry.comment.authorUserId
+                    ? (userLabels[entry.comment.authorUserId] ?? 'Unknown member')
                     : 'Unknown member'
                 }
                 members={members}

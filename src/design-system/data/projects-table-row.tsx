@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { useRouter } from 'next/navigation'
+import { cn } from '../../lib/utils.js'
 
 const INTERACTIVE =
   'a,button,input,select,textarea,label,summary,[role="button"],[role="menuitem"],[contenteditable="true"]'
@@ -16,9 +17,19 @@ const INTERACTIVE =
 export function ProjectsTableRow({
   href,
   children,
+  issueId,
+  selected,
+  onContextMenu,
+  onFocus,
+  className,
 }: {
   href: string
   children: ReactNode
+  issueId?: string
+  selected?: boolean
+  onContextMenu?: (event: MouseEvent<HTMLTableRowElement>) => void
+  onFocus?: () => void
+  className?: string
 }) {
   const router = useRouter()
   // Read-only during render so StrictMode double-evaluation stays idempotent;
@@ -109,10 +120,19 @@ export function ProjectsTableRow({
     <tr
       tabIndex={0}
       data-record-row
+      data-issue-id={issueId}
       data-last-viewed={returned || undefined}
+      aria-selected={selected}
+      data-selected={selected ? 'true' : undefined}
+      className={cn(
+        className,
+        selected && 'bg-hover/60'
+      )}
       onClick={click}
       onAuxClick={click}
       onKeyDown={keyDown}
+      onContextMenu={onContextMenu}
+      onFocus={onFocus}
       onClickCapture={(event) => {
         if (
           event.target instanceof Element &&

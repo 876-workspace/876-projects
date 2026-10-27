@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Issue } from '@876/projects/contracts'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 
 import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueHeader } from './issue-header.js'

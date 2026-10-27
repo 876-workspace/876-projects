@@ -10,7 +10,7 @@ import { IssueTabs } from './issue-tabs.js'
 
 describe('IssueTabs', () => {
   it('links each section to its own issue route', () => {
-    render(<IssueTabs issueRef="PROJ-388" commentCount={3} canViewDelivery />)
+    render(<IssueTabs issueRef="PROJ-388" canViewDelivery />)
 
     expect(screen.getAllByRole('link', { name: 'Overview' })).toHaveLength(2)
     expect(
@@ -20,9 +20,8 @@ describe('IssueTabs', () => {
     expect(
       screen.getAllByRole('link', { name: 'Runs' })[0]
     ).toHaveAttribute('href', '/issues/PROJ-388/runs')
-    expect(
-      screen.getAllByRole('link', { name: /Comments.*3/ })[0]
-    ).toHaveAttribute('href', '/issues/PROJ-388/discussion')
+    expect(screen.getAllByRole('link', { name: 'Files' })[0]).toHaveAttribute('href', '/issues/PROJ-388/files')
+    expect(screen.queryAllByRole('link', { name: /Comments|Activity/ })).toHaveLength(0)
     expect(
       screen.getAllByRole('link', { name: 'Overview' })[0]
     ).toHaveAttribute('aria-current', 'page')
@@ -31,7 +30,7 @@ describe('IssueTabs', () => {
 
   it('hides the Runs route from users without permission', () => {
     render(
-      <IssueTabs issueRef="PROJ-388" commentCount={0} canViewDelivery={false} />
+      <IssueTabs issueRef="PROJ-388" canViewDelivery={false} />
     )
 
     expect(screen.queryAllByRole('link', { name: 'Runs' })).toHaveLength(0)

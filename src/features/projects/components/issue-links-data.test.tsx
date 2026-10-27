@@ -60,6 +60,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     relationCount: 0,
     dependencyCount: 0,
     position: 0,
+    revision: 0,
     labels: [],
     commentCount: 0,
     subIssueCount: 0,
@@ -93,6 +94,7 @@ const relation = {
   sourceIssueId: 'iss_2',
   targetIssueId: 'iss_1',
   type: 'relates-to',
+  directed: false,
   createdBy: 'usr_1',
   createdAt: 1788400000,
 }
@@ -158,6 +160,7 @@ describe('IssueLinksData', () => {
       {
         id: 'isr_1',
         type: 'relates-to',
+        directed: false,
         direction: 'outgoing',
         item: {
           id: 'iss_1',

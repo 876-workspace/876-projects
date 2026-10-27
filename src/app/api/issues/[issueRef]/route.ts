@@ -52,6 +52,7 @@ const updateIssueSchema = z
     labelIds: z.array(z.string().trim().min(1)).optional(),
     customFields: z.array(customFieldValueSchema).optional(),
     position: z.number().int().optional(),
+    expectedRevision: z.number().int().min(0).optional(),
     comment: z.string().trim().max(10000).nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
@@ -95,9 +96,14 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     { ...parsed.data, actorUserId: auth.userId }
   )
   if (result.error)
+    // Keep the Projects code so the browser can tell a revision conflict
+    // or an unmet transition requirement from other failures.
     return apiJson(
       { error: result.error.message },
-      { status: projectsErrorStatus(result.error.code) }
+      {
+        status: projectsErrorStatus(result.error.code),
+        code: result.error.code,
+      }
     )
 
   return apiJson({ data: result.data })

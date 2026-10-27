@@ -1,6 +1,6 @@
 'use client'
 
-import type { Comment } from '@876/projects/contracts'
+import type { Comment, IssueEvent } from '@876/projects/contracts'
 import { IssueComments } from './issue-comments.js'
 import type { RichDocEditorMember } from '@/features/richdoc/editor'
 import { useMemo } from 'react'
@@ -12,6 +12,8 @@ import { createReferenceResolver } from '@/lib/client/references'
 export function IssueCommentsData({
   issueRef,
   comments,
+  events,
+  agentLabels,
   currentUserId,
   userLabels,
   members,
@@ -21,6 +23,8 @@ export function IssueCommentsData({
 }: {
   issueRef: string
   comments: readonly Comment[]
+  events?: readonly IssueEvent[]
+  agentLabels?: Readonly<Record<string, string>>
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
   members?: readonly RichDocEditorMember[]
@@ -40,6 +44,8 @@ export function IssueCommentsData({
     <div className="space-y-4">
       <IssueComments
         comments={comments}
+        events={events}
+        agentLabels={agentLabels}
         currentUserId={currentUserId}
         userLabels={userLabels}
         members={members}

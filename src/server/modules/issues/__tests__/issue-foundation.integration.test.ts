@@ -2,6 +2,7 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest'
 import { prisma } from '../../../db/index.js'
 import * as tenants from '../../tenants/index.js'
 import * as service from '../issues.service.js'
+import * as links from '../issue-links.service.js'
 import * as repository from '../issues.repository.js'
 
 const org = 'org_issue_foundation_test'
@@ -389,6 +390,205 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       )
     })
 
+    it('increments revision per update and rejects a stale expectedRevision without writing', async () => {
+      const issue = await create('Revision guard')
+      expect(issue.revision).toBe(0)
+
+      const first = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard one' },
+        { actor }
+      )
+      expect(first.error).toBeNull()
+      expect(first.data?.revision).toBe(1)
+
+      const stale = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard stale', expectedRevision: 0 },
+        { actor }
+      )
+      expect(stale.data).toBeNull()
+      expect(stale.error).toMatchObject({
+        code: 'projects/issue-revision-conflict',
+        httpStatus: 409,
+        details: { expectedRevision: 0, currentRevision: 1 },
+      })
+
+      const unchanged = (await service.retrieve(org, issue.identifier)).data!
+      expect(unchanged.title).toBe('Revision guard one')
+      expect(unchanged.revision).toBe(1)
+
+      const second = await service.update(
+        org,
+        issue.identifier,
+        { title: 'Revision guard two', expectedRevision: 1 },
+        { actor }
+      )
+      expect(second.error).toBeNull()
+      expect(second.data?.revision).toBe(2)
+    })
+
+    it('updates three issues atomically with one priority event and revision each', async () => {
+      const issues = await Promise.all([
+        create('Bulk first'),
+        create('Bulk second'),
+        create('Bulk third'),
+      ])
+      const issueIds = issues.map((issue) => issue.id)
+      const expectedRevisions = Object.fromEntries(
+        issues.map((issue) => [issue.id, issue.revision])
+      )
+      const result = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'set-priority', value: 'high' }],
+          expectedRevisions,
+        },
+        { actor }
+      )
+      expect(result.error).toBeNull()
+      expect(result.data?.data.map((issue) => issue.id)).toEqual(issueIds)
+      for (const issue of issues) {
+        const row = await prisma.issue.findUniqueOrThrow({
+          where: { id: issue.id },
+        })
+        expect(row.priority).toBe('high')
+        expect(row.revision).toBe(issue.revision + 1)
+        expect(
+          await prisma.issueEvent.count({
+            where: { issueId: issue.id, type: 'priority-changed' },
+          })
+        ).toBe(1)
+      }
+
+      const stale = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'set-priority', value: 'urgent' }],
+          expectedRevisions: { ...expectedRevisions, [issueIds[1]]: 0 },
+        },
+        { actor }
+      )
+      expect(stale.error).toMatchObject({
+        code: 'projects/issue-revision-conflict',
+        httpStatus: 409,
+      })
+      for (const issue of issues) {
+        const row = await prisma.issue.findUniqueOrThrow({
+          where: { id: issue.id },
+        })
+        expect(row.priority).toBe('high')
+        expect(row.revision).toBe(issue.revision + 1)
+      }
+
+      const inverse = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'set-priority', value: 'low' }],
+          operationsByIssue: Object.fromEntries(
+            issueIds.map((id, index) => [
+              id,
+              [{ type: 'set-priority', value: index === 0 ? 'low' : 'medium' }],
+            ])
+          ),
+          expectedRevisions: Object.fromEntries(
+            issues.map((issue) => [issue.id, issue.revision + 1])
+          ),
+        },
+        { actor }
+      )
+      expect(inverse.error).toBeNull()
+      expect(inverse.data?.data.map((issue) => issue.priority)).toEqual([
+        'low',
+        'medium',
+        'medium',
+      ])
+    })
+
+    it('rolls back a valid first update when a later issue fails validation', async () => {
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      await prisma.workItemType.create({
+        data: {
+          id: `wit_bulk_child_${now}`,
+          tenantId,
+          key: 'bulk-child',
+          name: 'Bulk child',
+          iconKey: 'check-square',
+          color: '#2563eb',
+          hierarchyLevel: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const first = await create('Bulk valid first', {
+        title: 'Bulk valid first',
+        typeKey: 'bulk-child',
+      })
+      const second = await create('Bulk invalid parent')
+      const result = await service.bulkUpdate(
+        org,
+        {
+          issueIds: [first.id, second.id],
+          operations: [
+            { type: 'set-priority', value: 'urgent' },
+            { type: 'set-parent', parentIssueId: second.id },
+          ],
+        },
+        { actor }
+      )
+      expect(result.error?.code).toBe('projects/bulk-issue-update-invalid')
+      for (const issue of [first, second]) {
+        const row = await prisma.issue.findUniqueOrThrow({
+          where: { id: issue.id },
+        })
+        expect(row.priority).toBe('none')
+        expect(row.revision).toBe(0)
+      }
+    })
+
+    it('adds and removes labels from each locked issue row', async () => {
+      const first = await create('Bulk labels first')
+      const second = await create('Bulk labels second')
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      const label = await prisma.label.create({
+        data: {
+          id: `lbl_bulk_${now}`,
+          tenantId,
+          name: `Bulk ${now}`,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const issueIds = [first.id, second.id]
+      const added = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'add-label', labelId: label.id }],
+        },
+        { actor }
+      )
+      expect(added.error).toBeNull()
+      expect(
+        added.data?.data.map((issue) => issue.labels.map((item) => item.id))
+      ).toEqual([[label.id], [label.id]])
+      const removed = await service.bulkUpdate(
+        org,
+        {
+          issueIds,
+          operations: [{ type: 'remove-label', labelId: label.id }],
+        },
+        { actor }
+      )
+      expect(removed.error).toBeNull()
+      expect(removed.data?.data.map((issue) => issue.labels)).toEqual([[], []])
+    })
+
     it('enforces project and status workspace ownership at the database boundary', async () => {
       const other = await tenants.ensure(`${org}_other`)
       expect(other.error).toBeNull()
@@ -413,6 +613,166 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       } finally {
         await prisma.tenant.delete({ where: { id: otherId } })
       }
+    })
+    it('marks a duplicate without deleting it and keeps legacy rows undirected', async () => {
+      const canonical = await create('Duplicate canonical')
+      const duplicate = await create('Duplicate source')
+
+      const result = await links.markDuplicate(
+        org,
+        duplicate.identifier,
+        { canonicalIssueRef: canonical.identifier },
+        actor
+      )
+
+      expect(result.error).toBeNull()
+      expect(result.data?.statusChanged).toBe(true)
+      expect(result.data?.relation).toMatchObject({
+        sourceIssueId: duplicate.id,
+        targetIssueId: canonical.id,
+        type: 'duplicates',
+        directed: true,
+      })
+      const relation = await prisma.issueRelation.findFirstOrThrow({
+        where: {
+          tenantId,
+          sourceIssueId: duplicate.id,
+          targetIssueId: canonical.id,
+          type: 'duplicates',
+        },
+      })
+      expect(relation.directed).toBe(true)
+      const duplicateRow = await prisma.issue.findUniqueOrThrow({
+        where: { id: duplicate.id },
+      })
+      expect(duplicateRow.deletedAt).toBeNull()
+      expect(duplicateRow.status).toBe('canceled')
+      expect(duplicateRow.canceledAt).not.toBeNull()
+      expect(
+        await prisma.issueEvent.count({
+          where: {
+            type: 'duplicate-marked',
+            issueId: { in: [duplicate.id, canonical.id] },
+          },
+        })
+      ).toBe(2)
+
+      const legacyCanonical = await create('Legacy canonical')
+      const legacyDuplicate = await create('Legacy duplicate')
+      const legacy = await prisma.issueRelation.create({
+        data: {
+          id: `isr_legacy_${Date.now()}`,
+          tenantId,
+          sourceIssueId: legacyCanonical.id,
+          targetIssueId: legacyDuplicate.id,
+          type: 'duplicates',
+          directed: false,
+          createdBy: null,
+          createdAt: BigInt(Math.floor(Date.now() / 1000)),
+        },
+      })
+      const legacyResult = await links.markDuplicate(
+        org,
+        legacyDuplicate.identifier,
+        { canonicalIssueRef: legacyCanonical.identifier },
+        actor
+      )
+      expect(legacyResult.error?.code).toBe('projects/issue-relation-exists')
+      const legacyRow = await prisma.issueRelation.findUniqueOrThrow({
+        where: { id: legacy.id },
+      })
+      expect(legacyRow.directed).toBe(false)
+      const legacyIssue = await prisma.issue.findUniqueOrThrow({
+        where: { id: legacyDuplicate.id },
+      })
+      expect(legacyIssue.status).not.toBe('canceled')
+    })
+
+    it('reorders sub-issues inside one scope and renumbers when gaps run out', async () => {
+      const parent = await create('Reorder parent')
+      const created = await service.createSubIssues(
+        org,
+        parent.identifier,
+        { titles: ['Reorder first', 'Reorder second', 'Reorder third'] },
+        { actor }
+      )
+      expect(created.error).toBeNull()
+      const children = created.data!
+      expect(children.map((child) => child.position)).toEqual([
+        1024, 2048, 3072,
+      ])
+
+      const moved = await service.reorder(
+        org,
+        children[2]!.identifier,
+        { afterIssueRef: children[0]!.identifier },
+        { actor }
+      )
+      expect(moved.error).toBeNull()
+      expect(moved.data?.renumbered).toBe(false)
+      const movedRow = await prisma.issue.findUniqueOrThrow({
+        where: { id: children[2]!.id },
+      })
+      expect(movedRow.position).toBeGreaterThan(children[0]!.position)
+      expect(movedRow.position).toBeLessThan(children[1]!.position)
+
+      await prisma.issue.update({
+        where: { id: children[0]!.id },
+        data: { position: 1024 },
+      })
+      await prisma.issue.update({
+        where: { id: children[2]!.id },
+        data: { position: 1025 },
+      })
+      await prisma.issue.update({
+        where: { id: children[1]!.id },
+        data: { position: 1026 },
+      })
+      const renumbered = await service.reorder(
+        org,
+        children[1]!.identifier,
+        {
+          afterIssueRef: children[0]!.identifier,
+          beforeIssueRef: children[2]!.identifier,
+        },
+        { actor }
+      )
+      expect(renumbered.error).toBeNull()
+      expect(renumbered.data?.renumbered).toBe(true)
+      const scoped = await prisma.issue.findMany({
+        where: { tenantId, parentIssueId: parent.id, deletedAt: null },
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { identifier: true, position: true },
+      })
+      expect(scoped.map((row) => row.position)).toEqual([1024, 2048, 3072])
+    })
+
+    it('rejects a reorder neighbour from another parent', async () => {
+      const parentA = await create('Reorder parent A')
+      const parentB = await create('Reorder parent B')
+      const childA = await service.createSubIssues(
+        org,
+        parentA.identifier,
+        { titles: ['Scoped child A'] },
+        { actor }
+      )
+      const childB = await service.createSubIssues(
+        org,
+        parentB.identifier,
+        { titles: ['Scoped child B'] },
+        { actor }
+      )
+      expect(childA.error).toBeNull()
+      expect(childB.error).toBeNull()
+
+      const result = await service.reorder(
+        org,
+        childA.data![0]!.identifier,
+        { afterIssueRef: childB.data![0]!.identifier },
+        { actor }
+      )
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe('projects/issue-reorder-invalid')
     })
   }
 )

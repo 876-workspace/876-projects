@@ -96,6 +96,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     estimate: 5,
     dueDate: 1704153600,
     position: 0,
+    revision: 0,
     labels: [],
     commentCount: 1,
     subIssueCount: 1,

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { Issue } from '@876/projects/contracts'
+import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
 import type { ReactNode } from 'react'
 
@@ -9,6 +9,7 @@ import {
 } from '@/design-system/data/status-dot'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
+import { formatDate } from '@/features/projects/format-date'
 import { personLabel } from '@/lib/people/display'
 
 /**
@@ -19,26 +20,38 @@ export function ProjectsBoardCard({
   issue,
   issuesHref,
   footer,
+  actions,
   assigneeLabels = {},
+  properties,
 }: {
   issue: Issue
   issuesHref: string
   footer?: ReactNode
+  actions?: ReactNode
   assigneeLabels?: Readonly<Record<string, string>>
+  properties?: readonly IssueDisplayProperty[]
 }) {
+  const visible = properties ? new Set(properties) : null
+  const shows = (property: IssueDisplayProperty) =>
+    visible ? visible.has(property) : false
   const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
   return (
     <div className="border-line bg-surface rounded-tile hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
       <div className="flex items-center gap-2">
-        <span className="text-fg-muted text-caption font-mono">
-          {issue.identifier}
-        </span>
-        <StatusDot
-          tone={toneForStateCategory(issue.state?.category ?? issue.status)}
-          className="text-caption ml-auto"
-        >
-          {issue.state?.name ?? issue.status}
-        </StatusDot>
+        {!visible || shows('identifier') ? (
+          <span className="text-fg-muted text-caption font-mono">
+            {issue.identifier}
+          </span>
+        ) : null}
+        {!visible || shows('status') ? (
+          <StatusDot
+            tone={toneForStateCategory(issue.state?.category ?? issue.status)}
+            className="text-caption ml-auto"
+          >
+            {issue.state?.name ?? issue.status}
+          </StatusDot>
+        ) : null}
+        {actions}
       </div>
       <WorkItemRow
         className="mt-2"
@@ -60,7 +73,7 @@ export function ProjectsBoardCard({
         }
         metadata={
           <>
-            {issue.priority !== 'none' ? (
+            {(!visible || shows('priority')) && issue.priority !== 'none' ? (
               <StatusDot
                 tone={
                   issue.priority === 'urgent'
@@ -74,7 +87,47 @@ export function ProjectsBoardCard({
                 {formatIssuePriority(issue.priority)}
               </StatusDot>
             ) : null}
-            {issue.assigneeUserId ? (
+            {visible && shows('project') ? (
+              <span className="text-fg-muted text-caption truncate">
+                {issue.projectKey || 'No project'}
+              </span>
+            ) : null}
+            {visible && shows('dueDate') ? (
+              <span className="text-fg-muted text-caption">
+                {formatDate(issue.dueDate)}
+              </span>
+            ) : null}
+            {visible && shows('estimate') ? (
+              <span className="text-fg-muted text-caption">
+                {issue.estimate ?? '—'}
+              </span>
+            ) : null}
+            {visible && shows('parent') && issue.parentIssueId ? (
+              <span className="text-fg-muted text-caption font-mono truncate">
+                {issue.parentIssueId}
+              </span>
+            ) : null}
+            {visible && shows('subIssueProgress') ? (
+              <span className="text-fg-muted text-caption">
+                {issue.subIssueCount ?? 0}
+              </span>
+            ) : null}
+            {visible && shows('labels')
+              ? issue.labels.map((label) => (
+                  <span
+                    key={label.id}
+                    className="text-fg-muted text-caption flex min-w-0 items-center gap-1"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: label.color ?? 'currentColor' }}
+                    />
+                    <span className="truncate">{label.name}</span>
+                  </span>
+                ))
+              : null}
+            {(!visible || shows('assignee')) && issue.assigneeUserId ? (
               <span
                 className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
                 title={personLabel(
@@ -88,6 +141,11 @@ export function ProjectsBoardCard({
                   issue.assigneeUserId,
                   'Unassigned'
                 )}
+              </span>
+            ) : null}
+            {visible && shows('updated') ? (
+              <span className="text-fg-muted text-caption">
+                {formatDate(issue.updatedAt)}
               </span>
             ) : null}
           </>
@@ -143,11 +201,17 @@ export type ProjectsBoardProps = {
   issuesHref: string
   renderCard?: (issue: Issue) => ReactNode
   assigneeLabels?: Readonly<Record<string, string>>
+  properties?: readonly IssueDisplayProperty[]
 }
 
 function boardCard(
   issue: Issue,
-  { issuesHref, renderCard, assigneeLabels = {} }: ProjectsBoardProps
+  {
+    issuesHref,
+    renderCard,
+    assigneeLabels = {},
+    properties,
+  }: ProjectsBoardProps
 ): ReactNode {
   return renderCard ? (
     renderCard(issue)
@@ -156,6 +220,7 @@ function boardCard(
       issue={issue}
       issuesHref={issuesHref}
       assigneeLabels={assigneeLabels}
+      properties={properties}
     />
   )
 }

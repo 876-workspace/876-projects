@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   listStates: vi.fn(),
+  listProjects: vi.fn(),
   loadMembers: vi.fn(),
   update: vi.fn(),
 }))
@@ -13,6 +14,7 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     issues: { list: mocks.listIssues },
     workflowStates: { list: mocks.listStates },
+    projects: { list: mocks.listProjects },
   },
 }))
 vi.mock('@/features/projects/member-labels', () => ({
@@ -62,6 +64,7 @@ function issue(overrides: Partial<Issue> = {}): Issue {
     relationCount: 0,
     dependencyCount: 0,
     position: 0,
+    revision: 0,
     labels: [],
     commentCount: 0,
     subIssueCount: 0,
@@ -90,6 +93,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
+  mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
 })
 
 describe('BoardData', () => {
@@ -110,5 +114,13 @@ describe('BoardData', () => {
     // Desktop columns and the stacked mobile groups both render; CSS
     // shows one tree per viewport.
     expect(screen.getAllByText('Ship the release').length).toBeGreaterThan(0)
+  })
+
+  it('exposes card actions in non-status groupings', async () => {
+    render(await BoardData({ query: {}, groupBy: 'priority' }))
+
+    expect(
+      screen.getAllByRole('button', { name: /actions for PROJ-1/i }).length
+    ).toBeGreaterThan(0)
   })
 })

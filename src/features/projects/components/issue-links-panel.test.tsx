@@ -66,7 +66,13 @@ const unrelated: WorkItemOption = {
   projectKey: 'OTHER',
 }
 const relations: RelationLink[] = [
-  { id: 'isr_1', type: 'relates-to', direction: 'outgoing', item: release },
+  {
+    id: 'isr_1',
+    type: 'relates-to',
+    directed: false,
+    direction: 'outgoing',
+    item: release,
+  },
 ]
 const dependencies: DependencyLink[] = [
   {
@@ -192,10 +198,17 @@ describe('IssueLinksPanel', () => {
   it('labels incoming blocks and duplicates links with their inverse relation', () => {
     renderLinks({
       relations: [
-        { id: 'isr_1', type: 'blocks', direction: 'incoming', item: migration },
+        {
+          id: 'isr_1',
+          type: 'blocks',
+          directed: false,
+          direction: 'incoming',
+          item: migration,
+        },
         {
           id: 'isr_2',
           type: 'duplicates',
+          directed: false,
           direction: 'incoming',
           item: release,
         },
@@ -204,6 +217,29 @@ describe('IssueLinksPanel', () => {
     expect(
       screen.getByRole('heading', { name: 'Blocked by' })
     ).toBeInTheDocument()
+    expect(screen.getByText('Related duplicate')).toBeInTheDocument()
+  })
+
+  it('labels directed duplicates from both sides', () => {
+    renderLinks({
+      relations: [
+        {
+          id: 'isr_1',
+          type: 'duplicates',
+          directed: true,
+          direction: 'outgoing',
+          item: migration,
+        },
+        {
+          id: 'isr_2',
+          type: 'duplicates',
+          directed: true,
+          direction: 'incoming',
+          item: release,
+        },
+      ],
+    })
+    expect(screen.getByText('Duplicate of')).toBeInTheDocument()
     expect(screen.getByText('Duplicated by')).toBeInTheDocument()
   })
 

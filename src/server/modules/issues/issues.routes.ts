@@ -7,7 +7,10 @@ import { createCommentsRouter } from '../comments/comments.routes.js'
 import { createCustomFieldValuesRouter } from '../work-structure/work-structure.routes.js'
 import * as issueLinksController from './issue-links.controller.js'
 import * as controller from './issues.controller.js'
-import { issueTeamAuthorization } from './issue-team-authorization.js'
+import {
+  bulkIssueTeamAuthorization,
+  issueTeamAuthorization,
+} from './issue-team-authorization.js'
 
 export function createIssuesRouter(
   teamAuthorization: ReturnType<
@@ -58,6 +61,15 @@ export function createIssuesRouter(
     teamAuthorization,
     controller.create
   )
+  router.patch(
+    '/bulk',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.edit',
+    }),
+    bulkIssueTeamAuthorization(),
+    controller.bulkUpdate
+  )
   router.get(
     '/:issueRef',
     requireInternalKeyOrSession({
@@ -75,6 +87,33 @@ export function createIssuesRouter(
     }),
     teamAuthorization,
     controller.update
+  )
+  router.post(
+    '/:issueRef/sub-issues',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.create',
+    }),
+    teamAuthorization,
+    controller.createSubIssues
+  )
+  router.post(
+    '/:issueRef/reorder',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.edit',
+    }),
+    teamAuthorization,
+    controller.reorder
+  )
+  router.post(
+    '/:issueRef/mark-duplicate',
+    requireInternalKeyOrSession({
+      module: 'issues',
+      permission: 'issues.edit',
+    }),
+    teamAuthorization,
+    issueLinksController.markDuplicate
   )
   router.post(
     '/:issueRef/archive',

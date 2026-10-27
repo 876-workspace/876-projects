@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './issue-filters.js'
 export * from './brief-kind.js'
 export { create876ProjectsClient } from './client.js'
 export { create876ProjectsClient as createProjectsClient } from './client.js'
@@ -161,6 +162,9 @@ export {
   projectListSchema,
   issueSchema,
   issueListSchema,
+  bulkIssueListSchema,
+  bulkIssueOperationSchema,
+  bulkUpdateIssuesInputSchema,
   issueEventSchema,
   issueEventListSchema,
   ISSUE_RELATION_TYPES,
@@ -169,6 +173,8 @@ export {
   issueDependencyTypeSchema,
   issueRelationSchema,
   issueRelationListSchema,
+  markDuplicateResultSchema,
+  reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
   scheduleConstraintSchema,
@@ -584,6 +590,13 @@ export type {
   ListIssuesQuery,
   CreateIssueInput,
   UpdateIssueInput,
+  BulkIssueOperation,
+  BulkUpdateIssuesInput,
+  CreateSubIssuesInput,
+  ReorderIssueInput,
+  MarkDuplicateInput,
+  MarkDuplicateResult,
+  ReorderIssueResult,
   CreateIssueRelationInput,
   CreateIssueDependencyInput,
   UpdateIssueDependencyInput,

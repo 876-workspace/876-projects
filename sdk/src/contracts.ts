@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './issue-filters.js'
 export * from './brief-kind.js'
 export * from './types/external-work-item.js'
 export * from './project-identity.js'
@@ -185,6 +186,9 @@ export {
   projectListSchema,
   issueSchema,
   issueListSchema,
+  bulkIssueListSchema,
+  bulkIssueOperationSchema,
+  bulkUpdateIssuesInputSchema,
   issueEventSchema,
   issueEventListSchema,
   ISSUE_RELATION_TYPES,
@@ -193,6 +197,8 @@ export {
   issueDependencyTypeSchema,
   issueRelationSchema,
   issueRelationListSchema,
+  markDuplicateResultSchema,
+  reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
   scheduleConstraintSchema,
@@ -463,6 +469,13 @@ export type {
   ListIssuesQuery,
   CreateIssueInput,
   UpdateIssueInput,
+  BulkIssueOperation,
+  BulkUpdateIssuesInput,
+  CreateSubIssuesInput,
+  ReorderIssueInput,
+  MarkDuplicateInput,
+  MarkDuplicateResult,
+  ReorderIssueResult,
   CreateIssueRelationInput,
   CreateIssueDependencyInput,
   UpdateIssueDependencyInput,

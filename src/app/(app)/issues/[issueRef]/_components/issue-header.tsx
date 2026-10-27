@@ -4,6 +4,7 @@ import { formatIssuePriority } from '@876/projects/issue-state'
 import { ArrowLeft, Pencil } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
 
+import { IssueTitleEditor } from '@/features/projects/components/issue-title-editor'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { StatusDot } from '@/design-system/data/status-dot'
 
@@ -16,6 +17,8 @@ export type IssueHeaderProps = {
   detailsTrigger?: ReactNode
   parentIssue?: Issue | null
   issuesHref?: string
+  canEdit?: boolean
+  revision?: number
 }
 
 /**
@@ -31,6 +34,8 @@ export function IssueHeader({
   detailsTrigger,
   parentIssue,
   issuesHref = '/issues',
+  canEdit = false,
+  revision = issue.revision,
 }: IssueHeaderProps) {
   return (
     <header>
@@ -53,12 +58,16 @@ export function IssueHeader({
       </p>
       <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-[1_1_28rem]">
-          <h1
-            title={issue.title}
-            className="text-fg line-clamp-3 text-xl leading-7 font-medium tracking-[-0.02em]"
-          >
-            {issue.title}
-          </h1>
+          {canEdit ? (
+            <IssueTitleEditor issue={issue} revision={revision} />
+          ) : (
+            <h1
+              title={issue.title}
+              className="text-fg line-clamp-3 text-xl leading-7 font-medium tracking-[-0.02em]"
+            >
+              {issue.title}
+            </h1>
+          )}
           <div className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-fg-muted text-caption font-mono">
               {issue.identifier}

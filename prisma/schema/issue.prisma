@@ -29,6 +29,7 @@ model Issue {
   plannedFinishDate BigInt? @map("planned_finish_date")
   plannedDurationMinutes Int? @map("planned_duration_minutes")
   position       Int     @default(0)
+  revision       Int     @default(0)
   clientVisible  Boolean @default(false) @map("client_visible")
   startedAt      BigInt? @map("started_at")
   completedAt    BigInt? @map("completed_at")
@@ -138,6 +139,7 @@ model IssueRelation {
   sourceIssueId String  @map("source_issue_id")
   targetIssueId String  @map("target_issue_id")
   type          String // relates-to|duplicates|blocks
+  directed      Boolean @default(false)
   createdBy     String? @map("created_by")
   createdAt     BigInt  @map("created_at")
 

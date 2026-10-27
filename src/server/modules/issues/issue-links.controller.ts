@@ -6,10 +6,12 @@ import {
   createIssueRelationBodySchema,
   issueLinkIdParamsSchema,
   issueLinkParamsSchema,
+  markDuplicateBodySchema,
   scheduleSuggestionBodySchema,
   updateIssueDependencyBodySchema,
 } from './issue-links.schemas.js'
 import * as service from './issue-links.service.js'
+import { mutationContext } from './issues.controller.js'
 
 export async function listRelations(req: Request, res: Response) {
   const params = issueLinkParamsSchema.parse(req.params)
@@ -27,7 +29,8 @@ export async function createRelation(req: Request, res: Response) {
     await service.createRelation(
       params.organizationId,
       params.issueRef,
-      createIssueRelationBodySchema.parse(req.body)
+      createIssueRelationBodySchema.parse(req.body),
+      mutationContext(req, res).actor
     ),
     201
   )
@@ -40,7 +43,22 @@ export async function removeRelation(req: Request, res: Response) {
     await service.removeRelation(
       params.organizationId,
       params.issueRef,
-      params.id
+      params.id,
+      mutationContext(req, res).actor
+    )
+  )
+}
+
+export async function markDuplicate(req: Request, res: Response) {
+  const params = issueLinkParamsSchema.parse(req.params)
+  const body = markDuplicateBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.markDuplicate(
+      params.organizationId,
+      params.issueRef,
+      body,
+      mutationContext(req, res).actor
     )
   )
 }
@@ -60,7 +78,8 @@ export async function createDependency(req: Request, res: Response) {
     await service.createDependency(
       params.organizationId,
       params.issueRef,
-      createIssueDependencyBodySchema.parse(req.body)
+      createIssueDependencyBodySchema.parse(req.body),
+      mutationContext(req, res).actor
     ),
     201
   )
@@ -74,7 +93,8 @@ export async function updateDependency(req: Request, res: Response) {
       params.organizationId,
       params.issueRef,
       params.id,
-      updateIssueDependencyBodySchema.parse(req.body)
+      updateIssueDependencyBodySchema.parse(req.body),
+      mutationContext(req, res).actor
     )
   )
 }
@@ -86,7 +106,8 @@ export async function removeDependency(req: Request, res: Response) {
     await service.removeDependency(
       params.organizationId,
       params.issueRef,
-      params.id
+      params.id,
+      mutationContext(req, res).actor
     )
   )
 }

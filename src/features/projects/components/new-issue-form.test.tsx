@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   }),
 }))
 
-import { NewIssueForm } from './new-issue-form.js'
+import { NewIssueForm } from './issue-form.js'
 
 const bugType: WorkItemType = {
   object: 'projects.work-item-type',

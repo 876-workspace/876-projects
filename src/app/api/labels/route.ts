@@ -4,6 +4,7 @@ import { apiJson } from '@876/projects/shared/core/api'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
@@ -19,6 +20,26 @@ const createLabelSchema = z.strictObject({
     .optional(),
   description: z.string().trim().max(500).nullable().optional(),
 })
+
+export async function GET() {
+  const auth: ApiContext = await requireApiAccess({
+    module: 'issues',
+    permission: 'labels.view',
+  })
+  if (auth.response) return auth.response
+
+  const result = await projects.labels.list(auth.orgId)
+  if (result.error || !result.data)
+    return apiJson(
+      { error: result.error?.message ?? 'Labels could not be loaded.' },
+      { status: projectsErrorStatus(result.error?.code ?? '') }
+    )
+
+  return apiJson(
+    { data: result.data },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
+}
 
 export async function POST(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({

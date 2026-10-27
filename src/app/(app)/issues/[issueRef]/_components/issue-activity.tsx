@@ -1,18 +1,12 @@
 import type { IssueEvent } from '@876/projects/contracts'
 import { formatDateTime } from '@/features/projects/format-date'
+import { issueEventActor, issueEventText } from '@/features/projects/issue-timeline'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   ProjectsSection,
   ProjectsSectionHeader,
 } from '@/design-system/primitives/projects-section-header'
-
-function formatEventType(type: string): string {
-  return type
-    .replaceAll('_', ' ')
-    .replaceAll('-', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
 
 /**
  * Projects-native issue activity timeline. Replaces the shared
@@ -39,37 +33,9 @@ export function IssueActivityTimeline({
                 <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                 <p className="text-fg text-small min-w-0">
                   <span className="font-medium">
-                    {event.actorType === 'agent'
-                      ? `${event.actorId ?? 'Agent'} (AI)`
-                      : event.actorType === 'system'
-                        ? (event.actorId ?? 'System')
-                        : event.actorUserId
-                          ? (userLabels[event.actorUserId] ?? event.actorUserId)
-                          : 'System'}
+                    {issueEventActor(event, userLabels)}
                   </span>{' '}
-                  {event.type === 'created' ||
-                  event.type === 'issue_created' ? (
-                    'created this issue'
-                  ) : (event.type === 'status_changed' ||
-                      event.type === 'status-changed') &&
-                    event.fromValue &&
-                    event.toValue ? (
-                    <>
-                      moved this from{' '}
-                      <span className="font-medium">{event.fromValue}</span> to{' '}
-                      <span className="font-medium">{event.toValue}</span>
-                    </>
-                  ) : (
-                    formatEventType(event.type).toLowerCase()
-                  )}
-                  {event.type !== 'status-changed' &&
-                  event.type !== 'status_changed' &&
-                  event.type !== 'created' &&
-                  (event.fromValue || event.toValue) ? (
-                    <span className="text-fg-muted">
-                      : {event.fromValue ?? 'None'} → {event.toValue ?? 'None'}
-                    </span>
-                  ) : null}
+                  {issueEventText(event)}
                 </p>
                 <time
                   className="text-fg-muted text-caption sm:text-right"

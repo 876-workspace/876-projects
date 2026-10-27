@@ -1,6 +1,12 @@
 import {
+  DEFAULT_ISSUE_DISPLAY,
+  ISSUE_DISPLAY_GROUPS,
   ISSUE_ORDERS,
   ISSUE_PRIORITIES,
+  createIssueDisplayState,
+  decodeIssueDisplayParam,
+  decodeIssueFilterParam,
+  type IssueDisplayState,
   type IssueOrder,
   type IssuePriority,
 } from '@876/projects/contracts'
@@ -11,15 +17,7 @@ import type {
   ParsedIssueFilters,
 } from '@/types/issues'
 
-const GROUPS: readonly IssueGroupBy[] = [
-  'none',
-  'status',
-  'project',
-  'priority',
-  'assignee',
-  'type',
-  'goal',
-]
+const GROUPS: readonly IssueGroupBy[] = ISSUE_DISPLAY_GROUPS
 
 function trimmed(value?: string): string | undefined {
   const result = value?.trim()
@@ -45,6 +43,11 @@ function isWorkflowStateKey(value?: string): value is string {
   return Boolean(value && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value))
 }
 
+/**
+ * Small filters stay readable. A builder filter travels as one base64url `f`
+ * parameter; every decoder failure is treated as "no AST filter", so a broken
+ * or hand-edited link never crashes the page.
+ */
 export function parseIssueFilters(
   params: IssueSearchParams,
   defaultGroup: IssueGroupBy = 'none'
@@ -60,8 +63,27 @@ export function parseIssueFilters(
   const label = trimmed(params.label)
   const status = trimmed(params.status)
   const priority = trimmed(params.priority)
-  const order = trimmed(params.order)
-  const group = trimmed(params.group)
+  const orderParam = trimmed(params.order)
+  const groupParam = trimmed(params.group)
+  const fParam = trimmed(params.f)
+  const dParam = trimmed(params.d)
+  const filter = fParam
+    ? (decodeIssueFilterParam(fParam) ?? undefined)
+    : undefined
+  const storedDisplay = dParam
+    ? (decodeIssueDisplayParam(dParam) ?? null)
+    : null
+  const groupBy = isGroup(groupParam)
+    ? groupParam
+    : (storedDisplay?.group ?? defaultGroup)
+  const order = isOrder(orderParam)
+    ? orderParam
+    : storedDisplay?.order
+  const display: IssueDisplayState = createIssueDisplayState({
+    ...(storedDisplay ?? {}),
+    group: groupBy,
+    order: order ?? DEFAULT_ISSUE_DISPLAY.order,
+  })
 
   return {
     query: {
@@ -72,10 +94,11 @@ export function parseIssueFilters(
       label,
       status: isWorkflowStateKey(status) ? status : undefined,
       priority: isPriority(priority) ? priority : undefined,
-      order: isOrder(order) ? order : undefined,
+      order,
       includeArchived: params.archived === 'true',
       startingAfter: trimmed(params.cursor),
       limit: 25,
+      ...(filter ? { filter } : {}),
     },
     values: {
       ...(params.view ? { view: params.view } : {}),
@@ -87,9 +110,13 @@ export function parseIssueFilters(
       label,
       status: isWorkflowStateKey(status) ? status : undefined,
       priority: isPriority(priority) ? priority : undefined,
-      order: isOrder(order) ? order : undefined,
-      group: isGroup(group) ? group : defaultGroup,
+      order,
+      group: groupBy,
+      ...(filter ? { f: params.f } : {}),
+      ...(storedDisplay ? { d: params.d } : {}),
     },
-    groupBy: isGroup(group) ? group : defaultGroup,
+    groupBy,
+    filter,
+    display,
   }
 }

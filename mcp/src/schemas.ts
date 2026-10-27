@@ -15,6 +15,9 @@ import {
   healthReportSchema,
   issueEventSchema,
   issueDependencySchema,
+  issueRelationSchema,
+  issueRelationTypeSchema,
+  markDuplicateResultSchema,
   issueDependencyTypeSchema,
   issueDependencyViewSchema,
   issueOrderSchema,
@@ -503,6 +506,33 @@ export const issueDependencyCreateSchema = z
   })
   .strict()
 
+export const issueRelationCreateSchema = z
+  .object({
+    issue: z.string().trim().min(1).describe('Source issue ID or identifier.'),
+    targetIssueId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Target issue ID or identifier.'),
+    type: issueRelationTypeSchema.describe('Relation type to create.'),
+  })
+  .strict()
+
+export const issueLinkDeleteSchema = z
+  .object({
+    issue: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Issue ID or identifier that owns the link.'),
+    id: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('ID of the relation or dependency to remove.'),
+  })
+  .strict()
+
 export const issueCreateSchema = z
   .object({
     titleSource: z
@@ -710,6 +740,14 @@ export const issueUpdateSchema = z
       .describe(
         'Updated list of label names or IDs to replace existing labels.'
       ),
+    expectedRevision: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'Revision this update was based on. The update is rejected with a 409 conflict when the issue has changed.'
+      ),
   })
   .strict()
 
@@ -878,9 +916,7 @@ export const goalsListSchema = z
     status: z
       .enum(['open', 'completed', 'canceled'])
       .optional()
-      .describe(
-        'Optional goal status filter (open, completed, canceled).'
-      ),
+      .describe('Optional goal status filter (open, completed, canceled).'),
   })
   .strict()
 
@@ -1480,6 +1516,38 @@ export const issueDependencyCreateOutputSchema = z.object({
   dependency: issueDependencySchema,
 })
 
+export const issueRelationCreateOutputSchema = z.object({
+  relation: issueRelationSchema,
+})
+export const issueLinkDeleteOutputSchema = z.object({
+  deleted: deletedPayloadSchema,
+})
+
+export const issueMarkDuplicateSchema = z
+  .object({
+    issue: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Issue ID or identifier that is the duplicate.'),
+    canonicalIssueRef: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Issue ID or identifier of the canonical issue.'),
+    expectedRevision: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('Revision the duplicate was read at, to reject a stale mark.'),
+  })
+  .strict()
+
+export const issueMarkDuplicateOutputSchema = z.object({
+  result: markDuplicateResultSchema,
+})
+
 export const issueDevelopmentLinkSchema = z
   .object({
     ref: z
@@ -1555,12 +1623,16 @@ export const issueDevelopmentLinksOutputSchema = z.object({
 
 export const issueCreateOutputSchema = z.object({
   issue: issueSchema,
-  lints: z.array(z.object({ code: z.string(), message: z.string() }).passthrough()),
+  lints: z.array(
+    z.object({ code: z.string(), message: z.string() }).passthrough()
+  ),
 })
 
 export const issueUpdateOutputSchema = z.object({
   issue: issueSchema,
-  lints: z.array(z.object({ code: z.string(), message: z.string() }).passthrough()),
+  lints: z.array(
+    z.object({ code: z.string(), message: z.string() }).passthrough()
+  ),
 })
 
 export const issueCommentOutputSchema = z.object({
@@ -2760,7 +2832,9 @@ export const briefsListSchema = z
   .strict()
 export const briefsCreateSchema = z
   .object({
-    kind: briefKindSchema.optional().describe('Work kind; defaults to implementation.'),
+    kind: briefKindSchema
+      .optional()
+      .describe('Work kind; defaults to implementation.'),
     run: deliveryRunRef('The Run ID.'),
     key: z
       .string()
@@ -2824,7 +2898,9 @@ export const briefsGetSchema = z
   .strict()
 export const briefsUpdateSchema = z
   .object({
-    kind: briefKindSchema.optional().describe('New work kind, before the brief starts.'),
+    kind: briefKindSchema
+      .optional()
+      .describe('New work kind, before the brief starts.'),
     brief: deliveryRunRef('The Brief ID.'),
     title: deliveryTitleField('New brief title.'),
     objective: z

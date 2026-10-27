@@ -24,6 +24,7 @@ const sampleType = {
   description: null,
   isDefault: true,
   position: 0,
+  revision: 0,
   archivedAt: null,
   createdAt: 1700000000,
   updatedAt: 1700000000,
@@ -62,6 +63,7 @@ function makeIssue(overrides?: Partial<Issue>): Issue {
     estimate: 3,
     dueDate: 1720000000,
     position: 1,
+    revision: 0,
     labels: [
       {
         object: 'projects.label',

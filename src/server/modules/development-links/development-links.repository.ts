@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
+import { appendOutboxEvent } from '../automation/index.js'
 
 export async function findRunPullRequest(
   tenantId: string,
@@ -207,6 +208,45 @@ export async function upsert(
     },
   })
   return toRow(row as PrismaDevelopmentLinkRow)
+}
+
+export async function upsertGitHub(
+  params: CreateDevelopmentLinkParams,
+  organizationId: string,
+  trigger?: 'development.pull-request.opened' | 'development.pull-request.merged'
+): Promise<DevelopmentLinkRow> {
+  return prisma.$transaction(async (tx) => {
+    const key = {
+      workItemId: params.workItemId,
+      kind: params.kind,
+      externalId: params.externalId,
+    }
+    const existing = await tx.workItemDevelopmentLink.findUnique({
+      where: { workItemId_kind_externalId: key },
+    })
+    const row = await tx.workItemDevelopmentLink.upsert({
+      where: { workItemId_kind_externalId: key },
+      create: { ...params, metadata: toInputJson(params.metadata) },
+      update: {
+        url: params.url,
+        label: params.label,
+        state: params.state,
+        repositoryId: params.repositoryId,
+        metadata: toInputJson(params.metadata),
+        updatedAt: params.updatedAt,
+      },
+    })
+    if (trigger && existing?.state !== params.state) {
+      await appendOutboxEvent(tx, {
+        tenantId: params.tenantId,
+        type: trigger,
+        subjectType: 'work-item',
+        subjectId: params.workItemId,
+        payload: { organizationId, developmentLinkId: row.id, repositoryId: params.repositoryId, url: params.url },
+      })
+    }
+    return toRow(row as PrismaDevelopmentLinkRow)
+  })
 }
 
 export async function update(

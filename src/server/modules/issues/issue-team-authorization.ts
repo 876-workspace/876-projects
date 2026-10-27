@@ -32,6 +32,30 @@ export type IssueTeamIdentity = {
   flags: Awaited<ReturnType<typeof resolveTeamFlags>>
 }
 
+export async function canBulkEditIssue(
+  identity: IssueTeamIdentity,
+  issue: { teamId?: string | null }
+): Promise<boolean> {
+  return Boolean(issue.teamId && await canEditTeamIssue(identity.principal, issue.teamId))
+}
+
+export function bulkIssueTeamAuthorization(): RequestHandler {
+  return async (req, res, next) => {
+    try {
+      const identity = await resolveIssueTeamIdentity(req, res)
+      if (identity)
+        (res.locals as Record<string, unknown>).bulkIssueTeamIdentity = identity
+      next()
+    } catch (error) {
+      if (error instanceof SessionIdentityUnavailable)
+        return sendProjectsError(res, 'projects/identity-unavailable')
+      if (error instanceof TeamOperationError)
+        return sendProjectsError(res, error.code)
+      next(error)
+    }
+  }
+}
+
 function routeParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value
 }

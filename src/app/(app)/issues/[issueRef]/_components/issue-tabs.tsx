@@ -15,11 +15,9 @@ import {
 
 export function IssueTabs({
   issueRef,
-  commentCount,
   canViewDelivery,
 }: {
   issueRef: string
-  commentCount: number
   canViewDelivery: boolean
 }) {
   const pathname = usePathname()
@@ -29,24 +27,10 @@ export function IssueTabs({
     ...(canViewDelivery
       ? [{ label: 'Runs', href: `${base}/runs` }]
       : []),
-    {
-      label: (
-        <span className="inline-flex items-center gap-1.5">
-          Comments
-          {commentCount > 0 ? (
-            <span className="bg-surface-2 text-fg-muted rounded-full px-1.5 py-0.5 text-[10.5px] tabular-nums">
-              {commentCount}
-            </span>
-          ) : null}
-        </span>
-      ),
-      href: `${base}/discussion`,
-    },
-    { label: 'Activity', href: `${base}/activity` },
     { label: 'Files', href: `${base}/files` },
   ]
-  const primaryTabs = tabs.slice(0, canViewDelivery ? 3 : 2)
-  const moreTabs = tabs.slice(canViewDelivery ? 3 : 2)
+  const primaryTabs = tabs.slice(0, canViewDelivery ? 2 : 1)
+  const moreTabs = tabs.slice(canViewDelivery ? 2 : 1)
   const moreActive = moreTabs.some((tab) => isProjectsTabActive(tab, pathname))
 
   return (

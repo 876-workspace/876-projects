@@ -80,6 +80,29 @@ describe('IssueStatusSelect', () => {
     )
   })
 
+  it('sends the issue revision with the status change', async () => {
+    render(
+      <IssueStatusSelect
+        issueRef="PROJ-1"
+        currentStatus="todo"
+        statuses={STATUSES}
+        canEdit
+        revision={5}
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Status'), {
+      target: { value: 'done' },
+    })
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith('PROJ-1', {
+        status: 'done',
+        expectedRevision: 5,
+      })
+    )
+  })
+
   it('shows an AppError and a comment field when a comment is required', async () => {
     renderSelect()
     mocks.update.mockResolvedValue({

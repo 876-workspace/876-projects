@@ -8,6 +8,7 @@ export type IssueRelationRow = {
   sourceIssueId: string
   targetIssueId: string
   type: string
+  directed?: boolean
   createdBy: string | null
   createdAt: Timestamp
 }
@@ -19,6 +20,7 @@ export type SerializedIssueRelation = {
   sourceIssueId: string
   targetIssueId: string
   type: string
+  directed: boolean
   createdBy: string | null
   createdAt: number
 }
@@ -33,6 +35,7 @@ export function serializeIssueRelation(
     sourceIssueId: row.sourceIssueId,
     targetIssueId: row.targetIssueId,
     type: row.type,
+    directed: row.directed ?? false,
     createdBy: row.createdBy,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }

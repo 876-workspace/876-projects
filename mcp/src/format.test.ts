@@ -42,6 +42,7 @@ const sampleType = {
   description: null,
   isDefault: true,
   position: 0,
+  revision: 0,
   archivedAt: null,
   createdAt: 1788400000,
   updatedAt: 1788400000,
@@ -58,6 +59,7 @@ const sampleState = {
   description: null,
   isDefault: false,
   position: 2,
+  revision: 0,
   archivedAt: null,
   createdAt: 1788400000,
   updatedAt: 1788400000,
@@ -94,6 +96,7 @@ const sampleIssue: Issue = {
   relationCount: 0,
   dependencyCount: 0,
   position: 1,
+  revision: 0,
   labels: [
     {
       object: 'projects.label',
@@ -178,6 +181,7 @@ describe('format', () => {
       relationCount: 0,
       dependencyCount: 0,
       position: 0,
+      revision: 0,
       labels: [],
       commentCount: 0,
       subIssueCount: 0,

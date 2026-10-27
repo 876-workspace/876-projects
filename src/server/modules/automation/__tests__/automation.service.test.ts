@@ -129,6 +129,16 @@ describe('createRule', () => {
     actions: [{ type: 'notify' as const, userId: 'user_1', title: 'Done' }],
   }
 
+  it('keeps new PR status rules disabled until explicitly enabled', async () => {
+    const result = await service.createRule('org_1', {
+      ...body,
+      trigger: 'development.pull-request.opened',
+      actions: [{ type: 'set-field', fieldKey: 'state', value: 'in-review' }],
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createRule).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, trigger: 'development.pull-request.opened' }))
+  })
+
   it('seals the webhook secret and never serializes it', async () => {
     const result = await service.createRule('org_1', {
       ...body,

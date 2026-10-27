@@ -9,6 +9,7 @@ import {
   ProjectsSectionHeader,
 } from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { IssueAgentWorkSummary } from '@/features/projects/components/issue-agent-work-summary'
 
 const RUN_TONE: Record<Run['status'], StatusTone> = {
   proposed: 'neutral',
@@ -52,6 +53,13 @@ export async function IssueImplementationData({
   const trackingContext = latestRunIsTerminal
     ? await projects.delivery.runs.compactContext(orgId, latestRun.id)
     : null
+  const agentWork = await Promise.all(runs.slice(0, 5).map(async (run) => {
+    const [executions, tasks] = await Promise.all([
+      projects.delivery.executions.list(orgId, run.id),
+      projects.delivery.tasks.list(orgId, run.id),
+    ])
+    return { runId: run.id, executions: executions.data?.data ?? [], tasks: tasks.data?.data ?? [] }
+  }))
   if (runs.length === 0)
     return (
       <ProjectsSection aria-label="Runs" className="min-w-0">
@@ -110,6 +118,10 @@ export async function IssueImplementationData({
                   {run.completionSummary}
                 </p>
               ) : null}
+              <IssueAgentWorkSummary
+                executions={agentWork.find((entry) => entry.runId === run.id)?.executions ?? []}
+                tasks={agentWork.find((entry) => entry.runId === run.id)?.tasks ?? []}
+              />
               <Link
                 href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
                 className="focus-visible:outline-info text-fg text-small mt-2 inline-flex min-h-8 items-center rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"

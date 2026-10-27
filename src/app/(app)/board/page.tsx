@@ -11,6 +11,7 @@ import {
   loadWorkflowStateOptions,
   resolveIssueStatus,
 } from '@/features/projects/workflow-state-options'
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -28,13 +29,17 @@ export const metadata: Metadata = { title: 'Board' }
 type Props = { searchParams: Promise<IssueSearchParams> }
 
 export default async function BoardPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'issues', permission: 'issues.view' })
-  const { orgId } = await requireProjectsContext()
+  const access = await requireAppAccess({
+    module: 'issues',
+    permission: 'issues.view',
+  })
+  const { orgId, userId } = await requireProjectsContext()
   const filters = parseIssueFilters(await searchParams)
   // The board always groups: an ungrouped URL renders the status columns,
   // so the filter reflects that instead of a blank selection.
   const groupBy: IssueGroupBy =
     filters.groupBy === 'none' ? 'status' : filters.groupBy
+  const display = { ...filters.display, group: groupBy }
   const [stateOptions, projectList, labelList, memberResult] =
     await Promise.all([
       loadWorkflowStateOptions(orgId),
@@ -100,7 +105,16 @@ export default async function BoardPage({ searchParams }: Props) {
           projects={projectList.data?.data ?? []}
           labels={labelList.data?.data ?? []}
           members={memberOptions}
+          states={stateOptions.states.map((state) => ({
+            key: state.key,
+            label: state.name,
+          }))}
+          filter={filters.filter}
+          display={display}
+          orgId={orgId}
+          userId={userId}
           allowUngrouped={false}
+          canCreate={canAccess(access, 'issues.create')}
         />
       </div>
       {chromeError ? (
@@ -124,7 +138,7 @@ export default async function BoardPage({ searchParams }: Props) {
           </div>
         }
       >
-        <BoardData query={query} groupBy={filters.groupBy} />
+        <BoardData query={query} groupBy={filters.groupBy} display={display} />
       </Suspense>
     </div>
   )

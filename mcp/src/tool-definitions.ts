@@ -55,6 +55,10 @@ import {
   handleIssueBrief,
   handleIssueDependenciesList,
   handleIssueDependencyCreate,
+  handleIssueDependencyDelete,
+  handleIssueRelationCreate,
+  handleIssueRelationDelete,
+  handleIssueMarkDuplicate,
   handleIssueDevelopmentLink,
   handleIssueDevelopmentLinks,
   handleIssuesList,
@@ -182,6 +186,12 @@ import {
   issueDependenciesListSchema,
   issueDependencyCreateOutputSchema,
   issueDependencyCreateSchema,
+  issueRelationCreateOutputSchema,
+  issueRelationCreateSchema,
+  issueMarkDuplicateOutputSchema,
+  issueMarkDuplicateSchema,
+  issueLinkDeleteOutputSchema,
+  issueLinkDeleteSchema,
   issueDevelopmentLinkOutputSchema,
   issueDevelopmentLinkSchema,
   issueDevelopmentLinksOutputSchema,
@@ -460,6 +470,62 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleIssueDependencyCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'issue_dependency_delete',
+    {
+      description:
+        'Remove an issue dependency by its ID. Requires issue.update permission.',
+      inputSchema: issueLinkDeleteSchema,
+      outputSchema: issueLinkDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueDependencyDelete(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'issue_relation_create',
+    {
+      description:
+        'Add a related, duplicate or blocking issue relation. Requires issue.update permission.',
+      inputSchema: issueRelationCreateSchema,
+      outputSchema: issueRelationCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueRelationCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'issue_relation_delete',
+    {
+      description:
+        'Remove an issue relation by its ID. Requires issue.update permission.',
+      inputSchema: issueLinkDeleteSchema,
+      outputSchema: issueLinkDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueRelationDelete(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'issue_mark_duplicate',
+    {
+      description:
+        'Mark one existing issue as a duplicate of a canonical issue. Creates a directed duplicate relation, moves the duplicate to the tenant canceled state when one exists, records activity on both issues, and never deletes either issue. Requires issue.update permission.',
+      inputSchema: issueMarkDuplicateSchema,
+      outputSchema: issueMarkDuplicateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueMarkDuplicate(client, config, args)
     )
   )
 
@@ -1265,7 +1331,8 @@ export function registerProjectTools(
   server.registerTool(
     'briefs_get',
     {
-      description: 'Retrieve one Brief with its kind, scope and status. Delegates use brief_context for the complete assignment and report contract.',
+      description:
+        'Retrieve one Brief with its kind, scope and status. Delegates use brief_context for the complete assignment and report contract.',
       inputSchema: briefsGetSchema,
       outputSchema: briefOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1277,7 +1344,8 @@ export function registerProjectTools(
   server.registerTool(
     'briefs_update',
     {
-      description: 'Update a Brief, including its kind before execution starts. Requires the projects:write scope.',
+      description:
+        'Update a Brief, including its kind before execution starts. Requires the projects:write scope.',
       inputSchema: briefsUpdateSchema,
       outputSchema: briefOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

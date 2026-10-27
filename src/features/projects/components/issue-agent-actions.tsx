@@ -3,12 +3,12 @@
 import { ChevronDown, Copy } from '@/components/ui/icons'
 import {
   DropdownMenu,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/components/dropdown-menu'
 import { useState, type ReactElement } from 'react'
 
 import { formatAgentPrompt } from '@876/projects/agent-brief'
+import { issueBranchName } from '@/features/projects/branch-name'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsMenuContent,
@@ -57,6 +57,12 @@ export function IssueAgentActions({
         className={menuItemsClassName}
       >
         Copy link
+      </ProjectsMenuItem>
+      <ProjectsMenuItem
+        onClick={() => void copy('Copied branch name', issueBranchName(issueRef, title))}
+        className={menuItemsClassName}
+      >
+        Copy branch name
       </ProjectsMenuItem>
       <ProjectsMenuItem
         onClick={() => void copy('Copied full brief', brief)}

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   listFiles: vi.fn(),
   connections: vi.fn(),
   merge: vi.fn(),
+  linkDevelopment: vi.fn(),
   resolveRun: vi.fn(),
   resolveOrganizationId: vi.fn(),
   reconcilePostMerge: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../external-work-items.repository.js', () => ({
 vi.mock('../../development-links/index.js', async (original) => ({
   ...(await original<typeof import('../../development-links/index.js')>()),
   reconcileSignedMerge: mocks.merge,
+  linkGitHubDevelopmentObject: mocks.linkDevelopment,
 }))
 vi.mock('../github-change-set.js', async (original) => ({
   ...(await original<typeof import('../github-change-set.js')>()),
@@ -241,6 +243,74 @@ describe('GitHub signed inbound issue events', () => {
         '877',
         payload,
         'pull-request-updated'
+      )
+    }
+  )
+
+  it('queues issue identifiers from a PR body instead of the body itself', async () => {
+    const payload = {
+      action: 'opened',
+      installation: { id: 7 },
+      repository: { id: 88 },
+      pull_request: {
+        number: 878,
+        html_url: 'https://github.com/org/repo/pull/878',
+        title: 'Inline editing',
+        body: 'Private notes. Closes PROJ-34 and relates to proj-12.',
+      },
+    }
+    const value = JSON.stringify(payload)
+    const response = await call('/webhooks/github', 'POST', value, {
+      'x-github-event': 'pull_request',
+      'x-github-delivery': 'scope-878',
+      'x-hub-signature-256': signature(value),
+    })
+    expect(response.status).toBe(202)
+    const queued = mocks.enqueue.mock.calls.at(-1)?.[4] as {
+      pull_request: Record<string, unknown>
+    }
+    expect(queued.pull_request).not.toHaveProperty('body')
+    expect(queued.pull_request.mentions).toEqual(['PROJ-34', 'PROJ-12'])
+  })
+
+  it.each([
+    ['opened', 'development.pull-request.opened'],
+    ['synchronize', undefined],
+  ])(
+    'links a queued PR %s and only fires the opened trigger on open',
+    async (action, trigger) => {
+      const payload = {
+        action,
+        installation: { id: 7 },
+        repository: { id: 88 },
+        pull_request: {
+          number: 879,
+          html_url: 'https://github.com/org/repo/pull/879',
+          title: 'PROJ-34 inline editing',
+        },
+      }
+      const connection = { tenantId: 'tenant1', repositoryId: 'repo1' }
+      mocks.pending.mockResolvedValue([
+        {
+          deliveryId: 'scope-879',
+          eventKind: 'pull-request-updated',
+          installationId: '7',
+          githubRepositoryId: '88',
+          payload,
+          attempts: 0,
+        },
+      ])
+      mocks.connections.mockResolvedValue([connection])
+      const response = await call(
+        '/internal/github/webhooks/process',
+        'GET',
+        undefined,
+        { authorization: cronAuthorization }
+      )
+      expect(response.status).toBe(200)
+      expect(mocks.linkDevelopment).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({ kind: 'pull-request', trigger })
       )
     }
   )

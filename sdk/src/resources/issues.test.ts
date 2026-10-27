@@ -70,6 +70,7 @@ const sampleIssue: Issue = {
   relationCount: 0,
   dependencyCount: 0,
   position: 100,
+  revision: 0,
   labels: [],
   commentCount: 0,
   subIssueCount: 0,
@@ -246,6 +247,39 @@ describe('resources — issues', () => {
     )
   })
 
+  it('list serialises the versioned filter as one JSON query parameter', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/v1/organizations/org_1/issues',
+      })
+    )
+
+    const filter = {
+      v: 1 as const,
+      root: {
+        kind: 'group' as const,
+        op: 'and' as const,
+        children: [
+          {
+            kind: 'condition' as const,
+            field: 'priority' as const,
+            operator: 'is' as const,
+            value: 'urgent',
+          },
+        ],
+      },
+    }
+    const result = await client.issues.list('org_1', { filter, limit: 25 })
+    expect(result.error).toBeNull()
+    const url = new URL(String(fetch.mock.calls[0][0]))
+    expect(url.searchParams.get('limit')).toBe('25')
+    expect(JSON.parse(url.searchParams.get('filter') ?? 'null')).toEqual(filter)
+  })
+
   it('retrieve preserves enriched work-structure fields', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleIssue))
 
@@ -355,6 +389,24 @@ describe('resources — issues', () => {
         },
         body: JSON.stringify(input),
       }
+    )
+  })
+
+  it('bulkUpdate sends selected revisions and parses the ordered list', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ object: 'list', data: [sampleIssue] })
+    )
+    const input = {
+      issueIds: ['iss_1'],
+      operations: [{ type: 'set-priority' as const, value: 'urgent' as const }],
+      expectedRevisions: { iss_1: 0 },
+    }
+    const result = await client.issues.bulkUpdate('org_1', input)
+    expect(result.error).toBeNull()
+    expect(result.data).toEqual({ object: 'list', data: [sampleIssue] })
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/issues/bulk',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify(input) })
     )
   })
 
@@ -497,5 +549,106 @@ describe('resources — issues', () => {
     const params = new URL(String(fetch.mock.calls[0][0])).searchParams
     expect(params.get('limit')).toBe('5')
     expect(params.get('starting_after')).toBe('event_previous')
+  })
+
+  it('creates sub-issues in one request', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse([
+        sampleIssue,
+        { ...sampleIssue, id: 'iss_2', identifier: 'CONSOLE-13' },
+      ])
+    )
+
+    const result = await client.issues.createSubIssues('org_1', 'CONSOLE-12', {
+      titles: ['First child', 'Second child'],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.map((issue) => issue.identifier)).toEqual([
+      'CONSOLE-12',
+      'CONSOLE-13',
+    ])
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/sub-issues',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ titles: ['First child', 'Second child'] }),
+      })
+    )
+  })
+
+  it('reorders an issue against its neighbours', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        issue: { ...sampleIssue, position: 2048 },
+        renumbered: true,
+      })
+    )
+
+    const result = await client.issues.reorder('org_1', 'CONSOLE-12', {
+      afterIssueRef: 'CONSOLE-10',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.renumbered).toBe(true)
+    expect(result.data?.issue.position).toBe(2048)
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/reorder',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ afterIssueRef: 'CONSOLE-10' }),
+      })
+    )
+  })
+
+  it('marks a duplicate through the directed duplicate route', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        relation: {
+          object: 'issue-relation',
+          id: 'isr_dup_1',
+          tenantId: 'ten_1',
+          sourceIssueId: 'iss_1',
+          targetIssueId: 'iss_2',
+          type: 'duplicates',
+          directed: true,
+          createdBy: 'usr_1',
+          createdAt: 1690000000,
+        },
+        duplicate: {
+          id: 'iss_1',
+          identifier: 'CONSOLE-12',
+          status: 'canceled',
+          revision: 3,
+        },
+        canonical: { id: 'iss_2', identifier: 'CONSOLE-13' },
+        statusChanged: true,
+        canceledStateKey: 'canceled',
+      })
+    )
+
+    const result = await client.issues.markDuplicate('org_1', 'CONSOLE-12', {
+      canonicalIssueRef: 'CONSOLE-13',
+      expectedRevision: 2,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      relation: { directed: true, type: 'duplicates' },
+      duplicate: { status: 'canceled', revision: 3 },
+      canonical: { identifier: 'CONSOLE-13' },
+      statusChanged: true,
+      canceledStateKey: 'canceled',
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/issues/CONSOLE-12/mark-duplicate',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          canonicalIssueRef: 'CONSOLE-13',
+          expectedRevision: 2,
+        }),
+      })
+    )
   })
 })

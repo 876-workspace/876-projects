@@ -790,6 +790,15 @@ export const PROJECTS_ERRORS = {
     message: 'These issues are already linked with that relation type.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-duplicate-invalid': {
+    message:
+      'That issue is already a duplicate of another issue and cannot be the canonical issue.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/issue-reorder-invalid': {
+    message: 'Choose a position between issues in the same list.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/issue-dependency-not-found': {
     message: 'The issue dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -837,6 +846,26 @@ export const PROJECTS_ERRORS = {
   'projects/invalid-request': {
     message: 'The request could not be processed.',
     httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/issue-parent-self': {
+    message: 'An issue cannot be its own parent.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/issue-parent-not-found': {
+    message: 'The parent issue could not be found or is archived.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/issue-parent-type-invalid': {
+    message: 'The parent issue must have a higher hierarchy level.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/issue-parent-team-mismatch': {
+    message: 'The parent and child issues must belong to the same Team.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/issue-parent-cycle': {
+    message: 'This parent would create an issue hierarchy cycle.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/unauthorized': {
     message: 'This request is missing valid credentials.',
@@ -1127,6 +1156,20 @@ export const PROJECTS_ERRORS = {
       'The plan changed since it was read. Re-read the plan and retry with the current revision.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-revision-conflict': {
+    message:
+      'The issue changed since it was read. Reload it and retry with the current revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/bulk-issue-update-invalid': {
+    message: 'One or more issues could not be updated.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/invalid-issue-filter': {
+    message:
+      'This issue filter is invalid. Remove the filter and try again.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/artifact-not-found': {
     message: 'The artifact could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -1212,14 +1255,14 @@ export type ProjectsError = {
   description?: string
   param?: string
   blockers?: CompletionBlocker[]
-  details?: Record<string, string | number | boolean | null>
+  details?: Record<string, unknown>
 }
 
 export type ErrorOptions = {
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
-  details?: Record<string, string | number | boolean | null>
+  details?: Record<string, unknown>
 }
 
 export function getError(

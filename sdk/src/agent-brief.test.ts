@@ -66,6 +66,7 @@ const issue: Issue = {
   relationCount: 0,
   dependencyCount: 0,
   position: 0,
+  revision: 0,
   labels: [
     {
       object: 'projects.label',

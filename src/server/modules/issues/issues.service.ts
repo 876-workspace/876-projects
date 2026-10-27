@@ -1,7 +1,9 @@
+import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import {
   authorizeIssueMutation,
   type IssueActor,
 } from './issue-authorization.js'
+import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
@@ -30,12 +32,17 @@ export function createIssueTransaction(
   return repository.createIssueTransaction(tx)
 }
 import {
+  bulkUpdateIssuesBodySchema,
   createIssueBodySchema,
+  createSubIssuesBodySchema,
+  reorderIssueBodySchema,
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import type {
+  BulkUpdateIssuesBody,
   CreateIssueBody,
   ListIssuesQuery,
+  ReorderIssueBody,
   UpdateIssueBody,
 } from './issues.schemas.js'
 import {
@@ -62,6 +69,7 @@ export type IssueMutationContext = {
   permissions?: string[]
   automationRuleId?: string
   causationDepth?: number
+  authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
 }
 
 function mutationActor(
@@ -112,6 +120,7 @@ function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
     'plannedFinishDate',
     'plannedDurationMinutes',
     'position',
+    'revision',
     'startedAt',
     'completedAt',
     'canceledAt',
@@ -229,19 +238,40 @@ async function resolveLabels(
   return resolvedIds
 }
 
-async function hasValidParentHierarchy(
+async function validateParentHierarchy(
   tenantId: string,
   parentIssueId: string | null,
-  childHierarchyLevel: number
-): Promise<boolean> {
-  if (parentIssueId === null) return true
+  childHierarchyLevel: number,
+  childTeamId?: string | null,
+  childIssueId?: string
+): Promise<ProjectsError | null> {
+  if (parentIssueId === null) return null
+  if (parentIssueId === childIssueId)
+    return getError('projects/issue-parent-self')
   const parent = await repository.retrieve(tenantId, parentIssueId)
-  if (!parent || parent.deletedAt !== null) return false
+  if (!parent || parent.deletedAt != null || parent.archivedAt != null)
+    return getError('projects/issue-parent-not-found')
+  if (parent.teamId && childTeamId && parent.teamId !== childTeamId)
+    return getError('projects/issue-parent-team-mismatch')
+  const seen = new Set<string>([parent.id])
+  let ancestorId = parent.parentIssueId
+  for (let depth = 0; ancestorId !== null && depth < 50; depth += 1) {
+    if (ancestorId === childIssueId || seen.has(ancestorId))
+      return getError('projects/issue-parent-cycle')
+    seen.add(ancestorId)
+    const ancestor = await repository.retrieve(tenantId, ancestorId)
+    if (!ancestor || ancestor.deletedAt != null || ancestor.archivedAt != null)
+      return getError('projects/issue-parent-not-found')
+    ancestorId = ancestor.parentIssueId
+  }
+  if (ancestorId !== null) return getError('projects/issue-parent-cycle')
   const parentType = await workStructure.resolveWorkItemTypeByKey(
     tenantId,
     parent.typeKey
   )
-  return parentType !== null && childHierarchyLevel < parentType.hierarchyLevel
+  if (!parentType || childHierarchyLevel >= parentType.hierarchyLevel)
+    return getError('projects/issue-parent-type-invalid')
+  return null
 }
 
 async function resolveCreateState(tenantId: string, status?: string) {
@@ -264,6 +294,54 @@ async function resolveCreateType(
   return workStructure.resolveDefaultWorkItemType(tenantId)
 }
 
+async function resolveChildWorkItemType(
+  organizationId: string,
+  tenantId: string,
+  parentTypeKey: string
+) {
+  const parentType = await workStructure.resolveWorkItemTypeByKey(
+    tenantId,
+    parentTypeKey
+  )
+  if (!parentType)
+    return { type: null, error: getError('projects/work-item-type-not-found') }
+  const types = await workStructure.listWorkItemTypes(organizationId)
+  if (types.error) return { type: null, error: types.error }
+  const [type] = types.data
+    .filter((candidate) => candidate.hierarchyLevel < parentType.hierarchyLevel)
+    .sort(
+      (a, b) =>
+        Number(b.isDefault) - Number(a.isDefault) ||
+        b.hierarchyLevel - a.hierarchyLevel ||
+        a.position - b.position ||
+        a.key.localeCompare(b.key)
+    )
+  if (!type)
+    return { type: null, error: getError('projects/issue-parent-type-invalid') }
+  return { type, error: null }
+}
+
+/**
+ * The filter schema already blocks translator-rejected shapes, but a
+ * translator failure is still a client filter problem: surface it as a 422
+ * instead of an unhandled 500.
+ */
+export function issueFilterTranslationError(
+  tenantId: string,
+  filter: IssueFilter
+): ProjectsError | null {
+  try {
+    issueFilterToPrismaWhere(tenantId, filter)
+    return null
+  } catch (error) {
+    getLogger('issues').warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      'issues.filter_translation_failed'
+    )
+    return getError('projects/invalid-issue-filter')
+  }
+}
+
 export async function list(
   organizationId: string,
   query: ListIssuesQuery,
@@ -273,6 +351,15 @@ export async function list(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
+
+  const filter =
+    query.filter === undefined ? undefined : parseIssueFilterJson(query.filter)
+  if (query.filter !== undefined && filter === null)
+    return { data: null, error: getError('projects/invalid-issue-filter') }
+  if (filter) {
+    const translationError = issueFilterTranslationError(tenant.id, filter)
+    if (translationError) return { data: null, error: translationError }
+  }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const order = query.order ?? 'updated'
@@ -304,6 +391,7 @@ export async function list(
     : undefined
 
   const options: repository.ListIssuesOptions = {
+    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -339,6 +427,7 @@ export async function list(
   const hasMore = rows.length > limit
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(tenant.id, {
+    ...(filter ? { filter } : {}),
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
@@ -446,22 +535,18 @@ export async function create(
     return { data: null, error: getError('projects/work-item-type-not-found') }
   const typeKey = workItemType.key
 
-  if (
-    !(await hasValidParentHierarchy(
-      tenant.id,
-      body.parentIssueId ?? null,
-      workItemType.hierarchyLevel
-    ))
+  const parentError = await validateParentHierarchy(
+    tenant.id,
+    body.parentIssueId ?? null,
+    workItemType.hierarchyLevel,
+    body.teamId
   )
-    return { data: null, error: getError('projects/invalid-request') }
+  if (parentError) return { data: null, error: parentError }
 
   const goal = body.goalId
     ? await workStructure.resolveGoalById(tenant.id, body.goalId)
     : null
-  if (
-    body.goalId &&
-    (!goal || goal.projectId !== targetProject?.id)
-  )
+  if (body.goalId && (!goal || goal.projectId !== targetProject?.id))
     return { data: null, error: getError('projects/goal-not-found') }
 
   const taskList = body.taskListId
@@ -746,6 +831,22 @@ export async function update(
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
 
+  if (
+    transaction &&
+    body.expectedRevision !== undefined &&
+    existing.revision !== body.expectedRevision
+  )
+    return {
+      data: null,
+      error: getError('projects/issue-revision-conflict', {
+        details: {
+          issueId: existing.id,
+          expectedRevision: body.expectedRevision,
+          currentRevision: existing.revision,
+        },
+      }),
+    }
+
   const actor = mutationActor(context, body.actorUserId ?? null, body.actor)
   const authorization =
     context?.organizationId && context.organizationId !== organizationId
@@ -816,17 +917,18 @@ export async function update(
   if (!effectiveType)
     return { data: null, error: getError('projects/work-item-type-not-found') }
 
-  if (
-    (body.parentIssueId !== undefined || body.typeKey !== undefined) &&
-    !(await hasValidParentHierarchy(
+  if (body.parentIssueId !== undefined || body.typeKey !== undefined) {
+    const parentError = await validateParentHierarchy(
       tenant.id,
       body.parentIssueId === undefined
         ? existing.parentIssueId
         : body.parentIssueId,
-      effectiveType.hierarchyLevel
-    ))
-  )
-    return { data: null, error: getError('projects/invalid-request') }
+      effectiveType.hierarchyLevel,
+      targetTeamId,
+      existing.id
+    )
+    if (parentError) return { data: null, error: parentError }
+  }
 
   const targetGoal =
     body.goalId === undefined || body.goalId === null
@@ -1187,8 +1289,7 @@ export async function update(
     updateParams.workItemTypeId = targetType?.id ?? null
   }
   if (body.workKind !== undefined) updateParams.workKind = body.workKind
-  if (body.goalId !== undefined)
-    updateParams.goalId = targetGoal?.id ?? null
+  if (body.goalId !== undefined) updateParams.goalId = targetGoal?.id ?? null
   if (body.taskListId !== undefined)
     updateParams.taskListId = targetTaskList?.id ?? null
   if (body.cycleId !== undefined) updateParams.cycleId = targetCycle?.id ?? null
@@ -1236,6 +1337,20 @@ export async function update(
         const locked = await tx.retrieveIssueForUpdate(tenant.id, existing.id)
         if (!locked || locked.deletedAt !== null)
           throw new IssueMutationError(getError('projects/issue-not-found'))
+        if (
+          body.expectedRevision !== undefined &&
+          locked.revision !== body.expectedRevision
+        )
+          throw new IssueMutationError(
+            getError('projects/issue-revision-conflict', {
+              param: 'expectedRevision',
+              description: `Expected revision ${body.expectedRevision} but the current revision is ${locked.revision ?? 0}.`,
+              details: {
+                expectedRevision: body.expectedRevision,
+                currentRevision: locked.revision ?? 0,
+              },
+            })
+          )
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
       }
       // Team-owned Issues must stay on a Project that the Team is attached to.
@@ -1273,7 +1388,9 @@ export async function update(
         payload: {
           organizationId,
           projectId: targetProjectId,
-          updatedFields: Object.keys(body),
+          updatedFields: Object.keys(body).filter(
+            (field) => field !== 'expectedRevision'
+          ),
         },
         causationDepth: context?.causationDepth ?? 0,
       })
@@ -1379,6 +1496,174 @@ export async function update(
     }),
     error: null,
   }
+}
+
+class BulkIssueAbort extends Error {
+  constructor(readonly projectsError: ProjectsError) {
+    super(projectsError.message)
+  }
+}
+
+/** Locks all selected rows before writing, then reuses the single-Issue mutation path. */
+export async function bulkUpdate(
+  organizationId: string,
+  input: BulkUpdateIssuesBody,
+  context?: IssueMutationContext
+): Promise<ServiceResult<{ object: 'list'; data: SerializedIssue[] }>> {
+  const parsed = bulkUpdateIssuesBodySchema.safeParse(input)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/bulk-issue-update-invalid') }
+  const body = parsed.data
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+
+  try {
+    await repository.transaction(async (tx) => {
+      const locked = new Map<string, IssueRow>()
+      for (const issueId of [...body.issueIds].sort()) {
+        const issue = await tx.retrieveIssueForUpdate(
+          resolved.tenant.id,
+          issueId
+        )
+        if (!issue || issue.deletedAt !== null)
+          throw new BulkIssueAbort(getError('projects/issue-not-found'))
+        if (
+          context?.authorizeBulkIssue &&
+          !(await context.authorizeBulkIssue(issue))
+        )
+          throw new BulkIssueAbort(getError('projects/issue-not-found'))
+        locked.set(issueId, issue)
+      }
+
+      const conflicts = body.issueIds.flatMap((issueId) => {
+        const expectedRevision = body.expectedRevisions?.[issueId]
+        const currentRevision = locked.get(issueId)!.revision ?? 0
+        return expectedRevision !== undefined &&
+          expectedRevision !== currentRevision
+          ? [{ issueId, expectedRevision, currentRevision }]
+          : []
+      })
+      if (conflicts.length)
+        throw new BulkIssueAbort(
+          getError('projects/issue-revision-conflict', {
+            details: { conflicts },
+          })
+        )
+
+      const failures: Array<{
+        issueId: string
+        code: string
+        message: string
+      }> = []
+      for (const issueId of body.issueIds) {
+        const issue = locked.get(issueId)!
+        const patch: UpdateIssueBody = {}
+        const labelIds = new Set(
+          issue.labels?.map(({ label }) => label.id) ?? []
+        )
+        let labelsChanged = false
+        let archive = false
+        for (const operation of body.operationsByIssue?.[issueId] ??
+          body.operations) {
+          switch (operation.type) {
+            case 'set-status':
+              patch.status = operation.value
+              break
+            case 'set-priority':
+              patch.priority = operation.value
+              break
+            case 'set-assignee':
+              patch.assigneeUserId = operation.userId
+              break
+            case 'set-project':
+              patch.projectId = operation.projectId
+              break
+            case 'set-cycle':
+              patch.cycleId = operation.cycleId
+              break
+            case 'set-estimate':
+              patch.estimate = operation.estimate
+              break
+            case 'set-due-date':
+              patch.dueDate = operation.dueDate
+              break
+            case 'set-parent':
+              patch.parentIssueId = operation.parentIssueId
+              break
+            case 'add-label':
+              labelIds.add(operation.labelId)
+              labelsChanged = true
+              break
+            case 'remove-label':
+              labelIds.delete(operation.labelId)
+              labelsChanged = true
+              break
+            case 'archive':
+              archive = true
+              break
+          }
+        }
+        if (labelsChanged) patch.labelIds = [...labelIds]
+        if (Object.keys(patch).length) {
+          const result = await update(
+            organizationId,
+            issueId,
+            {
+              ...patch,
+              expectedRevision: body.expectedRevisions?.[issueId],
+            },
+            context,
+            tx
+          )
+          if (result.error)
+            failures.push({
+              issueId,
+              code: result.error.code,
+              message: result.error.message,
+            })
+        }
+        if (
+          archive &&
+          !failures.some((failure) => failure.issueId === issueId)
+        ) {
+          const result = await setArchived(
+            organizationId,
+            issueId,
+            true,
+            context ?? {},
+            tx
+          )
+          if (result.error)
+            failures.push({
+              issueId,
+              code: result.error.code,
+              message: result.error.message,
+            })
+        }
+      }
+      if (failures.length)
+        throw new BulkIssueAbort({
+          ...getError('projects/bulk-issue-update-invalid', {
+            details: { failures },
+          }),
+          message: failures
+            .map(({ issueId, message }) => `${issueId}: ${message}`)
+            .join('; '),
+        })
+    })
+  } catch (error) {
+    if (error instanceof BulkIssueAbort)
+      return { data: null, error: error.projectsError }
+    throw error
+  }
+
+  const data: SerializedIssue[] = []
+  for (const issueId of body.issueIds) {
+    const result = await retrieve(organizationId, issueId)
+    if (result.error) return { data: null, error: result.error }
+    data.push(result.data)
+  }
+  return { data: { object: 'list', data }, error: null }
 }
 
 export async function transitionForDelivery(
@@ -1695,7 +1980,8 @@ async function setArchived(
   organizationId: string,
   issueRef: string,
   archived: boolean,
-  context: IssueMutationContext
+  context: IssueMutationContext,
+  transaction?: repository.TransactionRepo
 ): Promise<ServiceResult<SerializedIssue>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -1710,7 +1996,11 @@ async function setArchived(
           action: 'edit',
         })
   if (authorization) return { data: null, error: authorization }
-  const error = await repository.transaction(async (tx) => {
+  const transact = transaction
+    ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
+        callback(transaction)
+    : repository.transaction
+  const error = await transact(async (tx) => {
     const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueRef)
     if (!issue || issue.deletedAt !== null)
       return getError('projects/issue-not-found')
@@ -1731,7 +2021,17 @@ async function setArchived(
     return null
   })
   if (error) return { data: null, error }
-  return retrieve(organizationId, issueRef)
+  return transaction
+    ? {
+        data: serializeIssue(
+          (await transaction.retrieveIssueForUpdate(
+            resolved.tenant.id,
+            issueRef
+          ))!
+        ),
+        error: null,
+      }
+    : retrieve(organizationId, issueRef)
 }
 export function archiveIssue(
   organizationId: string,
@@ -1774,7 +2074,7 @@ export async function listIssueActivity(
 
 /** Internal import adapter: participates in the caller's transaction, including new Projects. */
 export async function createIssueInTransaction(
-  tx: Prisma.TransactionClient,
+  tx: repository.IssueTransactionClient,
   params: Omit<repository.CreateIssueParams, 'number' | 'identifier'>,
   actor: IssueActor
 ): Promise<IssueRow> {
@@ -1796,7 +2096,10 @@ export async function createIssueInTransaction(
     throw new IssueMutationError(getError('projects/project-not-found'))
   const repo = repository.createIssueTransaction(tx)
   const allocation = params.projectId
-    ? await repo.allocateIssueNumber(params.projectId)
+    ? await repo.allocateIssueNumber(
+        params.projectId,
+        params.teamId ?? undefined
+      )
     : await repo.allocateWorkspaceIssueNumber(params.tenantId)
   if (!allocation)
     throw new IssueMutationError(getError('projects/team-not-in-project'))
@@ -1821,6 +2124,308 @@ export async function createIssueInTransaction(
     createdAt: params.createdAt,
   })
   return issue
+}
+
+export async function createSubIssues(
+  organizationId: string,
+  issueRef: string,
+  input: { titles: string[] },
+  context?: IssueMutationContext
+): Promise<ServiceResult<SerializedIssue[]>> {
+  const parsed = createSubIssuesBodySchema.safeParse(input)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/invalid-request') }
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const parent = await resolveIssue(resolved.tenant.id, issueRef)
+  if (!parent || parent.deletedAt != null || parent.archivedAt != null)
+    return { data: null, error: getError('projects/issue-parent-not-found') }
+  const actor = mutationActor(context, null)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          permissions: context?.permissions,
+          action: 'create',
+        })
+  if (authorization) return { data: null, error: authorization }
+  const childTypeResult = await resolveChildWorkItemType(
+    organizationId,
+    resolved.tenant.id,
+    parent.typeKey
+  )
+  if (childTypeResult.error) return { data: null, error: childTypeResult.error }
+  const childType = childTypeResult.type
+  const parentError = await validateParentHierarchy(
+    resolved.tenant.id,
+    parent.id,
+    childType.hierarchyLevel,
+    parent.teamId
+  )
+  if (parentError) return { data: null, error: parentError }
+  const state = await workStructure.resolveDefaultWorkflowState(
+    resolved.tenant.id
+  )
+  if (!state)
+    return { data: null, error: getError('projects/workflow-state-not-found') }
+  const cycle = parent.cycleId
+    ? await workStructure.resolveCycleById(resolved.tenant.id, parent.cycleId)
+    : null
+  const now = nowUnixSeconds()
+  const activeCycleId =
+    cycle &&
+    !cycle.completedAt &&
+    Number(cycle.startsAt) <= now &&
+    Number(cycle.endsAt) >= now
+      ? cycle.id
+      : null
+  const timestamp = toDbUnixSeconds(now)
+  const createdIds: string[] = []
+  try {
+    await repository.transaction(async (tx) => {
+      const scope = await repository.listIssueOrderScope(
+        resolved.tenant.id,
+        parent.projectId,
+        parent.id,
+        null,
+        tx.transactionClient
+      )
+      let position = scope.at(-1)?.position ?? 0
+      for (const title of parsed.data.titles) {
+        position += 1024
+        const created = await createIssueInTransaction(
+          tx.transactionClient,
+          {
+            id: generateId('issue'),
+            tenantId: resolved.tenant.id,
+            projectId: parent.projectId,
+            teamId: parent.teamId,
+            title,
+            description: null,
+            status: state.key,
+            workflowStateId: state.id,
+            typeKey: childType.key,
+            workItemTypeId: childType.id,
+            cycleId: activeCycleId,
+            priority: parent.priority,
+            parentIssueId: parent.id,
+            position,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          actor
+        )
+        createdIds.push(created.id)
+      }
+    })
+  } catch (error) {
+    if (error instanceof IssueMutationError)
+      return { data: null, error: error.projectsError }
+    throw error
+  }
+  const items: SerializedIssue[] = []
+  for (const id of createdIds) {
+    const result = await retrieve(organizationId, id)
+    if (result.error) return { data: null, error: result.error }
+    items.push(result.data)
+  }
+  return { data: items, error: null }
+}
+
+class ReorderAbort extends Error {
+  constructor(readonly projectsError: ProjectsError) {
+    super(projectsError.message)
+  }
+}
+
+function sameIssueOrderScope(
+  issue: Pick<IssueRow, 'projectId' | 'parentIssueId'>,
+  target: Pick<IssueRow, 'projectId' | 'parentIssueId'>
+) {
+  return (
+    issue.projectId === target.projectId &&
+    (issue.parentIssueId ?? null) === (target.parentIssueId ?? null)
+  )
+}
+
+export async function reorder(
+  organizationId: string,
+  issueRef: string,
+  body: ReorderIssueBody,
+  context?: IssueMutationContext
+): Promise<ServiceResult<{ issue: SerializedIssue; renumbered: boolean }>> {
+  const parsed = reorderIssueBodySchema.safeParse(body)
+  if (!parsed.success)
+    return { data: null, error: getError('projects/issue-reorder-invalid') }
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const tenant = resolved.tenant
+  const existing = await resolveIssue(tenant.id, issueRef)
+  if (!existing || existing.deletedAt !== null || existing.archivedAt != null)
+    return { data: null, error: getError('projects/issue-not-found') }
+
+  const actor = mutationActor(context, null)
+  const authorization =
+    context?.organizationId && context.organizationId !== organizationId
+      ? getError('projects/forbidden')
+      : await authorizeIssueMutation({
+          organizationId,
+          actor,
+          permissions: context?.permissions,
+          action: 'edit',
+        })
+  if (authorization) return { data: null, error: authorization }
+
+  const before = parsed.data.beforeIssueRef
+    ? await resolveIssue(tenant.id, parsed.data.beforeIssueRef)
+    : null
+  const after = parsed.data.afterIssueRef
+    ? await resolveIssue(tenant.id, parsed.data.afterIssueRef)
+    : null
+  if (
+    (parsed.data.beforeIssueRef && !before) ||
+    (parsed.data.afterIssueRef && !after)
+  )
+    return { data: null, error: getError('projects/issue-reorder-invalid') }
+  for (const neighbour of [before, after]) {
+    if (
+      neighbour &&
+      (neighbour.id === existing.id ||
+        neighbour.deletedAt !== null ||
+        neighbour.archivedAt != null ||
+        !sameIssueOrderScope(neighbour, existing))
+    )
+      return { data: null, error: getError('projects/issue-reorder-invalid') }
+  }
+  if (before && after && before.id === after.id)
+    return { data: null, error: getError('projects/issue-reorder-invalid') }
+
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  let renumbered = false
+  try {
+    await repository.transaction(async (tx) => {
+      const lockedTarget = await tx.retrieveIssueForUpdate(
+        tenant.id,
+        existing.id
+      )
+      if (
+        !lockedTarget ||
+        lockedTarget.deletedAt !== null ||
+        lockedTarget.archivedAt != null
+      )
+        throw new ReorderAbort(getError('projects/issue-not-found'))
+
+      const initialScope = await repository.listIssueOrderScope(
+        tenant.id,
+        lockedTarget.projectId,
+        lockedTarget.parentIssueId,
+        lockedTarget.id,
+        tx.transactionClient
+      )
+      for (const sibling of [...initialScope].sort((a, b) =>
+        a.id.localeCompare(b.id)
+      ))
+        await tx.retrieveIssueForUpdate(tenant.id, sibling.id)
+      const scope = await repository.listIssueOrderScope(
+        tenant.id,
+        lockedTarget.projectId,
+        lockedTarget.parentIssueId,
+        lockedTarget.id,
+        tx.transactionClient
+      )
+
+      let index: number
+      if (before && after) {
+        const afterIndex = scope.findIndex((row) => row.id === after.id)
+        const beforeIndex = scope.findIndex((row) => row.id === before.id)
+        if (afterIndex < 0 || beforeIndex !== afterIndex + 1)
+          throw new ReorderAbort(getError('projects/issue-reorder-invalid'))
+        index = beforeIndex
+      } else if (after) {
+        const afterIndex = scope.findIndex((row) => row.id === after.id)
+        if (afterIndex < 0)
+          throw new ReorderAbort(getError('projects/issue-reorder-invalid'))
+        index = afterIndex + 1
+      } else if (before) {
+        const beforeIndex = scope.findIndex((row) => row.id === before.id)
+        if (beforeIndex < 0)
+          throw new ReorderAbort(getError('projects/issue-reorder-invalid'))
+        index = beforeIndex
+      } else {
+        throw new ReorderAbort(getError('projects/issue-reorder-invalid'))
+      }
+
+      const previous = scope[index - 1]
+      const next = scope[index]
+      let position: number
+      if (!previous && !next) {
+        position = 1024
+      } else if (!previous) {
+        position = (next?.position ?? 0) - 1024
+      } else if (!next) {
+        position = previous.position + 1024
+      } else if (next.position - previous.position > 1) {
+        position =
+          previous.position +
+          Math.floor((next.position - previous.position) / 2)
+      } else {
+        renumbered = true
+        const ordered = [...scope]
+        ordered.splice(index, 0, {
+          id: lockedTarget.id,
+          identifier: lockedTarget.identifier,
+          position: lockedTarget.position,
+        })
+        position = (index + 1) * 1024
+        for (let order = 0; order < ordered.length; order += 1) {
+          const row = ordered[order]!
+          if (row.id === lockedTarget.id) continue
+          const nextPosition = (order + 1) * 1024
+          if (row.position !== nextPosition)
+            await tx.updateIssue(row.id, {
+              position: nextPosition,
+              updatedAt: timestamp,
+            })
+        }
+      }
+
+      await tx.updateIssue(lockedTarget.id, {
+        position,
+        updatedAt: timestamp,
+      })
+      await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId: tenant.id,
+        issueId: lockedTarget.id,
+        ...eventActor(actor),
+        type: 'properties-changed',
+        fromValue: null,
+        toValue: 'position',
+        metadata: {
+          position,
+          beforeIssueId: before?.id ?? null,
+          afterIssueId: after?.id ?? null,
+          renumbered,
+        },
+        createdAt: timestamp,
+      })
+    })
+  } catch (error) {
+    if (error instanceof ReorderAbort)
+      return { data: null, error: error.projectsError }
+    throw error
+  }
+
+  const result = await retrieve(organizationId, existing.id)
+  if (result.error) return { data: null, error: result.error }
+  if (!result.data)
+    return { data: null, error: getError('projects/issue-not-found') }
+  return {
+    data: { issue: result.data, renumbered },
+    error: null,
+  }
 }
 
 /** Existing cycle/task-list adapters reuse validation, row locking and transactional history. */
@@ -1900,9 +2505,7 @@ export async function assignIssueStructure(
                 },
               }))
             )
-              throw new IssueMutationError(
-                getError('projects/goal-not-found')
-              )
+              throw new IssueMutationError(getError('projects/goal-not-found'))
           }
           params[field] = value
           events.push({

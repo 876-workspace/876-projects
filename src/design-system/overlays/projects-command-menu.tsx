@@ -1,6 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { SearchIcon } from '@/components/ui/icons'
 import { cn } from '../../lib/utils.js'
@@ -14,16 +20,71 @@ import {
 export type ProjectsCommandItem = {
   group: string
   title: string
-  href: string
+  href?: string
   keywords?: string[]
+  onSelect?: () => void
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
+type CommandItemSource = () => ProjectsCommandItem[]
+
+const itemSources = new Set<CommandItemSource>()
+const sourceListeners = new Set<() => void>()
+let sourcesVersion = 0
+
+function notifySources() {
+  sourcesVersion += 1
+  sourceListeners.forEach((listener) => listener())
+}
+
+function subscribeSources(listener: () => void) {
+  sourceListeners.add(listener)
+  return () => {
+    sourceListeners.delete(listener)
+  }
+}
+
+function getSourcesVersion() {
+  return sourcesVersion
+}
+
+function getServerSourcesVersion() {
+  return 0
+}
+
+/**
+ * Contributes dynamic items to every mounted command palette while the
+ * calling component stays mounted — the existing palette's extension point,
+ * not a second command system. Contributions re-read on every render of the
+ * calling component, so they can reflect live state such as a selection.
+ */
+export function useProjectsCommandItems(items: ProjectsCommandItem[]) {
+  const ref = useRef(items)
+  useEffect(() => {
+    const source: CommandItemSource = () => ref.current
+    itemSources.add(source)
+    notifySources()
+    return () => {
+      itemSources.delete(source)
+      notifySources()
+    }
+  }, [])
+  useEffect(() => {
+    ref.current = items
+    notifySources()
+  }, [items])
+}
+
+export function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const contentEditable =
+    target.isContentEditable === true ||
+    target.getAttribute('contenteditable') === 'true' ||
+    target.getAttribute('contenteditable') === ''
   return (
-    target instanceof HTMLElement &&
-    (target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.isContentEditable)
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    contentEditable
   )
 }
 
@@ -57,13 +118,24 @@ export function ProjectsCommandMenu({
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sourcesVersion = useSyncExternalStore(
+    subscribeSources,
+    getSourcesVersion,
+    getServerSourcesVersion
+  )
+
+  const allItems = useMemo(() => {
+    // The version invalidates this snapshot when a contribution changes.
+    void sourcesVersion
+    return [...items, ...[...itemSources].flatMap((source) => source())]
+  }, [items, sourcesVersion])
 
   const results = useMemo(
     () =>
       query.trim() === ''
-        ? items
-        : items.filter((item) => matches(item, query)),
-    [items, query]
+        ? allItems
+        : allItems.filter((item) => matches(item, query)),
+    [allItems, query]
   )
   const groups = useMemo(() => {
     const order: string[] = []
@@ -107,9 +179,13 @@ export function ProjectsCommandMenu({
     setActiveIndex(0)
   }
 
-  function handleSelect(href: string) {
+  function handleSelect(item: ProjectsCommandItem) {
     setOpen(false)
-    onNavigate(href)
+    if (item.onSelect) {
+      item.onSelect()
+      return
+    }
+    if (item.href) onNavigate(item.href)
   }
 
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -121,7 +197,7 @@ export function ProjectsCommandMenu({
       setActiveIndex((index) => Math.max(index - 1, 0))
     } else if (event.key === 'Enter') {
       const item = results[activeIndex]
-      if (item) handleSelect(item.href)
+      if (item) handleSelect(item)
     }
   }
 
@@ -195,12 +271,12 @@ export function ProjectsCommandMenu({
                     const active = index === activeIndex
                     return (
                       <button
-                        key={`${item.href}:${item.title}:${index}`}
+                        key={`${item.group}:${item.title}:${index}`}
                         id={`projects-command-${index}`}
                         role="option"
                         aria-selected={active}
                         type="button"
-                        onClick={() => handleSelect(item.href)}
+                        onClick={() => handleSelect(item)}
                         onMouseMove={() => {
                           if (!active) setActiveIndex(index)
                         }}

@@ -12,8 +12,10 @@ import {
 } from './github-change-set.js'
 import { pullRequestChangeSchema } from './github-change-set.schemas.js'
 import * as delivery from '../delivery/index.js'
+import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
 import {
   mergedPullRequestSchema,
+  linkGitHubDevelopmentObject,
   reconcileSignedMerge,
   SignedMergeRepositoryMismatchError,
 } from '../development-links/index.js'
@@ -46,7 +48,34 @@ const pushEventSchema = z.object({
   }),
   ref: z.string().regex(/^refs\/heads\/.{1,255}$/),
   deleted: z.boolean(),
+  created: z.boolean().optional(),
+  commits: z
+    .array(
+      z.object({
+        id: z.string(),
+        url: z.url(),
+        // Raw messages are reduced to a title and extracted identifiers
+        // before the receipt is queued.
+        message: z.string().optional(),
+        title: z.string().max(200).optional(),
+        mentions: z.array(z.string()).max(20).optional(),
+      })
+    )
+    .max(100)
+    .optional(),
 })
+
+/** Keep queued receipts minimal: identifiers replace raw PR bodies and commit messages. */
+function withoutRawText<T extends { pull_request: { body?: string | null } }>(
+  event: T
+): T {
+  const { body, ...pullRequest } = event.pull_request
+  const mentions = extractIssueIdentifiers(body)
+  return {
+    ...event,
+    pull_request: mentions.length ? { ...pullRequest, mentions } : pullRequest,
+  }
+}
 export function verifyGitHubWebhook(
   body: Buffer,
   signature: string,
@@ -205,7 +234,15 @@ export function createGitHubWebhookRouter() {
         String(parsed.data.installation.id),
         String(parsed.data.repository.id),
         parsed.data.ref.slice('refs/heads/'.length),
-        parsed.data,
+        {
+          ...parsed.data,
+          commits: parsed.data.commits?.map((commit) => ({
+            id: commit.id,
+            url: commit.url,
+            title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
+            mentions: extractIssueIdentifiers(commit.message),
+          })),
+        },
         'push-updated'
       )
       return res.sendStatus(202)
@@ -220,7 +257,7 @@ export function createGitHubWebhookRouter() {
           String(changed.data.installation.id),
           String(changed.data.repository.id),
           String(changed.data.pull_request.number),
-          changed.data,
+          withoutRawText(changed.data),
           'pull-request-updated'
         )
         return res.sendStatus(202)
@@ -230,7 +267,7 @@ export function createGitHubWebhookRouter() {
         String(parsed.data.installation.id),
         String(parsed.data.repository.id),
         String(parsed.data.pull_request.number),
-        parsed.data
+        withoutRawText(parsed.data)
       )
       return res.sendStatus(202)
     }
@@ -256,14 +293,36 @@ export function createGitHubWebhookRouter() {
         // Fetch current remote state; payload arrival order never owns truth.
         try {
           if (event.eventKind === 'pull-request-updated') {
+            // Receipts queued before development linking may lack the new
+            // fields; they still refresh change sets, just without linking.
+            const changed = pullRequestChangeSchema.safeParse(event.payload)
             for (const connection of await repository.webhookConnections(
               event.installationId,
               event.githubRepositoryId
-            ))
+            )) {
               await refreshLinkedPullRequestChangeSets(
                 connection,
                 event.payload
               )
+              if (!changed.success) continue
+              const pr = changed.data.pull_request
+              const action = changed.data.action
+              await linkGitHubDevelopmentObject(connection, {
+                kind: 'pull-request',
+                url: pr.html_url,
+                externalId: String(pr.number),
+                label: pr.title ?? `PR #${pr.number}`,
+                state: action === 'closed' ? 'closed' : 'open',
+                branch: pr.head?.ref,
+                title: pr.title,
+                mentions: pr.mentions,
+                draft: pr.draft,
+                trigger:
+                  action === 'opened' || action === 'reopened'
+                    ? 'development.pull-request.opened'
+                    : undefined,
+              })
+            }
             await repository.completeWebhook(event.deliveryId)
             processed++
             continue
@@ -279,11 +338,32 @@ export function createGitHubWebhookRouter() {
             for (const connection of await repository.webhookConnections(
               event.installationId,
               event.githubRepositoryId
-            ))
+            )) {
               await invalidateLinkedPullRequestChangeSetsForBranch(
                 connection,
                 branch
               )
+              await linkGitHubDevelopmentObject(connection, {
+                kind: 'branch',
+                url: `https://github.com/${connection.fullName}/tree/${encodeURIComponent(branch)}`,
+                externalId: branch,
+                label: branch,
+                state: parsed.data.deleted ? 'closed' : 'open',
+                branch,
+              })
+              for (const commit of parsed.data.commits ?? []) {
+                if (!/^[a-f0-9]{40,64}$/i.test(commit.id)) continue
+                await linkGitHubDevelopmentObject(connection, {
+                  kind: 'commit',
+                  url: `https://github.com/${connection.fullName}/commit/${commit.id}`,
+                  externalId: commit.id,
+                  label: commit.title || commit.id,
+                  branch,
+                  mentions:
+                    commit.mentions ?? extractIssueIdentifiers(commit.message),
+                })
+              }
+            }
             await repository.completeWebhook(event.deliveryId)
             processed++
             continue
@@ -302,6 +382,20 @@ export function createGitHubWebhookRouter() {
               // PR: mismatch skips one connection, every other throw keeps
               // the receipt retryable.
               try {
+                const merged = mergedPullRequestSchema.parse(event.payload)
+                const pr = merged.pull_request
+                await linkGitHubDevelopmentObject(connection, {
+                  kind: 'pull-request',
+                  url: pr.html_url,
+                  externalId: String(pr.number),
+                  label: pr.title ?? `PR #${pr.number}`,
+                  state: 'merged',
+                  branch: pr.head.ref,
+                  title: pr.title,
+                  mentions: pr.mentions,
+                  draft: pr.draft,
+                  trigger: 'development.pull-request.merged',
+                })
                 const pending = await reconcileDocsForSignedMerge(
                   connection,
                   event.payload

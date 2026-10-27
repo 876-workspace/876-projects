@@ -1,11 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Project, WorkflowState } from '@876/projects/contracts'
+import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
+  offerUndo: vi.fn(),
+}))
+vi.mock('./issue-property-mutation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./issue-property-mutation')>()),
+  currentIssueRevision: (_id: string, revision: number) => revision,
+  recordIssueRevision: vi.fn(),
+  offerPropertyUndo: mocks.offerUndo,
 }))
 vi.mock('@/lib/client', () => ({ issuesClient: mocks }))
 vi.mock('next/navigation', () => ({
@@ -42,6 +49,7 @@ const props = {
   members: [{ userId: 'user_1', label: 'Raheem' }],
 }
 beforeEach(() => {
+  vi.clearAllMocks()
   mocks.create.mockResolvedValue({
     data: { identifier: 'ISS-142' },
     error: null,
@@ -52,6 +60,49 @@ beforeEach(() => {
   })
 })
 describe('Issue foundation creation', () => {
+  it.each([false, true])(
+    'offers project move undo only when associations are preserved (lossy: %s)',
+    async (lossy) => {
+      const issue = {
+        id: 'i1',
+        identifier: 'ISS-142',
+        revision: 3,
+        title: 'Issue',
+        description: null,
+        projectId: null,
+        status: 'todo',
+        priority: 'none',
+        assigneeUserId: null,
+        dueDate: null,
+        teamId: 'team',
+        goal: lossy ? { id: 'goal' } : null,
+        taskListId: null,
+        cycleId: null,
+      } as unknown as Issue
+      mocks.update.mockResolvedValue({
+        data: { ...issue, projectId: 'prj_1', goal: null, revision: 4 },
+        error: null,
+      })
+      render(<IssueCoreForm {...props} issue={issue} />)
+      fireEvent.change(screen.getByLabelText('Project'), {
+        target: { value: 'prj_1' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Save issue' }))
+      await waitFor(() => expect(mocks.push).toHaveBeenCalled())
+      expect(mocks.update).toHaveBeenCalledWith(
+        'ISS-142',
+        expect.objectContaining({ expectedRevision: 3 })
+      )
+      if (lossy) expect(mocks.offerUndo).not.toHaveBeenCalled()
+      else
+        expect(mocks.offerUndo).toHaveBeenCalledWith(
+          'ISS-142',
+          4,
+          { projectId: null },
+          expect.any(Function)
+        )
+    }
+  )
   it('creates a workspace Issue with core defaults and navigates to the returned permanent identifier', async () => {
     render(<IssueCoreForm {...props} />)
     expect(screen.getByLabelText('Project')).toHaveValue('')

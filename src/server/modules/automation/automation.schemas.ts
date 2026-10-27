@@ -20,6 +20,8 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
+  'development.pull-request.opened',
+  'development.pull-request.merged',
   'delivery.finalized',
   'run.completed',
   'execution.completed',

@@ -1,12 +1,19 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  bulkIssueListSchema,
   deletedSchema,
   issueEventListSchema,
   issueListSchema,
   issueSchema,
+  markDuplicateResultSchema,
+  reorderIssueResultSchema,
   type CreateIssueInput,
+  type BulkUpdateIssuesInput,
+  type CreateSubIssuesInput,
   type ListIssuesQuery,
+  type MarkDuplicateInput,
+  type ReorderIssueInput,
   type RequestOptions,
   type UpdateIssueInput,
 } from '../types.js'
@@ -18,6 +25,7 @@ function root(organizationId: string) {
 function toQueryString(params?: ListIssuesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
+  if (params.filter) search.set('filter', JSON.stringify(params.filter))
   if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)
@@ -100,6 +108,57 @@ export function createIssuesResource(runtime: Runtime) {
         issueSchema
       )
     },
+    createSubIssues(
+      organizationId: string,
+      issueRef: string,
+      input: CreateSubIssuesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/sub-issues`,
+          body: input,
+          signal: options.signal,
+        },
+        issueSchema.array()
+      )
+    },
+    reorder(
+      organizationId: string,
+      issueRef: string,
+      input: ReorderIssueInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/reorder`,
+          body: input,
+          signal: options.signal,
+        },
+        reorderIssueResultSchema
+      )
+    },
+    markDuplicate(
+      organizationId: string,
+      issueRef: string,
+      input: MarkDuplicateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/mark-duplicate`,
+          body: input,
+          signal: options.signal,
+        },
+        markDuplicateResultSchema
+      )
+    },
     retrieve(
       organizationId: string,
       issueRef: string,
@@ -130,6 +189,22 @@ export function createIssuesResource(runtime: Runtime) {
           signal: options.signal,
         },
         issueSchema
+      )
+    },
+    bulkUpdate(
+      organizationId: string,
+      input: BulkUpdateIssuesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${root(organizationId)}/bulk`,
+          body: input,
+          signal: options.signal,
+        },
+        bulkIssueListSchema
       )
     },
     archive(

@@ -15,8 +15,12 @@ export const mergedPullRequestSchema = z.object({
     number: z.number().int().positive().refine(Number.isSafeInteger),
     merged: z.literal(true),
     html_url: z.url(),
+    title: z.string().optional(),
+    body: z.string().nullable().optional(),
+    mentions: z.array(z.string()).max(20).optional(),
+    draft: z.boolean().optional(),
     merge_commit_sha: shaSchema,
-    head: z.object({ sha: shaSchema }),
+    head: z.object({ sha: shaSchema, ref: z.string().optional() }),
     // Captured when the signed envelope carries it. Receipts enqueued
     // before this field existed parse without it and must never gain a
     // fabricated base revision downstream.

@@ -10,6 +10,12 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  currentIssueRevision,
+  offerPropertyUndo,
+  projectMoveIsLossless,
+  recordIssueRevision,
+} from './issue-property-mutation'
 
 type Props = {
   issue?: Issue
@@ -64,12 +70,41 @@ export function IssueCoreForm({
           ? Math.floor(Date.parse(`${dueDate}T00:00:00Z`) / 1000)
           : null,
       }
+      const expectedRevision = issue
+        ? currentIssueRevision(issue.identifier, issue.revision)
+        : undefined
       const result = issue
-        ? await issuesClient.update(issue.identifier, input)
+        ? await issuesClient.update(issue.identifier, {
+            ...input,
+            expectedRevision,
+          })
         : await issuesClient.create(input)
       if (result.error || !result.data) {
         setError(result.error?.message ?? 'The issue could not be saved.')
         return
+      }
+      if (issue) {
+        recordIssueRevision(issue.identifier, result.data.revision)
+        // A project move clears project-scoped structure. Only offer an inverse
+        // when this form changed no other field and nothing was cleared.
+        if (
+          expectedRevision === issue.revision &&
+          (input.projectId ?? null) !== issue.projectId &&
+          input.title === issue.title &&
+          input.description === issue.description &&
+          input.status === issue.status &&
+          input.priority === issue.priority &&
+          input.assigneeUserId === issue.assigneeUserId &&
+          input.dueDate === issue.dueDate &&
+          projectMoveIsLossless(issue, result.data)
+        ) {
+          offerPropertyUndo(
+            issue.identifier,
+            result.data.revision,
+            { projectId: issue.projectId },
+            () => router.refresh()
+          )
+        }
       }
       router.push(`/issues/${encodeURIComponent(result.data.identifier)}`)
       router.refresh()
