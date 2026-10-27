@@ -2,7 +2,10 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
 import { loadConfig } from './config.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
-import { buildProjectsMcpServer, createProjectsOperatorClient } from './server.js'
+import {
+  createFeatureAwareMcpServer,
+  createProjectsOperatorClient,
+} from './server.js'
 
 async function main() {
   const config = loadConfig()
@@ -18,7 +21,7 @@ async function main() {
     throw error
   }
 
-  const handle = serveStdio(() => buildProjectsMcpServer(config, client), {
+  const handle = serveStdio(() => createFeatureAwareMcpServer(config, client), {
     legacy: 'serve',
     onerror: (error) => {
       console.error('Projects MCP server error:', error)

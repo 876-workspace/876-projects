@@ -18,6 +18,13 @@ import {
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import type { Config } from './config.js'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import {
+  DEFAULT_FEATURES,
+  filterFeatureInstructions,
+  guidanceCardEnabled,
+  mentionsDisabledFeature,
+} from './feature-policy.js'
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions.js'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
@@ -115,7 +122,8 @@ export async function resolveAssignmentGuidance(
 export function registerGuidanceTools(
   server: McpServer,
   client: ProjectsOperatorClient,
-  config: Config
+  config: Config,
+  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ) {
   server.registerTool(
     'guidance_resolve',
@@ -127,7 +135,16 @@ export function registerGuidanceTools(
       annotations: { readOnlyHint: true },
     },
     withToolErrorBoundary(async (input) => {
-      const result = await resolveAssignmentGuidance(client, config, input)
+      const resolved = await resolveAssignmentGuidance(client, config, input)
+      const applies = (card: (typeof resolved.required)[number]) =>
+        guidanceCardEnabled(card.slug, getFeatures()) &&
+        !mentionsDisabledFeature(JSON.stringify(card), getFeatures())
+      const result = {
+        ...resolved,
+        required: resolved.required.filter(applies),
+        recommended: resolved.recommended.filter(applies),
+        optional: resolved.optional.filter(applies),
+      }
       return toolSuccess(
         result.required
           .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
@@ -171,8 +188,16 @@ export function registerGuidanceTools(
         input.revision !== undefined &&
         cached.artifact.slug === input.slug &&
         cached.revision.revision === input.revision
-      )
+      ) {
+        if (
+          mentionsDisabledFeature(cached.revision.bodyMarkdown, getFeatures())
+        )
+          return toolError(
+            'projects/guidance-unavailable',
+            'Guidance is unavailable for the enabled features.'
+          )
         return toolSuccess(cached.revision.bodyMarkdown, cached)
+      }
       const response = await client.guidance.retrieve(
         config.organizationId,
         input.slug,
@@ -181,6 +206,11 @@ export function registerGuidanceTools(
       )
       if (response.error) return toolError(response.error)
       const body = response.data
+      if (mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures()))
+        return toolError(
+          'projects/guidance-unavailable',
+          'Guidance is unavailable for the enabled features.'
+        )
       const digest = guidanceBodyDigest(body.revision.bodyMarkdown)
       if (
         digest !== body.revision.checksum ||
@@ -206,7 +236,8 @@ export function registerGuidanceTools(
 export function registerGuidanceResources(
   server: McpServer,
   client: ProjectsOperatorClient,
-  config: Config
+  config: Config,
+  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ) {
   const readGuidance = async (uri: URL, variables: Record<string, string>) => {
     const slug = z.string().parse(variables.slug)
@@ -223,6 +254,8 @@ export function registerGuidanceResources(
     )
     if (response.error) throw new Error(response.error.message)
     const body = response.data.revision
+    if (mentionsDisabledFeature(body.bodyMarkdown, getFeatures()))
+      throw new Error('Guidance is unavailable for the enabled features.')
     if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
       throw new Error('Guidance integrity violation')
     return {
@@ -270,7 +303,13 @@ export function registerGuidanceResources(
       uri,
       { mimeType: entry.mimeType },
       async () => ({
-        contents: [{ uri, mimeType: entry.mimeType, text: entry.text }],
+        contents: [
+          {
+            uri,
+            mimeType: entry.mimeType,
+            text: filterFeatureInstructions(entry.text, getFeatures()),
+          },
+        ],
       })
     )
   // The contract's numeric URI scheme is rejected by WHATWG URL. Dispatch
@@ -283,7 +322,10 @@ export function registerGuidanceResources(
           {
             uri: raw,
             mimeType: staticResources[raw]!.mimeType,
-            text: staticResources[raw]!.text,
+            text: filterFeatureInstructions(
+              staticResources[raw]!.text,
+              getFeatures()
+            ),
           },
         ],
       }

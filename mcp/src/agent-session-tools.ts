@@ -15,6 +15,11 @@ import {
 import { nativeWorkSessionKey } from './work-session.js'
 import { instructionsForProfile } from './agent-instructions.js'
 import type { ProjectsMcpProfile } from './tool-profile.js'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import {
+  DEFAULT_FEATURES,
+  filterFeatureInstructions,
+} from './feature-policy.js'
 
 const requestSession = new AsyncLocalStorage<string>()
 export const getRequestSession = () =>
@@ -116,12 +121,13 @@ export function registerAgentSessionTools(
   client: ProjectsOperatorClient,
   config: Config,
   identity: () => { name: string; version: string } | undefined,
-  onRole?: (role: string) => ProjectsMcpProfile
+  onRole?: (role: string) => ProjectsMcpProfile,
+  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ) {
   const roleGuidance = (role?: string) => {
     if (!role) return ''
     const profile = onRole?.(role) ?? config.profile ?? 'agent'
-    return `\n${instructionsForProfile(profile)}`
+    return `\n${filterFeatureInstructions(instructionsForProfile(profile), getFeatures())}`
   }
   const descriptions: Record<string, string> = {
     title: 'Work title.',

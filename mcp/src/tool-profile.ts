@@ -1,4 +1,6 @@
 import type { McpServer, RegisteredTool } from '@modelcontextprotocol/server'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import { DEFAULT_FEATURES, toolFeatureEnabled } from './feature-policy.js'
 
 import {
   agentPolicyTools,
@@ -24,18 +26,29 @@ export function forToolProfile(
   profile: ProjectsMcpProfile,
   dynamic?: {
     onChange: (update: (profile: ProjectsMcpProfile) => void) => void
+    onFeatures?: (update: (features: AgentFeatures) => void) => void
+    features?: AgentFeatures
   }
 ): McpServer {
+  let features = dynamic?.features ?? DEFAULT_FEATURES
   const registered: {
+    name: string
     tool: RegisteredTool
     allowed: (profile: ProjectsMcpProfile) => boolean
   }[] = []
-  dynamic?.onChange((next) => {
-    profile = next
-    for (const { tool, allowed } of registered) {
-      const enabled = allowed(profile)
+  const refresh = () => {
+    for (const { name, tool, allowed } of registered) {
+      const enabled = allowed(profile) && toolFeatureEnabled(name, features)
       if (tool.enabled !== enabled) tool.update({ enabled })
     }
+  }
+  dynamic?.onChange((next) => {
+    profile = next
+    refresh()
+  })
+  dynamic?.onFeatures?.((next) => {
+    features = next
+    refresh()
   })
   return new Proxy(server, {
     get(target, property, receiver) {
@@ -64,12 +77,14 @@ export function forToolProfile(
                       (profile === 'orchestrator' &&
                         ORCHESTRATOR_EXTRAS.has(name))
         if (!dynamic) {
-          if (allowed(profile)) return register(name, definition, ...rest)
+          if (allowed(profile) && toolFeatureEnabled(name, features))
+            return register(name, definition, ...rest)
           return
         }
         const tool = register(name, definition, ...rest) as RegisteredTool
-        if (!allowed(profile)) tool.disable()
-        registered.push({ tool, allowed })
+        if (!allowed(profile) || !toolFeatureEnabled(name, features))
+          tool.disable()
+        registered.push({ name, tool, allowed })
         return tool
       }
     },

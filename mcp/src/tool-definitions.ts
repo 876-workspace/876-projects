@@ -4,6 +4,8 @@ import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
@@ -338,7 +340,8 @@ const UPDATE_ANNOTATIONS = {
 export function registerProjectTools(
   server: McpServer,
   client: ProjectsOperatorClient,
-  config: Config
+  config: Config,
+  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ): void {
   registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
@@ -347,7 +350,7 @@ export function registerProjectTools(
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
-  registerGuidanceTools(server, client, config)
+  registerGuidanceTools(server, client, config, getFeatures)
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)

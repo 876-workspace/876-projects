@@ -17,6 +17,12 @@ import { registerProjectTools } from './tool-definitions.js'
 import { forToolProfile, type ProjectsMcpProfile } from './tool-profile.js'
 import { withConformingOutput } from './tool-output.js'
 import { withToolAuthorization } from './tool-authorization.js'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import { createFeatureCache } from './feature-cache.js'
+import {
+  DEFAULT_FEATURES,
+  filterFeatureInstructions,
+} from './feature-policy.js'
 
 /**
  * Builds and returns a configured McpServer instance for 876 Projects.
@@ -72,9 +78,14 @@ export function createCaptureProjectsOperatorClient(
 
 export function buildProjectsMcpServer(
   config: Config,
-  customClient?: ProjectsOperatorClient
+  customClient?: ProjectsOperatorClient,
+  featureOptions?: {
+    initial: AgentFeatures
+    onChange: (update: (features: AgentFeatures) => void) => void
+  }
 ): McpServer {
   const client = customClient ?? createProjectsOperatorClient(config)
+  let features = featureOptions?.initial ?? DEFAULT_FEATURES
 
   const server = new McpServer(
     {
@@ -82,7 +93,10 @@ export function buildProjectsMcpServer(
       version: '0.2.0',
     },
     {
-      instructions: instructionsForProfile(config.profile ?? 'agent'),
+      instructions: filterFeatureInstructions(
+        instructionsForProfile(config.profile ?? 'agent'),
+        features
+      ),
     }
   )
 
@@ -92,11 +106,17 @@ export function buildProjectsMcpServer(
       onChange: (update) => {
         updateProfile = update
       },
+      features: featureOptions?.initial,
+      onFeatures: (update) =>
+        featureOptions?.onChange((next) => {
+          features = next
+          update(next)
+        }),
     }),
     client,
     config
   )
-  registerProjectTools(tools, client, config)
+  registerProjectTools(tools, client, config, () => features)
   registerAgentSessionTools(
     tools,
     client,
@@ -108,9 +128,41 @@ export function buildProjectsMcpServer(
       const profile = role === 'orchestrator' ? 'orchestrator' : base
       updateProfile(profile)
       return profile
-    }
+    },
+    () => features
   )
-  registerGuidanceResources(server, client, config)
+  registerGuidanceResources(server, client, config, () => features)
 
+  return server
+}
+
+/** Resolve configuration before discovery, then refresh it for this connection. */
+export async function createFeatureAwareMcpServer(
+  config: Config,
+  client = createProjectsOperatorClient(config)
+): Promise<McpServer> {
+  const cache = createFeatureCache(client, config.organizationId)
+  let current = await cache.read()
+  let updateFeatures: (features: AgentFeatures) => void = () => undefined
+  const server = buildProjectsMcpServer(config, client, {
+    initial: current,
+    onChange: (update) => {
+      updateFeatures = update
+    },
+  })
+  const timer = setInterval(async () => {
+    const next = await cache.read()
+    if (JSON.stringify(next) !== JSON.stringify(current)) {
+      current = next
+      updateFeatures(next)
+      server.sendToolListChanged()
+    }
+  }, 60_000)
+  timer.unref()
+  const previousClose = server.server.onclose
+  server.server.onclose = () => {
+    clearInterval(timer)
+    previousClose?.()
+  }
   return server
 }
