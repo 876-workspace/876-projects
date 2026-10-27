@@ -333,6 +333,7 @@ export type SerializedProjectRepository = {
 }
 
 export type SerializedRun = {
+  milestones?: import('@876/projects/contracts').RunMilestone[]
   issueLifecycleResolution?: import('@876/projects/contracts').Run['issueLifecycleResolution']
   finalization?: import('@876/projects/contracts').Run['finalization']
   lifecycleCapabilities: ReturnType<typeof runLifecycleCapabilities>

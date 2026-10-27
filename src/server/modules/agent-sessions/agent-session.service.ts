@@ -22,6 +22,7 @@ import {
   recordDeliveryEvent,
   listExecutionStageEvents,
   countExecutionStageEvents,
+  readRunMilestones,
 } from '../delivery/index.js'
 import { createIssueInTransaction } from '../issues/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -327,7 +328,12 @@ async function treeWithReports(
     if (!previous || (previous.status !== 'final' && report.status === 'final'))
       preferred.set(report.executionId, report)
   }
-  return sessionTree(
+  const milestones = await readRunMilestones(
+    tenantId,
+    [...new Set(rows.map((row) => row.runId))],
+    tx
+  )
+  const tree = sessionTree(
     rows,
     Date.now(),
     new Map(
@@ -346,6 +352,14 @@ async function treeWithReports(
     ),
     histories
   )
+  const attach = (sessions: AgentSession[]) => {
+    for (const session of sessions) {
+      session.milestones = milestones.get(session.runId) ?? []
+      attach(session.children ?? [])
+    }
+  }
+  attach(tree)
+  return tree
 }
 function workerBrief(id: string, parentId: string): string {
   return `876 tracking — your session: ${id} (parent ${parentId}).

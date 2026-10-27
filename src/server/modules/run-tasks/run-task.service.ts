@@ -133,6 +133,15 @@ async function validatePlanPage(
   return null
 }
 
+/** Internal evidence reader; the calling service authorizes the Runs. */
+export function listRunPlanEvidence(
+  tenantId: string,
+  runIds: string[],
+  transaction?: Prisma.TransactionClient
+) {
+  return repository.listRunPlanEvidence(tenantId, runIds, transaction)
+}
+
 export async function listIssueTasks(
   organizationId: string,
   issueRef: string
@@ -429,9 +438,7 @@ export async function updateTask(
     taskId,
     {
       ...(body.planId !== undefined ? { planId: body.planId } : {}),
-      ...(body.goalKey !== undefined
-        ? { goalKey: body.goalKey }
-        : {}),
+      ...(body.goalKey !== undefined ? { goalKey: body.goalKey } : {}),
       ...(body.parentTaskId !== undefined
         ? { parentTaskId: body.parentTaskId }
         : {}),
