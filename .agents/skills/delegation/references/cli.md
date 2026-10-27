@@ -4,8 +4,13 @@ Historical harness/model availability and quota observations below are reference
 snapshots, not current entitlements. Verify the installed CLI's help and available
 models before invoking it. Current user/harness delegation and model instructions
 take precedence throughout this document; no section authorizes delegation itself.
-The current launcher does not yet support Command Code or Muse as harnesses;
-their tracked examples below require launcher adapters before use.
+The catalog owns launcher profiles, including Command Code and Muse. Launch with
+`eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id>`
+and either `--prompt "Work on the assigned issue"` or `-- <native command>`.
+`eight76 mcp discover --json` reports installed harnesses. Profiles for absent CLIs
+remain unverified; check their help before use. Harnesses without a verified MCP
+file encoder provide launcher process tracking and need independently configured
+Projects access for worker reporting. IDE/web surfaces without profiles cannot launch.
 
 Read this before spawning any sub-agent or driving any external CLI (Codex,
 Cline, `opencode`, Command Code, `agy`, Muse Code) for a delegated chunk of work.
@@ -246,7 +251,7 @@ Gemini experience and is not true of the whole tool. Measured 2026-09-06:
 costs nothing and needs no agent turn:
 
 ```bash
-agy --output-format json --print-timeout 60s -p "/quota"
+eight76 agent run agy --run <runId> --parent-execution <session> --issue <id> -- agy --output-format json --print-timeout 60s -p "/quota"
 ```
 
 An exhausted bucket does not fail loudly. It returns `"status":"ERROR"` with
@@ -581,7 +586,7 @@ Free models (2026-09-14, each has its own **daily limit** — rotate):
 The roster rotates; read the live list instead of trusting this table:
 
 ```bash
-cd "$(npm root -g)/cline" && node --input-type=module -e \
+cd "$(pnpm root -g)/cline" && node --input-type=module -e \
   "import('@cline/core').then(async m => console.log((await m.fetchClineRecommendedModels()).free.map(x => x.id)))"
 ```
 
@@ -591,7 +596,7 @@ read `run_result.finishReason` / `text`. A limit shows as an error result.
 ## opencode — free pool #2
 
 ```bash
-eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m opencode/<model> --variant max --auto "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m opencode/<model>#max --auto "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 Free models (2026-09-14): `opencode/muse-spark-1.3-contributor-free`,
