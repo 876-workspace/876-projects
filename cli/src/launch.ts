@@ -503,15 +503,33 @@ export async function launchAgent(
         error: 'tracked launch requires a Projects client',
       })
     const tracked = request.tracked
-    const created = await projects.createExecution(tracked.runId, {
+    const identity = harnessIdentity(request.command)
+    const legacyInput = {
       role: tracked.role ?? 'implementer',
       parentExecutionId: tracked.parentExecutionId,
       harnessKey: request.harnessId,
-      issueId: tracked.issueId,
-      ...harnessIdentity(request.command),
+      ...(identity.rawModelIdentifier
+        ? { rawModelIdentifier: identity.rawModelIdentifier }
+        : {}),
       briefId: tracked.briefId,
       startedAt: nowSeconds(),
+    }
+    let created = await projects.createExecution(tracked.runId, {
+      ...legacyInput,
+      issueId: tracked.issueId,
+      ...identity,
     })
+    // An API deployed before assigned issues and reasoning effort rejects
+    // those fields as unknown; retry with the fields it accepts.
+    if (created.error && (tracked.issueId || identity.rawReasoningEffort)) {
+      const legacy = await projects.createExecution(tracked.runId, legacyInput)
+      if (!legacy.error && legacy.data) {
+        created = legacy
+        base.warnings.push(
+          'Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue.'
+        )
+      }
+    }
     if (created.error || !created.data)
       return finish({
         ...base,
