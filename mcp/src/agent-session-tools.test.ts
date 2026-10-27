@@ -790,6 +790,13 @@ describe('agent surface budgets', () => {
         uri: '876://rules/worker',
       })
       expect(resource.contents[0]).toHaveProperty('text', WORKER_INSTRUCTIONS)
+      // Workers finish their scope instead of stopping after investigation,
+      // without overriding the user's own instructions or the brief.
+      expect(WORKER_INSTRUCTIONS).toMatch(/investigation alone is not a result/)
+      expect(WORKER_INSTRUCTIONS).toMatch(/named blocker/)
+      expect(WORKER_INSTRUCTIONS).toMatch(
+        /user's own instructions and brief win\.$/
+      )
       for (const [instructions, budget] of [
         [AGENT_INSTRUCTIONS, 300],
         [WORKER_INSTRUCTIONS, 120],
