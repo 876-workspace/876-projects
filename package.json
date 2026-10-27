@@ -19,6 +19,8 @@
     "clean": "rm -rf .next .turbo",
     "test:issues-browser": "vitest run --config vitest.issues-browser.config.ts",
     "check:instructions": "node scripts/check-instructions.mjs",
+    "check:attribution": "node scripts/check-ai-attribution.mjs",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
     "dev:web": "pnpm --filter @876/projects build && pnpm brand-assets && pnpm build:sw && next dev --turbopack --port 3008",
     "dev:api": "tsx watch -C react-server -C projects-source --env-file-if-exists=src/server/.env --env-file-if-exists=src/server/.env.development --env-file-if-exists=src/server/.env.development.local src/server/server.ts",
     "dev:mcp": "pnpm --filter @876/projects-mcp dev",
