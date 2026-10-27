@@ -523,6 +523,38 @@ describe('launchAgent', () => {
     expect(outcome.warnings.join(' ')).toContain('assigned issue')
   })
 
+  it('reports API field diagnostics when child creation fails', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'codex')
+    await mkdir(join(homeDir, '.codex'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.codex', 'config.toml'),
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+    )
+    const projects = stubProjects()
+    vi.mocked(projects.createExecution).mockResolvedValue({
+      data: null,
+      error:
+        'The request could not be processed. | code: projects/invalid-request | param: taskId | Unknown field taskId',
+    })
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'codex',
+        command: ['codex', 'exec', 'work'],
+        tracked: {
+          runId: 'imprun_1',
+          parentExecutionId: 'agex_0',
+          issueId: 'iss_1',
+        },
+      },
+      { projects, probeVersion: async () => null }
+    )
+    expect(outcome.error).toContain('code: projects/invalid-request')
+    expect(outcome.error).toContain('param: taskId')
+    expect(outcome.error).toContain('Unknown field taskId')
+  })
+
   it('marks the execution failed when the command exits nonzero', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'codex')
