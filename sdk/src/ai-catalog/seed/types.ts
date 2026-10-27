@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { harnessLaunchProfileSchema } from './harnesses/launch-profile.js'
 
 import {
   AI_MODEL_KEY_MAX,
@@ -120,6 +121,10 @@ export const seedModelSchema = z.strictObject({
 export type SeedModel = z.infer<typeof seedModelSchema>
 
 export const seedHarnessSchema = z.strictObject({
+  launchability: z
+    .enum(['headless-cli', 'not-launchable', 'unverified'])
+    .optional(),
+  launchProfile: harnessLaunchProfileSchema.nullable().optional(),
   key: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX),
   name: z.string().trim().min(1).max(200),
   organizationKey: z.string().trim().min(1).max(100).nullable().optional(),

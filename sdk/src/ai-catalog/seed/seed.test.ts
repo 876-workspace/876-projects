@@ -11,9 +11,77 @@ import {
   SEED_PROVIDERS,
   deriveHarnessAliases,
   validateSeedCatalog,
+  HARNESS_LAUNCH_PROFILES,
+  harnessLaunchProfileSchema,
 } from './index.js'
 
 describe('ai catalog seed validity', () => {
+  it('validates every launch profile and binds each launcher exactly once', () => {
+    const launchIds = new Set<string>()
+    const binaries = new Set<string>()
+    for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
+      expect(harnessLaunchProfileSchema.parse(profile)).toEqual(profile)
+      expect(profile.id).toBe(id)
+      expect(
+        SEED_HARNESSES.filter((h) => h.launchProfile?.id === id)
+      ).toHaveLength(1)
+      for (const binary of profile.binaries) {
+        expect(binaries.has(binary)).toBe(false)
+        binaries.add(binary)
+      }
+      launchIds.add(id)
+    }
+    expect(launchIds.size).toBe(21)
+    for (const key of [
+      'roo-code',
+      'vscode',
+      'chatgpt-web',
+      'codex-app',
+      'zed-agent',
+      'devin',
+    ]) {
+      expect(SEED_HARNESSES.find((h) => h.key === key)).toMatchObject({
+        launchability: 'not-launchable',
+        launchProfile: null,
+      })
+    }
+  })
+
+  it('rejects malformed launch profiles and never claims absent CLIs were verified', () => {
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        binaries: [],
+      }).success
+    ).toBe(false)
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.agy,
+        prompt: { kind: 'flag', flags: [] },
+      }).success
+    ).toBe(false)
+    for (const id of [
+      'cursor',
+      'copilot',
+      'amp',
+      'goose',
+      'aider',
+      'qwen',
+      'kimi',
+      'kiro',
+      'droid',
+      'grok',
+      'q',
+      'kilo',
+      'warp',
+      'openhands',
+    ] as const) {
+      expect(HARNESS_LAUNCH_PROFILES[id]).toMatchObject({
+        verification: 'unverified',
+        verifiedAt: null,
+      })
+    }
+  })
   it('parses the whole bootstrap dataset', () => {
     const catalog = validateSeedCatalog()
     expect(catalog.models.length).toBeGreaterThanOrEqual(90)
