@@ -3695,6 +3695,19 @@ export type TrackingPolicySnapshot = z.infer<
 
 export const runSchema = z.object({
   milestones: z.array(runMilestoneSchema).optional(),
+  attempts: z
+    .array(
+      z.object({
+        issueId: z.string(),
+        executionId: z.string(),
+        number: z.number().int().positive(),
+        outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
+        briefId: z.string().nullable(),
+        predecessorBriefId: z.string().nullable(),
+        continuationReason: z.string().nullable(),
+      })
+    )
+    .optional(),
   issueLifecycleResolution: z
     .object({
       state: z.literal('completed'),

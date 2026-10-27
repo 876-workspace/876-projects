@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
 const milestoneReader = vi.hoisted(() => vi.fn(async () => new Map()))
+const attemptReader = vi.hoisted(() => vi.fn(async () => new Map()))
 vi.mock('../delivery.milestone-service.js', () => ({
   readRunMilestones: milestoneReader,
+}))
+vi.mock('../delivery.attempt-service.js', () => ({
+  readRunAttempts: attemptReader,
 }))
 
 const {
@@ -345,6 +349,24 @@ describe('Runs', () => {
     repository.retrieveRun.mockResolvedValue(run)
     repository.listRunsByIssue.mockResolvedValue([run])
     milestoneReader.mockResolvedValue(new Map([[run.id, milestones]]))
+    const attempts = [
+      {
+        issueId: issue.id,
+        executionId: 'worker',
+        number: 1,
+        outcome: 'partial',
+        briefId: null,
+        predecessorBriefId: null,
+        continuationReason: null,
+      },
+    ]
+    attemptReader.mockResolvedValue(new Map([[run.id, attempts]]))
+    expect((await service.retrieveRun('org_1', run.id)).data?.attempts).toEqual(
+      attempts
+    )
+    expect(
+      (await service.listRuns('org_1', issue.id)).data?.[0]?.attempts
+    ).toEqual(attempts)
     expect(
       (await service.retrieveRun('org_1', run.id)).data?.milestones
     ).toEqual(milestones)
