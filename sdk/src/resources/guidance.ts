@@ -10,6 +10,10 @@ import {
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
 } from '../types/guidance.js'
+import {
+  guidanceDeliverResultSchema,
+  type GuidanceDeliverInput,
+} from '../guidance/delivery.js'
 
 export function createGuidanceResource(runtime: Runtime) {
   const root = (org: string) => `/v1/organizations/${encodeURIComponent(org)}`
@@ -28,6 +32,24 @@ export function createGuidanceResource(runtime: Runtime) {
           signal: options.signal,
         },
         guidanceResolveResultSchema
+      )
+    },
+    deliver(
+      org: string,
+      input: Omit<GuidanceDeliverInput, 'channel'> & {
+        channel?: GuidanceDeliverInput['channel']
+      },
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/guidance/cards/deliver`,
+          body: input,
+          signal: options.signal,
+        },
+        guidanceDeliverResultSchema
       )
     },
     retrieve(

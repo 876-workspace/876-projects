@@ -37,20 +37,71 @@ Inspect sessions_list(root=main session id, state="all") for the session tree an
     body: 'Use docs_check over changed source paths. It returns coverage, missing units and compact templates. Use docs_write to publish source-anchored documentation units. Docs describe existing software; plans belong to their planning records and Execution Reports attach to Executions and Runs, never standalone Issues.',
   },
 ]
-export const systemGuidanceSeed = guides.map((guide) => ({
-  artifact: guidanceArtifactInputSchema.parse({
-    slug: guide.slug,
-    name: guide.name,
-    description: guide.summary,
-    kind: 'guide',
-    protected: guide.slug === 'projects-core',
-  }),
-  revision: guidanceRevisionInputSchema.parse({
-    bodyMarkdown: guide.body,
-    card: { summary: guide.summary, rules: [] },
-    enforcement: 'optional',
-    applicability: guidanceApplicabilitySchema.parse({}),
-    changeSummary:
-      'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
-  }),
-}))
+const cards = [
+  {
+    slug: 'projects/cards/where-work-goes',
+    name: 'Where work goes',
+    summary: 'Put work in the right place.',
+    rules: [
+      'New deliverable: sub-issue of the current parent. Out-of-scope bug: separate issue and related link.',
+      'Clarifications, decisions and reviews: comments. Several issues toward one result: goal.',
+      'Time-boxed scheduling: cycle, when enabled. Progress: session_update. Results: Execution Report.',
+      'Blocked by other work: blocks relation. Same work: duplicate.',
+    ],
+  },
+  {
+    slug: 'projects/cards/delegation',
+    name: 'Delegation',
+    summary:
+      'Launch workers through the launcher, use the issue as the brief, and keep one task in progress.',
+    rules: [],
+  },
+  {
+    slug: 'projects/cards/finish',
+    name: 'Finish',
+    summary: 'Submit an Execution Report before ending the session.',
+    rules: [],
+  },
+  {
+    slug: 'projects/cards/planning',
+    name: 'Planning',
+    summary:
+      'Several issues toward one result may need a goal or a parent issue.',
+    rules: [],
+  },
+]
+
+export const systemGuidanceSeed = [
+  ...guides.map((guide) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: guide.slug,
+      name: guide.name,
+      description: guide.summary,
+      kind: 'guide',
+      protected: guide.slug === 'projects-core',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: guide.body,
+      card: { summary: guide.summary, rules: [] },
+      enforcement: 'optional',
+      applicability: guidanceApplicabilitySchema.parse({}),
+      changeSummary:
+        'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
+    }),
+  })),
+  ...cards.map((card) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: card.slug,
+      name: card.name,
+      description: card.summary,
+      kind: 'guide',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: [card.summary, ...card.rules].join('\n\n'),
+      card: { summary: card.summary, rules: card.rules },
+      enforcement: 'optional',
+      applicability: guidanceApplicabilitySchema.parse({}),
+      changeSummary: 'Publish contextual guidance card',
+    }),
+  })),
+]

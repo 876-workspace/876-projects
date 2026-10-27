@@ -66,6 +66,12 @@ async function authorizeGrantedWorkerRequest(
     return input.body.token === input.token
   if (route === 'GET /guidance/:slug') return allowed('projects.read')
   if (route === 'GET /agent-configuration') return allowed('projects.read')
+  if (route === 'POST /guidance/cards/deliver')
+    return (
+      allowed('projects.read') &&
+      input.body.sessionId === grant.executionId &&
+      input.body.channel !== 'canary'
+    )
   if (route === 'POST /guidance/resolve')
     return (
       allowed('projects.read') &&

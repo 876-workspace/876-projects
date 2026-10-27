@@ -50,29 +50,7 @@ export function toolFeatureEnabled(name: string, features: AgentFeatures) {
   return feature === undefined || features[feature]
 }
 
-const featureWords: Record<keyof AgentFeatures, RegExp> = {
-  liveSessions:
-    /\b(?:sessions?|presence|session_start|session_update|session_end|sessions_list)\b/i,
-  goals: /\bgoals?\b/i,
-  cycles: /\bcycles?\b/i,
-  timeTracking: /\b(?:time tracking|time entries|timesheets?)\b/i,
-  captures: /\bcaptures?\b/i,
-  transcriptCapture: /\b(?:transcripts?|traces?|session[- ]logs?)\b/i,
-}
-
-export function mentionsDisabledFeature(text: string, features: AgentFeatures) {
-  return (Object.keys(featureWords) as (keyof AgentFeatures)[]).some(
-    (feature) => !features[feature] && featureWords[feature].test(text)
-  )
-}
-
-export function filterFeatureInstructions(
-  text: string,
-  features: AgentFeatures
-) {
-  if (!mentionsDisabledFeature(text, features)) return text
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .filter((sentence) => !mentionsDisabledFeature(sentence, features))
-    .join(' ')
-}
+export {
+  mentionsDisabledFeature,
+  filterFeatureInstructions,
+} from '@876/projects/guidance'

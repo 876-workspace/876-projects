@@ -4,6 +4,7 @@ import {
   guidanceArtifactInputSchema,
   guidanceRevisionInputSchema,
   guidanceResolveInputSchema,
+  guidanceDeliverInputSchema,
 } from '@876/projects/guidance'
 import { authorizeProjectsScope } from '../../http/scoped-auth.js'
 import { sendProjectsResult, sendProjectsError } from '../../http/result.js'
@@ -19,6 +20,15 @@ export async function resolve(req: Request, res: Response) {
     await service.resolve(
       params.parse(req.params).organizationId,
       guidanceResolveInputSchema.parse(req.body)
+    )
+  )
+}
+export async function deliver(req: Request, res: Response) {
+  return sendProjectsResult(
+    res,
+    await service.deliver(
+      params.parse(req.params).organizationId,
+      guidanceDeliverInputSchema.parse(req.body)
     )
   )
 }
