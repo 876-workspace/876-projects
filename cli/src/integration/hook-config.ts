@@ -37,10 +37,15 @@ interface Spec {
 }
 
 const CLAUDE: Spec[] = [
+  { event: 'PreToolUse', arg: 'PreToolUse', matcher: 'Bash' },
   { event: 'UserPromptSubmit', arg: 'UserPromptSubmit' },
   { event: 'PostModelSwitch', arg: 'PostModelSwitch' },
   { event: 'Stop', arg: 'Stop' },
-  { event: 'SessionStart', arg: 'SessionStart', matcher: 'startup|resume|clear|compact' },
+  {
+    event: 'SessionStart',
+    arg: 'SessionStart',
+    matcher: 'startup|resume|clear|compact',
+  },
   { event: 'PreCompact', arg: 'PreCompact' },
   { event: 'PostToolUse', arg: 'PostToolUse', matcher: TODO_MATCHER_CLAUDE },
   { event: 'SubagentStart', arg: 'SubagentStart' },
@@ -68,7 +73,11 @@ const GEMINI: Spec[] = [
 const CURSOR: Spec[] = [
   { event: 'sessionStart', arg: 'sessionStart' },
   { event: 'preCompact', arg: 'preCompact' },
-  { event: 'postToolUse', arg: 'postToolUse', matcher: 'TodoWrite|MCP:.*session_start' },
+  {
+    event: 'postToolUse',
+    arg: 'postToolUse',
+    matcher: 'TodoWrite|MCP:.*session_start',
+  },
   { event: 'subagentStart', arg: 'subagentStart' },
   { event: 'subagentStop', arg: 'subagentStop' },
   { event: 'sessionEnd', arg: 'sessionEnd' },
@@ -99,7 +108,9 @@ function isOursNested(entry: unknown, harness: HookHarness): boolean {
   const hooks = (entry as { hooks?: unknown })?.hooks
   return (
     Array.isArray(hooks) &&
-    hooks.some((h) => isOurHookCommand((h as { command?: unknown })?.command, harness))
+    hooks.some((h) =>
+      isOurHookCommand((h as { command?: unknown })?.command, harness)
+    )
   )
 }
 
@@ -113,7 +124,11 @@ export function mergeHooks(
   cli: CliInvocation
 ): Hooks {
   const hooks: Hooks = {}
-  if (typeof existing === 'object' && existing !== null && !Array.isArray(existing))
+  if (
+    typeof existing === 'object' &&
+    existing !== null &&
+    !Array.isArray(existing)
+  )
     for (const [k, v] of Object.entries(existing))
       if (Array.isArray(v)) hooks[k] = [...v]
   const flat = harness === 'cursor'
@@ -146,12 +161,15 @@ export function mergeHooks(
             spec,
             harness === 'gemini-cli'
               ? HOOK_TIMEOUT_SECONDS * 1000
-              : harness === 'codex' && spec.event === 'SessionEnd' ? 3 : HOOK_TIMEOUT_SECONDS
+              : harness === 'codex' && spec.event === 'SessionEnd'
+                ? 3
+                : HOOK_TIMEOUT_SECONDS
           )
     )
     hooks[spec.event] = list
   }
-  for (const key of Object.keys(hooks)) if (hooks[key]!.length === 0) delete hooks[key]
+  for (const key of Object.keys(hooks))
+    if (hooks[key]!.length === 0) delete hooks[key]
   return hooks
 }
 
