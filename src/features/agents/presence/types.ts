@@ -66,6 +66,7 @@ export type PresenceStage =
 
 export type PresenceCardModel = {
   runSteps?: RunStep[]
+  stageHistory?: { stage: PresenceStage; at: string }[]
   id: string
   title: string
   issueKey: string | null

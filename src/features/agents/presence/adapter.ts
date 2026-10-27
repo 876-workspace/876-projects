@@ -258,6 +258,7 @@ export function toPresenceCard(
     phase,
     stage: terminal ? null : session.stage,
     runSteps: session.runSteps,
+    stageHistory: session.stageHistory,
     note: session.note?.trim() || null,
     shape: workflowShape(session),
     description: session.currentTask ?? session.note ?? 'Working',

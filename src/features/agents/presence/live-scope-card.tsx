@@ -230,6 +230,8 @@ export function LiveScopeCard({
           </div>
         ) : null}
 
+        <StageTrack history={model.stageHistory ?? []} terminal={terminal} />
+
         {attention ? (
           <p
             role="status"
@@ -249,9 +251,7 @@ export function LiveScopeCard({
               {model.note ?? activity ?? attention.label}
             </span>
           </p>
-        ) : (
-          <StageTrack steps={model.runSteps ?? []} />
-        )}
+        ) : null}
 
         {attention ? null : (
           <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
