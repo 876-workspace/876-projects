@@ -27,25 +27,24 @@ needed only when requested.
 
 Hook inventory before the reliability fix:
 
-| Harness | Existing coverage | Gaps found |
-| --- | --- | --- |
-| Claude Code | SessionStart/End, compaction, TodoWrite, SubagentStart/Stop | Start only on nonempty todos; no prompt title/version/effective effort; bound identity not refreshed; duplicate native child starts |
-| Codex | SessionStart/End, compaction, update_plan, SubagentStart/Stop | Same deferred-start/binding gaps; configured model/effort not read |
-| OpenCode | Generated plugin: session.created/deleted, chat model, todowrite | No root auto-start, prompt/effort/role, todo.updated, native child parenting; plugin installed in singular `plugin` instead of documented `plugins` directory |
-| Gemini CLI | SessionStart/End, AfterTool write_todos, PreCompress | No root auto-start, prompt title, BeforeModel identity; no documented native subagent lifecycle hooks |
+| Harness     | Existing coverage                                                | Gaps found                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | SessionStart/End, compaction, TodoWrite, SubagentStart/Stop      | Start only on nonempty todos; no prompt title/version/effective effort; bound identity not refreshed; duplicate native child starts                           |
+| Codex       | SessionStart/End, compaction, update_plan, SubagentStart/Stop    | Same deferred-start/binding gaps; configured model/effort not read                                                                                            |
+| OpenCode    | Generated plugin: session.created/deleted, chat model, todowrite | No root auto-start, prompt/effort/role, todo.updated, native child parenting; plugin installed in singular `plugin` instead of documented `plugins` directory |
 
 Installed mappings (contracts checked 2026-10-25):
 
-| Harness | Identity and prompt | Todos | Native children and end |
-| --- | --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/hooks) | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite | SubagentStart/Stop keyed by `agent_id`; root SessionEnd |
-| [Codex](https://learn.chatgpt.com/docs/hooks) | Hook payload when supplied; otherwise `$CODEX_HOME/config.toml` (default `~/.codex`) `model` / `model_reasoning_effort`; first UserPromptSubmit | PostToolUse update_plan | SubagentStart/Stop; root SessionEnd (three-second harness limit) |
-| [OpenCode](https://opencode.ai/docs/plugins/) | chat.message model/variant/agent and first text prompt | todo.updated and tool.execute.after todowrite | session.created parentID; child session.idle; session.deleted |
-| [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | BeforeModel `llm_request.model`; first BeforeAgent | AfterTool write_todos | Root SessionEnd; no documented native child start/stop/id contract |
+| Harness                                                       | Identity and prompt                                                                                                                             | Todos                                                     | Native children and end                                                             |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit                           | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                             |
+| [Codex](https://learn.chatgpt.com/docs/hooks)                 | Hook payload when supplied; otherwise `$CODEX_HOME/config.toml` (default `~/.codex`) `model` / `model_reasoning_effort`; first UserPromptSubmit | PostToolUse update_plan                                   | SubagentStart/Stop; root SessionEnd (three-second harness limit)                    |
+| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                                          | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                       |
+| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                                                    | Explicit `session_update`; no documented native todo tool | Launcher lifecycle and explicit `session_end`; no native child/end/compaction hooks |
 
 The CLI probes the harness binary's version at startup. Missing identity remains
 unknown: native children do not inherit the root's model or effort. Claude's
-SubagentStart does not promise its model, and Gemini's stable BeforeModel payload
+SubagentStart does not promise its model, and Antigravity's hook payload
 does not promise an effective effort. Codex config defaults do not reveal CLI,
 profile, project-config or interactive overrides absent from hook payloads.
 OpenCode's documented deletion event is not a CLI-exit notification; abrupt
