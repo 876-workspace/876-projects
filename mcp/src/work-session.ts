@@ -69,7 +69,7 @@ export async function resolveWorkSession(
       error: {
         code: 'projects/authorization-context-unavailable',
         message:
-          'The MCP host must bind a native session identity before work mutations.',
+          'No native harness session identity is available for work authorization. Configure the MCP host to provide the current native session ID as CLAUDE_SESSION_ID, CODEX_THREAD_ID, CODEX_SESSION_ID, or MUSE_SESSION_ID (Codex may instead supply request metadata threadId), then record explicit Issue authorization before retrying. An MCP agent session alone does not bind work authorization.',
       },
     }
   const result = await client.delivery.sessions.createOrResume(
