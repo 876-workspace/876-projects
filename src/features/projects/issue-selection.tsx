@@ -52,8 +52,7 @@ export function issueSelectionReducer(
       if (toIndex === -1) return state
       const anchorId =
         state.anchorId ??
-        (state.highlightedId &&
-        action.orderedIds.includes(state.highlightedId)
+        (state.highlightedId && action.orderedIds.includes(state.highlightedId)
           ? state.highlightedId
           : null)
       const anchorIndex = anchorId ? action.orderedIds.indexOf(anchorId) : -1
@@ -117,6 +116,7 @@ export function issueSelectionReducer(
 }
 
 export type IssueSelection = IssueSelectionState & {
+  visibleIds: readonly string[]
   toggle: (id: string) => void
   selectRange: (toId: string, orderedIds: readonly string[]) => void
   selectAll: (orderedIds: readonly string[]) => void
@@ -174,13 +174,14 @@ export function IssueSelectionProvider({
   const value = useMemo<IssueSelection>(
     () => ({
       ...state,
+      visibleIds,
       toggle,
       selectRange,
       selectAll,
       clear,
       highlight,
     }),
-    [state, toggle, selectRange, selectAll, clear, highlight]
+    [state, visibleIds, toggle, selectRange, selectAll, clear, highlight]
   )
 
   return (

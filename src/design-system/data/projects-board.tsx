@@ -11,6 +11,7 @@ import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
 import { formatDate } from '@/features/projects/format-date'
 import { personLabel } from '@/lib/people/display'
+import { IssueBoardSelection } from '@/features/projects/components/issue-board-selection'
 
 /**
  * Projects-native board card: identifier, title, quiet status/priority
@@ -38,6 +39,7 @@ export function ProjectsBoardCard({
   return (
     <div className="border-line bg-surface rounded-tile hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
       <div className="flex items-center gap-2">
+        <IssueBoardSelection id={issue.id} identifier={issue.identifier} />
         {!visible || shows('identifier') ? (
           <span className="text-fg-muted text-caption font-mono">
             {issue.identifier}
@@ -94,21 +96,24 @@ export function ProjectsBoardCard({
             ) : null}
             {visible && shows('dueDate') ? (
               <span className="text-fg-muted text-caption">
+                <span className="sr-only">Due date: </span>
                 {formatDate(issue.dueDate)}
               </span>
             ) : null}
             {visible && shows('estimate') ? (
               <span className="text-fg-muted text-caption">
+                <span className="sr-only">Estimate: </span>
                 {issue.estimate ?? '—'}
               </span>
             ) : null}
             {visible && shows('parent') && issue.parentIssueId ? (
-              <span className="text-fg-muted text-caption font-mono truncate">
+              <span className="text-fg-muted text-caption truncate font-mono">
                 {issue.parentIssueId}
               </span>
             ) : null}
             {visible && shows('subIssueProgress') ? (
               <span className="text-fg-muted text-caption">
+                <span className="sr-only">Sub-issues: </span>
                 {issue.subIssueCount ?? 0}
               </span>
             ) : null}
@@ -145,6 +150,7 @@ export function ProjectsBoardCard({
             ) : null}
             {visible && shows('updated') ? (
               <span className="text-fg-muted text-caption">
+                <span className="sr-only">Updated: </span>
                 {formatDate(issue.updatedAt)}
               </span>
             ) : null}

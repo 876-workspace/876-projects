@@ -22,7 +22,14 @@ import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { IssueActionsMenu } from './issue-actions-menu.js'
-import { announceIssueFailure } from './issue-property-mutation.js'
+import { IssueBoardSelection } from './issue-board-selection.js'
+import {
+  announceIssueAction,
+  announceIssueFailure,
+  currentIssueRevision,
+  offerPropertyUndo,
+  recordIssueRevision,
+} from './issue-property-mutation.js'
 
 export type BoardStatusOption = { key: string; label: string }
 
@@ -97,8 +104,13 @@ export function BoardDragBoard({
     if (pendingId || toStatus === issue.status) return
     setPendingId(issue.id)
     setError(null)
+    const expectedRevision = currentIssueRevision(
+      issue.identifier,
+      issue.revision
+    )
     const result = await issuesClient.update(issue.identifier, {
       status: toStatus,
+      expectedRevision,
       ...(withComment && withComment.trim() !== ''
         ? { comment: withComment.trim() }
         : {}),
@@ -124,6 +136,17 @@ export function BoardDragBoard({
     setFailedMove(null)
     setComment('')
     setNeedsComment(false)
+    recordIssueRevision(issue.identifier, result.data.revision)
+    if (expectedRevision === issue.revision) {
+      offerPropertyUndo(
+        issue.identifier,
+        result.data.revision,
+        { status: issue.status },
+        () => router.refresh()
+      )
+    } else {
+      announceIssueAction(`Moved ${issue.identifier} to ${toStatus}`)
+    }
     router.refresh()
   }
 
@@ -280,6 +303,10 @@ export function BoardDragBoard({
                     }}
                     className="border-line bg-surface rounded-tile hover:border-line-strong relative flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
                   >
+                    <IssueBoardSelection
+                      id={issue.id}
+                      identifier={issue.identifier}
+                    />
                     <div className="absolute top-1.5 right-1.5">
                       <IssueActionsMenu
                         issue={issue}
@@ -322,13 +349,22 @@ export function BoardDragBoard({
                         </span>
                       ) : null}
                       {shows('dueDate') ? (
-                        <span>{formatDate(issue.dueDate)}</span>
+                        <span>
+                          <span className="sr-only">Due date: </span>
+                          {formatDate(issue.dueDate)}
+                        </span>
                       ) : null}
                       {shows('estimate') ? (
-                        <span>{issue.estimate ?? '—'}</span>
+                        <span>
+                          <span className="sr-only">Estimate: </span>
+                          {issue.estimate ?? '—'}
+                        </span>
                       ) : null}
                       {shows('subIssueProgress') ? (
-                        <span>{issue.subIssueCount ?? 0}</span>
+                        <span>
+                          <span className="sr-only">Sub-issues: </span>
+                          {issue.subIssueCount ?? 0}
+                        </span>
                       ) : null}
                       {shows('labels')
                         ? issue.labels.slice(0, 2).map((label) => (
@@ -349,7 +385,10 @@ export function BoardDragBoard({
                           ))
                         : null}
                       {shows('updated') ? (
-                        <span>{formatDate(issue.updatedAt)}</span>
+                        <span>
+                          <span className="sr-only">Updated: </span>
+                          {formatDate(issue.updatedAt)}
+                        </span>
                       ) : null}
                       {shows('assignee') && issue.assigneeUserId ? (
                         <span className="text-caption ml-auto max-w-[12ch] truncate">
