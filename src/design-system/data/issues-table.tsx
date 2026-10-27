@@ -192,9 +192,7 @@ export function IssuesTable({
       ? [{ key: 'subIssueProgress', header: 'Sub-issues' }]
       : []),
     ...(visible.has('updated') ? [{ key: 'updated', header: 'Updated' }] : []),
-    ...(actions
-      ? [{ key: 'actions', header: '', ariaLabel: 'Actions' }]
-      : []),
+    ...(actions ? [{ key: 'actions', header: '', ariaLabel: 'Actions' }] : []),
   ]
   const colSpan = columns.length
 
@@ -392,6 +390,7 @@ export function IssuesTable({
                         issue={issue}
                         issuesHref={issuesHref}
                         statuses={actions.statuses}
+                        projects={actions.projects}
                         currentUserId={actions.currentUserId}
                         open={
                           openMenu?.scope === 'desktop' &&
@@ -418,7 +417,7 @@ export function IssuesTable({
               type="button"
               aria-expanded={mobileSelecting}
               onClick={() => setMobileSelecting((current) => !current)}
-              className="text-fg-muted hover:text-fg focus-visible:outline-info rounded-sm py-1 text-caption font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-fg-muted hover:text-fg focus-visible:outline-info text-caption rounded-sm py-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {mobileSelecting ? 'Done' : 'Select'}
             </button>
@@ -486,6 +485,7 @@ export function IssuesTable({
                     issue={issue}
                     issuesHref={issuesHref}
                     statuses={actions.statuses}
+                    projects={actions.projects}
                     currentUserId={actions.currentUserId}
                     open={
                       openMenu?.scope === 'mobile' && openMenu.id === issue.id

@@ -23,15 +23,21 @@ import { issuesClient } from '@/lib/client'
 
 import { IssueDuplicateAction } from './issue-duplicate-action.js'
 import {
+  announceIssueAction,
+  announceIssueFailure,
   currentIssueRevision,
+  offerPropertyUndo,
+  projectMoveIsLossless,
   recordIssueRevision,
 } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
 
 export type IssueActionStatus = { key: string; label: string }
+export type IssueActionProject = { id: string; name: string }
 
 export type IssueActionsConfig = {
   statuses: readonly IssueActionStatus[]
+  projects?: readonly IssueActionProject[]
   currentUserId?: string
 }
 
@@ -47,6 +53,7 @@ type Props = {
   issue: Issue
   issuesHref: string
   statuses: readonly IssueActionStatus[]
+  projects?: readonly IssueActionProject[]
   currentUserId?: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -60,6 +67,7 @@ export function IssueActionsMenu({
   issue,
   issuesHref,
   statuses,
+  projects,
   currentUserId,
   open,
   onOpenChange,
@@ -74,24 +82,62 @@ export function IssueActionsMenu({
     priority?: IssuePriority
     assigneeUserId?: string | null
     parentIssueId?: string | null
+    projectId?: string | null
   }) {
     if (pending) return
     setPending(true)
+    const expectedRevision = currentIssueRevision(
+      issue.identifier,
+      issue.revision
+    )
     const result = await issuesClient.update(issue.identifier, {
       ...patch,
-      expectedRevision: currentIssueRevision(issue.identifier, issue.revision),
+      expectedRevision,
     })
     setPending(false)
     if (result.error) {
       if (result.error.code === 'projects/issue-revision-conflict') {
         toast.error('This issue changed elsewhere. Showing the latest version.')
+        announceIssueFailure(
+          'This issue changed elsewhere. Showing the latest version.'
+        )
       } else {
         toast.error(result.error.message)
+        announceIssueFailure(result.error.message)
       }
       router.refresh()
       return
     }
-    if (result.data) recordIssueRevision(issue.identifier, result.data.revision)
+    if (result.data) {
+      recordIssueRevision(issue.identifier, result.data.revision)
+      const inverse = {
+        ...('status' in patch ? { status: issue.status } : {}),
+        ...('priority' in patch ? { priority: issue.priority } : {}),
+        ...('assigneeUserId' in patch
+          ? { assigneeUserId: issue.assigneeUserId }
+          : {}),
+        ...('parentIssueId' in patch
+          ? { parentIssueId: issue.parentIssueId }
+          : {}),
+        // A project move only inverts when nothing the server would clear or
+        // reassign was involved; otherwise the move stands without an undo.
+        ...('projectId' in patch && projectMoveIsLossless(issue, result.data)
+          ? { projectId: issue.projectId }
+          : {}),
+      }
+      if (
+        expectedRevision === issue.revision &&
+        Object.keys(inverse).length > 0
+      )
+        offerPropertyUndo(issue.identifier, result.data.revision, inverse, () =>
+          router.refresh()
+        )
+      else {
+        const message = 'projectId' in patch ? 'Issue moved' : 'Issue updated'
+        toast.success(message)
+        announceIssueAction(message)
+      }
+    }
     router.refresh()
   }
 
@@ -102,9 +148,11 @@ export function IssueActionsMenu({
     setPending(false)
     if (result.error) {
       toast.error(result.error.message)
+      announceIssueFailure(result.error.message)
       router.refresh()
       return
     }
+    announceIssueAction(`Archived ${issue.identifier}`)
     router.refresh()
   }
 
@@ -113,8 +161,10 @@ export function IssueActionsMenu({
       if (!navigator.clipboard) throw new Error('Clipboard unavailable')
       await navigator.clipboard.writeText(value)
       toast.success(message)
+      announceIssueAction(message)
     } catch {
       toast.error('Could not copy to the clipboard.')
+      announceIssueFailure('Could not copy to the clipboard.')
     }
   }
 
@@ -200,6 +250,28 @@ export function IssueActionsMenu({
             >
               {assignedToMe ? 'Unassign' : 'Assign to me'}
             </ProjectsMenuItem>
+          ) : null}
+          {projects && projects.length > 0 ? (
+            <DropdownMenuSub>
+              <ProjectsMenuSubTrigger>Move to project…</ProjectsMenuSubTrigger>
+              <ProjectsMenuSubContent>
+                {projects.map((project) => (
+                  <ProjectsMenuItem
+                    key={project.id}
+                    disabled={pending || project.id === issue.projectId}
+                    onClick={() => void mutate({ projectId: project.id })}
+                  >
+                    {project.name}
+                  </ProjectsMenuItem>
+                ))}
+                <ProjectsMenuItem
+                  disabled={pending || issue.projectId === null}
+                  onClick={() => void mutate({ projectId: null })}
+                >
+                  No project
+                </ProjectsMenuItem>
+              </ProjectsMenuSubContent>
+            </DropdownMenuSub>
           ) : null}
           <DropdownMenuSub>
             <ProjectsMenuSubTrigger>Set parent…</ProjectsMenuSubTrigger>

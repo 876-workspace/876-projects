@@ -8,11 +8,15 @@ import { createIssueGroups } from '@/features/projects/issue-grouping'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsBoard } from '@/design-system/data/projects-board'
+import {
+  ProjectsBoard,
+  ProjectsBoardCard,
+} from '@/design-system/data/projects-board'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
 
 import { BoardDragBoard } from './board-drag-board.js'
+import { IssueActionsMenu } from './issue-actions-menu.js'
 
 export async function BoardData({
   query,
@@ -24,18 +28,24 @@ export async function BoardData({
   display?: IssueDisplayState
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const [result, statesResult, members] = await Promise.all([
+  const [result, statesResult, members, projectList] = await Promise.all([
     projects.issues.list(orgId, { ...query, limit: 100 }),
     projects.workflowStates.list(orgId),
     loadMemberLabels(orgId),
+    projects.projects.list(orgId, { limit: 100 }),
   ])
   const rows = (result.data?.data ?? []).filter(
     (issue) => display.showSubIssues || !issue.parentIssueId
   )
-  const loadError = result.error ?? statesResult.error ?? members.error
+  const loadError =
+    result.error ?? statesResult.error ?? members.error ?? projectList.error
   const states = (statesResult.data?.data ?? []).map((state) => ({
     key: state.key,
     label: state.name,
+  }))
+  const boardProjects = (projectList.data?.data ?? []).map((project) => ({
+    id: project.id,
+    name: project.name,
   }))
   const groups =
     groupBy === 'none'
@@ -59,6 +69,7 @@ export async function BoardData({
           issuesHref="/issues"
           userLabels={members.labels}
           currentUserId={userId}
+          projects={boardProjects}
           properties={display.properties}
           showEmptyGroups={display.showEmptyGroups}
         />
@@ -68,6 +79,23 @@ export async function BoardData({
           issuesHref="/issues"
           assigneeLabels={members.labels}
           properties={display.properties}
+          renderCard={(issue) => (
+            <ProjectsBoardCard
+              issue={issue}
+              issuesHref="/issues"
+              assigneeLabels={members.labels}
+              properties={display.properties}
+              actions={
+                <IssueActionsMenu
+                  issue={issue}
+                  issuesHref="/issues"
+                  statuses={states}
+                  projects={boardProjects}
+                  currentUserId={userId}
+                />
+              }
+            />
+          )}
         />
       )}
     </div>

@@ -22,6 +22,7 @@ import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { IssueActionsMenu } from './issue-actions-menu.js'
+import { announceIssueFailure } from './issue-property-mutation.js'
 
 export type BoardStatusOption = { key: string; label: string }
 
@@ -31,6 +32,7 @@ type Props = {
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
   currentUserId?: string
+  projects?: readonly { id: string; name: string }[]
   properties?: readonly IssueDisplayProperty[]
   showEmptyGroups?: boolean
 }
@@ -54,6 +56,7 @@ export function BoardDragBoard({
   issuesHref,
   userLabels = {},
   currentUserId,
+  projects = [],
   properties,
   showEmptyGroups = true,
 }: Props) {
@@ -103,13 +106,12 @@ export function BoardDragBoard({
     setPendingId(null)
     if (result.error || !result.data) {
       const code = result.error?.code ?? 'projects/status-change-failed'
-      setError({
+      const message = transitionMessage(
         code,
-        message: transitionMessage(
-          code,
-          result.error?.message ?? 'The status could not be changed.'
-        ),
-      })
+        result.error?.message ?? 'The status could not be changed.'
+      )
+      setError({ code, message })
+      announceIssueFailure(message)
       setNeedsComment(code === 'projects/transition-requirements-unmet')
       setFailedMove({
         issueId: issue.id,
@@ -210,6 +212,7 @@ export function BoardDragBoard({
                     issue={issue}
                     issuesHref={issuesHref}
                     statuses={states}
+                    projects={projects}
                     currentUserId={currentUserId}
                     open={
                       openMenu?.scope === 'mobile' && openMenu.id === issue.id
@@ -250,9 +253,7 @@ export function BoardDragBoard({
                 <button
                   type="button"
                   aria-label={`Create issue in ${state.label}`}
-                  onClick={() =>
-                    openQuickCreateIssue({ status: state.key })
-                  }
+                  onClick={() => openQuickCreateIssue({ status: state.key })}
                   className="text-fg-muted hover:text-fg focus-visible:outline-info rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-offset-1"
                 >
                   <Plus aria-hidden="true" className="size-4" />
@@ -284,6 +285,7 @@ export function BoardDragBoard({
                         issue={issue}
                         issuesHref={issuesHref}
                         statuses={states}
+                        projects={projects}
                         currentUserId={currentUserId}
                         open={
                           openMenu?.scope === 'desktop' &&

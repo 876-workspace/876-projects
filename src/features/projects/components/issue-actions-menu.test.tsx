@@ -30,6 +30,7 @@ vi.mock('@/components/ui/components/sonner', () => ({
 }))
 
 const { IssueActionsMenu } = await import('./issue-actions-menu.js')
+const { clearIssueRevisions } = await import('./issue-property-mutation.js')
 
 const STATUSES = [
   { key: 'todo', label: 'To do' },
@@ -100,6 +101,7 @@ async function openMenu() {
 }
 
 beforeEach(() => {
+  clearIssueRevisions()
   vi.clearAllMocks()
   mocks.update.mockResolvedValue({
     data: makeIssue(),
@@ -119,6 +121,69 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('IssueActionsMenu', () => {
+  it('supports the undo shortcut outside text fields', async () => {
+    mocks.update.mockResolvedValueOnce({
+      data: makeIssue({ revision: 8 }),
+      error: null,
+    })
+    renderMenu()
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set priority' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled())
+    const input = document.createElement('input')
+    document.body.append(input)
+    fireEvent.keyDown(input, { key: 'z', ctrlKey: true })
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
+    input.remove()
+  })
+
+  it('undoes a priority change using the revision returned by the update', async () => {
+    mocks.update.mockResolvedValueOnce({
+      data: makeIssue({ priority: 'high', revision: 8 }),
+      error: null,
+    })
+    renderMenu()
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set priority' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled())
+    const options = mocks.toastSuccess.mock.calls.at(-1)?.[1]
+    options.action.onClick()
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenLastCalledWith('ALP-1', {
+        priority: 'medium',
+        expectedRevision: 8,
+      })
+    )
+  })
+
+  it('reports an undo conflict without retrying the inverse', async () => {
+    mocks.update
+      .mockResolvedValueOnce({ data: makeIssue({ revision: 8 }), error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: 'projects/issue-revision-conflict',
+          message: 'Conflict',
+        },
+      })
+    renderMenu()
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set priority' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled())
+    mocks.toastSuccess.mock.calls.at(-1)?.[1].action.onClick()
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        'Undo failed because this issue changed elsewhere.'
+      )
+    )
+    expect(mocks.update).toHaveBeenCalledTimes(2)
+  })
+
   it('sends the status change with the issue revision', async () => {
     renderMenu()
     await openMenu()
@@ -133,6 +198,11 @@ describe('IssueActionsMenu', () => {
       })
     )
     expect(mocks.refresh).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        document.getElementById('issue-action-announcements')
+      ).toHaveTextContent('Issue updated')
+    )
   })
 
   it('sends the priority change with the issue revision', async () => {
@@ -198,6 +268,13 @@ describe('IssueActionsMenu', () => {
       )
     )
     expect(mocks.refresh).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        document.getElementById('issue-failure-announcements')
+      ).toHaveTextContent(
+        'This issue changed elsewhere. Showing the latest version.'
+      )
+    )
   })
 
   it('shows the server message for other failures', async () => {
