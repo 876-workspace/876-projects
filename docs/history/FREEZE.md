@@ -35,11 +35,12 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 
 ## Additional preserved artifacts
 
+Delivery tracking artifacts from the extraction are recorded in 876 Projects
+under PROJ-45; the list below retains the remaining repository artifacts.
+
 - `.github/workflows/projects-migrations.yml`
-- `HANDOFF-PR-877-DOCS-V2.md`
 - `PROJ-388-issue-markdown-rendering-components.md`
 - `PROJ-388-issue-view.html`
-- `docs/876-projects-phases.md`
 - `docs/876-projects.md`
 - `docs/architecture/022-876-projects.md`
 - `docs/architecture/032-projects-development-execution-foundation.md`
@@ -51,25 +52,10 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `docs/architecture/projects-progressive-documentation.md`
 - `docs/architecture/projects-runtime-retention.md`
 - `docs/projects/events-foundation-issues.md`
-- `docs/delivery/projects-mobile-ios-design/plan.md`
-- `docs/delivery/projects-mobile-ios-design/projects-issues.md`
 - `docs/projects/authorization-planes.md`
 - `docs/projects/domain-model.md`
 - `docs/projects/mcp-agent-guide.md`
 - `docs/projects/modern-work-vocabulary/terminology.md`
-- `plans/2026-10-08-issue-page-redesign/plan.md`
-- `plans/2026-10-11-projects-deframe-workspace/plan.md`
-- `plans/2026-10-18-docs-v2-clean-break/plan.md`
-- `plans/sep/16-projects-mobile/00-local-environment-preflight.md`
-- `plans/sep/16-projects-mobile/01-react-native-expo-docs-and-ai-guardrails.md`
-- `plans/sep/16-projects-mobile/02-single-branch-execution.md`
-- `plans/sep/16-projects-mobile/README.md`
-- `plans/sep/16-projects-mobile/local-muse-codex-plan.md`
-- `plans/sep/16-projects-mobile/orchestrator-plan.md`
-- `plans/sep/16-projects-mobile/plan.md`
-- `plans/sep/16-projects-mobile/reports/codex-2026-09-17-mobile-implementation.md`
-- `plans/sep/16-projects-mobile/reports/gpt-web/2026-09-16-foundation-reconnaissance.md`
-- `projects-tracking-reliability-review-2026-10-16.md`
 - `tests/ui/projects/public.spec.ts`
 
 ## Shared dependencies at freeze
