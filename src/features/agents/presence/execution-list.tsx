@@ -103,7 +103,7 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 /** One worker as a quiet inset panel: identity, current task, its own progress and todos. */
-function WorkerRow({
+export function WorkerRow({
   execution,
   depth,
   now,

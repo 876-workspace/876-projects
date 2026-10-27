@@ -36,6 +36,19 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       .array(z.object({ stage: z.enum(AGENT_SESSION_STAGES), at: z.string() }))
       .optional(),
     milestones: z.array(runMilestoneSchema).optional(),
+    attempts: z
+      .array(
+        z.object({
+          issueId: z.string(),
+          executionId: z.string(),
+          number: z.number().int().positive(),
+          outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
+          briefId: z.string().nullable(),
+          predecessorBriefId: z.string().nullable(),
+          continuationReason: z.string().nullable(),
+        })
+      )
+      .optional(),
     state: z.enum(['active', 'idle', 'stalled', 'ended']),
     progressStatus: z
       .enum(['reported', 'no_progress', 'telemetry_lost', 'unknown'])

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   replaceWorkers: vi.fn(),
   resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
+  attempts: vi.fn(async () => new Map()),
 }))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolve,
@@ -24,6 +25,7 @@ vi.mock('../delivery/index.js', () => ({
   createExecutionInTransaction: mocks.execution,
   listExecutionStageEvents: mocks.stageEvents,
   readRunMilestones: mocks.milestones,
+  readRunAttempts: mocks.attempts,
   countExecutionStageEvents: vi.fn(
     (_tx, _tenant, id) =>
       events.filter((event) => event.executionId === id).length
@@ -474,6 +476,24 @@ describe('agent sessions', () => {
       milestones
     )
     expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
+  })
+  it('exposes recorded Run attempts on sessions', async () => {
+    rows.push(row('root'))
+    const attempts = [
+      {
+        issueId: 'issue',
+        executionId: 'worker',
+        number: 1,
+        outcome: 'failed',
+        briefId: null,
+        predecessorBriefId: null,
+        continuationReason: null,
+      },
+    ]
+    mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
+    const result = await service.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.attempts).toEqual(attempts)
+    expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
   it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
     rows.push(row('root'))

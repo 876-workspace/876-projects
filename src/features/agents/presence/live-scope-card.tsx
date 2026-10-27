@@ -20,6 +20,7 @@ import {
 import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
+import { PlanMap } from './plan-map'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel } from './types'
 import './live-delivery.css'
@@ -274,10 +275,19 @@ export function LiveScopeCard({
                 {model.summary}
               </p>
             ) : null}
-            {lead ? (
+            {lead && !orchestrated ? (
               <LiveTodos todos={model.todos} owner={lead} workers={children} />
             ) : null}
-            {orchestrated && shape === 'chain' ? (
+            {orchestrated &&
+            model.todos.some((task) => task.workerIds?.length) ? (
+              <PlanMap
+                todos={model.todos}
+                workers={children}
+                attempts={model.attempts ?? []}
+                now={now}
+                onSelect={onSelect}
+              />
+            ) : orchestrated && shape === 'chain' ? (
               <WorkerTimeline
                 executions={children}
                 now={now}
@@ -290,7 +300,13 @@ export function LiveScopeCard({
                 onSelect={onSelect}
               />
             ) : null}
-            <EarlierAgents executions={earlier} now={now} onSelect={onSelect} />
+            {!model.todos.some((task) => task.workerIds?.length) ? (
+              <EarlierAgents
+                executions={earlier}
+                now={now}
+                onSelect={onSelect}
+              />
+            ) : null}
           </div>
         </Collapse>
       ) : null}

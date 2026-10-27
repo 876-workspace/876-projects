@@ -260,6 +260,7 @@ export function toPresenceCard(
     runSteps: session.runSteps,
     stageHistory: session.stageHistory,
     milestones: session.milestones,
+    attempts: session.attempts,
     note: session.note?.trim() || null,
     shape: workflowShape(session),
     description: session.currentTask ?? session.note ?? 'Working',

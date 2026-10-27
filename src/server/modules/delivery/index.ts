@@ -4,6 +4,7 @@ export { createHistoricalReconciliationRouter } from './delivery.historical-rout
 export { authorizeWorkerRequest } from './delivery.worker-authorization.js'
 export * from './delivery.service.js'
 export { readRunMilestones } from './delivery.milestone-service.js'
+export { readRunAttempts } from './delivery.attempt-service.js'
 export * from './delivery.plan-service.js'
 export * from './delivery.plan-doc-service.js'
 export * from './delivery.policy-service.js'
