@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
-import { isLiveSession } from './presence/adapter'
+import { isLiveSession, toPresenceExecution } from './presence/adapter'
 import { ReasoningChip } from './presence/agent-row'
 import {
   AgentSessionRow,
@@ -50,6 +50,19 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
+it.each([
+  ['no_progress', 'No progress reported'],
+  ['telemetry_lost', 'Telemetry lost'],
+] as const)(
+  'shows %s without changing server liveness',
+  (progressStatus, label) => {
+    const now = Date.parse(session.startedAt) / 1000
+    const current = { ...session, progressStatus }
+    expect(toPresenceExecution(current, now).live).toBe(true)
+    render(<AgentSessionRow session={current} now={now} onSelect={vi.fn()} />)
+    expect(screen.getByText(label)).toBeInTheDocument()
+  }
+)
 it('keeps lost, ended, and flat worker snapshots out of Live on both surfaces', () => {
   const now = Date.parse(session.startedAt) / 1000
   expect(isLiveSession(session, now)).toBe(true)
@@ -143,7 +156,7 @@ it('summarizes subagents and expands the execution list and todos', () => {
     />
   )
   expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
-    /2 agents\s*2 open · 0 done/
+    /2 agents\s*2 live · 0 done/
   )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))

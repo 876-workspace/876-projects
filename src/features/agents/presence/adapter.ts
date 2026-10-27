@@ -18,8 +18,8 @@ import type {
 
 const STATE_MAP: Record<AgentSessionState, PresenceState> = {
   active: 'live',
-  idle: 'quiet',
-  stalled: 'lost',
+  idle: 'inactive',
+  stalled: 'inactive',
   ended: 'ended',
 }
 const seconds = (iso: string | null | undefined) =>
@@ -148,10 +148,17 @@ export function toPresenceExecution(
   now: number,
   depth: number = session.depth
 ): PresenceExecution {
-  const state =
+  // Age the stored activity timestamp client-side; the server recomputes the
+  // same value on each read, so the card never goes stale between polls.
+  const aged = agentSessionState(session, now * 1000)
+  const state: PresenceState =
     session.outcome || session.state === 'ended'
       ? 'ended'
-      : STATE_MAP[agentSessionState(session, now * 1000)]
+      : session.progressStatus === 'telemetry_lost'
+        ? 'lost'
+        : session.progressStatus === 'no_progress' && aged === 'active'
+          ? 'quiet'
+          : STATE_MAP[aged]
   const identity = resolvePresenceIdentity({
     harness: session.identity.harness.value,
     model: session.identity.model.value,
@@ -167,7 +174,8 @@ export function toPresenceExecution(
     finishedAt: session.endedAt ? seconds(session.endedAt) : null,
     lastActivityAt: seconds(session.lastActivityAt ?? session.startedAt),
     state,
-    live: state === 'live',
+    // "No progress reported" still has fresh server activity, so it is live.
+    live: aged === 'active' && state !== 'ended',
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     modelName: identity.modelName,

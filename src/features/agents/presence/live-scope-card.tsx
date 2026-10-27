@@ -64,9 +64,7 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
-  const liveCount = children.filter(
-    (execution) => !isFinished(execution)
-  ).length
+  const liveCount = children.filter((execution) => execution.live).length
   const doneCount = children.filter(isFinished).length
   const isLive = Boolean(lead?.live) && !terminal
   const { shape } = model
@@ -225,7 +223,7 @@ export function LiveScopeCard({
                 {children.length} {children.length === 1 ? 'agent' : 'agents'}
               </span>
               <span className="ml-auto shrink-0">
-                {liveCount} open · {doneCount} done
+                {liveCount} live · {doneCount} done
                 {children.length > 4 ? ` · +${children.length - 4}` : ''}
               </span>
             </span>

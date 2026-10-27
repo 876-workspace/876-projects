@@ -266,33 +266,30 @@ export function AgentRow({
       data-testid="agent-identity"
       role="group"
       aria-label={agentChipLabel(execution, now)}
-      className="flex min-w-0 items-start gap-3"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1"
     >
+      <p
+        data-testid="worker-title"
+        title={execution.title}
+        className={cn(
+          'text-fg col-span-3 min-w-0 truncate font-medium',
+          size === 'md' ? 'text-base leading-6' : 'text-sm'
+        )}
+      >
+        {titleNode ?? execution.title}
+      </p>
       <AgentAvatar execution={execution} size={size} />
-      <div className="min-w-0 flex-1">
-        <p
-          data-testid="worker-title"
-          title={execution.title}
-          className={cn(
-            'text-fg line-clamp-2 font-medium break-words',
-            size === 'md' ? 'text-base leading-6' : 'text-sm'
-          )}
+      <div className="flex min-w-0 items-center gap-x-2">
+        <span
+          data-testid="worker-meta"
+          title={meta}
+          className="text-fg-muted min-w-0 truncate text-xs"
         >
-          {titleNode ?? execution.title}
-        </p>
-        <div className="mt-0.5 flex min-w-0 items-center gap-x-2">
-          <span
-            data-testid="worker-meta"
-            title={meta}
-            className="text-fg-muted min-w-0 truncate text-xs"
-          >
-            {meta}
-          </span>
-          {execution.reasoning ? (
-            <ReasoningChip effort={execution.reasoning} />
-          ) : null}
-          <ReportMarker execution={execution} />
-        </div>
+          {meta}
+        </span>
+        {execution.reasoning ? (
+          <ReasoningChip effort={execution.reasoning} />
+        ) : null}
       </div>
       {trailing}
     </div>
