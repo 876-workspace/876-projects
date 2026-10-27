@@ -26,10 +26,10 @@ function whereFor(
   child: IssueFilterCondition,
   tenant = 'tnt_1'
 ): Record<string, unknown> {
-  return issueFilterToPrismaWhere(
-    tenant,
-    createIssueFilter([child])
-  ) as Record<string, unknown>
+  return issueFilterToPrismaWhere(tenant, createIssueFilter([child])) as Record<
+    string,
+    unknown
+  >
 }
 
 function firstChild(where: Record<string, unknown>): Record<string, unknown> {
@@ -39,9 +39,9 @@ function firstChild(where: Record<string, unknown>): Record<string, unknown> {
 
 describe('issueFilterToPrismaWhere', () => {
   it('translates workflow state keys and IDs', () => {
-    expect(whereFor(condition({ field: 'status', value: 'in-progress' }))).toEqual(
-      { AND: [{ status: { in: ['in-progress'] } }] }
-    )
+    expect(
+      whereFor(condition({ field: 'status', value: 'in-progress' }))
+    ).toEqual({ AND: [{ status: { in: ['in-progress'] } }] })
     expect(
       whereFor(
         condition({
@@ -61,9 +61,7 @@ describe('issueFilterToPrismaWhere', () => {
       ],
     })
     expect(
-      whereFor(
-        condition({ field: 'status', operator: 'isNot', value: 'done' })
-      )
+      whereFor(condition({ field: 'status', operator: 'isNot', value: 'done' }))
     ).toEqual({ AND: [{ NOT: { status: { in: ['done'] } } }] })
   })
 
@@ -92,40 +90,33 @@ describe('issueFilterToPrismaWhere', () => {
     ).toEqual({
       AND: [
         {
-          OR: [
-            { assigneeUserId: null },
-            { assigneeUserId: { not: 'user_1' } },
-          ],
+          OR: [{ assigneeUserId: null }, { assigneeUserId: { not: 'user_1' } }],
         },
       ],
     })
     expect(
-      whereFor(
-        condition({ field: 'assignee', operator: 'isEmpty' })
-      )
+      whereFor(condition({ field: 'assignee', operator: 'isEmpty' }))
     ).toEqual({ AND: [{ assigneeUserId: null }] })
     expect(
-      whereFor(
-        condition({ field: 'creator', operator: 'isNotEmpty' })
-      )
+      whereFor(condition({ field: 'creator', operator: 'isNotEmpty' }))
     ).toEqual({ AND: [{ creatorUserId: { not: null } }] })
   })
 
   it('resolves project references by id or key', () => {
-    expect(
-      whereFor(condition({ field: 'project', value: 'prj_1' }))
-    ).toEqual({ AND: [{ projectId: 'prj_1' }] })
-    expect(
-      whereFor(condition({ field: 'project', value: 'CONSOLE' }))
-    ).toEqual({
-      AND: [
-        {
-          project: {
-            key: { equals: 'CONSOLE', mode: 'insensitive' },
-          },
-        },
-      ],
+    expect(whereFor(condition({ field: 'project', value: 'prj_1' }))).toEqual({
+      AND: [{ projectId: 'prj_1' }],
     })
+    expect(whereFor(condition({ field: 'project', value: 'CONSOLE' }))).toEqual(
+      {
+        AND: [
+          {
+            project: {
+              key: { equals: 'CONSOLE', mode: 'insensitive' },
+            },
+          },
+        ],
+      }
+    )
   })
 
   it('translates team, goal, cycle and type', () => {
@@ -165,17 +156,15 @@ describe('issueFilterToPrismaWhere', () => {
         {
           labels: {
             none: {
-              OR: [
-                { label: { name: { equals: 'bug', mode: 'insensitive' } } },
-              ],
+              OR: [{ label: { name: { equals: 'bug', mode: 'insensitive' } } }],
             },
           },
         },
       ],
     })
-    expect(whereFor(condition({ field: 'label', operator: 'isEmpty' }))).toEqual(
-      { AND: [{ labels: { none: {} } }] }
-    )
+    expect(
+      whereFor(condition({ field: 'label', operator: 'isEmpty' }))
+    ).toEqual({ AND: [{ labels: { none: {} } }] })
   })
 
   it('translates number and date comparisons with BigInt dates', () => {
@@ -211,14 +200,10 @@ describe('issueFilterToPrismaWhere', () => {
       )
     ).toEqual({ AND: [{ dueDate: { gte: 10n, lte: 20n } }] })
     expect(
-      whereFor(
-        condition({ field: 'createdAt', operator: 'after', value: 5 })
-      )
+      whereFor(condition({ field: 'createdAt', operator: 'after', value: 5 }))
     ).toEqual({ AND: [{ createdAt: { gt: 5n } }] })
     expect(
-      whereFor(
-        condition({ field: 'updatedAt', operator: 'isNotEmpty' })
-      )
+      whereFor(condition({ field: 'updatedAt', operator: 'isNotEmpty' }))
     ).toEqual({ AND: [{ updatedAt: { not: null } }] })
   })
 
@@ -239,10 +224,7 @@ describe('issueFilterToPrismaWhere', () => {
     ).toEqual({
       AND: [
         {
-          OR: [
-            { parentIssueId: null },
-            { parentIssueId: { not: 'iss_1' } },
-          ],
+          OR: [{ parentIssueId: null }, { parentIssueId: { not: 'iss_1' } }],
         },
       ],
     })
@@ -341,9 +323,7 @@ describe('issueFilterToPrismaWhere', () => {
   })
 
   it('treats an empty group as a no-op', () => {
-    expect(
-      issueFilterToPrismaWhere('tnt_1', createIssueFilter([]))
-    ).toEqual({})
+    expect(issueFilterToPrismaWhere('tnt_1', createIssueFilter([]))).toEqual({})
   })
 })
 
@@ -367,9 +347,7 @@ describe('buildWhereClause filter composition', () => {
       projectId: 'prj_1',
       priority: { in: ['high'] },
     })
-    expect(where.AND).toEqual([
-      { AND: [{ priority: { equals: 'urgent' } }] },
-    ])
+    expect(where.AND).toEqual([{ AND: [{ priority: { equals: 'urgent' } }] }])
   })
 
   it('lets an archived AST condition govern archive visibility', () => {
@@ -381,9 +359,7 @@ describe('buildWhereClause filter composition', () => {
       filter: archivedFilter,
     } as Parameters<typeof buildWhereClause>[1])
     expect(where).not.toHaveProperty('archivedAt')
-    expect(where.AND).toEqual([
-      { AND: [{ archivedAt: { not: null } }] },
-    ])
+    expect(where.AND).toEqual([{ AND: [{ archivedAt: { not: null } }] }])
   })
 
   it('keeps the default archived scope when archived only appears inside an OR group', () => {
@@ -404,9 +380,13 @@ describe('buildWhereClause filter composition', () => {
     expect(where.archivedAt).toBeNull()
     expect(where.AND).toEqual([
       {
-        OR: [
-          { archivedAt: { not: null } },
-          { priority: { equals: 'urgent' } },
+        AND: [
+          {
+            OR: [
+              { archivedAt: { not: null } },
+              { priority: { equals: 'urgent' } },
+            ],
+          },
         ],
       },
     ])
@@ -431,10 +411,7 @@ describe('buildWhereClause filter composition', () => {
     expect(where.archivedAt).toBeNull()
     expect(where.AND).toEqual([
       {
-        OR: [
-          { archivedAt: { not: null } },
-          { priority: { equals: 'urgent' } },
-        ],
+        OR: [{ archivedAt: { not: null } }, { priority: { equals: 'urgent' } }],
       },
     ])
   })
