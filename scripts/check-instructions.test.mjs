@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -46,6 +48,22 @@ function fixture(t) {
 
 test('the repository has reachable rules and valid lazy routing', () => {
   assert.deepEqual(checkInstructions(root).errors, [])
+})
+
+test('repository delivery plans are kept in Projects', () => {
+  for (const directory of ['docs/delivery', 'plans']) {
+    const absolute = path.join(root, directory)
+    const files = existsSync(absolute)
+      ? readdirSync(absolute, { recursive: true, withFileTypes: true }).filter(
+          (entry) => entry.isFile()
+        )
+      : []
+    assert.deepEqual(
+      files,
+      [],
+      `${directory} contains repository delivery files`
+    )
+  }
 })
 
 function projectsInstructions(t) {
