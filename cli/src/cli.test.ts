@@ -82,6 +82,22 @@ describe('eight76 mcp', () => {
       'opencode',
       'cline',
       'agy',
+      'command-code',
+      'muse',
+      'cursor',
+      'copilot',
+      'amp',
+      'goose',
+      'aider',
+      'qwen',
+      'kimi',
+      'kiro',
+      'droid',
+      'grok',
+      'q',
+      'kilo',
+      'warp',
+      'openhands',
     ])
   })
 

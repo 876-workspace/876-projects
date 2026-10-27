@@ -22,6 +22,10 @@ import { FIRST_PARTY_HARNESSES } from './harnesses/first-party.js'
 import { CODING_AGENT_HARNESSES } from './harnesses/coding-agents.js'
 import { CONTROLLER_HARNESSES } from './harnesses/controllers.js'
 import {
+  CATALOG_LAUNCH_IDS,
+  HARNESS_LAUNCH_PROFILES,
+} from './harnesses/launch-profiles.js'
+import {
   seedHarnessModelSchema,
   seedHarnessRouteSchema,
   seedHarnessSchema,
@@ -54,7 +58,19 @@ export const SEED_HARNESSES = [
   ...FIRST_PARTY_HARNESSES,
   ...CODING_AGENT_HARNESSES,
   ...CONTROLLER_HARNESSES,
-]
+].map((harness) => {
+  const id = CATALOG_LAUNCH_IDS[harness.key]
+  const launchability = id
+    ? 'headless-cli'
+    : harness.kind === 'terminal-agent'
+      ? 'unverified'
+      : 'not-launchable'
+  return {
+    ...harness,
+    launchability,
+    launchProfile: id ? HARNESS_LAUNCH_PROFILES[id] : null,
+  }
+})
 
 // Harness-scoped aliases derived from harness-model bindings whose exposed
 // identifier differs from the canonical key (e.g. Junie "gpt",
@@ -104,3 +120,5 @@ export {
   SEED_HARNESS_MODELS,
 }
 export * from './types.js'
+export * from './harnesses/launch-profile.js'
+export * from './harnesses/launch-profiles.js'

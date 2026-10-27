@@ -1,4 +1,5 @@
 import type { HookHarness } from './hook-normalize.js'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 /** argv prefix that invokes the CLI, e.g. ['eight76'] or ['node','/x/cli.js']. */
 export type CliInvocation = string[]
@@ -35,51 +36,15 @@ interface Spec {
   matcher?: string
 }
 
-const CLAUDE: Spec[] = [
-  { event: 'PreToolUse', arg: 'PreToolUse', matcher: 'Bash' },
-  { event: 'UserPromptSubmit', arg: 'UserPromptSubmit' },
-  { event: 'PostModelSwitch', arg: 'PostModelSwitch' },
-  { event: 'Stop', arg: 'Stop' },
-  {
-    event: 'SessionStart',
-    arg: 'SessionStart',
-    matcher: 'startup|resume|clear|compact',
+const MATCHERS: Partial<Record<HookHarness, Record<string, string>>> = {
+  'claude-code': {
+    PreToolUse: 'Bash',
+    SessionStart: 'startup|resume|clear|compact',
+    PostToolUse: TODO_MATCHER_CLAUDE,
   },
-  { event: 'PreCompact', arg: 'PreCompact' },
-  { event: 'PostToolUse', arg: 'PostToolUse', matcher: TODO_MATCHER_CLAUDE },
-  { event: 'SubagentStart', arg: 'SubagentStart' },
-  { event: 'SubagentStop', arg: 'SubagentStop' },
-  { event: 'SessionEnd', arg: 'SessionEnd' },
-]
-const CODEX: Spec[] = [
-  { event: 'UserPromptSubmit', arg: 'UserPromptSubmit' },
-  { event: 'SessionStart', arg: 'SessionStart' },
-  { event: 'PreCompact', arg: 'PreCompact' },
-  { event: 'PostCompact', arg: 'PostCompact' },
-  { event: 'PostToolUse', arg: 'PostToolUse', matcher: TODO_MATCHER_CODEX },
-  { event: 'SubagentStart', arg: 'SubagentStart' },
-  { event: 'SubagentStop', arg: 'SubagentStop' },
-  { event: 'SessionEnd', arg: 'SessionEnd' },
-]
-// antigravity.google/docs/hooks.md, verified 2026-10-27.
-const AGY: Spec[] = [
-  { event: 'SessionStart', arg: 'SessionStart' },
-  { event: 'PreInvocation', arg: 'PreInvocation' },
-  { event: 'Stop', arg: 'Stop' },
-]
-const CURSOR: Spec[] = [
-  { event: 'sessionStart', arg: 'sessionStart' },
-  { event: 'preCompact', arg: 'preCompact' },
-  {
-    event: 'postToolUse',
-    arg: 'postToolUse',
-    matcher: 'TodoWrite|MCP:.*session_start',
-  },
-  { event: 'subagentStart', arg: 'subagentStart' },
-  { event: 'subagentStop', arg: 'subagentStop' },
-  { event: 'sessionEnd', arg: 'sessionEnd' },
-]
-
+  codex: { PostToolUse: TODO_MATCHER_CODEX },
+  cursor: { postToolUse: 'TodoWrite|MCP:.*session_start' },
+}
 type Hooks = Record<string, unknown[]>
 
 /** Entries are `{matcher?, hooks:[{type,command,timeout}]}` (Claude/Codex). */
@@ -129,13 +94,17 @@ export function mergeHooks(
     for (const [k, v] of Object.entries(existing))
       if (Array.isArray(v)) hooks[k] = [...v]
   const flat = harness === 'cursor' || harness === 'agy'
-  const specs = {
-    'claude-code': CLAUDE,
-    codex: CODEX,
-    agy: AGY,
-    cursor: CURSOR,
-    opencode: [],
-  }[harness]
+  const profile =
+    HARNESS_LAUNCH_PROFILES[harness === 'claude-code' ? 'claude' : harness]
+      .hooks!
+  const specs: Spec[] =
+    profile.format === 'plugin'
+      ? []
+      : profile.events.map((event) => ({
+          event,
+          arg: event,
+          matcher: MATCHERS[harness]?.[event],
+        }))
   for (const key of Object.keys(hooks)) {
     hooks[key] = hooks[key]!.filter((entry) =>
       flat

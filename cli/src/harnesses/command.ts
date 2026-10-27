@@ -1,0 +1,134 @@
+import { basename } from 'node:path'
+
+import {
+  HARNESS_LAUNCH_PROFILES,
+  type HarnessLaunchProfile,
+  type LaunchHarnessId,
+} from '@876/projects/ai-catalog/seed'
+
+export function buildHarnessCommand(
+  id: LaunchHarnessId,
+  prompt: string
+): string[] {
+  const profile = HARNESS_LAUNCH_PROFILES[id]
+  return [
+    profile.binaries[0]!,
+    ...profile.command,
+    ...(profile.prompt.kind === 'flag' ? [profile.prompt.flags[0]!] : []),
+    prompt,
+  ]
+}
+
+export function commandProfile(
+  command: string[]
+): HarnessLaunchProfile | undefined {
+  const binary = basename(command[0] ?? '')
+  return Object.values(HARNESS_LAUNCH_PROFILES).find((profile) =>
+    profile.binaries.includes(binary)
+  )
+}
+
+export function extractHarnessIdentity(command: string[]): {
+  rawModelIdentifier?: string
+  rawReasoningEffort?: string
+} {
+  const profile = commandProfile(command)
+  if (!profile) return {}
+  let model: string | undefined
+  let effort: string | undefined
+  for (let i = 1; i < command.length; i++) {
+    const arg = command[i]!
+    if (arg === '--') break
+    if (profile.prompt.kind === 'flag' && profile.prompt.flags.includes(arg)) {
+      i++
+      continue
+    }
+    const equals = arg.indexOf('=')
+    const name = equals < 0 ? arg : arg.slice(0, equals)
+    const modelFlag = profile.modelFlags.includes(name)
+    const effortFlag = profile.effortFlags.includes(name)
+    const configFlag = profile.configEffortFlags.includes(name)
+    if (!modelFlag && !effortFlag && !configFlag) continue
+    const value = equals < 0 ? command[++i] : arg.slice(equals + 1)
+    if (!value || value.startsWith('-')) continue
+    if (modelFlag) model = value
+    if (effortFlag) effort = value
+    if (configFlag && value.startsWith('model_reasoning_effort='))
+      effort = value
+        .slice('model_reasoning_effort='.length)
+        .replace(/^['"]|['"]$/g, '')
+  }
+  // Current OpenCode encodes the variant in provider/model#variant.
+  if (profile.id === 'opencode' && model?.includes('#')) {
+    const split = model.lastIndexOf('#')
+    effort = model.slice(split + 1)
+    model = model.slice(0, split)
+  }
+  return {
+    ...(model ? { rawModelIdentifier: model } : {}),
+    ...(effort ? { rawReasoningEffort: effort } : {}),
+  }
+}
+
+/** Locate prompt values without mistaking trailing model/config values for text. */
+export function injectWorkerPrompt(
+  command: string[],
+  transform: (prompt: string) => string
+): string[] {
+  const profile = commandProfile(command)
+  const result = [...command]
+  if (!profile) return result // Wrappers remain explicit caller-owned commands.
+  if (profile.prompt.kind === 'flag' || profile.prompt.inlineFlags) {
+    const flags =
+      profile.prompt.kind === 'flag'
+        ? profile.prompt.flags
+        : profile.prompt.inlineFlags!
+    const index = command.findIndex(
+      (arg, i) =>
+        i > 0 &&
+        flags.some(
+          (flag) =>
+            (profile.prompt.kind === 'flag' && arg === flag) ||
+            arg.startsWith(`${flag}=`)
+        )
+    )
+    if (index >= 0) {
+      const arg = command[index]!
+      const equals = arg.indexOf('=')
+      if (equals >= 0)
+        result[index] =
+          `${arg.slice(0, equals + 1)}${transform(arg.slice(equals + 1))}`
+      else if (command[index + 1] && !command[index + 1]!.startsWith('-'))
+        result[index + 1] = transform(command[index + 1]!)
+      return result
+    }
+    if (profile.prompt.kind === 'flag') return result
+  }
+  const values = [
+    ...profile.valueFlags,
+    ...profile.modelFlags,
+    ...profile.effortFlags,
+    ...profile.configEffortFlags,
+  ]
+  let literal = false
+  for (let i = 1; i < command.length; i++) {
+    const arg = command[i]!
+    if (!literal && arg === '--') {
+      literal = true
+      continue
+    }
+    if (!literal && values.includes(arg)) {
+      i++
+      continue
+    }
+    if (
+      !literal &&
+      (arg.startsWith('-') ||
+        (i <= profile.command.length && profile.command[i - 1] === arg))
+    )
+      continue
+    result[i] = transform(arg)
+    break
+  }
+  return result
+}

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { applyEdits, modify, parse } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
   checkoutMcpLaunch,
@@ -11,6 +12,8 @@ import {
 } from '../canonical.js'
 import type { HostEnvironment } from '../env.js'
 import { fileExists, findBinary } from '../harnesses/shared.js'
+import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
+import type { HarnessId } from '../harness.js'
 import { entryLaunchProblem } from '../registration.js'
 import {
   hooksPresent,
@@ -24,122 +27,48 @@ export const MCP_SERVER_NAME = '876-projects'
 const TOML_START = '# >>> eight76 mcp >>>'
 const TOML_END = '# <<< eight76 mcp <<<'
 
-export type SetupHarnessId = HookHarness | 'cline' | 'kilo'
+export type SetupHarnessId = HarnessId | 'claude-code'
 
 export interface SetupTarget {
   id: SetupHarnessId
   name: string
   hooks: boolean
   /** Where the MCP entry lives. */
-  mcpFile(home: string): string
+  mcpFile?(home: string): string
   hooksFile?(home: string): string
   detect(env: HostEnvironment): Promise<string | null>
 }
 
-const vscodeStorage = (home: string, ext: string, file: string) =>
-  join(home, '.config', 'Code', 'User', 'globalStorage', ext, 'settings', file)
-
-async function firstExisting(paths: string[]): Promise<string | null> {
-  for (const p of paths) if (await fileExists(p)) return p
-  return null
+function setupProfile(id: SetupHarnessId) {
+  return HARNESS_LAUNCH_PROFILES[id === 'claude-code' ? 'claude' : id]
 }
 
-export const SETUP_TARGETS: SetupTarget[] = [
-  {
-    id: 'claude-code',
-    name: 'Claude Code',
-    hooks: true,
-    mcpFile: (h) => join(h, '.claude.json'),
-    hooksFile: (h) => join(h, '.claude', 'settings.json'),
-    async detect(env) {
-      return (
-        (await firstExisting([join(env.homeDir, '.claude')])) ??
-        (await findBinary(env, ['claude']))
-      )
+export const SETUP_TARGETS: SetupTarget[] = HARNESS_ADAPTERS.map((adapter) => {
+  const profile = HARNESS_LAUNCH_PROFILES[adapter.id]
+  const hooks = profile.hooks
+  return {
+    id: hooks?.adapter ?? adapter.id,
+    name: adapter.displayName,
+    hooks: hooks !== null,
+    mcpFile: profile.mcp
+      ? (home: string) => join(home, profile.mcp!.paths[0]!)
+      : undefined,
+    hooksFile: hooks ? (home: string) => join(home, hooks.path) : undefined,
+    async detect(env: HostEnvironment) {
+      const detection = await adapter.detect(env)
+      if (detection.installed) return detection.evidence[0]!
+      // Empty configuration directories remain an installation signal for setup.
+      if (profile.mcp) {
+        const directory = dirname(
+          join(env.homeDir, profile.hooks?.path ?? profile.mcp.paths[0]!)
+        )
+        if (directory !== env.homeDir && (await fileExists(directory)))
+          return directory
+      }
+      return null
     },
-  },
-  {
-    id: 'codex',
-    name: 'Codex',
-    hooks: true,
-    mcpFile: (h) => join(h, '.codex', 'config.toml'),
-    hooksFile: (h) => join(h, '.codex', 'hooks.json'),
-    detect: (env) => firstExisting([join(env.homeDir, '.codex')]),
-  },
-  {
-    id: 'opencode',
-    name: 'OpenCode',
-    hooks: true,
-    mcpFile: (h) => join(h, '.config', 'opencode', 'opencode.json'),
-    hooksFile: (h) => join(h, '.config', 'opencode', 'plugins', 'eight76.js'),
-    async detect(env) {
-      return (
-        (await firstExisting([join(env.homeDir, '.config', 'opencode')])) ??
-        (await findBinary(env, ['opencode']))
-      )
-    },
-  },
-  {
-    id: 'cursor',
-    name: 'Cursor',
-    hooks: true,
-    mcpFile: (h) => join(h, '.cursor', 'mcp.json'),
-    hooksFile: (h) => join(h, '.cursor', 'hooks.json'),
-    detect: (env) => firstExisting([join(env.homeDir, '.cursor')]),
-  },
-  {
-    id: 'agy',
-    name: 'Antigravity',
-    hooks: true,
-    // antigravity.google/docs/{mcp,hooks}.md, verified 2026-10-27.
-    mcpFile: (h) => join(h, '.gemini', 'config', 'mcp_config.json'),
-    hooksFile: (h) => join(h, '.gemini', 'config', 'hooks.json'),
-    async detect(env) {
-      return (
-        (await findBinary(env, ['agy'])) ??
-        (await firstExisting([
-          join(env.homeDir, '.gemini', 'config', 'mcp_config.json'),
-        ]))
-      )
-    },
-  },
-  {
-    id: 'cline',
-    name: 'Cline',
-    hooks: false,
-    mcpFile: (h) =>
-      vscodeStorage(h, 'saoudrizwan.claude-dev', 'cline_mcp_settings.json'),
-    detect: (env) =>
-      firstExisting([
-        join(
-          env.homeDir,
-          '.config',
-          'Code',
-          'User',
-          'globalStorage',
-          'saoudrizwan.claude-dev'
-        ),
-      ]),
-  },
-  {
-    id: 'kilo',
-    name: 'Kilo Code',
-    hooks: false,
-    mcpFile: (h) => vscodeStorage(h, 'kilocode.kilo-code', 'mcp_settings.json'),
-    detect: (env) =>
-      firstExisting([
-        join(
-          env.homeDir,
-          '.config',
-          'Code',
-          'User',
-          'globalStorage',
-          'kilocode.kilo-code'
-        ),
-      ]),
-  },
-]
-
+  }
+})
 export async function detectTargets(
   env: HostEnvironment
 ): Promise<{ target: SetupTarget; evidence: string }[]> {
@@ -205,7 +134,7 @@ function jsonBase(text: string | null): string {
 }
 
 export function mcpEntryFor(id: SetupHarnessId, launch: McpLaunch): unknown {
-  if (id === 'opencode')
+  if (setupProfile(id).mcp?.entry === 'opencode')
     return {
       type: 'local',
       command: [launch.command, ...launch.args],
@@ -217,7 +146,9 @@ export function mcpEntryFor(id: SetupHarnessId, launch: McpLaunch): unknown {
 }
 
 function mcpKey(id: SetupHarnessId): string {
-  return id === 'opencode' ? 'mcp' : 'mcpServers'
+  const mcp = setupProfile(id).mcp
+  if (!mcp) throw new Error(`No verified MCP file encoder for ${id}`)
+  return mcp.key
 }
 
 function tomlBlock(launch: McpLaunch): string {
@@ -230,7 +161,7 @@ export function applyMcpEntry(
   before: string | null,
   launch: McpLaunch
 ): string {
-  if (id === 'codex') {
+  if (setupProfile(id).mcp?.format === 'toml') {
     const text = before ?? ''
     const block = tomlBlock(launch)
     const managed = new RegExp(`${TOML_START}[\\s\\S]*?${TOML_END}\\n?`)
@@ -239,7 +170,13 @@ export function applyMcpEntry(
       return text // hand-written entry: leave it alone
     return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}${block}`
   }
-  const text = jsonBase(before)
+  let text = jsonBase(before)
+  const profile = setupProfile(id).mcp!
+  const parsed = parse(text) as Record<string, unknown>
+  if (profile.forbiddenKeys?.some((key) => key in parsed))
+    throw new Error(`${id}: incompatible legacy MCP key; migrate before setup`)
+  for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
+    if (!(key in parsed)) text = setJson(text, [key], value)
   return setJson(text, [mcpKey(id), MCP_SERVER_NAME], mcpEntryFor(id, launch))
 }
 
@@ -251,21 +188,21 @@ export function mcpEntryProblem(
   if (text === null) return null
   let entry: unknown
   try {
-    const parsed = (id === 'codex' ? parseToml(text) : parse(text)) as
-      Record<string, Record<string, unknown> | undefined> | undefined
-    entry =
-      parsed?.[id === 'codex' ? 'mcp_servers' : mcpKey(id)]?.[MCP_SERVER_NAME]
+    const parsed = (
+      setupProfile(id).mcp?.format === 'toml' ? parseToml(text) : parse(text)
+    ) as Record<string, Record<string, unknown> | undefined> | undefined
+    entry = parsed?.[mcpKey(id)]?.[MCP_SERVER_NAME]
   } catch {
     return null
   }
   return entry === undefined
     ? null
-    : entryLaunchProblem(entry, id === 'opencode')
+    : entryLaunchProblem(entry, setupProfile(id).mcp?.entry === 'opencode')
 }
 
 export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   if (text === null) return false
-  if (id === 'codex')
+  if (setupProfile(id).mcp?.format === 'toml')
     return /^\s*\[mcp_servers\.(?:"876-projects"|876-projects)\]/m.test(text)
   const parsed = parse(text) as
     Record<string, Record<string, unknown>> | undefined
@@ -298,7 +235,7 @@ export function hasHooks(id: HookHarness, text: string | null): boolean {
 export interface SetupResult {
   id: SetupHarnessId
   name: string
-  mcp: FileChange
+  mcp: FileChange | 'n/a'
   hooks: FileChange | 'n/a'
   files: string[]
 }
@@ -308,6 +245,14 @@ export async function setupTarget(
   env: HostEnvironment,
   options: { cli: CliInvocation; launch: McpLaunch }
 ): Promise<SetupResult> {
+  if (!target.mcpFile)
+    return {
+      id: target.id,
+      name: target.name,
+      mcp: 'n/a',
+      hooks: 'n/a',
+      files: [],
+    }
   const mcpPath = target.mcpFile(env.homeDir)
   const files = [mcpPath]
   // Apply both changes together when a target shares its config file.

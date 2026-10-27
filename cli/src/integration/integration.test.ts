@@ -690,7 +690,7 @@ describe('setup', () => {
     const env = envFor(h)
     for (const dir of ['.codex', '.cursor', '.gemini']) mkdirSync(join(h, dir))
     mkdirSync(join(h, '.config', 'opencode'), { recursive: true })
-    for (const target of SETUP_TARGETS) {
+    for (const target of SETUP_TARGETS.filter((target) => target.mcpFile)) {
       const a = await setupTarget(target, env, { cli, launch })
       const b = await setupTarget(target, env, { cli, launch })
       expect(a.mcp).toBe('created')

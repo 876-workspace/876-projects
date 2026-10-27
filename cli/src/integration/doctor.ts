@@ -73,7 +73,10 @@ export async function runDoctor(
               ? 'expired; refreshable with the stored refresh token'
               : 'expired without a refresh token',
       })
-      await reachabilityCheck("connect origin", connect.projectsApiUrl ?? connect.origin)
+      await reachabilityCheck(
+        'connect origin',
+        connect.projectsApiUrl ?? connect.origin
+      )
     }
     if (creds) {
       const key = await validatePlatformKey(creds, fetchImpl)
@@ -89,6 +92,15 @@ export async function runDoctor(
   if (detected.length === 0)
     checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
   for (const { target } of detected) {
+    if (!target.mcpFile) {
+      checks.push({
+        name: `${target.id} mcp`,
+        ok: true,
+        detail:
+          'No verified MCP file integration; launcher process tracking only',
+      })
+      continue
+    }
     const mcp = await readOptional(target.mcpFile(env.homeDir))
     const present = hasMcpEntry(target.id, mcp)
     const problem = present ? mcpEntryProblem(target.id, mcp) : null

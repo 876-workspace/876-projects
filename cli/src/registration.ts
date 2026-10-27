@@ -3,6 +3,7 @@ import { basename, isAbsolute } from 'node:path'
 
 import { parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
   CANONICAL_PROJECTS_MCP,
@@ -89,10 +90,7 @@ export function entryLaunchProblem(
 }
 
 export type RegistrationState =
-  | 'registered'
-  | 'broken'
-  | 'missing'
-  | 'unreadable'
+  'registered' | 'broken' | 'missing' | 'unreadable'
 
 /**
  * `registered` when the entry is the canonical launch or any other launch
@@ -115,10 +113,12 @@ export function registrationStatus(
   text: string,
   harness: HarnessId
 ): RegistrationState {
+  const profile = HARNESS_LAUNCH_PROFILES[harness].mcp
+  if (!profile) return 'missing'
   let parsed: unknown
   try {
-    if (harness === 'codex') parsed = parseToml(text)
-    else if (harness === 'opencode') {
+    if (profile.format === 'toml') parsed = parseToml(text)
+    else if (profile.format === 'jsonc') {
       const errors: ParseError[] = []
       parsed = parseJsonc(text, errors, { allowTrailingComma: true })
       if (errors.length > 0) return 'unreadable'
@@ -128,12 +128,8 @@ export function registrationStatus(
   }
   const config = record(parsed)
   if (!config) return 'unreadable'
-  const key =
-    harness === 'codex'
-      ? 'mcp_servers'
-      : harness === 'opencode'
-        ? 'mcp'
-        : 'mcpServers'
+  if (profile.forbiddenKeys?.some((key) => key in config)) return 'unreadable'
+  const key = profile.key
   const entry = record(config[key])?.[PROJECTS_MCP_SERVER_NAME]
-  return entryState(entry, harness === 'opencode')
+  return entryState(entry, profile.entry === 'opencode')
 }

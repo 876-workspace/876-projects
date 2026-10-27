@@ -101,11 +101,7 @@ describe('tracked delegation', () => {
       'model-a',
       'high',
     ],
-    [
-      ['opencode', 'run', '--model=model-b', '--variant', 'max'],
-      'model-b',
-      'max',
-    ],
+    [['opencode', 'run', '--model=model-b#max'], 'model-b', 'max'],
     [['cline', '-m', 'model-c', '--thinking=xhigh'], 'model-c', 'xhigh'],
     [
       ['command-code', '--model', 'model-d', '--effort', 'max'],

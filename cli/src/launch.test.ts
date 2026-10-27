@@ -16,6 +16,7 @@ import {
 } from './launch.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { canonicalEntry } from './registration.js'
+import { buildHarnessCommand } from './harnesses/command.js'
 
 let fixtureDirs: string[] = []
 
@@ -96,6 +97,52 @@ function stubProjects(): LaunchProjectsClient & { calls: string[] } {
       'http://localhost:4030/v1/organizations/org_1/runtime/otlp',
   }
 }
+
+describe('catalog launch identity', () => {
+  it.each([
+    ['copilot', 'github-copilot'],
+    ['droid', 'factory-droid'],
+    ['qwen', 'qwen-code'],
+    ['kilo', 'kilo-code'],
+    ['warp', 'warp-agent'],
+    ['agy', 'antigravity'],
+    ['muse', 'muse-code'],
+  ] as const)(
+    'records %s under its canonical catalog key %s',
+    async (id, key) => {
+      const { binDir, env } = await fixtureHome()
+      const command = buildHarnessCommand(id, 'Fix auth')
+      await installBinary(binDir, command[0]!)
+      const projects = stubProjects()
+      const outcome = await launchAgent(
+        env,
+        {
+          harnessId: id,
+          command,
+          tracked: {
+            runId: 'imprun_1',
+            parentExecutionId: 'agex_0',
+            issueId: 'PROJ-64',
+            externalSessionId: 'native-child',
+          },
+        },
+        {
+          projects,
+          probeVersion: async () => null,
+          spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+        }
+      )
+      expect(outcome.ok).toBe(true)
+      expect(projects.createExecution).toHaveBeenCalledWith(
+        'imprun_1',
+        expect.objectContaining({ harnessKey: key })
+      )
+      expect(projects.registerObserver).toHaveBeenCalledWith(
+        expect.objectContaining({ harnessKey: key })
+      )
+    }
+  )
+})
 
 describe('runLaunchPreflight', () => {
   it('passes for an installed harness with registered MCP', async () => {
@@ -693,7 +740,7 @@ describe('launchAgent', () => {
     expect(projects.registerObserver).toHaveBeenCalledWith(
       expect.objectContaining({
         externalSessionId: '7da53926-3cf4-4f21-b19f-dfb1248c697d',
-        harnessKey: 'claude',
+        harnessKey: 'claude-code',
       })
     )
   })
@@ -767,11 +814,15 @@ describe('launchAgent', () => {
 })
 
 describe('probeHarnessVersion', () => {
-  it('skips harnesses without a version CLI', async () => {
+  it('probes the Cline CLI version', async () => {
     const { env } = await fixtureHome()
     vi.mocked(nodeSpawn).mockClear()
     await expect(probeHarnessVersion('cline', env)).resolves.toBeNull()
-    expect(vi.mocked(nodeSpawn)).not.toHaveBeenCalled()
+    expect(vi.mocked(nodeSpawn)).toHaveBeenCalledWith(
+      'cline',
+      ['--version'],
+      expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] })
+    )
   })
 
   it('returns null when the probe spawn is unusable', async () => {
