@@ -264,3 +264,25 @@ export async function recordExposure(
     skipDuplicates: true,
   })
 }
+
+export async function claimDelivery(executionId: string, cardDigest: string) {
+  const count = await prisma.$executeRaw`
+    INSERT INTO guidance_delivery_claims (execution_id, card_digest, created_at)
+    VALUES (${executionId}, ${cardDigest}, ${BigInt(Math.floor(Date.now() / 1000))})
+    ON CONFLICT (execution_id, card_digest) DO NOTHING
+  `
+  return count === 1
+}
+
+/** Durable, cross-process association of ungrouped issues created in a session. */
+export async function recordSessionIssue(sessionId: string, issueId: string) {
+  await prisma.$executeRaw`
+    INSERT INTO guidance_session_issues (session_id, issue_id, created_at)
+    VALUES (${sessionId}, ${issueId}, ${BigInt(Math.floor(Date.now() / 1000))})
+    ON CONFLICT (session_id, issue_id) DO NOTHING
+  `
+  const rows = await prisma.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(*) AS count FROM guidance_session_issues WHERE session_id = ${sessionId}
+  `
+  return Number(rows[0]?.count ?? 0)
+}

@@ -66,3 +66,21 @@ model GuidanceExposure {
   @@index([createdAt, harnessKey, event])
   @@map("guidance_exposures")
 }
+
+model GuidanceDeliveryClaim {
+  executionId String @map("execution_id")
+  cardDigest  String @map("card_digest")
+  createdAt   BigInt @map("created_at")
+
+  @@id([executionId, cardDigest])
+  @@map("guidance_delivery_claims")
+}
+
+model GuidanceSessionIssue {
+  sessionId String @map("session_id")
+  issueId   String @map("issue_id")
+  createdAt BigInt @map("created_at")
+
+  @@id([sessionId, issueId])
+  @@map("guidance_session_issues")
+}

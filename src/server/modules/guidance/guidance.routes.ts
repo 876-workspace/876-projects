@@ -5,6 +5,7 @@ import * as controller from './guidance.controller.js'
 export function createGuidanceRouter() {
   const router = Router({ mergeParams: true })
   router.post('/guidance/resolve', requireInternalKey, controller.resolve)
+  router.post('/guidance/cards/deliver', requireInternalKey, controller.deliver)
   router.get('/guidance/:slug', requireInternalKey, controller.retrieve)
   router.get('/guidance-admin', requireInternalKey, controller.list)
   router.post('/guidance-admin', requireInternalKey, controller.mutate)

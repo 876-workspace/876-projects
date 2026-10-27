@@ -38,6 +38,10 @@ describe('published guidance resolution', () => {
     expect(result.required).toEqual([])
     expect(result.optional.map((g) => g.slug).sort()).toEqual([
       'projects-core',
+      'projects/cards/delegation',
+      'projects/cards/finish',
+      'projects/cards/planning',
+      'projects/cards/where-work-goes',
       'projects/progressive-docs',
       'projects/workflows',
     ])

@@ -2,6 +2,9 @@ import {
   resolveGuidance,
   systemGuidanceSeed,
   guidanceResolveInputSchema,
+  applyCardFeatures,
+  selectDeliverableCards,
+  type GuidanceDeliverInput,
   type GuidanceArtifactInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
@@ -14,6 +17,7 @@ import {
   retrieveExecution,
   resolveEnabledTenant,
   getCompactRunContext,
+  listReportsByExecution,
 } from '../delivery/index.js'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
@@ -111,6 +115,57 @@ export async function resolve(
   }
   return result
 }
+/**
+ * Pick the card a tool result should carry. Each card is claimed atomically per
+ * session and digest, so concurrent or repeated triggers deliver it once.
+ */
+export async function deliver(
+  organizationId: string,
+  input: GuidanceDeliverInput
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  let several = false
+  if (input.trigger === 'issue-created' && input.issueId)
+    several =
+      (await repository.recordSessionIssue(input.sessionId, input.issueId)) >= 2
+  if (input.trigger === 'session-ended') {
+    const reports = await listReportsByExecution(
+      organizationId,
+      input.sessionId,
+      { limit: 1 }
+    )
+    if (!reports.error && reports.data.items.length > 0) return { card: null }
+  }
+  const resolved = resolveGuidance(
+    await repository.published(input.channel),
+    guidanceResolveInputSchema.parse({
+      channel: input.channel,
+      role: input.role,
+      harnessKey: input.harnessKey,
+    })
+  )
+  for (const candidate of selectDeliverableCards(resolved, input.trigger)) {
+    if (candidate.slug === 'projects/cards/planning' && !several) continue
+    const card = applyCardFeatures(
+      candidate.slug,
+      candidate.card,
+      input.features
+    )
+    if (!card) continue
+    if (!(await repository.claimDelivery(input.sessionId, candidate.digest)))
+      continue
+    return {
+      card: {
+        slug: candidate.slug,
+        revisionId: candidate.revisionId,
+        digest: candidate.digest,
+        ...card,
+      },
+    }
+  }
+  return { card: null }
+}
 export async function detail(slug: string) {
   const artifact = await repository.retrieve(slug)
   if (!artifact) return getError('projects/guidance-not-found')
@@ -180,7 +235,7 @@ export async function syncSeed() {
       !existing[0] ||
       guidanceRevisionFingerprint(existing[0]) !==
         guidanceRevisionFingerprint(entry.revision)
-    if (!changed) {
+    if (!changed && !artifact.slug.startsWith('projects/cards/')) {
       results.push({ slug: artifact.slug, state: 'current' })
       continue
     }
@@ -190,6 +245,34 @@ export async function syncSeed() {
       'system-seed',
       'seed'
     )
+    if (
+      !result.drift &&
+      result.revision &&
+      artifact.slug.startsWith('projects/cards/')
+    ) {
+      if (artifact.canaryRevisionId !== result.revision.id) {
+        const canary = await repository.release(
+          artifact.id,
+          result.revision.id,
+          'publish-canary',
+          'system-seed',
+          artifact.canaryRevisionId
+        )
+        if (canary.error)
+          throw new Error(`Guidance seed release failed: ${canary.error}`)
+      }
+      if (artifact.stableRevisionId !== result.revision.id) {
+        const stable = await repository.release(
+          artifact.id,
+          result.revision.id,
+          'promote-stable',
+          'system-seed',
+          artifact.stableRevisionId
+        )
+        if (stable.error)
+          throw new Error(`Guidance seed release failed: ${stable.error}`)
+      }
+    }
     results.push({
       slug: artifact.slug,
       state: result.drift ? 'console-drift' : 'drafted',

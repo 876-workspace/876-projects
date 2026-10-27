@@ -19,8 +19,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const app = createApp()
     let artifactId: string
     afterAll(async () => {
+      await prisma.$executeRaw`DELETE FROM guidance_delivery_claims WHERE execution_id = ${slug}`
       await prisma.tenant.deleteMany({ where: { id: tenantId } })
       await disconnectDb()
+    })
+
+    it('allows only one concurrent delivery claim for a session and digest', async () => {
+      const claims = await Promise.all([
+        repository.claimDelivery(slug, 'digest'),
+        repository.claimDelivery(slug, 'digest'),
+      ])
+      expect(claims.sort()).toEqual([false, true])
     })
 
     it('creates a system-only artifact and drafts without publishing', async () => {

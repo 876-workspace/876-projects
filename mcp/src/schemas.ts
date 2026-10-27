@@ -1621,7 +1621,17 @@ export const issueDevelopmentLinksOutputSchema = z.object({
   ),
 })
 
+/** Guidance card delivered once per session with the triggering result. */
+export const deliveredGuidanceSchema = z.object({
+  slug: z.string(),
+  revisionId: z.string(),
+  digest: z.string(),
+  summary: z.string(),
+  rules: z.array(z.string()),
+})
+
 export const issueCreateOutputSchema = z.object({
+  guidance: deliveredGuidanceSchema.optional(),
   issue: issueSchema,
   lints: z.array(
     z.object({ code: z.string(), message: z.string() }).passthrough()
@@ -1636,6 +1646,7 @@ export const issueUpdateOutputSchema = z.object({
 })
 
 export const issueCommentOutputSchema = z.object({
+  guidance: deliveredGuidanceSchema.optional(),
   comment: commentSchema,
 })
 
