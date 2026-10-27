@@ -11,6 +11,7 @@ import { errorHandler } from './error-handler.js'
 import {
   requireInternalKey,
   requireInternalKeyOrCron,
+  workerRoutePattern,
 } from './internal-auth.js'
 import { setServiceAuthenticatorForTests } from './scoped-auth.js'
 
@@ -148,5 +149,46 @@ describe('requireInternalKeyOrCron', () => {
 
     expect(response.status).toBe(401)
     expect(response.body.error.code).toBe('projects/unauthorized')
+  })
+})
+
+describe('workerRoutePattern', () => {
+  async function patternFor(path: string) {
+    const app = express()
+    const inner = express.Router({ mergeParams: true })
+    inner.get('/', (req, res) => {
+      res.json({ inner: workerRoutePattern(req) })
+    })
+    const issues = express.Router({ mergeParams: true })
+    issues.use(
+      '/:issueRef/comments',
+      (req, res, next) => {
+        res.locals.mount = workerRoutePattern(req)
+        next()
+      },
+      (req, res, next) => {
+        res.setHeader('x-mount', String(res.locals.mount))
+        next()
+      },
+      inner
+    )
+    issues.get('/:issueRef', (req, res) => {
+      res.json({ inner: workerRoutePattern(req) })
+    })
+    app.use('/v1/organizations/:organizationId/issues', issues)
+    return request(app).get(path)
+  }
+
+  it('rebuilds the pattern at a router-level mount without req.route', async () => {
+    const res = await patternFor(
+      '/v1/organizations/org_1/issues/PROJ-27/comments'
+    )
+    expect(res.headers['x-mount']).toBe('/issues/:issueRef/comments')
+    expect(res.body.inner).toBe('/issues/:issueRef/comments')
+  })
+
+  it('keeps the declared pattern on a matched route', async () => {
+    const res = await patternFor('/v1/organizations/org_1/issues/PROJ-27')
+    expect(res.body.inner).toBe('/issues/:issueRef')
   })
 })

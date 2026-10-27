@@ -20,6 +20,38 @@ export function secretsMatch(presented: string, configured: string): boolean {
   )
 }
 
+/**
+ * The route pattern a worker request is authorized against. Router-level
+ * guards (`router.use('/:issueRef/comments', …)`) have no `req.route`, so the
+ * pattern is rebuilt from the path by substituting matched params.
+ */
+export function workerRoutePattern(req: Request): string {
+  const path = req.route
+    ? req.baseUrl + String(req.route.path)
+    : req.baseUrl + req.path
+  const unused = new Map(
+    Object.entries(req.params ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  )
+  const segments = path.split('/').map((segment) => {
+    if (segment.startsWith(':')) return segment
+    for (const [name, value] of unused) {
+      if (segment === value || segment === encodeURIComponent(value)) {
+        unused.delete(name)
+        return `:${name}`
+      }
+    }
+    return segment
+  })
+  return (
+    segments
+      .join('/')
+      .replace(/^\/v1\/organizations\/[^/]+/, '')
+      .replace(/(.)\/$/, '$1') || '/'
+  )
+}
+
 export async function requireInternalKey(
   req: Request,
   res: Response,
@@ -31,10 +63,7 @@ export async function requireInternalKey(
       const { authorizeWorkerRequest, recordAuthenticatedExecutionActivity } =
         await import('../modules/delivery/index.js')
       const organizationId = req.params.organizationId
-      const route = (req.baseUrl + String(req.route.path)).replace(
-        /^\/v1\/organizations\/[^/]+/,
-        ''
-      )
+      const route = workerRoutePattern(req)
       const permitted =
         typeof organizationId === 'string' &&
         (await authorizeWorkerRequest({
