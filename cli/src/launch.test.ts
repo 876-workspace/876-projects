@@ -316,7 +316,9 @@ describe('launchAgent', () => {
     )
     const projects = stubProjects()
     let seenEnv: Record<string, string> = {}
-    const spawn: SpawnFn = vi.fn(async (_command, options) => {
+    const spawn: SpawnFn = vi.fn(async (command, options) => {
+      expect(command.at(-1)).toContain('issue_get iss_1 with comments')
+      expect(command.at(-1)).toContain('do work')
       seenEnv = options.env
       return { exitCode: 0, signal: null, timedOut: false }
     })
@@ -324,7 +326,15 @@ describe('launchAgent', () => {
       env,
       {
         harnessId: 'codex',
-        command: ['codex', 'exec', 'do work'],
+        command: [
+          'codex',
+          'exec',
+          '-m',
+          'model-test',
+          '-c',
+          'model_reasoning_effort=high',
+          'do work',
+        ],
         tracked: {
           runId: 'imprun_1',
           parentExecutionId: 'agex_0',
@@ -336,6 +346,14 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.executionId).toBe('agex_child')
+    expect(projects.createExecution).toHaveBeenCalledWith(
+      'imprun_1',
+      expect.objectContaining({
+        issueId: 'iss_1',
+        rawModelIdentifier: 'model-test',
+        rawReasoningEffort: 'high',
+      })
+    )
     expect(projects.calls).toEqual([
       'createExecution',
       'updateExecution:running',

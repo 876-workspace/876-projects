@@ -267,7 +267,7 @@ function usage(out: CliOutput): number {
 
 function agentUsage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 agent run <harness> --run <id> --parent-execution <id> [options] -- <command> [args...]'
+    'Usage: eight76 agent run <harness> --run <id> --parent-execution <id> --issue <id> [options] -- <command> [args...]'
   )
   out.log('  <harness>: claude|codex|opencode|cline|gemini|agy')
   out.log('  --issue <id> --brief <id> --role <role> (default implementer)')
@@ -311,8 +311,11 @@ async function commandAgentRun(
   const dryRun = flags.includes('--dry-run')
   const runId = flagValue(flags, '--run')
   const parentExecutionId = flagValue(flags, '--parent-execution')
-  if (!degraded && (!runId || !parentExecutionId)) {
-    out.log('agent run requires --run and --parent-execution (or --degraded)')
+  const issueId = flagValue(flags, '--issue')
+  if (!degraded && (!runId || !parentExecutionId || !issueId)) {
+    out.log(
+      'agent run requires --run, --parent-execution and --issue (or --degraded)'
+    )
     return 2
   }
   if (command.length === 0 && !dryRun) {
@@ -372,7 +375,7 @@ async function commandAgentRun(
         : {
             runId,
             parentExecutionId,
-            issueId: flagValue(flags, '--issue'),
+            issueId,
             briefId: flagValue(flags, '--brief'),
             role: flagValue(flags, '--role'),
             capabilities: flagValues(flags, '--capability'),

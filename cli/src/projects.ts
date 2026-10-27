@@ -16,6 +16,7 @@ export type LaunchProjectsConfig = {
 }
 
 export type LaunchExecutionInput = {
+  issueId?: string
   role: string
   parentExecutionId: string
   harnessKey: string
@@ -23,6 +24,7 @@ export type LaunchExecutionInput = {
   stepId?: string
   harnessSessionId?: string
   rawModelIdentifier?: string
+  rawReasoningEffort?: string
   startedAt?: number
 }
 
