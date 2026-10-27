@@ -7,6 +7,7 @@ vi.mock('../delivery.execution-service.js', () => ({ retrieveExecution: vi.fn(),
 vi.mock('../../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
 vi.mock('../delivery.plan-service.js', () => ({ retrieveBrief: vi.fn() }))
+import { retrieve as retrieveIssue } from '../../issues/index.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
 
 const grant: DelegationTokenClaims = {
@@ -39,5 +40,20 @@ describe('delegated hook session authority', () => {
     expect(await authorizeWorkerRequest({ organizationId: 'org', token: 'scoped', method,
       route: '/delivery/agent-sessions', params: {}, body: { parentSessionId: 'worker' },
     })).toBe(false)
+  })
+  it.each([
+    ['GET', 'issue.read'],
+    ['POST', 'issue.comment.write'],
+  ])('allows %s comments only on assigned issues with %s', async (method, capability) => {
+    const input = { organizationId: 'org', token: 'scoped', method, route: '/issues/:issueRef/comments', params: { issueRef: 'PROJ-1' }, body: {} }
+    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'issue' }, error: null } as never)
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'other' }, error: null } as never)
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'issue' }, error: null } as never)
+    verify.mockResolvedValue({ data: { ...grant, capabilities: [] }, error: null })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    verify.mockResolvedValue({ data: { ...grant, capabilities: [capability] }, error: null })
+    expect(await authorizeWorkerRequest(input)).toBe(true)
   })
 })

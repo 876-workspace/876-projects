@@ -169,6 +169,20 @@ async function authorizeGrantedWorkerRequest(
       )
     )
   }
+  if (
+    route === 'GET /issues/:issueRef/comments' ||
+    route === 'POST /issues/:issueRef/comments'
+  ) {
+    const capability =
+      input.method === 'GET' ? 'issue.read' : 'issue.comment.write'
+    if (!allowed(capability) || typeof input.params.issueRef !== 'string')
+      return false
+    const issue = await retrieveIssue(
+      input.organizationId,
+      input.params.issueRef
+    )
+    return !issue.error && grant.issueIds.includes(issue.data.id)
+  }
   if (route === 'GET /issues/:issueRef') {
     if (!allowed('issue.read') || typeof input.params.issueRef !== 'string')
       return false
