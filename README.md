@@ -10,7 +10,7 @@
 | Agent CLI  | `cli/`       | Published harness executables               |
 | SDK        | `sdk/`       | Public `@876/projects` client and contracts |
 
-The current roadmap is Progressive Docs, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019); start with the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md).
+The current roadmap is Progressive Docs, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019); start with the [shared contract](docs/architecture/agents-docs-v2-contract.md).
 
 Projects was extracted from the 876 monorepo in October 2026. Extraction records live in [docs/history](docs/history/README.md). Identity, billing and storage are still provided by 876 platform services.
 
