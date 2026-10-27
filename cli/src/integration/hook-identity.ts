@@ -8,7 +8,8 @@ import { readTextFile } from '../harnesses/shared.js'
 import type { HookHarness } from './hook-normalize.js'
 
 const exec = promisify(execFile)
-const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : undefined
+const text = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined
 
 /**
  * The model the harness last answered with, read from the tail of its session
@@ -48,14 +49,22 @@ export async function readHookIdentity(
   const result: { model?: string; effort?: string; version?: string } = {}
   if (harness === 'claude-code') result.effort = text(deps.env.CLAUDE_EFFORT)
   if (harness === 'codex') {
-    const config = await readTextFile(join(deps.env.CODEX_HOME ?? join(deps.homeDir, '.codex'), 'config.toml'))
+    const config = await readTextFile(
+      join(deps.env.CODEX_HOME ?? join(deps.homeDir, '.codex'), 'config.toml')
+    )
     if (config) {
       const parsed = parse(config)
       result.model = text(parsed.model)
       result.effort = text(parsed.model_reasoning_effort)
     }
   }
-  const binary = { 'claude-code': 'claude', codex: 'codex', opencode: 'opencode', 'gemini-cli': 'gemini', cursor: 'cursor' }[harness]
+  const binary = {
+    'claude-code': 'claude',
+    codex: 'codex',
+    opencode: 'opencode',
+    agy: 'agy',
+    cursor: 'cursor',
+  }[harness]
   try {
     const { stdout } = await exec(binary, ['--version'], {
       timeout: 300,

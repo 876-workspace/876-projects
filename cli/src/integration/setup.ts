@@ -88,12 +88,20 @@ export const SETUP_TARGETS: SetupTarget[] = [
     detect: (env) => firstExisting([join(env.homeDir, '.cursor')]),
   },
   {
-    id: 'gemini-cli',
-    name: 'Gemini CLI',
+    id: 'agy',
+    name: 'Antigravity',
     hooks: true,
-    mcpFile: (h) => join(h, '.gemini', 'settings.json'),
-    hooksFile: (h) => join(h, '.gemini', 'settings.json'),
-    detect: (env) => firstExisting([join(env.homeDir, '.gemini')]),
+    // antigravity.google/docs/{mcp,hooks}.md, verified 2026-10-27.
+    mcpFile: (h) => join(h, '.gemini', 'config', 'mcp_config.json'),
+    hooksFile: (h) => join(h, '.gemini', 'config', 'hooks.json'),
+    async detect(env) {
+      return (
+        (await findBinary(env, ['agy'])) ??
+        (await firstExisting([
+          join(env.homeDir, '.gemini', 'config', 'mcp_config.json'),
+        ]))
+      )
+    },
   },
   {
     id: 'cline',
@@ -103,18 +111,31 @@ export const SETUP_TARGETS: SetupTarget[] = [
       vscodeStorage(h, 'saoudrizwan.claude-dev', 'cline_mcp_settings.json'),
     detect: (env) =>
       firstExisting([
-        join(env.homeDir, '.config', 'Code', 'User', 'globalStorage', 'saoudrizwan.claude-dev'),
+        join(
+          env.homeDir,
+          '.config',
+          'Code',
+          'User',
+          'globalStorage',
+          'saoudrizwan.claude-dev'
+        ),
       ]),
   },
   {
     id: 'kilo',
     name: 'Kilo Code',
     hooks: false,
-    mcpFile: (h) =>
-      vscodeStorage(h, 'kilocode.kilo-code', 'mcp_settings.json'),
+    mcpFile: (h) => vscodeStorage(h, 'kilocode.kilo-code', 'mcp_settings.json'),
     detect: (env) =>
       firstExisting([
-        join(env.homeDir, '.config', 'Code', 'User', 'globalStorage', 'kilocode.kilo-code'),
+        join(
+          env.homeDir,
+          '.config',
+          'Code',
+          'User',
+          'globalStorage',
+          'kilocode.kilo-code'
+        ),
       ]),
   },
 ]
@@ -143,8 +164,7 @@ export async function resolveCli(
   env: HostEnvironment,
   local: { repoRoot: string } | null
 ): Promise<CliInvocation> {
-  if (local)
-    return ['node', join(local.repoRoot, 'cli', 'dist', 'cli.js')]
+  if (local) return ['node', join(local.repoRoot, 'cli', 'dist', 'cli.js')]
   if (await findBinary(env, ['eight76'])) return ['eight76']
   // npx adds start-up latency to every hook; `npm i -g eight76` avoids it.
   return ['npx', '-y', 'eight76']
@@ -186,7 +206,11 @@ function jsonBase(text: string | null): string {
 
 export function mcpEntryFor(id: SetupHarnessId, launch: McpLaunch): unknown {
   if (id === 'opencode')
-    return { type: 'local', command: [launch.command, ...launch.args], enabled: true }
+    return {
+      type: 'local',
+      command: [launch.command, ...launch.args],
+      enabled: true,
+    }
   if (id === 'claude-code')
     return { type: 'stdio', command: launch.command, args: launch.args }
   return { command: launch.command, args: launch.args }
@@ -209,9 +233,7 @@ export function applyMcpEntry(
   if (id === 'codex') {
     const text = before ?? ''
     const block = tomlBlock(launch)
-    const managed = new RegExp(
-      `${TOML_START}[\\s\\S]*?${TOML_END}\\n?`
-    )
+    const managed = new RegExp(`${TOML_START}[\\s\\S]*?${TOML_END}\\n?`)
     if (managed.test(text)) return text.replace(managed, block)
     if (/^\s*\[mcp_servers\.(?:"876-projects"|876-projects)\]/m.test(text))
       return text // hand-written entry: leave it alone
@@ -230,11 +252,9 @@ export function mcpEntryProblem(
   let entry: unknown
   try {
     const parsed = (id === 'codex' ? parseToml(text) : parse(text)) as
-      | Record<string, Record<string, unknown> | undefined>
-      | undefined
-    entry = parsed?.[id === 'codex' ? 'mcp_servers' : mcpKey(id)]?.[
-      MCP_SERVER_NAME
-    ]
+      Record<string, Record<string, unknown> | undefined> | undefined
+    entry =
+      parsed?.[id === 'codex' ? 'mcp_servers' : mcpKey(id)]?.[MCP_SERVER_NAME]
   } catch {
     return null
   }
@@ -247,7 +267,8 @@ export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   if (text === null) return false
   if (id === 'codex')
     return /^\s*\[mcp_servers\.(?:"876-projects"|876-projects)\]/m.test(text)
-  const parsed = parse(text) as Record<string, Record<string, unknown>> | undefined
+  const parsed = parse(text) as
+    Record<string, Record<string, unknown>> | undefined
   return parsed?.[mcpKey(id)]?.[MCP_SERVER_NAME] !== undefined
 }
 
@@ -259,6 +280,8 @@ export function applyHooks(
   if (id === 'opencode') return opencodePluginSource(cli)
   const text = jsonBase(before)
   const parsed = (parse(text) ?? {}) as Record<string, unknown>
+  if (id === 'agy')
+    return setJson(text, ['eight76'], mergeHooks(id, undefined, cli))
   let next = setJson(text, ['hooks'], mergeHooks(id, parsed.hooks, cli))
   if (id === 'cursor' && parsed.version === undefined)
     next = setJson(next, ['version'], 1)
@@ -268,8 +291,8 @@ export function applyHooks(
 export function hasHooks(id: HookHarness, text: string | null): boolean {
   if (text === null) return false
   if (id === 'opencode') return text.includes('hook')
-  const parsed = parse(text) as { hooks?: unknown } | undefined
-  return hooksPresent(id, parsed?.hooks)
+  const parsed = parse(text) as Record<string, unknown> | undefined
+  return hooksPresent(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
 }
 
 export interface SetupResult {
@@ -287,7 +310,7 @@ export async function setupTarget(
 ): Promise<SetupResult> {
   const mcpPath = target.mcpFile(env.homeDir)
   const files = [mcpPath]
-  // Gemini keeps MCP and hooks in one file: apply both to one text.
+  // Apply both changes together when a target shares its config file.
   const sameFile = target.hooksFile?.(env.homeDir) === mcpPath
   let mcpText = await readOptional(mcpPath)
   const mcpBefore = mcpText

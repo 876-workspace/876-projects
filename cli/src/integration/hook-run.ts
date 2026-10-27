@@ -48,7 +48,6 @@ const DELEGATE_CLIS = new Set([
   'opencode',
   'command-code',
   'cline',
-  'gemini',
   'agy',
 ])
 const WRAPPERS = new Set([
@@ -252,12 +251,14 @@ export function contextOutput(
   line: string
 ): string {
   if (harness === 'cursor') return JSON.stringify({ additional_context: line })
+  if (harness === 'agy')
+    return JSON.stringify({
+      injectSteps: [{ systemMessage: { systemMessage: line } }],
+    })
   if (harness === 'claude-code' && event === 'pre-compact') return line
   const hookEventName =
     event === 'prompt'
-      ? harness === 'gemini-cli'
-        ? 'BeforeAgent'
-        : 'UserPromptSubmit'
+      ? 'UserPromptSubmit'
       : event === 'subagent-start'
         ? 'SubagentStart'
         : event === 'pre-compact'

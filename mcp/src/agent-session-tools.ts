@@ -7,7 +7,11 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
 import { requireWriteCapability } from './authorization.js'
 import { homedir } from 'node:os'
-import { readState, writeState, withSessionStateLock } from '@876/projects/agent-session-state'
+import {
+  readState,
+  writeState,
+  withSessionStateLock,
+} from '@876/projects/agent-session-state'
 import { nativeWorkSessionKey } from './work-session.js'
 
 const requestSession = new AsyncLocalStorage<string>()
@@ -32,7 +36,8 @@ export function harnessKey(name: string): string {
     ['cursor', 'cursor'],
     ['cline', 'cline'],
     ['kilo', 'kilo-code'],
-    ['gemini', 'gemini-cli'],
+    ['agy', 'antigravity'],
+    ['antigravity', 'antigravity'],
     ['windsurf', 'windsurf'],
     ['zed', 'zed'],
     ['vscode', 'vscode'],
@@ -130,7 +135,8 @@ export function registerAgentSessionTools(
         description: {
           session_start: 'Start tracked work or pre-create a worker session.',
           session_update: 'Update session stage, note or plan progress.',
-          session_end: 'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
+          session_end:
+            'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
           sessions_list: 'List current session activity as a compact tree.',
         }[name],
         inputSchema: lenientSchema(
@@ -171,86 +177,106 @@ export function registerAgentSessionTools(
           const observed = identity()
           const nativeId = !a.parent ? nativeWorkSessionKey() : null
           const start = async () => {
-          const binding = nativeId ? await readState(homedir(), nativeId) : null
-          const boundId = binding?.organizationId === org ? binding.sessionId : undefined
-          const bound = boundId ? await client.agentSessions.retrieve(org, boundId) : null
-          if (bound?.error) return toolError(bound.error)
-          if (bound?.data && bound.data.state !== 'ended') {
-            const updated = await withSessionActivity(bound.data.id, () => client.agentSessions.update(org, bound.data.id, {
-              identity: { model: a.model, reasoningEffort: a.reasoningEffort, role: a.role, source: 'reported' },
-            }))
-            if (updated.error) return toolError(updated.error)
-            setCurrentSession(bound.data.id)
-            return toolSuccess(`session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.`, { session: updated.data, sessionId: bound.data.id })
-          }
-          const project = a.project ?? process.env.PROJECTS_PROJECT_ID
-          const result = await client.agentSessions.start(org, {
-            title: a.title,
-            plan: a.plan,
-            stage: a.stage as 'planning' | 'implementing' | undefined,
-            ...(project
-              ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
-                ? { projectId: project }
-                : { projectKey: project }
-              : {}),
-            issueKey: a.issue,
-            goalId: a.goal,
-            parentSessionId: a.parent,
-            identity: {
-              harness:
-                a.parent && a.harness
-                  ? a.harness
-                  : observed
-                    ? harnessKey(observed.name)
-                    : a.harness,
-              harnessVersion: a.parent ? undefined : observed?.version,
-              model: a.model,
-              reasoningEffort: a.reasoningEffort,
-              role: a.role,
-              source: 'reported',
-            },
-          })
-          if (result.error) return toolError(result.error)
-          const { session, url } = result.data
-          if (!a.parent) setCurrentSession(session.id)
-          if (nativeId) await writeState(homedir(), nativeId, {
-            ...binding,
-            harness: observed ? harnessKey(observed.name) : a.harness ?? 'unknown',
-            organizationId: org,
-            sessionId: session.id,
-          })
-          let identityWarning: string | undefined
-          if (!a.parent && observed) {
-            const reported = await withSessionActivity(session.id, () =>
-              client.agentSessions.update(org, session.id, {
-                identity: {
-                  harness: harnessKey(observed.name),
-                  harnessVersion: observed.version,
-                  source: 'observed',
-                },
+            const binding = nativeId
+              ? await readState(homedir(), nativeId)
+              : null
+            const boundId =
+              binding?.organizationId === org ? binding.sessionId : undefined
+            const bound = boundId
+              ? await client.agentSessions.retrieve(org, boundId)
+              : null
+            if (bound?.error) return toolError(bound.error)
+            if (bound?.data && bound.data.state !== 'ended') {
+              const updated = await withSessionActivity(bound.data.id, () =>
+                client.agentSessions.update(org, bound.data.id, {
+                  identity: {
+                    model: a.model,
+                    reasoningEffort: a.reasoningEffort,
+                    role: a.role,
+                    source: 'reported',
+                  },
+                })
+              )
+              if (updated.error) return toolError(updated.error)
+              setCurrentSession(bound.data.id)
+              return toolSuccess(
+                `session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.`,
+                { session: updated.data, sessionId: bound.data.id }
+              )
+            }
+            const project = a.project ?? process.env.PROJECTS_PROJECT_ID
+            const result = await client.agentSessions.start(org, {
+              title: a.title,
+              plan: a.plan,
+              stage: a.stage as 'planning' | 'implementing' | undefined,
+              ...(project
+                ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
+                  ? { projectId: project }
+                  : { projectKey: project }
+                : {}),
+              issueKey: a.issue,
+              goalId: a.goal,
+              parentSessionId: a.parent,
+              identity: {
+                harness:
+                  a.parent && a.harness
+                    ? a.harness
+                    : observed
+                      ? harnessKey(observed.name)
+                      : a.harness,
+                harnessVersion: a.parent ? undefined : observed?.version,
+                model: a.model,
+                reasoningEffort: a.reasoningEffort,
+                role: a.role,
+                source: 'reported',
+              },
+            })
+            if (result.error) return toolError(result.error)
+            const { session, url } = result.data
+            if (!a.parent) setCurrentSession(session.id)
+            if (nativeId)
+              await writeState(homedir(), nativeId, {
+                ...binding,
+                harness: observed
+                  ? harnessKey(observed.name)
+                  : (a.harness ?? 'unknown'),
+                organizationId: org,
+                sessionId: session.id,
               })
+            let identityWarning: string | undefined
+            if (!a.parent && observed) {
+              const reported = await withSessionActivity(session.id, () =>
+                client.agentSessions.update(org, session.id, {
+                  identity: {
+                    harness: harnessKey(observed.name),
+                    harnessVersion: observed.version,
+                    source: 'observed',
+                  },
+                })
+              )
+              if (reported.error)
+                identityWarning = `Identity: ${reported.error.message.replace(/\n/g, ' ')}`
+            }
+            const brief =
+              (result.data as unknown as { workerBrief?: string })
+                .workerBrief ?? ''
+            return toolSuccess(
+              [
+                `session: ${session.id}`,
+                `issue: ${session.issueKey ?? session.issueId}`,
+                url,
+                a.parent
+                  ? brief
+                  : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
+                ...(identityWarning ? [identityWarning] : []),
+                'next: keep using your own todo tool; send plan progress with session_update',
+              ].join('\n'),
+              { ...result.data, sessionId: session.id }
             )
-            if (reported.error)
-              identityWarning = `Identity: ${reported.error.message.replace(/\n/g, ' ')}`
           }
-          const brief =
-            (result.data as unknown as { workerBrief?: string }).workerBrief ??
-            ''
-          return toolSuccess(
-            [
-              `session: ${session.id}`,
-              `issue: ${session.issueKey ?? session.issueId}`,
-              url,
-              a.parent
-                ? brief
-                : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
-              ...(identityWarning ? [identityWarning] : []),
-              'next: keep using your own todo tool; send plan progress with session_update',
-            ].join('\n'),
-            { ...result.data, sessionId: session.id }
-          )
-          }
-          return nativeId ? withSessionStateLock(homedir(), nativeId, start) : start()
+          return nativeId
+            ? withSessionStateLock(homedir(), nativeId, start)
+            : start()
         }
         if (name === 'sessions_list') {
           const root =

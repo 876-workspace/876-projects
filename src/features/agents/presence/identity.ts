@@ -37,19 +37,22 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
   [/claude/i, 'claude-code'],
   [/codex/i, 'codex-cli'],
   [/open[-\s]?code/i, 'opencode'],
-  [/gemini/i, 'gemini-cli'],
+  [/agy|antigravity/i, 'antigravity'],
+  [/^gemini(?:-cli)?$/i, 'gemini-cli'],
   [/cursor/i, 'cursor'],
   [/command[-\s]?code/i, 'command-code'],
 ]
 
 const ACRONYMS = new Set(['gpt', 'glm', 'xai', 'ai'])
-const GENERIC = /^(general[-\s]?purpose|default|unknown|agent|subagent|orchestrator|explore|worker|agent session|.* session)$/i
+const GENERIC =
+  /^(general[-\s]?purpose|default|unknown|agent|subagent|orchestrator|explore|worker|agent session|.* session)$/i
 
 const harnessLabels: Record<string, string> = {
   'claude-code': 'Claude Code',
   'codex-cli': 'Codex',
   opencode: 'OpenCode',
-  'gemini-cli': 'Gemini CLI',
+  'gemini-cli': 'Gemini CLI (legacy)',
+  antigravity: 'Antigravity',
 }
 
 /** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; drops vendor prefix and dates. */

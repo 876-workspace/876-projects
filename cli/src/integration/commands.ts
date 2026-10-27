@@ -6,7 +6,6 @@ import { createInterface } from 'node:readline/promises'
 import type { HostEnvironment } from '../env.js'
 import { syncAllHarnesses } from '../sync.js'
 import {
-  DEFAULT_API_URL,
   DEFAULT_PROJECTS_API_URL,
   validatePlatformKey,
   writeCredentials,
@@ -34,7 +33,13 @@ export interface IntegrationIo {
   cwd: string
 }
 
-export const INTEGRATION_COMMANDS = ['login', 'setup', 'doctor', 'hook', 'connect']
+export const INTEGRATION_COMMANDS = [
+  'login',
+  'setup',
+  'doctor',
+  'hook',
+  'connect',
+]
 
 /** Margin under the harness hook timeout for process start and exit. */
 const HOOK_DEADLINE_MS = (HOOK_TIMEOUT_SECONDS - 3) * 1000
@@ -82,8 +87,7 @@ export function defaultIo(
 function findRepoRoot(from: string): string | null {
   let dir = resolve(from)
   for (;;) {
-    if (existsSync(join(dir, 'mcp', 'package.json')))
-      return dir
+    if (existsSync(join(dir, 'mcp', 'package.json'))) return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
@@ -158,6 +162,7 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
   io.log('Detected harnesses:')
   for (const { target, evidence } of detected)
     io.log(`  ${target.id} (${target.name}) at ${evidence}`)
+  if (args.includes('--dry-run')) return 0
   if (detected.length === 0 && wanted.length === 0) {
     io.log('  none')
     return 0

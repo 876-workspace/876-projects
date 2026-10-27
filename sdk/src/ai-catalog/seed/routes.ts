@@ -66,7 +66,6 @@ export const SEED_HARNESS_ROUTES: SeedHarnessRoute[] = [
   { harnessKey: 'kilo-code', routeKey: 'openrouter', providerKey: null },
   { harnessKey: 'antigravity', routeKey: 'native', providerKey: 'google' },
   { harnessKey: 'github-copilot', routeKey: 'native', providerKey: null },
-  { harnessKey: 'gemini-cli', routeKey: 'native', providerKey: 'google' },
   { harnessKey: 'junie', routeKey: 'native', providerKey: null },
   { harnessKey: 'cline', routeKey: 'native', providerKey: null },
   { harnessKey: 'roo-code', routeKey: 'native', providerKey: null },

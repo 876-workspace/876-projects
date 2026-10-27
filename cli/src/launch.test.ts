@@ -119,10 +119,10 @@ describe('runLaunchPreflight', () => {
 
   it('reconciles a missing registration with --ensure', async () => {
     const { binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'gemini')
-    const without = await runLaunchPreflight(env, 'gemini')
+    await installBinary(binDir, 'agy')
+    const without = await runLaunchPreflight(env, 'agy')
     expect(without.ok).toBe(false)
-    const ensured = await runLaunchPreflight(env, 'gemini', { ensure: true })
+    const ensured = await runLaunchPreflight(env, 'agy', { ensure: true })
     expect(ensured.ok).toBe(true)
     expect(ensured.ensured).toBe(true)
   })
@@ -306,6 +306,60 @@ describe('launchAgent', () => {
       }
     }
   )
+  it.each(['--print', '-p', '--prompt='])(
+    'tracks agy prompt %s with trailing identity flags',
+    async (flag) => {
+      const { binDir, env } = await fixtureHome()
+      await installBinary(binDir, 'agy')
+      const projects = stubProjects()
+      const promptArgs = flag.endsWith('=')
+        ? [`${flag}do work`]
+        : [flag, 'do work']
+      const spawn: SpawnFn = vi.fn(async (command) => {
+        expect(command.slice(-4)).toEqual([
+          '--model',
+          'gemini-actual',
+          '--effort',
+          'xhigh',
+        ])
+        expect(command[flag.endsWith('=') ? 1 : 2]).toContain(
+          'issue_get PROJ-63 with comments'
+        )
+        expect(command[flag.endsWith('=') ? 1 : 2]).toContain('do work')
+        return { exitCode: 0, signal: null, timedOut: false }
+      })
+      const outcome = await launchAgent(
+        env,
+        {
+          harnessId: 'agy',
+          command: [
+            'agy',
+            ...promptArgs,
+            '--model',
+            'gemini-actual',
+            '--effort',
+            'xhigh',
+          ],
+          tracked: {
+            runId: 'imprun_1',
+            parentExecutionId: 'agex_0',
+            issueId: 'PROJ-63',
+          },
+        },
+        { projects, spawn }
+      )
+      expect(outcome.ok).toBe(true)
+      expect(spawn).toHaveBeenCalledOnce()
+      expect(projects.createExecution).toHaveBeenCalledWith(
+        'imprun_1',
+        expect.objectContaining({
+          rawModelIdentifier: 'gemini-actual',
+          rawReasoningEffort: 'xhigh',
+        })
+      )
+    }
+  )
+
   it('runs the tracked flow: create, running, token, spawn, completed, revoke', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'codex')
@@ -557,13 +611,13 @@ describe('launchAgent', () => {
 
   it('ensures MCP by default for tracked launches', async () => {
     const { binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'gemini')
+    await installBinary(binDir, 'agy')
     const projects = stubProjects()
     const outcome = await launchAgent(
       env,
       {
-        harnessId: 'gemini',
-        command: ['gemini', 'do work'],
+        harnessId: 'agy',
+        command: ['agy', 'do work'],
         tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
       },
       {
@@ -578,14 +632,14 @@ describe('launchAgent', () => {
 
   it('lets --no-ensure opt tracked launches out of MCP reconcile', async () => {
     const { binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'gemini')
+    await installBinary(binDir, 'agy')
     const projects = stubProjects()
     const spawn = vi.fn()
     const outcome = await launchAgent(
       env,
       {
-        harnessId: 'gemini',
-        command: ['gemini', 'do work'],
+        harnessId: 'agy',
+        command: ['agy', 'do work'],
         ensure: false,
         tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
       },

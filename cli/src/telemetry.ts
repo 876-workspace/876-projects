@@ -33,10 +33,6 @@ export const HARNESS_TELEMETRY: Record<HarnessId, HarnessTelemetry> = {
     method: 'unsupported',
     notes: 'VS Code extension; no verified OTLP surface',
   },
-  gemini: {
-    method: 'unsupported',
-    notes: 'no verified OTLP surface',
-  },
   agy: {
     method: 'unsupported',
     notes: 'no verified OTLP surface',

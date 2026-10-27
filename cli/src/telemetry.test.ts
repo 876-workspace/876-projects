@@ -13,7 +13,6 @@ describe('describeHarnessTelemetry', () => {
       'claude',
       'cline',
       'codex',
-      'gemini',
       'opencode',
     ])
     for (const declaration of Object.values(HARNESS_TELEMETRY)) {

@@ -9,7 +9,6 @@ describe('tracked delegation', () => {
     'opencode run task',
     'command-code -p task',
     'cline task',
-    'gemini task',
     'agy task',
     'env X=1 codex exec task',
     'nohup codex exec task',
@@ -31,7 +30,7 @@ describe('tracked delegation', () => {
     for (const command of [
       'grep -rn "codex exec" docs',
       "echo 'run codex exec later'",
-      'git commit -m "document opencode run and gemini usage"',
+      'git commit -m "document opencode run and agy usage"',
       "t 'codex exec -m x' # quoted argument to another command",
       'pgrep -f "bin/codex exec"',
       'timeout 60 eight76 agent run codex --issue PROJ-1 -- codex exec task',
@@ -50,13 +49,13 @@ describe('tracked delegation', () => {
     ).toBeNull()
     expect(
       delegationDenial(
-        payload('eight76 agent run codex -- codex exec task; gemini task')
+        payload('eight76 agent run codex -- codex exec task; agy task')
       )
     ).not.toBeNull()
     expect(
       delegationDenial({
         tool_name: 'Read',
-        tool_input: { command: 'gemini task' },
+        tool_input: { command: 'agy task' },
       })
     ).toBeNull()
   })

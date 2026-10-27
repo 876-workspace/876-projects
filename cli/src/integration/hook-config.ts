@@ -27,7 +27,6 @@ export function isOurHookCommand(command: unknown, harness: HookHarness) {
 const TODO_MATCHER_CLAUDE =
   'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
 const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__session_start'
-const TODO_MATCHER_GEMINI = 'write_todos|mcp_.*876.*_session_start'
 
 interface Spec {
   event: string
@@ -62,13 +61,11 @@ const CODEX: Spec[] = [
   { event: 'SubagentStop', arg: 'SubagentStop' },
   { event: 'SessionEnd', arg: 'SessionEnd' },
 ]
-const GEMINI: Spec[] = [
-  { event: 'BeforeAgent', arg: 'BeforeAgent' },
-  { event: 'BeforeModel', arg: 'BeforeModel' },
+// antigravity.google/docs/hooks.md, verified 2026-10-27.
+const AGY: Spec[] = [
   { event: 'SessionStart', arg: 'SessionStart' },
-  { event: 'AfterTool', arg: 'AfterTool', matcher: TODO_MATCHER_GEMINI },
-  { event: 'PreCompress', arg: 'PreCompress' },
-  { event: 'SessionEnd', arg: 'SessionEnd' },
+  { event: 'PreInvocation', arg: 'PreInvocation' },
+  { event: 'Stop', arg: 'Stop' },
 ]
 const CURSOR: Spec[] = [
   { event: 'sessionStart', arg: 'sessionStart' },
@@ -85,7 +82,7 @@ const CURSOR: Spec[] = [
 
 type Hooks = Record<string, unknown[]>
 
-/** Entries are `{matcher?, hooks:[{type,command,timeout}]}` (Claude/Codex/Gemini). */
+/** Entries are `{matcher?, hooks:[{type,command,timeout}]}` (Claude/Codex). */
 function nestedEntry(
   cli: CliInvocation,
   harness: HookHarness,
@@ -131,11 +128,11 @@ export function mergeHooks(
   )
     for (const [k, v] of Object.entries(existing))
       if (Array.isArray(v)) hooks[k] = [...v]
-  const flat = harness === 'cursor'
+  const flat = harness === 'cursor' || harness === 'agy'
   const specs = {
     'claude-code': CLAUDE,
     codex: CODEX,
-    'gemini-cli': GEMINI,
+    agy: AGY,
     cursor: CURSOR,
     opencode: [],
   }[harness]
@@ -159,11 +156,9 @@ export function mergeHooks(
             cli,
             harness,
             spec,
-            harness === 'gemini-cli'
-              ? HOOK_TIMEOUT_SECONDS * 1000
-              : harness === 'codex' && spec.event === 'SessionEnd'
-                ? 3
-                : HOOK_TIMEOUT_SECONDS
+            harness === 'codex' && spec.event === 'SessionEnd'
+              ? 3
+              : HOOK_TIMEOUT_SECONDS
           )
     )
     hooks[spec.event] = list
@@ -177,7 +172,7 @@ export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
   if (typeof hooks !== 'object' || hooks === null) return false
   const entries = Object.values(hooks as Hooks).flat()
   return entries.some((entry) =>
-    harness === 'cursor'
+    harness === 'cursor' || harness === 'agy'
       ? isOurHookCommand((entry as { command?: unknown })?.command, harness)
       : isOursNested(entry, harness)
   )

@@ -81,7 +81,6 @@ describe('eight76 mcp', () => {
       'codex',
       'opencode',
       'cline',
-      'gemini',
       'agy',
     ])
   })

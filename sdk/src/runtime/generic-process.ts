@@ -6,9 +6,8 @@ import type { ObserverCapabilities } from './capabilities.js'
  * format: the tracked launcher and the process wrapper report child
  * lifecycle (started/heartbeat/exited), and this mapper turns those
  * observations into session brackets. It is the fallback for every
- * harness without a verified native surface (including Gemini, which
- * is not installed here and stays fully unsupported beyond process
- * lifecycle). No fixture capture applies — the tests pin the
+ * harness without a verified native surface. No fixture capture applies —
+ * the tests pin the
  * contract itself.
  *
  * A process adapter proves a session exists and when it ends. It
@@ -112,9 +111,7 @@ export function mapProcessObservations(
           ? 'observer.heartbeat'
           : 'session.ended'
     const sourceEventId =
-      phase === 'heartbeat'
-        ? `process:${pid}:${at}`
-        : `process:${pid}:${phase}`
+      phase === 'heartbeat' ? `process:${pid}:${at}` : `process:${pid}:${phase}`
     const event: RuntimeEventIngest = {
       sourceEventId,
       credentialId: context.credentialId,

@@ -12,7 +12,6 @@ import {
   claudeConfigPaths,
   clineConfigPaths,
   codexConfigPaths,
-  geminiConfigPaths,
   HARNESS_ADAPTERS,
   opencodeConfigPaths,
 } from './harnesses/adapters.js'
@@ -239,14 +238,6 @@ export async function syncHarness(
         id,
         adapter.displayName,
         claudeConfigPaths(env)[0] ?? '',
-        'mcpServers',
-        options
-      )
-    case 'gemini':
-      return syncJsonHarness(
-        id,
-        adapter.displayName,
-        geminiConfigPaths(env)[0] ?? '',
         'mcpServers',
         options
       )

@@ -1,16 +1,16 @@
 # Connect 876 Projects to this harness (SKILL.md as published)
 
 This is the skill file the 876 Projects website hands out to agents and
-harnesses (Claude Code, Codex, OpenCode, Cursor, Gemini CLI, Cline, Kilo).
+harnesses (Claude Code, Codex, OpenCode, Cursor, Antigravity (agy), Cline, Kilo).
 Agents: follow exactly; never ask the user for API keys or secrets.
 
 ---
 
 name: 876-projects-connect
 description: Connect this harness to 876 Projects with one browser login and
-  verify the setup. Use whenever the user asks to connect, set up, install or
-  wire 876 Projects, Projects MCP, or session tracking into this harness —
-  never when only answering questions about Projects.
+verify the setup. Use whenever the user asks to connect, set up, install or
+wire 876 Projects, Projects MCP, or session tracking into this harness —
+never when only answering questions about Projects.
 ---
 
 # Connect 876 Projects
@@ -31,6 +31,7 @@ Run, in order, and show the user what happened:
      secret. `connect` does not use one.** If `connect` fails with a fallback
      hint, tell the user – only the user can decide to run
      `eight76 login --org <organizationId> --key -` themselves.
+
 2. **Verify:**
 
    ```bash
@@ -40,6 +41,7 @@ Run, in order, and show the user what happened:
    Every check should be `ok`. If any check fails, run the suggested fix
    (`eight76 setup`, `eight76 mcp sync`) once, re-run `doctor`, and report
    the result with the exact check names.
+
 3. Configure all detected harnesses (non-interactive) — `connect` already
    did this; only re-run it if the user later changes which machines are
    tracked:
