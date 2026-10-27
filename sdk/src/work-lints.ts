@@ -321,7 +321,11 @@ export function contentLooksLikeProcedure(text: string): boolean {
 export function lintIssue(input: IssueLintInput): WorkLint[] {
   const lints: WorkLint[] = []
 
-  if (/\breport\b|\bwhat i did\b/i.test(`${input.title}\n${input.description ?? ''}`))
+  if (
+    /\breport\b|\bwhat i did\b/i.test(
+      `${input.title}\n${input.description ?? ''}`
+    )
+  )
     lints.push({
       code: 'ISSUE_LOOKS_LIKE_RUN_REPORT',
       severity: 'warning',
@@ -413,4 +417,114 @@ export function lintGoal(input: GoalLintInput): WorkLint[] {
     })
 
   return lints
+}
+
+// ---------------------------------------------------------------------------
+// Comment and grouping lints
+// ---------------------------------------------------------------------------
+
+/** Ungrouped issues created in one MCP session before warning. */
+export const UNGROUPED_ISSUES_THRESHOLD = 3
+
+function headingLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^(?:#{1,6}\s+|\*\*[^*]+\*\*:?\s*$)/.test(line))
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/\*\*/g, '')
+        .replace(/:$/, '')
+        .trim()
+        .toLowerCase()
+    )
+}
+
+const NEW_SCOPE_HEADING =
+  /^(?:added scope|additional scope|new scope|new tasks|new deliverables|new work items|additional tasks|additional work|follow-up tasks|expanded scope)$/
+
+/** Heading naming new scope, or 3+ numbered items under a scope-ish lead. */
+export function commentLooksLikeNewScope(body: string): boolean {
+  if (headingLines(body).some((h) => NEW_SCOPE_HEADING.test(h))) return true
+  const numbered = body.split('\n').filter((l) => /^\s*\d+[.)]\s+\S/.test(l))
+  return (
+    numbered.length >= 3 &&
+    /\b(?:new|additional|extra)\s+(?:tasks?|deliverables?|work items?|scope)\b|\bwe (?:also )?need to\b/i.test(
+      body
+    )
+  )
+}
+
+const PROGRESS_HEADING =
+  /^(?:progress|progress update|done so far|status update|next steps|in progress|remaining)$/
+
+/** Progress heading, or a checklist of 3+ task statuses. */
+export function commentLooksLikeProgressUpdate(body: string): boolean {
+  if (headingLines(body).some((h) => PROGRESS_HEADING.test(h))) return true
+  if (/^\s*(?:progress|done so far|next steps)\s*:/im.test(body)) return true
+  const checks = body
+    .split('\n')
+    .filter((l) => /^\s*[-*]\s+\[[ xX]\]\s+\S/.test(l))
+  return checks.length >= 3
+}
+
+const REPORT_HEADINGS = [
+  'summary',
+  'verification',
+  'changed files',
+  'files changed',
+  'test results',
+  'outcome',
+] as const
+
+/** At least two distinct report-style headings (a lone "Summary" is not enough). */
+export function commentLooksLikeFinalReport(body: string): boolean {
+  const found = new Set(
+    headingLines(body).filter((h) =>
+      (REPORT_HEADINGS as readonly string[]).includes(h)
+    )
+  )
+  return found.size >= 2
+}
+
+export function lintComment(input: { body: string }): WorkLint[] {
+  const body = input.body ?? ''
+  const lints: WorkLint[] = []
+  if (commentLooksLikeNewScope(body))
+    lints.push({
+      code: 'COMMENT_LOOKS_LIKE_NEW_SCOPE',
+      severity: 'warning',
+      message:
+        'Comment adds new deliverables. Create them with issue_create using this issue as the parent instead of burying scope in a comment.',
+    })
+  if (commentLooksLikeProgressUpdate(body))
+    lints.push({
+      code: 'PROGRESS_IN_COMMENT',
+      severity: 'warning',
+      message:
+        'Comment reads like a progress update. Send progress with session_update; keep comments for findings and decisions.',
+    })
+  if (commentLooksLikeFinalReport(body))
+    lints.push({
+      code: 'REPORT_IN_COMMENT',
+      severity: 'warning',
+      message:
+        'Comment reads like a final report. Attach it with execution_report_submit instead of an Issue comment.',
+    })
+  return lints
+}
+
+export function lintUngroupedIssues(input: {
+  ungroupedCount: number
+}): WorkLint[] {
+  return input.ungroupedCount >= UNGROUPED_ISSUES_THRESHOLD
+    ? [
+        {
+          code: 'ISSUES_WITHOUT_GROUPING',
+          severity: 'warning',
+          message: `${input.ungroupedCount} issues created this session with no goal or parent. Group related issues under a goal or a parent issue.`,
+        },
+      ]
+    : []
 }
