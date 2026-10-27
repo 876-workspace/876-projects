@@ -22,6 +22,18 @@ afterEach(() => {
 })
 
 describe('host service routes on the assembled Projects API', () => {
+  it('reports the deployed commit in health metadata', async () => {
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'abc123')
+    try {
+      const response = await request(createApp()).get('/health')
+      expect(response.body.data).toMatchObject({
+        status: 'ok',
+        commit: 'abc123',
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
   it('requires the Projects service scope and keeps unknown operations at 404', async () => {
     const app = createApp()
     expect(

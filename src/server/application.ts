@@ -48,7 +48,14 @@ export function createApp(
   app.use(compression({ threshold: 1024 }))
   app.use(requestContext)
   app.get('/health', (_req, res) =>
-    res.json({ data: { status: 'ok', service: 'projects-api' } })
+    res.json({
+      data: {
+        status: 'ok',
+        service: 'projects-api',
+        commit:
+          process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null,
+      },
+    })
   )
   app.use(buildRoutes(options))
   app.use(notFoundHandler)

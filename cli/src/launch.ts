@@ -505,8 +505,9 @@ export async function launchAgent(
       const legacy = await projects.createExecution(tracked.runId, legacyInput)
       if (!legacy.error && legacy.data) {
         created = legacy
+        const version = (await projects.apiVersion?.()) ?? 'unknown'
         base.warnings.push(
-          'Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue.'
+          `Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue. API commit: ${version}.`
         )
       }
     }
@@ -646,8 +647,12 @@ export async function launchAgent(
       terminationReason,
       finishedAt: nowSeconds(),
     })
-    if (reconciled.error)
-      base.warnings.push(`failed to reconcile execution: ${reconciled.error}`)
+    if (reconciled.error) {
+      const version = (await projects.apiVersion?.()) ?? 'unknown'
+      base.warnings.push(
+        `failed to reconcile execution: ${reconciled.error}; API commit: ${version}`
+      )
+    }
     if (tokenId) {
       const revoked = await projects.revokeDelegationToken(tokenId)
       if (revoked.error)
