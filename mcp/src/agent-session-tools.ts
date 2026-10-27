@@ -73,6 +73,7 @@ export const sessionSchemas = {
   }),
   session_update: z.object({
     session: text.optional(),
+    title: text.max(200).optional(),
     role: text.optional(),
     stage: stage.optional(),
     note: text.max(1000).optional(),
@@ -388,6 +389,7 @@ export function registerAgentSessionTools(
           name === 'session_update'
             ? await withSessionActivity(id, () =>
                 client.agentSessions.update(org, id, {
+                  title: a.title,
                   stage: a.stage,
                   note: a.note,
                   tasks: a.tasks,

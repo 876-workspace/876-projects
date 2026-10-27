@@ -64,9 +64,9 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
-  const liveCount = executions.filter((execution) => execution.live).length
-  const doneCount = executions.filter(isFinished).length
-  const isLive = liveCount > 0 && !terminal
+  const liveCount = children.filter((execution) => execution.live).length
+  const doneCount = children.filter(isFinished).length
+  const isLive = Boolean(lead?.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
@@ -220,7 +220,7 @@ export function LiveScopeCard({
               className="text-fg-muted flex min-w-0 flex-1 items-center gap-2 text-xs tabular-nums"
             >
               <span className="text-fg text-[13px]">
-                {executions.length} agents
+                {children.length} {children.length === 1 ? 'agent' : 'agents'}
               </span>
               <span className="ml-auto shrink-0">
                 {liveCount} live · {doneCount} done
@@ -272,7 +272,9 @@ export function LiveScopeCard({
                 {model.summary}
               </p>
             ) : null}
-            {lead ? <LiveTodos todos={model.todos} owner={lead} /> : null}
+            {lead ? (
+              <LiveTodos todos={model.todos} owner={lead} workers={children} />
+            ) : null}
             {orchestrated && shape === 'chain' ? (
               <WorkerTimeline
                 executions={children}

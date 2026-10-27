@@ -35,6 +35,9 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       .array(z.object({ stage: z.enum(AGENT_SESSION_STAGES), at: z.string() }))
       .optional(),
     state: z.enum(['active', 'idle', 'stalled', 'ended']),
+    progressStatus: z
+      .enum(['reported', 'no_progress', 'telemetry_lost', 'unknown'])
+      .optional(),
     outcome: z.enum(AGENT_SESSION_OUTCOMES).nullable(),
     summary: z.string().nullable(),
     note: z.string().nullable(),
@@ -64,6 +67,20 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
           title: z.string(),
           status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
           position: z.number(),
+          issueId: z.string().optional(),
+          workerExecutions: z
+            .array(
+              z.object({
+                id: z.string(),
+                issueId: z.string(),
+                status: z.string(),
+                stage: z.string().nullable(),
+                stepId: z.string().nullable(),
+                briefId: z.string().nullable(),
+              })
+            )
+            .optional(),
+          workerStatus: z.string().nullable().optional(),
         })
       )
       .optional(),

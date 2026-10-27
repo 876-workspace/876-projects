@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { cn } from '@/lib/utils'
 import {
   formatDuration,
@@ -14,8 +15,9 @@ import type { PresenceExecution, PresenceState } from './types'
 
 export const STATE_LABELS: Record<PresenceState, string> = {
   live: 'Live',
-  quiet: 'Quiet',
+  quiet: 'No progress reported',
   lost: 'Telemetry lost',
+  inactive: 'No recent activity',
   ended: 'Ended',
 }
 
@@ -137,14 +139,25 @@ function WorkerRow({
         execution={execution}
         now={now}
         size="sm"
+        titleNode={
+          onSelect ? (
+            <button
+              type="button"
+              className="text-left hover:underline"
+              onClick={() => onSelect(execution.id)}
+            >
+              {execution.title}
+            </button>
+          ) : undefined
+        }
         trailing={
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
-            {execution.live ? null : (
+            {execution.state === 'live' ||
+            execution.state === 'ended' ? null : (
               <span className="text-fg-muted text-xs">
                 {STATE_LABELS[execution.state]}
               </span>
             )}
-            <DetailsLink execution={execution} onSelect={onSelect} />
             {expandable ? (
               <button
                 type="button"
@@ -161,6 +174,14 @@ function WorkerRow({
         }
       />
       <div className="mt-2.5 space-y-2">
+        {isFinished(execution) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-fg-muted text-xs">
+              {finishedLine(execution, now)}
+            </p>
+            <ReportMarker execution={execution} />
+          </div>
+        ) : null}
         <CurrentTaskLine
           text={
             execution.currentTask === execution.title
@@ -177,6 +198,16 @@ function WorkerRow({
       {expandable ? (
         <Collapse open={open} id={id}>
           <div className="pt-3">
+            <div className="text-fg-muted mb-3 flex items-center gap-2 text-xs">
+              {execution.harnessIconKey ? (
+                <AiBrandIcon
+                  iconKey={execution.harnessIconKey}
+                  name={execution.harnessName}
+                  size={16}
+                />
+              ) : null}
+              {execution.harnessName}
+            </div>
             <LiveTodos todos={execution.todos} owner={execution} />
           </div>
         </Collapse>
@@ -200,7 +231,10 @@ export function LiveWorkers({
   return (
     <section aria-label="Current" data-testid="agent-workers">
       <h4 className="text-fg-muted mb-2.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
-        Agents <span className="font-normal tracking-normal normal-case">· {current.length} running</span>
+        Agents{' '}
+        <span className="font-normal tracking-normal normal-case">
+          · {current.length} open
+        </span>
       </h4>
       <ol className="space-y-2.5">
         {executionTree(current).map(({ execution, depth }) => (
@@ -225,7 +259,7 @@ function finishedLine(execution: PresenceExecution, now: number): string {
   const duration = formatDuration(
     Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
   )
-  return [execution.modelName, finished, duration].filter(Boolean).join(' · ')
+  return [finished, duration].filter(Boolean).join(' · ')
 }
 
 function FinishedRow({
@@ -237,21 +271,14 @@ function FinishedRow({
   now: number
   onSelect?: (id: string) => void
 }) {
-  const line = finishedLine(execution, now)
   return (
-    <li className="live-delivery-settle border-line flex min-w-0 flex-wrap items-start gap-2 border-b py-2 text-xs last:border-0">
-      <span className="min-w-0 flex-1" title={`${execution.title} · ${line}`}>
-        <span className="text-fg line-clamp-2 break-words">
-          {execution.title}
-        </span>
-        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-fg-muted min-w-0 break-words">{line}</span>
-          <ReportMarker execution={execution} />
-        </span>
-      </span>
-      <DetailsLink execution={execution} onSelect={onSelect} />
-      {execution.todos.length ? <div className="w-full pt-2"><LiveTodos todos={execution.todos} owner={execution} /></div> : null}
-    </li>
+    <WorkerRow
+      execution={execution}
+      depth={execution.depth}
+      now={now}
+      onSelect={onSelect}
+      className="live-delivery-settle"
+    />
   )
 }
 
@@ -287,7 +314,7 @@ export function EarlierAgents({
         <Chevron open={open} />
       </button>
       <Collapse open={open} id={id}>
-        <ol className="pt-1">
+        <ol className="space-y-2.5 pt-1">
           {finished.map((execution) => (
             <FinishedRow
               key={execution.id}
@@ -306,6 +333,7 @@ const STEP_DOT: Record<PresenceState, string> = {
   live: 'bg-good',
   quiet: 'bg-warn',
   lost: 'bg-warn',
+  inactive: 'bg-fg-subtle',
   ended: 'bg-fg-subtle',
 }
 
@@ -367,31 +395,14 @@ export function WorkerTimeline({
                   )}
                 />
               </span>
-              {isFinished(execution) ? (
-                <div className="pt-1.5">
-                  <AgentRow
-                    execution={execution}
-                    now={now}
-                    size="sm"
-                    trailing={
-                      <DetailsLink execution={execution} onSelect={onSelect} />
-                    }
-                  />
-                  <p className="text-fg-muted mt-1 text-xs break-words">
-                    {finishedLine(execution, now)}
-                  </p>
-                  <LiveTodos todos={execution.todos} owner={execution} />
-                </div>
-              ) : (
-                <WorkerRow
-                  as="div"
-                  execution={execution}
-                  depth={depth}
-                  now={now}
-                  onSelect={onSelect}
-                  className="pt-1.5"
-                />
-              )}
+              <WorkerRow
+                as="div"
+                execution={execution}
+                depth={depth}
+                now={now}
+                onSelect={onSelect}
+                className="pt-1.5"
+              />
             </li>
           )
         })}

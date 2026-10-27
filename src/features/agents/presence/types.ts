@@ -1,7 +1,7 @@
 import type { RunStep } from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
-export type PresenceState = 'live' | 'quiet' | 'lost' | 'ended'
+export type PresenceState = 'live' | 'quiet' | 'lost' | 'inactive' | 'ended'
 
 /** Latest Execution Report marker; `undefined` on the execution means unknown. */
 export type PresenceReport = {
@@ -48,6 +48,9 @@ export type PresenceTodo = {
   id: string
   title: string
   status: PresenceTodoStatus
+  workerIds?: string[]
+  workerStates?: Record<string, string>
+  workerStatus?: string | null
 }
 
 export type PresenceTone = 'neutral' | 'good' | 'bad'
@@ -68,7 +71,7 @@ export type PresenceCardModel = {
   issueKey: string | null
   projectName: string | null
   destination: string | null
-  /** Header status label: Live / Quiet / Telemetry lost / Completed ... */
+  /** Header status label. */
   status: string
   terminal: boolean
   phase: { label: string; tone: PresenceTone }

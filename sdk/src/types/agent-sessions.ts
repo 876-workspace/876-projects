@@ -61,6 +61,8 @@ export interface AgentSession {
   /** Recorded transitions in order; older sessions may have no recorded history. */
   stageHistory?: { stage: AgentSessionStage; at: string }[]
   state: AgentSessionState
+  /** Server-derived progress and observer signal; independent of execution liveness. */
+  progressStatus?: 'reported' | 'no_progress' | 'telemetry_lost' | 'unknown'
   outcome: AgentSessionOutcome | null
   summary: string | null
   note: string | null

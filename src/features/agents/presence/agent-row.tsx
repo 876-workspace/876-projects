@@ -65,16 +65,16 @@ export function ReasoningChip({ effort }: { effort: string }) {
 export function ReportMarker({ execution }: { execution: PresenceExecution }) {
   if (execution.state !== 'ended' || execution.report === undefined) return null
   const { report } = execution
-  if (report === null) {
+  if (report === null || (report.status !== 'final' && execution.depth > 0)) {
     if (execution.depth < 1) return null
     return (
       <span
         data-testid="agent-report"
         data-report="missing"
-        title="This worker ended without filing an Execution Report"
+        title="This worker ended without filing a final Execution Report"
         className="bg-warn-soft text-fg text-tiny inline-flex shrink-0 items-center rounded-full px-2 py-0.5"
       >
-        No report
+        No final report
       </span>
     )
   }
@@ -104,9 +104,7 @@ export function agentMetaParts(execution: PresenceExecution): string[] {
   return [
     execution.modelName,
     execution.harnessName,
-    execution.role
-      ? capitalizeRole(execution.role)
-      : null,
+    execution.role ? capitalizeRole(execution.role) : null,
   ].filter((part): part is string => Boolean(part))
 }
 
@@ -152,8 +150,7 @@ function BrandTile({
 }
 
 /**
- * Model/provider mark as the main avatar, a small harness badge, and the
- * live dot. Unknown model providers use a generic mark.
+ * Model/provider mark and live dot. Unknown model providers use a generic mark.
  */
 export function AgentAvatar({
   execution,
@@ -164,8 +161,9 @@ export function AgentAvatar({
   size?: 'md' | 'sm'
   label?: string
 }) {
-  const main = execution.modelName ? execution.modelIconKey : execution.harnessIconKey
-  const showBadge = Boolean(execution.modelName && execution.harnessIconKey)
+  const main = execution.modelName
+    ? execution.modelIconKey
+    : execution.harnessIconKey
   const text =
     label ??
     [execution.modelName, execution.harnessName].filter(Boolean).join(' · ')
@@ -184,19 +182,6 @@ export function AgentAvatar({
         name={execution.modelName ?? execution.harnessName}
         px={size === 'md' ? 20 : 16}
       />
-      {showBadge ? (
-        <span
-          aria-hidden
-          className="border-line bg-card absolute -right-1 -bottom-1 inline-flex size-4 items-center justify-center rounded-full border"
-        >
-          <AiBrandIcon
-            iconKey={execution.harnessIconKey}
-            name={execution.harnessName}
-            size={14}
-            className="size-2.5"
-          />
-        </span>
-      ) : null}
       <span
         aria-hidden
         className="absolute -top-0.5 -right-0.5 inline-flex size-2.5"
@@ -238,16 +223,24 @@ export function AgentIdentity({
     >
       <AgentAvatar execution={execution} />
       <div className="min-w-0 flex-1">
-        <p data-testid="agent-model" className="text-fg truncate text-sm font-medium">
+        <p
+          data-testid="agent-model"
+          className="text-fg truncate text-sm font-medium"
+        >
           {primary}
         </p>
         {meta.length ? (
-          <p data-testid="agent-meta" className="text-fg-muted truncate text-xs">
+          <p
+            data-testid="agent-meta"
+            className="text-fg-muted truncate text-xs"
+          >
             {meta.join(' · ')}
           </p>
         ) : null}
       </div>
-      {execution.reasoning ? <ReasoningChip effort={execution.reasoning} /> : null}
+      {execution.reasoning ? (
+        <ReasoningChip effort={execution.reasoning} />
+      ) : null}
     </div>
   )
 }
@@ -273,33 +266,30 @@ export function AgentRow({
       data-testid="agent-identity"
       role="group"
       aria-label={agentChipLabel(execution, now)}
-      className="flex min-w-0 items-start gap-3"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1"
     >
+      <p
+        data-testid="worker-title"
+        title={execution.title}
+        className={cn(
+          'text-fg col-span-3 min-w-0 truncate font-medium',
+          size === 'md' ? 'text-base leading-6' : 'text-sm'
+        )}
+      >
+        {titleNode ?? execution.title}
+      </p>
       <AgentAvatar execution={execution} size={size} />
-      <div className="min-w-0 flex-1">
-        <p
-          data-testid="worker-title"
-          title={execution.title}
-          className={cn(
-            'text-fg line-clamp-2 font-medium break-words',
-            size === 'md' ? 'text-base leading-6' : 'text-sm'
-          )}
+      <div className="flex min-w-0 items-center gap-x-2">
+        <span
+          data-testid="worker-meta"
+          title={meta}
+          className="text-fg-muted min-w-0 truncate text-xs"
         >
-          {titleNode ?? execution.title}
-        </p>
-        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            data-testid="worker-meta"
-            title={meta}
-            className="text-fg-muted min-w-0 text-xs"
-          >
-            {meta}
-          </span>
-          {execution.reasoning ? (
-            <ReasoningChip effort={execution.reasoning} />
-          ) : null}
-          <ReportMarker execution={execution} />
-        </div>
+          {meta}
+        </span>
+        {execution.reasoning ? (
+          <ReasoningChip effort={execution.reasoning} />
+        ) : null}
       </div>
       {trailing}
     </div>
