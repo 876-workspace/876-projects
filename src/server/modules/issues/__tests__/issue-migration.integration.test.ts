@@ -34,7 +34,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       `)
         const sql = await readFile(
           new URL(
-            '../../../../prisma/migrations/20261023100000_issue_tracking_foundation/migration.sql',
+            '../../../../../prisma/migrations/20261023100000_issue_tracking_foundation/migration.sql',
             import.meta.url
           ),
           'utf8'
