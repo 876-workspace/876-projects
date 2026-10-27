@@ -967,6 +967,42 @@ describe('executions', () => {
     )
   })
 
+  it('assigns a same-project issue to a child execution on the existing Run', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.createExecution.mockResolvedValue(executionRow())
+    issuesMod.resolveIssue.mockResolvedValue({
+      id: 'iss_child',
+      projectId: runRow().projectId,
+      deletedAt: null,
+      archivedAt: null,
+    })
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      issueId: 'PROJ-42',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: 'imprun_1',
+        assignedIssueId: 'iss_child',
+      })
+    )
+    issuesMod.resolveIssue.mockResolvedValue({
+      id: 'iss_other',
+      projectId: 'other',
+      deletedAt: null,
+      archivedAt: null,
+    })
+    expect(
+      (
+        await executionService.createExecution('org_1', 'imprun_1', {
+          role: 'implementer',
+          issueId: 'OTHER-1',
+        })
+      ).error
+    ).toMatchObject({ code: 'projects/invalid-request', param: 'issueId' })
+  })
+
   it('emits execution.accepted with the acceptance actor', async () => {
     const recordEvent = vi.fn(async () => {})
     repository.retrieveExecution.mockResolvedValue(executionRow())

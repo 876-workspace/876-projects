@@ -681,29 +681,53 @@ export async function createBrief(params: {
   return row as BriefRow
 }
 
-export async function applyWorkflowBriefs(tenantId: string, runId: string, template: WorkflowTemplate, kinds: readonly BriefKind[], title: string): Promise<BriefRow[] | null> {
+export async function applyWorkflowBriefs(
+  tenantId: string,
+  runId: string,
+  template: WorkflowTemplate,
+  kinds: readonly BriefKind[],
+  title: string
+): Promise<BriefRow[] | null> {
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM projects_runs WHERE tenant_id=${tenantId} AND id=${runId} FOR UPDATE`)
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM projects_runs WHERE tenant_id=${tenantId} AND id=${runId} FOR UPDATE`
+    )
     const run = await tx.run.findFirst({ where: { tenantId, id: runId } })
     if (!run || isTerminalRunStatus(run.status)) return null
-    const existing = await tx.brief.findMany({ where: { tenantId, runId }, orderBy: [{ position: 'asc' }, { id: 'asc' }] })
-    const keys = kinds.map((kind, index) => `workflow-${template}-${index + 1}-${kind}`)
+    const existing = await tx.brief.findMany({
+      where: { tenantId, runId },
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    })
+    const keys = kinds.map(
+      (kind, index) => `workflow-${template}-${index + 1}-${kind}`
+    )
     const applied = existing.filter((brief) => keys.includes(brief.key))
     if (applied.length > 0) return applied
     const timestamp = BigInt(nowUnixSeconds())
     const rows: BriefRow[] = []
-    const position = Math.max(-1, ...existing.map((brief) => brief.position)) + 1
+    const position =
+      Math.max(-1, ...existing.map((brief) => brief.position)) + 1
     for (const [index, kind] of kinds.entries()) {
-      const row = await tx.brief.create({ data: {
-        id: generateId('brief'), tenantId, runId, key: keys[index], kind,
-        title: `${title.slice(0, 270)} — ${kind}`, bodyMarkdown: `${kind}: ${title}. Pull brief_context before starting and follow its report contract.`,
-        status: 'draft', position: position + index,
-        scopePaths: [], forbiddenPaths: [],
-        predecessorBriefId: rows.at(-1)?.id ?? null,
-        lineageKind: index > 0 ? 'follow-up' : null,
-        recommendedCapability: briefCapabilities[kind] ?? null,
-        createdAt: timestamp, updatedAt: timestamp,
-      } })
+      const row = await tx.brief.create({
+        data: {
+          id: generateId('brief'),
+          tenantId,
+          runId,
+          key: keys[index],
+          kind,
+          title: `${title.slice(0, 270)} — ${kind}`,
+          bodyMarkdown: `${kind}: ${title}. Pull brief_context before starting and follow its report contract.`,
+          status: 'draft',
+          position: position + index,
+          scopePaths: [],
+          forbiddenPaths: [],
+          predecessorBriefId: rows.at(-1)?.id ?? null,
+          lineageKind: index > 0 ? 'follow-up' : null,
+          recommendedCapability: briefCapabilities[kind] ?? null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
       rows.push(row)
     }
     return rows
@@ -1011,6 +1035,7 @@ export async function createExecution(
     id: string
     tenantId: string
     runId: string
+    assignedIssueId?: string | null
     stepId: string | null
     briefId: string | null
     parentExecutionId: string | null

@@ -119,6 +119,25 @@ describe('delegation tokens', () => {
     }
   })
 
+  it('scopes the token to the child execution assignment', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ assignedIssueId: 'iss_child' })
+    )
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: 'imprun_1', issueIds: ['iss_child'] })
+    )
+  })
+
   it('rejects capability grants outside the worker set', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
     const result = await delegationService.issueDelegationToken(
@@ -167,6 +186,24 @@ describe('delegation tokens', () => {
         capabilities: ['session.start', 'issue.progress.write'],
       })
     )
+  })
+
+  it('does not widen a nested token to another issue', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id })
+        : executionRow({ assignedIssueId: 'iss_other' })
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({ issueIds: ['iss_1'] }),
+    ])
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error?.code).toBe('projects/delegation-capability-invalid')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
   })
 
   it('rejects nested tokens wider than the creator grant', async () => {

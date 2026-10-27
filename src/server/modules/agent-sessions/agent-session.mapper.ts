@@ -11,6 +11,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 
 export const sessionInclude = {
   run: { include: { issue: true } },
+  assignedIssue: true,
   assignedTasks: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.ExecutionInclude
 export type SessionRow = Prisma.ExecutionGetPayload<{
@@ -26,17 +27,23 @@ const placeholder =
  * the card already shows the harness and the Issue key.
  */
 function assignmentTitle(row: SessionRow): string {
-  for (const title of [row.sessionTitle, row.run.issue.title]) {
+  for (const title of [
+    row.sessionTitle,
+    (row.assignedIssue ?? row.run.issue).title,
+  ]) {
     const trimmed = title?.trim()
     if (
       trimmed &&
       !placeholder.test(trimmed) &&
       trimmed.toLowerCase() !== row.role?.toLowerCase()
-    ) return trimmed
+    )
+      return trimmed
   }
   const tasks = row.assignedTasks
   const task =
-    tasks.find((t) => t.status === 'in-progress' || t.status === 'in_progress') ??
+    tasks.find(
+      (t) => t.status === 'in-progress' || t.status === 'in_progress'
+    ) ??
     tasks.find((t) => t.status === 'pending') ??
     tasks.findLast((t) => t.status === 'completed')
   return task?.title.trim() || 'Untitled work'
@@ -72,16 +79,17 @@ export function mapSession(
   const endedAt = iso(row.finishedAt)
   const startedAt = iso(row.startedAt ?? row.createdAt)!
   const lastActivityAt = iso(row.lastServerActivityAt)
+  const issue = row.assignedIssue ?? row.run.issue
   return {
     id: row.id,
     rootId,
     parentId: row.parentExecutionId,
     depth: row.delegationDepth,
     projectId: row.run.projectId,
-    issueId: row.run.issueId,
-    issueKey: row.run.issue.identifier,
+    issueId: issue.id,
+    issueKey: issue.identifier,
     runId: row.runId,
-    goalId: row.run.issue.goalId,
+    goalId: issue.goalId,
     title: assignmentTitle(row),
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state: row.sessionOutcome
@@ -128,9 +136,10 @@ export function sessionTree(
 ): AgentSession[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const runRoots = new Map<string, SessionRow>()
-  const ordered = [...rows].sort((a, b) =>
-    Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
-    a.id.localeCompare(b.id)
+  const ordered = [...rows].sort(
+    (a, b) =>
+      Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
+      a.id.localeCompare(b.id)
   )
   for (const row of ordered) {
     if (
@@ -159,7 +168,12 @@ export function sessionTree(
     rows.map((row) => [
       row.id,
       {
-        ...mapSession(row, runRoots.get(row.runId)?.id ?? row.id, now, reports.get(row.id) ?? null),
+        ...mapSession(
+          row,
+          runRoots.get(row.runId)?.id ?? row.id,
+          now,
+          reports.get(row.id) ?? null
+        ),
         parentId: parentOf(row),
         children: [] as AgentSession[],
       },

@@ -33,7 +33,9 @@ function sourceCounts(kind: string, metadata: unknown) {
   const parsed = researchSourcesSchema.safeParse(metadata)
   const sources = parsed.success ? parsed.data.sources : []
   return {
-    ...(kind === 'research' ? { sourcing: sources.length ? 'sourced' : 'unsourced' } : {}),
+    ...(kind === 'research'
+      ? { sourcing: sources.length ? 'sourced' : 'unsourced' }
+      : {}),
     verifiedSourceCount: sources.filter((source) => source.verified).length,
     unverifiedSourceCount: sources.filter((source) => !source.verified).length,
   }
@@ -219,6 +221,7 @@ export type ExecutionRow = {
   id: string
   tenantId: string
   runId: string
+  assignedIssueId?: string | null
   stepId: string | null
   briefId: string | null
   briefContentHash?: string | null
