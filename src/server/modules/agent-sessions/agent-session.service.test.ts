@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   listRun: vi.fn(),
   reports: vi.fn(),
+  stageEvents: vi.fn(),
+  recordStage: vi.fn(),
   startLookups: vi.fn(),
   reconcile: vi.fn(),
 }))
@@ -17,6 +19,12 @@ vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolve,
   createRunInTransaction: mocks.run,
   createExecutionInTransaction: mocks.execution,
+  listExecutionStageEvents: mocks.stageEvents,
+  countExecutionStageEvents: vi.fn(
+    (_tx, _tenant, id) =>
+      events.filter((event) => event.executionId === id).length
+  ),
+  recordDeliveryEvent: mocks.recordStage,
 }))
 vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
@@ -89,11 +97,17 @@ it('maps a child assignment to its own issue while retaining its Run', () => {
   })
 })
 let rows: SessionRow[]
+let events: {
+  executionId: string
+  metadata: { stage: string; sequence: number }
+  occurredAt: bigint
+}[]
 const tx = {
   $queryRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   goal: { findFirst: vi.fn() },
   issue: { findFirst: vi.fn() },
+  issueEvent: { create: vi.fn() },
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
@@ -110,6 +124,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
+  events = []
+  mocks.stageEvents.mockImplementation((_tx, _tenant, executionIds: string[]) =>
+    events.filter((event) => executionIds.includes(event.executionId))
+  )
+  mocks.recordStage.mockImplementation((_tenant, input) => {
+    events.push({
+      executionId: input.executionId,
+      metadata: input.metadata,
+      occurredAt: BigInt(input.occurredAt),
+    })
+  })
   mocks.resolve.mockResolvedValue({ data: { id: 'tenant' }, error: null })
   mocks.transaction.mockImplementation((work) => work(tx))
   mocks.retrieve.mockImplementation(
@@ -175,6 +200,49 @@ beforeEach(() => {
   })
 })
 describe('agent sessions', () => {
+  it('records ordered stage transitions including loops and preserves them after ending', async () => {
+    const started = await service.start('org', {
+      title: 'Build API',
+      projectKey: 'PRJ',
+      stage: 'planning',
+    })
+    const id = started.data!.session.id
+    await service.update('org', id, { stage: 'implementing' })
+    await service.update('org', id, { stage: 'verifying' })
+    await service.update('org', id, {
+      stage: 'verifying',
+      note: 'Still checking',
+    })
+    await service.update('org', id, { stage: 'implementing' })
+    const ended = await service.end('org', id, {
+      outcome: 'completed',
+      summary: 'Done',
+    })
+    expect(ended.data?.stageHistory).toEqual(
+      ['planning', 'implementing', 'verifying', 'implementing'].map(
+        (stage) => ({
+          stage,
+          at: new Date(Number(timestamp) * 1000).toISOString(),
+        })
+      )
+    )
+    expect(tx.issueEvent.create).not.toHaveBeenCalled()
+    expect(mocks.recordStage).toHaveBeenCalledWith(
+      'tenant',
+      expect.objectContaining({
+        eventType: 'execution.stage-changed',
+        runId: 'run',
+        executionId: id,
+        subjectType: 'execution',
+        subjectId: id,
+      }),
+      tx
+    )
+    expect(
+      (await service.list('org', { state: 'all' })).data?.sessions[0]
+        ?.stageHistory
+    ).toEqual(ended.data?.stageHistory)
+  })
   it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
     const result = await service.start('org', {
       projectKey: 'PRJ',

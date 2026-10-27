@@ -50,6 +50,8 @@ export interface AgentSession {
   goalId: string | null
   title: string
   stage: AgentSessionStage
+  /** Recorded transitions in order; older sessions may have no recorded history. */
+  stageHistory?: { stage: AgentSessionStage; at: string }[]
   state: AgentSessionState
   outcome: AgentSessionOutcome | null
   summary: string | null

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Prisma } from '../../../db/generated/prisma/client.js'
 
 const mocks = vi.hoisted(() => ({
   deliveryEvent: {
@@ -51,6 +52,40 @@ beforeEach(() => {
 })
 
 describe('delivery event repository', () => {
+  it('reads stage transitions in sequence even when timestamps match', async () => {
+    mocks.deliveryEvent.findMany.mockResolvedValueOnce([
+      {
+        executionId: 'agex_1',
+        metadata: { stage: 'verifying', sequence: 1 },
+        occurredAt: timestamp,
+      },
+      {
+        executionId: 'agex_1',
+        metadata: { stage: 'planning', sequence: 0 },
+        occurredAt: timestamp,
+      },
+    ])
+    const tx = {
+      deliveryEvent: mocks.deliveryEvent,
+    } as unknown as Prisma.TransactionClient
+    const events = await repository.listExecutionStageEvents(tx, 'tenant_1', [
+      'agex_1',
+    ])
+    expect(events.map((event) => event.metadata)).toEqual([
+      { stage: 'planning', sequence: 0 },
+      { stage: 'verifying', sequence: 1 },
+    ])
+    expect(mocks.deliveryEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: 'tenant_1',
+          executionId: { in: ['agex_1'] },
+          eventType: 'execution.stage-changed',
+        },
+      })
+    )
+  })
+
   it('creates an event row', async () => {
     const created = await repository.createDeliveryEvent({
       ...row('delevt_1'),

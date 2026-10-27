@@ -45,11 +45,7 @@ export const reports = (
 ) =>
   tx.executionReport.findMany({
     where: { tenantId, executionId: { in: executionIds } },
-    orderBy: [
-      { submittedAt: 'desc' },
-      { sequence: 'desc' },
-      { id: 'desc' },
-    ],
+    orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       executionId: true,
@@ -80,7 +76,11 @@ export async function reconcile(
       OR: [
         { lastServerActivityAt: { lte: cutoff } },
         { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-        { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+        {
+          lastServerActivityAt: null,
+          startedAt: null,
+          createdAt: { lte: cutoff },
+        },
       ],
     },
     data: {

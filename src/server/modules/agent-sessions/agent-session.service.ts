@@ -6,7 +6,10 @@ import type {
   EndAgentSessionInput,
   ListAgentSessionsQuery,
 } from '@876/projects/contracts'
-import { normalizeExecutionRole } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_STAGES,
+  normalizeExecutionRole,
+} from '@876/projects/contracts'
 import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsErrorCode } from '../../http/errors.js'
@@ -16,6 +19,9 @@ import {
   resolveEnabledTenant,
   createRunInTransaction,
   createExecutionInTransaction,
+  recordDeliveryEvent,
+  listExecutionStageEvents,
+  countExecutionStageEvents,
 } from '../delivery/index.js'
 import { createIssueInTransaction } from '../issues/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -33,6 +39,42 @@ const fail = (code: ProjectsErrorCode): never => {
 const now = () => BigInt(Math.floor(Date.now() / 1000))
 const normalized = (title: string) =>
   title.trim().replace(/\s+/g, ' ').toLowerCase()
+
+async function recordStage(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    issueId: string
+    runId: string
+    executionId: string
+    stage: string
+    timestamp: bigint
+  }
+) {
+  const sequence = await countExecutionStageEvents(
+    tx,
+    input.tenantId,
+    input.executionId
+  )
+  await recordDeliveryEvent(
+    input.tenantId,
+    {
+      projectId: input.projectId,
+      issueId: input.issueId,
+      runId: input.runId,
+      subjectType: 'execution',
+      subjectId: input.executionId,
+      executionId: input.executionId,
+      eventType: 'execution.stage-changed',
+      actorType: 'execution',
+      actorExecutionId: input.executionId,
+      metadata: { stage: input.stage, sequence },
+      occurredAt: Number(input.timestamp),
+    },
+    tx
+  )
+}
 
 async function execute<T>(
   organizationId: string,
@@ -252,6 +294,33 @@ async function treeWithReports(
     tenantId,
     rows.map((row) => row.id)
   )
+  const events = await listExecutionStageEvents(
+    tx,
+    tenantId,
+    rows.map((row) => row.id)
+  )
+  const histories = new Map<string, NonNullable<AgentSession['stageHistory']>>()
+  const ids = new Set(rows.map((row) => row.id))
+  for (const event of events) {
+    const metadata = event.metadata
+    if (
+      !event.executionId ||
+      !ids.has(event.executionId) ||
+      !metadata ||
+      typeof metadata !== 'object' ||
+      Array.isArray(metadata) ||
+      !AGENT_SESSION_STAGES.some((stage) => stage === metadata.stage)
+    )
+      continue
+    const history = histories.get(event.executionId) ?? []
+    history.push({
+      stage: metadata.stage as NonNullable<
+        AgentSession['stageHistory']
+      >[number]['stage'],
+      at: new Date(Number(event.occurredAt) * 1000).toISOString(),
+    })
+    histories.set(event.executionId, history)
+  }
   const preferred = new Map<string, (typeof reports)[number]>()
   for (const report of reports) {
     const previous = preferred.get(report.executionId)
@@ -274,7 +343,8 @@ async function treeWithReports(
           ).toISOString(),
         },
       ])
-    )
+    ),
+    histories
   )
 }
 function workerBrief(id: string, parentId: string): string {
@@ -444,6 +514,15 @@ export async function start(
         ...identityPatch(input.identity),
       },
     })
+    await recordStage(tx, {
+      tenantId,
+      projectId: projectId!,
+      issueId: issueId!,
+      runId: runId!,
+      executionId: id,
+      stage: input.stage ?? 'implementing',
+      timestamp,
+    })
     // A fresh execution has no prior tasks: insert the plan in two batches
     // (the Run is already locked by the execution insert above).
     const plan = input.plan ?? []
@@ -525,6 +604,8 @@ export function update(
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
+    const stageChanged =
+      input.stage && input.stage !== (row.sessionStage ?? 'implementing')
     await tx.execution.update({
       where: { id },
       data: {
@@ -536,6 +617,16 @@ export function update(
         ...identityPatch(input.identity, row),
       },
     })
+    if (input.stage && stageChanged)
+      await recordStage(tx, {
+        tenantId,
+        projectId: row.run.projectId,
+        issueId: row.assignedIssueId ?? row.run.issueId,
+        runId: row.runId,
+        executionId: id,
+        stage: input.stage,
+        timestamp,
+      })
     if (input.tasks) await replaceTasks(tx, row, input.tasks, timestamp)
     return mapped(tx, tenantId, id)
   })

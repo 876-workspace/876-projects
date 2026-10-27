@@ -70,7 +70,7 @@ describe('agent session resource', () => {
     )
   })
   it('lists with filters and reads a getter session on every request', async () => {
-    let current: string | undefined = 'worker'
+    const current: string | undefined = 'worker'
     const switching = create876ProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
@@ -89,6 +89,19 @@ describe('agent session resource', () => {
         headers: expect.objectContaining({ 'x-876-agent-session': 'worker' }),
       })
     )
+  })
+  it('preserves ordered stage history from the server', async () => {
+    const stageHistory = [
+      { stage: 'implementing', at: '2026-10-24T00:00:00Z' },
+      { stage: 'verifying', at: '2026-10-24T00:01:00Z' },
+      { stage: 'implementing', at: '2026-10-24T00:02:00Z' },
+    ]
+    fetch.mockResolvedValue(
+      response({ sessions: [{ ...session, stageHistory }] })
+    )
+    const result = await client.agentSessions.list('org')
+    expect(result.error).toBeNull()
+    expect(result.data?.sessions[0]?.stageHistory).toEqual(stageHistory)
   })
   it.each(['retrieve', 'update', 'end'] as const)(
     '%s uses the session path',

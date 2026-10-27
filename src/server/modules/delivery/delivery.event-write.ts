@@ -6,6 +6,7 @@ import {
   type DeliveryEvent,
 } from '@876/projects/contracts'
 import { z } from 'zod'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -54,11 +55,12 @@ export function serializeDeliveryEvent(
 
 export async function recordDeliveryEvent(
   tenantId: string,
-  input: RecordDeliveryEventInput
+  input: RecordDeliveryEventInput,
+  tx?: Prisma.TransactionClient
 ): Promise<ServiceResult<DeliveryEvent>> {
   const body = recordDeliveryEventSchema.parse(input)
   const timestamp = toDbUnixSeconds(body.occurredAt ?? nowUnixSeconds())
-  const row = await eventRepository.createDeliveryEvent({
+  const event = {
     id: generateId('deliveryEvent'),
     tenantId,
     projectId: body.projectId,
@@ -77,9 +79,12 @@ export async function recordDeliveryEvent(
     metadata: body.metadata ?? null,
     occurredAt: timestamp,
     createdAt: timestamp,
-  })
+  }
+  const row = tx
+    ? await eventRepository.createDeliveryEvent(event, tx)
+    : await eventRepository.createDeliveryEvent(event)
   const actorExecutionId = body.actorExecutionId ?? body.executionId
-  if (actorExecutionId) {
+  if (actorExecutionId && !tx) {
     try {
       await deliveryRepository.touchExecutionActivity(
         tenantId,

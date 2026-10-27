@@ -22,6 +22,7 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'execution.delegated': 'Worker delegated',
   'execution.runtime-attribution-changed': 'Runtime attribution changed',
   'execution.started': 'Execution started',
+  'execution.stage-changed': 'Execution stage changed',
   'execution.completed': 'Execution completed',
   'execution.failed': 'Execution failed',
   'execution.canceled': 'Execution canceled',
