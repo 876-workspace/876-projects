@@ -99,12 +99,12 @@ it('maps a child assignment to its own issue while retaining its Run', () => {
       title: 'Child task',
       goalId: null,
     },
-    sessionTitle: null,
+    sessionTitle: 'Parent title',
   })
   expect(mapSession(child, 'root')).toMatchObject({
     issueId: 'issue-child',
     issueKey: 'PRJ-2',
-    title: 'Child task',
+    title: 'PRJ-2: Child task',
     runId: 'run',
   })
 })
@@ -318,8 +318,12 @@ describe('agent sessions', () => {
             },
           ],
         })
-      ).error?.code
-    ).toBe('projects/invalid-request')
+      ).error
+    ).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'tasks.workerExecutionIds',
+      description: expect.stringContaining('direct child'),
+    })
     mocks.resolveIssue.mockResolvedValueOnce({
       id: 'foreign',
       projectId: 'other-project',
@@ -838,6 +842,29 @@ Without Projects access, return report for orchestrator to save, then:
       })
     }
   )
+  it('preserves completed tasks when handing off after a partial final report', async () => {
+    rows.push(row('root'))
+    mocks.reports.mockResolvedValue([
+      {
+        id: 'report',
+        executionId: 'root',
+        status: 'final',
+        result: 'partial',
+        title: 'Result',
+        submittedAt: timestamp,
+      },
+    ])
+    const tasks = [{ status: 'completed' }, { status: 'in-progress' }]
+    tx.runTask.updateMany.mockImplementation(({ where, data }) => {
+      for (const task of tasks)
+        if (where.status.in.includes(task.status)) task.status = data.status
+    })
+    await service.end('org', 'root', {
+      outcome: 'handed_off',
+      summary: 'Handed off',
+    })
+    expect(tasks.map((task) => task.status)).toEqual(['completed', 'skipped'])
+  })
   it('starts a fresh run on an explicitly named issue without creating an issue', async () => {
     await service.start('org', {
       projectId: 'project',

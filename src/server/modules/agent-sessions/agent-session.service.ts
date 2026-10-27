@@ -12,7 +12,11 @@ import {
 } from '@876/projects/contracts'
 import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { getError, type ProjectsErrorCode } from '../../http/errors.js'
+import {
+  getError,
+  type ErrorOptions,
+  type ProjectsErrorCode,
+} from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -31,12 +35,15 @@ import * as repository from './agent-session.repository.js'
 import { sessionTree, type SessionRow } from './agent-session.mapper.js'
 
 class SessionError extends Error {
-  constructor(readonly code: ProjectsErrorCode) {
+  constructor(
+    readonly code: ProjectsErrorCode,
+    readonly options?: ErrorOptions
+  ) {
     super(code)
   }
 }
-const fail = (code: ProjectsErrorCode): never => {
-  throw new SessionError(code)
+const fail = (code: ProjectsErrorCode, options?: ErrorOptions): never => {
+  throw new SessionError(code, options)
 }
 const now = () => BigInt(Math.floor(Date.now() / 1000))
 const normalized = (title: string) =>
@@ -91,7 +98,7 @@ async function execute<T>(
     }
   } catch (error) {
     if (error instanceof SessionError)
-      return { data: null, error: getError(error.code) }
+      return { data: null, error: getError(error.code, error.options) }
     // P2028: interactive transaction expired or could not start in time.
     if ((error as { code?: string } | null)?.code === 'P2028')
       return {
@@ -160,12 +167,18 @@ async function replaceTasks(
   const remaining = [...row.assignedTasks]
   const workerIds = tasks.flatMap((task) => task.workerExecutionIds ?? [])
   if (new Set(workerIds).size !== workerIds.length)
-    fail('projects/invalid-request')
+    fail('projects/invalid-request', {
+      param: 'tasks.workerExecutionIds',
+      description: 'A worker may be linked to only one task.',
+    })
   if (
     tasks.some((task) => task.workerExecutionIds !== undefined) &&
     row.role !== 'orchestrator'
   )
-    fail('projects/invalid-request')
+    fail('projects/invalid-request', {
+      param: 'tasks.workerExecutionIds',
+      description: 'Only an orchestrator can link workers.',
+    })
   const kept: string[] = []
   // Prefer a newly active task; if several are new, the last one wins. The
   // session lock serializes concurrent plan replacements.
@@ -287,7 +300,11 @@ async function replaceTasks(
         timestamp
       ))
     )
-      fail('projects/invalid-request')
+      fail('projects/invalid-request', {
+        param: 'tasks.workerExecutionIds',
+        description:
+          'Each worker must be a direct child in this Run and not linked to another task.',
+      })
   }
   await tx.runTask.deleteMany({
     where: {

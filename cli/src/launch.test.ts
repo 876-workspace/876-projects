@@ -9,6 +9,7 @@ import {
   buildChildEnv,
   CHILD_SCOPED_VARS,
   defaultSpawn,
+  forwardCodexMcpEnv,
   launchAgent,
   probeHarnessVersion,
   runLaunchPreflight,
@@ -479,6 +480,7 @@ describe('launchAgent', () => {
     ])
     expect(seenEnv.PROJECTS_DELEGATION_TOKEN).toBe('pjdt_fresh')
     expect(seenEnv.PROJECTS_RUN_ID).toBe('imprun_1')
+    expect(seenEnv.INIT_CWD).toBe(process.cwd())
     expect(seenEnv.PROJECTS_ISSUE_ID).toBe('iss_1')
     expect(seenEnv.PROJECTS_OBSERVER_ID).toBe('rtobs_child')
     expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBe('pjrt_child')
@@ -487,7 +489,7 @@ describe('launchAgent', () => {
     expect(seenEnv.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
   })
 
-  it('retries without assigned issue fields on an API that predates them', async () => {
+  it('does not silently discard an assigned issue when creation fails', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'codex')
     await mkdir(join(homeDir, '.codex'), { recursive: true })
@@ -526,13 +528,9 @@ describe('launchAgent', () => {
       },
       { projects, spawn }
     )
-    expect(outcome.ok).toBe(true)
-    expect(outcome.executionId).toBe('agex_child')
-    const retry = vi.mocked(projects.createExecution).mock.calls[1]![1]
-    expect(retry).toMatchObject({ rawModelIdentifier: 'model-test' })
-    expect(retry).not.toHaveProperty('issueId')
-    expect(retry).not.toHaveProperty('rawReasoningEffort')
-    expect(outcome.warnings.join(' ')).toContain('assigned issue')
+    expect(outcome.ok).toBe(false)
+    expect(projects.createExecution).toHaveBeenCalledOnce()
+    expect(spawn).not.toHaveBeenCalled()
   })
 
   it('reports API field diagnostics when child creation fails', async () => {
@@ -592,6 +590,56 @@ describe('launchAgent', () => {
     expect(outcome.exitCode).toBe(3)
     expect(projects.calls).toContain('updateExecution:failed')
     expect(projects.calls).toContain('revokeDelegationToken')
+  })
+
+  it('forwards worker credentials to the Codex MCP server', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'codex')
+    await mkdir(join(homeDir, '.codex'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.codex', 'config.toml'),
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+    )
+    const projects = stubProjects()
+    const spawn = vi.fn<SpawnFn>(async () => ({
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+    }))
+    await launchAgent(
+      env,
+      {
+        harnessId: 'codex',
+        command: ['codex', 'exec', 'work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      { projects, spawn }
+    )
+    const [command, options] = spawn.mock.calls[0]!
+    expect(command.slice(0, 3)).toEqual([
+      'codex',
+      '-c',
+      expect.stringMatching(/^mcp_servers\.876-projects\.env_vars=\[/),
+    ])
+    const forwarded = JSON.parse(command[2]!.split('=')[1]!) as string[]
+    expect(forwarded).toEqual(
+      expect.arrayContaining([
+        'PROJECTS_DELEGATION_TOKEN',
+        'PROJECTS_EXECUTION_ID',
+        'INIT_CWD',
+      ])
+    )
+    for (const name of forwarded) expect(options.env[name]).toBeDefined()
+    expect(command.slice(3)).toEqual(['exec', expect.any(String)])
+  })
+
+  it('leaves non-Codex commands unchanged', () => {
+    expect(forwardCodexMcpEnv(['claude', '-p', 'x'], ['A'])).toEqual([
+      'claude',
+      '-p',
+      'x',
+    ])
+    expect(forwardCodexMcpEnv(['codex', 'exec'], [])).toEqual(['codex', 'exec'])
   })
 
   it('creates nothing when preflight fails', async () => {
