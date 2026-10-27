@@ -309,6 +309,7 @@ describe('EditIssueForm', () => {
         plannedDurationMinutes: null,
         labelIds: [label.id],
         customFields: [{ fieldId: environmentField.id, value: 'production' }],
+        expectedRevision: 0,
       })
     )
     expect(mocks.push).toHaveBeenCalledWith('/issues/CONSOLE-2')

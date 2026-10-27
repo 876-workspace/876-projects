@@ -42,6 +42,12 @@ import {
   missingLayoutFields,
   readLayoutFormValues,
 } from './layout-form-helpers.js'
+import {
+  currentIssueRevision,
+  offerPropertyUndo,
+  projectMoveIsLossless,
+  recordIssueRevision,
+} from './issue-property-mutation.js'
 
 type MemberOption = { userId: string; label: string }
 
@@ -133,6 +139,76 @@ export function NewIssueForm(props: Props) {
 
 export function EditIssueForm(props: Props & { issue: Issue }) {
   return <IssueForm {...props} issue={props.issue} />
+}
+
+type IssueUpdatePatch = Parameters<typeof issuesClient.update>[1]
+
+/**
+ * True when the update input changes nothing except the project — the
+ * precondition for a lossless project-move undo from this form.
+ */
+function projectMoveOnly(input: IssueUpdatePatch, issue: Issue): boolean {
+  const labelSignature = (ids: readonly string[] | undefined) =>
+    [...(ids ?? [])].sort().join('\u0000')
+  const customFieldSignature = (
+    fields: ReadonlyArray<{ fieldId: string; value: unknown }> | undefined
+  ) =>
+    JSON.stringify(
+      [...(fields ?? [])]
+        .sort((a, b) => (a.fieldId < b.fieldId ? -1 : 1))
+        .map((field) => [field.fieldId, field.value ?? null])
+    )
+  return (
+    input.title === issue.title &&
+    (input.summary ?? null) === (issue.summary ?? null) &&
+    (input.description ?? null) === issue.description &&
+    (input.typeKey ?? issue.typeKey) === issue.typeKey &&
+    (input.workKind ?? null) === (issue.workKind ?? null) &&
+    (input.status ?? issue.status) === issue.status &&
+    (input.priority ?? 'none') === issue.priority &&
+    (input.assigneeUserId ?? null) === issue.assigneeUserId &&
+    (input.parentIssueId ?? null) === issue.parentIssueId &&
+    (input.estimate ?? null) === issue.estimate &&
+    (input.dueDate ?? null) === issue.dueDate &&
+    (input.plannedStartDate ?? null) === issue.plannedStartDate &&
+    (input.plannedFinishDate ?? null) === issue.plannedFinishDate &&
+    (input.plannedDurationMinutes ?? null) === issue.plannedDurationMinutes &&
+    (input.goalId ?? null) === (issue.goal?.id ?? null) &&
+    (input.taskListId === undefined ||
+      input.taskListId === (issue.taskListId ?? null)) &&
+    (input.cycleId === undefined ||
+      input.cycleId === (issue.cycleId ?? null)) &&
+    (input.teamId === undefined || input.teamId === (issue.teamId ?? null)) &&
+    labelSignature(input.labelIds) ===
+      labelSignature(issue.labels.map((label) => label.id)) &&
+    customFieldSignature(input.customFields) ===
+      customFieldSignature(issue.customFields)
+  )
+}
+
+/**
+ * Offers an inverse for a project move from the edit form when the move is
+ * the only edit, the revision is current, and the server cleared nothing and
+ * reassigned no team.
+ */
+function offerProjectMoveUndo(
+  issue: Issue,
+  input: IssueUpdatePatch,
+  result: Issue,
+  expectedRevision: number,
+  refresh: () => void
+) {
+  recordIssueRevision(issue.identifier, result.revision)
+  if (expectedRevision !== issue.revision) return
+  if ((input.projectId ?? null) === issue.projectId) return
+  if (!projectMoveOnly(input, issue)) return
+  if (!projectMoveIsLossless(issue, result)) return
+  offerPropertyUndo(
+    issue.identifier,
+    result.revision,
+    { projectId: issue.projectId },
+    refresh
+  )
 }
 
 function IssueForm({
@@ -376,9 +452,7 @@ function IssueForm({
 
     if (issue && (projectId || null) !== issue.projectId) {
       if (
-        !goals.some(
-          (m) => m.id === system.goalId && m.projectId === projectId
-        )
+        !goals.some((m) => m.id === system.goalId && m.projectId === projectId)
       )
         system.goalId = null
       if (
@@ -389,22 +463,29 @@ function IssueForm({
       )
         system.taskListId = null
     }
+    const layoutInput = {
+      ...system,
+      projectId: projectId || null,
+      ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
+      description: system.description,
+      typeKey: typeKey || issue?.typeKey,
+      status: system.status ?? issue?.status,
+      goalId: system.goalId,
+      parentIssueId: parentIssueId || null,
+      ...(issue && cycleId !== (issue.cycleId ?? '')
+        ? { cycleId: cycleId || null }
+        : {}),
+      ...(layoutCustomFields.length > 0
+        ? { customFields: layoutCustomFields }
+        : {}),
+    }
+    const expectedRevision = issue
+      ? currentIssueRevision(issue.identifier, issue.revision)
+      : undefined
     const result = issue
       ? await issuesClient.update(issue.identifier, {
-          ...system,
-          projectId: projectId || null,
-          ...(teamId !== (issue.teamId ?? '') ? { teamId } : {}),
-          description: system.description,
-          typeKey: typeKey || issue.typeKey,
-          status: system.status ?? issue.status,
-          goalId: system.goalId,
-          parentIssueId: parentIssueId || null,
-          ...(cycleId !== (issue.cycleId ?? '')
-            ? { cycleId: cycleId || null }
-            : {}),
-          ...(layoutCustomFields.length > 0
-            ? { customFields: layoutCustomFields }
-            : {}),
+          ...layoutInput,
+          expectedRevision,
         })
       : await issuesClient.create({
           ...system,
@@ -436,6 +517,15 @@ function IssueForm({
         })
       return
     }
+
+    if (issue && expectedRevision !== undefined)
+      offerProjectMoveUndo(
+        issue,
+        layoutInput,
+        result.data,
+        expectedRevision,
+        () => router.refresh()
+      )
 
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
@@ -473,33 +563,40 @@ function IssueForm({
     const parsedEstimate = estimate === '' ? null : Number(estimate)
     const parsedDueDate = dateTimestamp(dueDate)
 
+    const updateInput = {
+      title: title.trim(),
+      summary: summary.trim() || null,
+      projectId: projectId || null,
+      description: description.trim() || null,
+      typeKey: typeKey || issue?.typeKey,
+      workKind: workKind || null,
+      status: status || issue?.status,
+      goalId: goalId || null,
+      priority,
+      assigneeUserId: assigneeUserId || null,
+      parentIssueId: parentIssueId || null,
+      estimate: parsedEstimate,
+      dueDate: parsedDueDate,
+      plannedStartDate: dateTimestamp(plannedStart),
+      plannedFinishDate: dateTimestamp(plannedFinish),
+      plannedDurationMinutes:
+        plannedDuration === '' ? null : Number(plannedDuration),
+      labelIds,
+      customFields: customFieldValues,
+      ...(issue && taskListId !== (issue.taskListId ?? '')
+        ? { taskListId: taskListId || null }
+        : {}),
+      ...(issue && cycleId !== (issue.cycleId ?? '')
+        ? { cycleId: cycleId || null }
+        : {}),
+    }
+    const expectedRevision = issue
+      ? currentIssueRevision(issue.identifier, issue.revision)
+      : undefined
     const result = issue
       ? await issuesClient.update(issue.identifier, {
-          title: title.trim(),
-          summary: summary.trim() || null,
-          projectId: projectId || null,
-          description: description.trim() || null,
-          typeKey: typeKey || issue.typeKey,
-          workKind: workKind || null,
-          status: status || issue.status,
-          goalId: goalId || null,
-          priority,
-          assigneeUserId: assigneeUserId || null,
-          parentIssueId: parentIssueId || null,
-          estimate: parsedEstimate,
-          dueDate: parsedDueDate,
-          plannedStartDate: dateTimestamp(plannedStart),
-          plannedFinishDate: dateTimestamp(plannedFinish),
-          plannedDurationMinutes:
-            plannedDuration === '' ? null : Number(plannedDuration),
-          labelIds,
-          customFields: customFieldValues,
-          ...(taskListId !== (issue.taskListId ?? '')
-            ? { taskListId: taskListId || null }
-            : {}),
-          ...(cycleId !== (issue.cycleId ?? '')
-            ? { cycleId: cycleId || null }
-            : {}),
+          ...updateInput,
+          expectedRevision,
         })
       : await issuesClient.create({
           title: title.trim(),
@@ -542,6 +639,15 @@ function IssueForm({
       })
       return
     }
+
+    if (issue && expectedRevision !== undefined)
+      offerProjectMoveUndo(
+        issue,
+        updateInput,
+        result.data,
+        expectedRevision,
+        () => router.refresh()
+      )
 
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
@@ -593,9 +699,13 @@ function IssueForm({
               className="w-full"
             >
               {!issue?.teamId ? (
-                <option value="">{editing ? 'Leave unassigned' : 'Use the Project lead Team'}</option>
+                <option value="">
+                  {editing ? 'Leave unassigned' : 'Use the Project lead Team'}
+                </option>
               ) : !teams.some((team) => team.id === issue.teamId) ? (
-                <option value={issue.teamId}>Current Team ({issue.teamId})</option>
+                <option value={issue.teamId}>
+                  Current Team ({issue.teamId})
+                </option>
               ) : null}
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -604,7 +714,9 @@ function IssueForm({
               ))}
             </ProjectsNativeSelect>
             <p className="text-fg-muted text-caption mt-1">
-              {editing ? 'Moving an Issue keeps its identifier and requires the destination Team to be attached to this Project. Issues with parent or child Issues must move as a subtree.' : 'The Team must be attached to the selected Project.'}
+              {editing
+                ? 'Moving an Issue keeps its identifier and requires the destination Team to be attached to this Project. Issues with parent or child Issues must move as a subtree.'
+                : 'The Team must be attached to the selected Project.'}
             </p>
           </ProjectsFormRow>
         ) : null}
