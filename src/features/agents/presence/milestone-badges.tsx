@@ -1,4 +1,5 @@
 import type { RunMilestone } from '@876/projects/contracts'
+import { useNewEvidence } from './use-new-evidence'
 
 const labels: Record<RunMilestone['kind'], string> = {
   'plan-posted': 'Plan posted',
@@ -16,11 +17,24 @@ export function MilestoneBadges({
 }: {
   milestones: RunMilestone[]
 }) {
+  const celebrated = milestones.filter(
+    (m) => m.kind === 'pr-merged' || m.kind === 'verification-passed'
+  )
+  const fresh = useNewEvidence(
+    celebrated.map((m) => `${m.kind}:${m.source.id}`)
+  )
   if (!milestones.length) return null
   return (
     <ul aria-label="Earned milestones" className="flex flex-wrap gap-1.5">
       {milestones.map((milestone) => (
-        <li key={`${milestone.kind}-${milestone.source.id}`}>
+        <li
+          key={`${milestone.kind}-${milestone.source.id}`}
+          className={
+            fresh.has(`${milestone.kind}:${milestone.source.id}`)
+              ? 'live-delivery-celebrate'
+              : undefined
+          }
+        >
           <a
             href={milestone.source.url}
             className="bg-surface-2 text-fg rounded-full px-2 py-1 text-xs underline-offset-2 hover:underline"

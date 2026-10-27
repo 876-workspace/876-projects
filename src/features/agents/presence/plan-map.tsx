@@ -1,6 +1,8 @@
 import type { Run } from '@876/projects/contracts'
+import { cn } from '@/lib/utils'
 import { WorkerRow } from './execution-list'
 import type { PresenceExecution, PresenceTodo } from './types'
+import { useNewEvidence } from './use-new-evidence'
 
 export function PlanMap({
   todos,
@@ -15,6 +17,14 @@ export function PlanMap({
   now: number
   onSelect?: (id: string) => void
 }) {
+  const handoffs = useNewEvidence(
+    workers
+      .filter(
+        (worker) =>
+          worker.state === 'ended' && worker.report?.status === 'final'
+      )
+      .map((worker) => worker.id)
+  )
   const linked = new Set(todos.flatMap((task) => task.workerIds ?? []))
   const unlinked = workers.filter((worker) => !linked.has(worker.id))
   return (
@@ -37,7 +47,11 @@ export function PlanMap({
             <li key={task.id} className="relative min-w-0">
               <span
                 aria-hidden
-                className="bg-line absolute -start-[21px] top-1.5 size-2.5 rounded-full"
+                className={
+                  task.status === 'in-progress'
+                    ? 'bg-good live-delivery-active-block absolute -start-[21px] top-1.5 size-2.5 rounded-full'
+                    : 'bg-line absolute -start-[21px] top-1.5 size-2.5 rounded-full'
+                }
               />
               <p className="text-fg text-sm font-medium">
                 {task.title}{' '}
@@ -65,11 +79,13 @@ export function PlanMap({
                         return (
                           <div
                             key={worker.id}
-                            className={
-                              attempt && latest && attempt.number < latest
-                                ? 'opacity-60'
-                                : undefined
-                            }
+                            className={cn(
+                              attempt &&
+                                latest &&
+                                attempt.number < latest &&
+                                'opacity-60',
+                              handoffs.has(worker.id) && 'live-delivery-handoff'
+                            )}
                           >
                             {attempt ? (
                               <p className="text-fg-muted mb-1 text-xs">
@@ -77,6 +93,11 @@ export function PlanMap({
                                 {worker.live
                                   ? 'live'
                                   : (attempt.outcome ?? 'ended')}
+                                {attempt.number === 1 &&
+                                latest === 1 &&
+                                attempt.outcome === 'completed'
+                                  ? ' · first try'
+                                  : ''}
                               </p>
                             ) : null}
                             <WorkerRow

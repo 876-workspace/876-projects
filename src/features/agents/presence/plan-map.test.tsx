@@ -105,4 +105,34 @@ describe('PlanMap', () => {
     )
     expect(screen.getByText('attempt 2 · live')).toBeInTheDocument()
   })
+  it('marks a newly filed final report as a handoff', () => {
+    const todos = [
+      {
+        id: 'task',
+        title: 'Repair',
+        status: 'in-progress' as const,
+        workerIds: ['one'],
+      },
+    ]
+    const { rerender } = render(
+      <PlanMap now={10} todos={todos} workers={[worker('one')]} attempts={[]} />
+    )
+    rerender(
+      <PlanMap
+        now={10}
+        todos={todos}
+        workers={[
+          worker('one', {
+            state: 'ended',
+            live: false,
+            report: { title: 'Result', status: 'final' },
+          }),
+        ]}
+        attempts={[]}
+      />
+    )
+    expect(
+      screen.getByText('one').closest('.live-delivery-handoff')
+    ).toBeInTheDocument()
+  })
 })

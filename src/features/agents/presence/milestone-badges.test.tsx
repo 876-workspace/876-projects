@@ -44,4 +44,16 @@ describe('MilestoneBadges', () => {
     render(<MilestoneBadges milestones={[]} />)
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
+  it('celebrates newly observed merged evidence, not initial evidence', () => {
+    const milestone = {
+      kind: 'pr-merged' as const,
+      at: 1,
+      source: { type: 'development-link' as const, id: 'pr', url: '/pr' },
+    }
+    const { rerender } = render(<MilestoneBadges milestones={[]} />)
+    rerender(<MilestoneBadges milestones={[milestone]} />)
+    expect(
+      screen.getByRole('link', { name: 'PR merged' }).parentElement
+    ).toHaveClass('live-delivery-celebrate')
+  })
 })
