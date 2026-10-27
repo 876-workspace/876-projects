@@ -34,6 +34,7 @@ async function setup(
   const { client: operator } = createClient()
   const session = (id: string) => ({
     id,
+    runId: 'imprun_1',
     issueKey: 'PRJ-1',
     issueId: 'iss_1',
     stage: 'implementing',
@@ -216,6 +217,39 @@ describe('agent sessions', () => {
       }
     }
   )
+
+  it('restores orchestrator tools from the stored role when naming a session', async () => {
+    const s = await setup()
+    s.update.mockResolvedValue({
+      data: { id: 'root', identity: { role: 'orchestrator' } },
+      error: null,
+    } as never)
+    try {
+      await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root' },
+      })
+      expect(
+        (await s.client.listTools()).tools.map((tool) => tool.name)
+      ).toContain('runs_list')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('returns execution and run identifiers in session start text', async () => {
+    const s = await setup()
+    try {
+      const result = await s.client.callTool({
+        name: 'session_start',
+        arguments: { title: 'Work' },
+      })
+      expect(textOf(result)).toContain('execution: root')
+      expect(textOf(result)).toContain('run: imprun_1')
+    } finally {
+      await s.close()
+    }
+  })
 
   it('restores the agent surface when the current session changes role', async () => {
     const s = await setup()
@@ -570,6 +604,46 @@ describe('agent sessions', () => {
       })
       expect(result.structuredContent).toMatchObject({
         sessions: [{ stageHistory }],
+      })
+    } finally {
+      await s.close()
+    }
+  })
+  it('pages flattened session results with a continuation cursor', async () => {
+    const s = await setup()
+    s.list.mockResolvedValue({
+      data: {
+        sessions: Array.from({ length: 30 }, (_, i) => ({
+          id: `session-${i}`,
+          stage: 'planning',
+          state: 'active',
+          title: 'Work',
+        })),
+      },
+      error: null,
+    } as never)
+    try {
+      const first = await s.client.callTool({
+        name: 'sessions_list',
+        arguments: {},
+      })
+      expect(first.structuredContent).toMatchObject({
+        hasMore: true,
+        nextStartingAfter: 'session-24',
+      })
+      const next = await s.client.callTool({
+        name: 'sessions_list',
+        arguments: { startingAfter: 'session-24' },
+      })
+      expect(next.structuredContent).toMatchObject({
+        sessions: [
+          { id: 'session-25' },
+          { id: 'session-26' },
+          { id: 'session-27' },
+          { id: 'session-28' },
+          { id: 'session-29' },
+        ],
+        hasMore: false,
       })
     } finally {
       await s.close()

@@ -96,6 +96,8 @@ export const sessionSchemas = {
     root: text.optional(),
     project: text.optional(),
     state: z.enum(['live', 'ended', 'all']).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    startingAfter: text.optional(),
   }),
 }
 export function registerAgentSessionTools(
@@ -208,9 +210,11 @@ export function registerAgentSessionTools(
               )
               if (updated.error) return toolError(updated.error)
               setCurrentSession(bound.data.id)
-              const guidance = roleGuidance(a.role)
+              const guidance = roleGuidance(
+                a.role ?? bound.data.identity?.role ?? undefined
+              )
               return toolSuccess(
-                `session: ${bound.data.id}\nAlready tracked; keep using your own todo tool.${guidance}`,
+                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
@@ -274,6 +278,8 @@ export function registerAgentSessionTools(
             return toolSuccess(
               [
                 `session: ${session.id}`,
+                `execution: ${session.id}`,
+                `run: ${session.runId}`,
                 `issue: ${session.issueKey ?? session.issueId}`,
                 url,
                 a.parent
@@ -311,19 +317,37 @@ export function registerAgentSessionTools(
             state: a.state,
           })
           if (r.error) return toolError(r.error)
-          const lines: string[] = []
-          const visit = (sessions: typeof r.data.sessions, depth = 0) => {
+          const flattened: typeof r.data.sessions = []
+          const visit = (sessions: typeof r.data.sessions) => {
             for (const s of sessions) {
-              lines.push(
-                `${' '.repeat(depth)}${s.id} ${s.stage} ${s.state} ${s.title}`
-              )
-              visit(s.children ?? [], depth + 1)
+              flattened.push({
+                ...s,
+                children: [],
+                tasks: [],
+                changedPaths: [],
+                summary: null,
+                note: null,
+              })
+              visit(s.children ?? [])
             }
           }
           visit(r.data.sessions)
+          const offset = a.startingAfter
+            ? flattened.findIndex((s) => s.id === a.startingAfter) + 1
+            : 0
+          if (a.startingAfter && offset === 0)
+            return toolError(
+              'projects/invalid-request',
+              'startingAfter: session not found in this result'
+            )
+          const page = flattened.slice(offset, offset + (a.limit ?? 25))
+          const hasMore = offset + page.length < flattened.length
+          const nextStartingAfter = hasMore ? (page.at(-1)?.id ?? null) : null
           return toolSuccess(
-            lines.slice(0, 12).join('\n') || 'No sessions.',
-            r.data
+            page
+              .map((s) => `${s.id} ${s.stage} ${s.state} ${s.title}`)
+              .join('\n') || 'No sessions.',
+            { sessions: page, hasMore, nextStartingAfter }
           )
         }
         const id = a.session ?? getCurrentSession()
@@ -374,7 +398,7 @@ export function registerAgentSessionTools(
           setCurrentSession(id)
         const guidance =
           name === 'session_update' && id === getCurrentSession()
-            ? roleGuidance(a.role)
+            ? roleGuidance(a.role ?? r.data.identity?.role ?? undefined)
             : ''
         if (name === 'session_end' && id === getCurrentSession()) {
           setCurrentSession()
