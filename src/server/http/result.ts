@@ -21,6 +21,7 @@ export function toClientError(error: ProjectsError) {
   return {
     code: error.code,
     message: error.message,
+    ...(error.param ? { param: error.param } : {}),
     ...([
       'projects/native-task-sync-unsupported',
       'projects/task-sync-session-mismatch',

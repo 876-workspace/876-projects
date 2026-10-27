@@ -47,6 +47,7 @@ model Issue {
   children Issue[]      @relation("IssueSubIssues")
   labels   IssueLabel[]
   comments Comment[]
+  assignedExecutions Execution[] @relation("ExecutionAssignedIssue")
   discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
   workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
@@ -96,6 +97,8 @@ model Comment {
   tenantId             String  @map("tenant_id")
   issueId              String  @map("issue_id")
   authorUserId         String? @map("author_user_id")
+  actorType            String? @map("actor_type")
+  actorId              String? @map("actor_id")
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")
   contentJson          Json?   @map("content_json")

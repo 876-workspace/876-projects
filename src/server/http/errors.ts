@@ -856,7 +856,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/issue-parent-type-invalid': {
-    message: 'The parent issue must have a higher hierarchy level.',
+    message:
+      'parentIssue must have a higher hierarchy level than the child issue.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/issue-parent-team-mismatch': {
@@ -1166,8 +1167,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invalid-issue-filter': {
-    message:
-      'This issue filter is invalid. Remove the filter and try again.',
+    message: 'This issue filter is invalid. Remove the filter and try again.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/artifact-not-found': {

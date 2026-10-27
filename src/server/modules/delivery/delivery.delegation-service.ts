@@ -101,6 +101,19 @@ export async function issueDelegationToken(
       input.createdByExecutionId,
       timestamp
     )
+    const assignedIssueId = execution.assignedIssueId ?? run.data.issueId
+    if (
+      creatorGrants.length > 0 &&
+      !creatorGrants.some(
+        (grant) =>
+          Array.isArray(grant.issueIds) &&
+          grant.issueIds.includes(assignedIssueId)
+      )
+    )
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
     const explicitGrants = creatorGrants.filter((grant) =>
       Array.isArray(grant.capabilities)
     )
@@ -156,7 +169,7 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [run.data.issueId],
+      issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
@@ -190,7 +203,7 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [run.data.issueId],
+      issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,

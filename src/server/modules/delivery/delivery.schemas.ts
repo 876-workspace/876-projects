@@ -713,6 +713,7 @@ export const executionUsageSchema = executionUsageInputSchema
 
 export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
+  issueId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),

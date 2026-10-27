@@ -35,7 +35,7 @@ vi.mock('./agent-session.repository.js', () => ({
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
-import { sessionTree } from './agent-session.mapper.js'
+import { mapSession, sessionTree } from './agent-session.mapper.js'
 const timestamp = 1792800000n
 function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
   return {
@@ -71,6 +71,23 @@ function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
     ...extra,
   } as unknown as SessionRow
 }
+it('maps a child assignment to its own issue while retaining its Run', () => {
+  const child = row('child', {
+    assignedIssue: {
+      id: 'issue-child',
+      identifier: 'PRJ-2',
+      title: 'Child task',
+      goalId: null,
+    },
+    sessionTitle: null,
+  })
+  expect(mapSession(child, 'root')).toMatchObject({
+    issueId: 'issue-child',
+    issueKey: 'PRJ-2',
+    title: 'Child task',
+    runId: 'run',
+  })
+})
 let rows: SessionRow[]
 const tx = {
   $queryRaw: vi.fn(),
@@ -81,7 +98,12 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
-  runTask: { createMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+  runTask: {
+    createMany: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
 }
 beforeEach(() => {
@@ -281,18 +303,37 @@ Without Projects access, return report for orchestrator to save, then:
   it('serves the latest final report for each session with one batched lookup', async () => {
     rows.push(row('root'), row('child', { parentExecutionId: 'root' }))
     mocks.reports.mockResolvedValue([
-      { id: 'partial', executionId: 'root', status: 'partial', result: null, title: 'Draft', submittedAt: timestamp + 20n },
-      { id: 'final', executionId: 'root', status: 'final', result: 'completed', title: 'Result', submittedAt: timestamp + 10n },
+      {
+        id: 'partial',
+        executionId: 'root',
+        status: 'partial',
+        result: null,
+        title: 'Draft',
+        submittedAt: timestamp + 20n,
+      },
+      {
+        id: 'final',
+        executionId: 'root',
+        status: 'final',
+        result: 'completed',
+        title: 'Result',
+        submittedAt: timestamp + 10n,
+      },
     ])
     const result = await service.list('org', { state: 'all' })
     expect(mocks.reports).toHaveBeenCalledOnce()
     expect(mocks.reports).toHaveBeenCalledWith(tx, 'tenant', ['root', 'child'])
     expect(result.data?.sessions[0]?.report).toEqual({
-      id: 'final', status: 'final', result: 'completed', title: 'Result',
+      id: 'final',
+      status: 'final',
+      result: 'completed',
+      title: 'Result',
       submittedAt: new Date(Number(timestamp + 10n) * 1000).toISOString(),
     })
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
-    expect((await service.retrieve('org', 'root')).data?.report?.id).toBe('final')
+    expect((await service.retrieve('org', 'root')).data?.report?.id).toBe(
+      'final'
+    )
   })
   it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
     'closes open assigned tasks when a session ends %s',
@@ -302,14 +343,17 @@ Without Projects access, return report for orchestrator to save, then:
       const status = outcome === 'completed' ? 'completed' : 'skipped'
       expect(tx.runTask.updateMany).toHaveBeenCalledWith({
         where: {
-          tenantId: 'tenant', assignedExecutionId: 'root',
+          tenantId: 'tenant',
+          assignedExecutionId: 'root',
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
         data: expect.objectContaining({ status }),
       })
       expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
         where: {
-          tenantId: 'tenant', runId: 'run', executionId: 'root',
+          tenantId: 'tenant',
+          runId: 'run',
+          executionId: 'root',
           status: { in: ['pending', 'in-progress', 'in_progress'] },
         },
         data: expect.objectContaining({ status }),
@@ -433,7 +477,11 @@ Without Projects access, return report for orchestrator to save, then:
     rows.push(
       row('live'),
       row('child', { parentExecutionId: 'live', delegationDepth: 1 }),
-      row('ended', { runId: 'ended-run', finishedAt: timestamp, sessionOutcome: 'completed' })
+      row('ended', {
+        runId: 'ended-run',
+        finishedAt: timestamp,
+        sessionOutcome: 'completed',
+      })
     )
     expect(
       (await service.list('org')).data?.sessions.map((row) => row.id)
@@ -456,36 +504,59 @@ Without Projects access, return report for orchestrator to save, then:
       row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' }),
       row('worker', { parentExecutionId: 'ended', delegationDepth: 1 }),
       row('lost', { runId: 'other', lastServerActivityAt: timestamp - 900n }),
-      row('fresh-child', { runId: 'other', parentExecutionId: 'lost', delegationDepth: 1 })
+      row('fresh-child', {
+        runId: 'other',
+        parentExecutionId: 'lost',
+        delegationDepth: 1,
+      })
     )
     expect((await service.list('org')).data?.sessions).toEqual([])
     expect(mocks.reconcile).toHaveBeenCalledWith(tx, 'tenant', timestamp)
-    expect((await service.list('org', { state: 'all' })).data?.sessions).toHaveLength(2)
+    expect(
+      (await service.list('org', { state: 'all' })).data?.sessions
+    ).toHaveLength(2)
   })
   it('repairs missing parents, duplicate roots and cycles inside their own Run', () => {
-    const sessions = sessionTree([
-      row('root'),
-      row('orphan', { parentExecutionId: 'missing', delegationDepth: 1 }),
-      row('unlinked', { delegationDepth: 1 }),
-      row('duplicate-root'),
-      row('cycle-a', { parentExecutionId: 'cycle-b', delegationDepth: 1 }),
-      row('cycle-b', { parentExecutionId: 'cycle-a', delegationDepth: 2 }),
-      row('cross-run', { runId: 'other', parentExecutionId: 'root', delegationDepth: 1 }),
-    ], Number(timestamp) * 1000)
+    const sessions = sessionTree(
+      [
+        row('root'),
+        row('orphan', { parentExecutionId: 'missing', delegationDepth: 1 }),
+        row('unlinked', { delegationDepth: 1 }),
+        row('duplicate-root'),
+        row('cycle-a', { parentExecutionId: 'cycle-b', delegationDepth: 1 }),
+        row('cycle-b', { parentExecutionId: 'cycle-a', delegationDepth: 2 }),
+        row('cross-run', {
+          runId: 'other',
+          parentExecutionId: 'root',
+          delegationDepth: 1,
+        }),
+      ],
+      Number(timestamp) * 1000
+    )
     // Equal start timestamps use ids deterministically; choose the explicit root.
     expect(sessions).toHaveLength(1)
     expect(sessions[0]?.id).toBe('duplicate-root')
     expect(sessions[0]?.children?.map((child) => child.id).sort()).toEqual([
-      'cycle-a', 'cycle-b', 'orphan', 'root', 'unlinked',
+      'cycle-a',
+      'cycle-b',
+      'orphan',
+      'root',
+      'unlinked',
     ])
-    expect(sessions[0]?.children?.every((child) => child.rootId === 'duplicate-root')).toBe(true)
+    expect(
+      sessions[0]?.children?.every((child) => child.rootId === 'duplicate-root')
+    ).toBe(true)
   })
   it('keeps deep fan-out under one root and never surfaces a worker-only Run', () => {
     const sessions = sessionTree([
       row('root'),
       row('child', { parentExecutionId: 'root', delegationDepth: 1 }),
       row('grandchild', { parentExecutionId: 'child', delegationDepth: 2 }),
-      row('unavailable-root', { runId: 'other', parentExecutionId: 'absent', delegationDepth: 1 }),
+      row('unavailable-root', {
+        runId: 'other',
+        parentExecutionId: 'absent',
+        delegationDepth: 1,
+      }),
     ])
     expect(sessions.map((session) => session.id)).toEqual(['root'])
     expect(sessions[0]?.children?.[0]?.children?.[0]?.id).toBe('grandchild')
@@ -500,8 +571,20 @@ Without Projects access, return report for orchestrator to save, then:
     hooked.run.issue.title = 'claude-code session'
     expect(sessionTree([hooked])[0]?.title).toBe('Untitled work')
     hooked.assignedTasks = [
-      { ...hooked.assignedTasks[0], id: 't1', title: 'Ship it', status: 'completed', position: 1 },
-      { ...hooked.assignedTasks[0], id: 't2', title: 'Fix the live card', status: 'pending', position: 2 },
+      {
+        ...hooked.assignedTasks[0],
+        id: 't1',
+        title: 'Ship it',
+        status: 'completed',
+        position: 1,
+      },
+      {
+        ...hooked.assignedTasks[0],
+        id: 't2',
+        title: 'Fix the live card',
+        status: 'pending',
+        position: 2,
+      },
     ] as typeof hooked.assignedTasks
     expect(sessionTree([hooked])[0]?.title).toBe('Fix the live card')
   })

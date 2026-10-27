@@ -1164,7 +1164,7 @@ export async function handleIssueComment(
         .join(', '),
     })
 
-  if (!config.defaultUserId)
+  if (!config.defaultUserId && !config.principal)
     return toolError({
       code: 'projects/comment-author-required',
       message:
@@ -1182,7 +1182,9 @@ export async function handleIssueComment(
   if (commentAuthz) return commentAuthz
   const result = await client.comments.create(config.organizationId, issue, {
     ...content,
-    authorUserId: config.defaultUserId,
+    ...(config.defaultUserId && !config.principal
+      ? { authorUserId: config.defaultUserId }
+      : {}),
   })
   if (result.error !== null) return toolError(result.error)
 

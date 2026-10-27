@@ -2119,6 +2119,9 @@ describe('issues module', () => {
     expect(result.error).toMatchObject({
       code: 'projects/issue-parent-type-invalid',
       httpStatus: 422,
+      param: 'parentIssue',
+      message:
+        'parentIssue must have a higher hierarchy level than the child issue.',
     })
   })
 

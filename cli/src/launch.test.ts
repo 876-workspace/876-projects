@@ -316,7 +316,9 @@ describe('launchAgent', () => {
     )
     const projects = stubProjects()
     let seenEnv: Record<string, string> = {}
-    const spawn: SpawnFn = vi.fn(async (_command, options) => {
+    const spawn: SpawnFn = vi.fn(async (command, options) => {
+      expect(command.at(-1)).toContain('issue_get iss_1 with comments')
+      expect(command.at(-1)).toContain('do work')
       seenEnv = options.env
       return { exitCode: 0, signal: null, timedOut: false }
     })
@@ -324,7 +326,15 @@ describe('launchAgent', () => {
       env,
       {
         harnessId: 'codex',
-        command: ['codex', 'exec', 'do work'],
+        command: [
+          'codex',
+          'exec',
+          '-m',
+          'model-test',
+          '-c',
+          'model_reasoning_effort=high',
+          'do work',
+        ],
         tracked: {
           runId: 'imprun_1',
           parentExecutionId: 'agex_0',
@@ -336,6 +346,14 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.executionId).toBe('agex_child')
+    expect(projects.createExecution).toHaveBeenCalledWith(
+      'imprun_1',
+      expect.objectContaining({
+        issueId: 'iss_1',
+        rawModelIdentifier: 'model-test',
+        rawReasoningEffort: 'high',
+      })
+    )
     expect(projects.calls).toEqual([
       'createExecution',
       'updateExecution:running',
@@ -354,6 +372,54 @@ describe('launchAgent', () => {
     expect(seenEnv.PROJECTS_EXTERNAL_SESSION_ID).toBe('native-child-session')
     // codex needs a config file the launcher never edits: no OTEL env.
     expect(seenEnv.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
+  })
+
+  it('retries without assigned issue fields on an API that predates them', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'codex')
+    await mkdir(join(homeDir, '.codex'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.codex', 'config.toml'),
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+    )
+    const projects = stubProjects()
+    vi.mocked(projects.createExecution).mockImplementationOnce(async () => ({
+      data: null,
+      error: 'The request could not be processed.',
+    }))
+    const spawn: SpawnFn = vi.fn(async () => ({
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+    }))
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'codex',
+        command: [
+          'codex',
+          'exec',
+          '-m',
+          'model-test',
+          '-c',
+          'model_reasoning_effort=high',
+          'do work',
+        ],
+        tracked: {
+          runId: 'imprun_1',
+          parentExecutionId: 'agex_0',
+          issueId: 'iss_1',
+        },
+      },
+      { projects, spawn }
+    )
+    expect(outcome.ok).toBe(true)
+    expect(outcome.executionId).toBe('agex_child')
+    const retry = vi.mocked(projects.createExecution).mock.calls[1]![1]
+    expect(retry).toMatchObject({ rawModelIdentifier: 'model-test' })
+    expect(retry).not.toHaveProperty('issueId')
+    expect(retry).not.toHaveProperty('rawReasoningEffort')
+    expect(outcome.warnings.join(' ')).toContain('assigned issue')
   })
 
   it('marks the execution failed when the command exits nonzero', async () => {

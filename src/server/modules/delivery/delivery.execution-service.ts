@@ -27,6 +27,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { resolveIssue } from '../issues/index.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -283,6 +284,25 @@ export async function createExecution(
   const tenantId = tenantResolution.data.id
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
+  const assignedIssue = body.issueId
+    ? await resolveIssue(tenantId, body.issueId)
+    : null
+  if (
+    body.issueId &&
+    (!assignedIssue ||
+      assignedIssue.projectId !== run.data.projectId ||
+      assignedIssue.deletedAt ||
+      assignedIssue.archivedAt)
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'issueId',
+        description:
+          'issueId must identify an active issue in the Run project.',
+      }),
+    }
+  body = { ...body, issueId: assignedIssue?.id ?? null }
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
   const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
@@ -372,6 +392,7 @@ export async function createExecution(
       id: executionId,
       tenantId,
       runId: run.data.id,
+      assignedIssueId: assignedIssue?.id ?? null,
       stepId: body.stepId ?? null,
       briefId: body.briefId ?? null,
       parentExecutionId,
@@ -452,6 +473,7 @@ function sameExecutionIntent(
   ] as const
   return (
     execution.runId === runId &&
+    (execution.assignedIssueId ?? null) === (body.issueId ?? null) &&
     execution.role === body.role &&
     canonicalRuntimeIntent(previousRuntime(execution)) ===
       canonicalRuntimeIntent(effectiveRuntimeSelection(body)) &&

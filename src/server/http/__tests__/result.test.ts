@@ -5,6 +5,21 @@ import { getError } from '../errors.js'
 import { sendProjectsList, sendProjectsResult } from '../result.js'
 
 describe('registered error transport', () => {
+  it('exposes the invalid parent field and hierarchy rule', async () => {
+    const app = express()
+    app.get('/parent', (_req, res) =>
+      sendProjectsResult(res, {
+        data: null,
+        error: getError('projects/issue-parent-type-invalid', {
+          param: 'parentIssue',
+        }),
+      })
+    )
+    expect((await request(app).get('/parent')).body.error).toMatchObject({
+      param: 'parentIssue',
+      message: expect.stringContaining('hierarchy'),
+    })
+  })
   it('preserves an optional projection clock without adding it to ordinary lists', async () => {
     const app = express()
     app.get('/projected', (_req, res) =>

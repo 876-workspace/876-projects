@@ -234,6 +234,21 @@ describe('format', () => {
     )
   })
 
+  it('preserves a field-specific hierarchy error', () => {
+    const result = toolError({
+      code: 'projects/issue-parent-type-invalid',
+      message:
+        'parentIssue must have a higher hierarchy level than the child issue.',
+      param: 'parentIssue',
+    })
+    expect(result.structuredContent).toMatchObject({
+      error: {
+        param: 'parentIssue',
+        message: expect.stringContaining('hierarchy'),
+      },
+    })
+  })
+
   it('formatProject omits null fields and renders dates as ISO dates', () => {
     const project: Project = {
       object: 'projects.project',

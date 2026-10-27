@@ -24,12 +24,15 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain('never a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain('Solo:')
     expect(AGENT_INSTRUCTIONS).toContain(
-      'Without native hooks or the launcher, pre-create each delegated child with session_start(parent=your session, title=assignment, plan, role="worker", harness/model/effort) and pass its id and returned workerBrief with the assignment.'
+      'create or choose Issues and launch each worker through eight76 agent run'
     )
     expect(AGENT_INSTRUCTIONS).toContain(
-      'execution_report_submit(execution=child session id, bodyMarkdown, status="final", result), then session_end'
+      'submits a final Execution Report, and ends its session'
     )
     expect(AGENT_INSTRUCTIONS).toContain('never create an issue for a report')
+    expect(AGENT_INSTRUCTIONS).toContain(
+      'exactly one task in_progress at a time'
+    )
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
     expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())

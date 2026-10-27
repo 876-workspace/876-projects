@@ -91,6 +91,33 @@ describe('client error envelopes', () => {
     })
   })
 
+  it('preserves the invalid parent field through the SDK', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: {
+              code: 'projects/issue-parent-type-invalid',
+              message:
+                'parentIssue must have a higher hierarchy level than the child issue.',
+              param: 'parentIssue',
+            },
+          }),
+          { status: 422 }
+        )
+    )
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      { method: 'POST', path: '/issues' },
+      dataSchema
+    )
+    expect(result.error).toMatchObject({
+      param: 'parentIssue',
+      message: expect.stringContaining('hierarchy'),
+    })
+  })
+
   it('parses errors without details', async () => {
     const fetch = vi.fn(async () => {
       const payload = {

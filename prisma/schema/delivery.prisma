@@ -314,6 +314,7 @@ model Execution {
   id                    String  @id
   tenantId              String  @map("tenant_id")
   runId                 String  @map("run_id")
+  assignedIssueId       String? @map("assigned_issue_id")
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
   briefContentHash      String? @map("brief_content_hash")
@@ -362,6 +363,7 @@ model Execution {
 
   tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run                Run                       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  assignedIssue      Issue?                    @relation("ExecutionAssignedIssue", fields: [assignedIssueId], references: [id], onDelete: SetNull)
   step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
   harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)

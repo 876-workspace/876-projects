@@ -163,7 +163,7 @@ async function replaceTasks(
           id,
           tenantId: row.tenantId,
           projectId: row.run.projectId,
-          issueId: row.run.issueId,
+          issueId: row.assignedIssueId ?? row.run.issueId,
           planId: null,
           goalKey: null,
           parentTaskId: null,
@@ -230,7 +230,11 @@ async function treeWithReports(
   rows: SessionRow[]
 ) {
   if (!rows.length) return []
-  const reports = await repository.reports(tx, tenantId, rows.map((row) => row.id))
+  const reports = await repository.reports(
+    tx,
+    tenantId,
+    rows.map((row) => row.id)
+  )
   const preferred = new Map<string, (typeof reports)[number]>()
   for (const report of reports) {
     const previous = preferred.get(report.executionId)
@@ -248,7 +252,9 @@ async function treeWithReports(
           status: report.status,
           result: report.result,
           title: report.title,
-          submittedAt: new Date(Number(report.submittedAt) * 1000).toISOString(),
+          submittedAt: new Date(
+            Number(report.submittedAt) * 1000
+          ).toISOString(),
         },
       ])
     )
@@ -593,7 +599,11 @@ export function list(
 ) {
   return execute(organizationId, async (tx, tenantId) => {
     await repository.reconcile(tx, tenantId, now())
-    const roots = await treeWithReports(tx, tenantId, await repository.list(tx, tenantId))
+    const roots = await treeWithReports(
+      tx,
+      tenantId,
+      await repository.list(tx, tenantId)
+    )
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
       (!query.harness || session.identity.harness.value === query.harness) &&

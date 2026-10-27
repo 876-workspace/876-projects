@@ -15,6 +15,42 @@ export type PreflightStep = {
   detail?: string
 }
 
+export function workerPrompt(issueId: string, prompt: string): string {
+  return `Required worker protocol: Use the existing session in PROJECTS_EXECUTION_ID; do not call session_start. First issue_get ${issueId} with comments. Immediately session_update with your full plan and stage, then update task statuses as work progresses; keep exactly one task in_progress at a time. Use issue_comment for findings or blockers. Submit execution_report_submit with status="final" and result, then session_end with outcome, summary and changedPaths.\n\n${prompt}`
+}
+
+export function harnessIdentity(command: string[]): {
+  rawModelIdentifier?: string
+  rawReasoningEffort?: string
+} {
+  let rawModelIdentifier: string | undefined
+  let rawReasoningEffort: string | undefined
+  for (let i = 1; i < command.length; i++) {
+    const arg = command[i]!
+    if (['-m', '--model'].includes(arg)) rawModelIdentifier = command[++i]
+    else if (arg.startsWith('--model=')) rawModelIdentifier = arg.slice(8)
+    else if (
+      ['--effort', '--thinking', '--variant', '--reasoning-effort'].includes(
+        arg
+      )
+    )
+      rawReasoningEffort = command[++i]
+    else if (/^--(?:effort|thinking|variant|reasoning-effort)=/.test(arg))
+      rawReasoningEffort = arg.slice(arg.indexOf('=') + 1)
+    else if (arg === '-c' || arg === '--config') {
+      const config = command[++i] ?? ''
+      if (config.startsWith('model_reasoning_effort='))
+        rawReasoningEffort = config
+          .slice('model_reasoning_effort='.length)
+          .replace(/^['"]|['"]$/g, '')
+    }
+  }
+  return {
+    ...(rawModelIdentifier ? { rawModelIdentifier } : {}),
+    ...(rawReasoningEffort ? { rawReasoningEffort } : {}),
+  }
+}
+
 export type PreflightResult = {
   ok: boolean
   harnessId: HarnessId
@@ -368,6 +404,27 @@ export async function launchAgent(
   const startedAt = Date.now()
   const spawn = deps.spawn ?? defaultSpawn
   const launchCommand = [...request.command]
+  const directHarness = basename(launchCommand[0] ?? '')
+  if (
+    request.tracked?.issueId &&
+    [
+      'claude',
+      'codex',
+      'opencode',
+      'cline',
+      'gemini',
+      'agy',
+      'command-code',
+    ].includes(directHarness) &&
+    launchCommand.length > 2 &&
+    !launchCommand.at(-1)?.startsWith('-')
+  ) {
+    const promptIndex = launchCommand.length - 1
+    launchCommand[promptIndex] = workerPrompt(
+      request.tracked.issueId,
+      launchCommand[promptIndex]!
+    )
+  }
   // Only direct, new Claude sessions support choosing a native ID up front.
   // Resume/continue and wrappers must supply their known identity explicitly.
   if (
@@ -446,13 +503,33 @@ export async function launchAgent(
         error: 'tracked launch requires a Projects client',
       })
     const tracked = request.tracked
-    const created = await projects.createExecution(tracked.runId, {
+    const identity = harnessIdentity(request.command)
+    const legacyInput = {
       role: tracked.role ?? 'implementer',
       parentExecutionId: tracked.parentExecutionId,
       harnessKey: request.harnessId,
+      ...(identity.rawModelIdentifier
+        ? { rawModelIdentifier: identity.rawModelIdentifier }
+        : {}),
       briefId: tracked.briefId,
       startedAt: nowSeconds(),
+    }
+    let created = await projects.createExecution(tracked.runId, {
+      ...legacyInput,
+      issueId: tracked.issueId,
+      ...identity,
     })
+    // An API deployed before assigned issues and reasoning effort rejects
+    // those fields as unknown; retry with the fields it accepts.
+    if (created.error && (tracked.issueId || identity.rawReasoningEffort)) {
+      const legacy = await projects.createExecution(tracked.runId, legacyInput)
+      if (!legacy.error && legacy.data) {
+        created = legacy
+        base.warnings.push(
+          'Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue.'
+        )
+      }
+    }
     if (created.error || !created.data)
       return finish({
         ...base,

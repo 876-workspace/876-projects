@@ -65,6 +65,7 @@ export * from './ai-runtime.js'
 export { createListSchema } from './list-schema.js'
 
 export interface ClientError {
+  param?: string
   retryable?: boolean
   blocking?: boolean
   description?: string
@@ -842,6 +843,8 @@ export const commentSchema = z.object({
   tenantId: z.string(),
   issueId: z.string(),
   authorUserId: z.string().nullable(),
+  actorType: z.string().nullable().optional(),
+  actorId: z.string().nullable().optional(),
   body: z.string(),
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
@@ -4284,6 +4287,7 @@ export const delegationTokenClaimsSchema = z.object({
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
 export type CreateExecutionInput = {
+  issueId?: string | null
   sourceRef?: string | null
   modelProviderKey?: string | null
   gatewayProviderKey?: string | null

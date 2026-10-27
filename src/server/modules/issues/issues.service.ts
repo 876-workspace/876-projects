@@ -270,7 +270,9 @@ async function validateParentHierarchy(
     parent.typeKey
   )
   if (!parentType || childHierarchyLevel >= parentType.hierarchyLevel)
-    return getError('projects/issue-parent-type-invalid')
+    return getError('projects/issue-parent-type-invalid', {
+      param: 'parentIssue',
+    })
   return null
 }
 

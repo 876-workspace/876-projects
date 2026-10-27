@@ -26,6 +26,29 @@ function collector(): CliOutput & { lines: string[] } {
   return { lines, log: (message: string) => void lines.push(message) }
 }
 
+it('requires an issue for tracked workers', async () => {
+  const out = collector()
+  const code = await runCli(
+    [
+      'agent',
+      'run',
+      'codex',
+      '--run',
+      'run',
+      '--parent-execution',
+      'parent',
+      '--',
+      'codex',
+      'exec',
+      'work',
+    ],
+    await emptyEnv(),
+    out
+  )
+  expect(code).toBe(2)
+  expect(out.lines.join('\n')).toContain('--issue')
+})
+
 describe('eight76 mcp', () => {
   it('rejects unknown commands with usage', async () => {
     const out = collector()

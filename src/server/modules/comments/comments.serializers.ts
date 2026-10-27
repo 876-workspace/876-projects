@@ -5,6 +5,8 @@ export type CommentRow = {
   tenantId: string
   issueId: string
   authorUserId: string | null
+  actorType?: string | null
+  actorId?: string | null
   body: string
   contentFormat: string
   contentJson: unknown
@@ -21,6 +23,8 @@ export type SerializedComment = {
   tenantId: string
   issueId: string
   authorUserId: string | null
+  actorType: string | null
+  actorId: string | null
   body: string
   contentFormat: string
   content: unknown
@@ -42,6 +46,8 @@ export function serializeComment(row: CommentRow): SerializedComment {
     tenantId: row.tenantId,
     issueId: row.issueId,
     authorUserId: row.authorUserId,
+    actorType: row.actorType ?? (row.authorUserId ? 'user' : null),
+    actorId: row.actorId ?? row.authorUserId,
     body: row.body,
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,

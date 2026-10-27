@@ -178,6 +178,32 @@ describe('comments module', () => {
     )
   })
 
+  it('records the authenticated agent as the comment actor', async () => {
+    repository.create.mockResolvedValue({
+      ...mockCommentRow,
+      authorUserId: null,
+      actorType: 'agent',
+      actorId: 'agex_worker',
+    })
+    const result = await service.create(
+      'org_test_1',
+      mockIssueRow.id,
+      { body: 'Finding' },
+      { type: 'agent', id: 'agex_worker' }
+    )
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorUserId: null,
+        actorType: 'agent',
+        actorId: 'agex_worker',
+      })
+    )
+    expect(result.data).toMatchObject({
+      actorType: 'agent',
+      actorId: 'agex_worker',
+    })
+  })
+
   it('list remains issue-scoped and oldest-first repository order', async () => {
     repository.list.mockResolvedValue([mockCommentRow])
     repository.count.mockResolvedValue(1)
