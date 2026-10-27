@@ -79,6 +79,14 @@ function toTodos(session: AgentSession): PresenceTodo[] {
     .map((task) => ({
       id: task.id,
       title: task.title,
+      workerIds: task.workerExecutions?.map((worker) => worker.id),
+      workerStates: Object.fromEntries(
+        (task.workerExecutions ?? []).map((worker) => [
+          worker.id,
+          worker.status,
+        ])
+      ),
+      workerStatus: task.workerStatus,
       status:
         task.status === 'in_progress'
           ? 'in-progress'

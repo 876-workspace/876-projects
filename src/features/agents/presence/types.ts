@@ -48,6 +48,9 @@ export type PresenceTodo = {
   id: string
   title: string
   status: PresenceTodoStatus
+  workerIds?: string[]
+  workerStates?: Record<string, string>
+  workerStatus?: string | null
 }
 
 export type PresenceTone = 'neutral' | 'good' | 'bad'

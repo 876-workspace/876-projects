@@ -1,7 +1,11 @@
 import Link from 'next/link'
 import { CheckCircle, Loader2Icon, Minus } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
-import type { PresenceExecution, PresenceTodo, PresenceTodoStatus } from './types'
+import type {
+  PresenceExecution,
+  PresenceTodo,
+  PresenceTodoStatus,
+} from './types'
 import { AgentAvatar } from './agent-row'
 
 const TODO_STATE = {
@@ -35,26 +39,27 @@ function TaskTitle({ title }: { title: string }) {
 }
 
 /** Mounted only while the card is expanded. */
-export function LiveTodos({ todos, owner }: { todos: PresenceTodo[]; owner: PresenceExecution }) {
+export function LiveTodos({
+  todos,
+  workers = [],
+}: {
+  todos: PresenceTodo[]
+  owner: PresenceExecution
+  workers?: PresenceExecution[]
+}) {
   if (!todos.length) return null
   return (
     <section aria-label="Todos" className="space-y-2">
-      <h4 className="flex min-w-0 items-center gap-2">
-        <span className="text-fg-muted text-[11px] font-semibold tracking-[0.06em] uppercase">
-          Todos
-        </span>
-        <AgentAvatar execution={owner} size="sm" />
-        <span className="text-fg-muted min-w-0 truncate text-xs">
-          {owner.title}
-        </span>
-      </h4>
       <ul className="space-y-2.5">
         {todos.map((task) => {
           const completed = task.status === 'completed'
           const state = TODO_STATE[task.status]
           const Icon = state.icon
           return (
-            <li key={task.id} className="flex items-start gap-2.5 text-[13px] leading-[18px]">
+            <li
+              key={task.id}
+              className="flex items-start gap-2.5 text-[13px] leading-[18px]"
+            >
               <span
                 role="img"
                 aria-label={state.label}
@@ -85,6 +90,20 @@ export function LiveTodos({ todos, owner }: { todos: PresenceTodo[]; owner: Pres
                 >
                   <TaskTitle title={task.title} />
                 </span>
+                {task.workerIds?.map((id) => {
+                  const worker = workers.find((entry) => entry.id === id)
+                  return worker ? (
+                    <span
+                      key={id}
+                      className="ml-2 inline-flex items-center gap-1 align-middle"
+                    >
+                      <AgentAvatar execution={worker} size="sm" />
+                      <span className="text-fg-muted text-xs">
+                        {task.workerStates?.[id] ?? task.workerStatus}
+                      </span>
+                    </span>
+                  ) : null
+                })}
               </span>
             </li>
           )

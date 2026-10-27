@@ -38,14 +38,6 @@ export function TaskBlocks({
       total - completed - inProgress
     )
   )
-  const segments = [
-    { count: completed, className: 'bg-good' },
-    {
-      count: inProgress,
-      className: 'border border-good live-delivery-active-block',
-    },
-    { count: troubled, className: 'border border-warn' },
-  ]
   return (
     <div
       role="progressbar"
@@ -54,22 +46,25 @@ export function TaskBlocks({
       aria-valuemax={total}
       aria-valuenow={completed}
       aria-valuetext={`${completed} of ${total} tasks complete`}
-      className="bg-line/60 relative flex h-1.5 overflow-hidden rounded-full"
-      data-density={total >= 25 ? 'continuous' : 'steps'}
+      className="relative flex h-1.5 gap-0.5"
+      data-density="steps"
     >
-      {segments
-        .filter((segment) => segment.count > 0)
-        .map(({ count, className }, index) => (
-          <span
-            key={index}
-            aria-hidden
-            style={{ width: `${(count / total) * 100}%` }}
-            className={cn(
-              'h-full shrink-0 transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none',
-              className
-            )}
-          />
-        ))}
+      {Array.from({ length: total }, (_, index) => (
+        <span
+          key={index}
+          aria-hidden
+          className={cn(
+            'h-full min-w-0 flex-1 transition-colors duration-500 motion-reduce:transition-none',
+            index < completed
+              ? 'bg-good'
+              : index < completed + inProgress
+                ? 'border-good live-delivery-active-block border'
+                : index < completed + inProgress + troubled
+                  ? 'border-warn border'
+                  : 'bg-line/60'
+          )}
+        />
+      ))}
     </div>
   )
 }

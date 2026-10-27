@@ -155,13 +155,13 @@ describe('agent sessions', () => {
     try {
       const result = await s.client.callTool({
         name: 'session_update',
-        arguments: { session: 'root', tasks },
+        arguments: { session: 'root', title: 'Coordinate delivery', tasks },
       })
       expect(result.isError).toBeFalsy()
       expect(update).toHaveBeenCalledWith(
         expect.any(String),
         'root',
-        expect.objectContaining({ tasks })
+        expect.objectContaining({ title: 'Coordinate delivery', tasks })
       )
     } finally {
       await s.close()

@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { cn } from '@/lib/utils'
 import {
   formatDuration,
@@ -14,8 +15,8 @@ import type { PresenceExecution, PresenceState } from './types'
 
 export const STATE_LABELS: Record<PresenceState, string> = {
   live: 'Live',
-  quiet: 'Quiet',
-  lost: 'Telemetry lost',
+  quiet: 'No recent activity',
+  lost: 'No recent activity',
   ended: 'Ended',
 }
 
@@ -137,6 +138,17 @@ function WorkerRow({
         execution={execution}
         now={now}
         size="sm"
+        titleNode={
+          onSelect ? (
+            <button
+              type="button"
+              className="text-left hover:underline"
+              onClick={() => onSelect(execution.id)}
+            >
+              {execution.title}
+            </button>
+          ) : undefined
+        }
         trailing={
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
             {execution.live ? null : (
@@ -144,7 +156,6 @@ function WorkerRow({
                 {STATE_LABELS[execution.state]}
               </span>
             )}
-            <DetailsLink execution={execution} onSelect={onSelect} />
             {expandable ? (
               <button
                 type="button"
@@ -177,6 +188,16 @@ function WorkerRow({
       {expandable ? (
         <Collapse open={open} id={id}>
           <div className="pt-3">
+            <div className="text-fg-muted mb-3 flex items-center gap-2 text-xs">
+              {execution.harnessIconKey ? (
+                <AiBrandIcon
+                  iconKey={execution.harnessIconKey}
+                  name={execution.harnessName}
+                  size={16}
+                />
+              ) : null}
+              {execution.harnessName}
+            </div>
             <LiveTodos todos={execution.todos} owner={execution} />
           </div>
         </Collapse>
@@ -200,7 +221,10 @@ export function LiveWorkers({
   return (
     <section aria-label="Current" data-testid="agent-workers">
       <h4 className="text-fg-muted mb-2.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
-        Agents <span className="font-normal tracking-normal normal-case">· {current.length} running</span>
+        Agents{' '}
+        <span className="font-normal tracking-normal normal-case">
+          · {current.length} open
+        </span>
       </h4>
       <ol className="space-y-2.5">
         {executionTree(current).map(({ execution, depth }) => (
@@ -225,7 +249,7 @@ function finishedLine(execution: PresenceExecution, now: number): string {
   const duration = formatDuration(
     Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
   )
-  return [execution.modelName, finished, duration].filter(Boolean).join(' · ')
+  return [finished, duration].filter(Boolean).join(' · ')
 }
 
 function FinishedRow({
@@ -250,7 +274,11 @@ function FinishedRow({
         </span>
       </span>
       <DetailsLink execution={execution} onSelect={onSelect} />
-      {execution.todos.length ? <div className="w-full pt-2"><LiveTodos todos={execution.todos} owner={execution} /></div> : null}
+      {execution.todos.length ? (
+        <div className="w-full pt-2">
+          <LiveTodos todos={execution.todos} owner={execution} />
+        </div>
+      ) : null}
     </li>
   )
 }

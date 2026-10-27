@@ -4,19 +4,20 @@ import { TaskBlocks } from './task-blocks'
 
 afterEach(cleanup)
 
-it('renders proportional solid and active fills on one continuous track', () => {
+it('renders a segment per task with completed and active states', () => {
   render(
     <TaskBlocks
       counts={{ total: 9, completed: 5, inProgress: 1, blocked: 0, failed: 0 }}
     />
   )
   const bar = screen.getByRole('progressbar')
-  expect(bar.children[0]).toHaveStyle({ width: `${(5 / 9) * 100}%` })
-  expect(bar.children[1]).toHaveClass(
+  expect(bar.children).toHaveLength(9)
+  expect(bar.children[0]).toHaveClass('bg-good')
+  expect(bar.children[5]).toHaveClass(
     'border-good',
     'live-delivery-active-block'
   )
-  expect(bar.children[1]).not.toHaveClass('bg-good')
+  expect(bar.children[5]).not.toHaveClass('bg-good')
   expect(bar).toHaveAttribute('aria-valuenow', '5')
   expect(bar).toHaveAttribute('aria-valuemax', '9')
 })
@@ -24,17 +25,16 @@ it('renders proportional solid and active fills on one continuous track', () => 
 it('shows only one outlined active segment even for a stale multi-active snapshot', () => {
   render(<TaskBlocks counts={{ total: 5, completed: 1, inProgress: 3 }} />)
   const bar = screen.getByRole('progressbar')
-  expect(bar.children[0]).toHaveStyle({ width: '20%' })
-  expect(bar.children[1]).toHaveStyle({ width: '20%' })
+  expect(bar.querySelectorAll('.live-delivery-active-block')).toHaveLength(1)
   expect(bar).toHaveAttribute('aria-valuenow', '1')
 })
 
-it('keeps large plans to a bounded, tick-free track', () => {
-  render(<TaskBlocks counts={{ total: 1000, completed: 500, inProgress: 1 }} />)
+it('renders all segments for a maximum-size session plan', () => {
+  render(<TaskBlocks counts={{ total: 50, completed: 25, inProgress: 1 }} />)
   const bar = screen.getByRole('progressbar')
-  expect(bar).toHaveAttribute('data-density', 'continuous')
-  expect(bar.children).toHaveLength(2)
-  expect(bar.children[0]).toHaveStyle({ width: '50%' })
+  expect(bar).toHaveAttribute('data-density', 'steps')
+  expect(bar.children).toHaveLength(50)
+  expect(bar.querySelectorAll('.bg-good')).toHaveLength(25)
 })
 
 it('does not invent a progress indicator when no Tasks exist', () => {

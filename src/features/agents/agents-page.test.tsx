@@ -113,11 +113,11 @@ it('labels quiet and stalled sessions from server activity', () => {
   const { rerender } = render(
     <AgentSessionRow session={session} now={start + 300} onSelect={vi.fn()} />
   )
-  expect(screen.getByText('Quiet')).toBeInTheDocument()
+  expect(screen.getByText('No recent activity')).toBeInTheDocument()
   rerender(
     <AgentSessionRow session={session} now={start + 3600} onSelect={vi.fn()} />
   )
-  expect(screen.getByText('Telemetry lost')).toBeInTheDocument()
+  expect(screen.getByText('No recent activity')).toBeInTheDocument()
 })
 it('summarizes subagents and expands the execution list and todos', () => {
   const child = {
@@ -143,14 +143,58 @@ it('summarizes subagents and expands the execution list and todos', () => {
     />
   )
   expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
-    /3 agents\s*3 live · 0 done/
+    /2 agents\s*2 open · 0 done/
   )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Todos')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Todos' })).toBeInTheDocument()
   expect(screen.getByLabelText('In progress')).toBeInTheDocument()
-  fireEvent.click(screen.getAllByRole('button', { name: /^Open/ })[1]!)
+  fireEvent.click(screen.getByRole('button', { name: 'Build rows' }))
   expect(onSelect).toHaveBeenCalledWith('child')
+})
+it('shows the linked worker and status alongside the orchestrator task', () => {
+  const child = {
+    ...session,
+    id: 'child',
+    parentId: 'root',
+    depth: 1,
+    title: 'Implement worker',
+  }
+  render(
+    <AgentSessionRow
+      session={{
+        ...session,
+        tasks: [
+          {
+            id: 'task',
+            title: 'Implement phase',
+            status: 'in_progress',
+            position: 0,
+            workerExecutions: [
+              {
+                id: 'child',
+                issueId: 'issue',
+                status: 'running',
+                stage: null,
+                stepId: null,
+                briefId: null,
+              },
+            ],
+            workerStatus: 'running',
+          },
+        ],
+        children: [child],
+      }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  const todos = screen.getByRole('region', { name: 'Todos' })
+  expect(within(todos).getByText('running')).toBeInTheDocument()
+  expect(
+    within(todos).getByRole('img', { name: 'GPT 6 · Codex' })
+  ).toBeInTheDocument()
 })
 it('labels root and child todos with their separate owning assignments', () => {
   render(
@@ -196,13 +240,9 @@ it('labels root and child todos with their separate owning assignments', () => {
   const [rootTodos, childTodos] = screen.getAllByRole('region', {
     name: 'Todos',
   })
-  expect(within(rootTodos!).getByText('Build Agents')).toBeInTheDocument()
+  expect(within(rootTodos!).getByText('Coordinate work')).toBeInTheDocument()
   expect(within(rootTodos!).queryByText('Run checks')).toBeNull()
-  expect(within(childTodos!).getByText('Verify lifecycle')).toBeInTheDocument()
   expect(within(childTodos!).getByText('Run checks')).toBeInTheDocument()
-  expect(
-    within(childTodos!).getByRole('img', { name: 'GPT 6 · Codex' })
-  ).toBeInTheDocument()
 })
 it('moves ended workers into the Earlier dropdown and out of Current', () => {
   const ended = {
@@ -438,7 +478,7 @@ it('flags an ended worker that filed no report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('No report')).toBeInTheDocument()
+  expect(screen.getByText('No final report')).toBeInTheDocument()
 })
 it('flags a missing report in the Earlier list too', () => {
   renderRow({
@@ -447,7 +487,7 @@ it('flags a missing report in the Earlier list too', () => {
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
-  expect(screen.getByText('No report')).toBeInTheDocument()
+  expect(screen.getByText('No final report')).toBeInTheDocument()
 })
 it('shows a Report chip titled after a final report', () => {
   renderRow({
@@ -459,16 +499,19 @@ it('shows a Report chip titled after a final report', () => {
   const chip = screen.getByText('Report')
   expect(chip).toHaveAttribute('title', 'Shipped the thing')
   expect(chip).toHaveAttribute('data-report', 'final')
-  expect(screen.queryByText('No report')).toBeNull()
+  expect(screen.queryByText('No final report')).toBeNull()
 })
-it('marks a partial report as neutral', () => {
+it('flags a partial report as missing a final report', () => {
   renderRow({
     ...session,
     children: [ended('a', { report: report('partial') }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
-  expect(screen.getByText('Report')).toHaveAttribute('data-report', 'partial')
+  expect(screen.getByText('No final report')).toHaveAttribute(
+    'data-report',
+    'missing'
+  )
 })
 it('shows no report marker while the report is unknown', () => {
   renderRow({
