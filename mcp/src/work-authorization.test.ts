@@ -75,6 +75,7 @@ describe('production work mutation authorization', () => {
       'CODEX_THREAD_ID',
       'CODEX_SESSION_ID',
       'CLAUDE_SESSION_ID',
+      'CLAUDE_CODE_SESSION_ID',
       'MUSE_SESSION_ID',
     ])
       vi.stubEnv(key, '')

@@ -18,6 +18,7 @@ function clearNativeEnvironment() {
     'CODEX_THREAD_ID',
     'CODEX_SESSION_ID',
     'CLAUDE_SESSION_ID',
+    'CLAUDE_CODE_SESSION_ID',
     'MUSE_SESSION_ID',
   ])
     vi.stubEnv(key, undefined)
@@ -107,6 +108,14 @@ describe('native work session identity', () => {
     vi.stubEnv('CLAUDE_SESSION_ID', 'claude-native')
     expect(withWorkSession(undefined, nativeWorkSessionKey)).toBe(
       'claude-native'
+    )
+  })
+
+  it('binds the session id Claude Code exports to its MCP servers', () => {
+    clearNativeEnvironment()
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-code-native')
+    expect(withWorkSession(undefined, nativeWorkSessionKey)).toBe(
+      'claude-code-native'
     )
   })
 })
