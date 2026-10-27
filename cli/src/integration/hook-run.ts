@@ -44,9 +44,6 @@ export function delegationDenial(payload: unknown): string | null {
     : null
 }
 
-const DELEGATE_CLIS = new Set(
-  Object.values(HARNESS_LAUNCH_PROFILES).flatMap((profile) => profile.binaries)
-)
 const WRAPPERS = new Set([
   'env',
   'nohup',
@@ -61,7 +58,6 @@ const WRAPPERS = new Set([
   'xargs',
 ])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash'])
-const PROBES = new Set(['--help', '-h', '--version', '-V'])
 
 // Only the program each simple command runs is checked, so quoted text that
 // merely mentions a delegate CLI (grep, echo, commit messages) is allowed.
@@ -95,11 +91,19 @@ function launchesDelegate(source: string, depth = 0): boolean {
       const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg))
       return flag >= 0 && launchesDelegate(args[flag + 1] ?? '', depth + 1)
     }
-    if (!DELEGATE_CLIS.has(name) || args.some((arg) => PROBES.has(arg)))
-      return false
-    if (name === 'codex') return args.includes('exec') || args.includes('e')
-    if (name === 'opencode') return args.includes('run')
-    return true
+    const profile = Object.values(HARNESS_LAUNCH_PROFILES).find((entry) =>
+      entry.binaries.includes(name)
+    )
+    if (!profile) return false
+    return ![
+      profile.probes.help,
+      profile.probes.version,
+      ...profile.probes.readOnly,
+    ].some(
+      (probe) =>
+        probe.length === args.length &&
+        probe.every((arg, index) => arg === args[index])
+    )
   })
 }
 

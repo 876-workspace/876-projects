@@ -33,6 +33,24 @@ const commands: [HarnessId, string[]][] = [
 ]
 
 describe('catalog headless commands', () => {
+  it.each([
+    ['claude', 'mcp list', "-p 'Fix auth'"],
+    ['codex', 'features list', "exec 'Fix auth'"],
+    ['opencode', 'models', "run 'Fix auth'"],
+    ['cline', 'version', "'Fix auth'"],
+    ['agy', 'models', "--print 'Fix auth'"],
+    ['command-code', '--list-models', "-p 'Fix auth'"],
+    ['muse', 'config status', "exec 'Fix auth'"],
+  ])(
+    'allows %s read-only probes but denies agent starts',
+    (binary, probe, launch) => {
+      const deny = (command: string) =>
+        delegationDenial({ tool_name: 'Bash', tool_input: { command } })
+      expect(deny(`${binary} ${probe}`)).toBeNull()
+      expect(deny(`${binary} ${launch}`)).not.toBeNull()
+      expect(deny(`${binary} ${launch} --help`)).not.toBeNull()
+    }
+  )
   it.each(commands)(
     'builds and tracks %s without changing flag values',
     (id, command) => {
