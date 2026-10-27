@@ -22,12 +22,12 @@ work, stop and report why.
 
 ## Naming
 
-| Concept                  | User-facing                      | Code                                              |
-| ------------------------ | -------------------------------- | ------------------------------------------------- |
-| Agent activity           | **Agents** (page title "Agents") | `agent-sessions`, `AgentSession`                  |
-| One agent's tracked work | agent session                    | `AgentSession` (backed by `Execution`)            |
-| Orchestrator → sub-agent | orchestrator / workers           | `parentId`, `rootId`, `depth`                     |
-| Goal                | **Goal** / Goals                 | DB, API routes, SDK, permissions keep `goal` |
+| Concept                  | User-facing                      | Code                                         |
+| ------------------------ | -------------------------------- | -------------------------------------------- |
+| Agent activity           | **Agents** (page title "Agents") | `agent-sessions`, `AgentSession`             |
+| One agent's tracked work | agent session                    | `AgentSession` (backed by `Execution`)       |
+| Orchestrator → sub-agent | orchestrator / workers           | `parentId`, `rootId`, `depth`                |
+| Goal                     | **Goal** / Goals                 | DB, API routes, SDK, permissions keep `goal` |
 
 ## Agent sessions (W1 API, W2 MCP, W3 UI)
 

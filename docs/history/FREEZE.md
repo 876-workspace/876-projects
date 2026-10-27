@@ -5,7 +5,7 @@ Frozen: 2026-10-20
 
 ## Current development
 
-`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [shared contract](plans/2026-10-24-agents-docs-v2/contract.md) for verified source findings and outstanding execution prerequisites.
+`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [shared contract](docs/architecture/agents-docs-v2-contract.md) for verified source findings and outstanding execution prerequisites.
 
 The October 2026 freeze and extraction record below remains historical evidence. Reactivation does not restore production automation, apply migrations, or change deployed services. The original monorepo remains focused on Invoice.
 
@@ -50,9 +50,7 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `docs/architecture/projects-plan-workspace.md`
 - `docs/architecture/projects-progressive-documentation.md`
 - `docs/architecture/projects-runtime-retention.md`
-- `docs/delivery/events-account-foundation/projects-issues.md`
-- `docs/delivery/projects-mobile-ios-design/briefs/codex/2026-09-29-data-layer-and-format.md`
-- `docs/delivery/projects-mobile-ios-design/briefs/sub-agent/2026-09-29-advisor-branch-sync.md`
+- `docs/projects/events-foundation-issues.md`
 - `docs/delivery/projects-mobile-ios-design/plan.md`
 - `docs/delivery/projects-mobile-ios-design/projects-issues.md`
 - `docs/projects/authorization-planes.md`
@@ -65,7 +63,6 @@ Projects app, API, MCP, execution runtimes and AI branding, with product-owned d
 - `plans/sep/16-projects-mobile/00-local-environment-preflight.md`
 - `plans/sep/16-projects-mobile/01-react-native-expo-docs-and-ai-guardrails.md`
 - `plans/sep/16-projects-mobile/02-single-branch-execution.md`
-- `plans/sep/16-projects-mobile/HANDOFF-2026-09-17-reboot.md`
 - `plans/sep/16-projects-mobile/README.md`
 - `plans/sep/16-projects-mobile/local-muse-codex-plan.md`
 - `plans/sep/16-projects-mobile/orchestrator-plan.md`

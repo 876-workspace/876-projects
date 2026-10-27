@@ -25,14 +25,14 @@ No model calls are needed to collect or display presence.
 
 ## Workflow taxonomy
 
-| Workflow | Run | Executions | RunTasks / rendering |
-| --- | --- | --- | --- |
-| Solo | One Issue attempt | One root | Root's own tasks and card |
-| Parallel orchestration | One shared Run | Root plus parent-linked workers | Tasks owned by their assignees; one root card |
-| Sequential chain | One shared Run | Root plus sequential workers | Execution order forms a timeline inside the root |
-| Dynamic fan-out | One shared Run | Workers may create descendants | Preserve immediate parents; all remain inside the root |
-| Cross-harness delegation | Same Run | Launcher-created child with scoped credentials | Child's harness/model/tasks; one root card |
-| Machine/cloud handoff | Same attempt unless scope changes | Successor Execution with explicit provenance | Future device identity; history remains on Run |
+| Workflow                 | Run                               | Executions                                     | RunTasks / rendering                                   |
+| ------------------------ | --------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
+| Solo                     | One Issue attempt                 | One root                                       | Root's own tasks and card                              |
+| Parallel orchestration   | One shared Run                    | Root plus parent-linked workers                | Tasks owned by their assignees; one root card          |
+| Sequential chain         | One shared Run                    | Root plus sequential workers                   | Execution order forms a timeline inside the root       |
+| Dynamic fan-out          | One shared Run                    | Workers may create descendants                 | Preserve immediate parents; all remain inside the root |
+| Cross-harness delegation | Same Run                          | Launcher-created child with scoped credentials | Child's harness/model/tasks; one root card             |
+| Machine/cloud handoff    | Same attempt unless scope changes | Successor Execution with explicit provenance   | Future device identity; history remains on Run         |
 
 Every non-root Execution belongs to its root's Run.
 Delegation never creates a fresh Issue or unrelated Run.
@@ -129,12 +129,12 @@ Authenticated session API traffic is activity; transcript telemetry is not.
 Reading the dashboard must not refresh the displayed agent's timestamp.
 UI clocks may age an existing snapshot but cannot establish completion.
 
-| Age since server activity | State | Placement |
-| --- | --- | --- |
-| Less than 2 minutes | Live / active | Live |
-| 2 to less than 15 minutes | Quiet / idle | Live |
+| Age since server activity  | State          | Placement                 |
+| -------------------------- | -------------- | ------------------------- |
+| Less than 2 minutes        | Live / active  | Live                      |
+| 2 to less than 15 minutes  | Quiet / idle   | Live                      |
 | 15 to less than 60 minutes | Lost / stalled | Runs, or collapsed Recent |
-| 60 minutes or more | Auto-ended | Runs |
+| 60 minutes or more         | Auto-ended     | Runs                      |
 
 The two existing thresholds stay compatible with `agentSessionState`.
 The auto-end threshold is one hour, measured from last real server activity.
@@ -158,18 +158,18 @@ Phase 1 uses Runs/history rather than adding another Recent data store.
 
 Fixed display vocabulary:
 
-| Stage | Derivation |
-| --- | --- |
-| Planning | First plan or explicit planning claim before edits |
-| Researching | Observed research activity in authorized work context |
-| Designing | Design artifact work or declared design step |
-| Implementing | First edit / implementation task |
-| Verifying | Observed checks on work already started |
-| Reviewing | Review assignment or observed review workflow |
-| Shipping | Authorized release/publish operation |
-| Waiting on you | Explicit request for user input |
-| Blocked | Owning service error/dependency or declared blocker |
-| Done | Explicit successful terminal outcome only |
+| Stage          | Derivation                                            |
+| -------------- | ----------------------------------------------------- |
+| Planning       | First plan or explicit planning claim before edits    |
+| Researching    | Observed research activity in authorized work context |
+| Designing      | Design artifact work or declared design step          |
+| Implementing   | First edit / implementation task                      |
+| Verifying      | Observed checks on work already started               |
+| Reviewing      | Review assignment or observed review workflow         |
+| Shipping       | Authorized release/publish operation                  |
+| Waiting on you | Explicit request for user input                       |
+| Blocked        | Owning service error/dependency or declared blocker   |
+| Done           | Explicit successful terminal outcome only             |
 
 Observed server workflow facts take precedence over agent declarations.
 Declarations fill gaps when the adapter cannot infer the stage.
