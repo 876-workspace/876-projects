@@ -129,3 +129,6 @@ plans/**/*-run.log
 
 # Claude Code personal settings — may contain credentials in allowed-command rules.
 .claude/settings.local.json
+
+# Immutable local MCP launcher builds
+mcp/.mcp-builds/

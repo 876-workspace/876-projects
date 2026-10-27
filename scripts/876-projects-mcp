@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build immutable snapshots so an existing server can continue loading chunks.
+set -uo pipefail
+
+app="${PROJECTS_MCP_DIR:-$HOME/projects/876-projects/mcp}"
+app="$(cd "$app" && pwd -P)" || exit 1
+export INIT_CWD="$PWD"
+builds="$app/.mcp-builds"
+lock="${XDG_RUNTIME_DIR:-/tmp}/876-projects-mcp-build.lock"
+mkdir -p "$builds" || exit 1
+
+stale() {
+  [[ ! -f "$builds/current/index.js" ]] ||
+    [[ -n "$(find "$app/src" "$app/../sdk/src" -name '*.ts' -newer "$builds/current/index.js" -print -quit 2>/dev/null)" ]]
+}
+if stale; then
+  (
+    flock -w 60 9 || exit 1
+    if stale; then
+      snapshot="$(mktemp -d "$builds/build.XXXXXXXX")" || exit 1
+      if (cd "$app" && pnpm --silent exec tsup --out-dir "$snapshot"); then
+        ln -s "${snapshot##*/}" "$builds/current.next.$$" &&
+          mv -Tf "$builds/current.next.$$" "$builds/current"
+      else
+        rm -rf "$snapshot"
+        echo '876-projects-mcp: rebuild failed; using last build' >&2
+      fi
+    fi
+  ) 9>"$lock" >&2
+fi
+snapshot="$(readlink -f "$builds/current")"
+[[ -f "$snapshot/index.js" ]] || { echo '876-projects-mcp: no usable build' >&2; exit 1; }
+exec node --env-file-if-exists="$app/.env" --conditions=react-server "$snapshot/index.js" "$@"
