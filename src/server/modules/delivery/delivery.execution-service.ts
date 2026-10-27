@@ -28,6 +28,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
 import { resolveIssue } from '../issues/index.js'
+import { resolveWorkerTask } from '../run-tasks/index.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -284,6 +285,24 @@ export async function createExecution(
   const tenantId = tenantResolution.data.id
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
+  const task = body.taskId
+    ? await resolveWorkerTask(
+        tenantId,
+        runId,
+        body.parentExecutionId,
+        body.taskId
+      )
+    : null
+  if (body.taskId && !task)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'taskId',
+        description:
+          'taskId must belong to the parent orchestrator in this Run.',
+      }),
+    }
+  body = { ...body, issueId: body.issueId ?? task?.issueId }
   const assignedIssue = body.issueId
     ? await resolveIssue(tenantId, body.issueId)
     : null
@@ -398,6 +417,7 @@ export async function createExecution(
       parentExecutionId,
       delegationDepth,
       harnessSessionId: body.harnessSessionId ?? null,
+      taskId: body.taskId ?? null,
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
       role: body.role,
@@ -466,6 +486,7 @@ function sameExecutionIntent(
   body: CreateExecutionBody
 ) {
   const fields = [
+    'taskId',
     'stepId',
     'briefId',
     'parentExecutionId',

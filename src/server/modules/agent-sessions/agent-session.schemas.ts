@@ -60,6 +60,11 @@ export const updateSchema = object({
     .array(
       object({
         title,
+        issueId: z.string().trim().min(1).optional(),
+        workerExecutionIds: z
+          .array(z.string().trim().min(1))
+          .max(50)
+          .optional(),
         status: enumValue('status', [
           'pending',
           'in_progress',

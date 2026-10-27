@@ -273,7 +273,9 @@ function agentUsage(out: CliOutput): number {
   )
   out.log(`  <harness>: ${Object.keys(HARNESS_LAUNCH_PROFILES).join('|')}`)
   out.log('  --prompt <text> builds the catalog headless command')
-  out.log('  --issue <id> --brief <id> --role <role> (default implementer)')
+  out.log(
+    '  --issue <id> --brief <id> --task <id> --role <role> (default implementer)'
+  )
   out.log('  --capability <cap> (repeatable) --ttl <sec> (default 7200)')
   out.log('  --project <id> (project scope for the child)')
   out.log(
@@ -383,6 +385,7 @@ async function commandAgentRun(
             parentExecutionId,
             issueId,
             briefId: flagValue(flags, '--brief'),
+            taskId: flagValue(flags, '--task'),
             role: flagValue(flags, '--role'),
             capabilities: flagValues(flags, '--capability'),
             ttlSeconds,

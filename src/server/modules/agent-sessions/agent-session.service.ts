@@ -24,7 +24,7 @@ import {
   countExecutionStageEvents,
   readRunMilestones,
 } from '../delivery/index.js'
-import { createIssueInTransaction } from '../issues/index.js'
+import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import * as repository from './agent-session.repository.js'
 import { sessionTree, type SessionRow } from './agent-session.mapper.js'
@@ -157,6 +157,14 @@ async function replaceTasks(
   timestamp: bigint
 ) {
   const remaining = [...row.assignedTasks]
+  const workerIds = tasks.flatMap((task) => task.workerExecutionIds ?? [])
+  if (new Set(workerIds).size !== workerIds.length)
+    fail('projects/invalid-request')
+  if (
+    tasks.some((task) => task.workerExecutionIds !== undefined) &&
+    row.role !== 'orchestrator'
+  )
+    fail('projects/invalid-request')
   const kept: string[] = []
   // Prefer a newly active task; if several are new, the last one wins. The
   // session lock serializes concurrent plan replacements.
@@ -173,7 +181,19 @@ async function replaceTasks(
   const activePosition = (
     newlyActive.length ? newlyActive : activePositions
   ).at(-1)
-  for (const [position, task] of tasks.entries()) {
+  for (const [position, inputTask] of tasks.entries()) {
+    let task = inputTask
+    if (task.issueId) {
+      const issue = await resolveIssue(row.tenantId, task.issueId)
+      if (
+        !issue ||
+        issue.projectId !== row.run.projectId ||
+        issue.deletedAt ||
+        issue.archivedAt
+      )
+        return fail('projects/invalid-request')
+      task = { ...task, issueId: issue.id }
+    }
     const index = remaining.findIndex(
       (old) => normalized(old.title) === normalized(task.title)
     )
@@ -197,6 +217,7 @@ async function replaceTasks(
         where: { id: old.id },
         data: {
           title: task.title,
+          ...(task.issueId ? { issueId: task.issueId } : {}),
           status,
           position,
           startedAt,
@@ -223,7 +244,7 @@ async function replaceTasks(
           id,
           tenantId: row.tenantId,
           projectId: row.run.projectId,
-          issueId: row.assignedIssueId ?? row.run.issueId,
+          issueId: task.issueId ?? row.assignedIssueId ?? row.run.issueId,
           planId: null,
           goalKey: null,
           parentTaskId: null,
@@ -253,6 +274,19 @@ async function replaceTasks(
       if (!created) fail('agent-sessions/ended')
       kept.push(id)
     }
+    if (
+      task.workerExecutionIds !== undefined &&
+      !(await repository.replaceTaskWorkers(
+        tx,
+        row.tenantId,
+        row.runId,
+        row.id,
+        kept.at(-1)!,
+        task.workerExecutionIds,
+        timestamp
+      ))
+    )
+      fail('projects/invalid-request')
   }
   await tx.runTask.deleteMany({
     where: {
@@ -641,7 +675,13 @@ export function update(
         stage: input.stage,
         timestamp,
       })
-    if (input.tasks) await replaceTasks(tx, row, input.tasks, timestamp)
+    if (input.tasks)
+      await replaceTasks(
+        tx,
+        { ...row, role: input.identity?.role ?? row.role },
+        input.tasks,
+        timestamp
+      )
     return mapped(tx, tenantId, id)
   })
 }

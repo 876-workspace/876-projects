@@ -10,6 +10,7 @@ import {
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
+import { serializeTaskWorkers } from '../run-tasks/index.js'
 
 export const sessionInclude = {
   run: {
@@ -56,7 +57,8 @@ export function mapSession(
   row: SessionRow,
   rootId: string,
   now = Date.now(),
-  report: AgentSessionReport | null = null
+  report: AgentSessionReport | null = null,
+  executions: readonly SessionRow[] = []
 ): AgentSession {
   const sources = (row.identitySources ?? {}) as Record<
     string,
@@ -79,6 +81,17 @@ export function mapSession(
     title: task.title,
     status: taskStatus(task.status),
     position: task.position,
+    issueId: task.issueId,
+    ...serializeTaskWorkers(
+      executions.filter(
+        (worker) =>
+          worker.taskId === task.id &&
+          worker.tenantId === row.tenantId &&
+          worker.runId === row.runId &&
+          worker.parentExecutionId === row.id
+      ),
+      task.issueId
+    ),
   }))
   const endedAt = iso(row.finishedAt)
   const startedAt = iso(row.startedAt ?? row.createdAt)!
@@ -190,7 +203,8 @@ export function sessionTree(
           row,
           runRoots.get(row.runId)?.id ?? row.id,
           now,
-          reports.get(row.id) ?? null
+          reports.get(row.id) ?? null,
+          rows
         ),
         parentId: parentOf(row),
         stageHistory: stageHistories.get(row.id) ?? [],

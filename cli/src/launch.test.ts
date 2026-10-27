@@ -327,7 +327,11 @@ describe('launchAgent', () => {
         {
           harnessId: 'claude',
           command: ['true'],
-          tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+          tracked: {
+            runId: 'imprun_1',
+            parentExecutionId: 'agex_0',
+            taskId: 'itask_1',
+          },
           extraEnv:
             failure === 'invalid-env'
               ? { PROJECTS_EXECUTION_ID: 'override' }
@@ -342,6 +346,10 @@ describe('launchAgent', () => {
         expect(spawn).not.toHaveBeenCalled()
       } else {
         expect(outcome.error).toBe('spawn rejected')
+        expect(projects.createExecution).toHaveBeenCalledWith(
+          'imprun_1',
+          expect.objectContaining({ taskId: 'itask_1' })
+        )
         expect(projects.updateExecution).toHaveBeenLastCalledWith(
           'agex_child',
           expect.objectContaining({

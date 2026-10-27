@@ -80,6 +80,16 @@ export const sessionSchemas = {
       .array(
         z.object({
           title: text.max(300),
+          issueId: text
+            .optional()
+            .describe('Issue doing this task, in the same project.'),
+          workerExecutionIds: z
+            .array(text)
+            .max(50)
+            .optional()
+            .describe(
+              'Direct child executions doing this task. Omit to preserve links; [] detaches. Worker todos stay on the worker.'
+            ),
           status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
         })
       )

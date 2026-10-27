@@ -7,6 +7,14 @@ import {
 } from './run-task.attempt.repository.js'
 
 export type TaskRow = {
+  workerExecutions?: {
+    id: string
+    assignedIssueId: string | null
+    status: string
+    sessionStage: string | null
+    stepId: string | null
+    briefId: string | null
+  }[]
   content?: string | null
   activeForm?: string | null
   taskClass?: string | null
@@ -73,6 +81,7 @@ export async function listByIssue(
   const rows = await prisma.runTask.findMany({
     where: { tenantId, issueId },
     include: {
+      workerExecutions: { where: { tenantId }, orderBy: { id: 'asc' } },
       ...(runId
         ? {
             attempts: {
@@ -98,15 +107,18 @@ export async function retrieveTask(
 ): Promise<TaskRow | null> {
   const row = await prisma.runTask.findFirst({
     where: { tenantId, id },
-    include: runId
-      ? {
-          attempts: {
-            where: { tenantId, runId },
-            orderBy: [{ attemptNumber: 'desc' }],
-            take: 1,
-          },
-        }
-      : undefined,
+    include: {
+      workerExecutions: { where: { tenantId }, orderBy: { id: 'asc' } },
+      ...(runId
+        ? {
+            attempts: {
+              where: { tenantId, runId },
+              orderBy: [{ attemptNumber: 'desc' }],
+              take: 1,
+            },
+          }
+        : {}),
+    },
   })
   if (!row) return null
   return {
@@ -353,7 +365,13 @@ export async function listAttemptsByRun(
 ): Promise<TaskAttemptWithTaskRow[]> {
   const rows = await prisma.runTaskAttempt.findMany({
     where: { tenantId, runId },
-    include: { task: true },
+    include: {
+      task: {
+        include: {
+          workerExecutions: { where: { tenantId }, orderBy: { id: 'asc' } },
+        },
+      },
+    },
     orderBy: [{ task: { position: 'asc' } }, { attemptNumber: 'asc' }],
   })
   return rows as TaskAttemptWithTaskRow[]

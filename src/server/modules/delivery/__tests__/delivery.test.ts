@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
 const milestoneReader = vi.hoisted(() => vi.fn(async () => new Map()))
 const attemptReader = vi.hoisted(() => vi.fn(async () => new Map()))
+const workerTask = vi.hoisted(() => vi.fn())
+vi.mock('../../run-tasks/index.js', () => ({ resolveWorkerTask: workerTask }))
 vi.mock('../delivery.milestone-service.js', () => ({
   readRunMilestones: milestoneReader,
 }))
@@ -1013,6 +1015,53 @@ describe('executions', () => {
     )
   })
 
+  it('links a launched worker to its parent task, inheriting its issue and retaining Brief/Step links', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.createExecution.mockResolvedValue(executionRow())
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveStep.mockResolvedValue({ id: 'step', runId: 'imprun_1' })
+    repository.retrieveBrief.mockResolvedValue({
+      id: 'brief',
+      runId: 'imprun_1',
+    })
+    workerTask.mockResolvedValue({ id: 'task', issueId: 'iss_child' })
+    issuesMod.resolveIssue.mockResolvedValue({
+      id: 'iss_child',
+      projectId: runRow().projectId,
+    })
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      taskId: 'task',
+      parentExecutionId: 'parent',
+      stepId: 'step',
+      briefId: 'brief',
+    })
+    expect(result.error).toBeNull()
+    expect(workerTask).toHaveBeenCalledWith(
+      expect.any(String),
+      'imprun_1',
+      'parent',
+      'task'
+    )
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: 'task',
+        assignedIssueId: 'iss_child',
+        stepId: 'step',
+        briefId: 'brief',
+      })
+    )
+    workerTask.mockResolvedValue(null)
+    expect(
+      (
+        await executionService.createExecution('org_1', 'imprun_1', {
+          role: 'implementer',
+          taskId: 'foreign',
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+  })
+
   it('assigns a same-project issue to a child execution on the existing Run', async () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.createExecution.mockResolvedValue(executionRow())
@@ -1555,6 +1604,20 @@ describe('executions', () => {
     expect(repository.createExecution).not.toHaveBeenCalled()
   })
 
+  it('rejects a repeated sourceRef with a different task', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    workerTask.mockResolvedValue({ id: 'task-b', issueId: null })
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(
+      executionRow({ sourceRef: 'worker:1', taskId: 'task-a' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+      taskId: 'task-b',
+    })
+    expect(result.error?.code).toBe('projects/execution-source-conflict')
+  })
   it('returns the existing execution for a repeated sourceRef', async () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.retrieveExecutionBySourceRef.mockResolvedValue(
