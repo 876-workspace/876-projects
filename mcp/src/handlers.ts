@@ -1135,7 +1135,14 @@ export async function handleIssueUpdate(
     parsed.data.issue,
     input
   )
-  if (result.error !== null) return toolError(result.error)
+  if (result.error !== null) {
+    if (result.error.param === 'status' && result.error.description)
+      return toolError({
+        ...result.error,
+        message: `status: ${result.error.description}`,
+      })
+    return toolError(result.error)
+  }
 
   const lints =
     parsed.data.title !== undefined || parsed.data.description !== undefined

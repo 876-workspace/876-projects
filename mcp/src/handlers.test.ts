@@ -538,6 +538,25 @@ describe('handlers', () => {
     ).toBe(true)
   })
 
+  it('shows configured workflow keys in a status error', async () => {
+    vi.spyOn(client.issues, 'update').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/workflow-state-not-found',
+        message: 'Unknown state',
+        param: 'status',
+        description: 'Configured keys: todo, in-progress.',
+      },
+    } as never)
+    const result = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      status: 'in_review',
+    })
+    expect(textOf(result)).toContain(
+      'status: Configured keys: todo, in-progress.'
+    )
+  })
+
   it('issues_list forwards the workKind filter', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {

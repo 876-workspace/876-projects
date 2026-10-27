@@ -119,7 +119,7 @@ export const updateIssueBodySchema = z
     title: z.string().trim().min(1).max(300).optional(),
     summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),
-    status: issueStatusSchema.optional(),
+    status: z.string().trim().min(1).optional(),
     typeKey: z.string().trim().min(1).optional(),
     workKind: issueWorkKindSchema.nullable().optional(),
     goalId: z.string().trim().nullable().optional(),
