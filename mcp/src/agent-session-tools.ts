@@ -132,6 +132,8 @@ export function registerAgentSessionTools(
     changedPaths: 'Changed repository paths.',
     root: 'Subtree session id.',
     state: 'Session state filter.',
+    limit: 'Page size (default 25).',
+    startingAfter: 'Session ID cursor; returns the sessions after it.',
   }
   let workerSession =
     config.principal?.grant.executionId ??
