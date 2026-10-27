@@ -520,23 +520,76 @@ describe('handlers', () => {
     )
   })
 
-  it('issue_update structured output satisfies the tool output schema', async () => {
-    vi.spyOn(client.issues, 'update').mockResolvedValue({
-      data: mockIssue,
+  it('issue handlers return structured content matching their output schemas', async () => {
+    const issue = { ...mockIssue, title: 'Production release report' }
+    vi.spyOn(client.issues, 'create').mockResolvedValue({
+      data: issue,
       error: null,
     })
-    const { issueUpdateOutputSchema, issueCreateOutputSchema } =
-      await import('./schemas.js')
-    const result = await handleIssueUpdate(client, config, {
-      issue: 'CONSOLE-12',
-      title: 'x',
+    vi.spyOn(client.issues, 'update').mockResolvedValue({
+      data: issue,
+      error: null,
     })
-    expect(
-      issueUpdateOutputSchema.safeParse(result.structuredContent).success
-    ).toBe(true)
-    expect(
-      issueCreateOutputSchema.safeParse(result.structuredContent).success
-    ).toBe(true)
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: issue,
+      error: null,
+    })
+    vi.spyOn(client.comments, 'create').mockResolvedValue({
+      data: mockComment,
+      error: null,
+    })
+    vi.spyOn(client.comments, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [mockComment],
+        has_more: false,
+        total_count: 1,
+        url: '/comments',
+      },
+      error: null,
+    })
+    const schemas = await import('./schemas.js')
+    const results = [
+      [
+        schemas.issueCreateOutputSchema,
+        await handleIssueCreate(client, config, { title: issue.title }),
+      ],
+      [
+        schemas.issueUpdateOutputSchema,
+        await handleIssueUpdate(client, config, {
+          issue: 'CONSOLE-12',
+          title: issue.title,
+        }),
+      ],
+      [
+        schemas.issueGetOutputSchema,
+        await handleIssueGet(client, config, { issue: 'CONSOLE-12' }),
+      ],
+      [
+        schemas.issueCommentOutputSchema,
+        await handleIssueComment(
+          client,
+          { ...config, defaultUserId: 'usr_commenter' },
+          { issue: 'CONSOLE-12', body: 'A comment' }
+        ),
+      ],
+      [
+        schemas.issueCommentsOutputSchema,
+        await handleIssueComments(client, config, { issue: 'CONSOLE-12' }),
+      ],
+    ] as const
+    for (const [schema, result] of results) {
+      expect(result.isError).toBeUndefined()
+      // Equality also catches fields Zod would silently strip from JSON Schema output.
+      expect(schema.parse(result.structuredContent)).toEqual(
+        result.structuredContent
+      )
+    }
+    expect(results[0][1].structuredContent).toMatchObject({
+      lints: expect.arrayContaining([
+        expect.objectContaining({ severity: 'warning' }),
+      ]),
+    })
   })
 
   it('shows configured workflow keys in a status error', async () => {

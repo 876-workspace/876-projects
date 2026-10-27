@@ -1630,24 +1630,28 @@ export const deliveredGuidanceSchema = z.object({
   rules: z.array(z.string()),
 })
 
+const workLintOutputSchema = z.object({
+  code: z.string(),
+  severity: z.literal('warning'),
+  message: z.string(),
+  itemIndex: z.number().int().optional(),
+})
+
 export const issueCreateOutputSchema = z.object({
   guidance: deliveredGuidanceSchema.optional(),
   issue: issueSchema,
-  lints: z.array(
-    z.object({ code: z.string(), message: z.string() }).passthrough()
-  ),
+  lints: z.array(workLintOutputSchema),
 })
 
 export const issueUpdateOutputSchema = z.object({
   issue: issueSchema,
-  lints: z.array(
-    z.object({ code: z.string(), message: z.string() }).passthrough()
-  ),
+  lints: z.array(workLintOutputSchema),
 })
 
 export const issueCommentOutputSchema = z.object({
   guidance: deliveredGuidanceSchema.optional(),
   comment: commentSchema,
+  lints: z.array(workLintOutputSchema),
 })
 
 export const issueCommentsOutputSchema = z.object({
