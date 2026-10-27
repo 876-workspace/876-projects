@@ -1,5 +1,6 @@
 import {
   agentSessionState,
+  runStepSchema,
   type AgentSession,
   type AgentSessionStage,
   type AgentSessionOutcome,
@@ -8,9 +9,12 @@ import {
   type AgentSessionReport,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { serializeRunStep } from '../delivery/index.js'
 
 export const sessionInclude = {
-  run: { include: { issue: true } },
+  run: {
+    include: { issue: true, steps: { orderBy: { position: 'asc' as const } } },
+  },
   assignedIssue: true,
   assignedTasks: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.ExecutionInclude
@@ -89,6 +93,16 @@ export function mapSession(
     issueId: issue.id,
     issueKey: issue.identifier,
     runId: row.runId,
+    runSteps: row.run.steps.map((step) =>
+      runStepSchema.parse(
+        serializeRunStep({
+          ...step,
+          completionCriteria: runStepSchema.shape.completionCriteria.parse(
+            step.completionCriteria
+          ),
+        })
+      )
+    ),
     goalId: issue.goalId,
     title: assignmentTitle(row),
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
