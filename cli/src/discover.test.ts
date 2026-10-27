@@ -47,7 +47,6 @@ describe('discoverHarnesses', () => {
       'codex',
       'opencode',
       'cline',
-      'gemini',
       'agy',
     ])
     for (const detection of detections) {
@@ -117,10 +116,13 @@ describe('discoverHarnesses', () => {
 
   it('reports unreadable configs instead of guessing', async () => {
     const { homeDir, env } = await fixtureHome()
-    await mkdir(join(homeDir, '.gemini'), { recursive: true })
-    await writeFile(join(homeDir, '.gemini', 'settings.json'), '{not json')
+    await mkdir(join(homeDir, '.gemini', 'config'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+      '{not json'
+    )
     const detections = await discoverHarnesses(env)
-    const gemini = detections.find((detection) => detection.id === 'gemini')
+    const gemini = detections.find((detection) => detection.id === 'agy')
     expect(gemini?.installed).toBe(true)
     expect(gemini?.projectsMcp).toBe('unreadable')
   })

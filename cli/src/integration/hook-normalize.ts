@@ -3,14 +3,14 @@
  * payload fields differently; hooks only ever see the normalized shape.
  */
 export type HookHarness =
-  'claude-code' | 'codex' | 'opencode' | 'cursor' | 'gemini-cli'
+  'claude-code' | 'codex' | 'opencode' | 'cursor' | 'agy'
 
 export const HOOK_HARNESSES: HookHarness[] = [
   'claude-code',
   'codex',
   'opencode',
   'cursor',
-  'gemini-cli',
+  'agy',
 ]
 
 export type HookEvent =
@@ -27,7 +27,16 @@ export type HookEvent =
       transcriptPath?: string
     }
   | { kind: 'prompt'; nativeId: string; prompt: string }
-  | { kind: 'identity'; nativeId: string; model?: string; effort?: string; version?: string; role?: string; agentId?: string; transcriptPath?: string }
+  | {
+      kind: 'identity'
+      nativeId: string
+      model?: string
+      effort?: string
+      version?: string
+      role?: string
+      agentId?: string
+      transcriptPath?: string
+    }
   | {
       kind: 'tool'
       nativeId: string
@@ -61,12 +70,9 @@ const str = (v: unknown): string | undefined =>
 function canonicalEvent(event: string): string {
   const key = event.toLowerCase().replace(/[^a-z]/g, '')
   const alias: Record<string, string> = {
-    aftertool: 'posttooluse',
-    precompress: 'precompact',
     sessiondeleted: 'sessionend',
     sessioncreated: 'sessionstart',
     toolexecuteafter: 'posttooluse',
-    beforeagent: 'userpromptsubmit',
   }
   return alias[key] ?? key
 }
@@ -77,6 +83,29 @@ export function normalizeHookPayload(
   payload: unknown
 ): HookEvent {
   const p = rec(payload)
+  // antigravity.google/docs/hooks.md, verified 2026-10-27.
+  // Stop ends an invocation, not the conversation; no native end/child hooks.
+  if (harness === 'agy') {
+    const nativeId = str(p.conversationId)
+    if (!nativeId) return { kind: 'ignore' }
+    const model = str(p.modelName)
+    if (event === 'SessionStart')
+      return { kind: 'session-start', nativeId, model }
+    if (event === 'PreInvocation' || event === 'Stop')
+      return { kind: 'identity', nativeId, model }
+    const tool = rec(p.toolCall)
+    const toolName = str(tool.name)
+    if (event === 'PostToolUse' && toolName && !p.error)
+      return {
+        kind: 'tool',
+        nativeId,
+        model,
+        toolName,
+        toolInput: tool.args,
+        toolResponse: undefined,
+      }
+    return { kind: 'ignore' }
+  }
   const nativeId =
     str(p.session_id) ??
     str(p.sessionId) ??
@@ -86,7 +115,11 @@ export function normalizeHookPayload(
   const model = str(p.model) ?? str(rec(p.model).id) ?? str(p.model_id)
   // Claude's effective effort is an object; generic adapters may supply a string.
   // code.claude.com/docs/en/hooks#common-input-fields, verified 2026-10-25.
-  const effort = str(rec(p.effort).level) ?? str(p.reasoning_effort) ?? str(p.effort) ?? str(p.reasoningEffort)
+  const effort =
+    str(rec(p.effort).level) ??
+    str(p.reasoning_effort) ??
+    str(p.effort) ??
+    str(p.reasoningEffort)
   // Payloads often omit the model; the transcript records the exact id per turn.
   const transcriptPath = str(p.transcript_path) ?? str(p.transcriptPath)
   switch (canonicalEvent(event)) {
@@ -99,7 +132,9 @@ export function normalizeHookPayload(
         effort,
         ...(str(p.harness_version) ? { version: str(p.harness_version) } : {}),
         ...(str(p.prompt) ? { prompt: str(p.prompt) } : {}),
-        ...(str(p.parent_session_id) ? { parentNativeId: str(p.parent_session_id) } : {}),
+        ...(str(p.parent_session_id)
+          ? { parentNativeId: str(p.parent_session_id) }
+          : {}),
         ...(str(p.role) ? { role: str(p.role) } : {}),
         ...(transcriptPath ? { transcriptPath } : {}),
       }
@@ -107,13 +142,18 @@ export function normalizeHookPayload(
       return str(p.prompt)
         ? { kind: 'prompt', nativeId, prompt: str(p.prompt)! }
         : { kind: 'ignore' }
-    case 'beforemodel':
-      return { kind: 'identity', nativeId, model: str(rec(p.llm_request).model) }
     case 'postmodelswitch':
       return { kind: 'identity', nativeId, model: str(p.to_model) }
     case 'stop':
       return model || effort || transcriptPath
-        ? { kind: 'identity', nativeId, model, effort, agentId: str(p.agent_id), ...(transcriptPath ? { transcriptPath } : {}) }
+        ? {
+            kind: 'identity',
+            nativeId,
+            model,
+            effort,
+            agentId: str(p.agent_id),
+            ...(transcriptPath ? { transcriptPath } : {}),
+          }
         : { kind: 'ignore' }
     case 'posttooluse': {
       const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
@@ -133,9 +173,8 @@ export function normalizeHookPayload(
     }
     case 'subagentstart':
     case 'subagentstop': {
-      const agentId =
-        str(p.agent_id) ?? str(p.subagent_id) ?? str(p.subagentId)
-      if (!agentId || harness === 'gemini-cli') return { kind: 'ignore' }
+      const agentId = str(p.agent_id) ?? str(p.subagent_id) ?? str(p.subagentId)
+      if (!agentId) return { kind: 'ignore' }
       return {
         kind:
           canonicalEvent(event) === 'subagentstart'
@@ -196,8 +235,7 @@ export function mapNativeTodos(
   if (!NATIVE_TODO_TOOLS.includes(bare)) return null
   const input = rec(toolInput)
   const list = [input.todos, input.plan, input.items].find(Array.isArray) as
-    | unknown[]
-    | undefined
+    unknown[] | undefined
   if (!list) return null
   const out: MappedTodo[] = []
   for (const raw of list) {
@@ -253,7 +291,10 @@ export function applyTaskTool(
     const title = (str(task.subject) ?? str(input.subject))?.slice(0, 300)
     if (!title) return null
     const id =
-      taskId(task.id) ?? taskId(result.taskId) ?? taskId(result.id) ?? String(list.length + 1)
+      taskId(task.id) ??
+      taskId(result.taskId) ??
+      taskId(result.id) ??
+      String(list.length + 1)
     return [
       ...list.filter((entry) => entry.id !== id),
       { id, title, status: 'pending' as const },
@@ -307,7 +348,16 @@ export function extractSessionId(response: unknown, depth = 0): string | null {
   const r = rec(response)
   const direct = str(r.sessionId)
   if (direct) return direct
-  for (const key of ['structuredContent', 'structured_content', 'content', 'llmContent', 'text', 'result', 'output', 'data']) {
+  for (const key of [
+    'structuredContent',
+    'structured_content',
+    'content',
+    'llmContent',
+    'text',
+    'result',
+    'output',
+    'data',
+  ]) {
     const id = extractSessionId(r[key], depth + 1)
     if (id) return id
   }

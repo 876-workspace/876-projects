@@ -2,10 +2,7 @@ import { join } from 'node:path'
 
 import type { HostEnvironment } from '../env.js'
 import type { HarnessAdapter, HarnessDetection, HarnessId } from '../harness.js'
-import {
-  registrationStatus,
-  type RegistrationState,
-} from '../registration.js'
+import { registrationStatus, type RegistrationState } from '../registration.js'
 import { fileExists, findBinary, readTextFile } from './shared.js'
 
 async function configStatus(
@@ -42,10 +39,6 @@ export function opencodeConfigPaths(env: HostEnvironment): string[] {
     join(env.homeDir, '.config', 'opencode', 'opencode.json'),
     join(env.homeDir, '.config', 'opencode', 'opencode.jsonc'),
   ]
-}
-
-export function geminiConfigPaths(env: HostEnvironment): string[] {
-  return [join(env.homeDir, '.gemini', 'settings.json')]
 }
 
 export function agyConfigPaths(env: HostEnvironment): string[] {
@@ -203,33 +196,6 @@ export const clineAdapter: HarnessAdapter = {
   },
 }
 
-export const geminiAdapter: HarnessAdapter = {
-  id: 'gemini',
-  displayName: 'Gemini CLI',
-  async detect(env: HostEnvironment): Promise<HarnessDetection> {
-    const configPaths = geminiConfigPaths(env)
-    const evidence: string[] = []
-    const binary = await findBinary(env, ['gemini'])
-    if (binary) evidence.push(binary)
-    for (const path of configPaths) {
-      if (await fileExists(path)) evidence.push(path)
-    }
-    const installed = evidence.length > 0
-    const status = installed
-      ? await configStatus(configPaths, 'gemini')
-      : { state: 'not-installed' as const, detail: undefined }
-    return {
-      id: 'gemini',
-      displayName: 'Gemini CLI',
-      installed,
-      evidence,
-      configPaths,
-      projectsMcp: status.state,
-      detail: status.detail,
-    }
-  },
-}
-
 export const agyAdapter: HarnessAdapter = {
   id: 'agy',
   displayName: 'Antigravity',
@@ -262,6 +228,5 @@ export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
   codexAdapter,
   opencodeAdapter,
   clineAdapter,
-  geminiAdapter,
   agyAdapter,
 ]

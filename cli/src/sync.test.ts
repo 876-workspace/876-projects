@@ -99,7 +99,10 @@ describe('syncHarness', () => {
       other: { type: 'remote', url: 'https://example.com' },
       '876-projects': {
         type: 'local',
-        command: [CANONICAL_PROJECTS_MCP.command, ...CANONICAL_PROJECTS_MCP.args],
+        command: [
+          CANONICAL_PROJECTS_MCP.command,
+          ...CANONICAL_PROJECTS_MCP.args,
+        ],
         enabled: true,
       },
     })
@@ -125,7 +128,10 @@ describe('syncHarness', () => {
     )
     expect(written.theme).toBe('dark')
     expect(written.mcpServers.other).toEqual({ command: 'other' })
-    expect(written.mcpServers['876-projects']).toEqual({ command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args })
+    expect(written.mcpServers['876-projects']).toEqual({
+      command: CANONICAL_PROJECTS_MCP.command,
+      args: CANONICAL_PROJECTS_MCP.args,
+    })
     // Backup of the pre-sync config exists.
     const backup = JSON.parse(
       await readFile(join(homeDir, '.claude.json.876-backup'), 'utf8')
@@ -135,9 +141,9 @@ describe('syncHarness', () => {
 
   it('is idempotent on repeat runs', async () => {
     const { binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'gemini')
-    expect((await syncHarness(env, 'gemini')).action).toBe('configured')
-    expect((await syncHarness(env, 'gemini')).action).toBe('already-configured')
+    await installBinary(binDir, 'agy')
+    expect((await syncHarness(env, 'agy')).action).toBe('configured')
+    expect((await syncHarness(env, 'agy')).action).toBe('already-configured')
   })
 
   it('registers Antigravity through its global MCP config', async () => {
@@ -150,7 +156,10 @@ describe('syncHarness', () => {
         'utf8'
       )
     )
-    expect(written.mcpServers['876-projects']).toEqual({ command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args })
+    expect(written.mcpServers['876-projects']).toEqual({
+      command: CANONICAL_PROJECTS_MCP.command,
+      args: CANONICAL_PROJECTS_MCP.args,
+    })
     expect((await syncHarness(env, 'agy')).action).toBe('already-configured')
   })
 
@@ -163,7 +172,9 @@ describe('syncHarness', () => {
     const text = await readFile(join(homeDir, '.codex', 'config.toml'), 'utf8')
     expect(text).toContain('model = "gpt"')
     expect(text).toContain('[mcp_servers."876-projects"]')
-    expect(text).toContain(`command = ${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`)
+    expect(text).toContain(
+      `command = ${JSON.stringify(CANONICAL_PROJECTS_MCP.command)}`
+    )
   })
 
   it('refuses disabled entries without force and rewrites with force', async () => {
@@ -204,9 +215,12 @@ describe('syncHarness', () => {
     const repaired = await syncHarness(env, 'claude')
     expect(repaired.action).toBe('configured')
     expect(repaired.detail).toMatch(/^repaired: /)
-    expect(JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']).toEqual(
-      { command: CANONICAL_PROJECTS_MCP.command, args: CANONICAL_PROJECTS_MCP.args }
-    )
+    expect(
+      JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']
+    ).toEqual({
+      command: CANONICAL_PROJECTS_MCP.command,
+      args: CANONICAL_PROJECTS_MCP.args,
+    })
   })
 
   it('respects a custom launcher that works from any directory', async () => {
@@ -215,12 +229,17 @@ describe('syncHarness', () => {
     await installBinary(binDir, 'my-launcher')
     const path = join(homeDir, '.claude.json')
     const custom = { command: join(binDir, 'my-launcher'), args: [] }
-    await writeFile(path, JSON.stringify({ mcpServers: { '876-projects': custom } }))
+    await writeFile(
+      path,
+      JSON.stringify({ mcpServers: { '876-projects': custom } })
+    )
     expect((await syncHarness(env, 'claude')).action).toBe('already-configured')
     expect(
       (await syncAllHarnesses(env, { repairOnly: true })).harnesses
     ).toEqual([])
-    expect(JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']).toEqual(custom)
+    expect(
+      JSON.parse(await readFile(path, 'utf8')).mcpServers['876-projects']
+    ).toEqual(custom)
   })
 
   it('never writes on dry-run', async () => {
@@ -235,12 +254,15 @@ describe('syncHarness', () => {
 
   it('fails closed on unparseable configs without writing', async () => {
     const { homeDir, env } = await fixtureHome()
-    await mkdir(join(homeDir, '.gemini'), { recursive: true })
-    await writeFile(join(homeDir, '.gemini', 'settings.json'), '{nope')
-    const result = await syncHarness(env, 'gemini')
+    await mkdir(join(homeDir, '.gemini', 'config'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+      '{nope'
+    )
+    const result = await syncHarness(env, 'agy')
     expect(result.action).toBe('failed')
     const text = await readFile(
-      join(homeDir, '.gemini', 'settings.json'),
+      join(homeDir, '.gemini', 'config', 'mcp_config.json'),
       'utf8'
     )
     expect(text).toBe('{nope')

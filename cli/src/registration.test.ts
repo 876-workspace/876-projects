@@ -18,7 +18,7 @@ function codexConfig(command: string, args: string[]): string {
 }
 
 describe('registrationStatus', () => {
-  it.each(['claude', 'gemini', 'cline', 'agy'] as const)(
+  it.each(['claude', 'cline', 'agy'] as const)(
     'checks the actual enabled server entry for %s',
     (harness) => {
       const entry = canonicalEntry(false)

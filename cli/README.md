@@ -87,8 +87,20 @@ MCP registration; adapters translate it into each harness's native format.
 
 ## Supported harnesses
 
-Claude Code, Codex, OpenCode, Cline, Gemini CLI, Antigravity (`agy`).
+Claude Code, Codex, OpenCode, Cline, Antigravity (`agy`).
 Detection combines CLI binary presence with known config paths;
 registration checks are name-based and version-tolerant by design.
 Antigravity uses the global `~/.gemini/config/mcp_config.json`
 (`mcpServers` key, also managed by `agy mcp`).
+Setup installs its named `eight76` hook group in `~/.gemini/config/hooks.json`.
+SessionStart injects the existing execution ID; PreInvocation and Stop observe
+model identity. Antigravity has no documented native todo, child lifecycle,
+compaction or conversation-end hook: use `session_update` and `session_end`;
+tracked launches supply the worker protocol and reconcile process termination.
+`GEMINI.md` remains supported alongside `AGENTS.md`.
+
+```bash
+eight76 setup --dry-run
+eight76 agent run agy --run <runId> --parent-execution <execId> \
+  --issue <issueId> -- agy --print "Implement the assigned issue" --model <model> --effort high
+```
