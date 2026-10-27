@@ -1,5 +1,44 @@
 import { z } from 'zod'
 
+/**
+ * Non-enumerable marker attached to parsed tool input when the lenient
+ * coercion layer changed it, so the call log can report coercion without
+ * ever serializing it to a client.
+ */
+export const INPUT_COERCED: unique symbol = Symbol(
+  '876.projects.input-coerced'
+)
+
+function equalValues(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== typeof b) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false
+    return a.every((value, index) => equalValues(value, b[index]))
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const keysA = Object.keys(a)
+    const keysB = Object.keys(b)
+    if (keysA.length !== keysB.length) return false
+    return keysA.every((key) =>
+      equalValues(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key]
+      )
+    )
+  }
+  return false
+}
+
+export function wasInputCoerced(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as Record<PropertyKey, unknown>)[INPUT_COERCED] === true
+  )
+}
+
 /** Normalize aliases and scalar shorthand before validating the advertised schema. */
 export function normalizeInput(value: unknown, schema: z.ZodType): unknown {
   if (
