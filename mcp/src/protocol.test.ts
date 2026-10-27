@@ -143,4 +143,21 @@ describe('protocol era compatibility', () => {
 
     await client.close()
   })
+
+  it('returns actionable validation errors for issue and session tools', async () => {
+    const client = createProtocolClient({ pin: '2026-07-28' })
+    await client.connect(createTransport())
+
+    for (const [name, args, field] of [
+      ['issue_get', { ref: 42 }, 'ref'],
+      ['session_update', { stage: 'unknown' }, 'stage'],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toMatch(
+        new RegExp(`${field}.*(expected|accepted values).*e\\.g\\.`)
+      )
+    }
+    await client.close()
+  })
 })
