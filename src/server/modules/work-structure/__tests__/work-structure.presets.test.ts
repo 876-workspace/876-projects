@@ -107,6 +107,7 @@ describe('software-development preset', () => {
     expect(byKey.get('subtask')).toBe(0)
     expect(byKey.get('task')).toBe(1)
     expect(byKey.get('bug')).toBe(1)
+    expect(byKey.get('feature')).toBe(2)
     expect(byKey.has('goal')).toBe(false)
   })
 })
@@ -135,7 +136,10 @@ describe('business-operations preset', () => {
   it('uses tasks without a duplicate Goal issue type', () => {
     const preset = getWorkStructurePreset('business-operations')
 
-    expect(preset?.workItemTypes.map((type) => type.key)).toEqual(['task'])
+    expect(preset?.workItemTypes.map((type) => type.key)).toEqual([
+      'task',
+      'feature',
+    ])
   })
 })
 
@@ -152,5 +156,39 @@ describe('getWorkStructurePreset', () => {
   it('names every preset for display', () => {
     for (const preset of workStructurePresets)
       expect(preset.name.trim().length).toBeGreaterThan(0)
+  })
+})
+
+describe('level-2 Feature type seed', () => {
+  it('seeds a non-default Feature type above Task so Tasks can have a parent', () => {
+    for (const preset of workStructurePresets) {
+      const feature = preset?.workItemTypes.find(
+        (type) => type.key === 'feature'
+      )
+      const task = preset?.workItemTypes.find((type) => type.key === 'task')
+
+      expect(feature).toMatchObject({
+        name: 'Feature',
+        hierarchyLevel: 2,
+        isDefault: false,
+      })
+      expect(feature!.hierarchyLevel).toBeGreaterThan(task!.hierarchyLevel)
+    }
+  })
+
+  it('ships an additive, idempotent migration for existing tenants', async () => {
+    const { readFileSync } = await import('node:fs')
+    const sql = readFileSync(
+      new URL(
+        '../../../../../prisma/migrations/20261029003000_work_item_type_feature/migration.sql',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    expect(sql).toContain("'feature', 'Feature'")
+    expect(sql).toContain('NOT EXISTS')
+    expect(sql).toContain('ON CONFLICT ("tenant_id", "key") DO NOTHING')
+    expect(sql).not.toMatch(/^\s*(UPDATE|DELETE|DROP|ALTER)\b/im)
   })
 })

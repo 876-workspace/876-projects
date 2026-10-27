@@ -57,6 +57,15 @@ const softwareDevelopment: WorkStructurePreset = {
       isDefault: false,
       position: 2,
     },
+    {
+      key: 'feature',
+      name: 'Feature',
+      iconKey: 'layers',
+      color: '#7c3aed',
+      hierarchyLevel: 2,
+      isDefault: false,
+      position: 3,
+    },
   ],
   workflowStates: [
     {
@@ -124,6 +133,15 @@ const businessOperations: WorkStructurePreset = {
       hierarchyLevel: 1,
       isDefault: true,
       position: 0,
+    },
+    {
+      key: 'feature',
+      name: 'Feature',
+      iconKey: 'layers',
+      color: '#7c3aed',
+      hierarchyLevel: 2,
+      isDefault: false,
+      position: 1,
     },
   ],
   workflowStates: [
