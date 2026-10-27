@@ -1,4 +1,5 @@
 import { createAgentSessionsResource } from './resources/agent-sessions.js'
+import { createAgentConfigurationResource } from './resources/agent-configuration.js'
 import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
 import { createModulesResource } from './resources/modules.js'
@@ -65,6 +66,7 @@ export function create876ProjectsClient(options: ClientOptions) {
   const runtime = buildRuntime(options)
   return {
     auth: createProjectsAuthResource(runtime),
+    agentConfiguration: createAgentConfigurationResource(runtime),
     host: createHostResources(runtime),
     teams: createTeamsResource(runtime),
     docsTeamspaces: createDocsTeamspacesResource(runtime),

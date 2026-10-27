@@ -24,6 +24,21 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
+  it('does not advertise archive settings in policy tools by default', async () => {
+    const server = buildProjectsMcpServer(config, operatorClient)
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test-client', version: '1.0.0' })
+    await client.connect(clientTransport)
+    const tools = (await client.listTools()).tools.filter((tool) =>
+      tool.name.startsWith('development_policy_')
+    )
+    expect(JSON.stringify(tools)).not.toMatch(/transcript|trace/i)
+    await client.close()
+    await server.close()
+  })
+
   it('attests agent identity for Issue mutations instead of impersonating the sponsoring human', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: mockIssue, error: null }), {

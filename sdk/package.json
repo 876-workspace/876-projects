@@ -5,9 +5,17 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "private": false,
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false,
   "exports": {
+    "./agent-configuration": {
+      "projects-source": "./src/agent-configuration.ts",
+      "types": "./dist/agent-configuration.d.ts",
+      "import": "./dist/agent-configuration.js",
+      "default": "./dist/agent-configuration.js"
+    },
     "./agent-session-state": {
       "projects-source": "./src/agent-session-state.ts",
       "types": "./dist/agent-session-state.d.ts",

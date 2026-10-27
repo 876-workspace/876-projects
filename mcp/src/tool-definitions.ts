@@ -4,6 +4,8 @@ import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
+import type { AgentFeatures } from '@876/projects/agent-configuration'
+import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
@@ -215,7 +217,7 @@ import {
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyOutputSchema,
-  developmentPolicyUpdateSchema,
+  developmentPolicyAgentUpdateSchema,
   runTasksCreateSchema,
   runTasksListSchema,
   runTasksListOutputSchema,
@@ -338,7 +340,8 @@ const UPDATE_ANNOTATIONS = {
 export function registerProjectTools(
   server: McpServer,
   client: ProjectsOperatorClient,
-  config: Config
+  config: Config,
+  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ): void {
   registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
@@ -347,7 +350,7 @@ export function registerProjectTools(
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
-  registerGuidanceTools(server, client, config)
+  registerGuidanceTools(server, client, config, getFeatures)
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
@@ -1161,8 +1164,8 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Transcript and trace settings control human-only archival outside model context and remain off unless the user explicitly enables them. Archived bodies are not readable through MCP. Requires the projects:write scope.',
-      inputSchema: developmentPolicyUpdateSchema,
+        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
+      inputSchema: developmentPolicyAgentUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },

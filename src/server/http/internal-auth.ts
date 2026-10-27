@@ -45,6 +45,7 @@ export async function requireInternalKey(
           params: req.params,
           body: req.body && typeof req.body === 'object' ? req.body : {},
           onAuthorized(executionId) {
+            res.locals.projectsAuth = { userId: null, role: 'worker' }
             req.headers['x-issue-actor-type'] = 'agent'
             req.headers['x-issue-actor-id'] = executionId
             // Reads, presence traffic and failed writes advance no work clock.
@@ -77,6 +78,7 @@ export async function requireInternalKey(
           ? 'projects/forbidden'
           : 'projects/unauthorized'
       )
+    res.locals.projectsAuth = { userId: null, role: 'service' }
     next()
   } catch (error) {
     next(error)

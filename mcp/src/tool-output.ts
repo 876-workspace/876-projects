@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server'
+import { toolError } from './format.js'
 
 type Parser = {
   safeParse(value: unknown): { success: boolean; data?: unknown }
@@ -36,7 +37,10 @@ export function withConformingOutput(server: McpServer): McpServer {
           const parsed = schema.safeParse(result.structuredContent)
           return parsed.success
             ? { ...result, structuredContent: parsed.data }
-            : result
+            : toolError(
+                'projects/invalid-tool-output',
+                'The tool returned a response that did not match its declared schema.'
+              )
         })
       }
     },
