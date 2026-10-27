@@ -2,11 +2,9 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import {
   writeTaskAttempt,
-  writeNativeTaskAttempts,
   lockMutableTaskRun,
   type AttemptWrite,
 } from './run-task.attempt.repository.js'
-import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 
 export type TaskRow = {
   content?: string | null
@@ -125,6 +123,44 @@ export async function retrieveBySourceRef(
   }) as Promise<TaskRow | null>
 }
 
+// The caller holds the Run lock, so other task writes and session updates
+// cannot activate another task for this execution concurrently.
+async function clearOtherActiveTasks(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  taskId: string,
+  updatedAt: bigint
+) {
+  const where = {
+    tenantId,
+    assignedExecutionId: executionId,
+    id: { not: taskId },
+    status: { in: ['in-progress', 'in_progress'] },
+  }
+  const others = await tx.runTask.findMany({ where, select: { id: true } })
+  if (!others.length) return
+  const ids = others.map((task) => task.id)
+  await tx.runTask.updateMany({
+    where,
+    data: {
+      status: 'pending',
+      startedAt: null,
+      updatedAt,
+      revision: { increment: 1 },
+    },
+  })
+  await tx.runTaskAttempt.updateMany({
+    where: {
+      tenantId,
+      executionId,
+      taskId: { in: ids },
+      status: { in: ['in-progress', 'in_progress'] },
+    },
+    data: { status: 'pending', startedAt: null, updatedAt },
+  })
+}
+
 export async function createTask(
   params: {
     content?: string | null
@@ -162,8 +198,27 @@ export async function createTask(
 ): Promise<TaskRow | null> {
   const { runId, executionId, ...task } = params
   const write = async (tx: Prisma.TransactionClient) => {
-    if (runId && !(await lockMutableTaskRun(tx, params.tenantId, runId)))
+    const assignedRun =
+      !runId && task.assignedExecutionId
+        ? await tx.execution.findFirst({
+            where: { tenantId: task.tenantId, id: task.assignedExecutionId },
+            select: { runId: true },
+          })
+        : null
+    const lockRunId = runId ?? assignedRun?.runId
+    if (
+      lockRunId &&
+      !(await lockMutableTaskRun(tx, params.tenantId, lockRunId))
+    )
       return null
+    if (lockRunId && task.assignedExecutionId && task.status === 'in-progress')
+      await clearOtherActiveTasks(
+        tx,
+        task.tenantId,
+        task.assignedExecutionId,
+        task.id,
+        task.updatedAt
+      )
     const row = await tx.runTask.create({ data: task })
     let runAttempt = null
     if (runId) {
@@ -212,7 +267,22 @@ export async function updateTask(
   attempt?: AttemptWrite
 ): Promise<TaskRow | null> {
   return prisma.$transaction(async (tx) => {
-    if (attempt && !(await lockMutableTaskRun(tx, tenantId, attempt.runId)))
+    const current = !attempt
+      ? await tx.runTask.findFirst({ where: { tenantId, id } })
+      : null
+    const assignedExecutionId =
+      params.assignedExecutionId !== undefined
+        ? params.assignedExecutionId
+        : current?.assignedExecutionId
+    const assignedRun =
+      !attempt && assignedExecutionId
+        ? await tx.execution.findFirst({
+            where: { tenantId, id: assignedExecutionId },
+            select: { runId: true },
+          })
+        : null
+    const lockRunId = attempt?.runId ?? assignedRun?.runId
+    if (lockRunId && !(await lockMutableTaskRun(tx, tenantId, lockRunId)))
       return null
     if (attempt?.sourceRef) {
       const prior = await tx.runTaskAttempt.findFirst({
@@ -230,6 +300,20 @@ export async function updateTask(
         return task ? ({ ...task, runAttempt: prior } as TaskRow) : null
       }
     }
+    if (
+      (attempt?.executionId ?? assignedExecutionId) &&
+      (params.status === 'in-progress' ||
+        (params.status === undefined &&
+          params.assignedExecutionId !== undefined &&
+          (attempt?.status ?? current?.status) === 'in-progress'))
+    )
+      await clearOtherActiveTasks(
+        tx,
+        tenantId,
+        (attempt?.executionId ?? assignedExecutionId)!,
+        id,
+        params.updatedAt
+      )
     const row = await tx.runTask.update({
       where: { tenantId, id },
       data: params,

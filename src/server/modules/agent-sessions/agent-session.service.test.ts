@@ -418,6 +418,68 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.data?.currentTask).toBe('Ship')
     expect(result.data?.taskCounts).toEqual({ total: 2, done: 1 })
   })
+  it('keeps only the last active task in a replacement plan for that execution', async () => {
+    rows.push(
+      row('root', {
+        assignedTasks: [
+          { id: 'first', title: 'First', status: 'in-progress', position: 0 },
+          { id: 'second', title: 'Second', status: 'pending', position: 1 },
+        ],
+      })
+    )
+    rows.push(
+      row('other', {
+        assignedTasks: [
+          {
+            id: 'other-task',
+            title: 'Other',
+            status: 'in-progress',
+            position: 0,
+          },
+        ],
+      })
+    )
+    const result = await service.update('org', 'root', {
+      tasks: [
+        { title: 'First', status: 'in_progress' },
+        { title: 'Second', status: 'in_progress' },
+      ],
+    })
+    expect(result.data?.tasks?.map((task) => task.status)).toEqual([
+      'pending',
+      'in_progress',
+    ])
+    expect(rows[1]!.assignedTasks[0]!.status).toBe('in-progress')
+    expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          taskId: 'first',
+          executionId: 'root',
+        }),
+        data: expect.objectContaining({ status: 'pending', startedAt: null }),
+      })
+    )
+  })
+  it('prefers a newly active task even when an old active task appears later', async () => {
+    rows.push(
+      row('root', {
+        assignedTasks: [
+          { id: 'first', title: 'First', status: 'pending', position: 0 },
+          { id: 'second', title: 'Second', status: 'in-progress', position: 1 },
+        ],
+      })
+    )
+    const result = await service.update('org', 'root', {
+      tasks: [
+        { title: 'First', status: 'in_progress' },
+        { title: 'Second', status: 'in_progress' },
+      ],
+    })
+    expect(result.data?.tasks?.map((task) => task.status)).toEqual([
+      'in_progress',
+      'pending',
+    ])
+  })
   it('observed identity overwrites reported; reported never overwrites observed', async () => {
     rows.push(
       row('root', {

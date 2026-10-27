@@ -115,6 +115,21 @@ async function replaceTasks(
 ) {
   const remaining = [...row.assignedTasks]
   const kept: string[] = []
+  // Prefer a newly active task; if several are new, the last one wins. The
+  // session lock serializes concurrent plan replacements.
+  const activePositions = tasks.flatMap((task, position) =>
+    task.status === 'in_progress' ? [position] : []
+  )
+  const newlyActive = activePositions.filter((position) => {
+    const old = row.assignedTasks.find(
+      (candidate) =>
+        normalized(candidate.title) === normalized(tasks[position]!.title)
+    )
+    return old?.status !== 'in-progress' && old?.status !== 'in_progress'
+  })
+  const activePosition = (
+    newlyActive.length ? newlyActive : activePositions
+  ).at(-1)
   for (const [position, task] of tasks.entries()) {
     const index = remaining.findIndex(
       (old) => normalized(old.title) === normalized(task.title)
@@ -124,7 +139,9 @@ async function replaceTasks(
       task.status === 'done'
         ? 'completed'
         : task.status === 'in_progress'
-          ? 'in-progress'
+          ? position === activePosition
+            ? 'in-progress'
+            : 'pending'
           : task.status
     const startedAt =
       status === 'in-progress' || status === 'completed'
