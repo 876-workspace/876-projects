@@ -2606,6 +2606,16 @@ export const developmentPolicyUpdateSchema = z
       ),
   })
   .strict()
+// Archive settings are not part of the default agent-facing policy surface.
+export const developmentPolicyAgentUpdateSchema =
+  developmentPolicyUpdateSchema.omit({
+    transcriptCapture: true,
+    traceCapture: true,
+    captureMainAgent: true,
+    captureSubagents: true,
+    transcriptRetentionDays: true,
+    traceRetentionDays: true,
+  })
 export const runHandoffSchema = z
   .object({
     run: deliveryRunRef('The Run ID.'),
@@ -3673,7 +3683,15 @@ export const runTaskOutputSchema = z.object({
   task: runTaskPayloadSchema,
 })
 export const developmentPolicyOutputSchema = z.object({
-  policy: developmentTrackingPolicyPayloadSchema,
+  policy: developmentTrackingPolicyPayloadSchema.omit({
+    transcriptCapture: true,
+    traceCapture: true,
+    captureMainAgent: true,
+    captureSubagents: true,
+    transcriptRetentionDays: true,
+    traceRetentionDays: true,
+    captureToolPayloads: true,
+  }),
 })
 export const runHandoffOutputSchema = z.object({
   handoff: runHandoffPayloadSchema,

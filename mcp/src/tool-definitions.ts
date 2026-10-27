@@ -215,7 +215,7 @@ import {
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyOutputSchema,
-  developmentPolicyUpdateSchema,
+  developmentPolicyAgentUpdateSchema,
   runTasksCreateSchema,
   runTasksListSchema,
   runTasksListOutputSchema,
@@ -1161,8 +1161,8 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Transcript and trace settings control human-only archival outside model context and remain off unless the user explicitly enables them. Archived bodies are not readable through MCP. Requires the projects:write scope.',
-      inputSchema: developmentPolicyUpdateSchema,
+        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
+      inputSchema: developmentPolicyAgentUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
