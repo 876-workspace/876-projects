@@ -309,6 +309,7 @@ export type SpawnFn = (
     cwd?: string
     env: Record<string, string>
     timeoutMs?: number
+    ignoreStdin?: boolean
     /** Fired synchronously after fork with the child pid (or null). */
     onSpawn?: (pid: number | null) => void
   }
@@ -334,6 +335,7 @@ export function defaultSpawn(
     cwd?: string
     env: Record<string, string>
     timeoutMs?: number
+    ignoreStdin?: boolean
     onSpawn?: (pid: number | null) => void
   }
 ): Promise<SpawnResult> {
@@ -342,7 +344,7 @@ export function defaultSpawn(
     const child = nodeSpawn(file, args, {
       cwd: options.cwd,
       env: options.env,
-      stdio: 'inherit',
+      stdio: [options.ignoreStdin ? 'ignore' : 'inherit', 'inherit', 'inherit'],
     })
     try {
       options.onSpawn?.(child.pid ?? null)
@@ -507,8 +509,9 @@ export async function launchAgent(
       const legacy = await projects.createExecution(tracked.runId, legacyInput)
       if (!legacy.error && legacy.data) {
         created = legacy
+        const version = (await projects.apiVersion?.()) ?? 'unknown'
         base.warnings.push(
-          'Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue.'
+          `Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue. API commit: ${version}.`
         )
       }
     }
@@ -553,7 +556,7 @@ export async function launchAgent(
         : null)
     if (!externalSessionId) {
       base.warnings.push(
-        `telemetry unavailable: native session identity is not known before launch`
+        `telemetry unavailable: native session identity is not known before launch; bind an observer after the harness reports its session ID`
       )
     } else {
       const registered = await projects.registerObserver({
@@ -624,6 +627,10 @@ export async function launchAgent(
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
+      ignoreStdin:
+        request.harnessId === 'codex' &&
+        launchCommand.includes('exec') &&
+        !launchCommand.includes('-'),
     })
   } catch (error) {
     spawnError = error instanceof Error ? error.message : String(error)
@@ -648,8 +655,12 @@ export async function launchAgent(
       terminationReason,
       finishedAt: nowSeconds(),
     })
-    if (reconciled.error)
-      base.warnings.push(`failed to reconcile execution: ${reconciled.error}`)
+    if (reconciled.error) {
+      const version = (await projects.apiVersion?.()) ?? 'unknown'
+      base.warnings.push(
+        `failed to reconcile execution: ${reconciled.error}; API commit: ${version}`
+      )
+    }
     if (tokenId) {
       const revoked = await projects.revokeDelegationToken(tokenId)
       if (revoked.error)

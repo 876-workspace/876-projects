@@ -903,8 +903,19 @@ export async function update(
     body.status === undefined
       ? null
       : await workStructure.resolveWorkflowStateByKey(tenant.id, body.status)
-  if (body.status !== undefined && !targetStatus)
-    return { data: null, error: getError('projects/workflow-state-not-found') }
+  if (body.status !== undefined && !targetStatus) {
+    const states = await workStructure.listWorkflowStates(organizationId)
+    const keys = states.data?.map((state) => state.key).join(', ')
+    return {
+      data: null,
+      error: getError('projects/workflow-state-not-found', {
+        param: 'status',
+        description: keys
+          ? `Unknown status. Configured workflow-state keys: ${keys}.`
+          : 'Unknown status. List configured workflow states and retry.',
+      }),
+    }
+  }
 
   const targetType =
     body.typeKey === undefined

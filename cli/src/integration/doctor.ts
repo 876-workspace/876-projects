@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
+import { apiVersion } from '../api-version.js'
 
 import type { HostEnvironment } from '../env.js'
 import {
@@ -138,7 +139,7 @@ export async function runDoctor(
       checks.push({
         name,
         ok: response.status < 500,
-        detail: `${baseUrl} responded ${response.status}`,
+        detail: `${baseUrl} responded ${response.status}; API commit: ${await apiVersion(baseUrl, fetchImpl)}`,
       })
     } catch (error) {
       checks.push({

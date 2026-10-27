@@ -25,18 +25,23 @@ async function directory() {
   return dir
 }
 function registry() {
+  type Handler = (args: {
+    project: string
+    paths?: string[]
+    units?: unknown[]
+  }) => Promise<{ isError?: boolean; content: { text: string }[] }>
   const tools = new Map<
     string,
     {
       definition: { inputSchema: z.ZodType }
-      handler: (args: any) => Promise<any>
+      handler: Handler
     }
   >()
   const server = {
     registerTool: (
       name: string,
       definition: { inputSchema: z.ZodType },
-      handler: (args: any) => Promise<any>
+      handler: Handler
     ) => tools.set(name, { definition, handler }),
   } as unknown as McpServer
   return { server, tools }
@@ -156,4 +161,17 @@ it('hashes env examples locally and rejects workspace escapes', async () => {
     docsContentHash('TOKEN=placeholder')
   )
   await expect(docsPathHash(dir, '../escape')).rejects.toThrow()
+})
+it('returns a typed, actionable error for an unreadable workspace path', async () => {
+  const dir = await directory()
+  vi.stubEnv('INIT_CWD', dir)
+  const { client } = createClient()
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const result = await tools
+    .get('docs_check')!
+    .handler({ project: 'prj_1', paths: ['missing.ts'] })
+  expect(result.isError).toBe(true)
+  expect(result.content[0].text).toContain('projects/invalid-request')
+  expect(result.content[0].text).toContain('missing.ts')
 })

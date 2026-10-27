@@ -2108,6 +2108,19 @@ export const repositoriesUpdateSchema = z
 export const runsListSchema = z
   .object({
     ref: deliveryRunRef('The issue ID or identifier that owns the runs.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Page size (default 25).'),
+    startingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Run ID cursor; returns the runs after it.'),
   })
   .strict()
 export const runsCreateSchema = z
@@ -3634,6 +3647,7 @@ export const runsListOutputSchema = z.object({
   runs: z.array(runPayloadSchema),
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
+  nextStartingAfter: z.string().nullable(),
 })
 export const runOutputSchema = z.object({
   run: runPayloadSchema,

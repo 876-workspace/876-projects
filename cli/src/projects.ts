@@ -1,4 +1,5 @@
 import type { Credentials } from './integration/credentials.js'
+import { apiVersion } from './api-version.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import {
   createProjectsClient,
@@ -46,6 +47,7 @@ export type LaunchResult<T> =
   { data: T; error: null } | { data: null; error: string }
 
 export type LaunchProjectsClient = {
+  apiVersion?(): Promise<string>
   createExecution(
     runId: string,
     input: LaunchExecutionInput
@@ -184,6 +186,7 @@ export function createLaunchProjectsClient(
     return { data: select(value.data), error: null }
   }
   return {
+    apiVersion: () => apiVersion(config.baseUrl, fetchImpl),
     async createExecution(runId, input) {
       const role = executionRoleSchema.safeParse(input.role)
       if (!role.success) return { data: null, error: 'Invalid execution role' }

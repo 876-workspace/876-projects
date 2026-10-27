@@ -149,21 +149,37 @@ export function registerDocsUnitTools(
       })
       if (denial) return denial
       const directory = process.env.INIT_CWD ?? process.cwd()
-      const paths = await Promise.all(
-        args.paths.map(async (path) => ({
-          path,
-          hash: await docsPathHash(directory, path),
-        }))
-      )
+      let paths: { path: string; hash: string }[]
+      try {
+        paths = await Promise.all(
+          args.paths.map(async (path) => ({
+            path,
+            hash: await docsPathHash(directory, path),
+          }))
+        )
+      } catch (error) {
+        return toolError(
+          'projects/invalid-request',
+          `paths: cannot read workspace files in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
+        )
+      }
       let result = await client.docs.checkUnits(config.organizationId, ref, {
         paths,
       })
       if (result.error) return toolError(result.error)
       if (!result.data.profile && !knownProfiles.has(ref)) {
-        const profile = classifyDocsProject(
-          await docsManifestFiles(directory),
-          new Date().toISOString()
-        )
+        let profile: ReturnType<typeof classifyDocsProject>
+        try {
+          profile = classifyDocsProject(
+            await docsManifestFiles(directory),
+            new Date().toISOString()
+          )
+        } catch (error) {
+          return toolError(
+            'projects/invalid-request',
+            `paths: cannot classify workspace in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
+          )
+        }
         result = await client.docs.checkUnits(config.organizationId, ref, {
           paths,
           profile,

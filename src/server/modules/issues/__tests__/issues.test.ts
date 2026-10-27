@@ -84,6 +84,7 @@ const {
     workStructureRepo: {
       retrieveWorkflowState: vi.fn(),
       retrieveWorkflowStateByKey: vi.fn(),
+      listWorkflowStates: vi.fn(),
       retrieveDefaultWorkflowState: vi.fn(),
       retrieveWorkItemType: vi.fn(),
       retrieveWorkItemTypeByKey: vi.fn(),
@@ -1170,6 +1171,19 @@ describe('issues module', () => {
 
     expect(resultNotNull.error).toBeNull()
     expect(txMock.updateIssue.mock.calls[0][1].startedAt).toBeUndefined()
+  })
+
+  it('identifies an unknown status and lists configured keys', async () => {
+    workStructureRepo.retrieveWorkflowStateByKey.mockResolvedValueOnce(null)
+    workStructureRepo.listWorkflowStates.mockResolvedValue([todoState])
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      status: 'in_review',
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/workflow-state-not-found',
+      param: 'status',
+      description: expect.stringContaining(todoState.key),
+    })
   })
 
   it('update to done sets completedAt and clears canceledAt', async () => {
