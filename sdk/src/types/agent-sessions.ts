@@ -1,5 +1,5 @@
 import type { RunMilestone } from '../run-milestones.js'
-import type { RunStep } from '../contracts.js'
+import type { RunStep, RunTask } from '../contracts.js'
 
 export const AGENT_SESSION_STAGES = [
   'planning',
@@ -40,6 +40,9 @@ export interface AgentSessionTask {
   title: string
   status: AgentSessionTaskStatus
   position: number
+  issueId?: string
+  workerExecutions?: RunTask['workerExecutions']
+  workerStatus?: string | null
 }
 export interface AgentSession {
   runSteps?: RunStep[]
@@ -119,7 +122,12 @@ export interface UpdateAgentSessionInput {
   title?: string // ≤ 200 chars; session display title
   stage?: AgentSessionStage
   note?: string // ≤ 1000
-  tasks?: { title: string; status: AgentSessionTaskStatus }[] // full replacement; match existing by normalized title to keep ids
+  tasks?: {
+    title: string
+    status: AgentSessionTaskStatus
+    issueId?: string
+    workerExecutionIds?: string[]
+  }[] // full replacement; match existing by normalized title to keep ids; omitted links are preserved, [] detaches
   identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
 }
 export interface EndAgentSessionInput {

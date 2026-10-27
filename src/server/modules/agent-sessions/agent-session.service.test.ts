@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   recordStage: vi.fn(),
   startLookups: vi.fn(),
   reconcile: vi.fn(),
+  replaceWorkers: vi.fn(),
+  resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
 }))
 vi.mock('../delivery/index.js', () => ({
@@ -30,8 +32,12 @@ vi.mock('../delivery/index.js', () => ({
 }))
 vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
+  resolveIssue: mocks.resolveIssue,
 }))
-vi.mock('../run-tasks/index.js', () => ({
+vi.mock('../run-tasks/index.js', async (importOriginal) => ({
+  serializeTaskWorkers: (
+    await importOriginal<typeof import('../run-tasks/index.js')>()
+  ).serializeTaskWorkers,
   createRunTaskInTransaction: mocks.task,
 }))
 vi.mock('./agent-session.repository.js', () => ({
@@ -42,6 +48,7 @@ vi.mock('./agent-session.repository.js', () => ({
   reports: mocks.reports,
   startLookups: mocks.startLookups,
   reconcile: mocks.reconcile,
+  replaceTaskWorkers: mocks.replaceWorkers,
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
@@ -139,6 +146,13 @@ beforeEach(() => {
     })
   })
   mocks.resolve.mockResolvedValue({ data: { id: 'tenant' }, error: null })
+  mocks.replaceWorkers.mockResolvedValue(true)
+  mocks.resolveIssue.mockResolvedValue({
+    id: 'worker-issue',
+    projectId: 'project',
+    deletedAt: null,
+    archivedAt: null,
+  })
   mocks.transaction.mockImplementation((work) => work(tx))
   mocks.retrieve.mockImplementation(
     (_tx, _tenant, id) => rows.find((row) => row.id === id) ?? null
@@ -203,6 +217,204 @@ beforeEach(() => {
   })
 })
 describe('agent sessions', () => {
+  it('links workers and an assigned issue without transferring task ownership', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    const result = await service.update('org', 'root', {
+      tasks: [
+        {
+          title: 'Implement API',
+          status: 'in_progress',
+          issueId: 'worker-issue',
+          workerExecutionIds: ['worker'],
+        },
+      ],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.task).toHaveBeenCalledWith(
+      expect.objectContaining({
+        assignedExecutionId: 'root',
+        issueId: 'worker-issue',
+      }),
+      tx
+    )
+    expect(mocks.replaceWorkers).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      'run',
+      'root',
+      expect.any(String),
+      ['worker'],
+      timestamp
+    )
+    mocks.replaceWorkers.mockClear()
+    await service.update('org', 'root', {
+      tasks: [{ title: 'Implement API', status: 'done' }],
+    })
+    expect(mocks.replaceWorkers).not.toHaveBeenCalled()
+    await service.update('org', 'root', {
+      tasks: [
+        { title: 'Implement API', status: 'done', workerExecutionIds: [] },
+      ],
+    })
+    expect(mocks.replaceWorkers).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      'run',
+      'root',
+      expect.any(String),
+      [],
+      timestamp
+    )
+  })
+  it('rejects invalid worker links and issues outside the project', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    mocks.replaceWorkers.mockResolvedValueOnce(false)
+    expect(
+      (
+        await service.update('org', 'root', {
+          tasks: [
+            {
+              title: 'Implement API',
+              status: 'pending',
+              workerExecutionIds: ['foreign'],
+            },
+          ],
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+    mocks.resolveIssue.mockResolvedValueOnce({
+      id: 'foreign',
+      projectId: 'other-project',
+    })
+    expect(
+      (
+        await service.update('org', 'root', {
+          tasks: [
+            { title: 'Implement API', status: 'pending', issueId: 'foreign' },
+          ],
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+  })
+  it('rejects duplicate workers across tasks and non-orchestrator linking', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    expect(
+      (
+        await service.update('org', 'root', {
+          tasks: ['API', 'UI'].map((title) => ({
+            title,
+            status: 'pending',
+            workerExecutionIds: ['worker'],
+          })),
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+    rows[0]!.role = 'implementer'
+    expect(
+      (
+        await service.update('org', 'root', {
+          tasks: [
+            { title: 'API', status: 'pending', workerExecutionIds: ['worker'] },
+          ],
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+  })
+  it.each(['deletedAt', 'archivedAt'])(
+    'rejects issues with %s set',
+    async (field) => {
+      rows.push(row('root', { role: 'orchestrator' }))
+      mocks.resolveIssue.mockResolvedValueOnce({
+        id: 'issue',
+        projectId: 'project',
+        [field]: timestamp,
+      })
+      expect(
+        (
+          await service.update('org', 'root', {
+            tasks: [{ title: 'API', status: 'pending', issueId: 'issue' }],
+          })
+        ).error?.code
+      ).toBe('projects/invalid-request')
+    }
+  )
+  it('resolves a task issue identifier to its canonical id', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    expect(
+      (
+        await service.update('org', 'root', {
+          tasks: [{ title: 'API', status: 'pending', issueId: 'PROJ-12' }],
+        })
+      ).error
+    ).toBeNull()
+    expect(mocks.resolveIssue).toHaveBeenCalledWith('tenant', 'PROJ-12')
+    expect(mocks.task).toHaveBeenCalledWith(
+      expect.objectContaining({ issueId: 'worker-issue' }),
+      tx
+    )
+  })
+  it('keeps the orchestrator tasks unchanged when a linked worker posts tasks', async () => {
+    const task = {
+      id: 'task',
+      issueId: 'issue',
+      title: 'API',
+      status: 'pending',
+      position: 0,
+    }
+    rows.push(
+      row('root', { role: 'orchestrator', assignedTasks: [task] }),
+      row('worker', { parentExecutionId: 'root', taskId: 'task' })
+    )
+    expect(
+      (
+        await service.update('org', 'worker', {
+          tasks: [{ title: 'Worker todo', status: 'pending' }],
+        })
+      ).error
+    ).toBeNull()
+    expect(rows[0]!.assignedTasks).toEqual([task])
+    expect(rows[1]!.assignedTasks.map((item) => item.title)).toEqual([
+      'Worker todo',
+    ])
+  })
+  it('rolls worker lifecycle onto its parent task without copying worker todos', () => {
+    const task = {
+      id: 'task',
+      issueId: 'worker-issue',
+      title: 'Implement API',
+      status: 'in-progress',
+      position: 0,
+    }
+    const parent = row('root', { assignedTasks: [task] })
+    const worker = row('worker', {
+      taskId: 'task',
+      parentExecutionId: 'root',
+      delegationDepth: 1,
+      assignedIssueId: 'worker-issue',
+      status: 'running',
+      stepId: 'step',
+      briefId: 'brief',
+      assignedTasks: [{ ...task, id: 'worker-todo', title: 'Write tests' }],
+    })
+    const sessions = sessionTree([parent, worker])
+    expect(sessions[0]!.tasks).toHaveLength(1)
+    expect(sessions[0]!.tasks![0]).toMatchObject({
+      workerStatus: 'running',
+      workerExecutions: [
+        {
+          id: 'worker',
+          issueId: 'worker-issue',
+          stepId: 'step',
+          briefId: 'brief',
+        },
+      ],
+    })
+    expect(sessions[0]!.children![0]!.tasks![0]!.title).toBe('Write tests')
+    worker.status = 'completed'
+    expect(sessionTree([parent, worker])[0]!.tasks![0]!.workerStatus).toBe(
+      'completed'
+    )
+  })
   it('exposes the shared Run milestones on root and child sessions', async () => {
     rows.push(
       row('root'),

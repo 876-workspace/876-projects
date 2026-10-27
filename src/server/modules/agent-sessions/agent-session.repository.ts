@@ -15,6 +15,45 @@ const sessionExecution = {
 export const transaction = <T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ) => prisma.$transaction(work, { maxWait: 10_000, timeout: 15_000 })
+
+/** Caller holds the Run and execution locks, shared with launcher writes. */
+export async function replaceTaskWorkers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string,
+  parentId: string,
+  taskId: string,
+  ids: string[],
+  timestamp: bigint
+) {
+  const unique = [...new Set(ids)]
+  const workers = await tx.execution.findMany({
+    where: {
+      tenantId,
+      runId,
+      parentExecutionId: parentId,
+      id: { in: unique },
+      OR: [{ taskId: null }, { taskId }],
+    },
+    select: { id: true },
+  })
+  if (workers.length !== unique.length) return false
+  await tx.execution.updateMany({
+    where: {
+      tenantId,
+      runId,
+      parentExecutionId: parentId,
+      taskId,
+      id: { notIn: unique },
+    },
+    data: { taskId: null, updatedAt: timestamp },
+  })
+  await tx.execution.updateMany({
+    where: { tenantId, runId, parentExecutionId: parentId, id: { in: unique } },
+    data: { taskId, updatedAt: timestamp },
+  })
+  return true
+}
 export const listRun = (
   tx: Prisma.TransactionClient,
   tenantId: string,

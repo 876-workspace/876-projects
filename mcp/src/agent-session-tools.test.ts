@@ -140,6 +140,32 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('agent sessions', () => {
+  it('forwards task issue and worker execution links', async () => {
+    const s = await setup()
+    const update = vi.spyOn(s.operator.agentSessions, 'update')
+    const tasks = [
+      {
+        title: 'Implement API',
+        status: 'in_progress',
+        issueId: 'issue-child',
+        workerExecutionIds: ['worker'],
+      },
+    ]
+    try {
+      const result = await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root', tasks },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(update).toHaveBeenCalledWith(
+        expect.any(String),
+        'root',
+        expect.objectContaining({ tasks })
+      )
+    } finally {
+      await s.close()
+    }
+  })
   it('retains delegated capability enforcement after a reported orchestrator role', async () => {
     const s = await setup(undefined, {
       principal: {

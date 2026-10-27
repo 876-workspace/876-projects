@@ -712,6 +712,7 @@ export const executionRuntimeSchema = runtimeSelectionInputSchema
 export const executionUsageSchema = executionUsageInputSchema
 
 export const createExecutionBodySchema = z.strictObject({
+  taskId: z.string().trim().min(1).nullable().optional(),
   role: executionRoleSchema,
   issueId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),

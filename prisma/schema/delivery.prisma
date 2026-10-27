@@ -149,7 +149,7 @@ model RunTask {
   projectId            String  @map("project_id")
   issueId              String  @map("issue_id")
   planId               String? @map("plan_id")
-  goalKey         String? @map("goal_key")
+  goalKey              String? @map("goal_key")
   parentTaskId         String? @map("parent_task_id")
   key                  String?
   title                String
@@ -173,17 +173,18 @@ model RunTask {
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan      Plan?             @relation(fields: [planId], references: [id], onDelete: Restrict)
-  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  issue     Issue             @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  parent    RunTask?          @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
-  children  RunTask[]         @relation("RunTaskTree")
-  attempts  RunTaskAttempt[]
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan             Plan?            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  issue            Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  parent           RunTask?         @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  children         RunTask[]        @relation("RunTaskTree")
+  attempts         RunTaskAttempt[]
+  workerExecutions Execution[]      @relation("TaskWorkers")
   // M6: plan pins reference Docs pages by id. No DB relation: pins are
   // validated in service code and nulled when Docs cut over from Wiki.
-  creator   Execution?        @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
-  assignee  Execution?        @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
+  creator          Execution?       @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
+  assignee         Execution?       @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, issueId, key])
   @@unique([tenantId, sourceRef])
@@ -306,15 +307,16 @@ model Decision {
 }
 
 model Execution {
-  sessionTitle String? @map("session_title")
-  sessionStage String? @map("session_stage")
-  sessionNote String? @map("session_note")
-  sessionOutcome String? @map("session_outcome")
-  identitySources Json? @map("identity_sources")
+  sessionTitle          String? @map("session_title")
+  sessionStage          String? @map("session_stage")
+  sessionNote           String? @map("session_note")
+  sessionOutcome        String? @map("session_outcome")
+  identitySources       Json?   @map("identity_sources")
   id                    String  @id
   tenantId              String  @map("tenant_id")
   runId                 String  @map("run_id")
   assignedIssueId       String? @map("assigned_issue_id")
+  taskId                String? @map("task_id")
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
   briefContentHash      String? @map("brief_content_hash")
@@ -364,6 +366,7 @@ model Execution {
   tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run                Run                       @relation(fields: [runId], references: [id], onDelete: Cascade)
   assignedIssue      Issue?                    @relation("ExecutionAssignedIssue", fields: [assignedIssueId], references: [id], onDelete: SetNull)
+  task               RunTask?                  @relation("TaskWorkers", fields: [taskId], references: [id], onDelete: SetNull)
   step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
   harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
@@ -385,6 +388,7 @@ model Execution {
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
+  @@index([tenantId, taskId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
   @@index([tenantId, harnessSessionId])
@@ -442,20 +446,20 @@ model RunPlanAdoption {
 }
 
 model GoalReconciliationMapping {
-  id                String  @id
-  tenantId          String  @map("tenant_id")
-  legacyGoalId String  @map("legacy_goal_id")
-  batchId           String  @map("batch_id")
-  classification    String
-  destinationKind   String? @map("destination_kind")
-  destinationIds    Json?   @map("destination_ids")
-  movedIssueIds     Json?   @map("moved_issue_ids")
-  status            String  @default("proposed")
-  reviewedByUserId  String? @map("reviewed_by_user_id")
-  appliedAt         BigInt? @map("applied_at")
-  auditNote         String? @map("audit_note")
-  createdAt         BigInt  @map("created_at")
-  updatedAt         BigInt  @map("updated_at")
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  legacyGoalId     String  @map("legacy_goal_id")
+  batchId          String  @map("batch_id")
+  classification   String
+  destinationKind  String? @map("destination_kind")
+  destinationIds   Json?   @map("destination_ids")
+  movedIssueIds    Json?   @map("moved_issue_ids")
+  status           String  @default("proposed")
+  reviewedByUserId String? @map("reviewed_by_user_id")
+  appliedAt        BigInt? @map("applied_at")
+  auditNote        String? @map("audit_note")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

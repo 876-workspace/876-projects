@@ -218,6 +218,7 @@ export type DecisionRow = {
 }
 
 export type ExecutionRow = {
+  taskId?: string | null
   id: string
   tenantId: string
   runId: string

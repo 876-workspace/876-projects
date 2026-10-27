@@ -55,7 +55,7 @@ mismatched entries).
 
 ```bash
 eight76 agent run codex --run <runId> --parent-execution <execId> \
-  --issue <issueId> --ensure -- node -e "console.log('hi')"
+  --issue <issueId> --task <taskId> --ensure -- node -e "console.log('hi')"
 ```
 
 `agent run` executes the delegation preflight (installed + Projects MCP,
@@ -66,6 +66,7 @@ stripped, stale tokens never inherited), observes termination, then
 reconciles the execution to completed/failed and revokes the token.
 `--degraded` launches explicitly untracked; `--dry-run` runs the
 preflight only. The launcher exits with the child's exit code.
+`--task` links the child to a task assigned to the parent orchestrator.
 
 Tracked launches need the same environment as the Projects MCP:
 `PROJECTS_API_URL`, `PROJECTS_ORGANIZATION_ID`, `API_876_SECRET_KEY`

@@ -271,6 +271,7 @@ export function buildChildEnv(
 }
 
 export type TrackedLaunch = {
+  taskId?: string
   runId: string
   parentExecutionId: string
   issueId?: string
@@ -492,6 +493,7 @@ export async function launchAgent(
         ? { rawModelIdentifier: identity.rawModelIdentifier }
         : {}),
       briefId: tracked.briefId,
+      taskId: tracked.taskId,
       startedAt: nowSeconds(),
     }
     let created = await projects.createExecution(tracked.runId, {

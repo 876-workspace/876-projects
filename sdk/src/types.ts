@@ -3993,6 +3993,19 @@ export type RunTaskAttempt = z.infer<typeof runTaskAttemptSchema>
 export const runTaskAttemptListSchema = createListSchema(runTaskAttemptSchema)
 export type RunTaskAttemptList = z.infer<typeof runTaskAttemptListSchema>
 export const runTaskSchema = z.object({
+  workerExecutions: z
+    .array(
+      z.object({
+        id: z.string(),
+        issueId: z.string(),
+        status: z.string(),
+        stage: z.string().nullable(),
+        stepId: z.string().nullable(),
+        briefId: z.string().nullable(),
+      })
+    )
+    .optional(),
+  workerStatus: z.string().nullable().optional(),
   object: z.literal('projects.run-task'),
   id: z.string(),
   tenantId: z.string(),
@@ -4217,6 +4230,7 @@ export type UpdateDecisionInput = {
 }
 
 export const executionSchema = z.object({
+  taskId: z.string().nullable().optional(),
   object: z.literal('projects.execution'),
   id: z.string(),
   tenantId: z.string(),
@@ -4302,6 +4316,7 @@ export const delegationTokenClaimsSchema = z.object({
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
 export type CreateExecutionInput = {
+  taskId?: string | null
   issueId?: string | null
   sourceRef?: string | null
   modelProviderKey?: string | null

@@ -16,6 +16,7 @@ export type LaunchProjectsConfig = {
 }
 
 export type LaunchExecutionInput = {
+  taskId?: string
   issueId?: string
   role: string
   parentExecutionId: string

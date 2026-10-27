@@ -46,6 +46,46 @@ describe('agent session resource', () => {
     agentSessionId: 'default-session',
   })
   beforeEach(() => fetch.mockReset())
+  it('preserves task issue and worker links in updates and reads', async () => {
+    const tasks = [
+      {
+        id: 'task',
+        title: 'Implement',
+        status: 'in_progress' as const,
+        position: 0,
+        issueId: 'issue-child',
+        workerExecutions: [
+          {
+            id: 'worker',
+            issueId: 'issue-child',
+            status: 'running',
+            stage: 'verifying',
+            stepId: 'step',
+            briefId: 'brief',
+          },
+        ],
+        workerStatus: 'running',
+      },
+    ]
+    fetch.mockResolvedValue(response({ ...session, tasks }))
+    const input = {
+      tasks: [
+        {
+          title: 'Implement',
+          status: 'in_progress' as const,
+          issueId: 'issue-child',
+          workerExecutionIds: ['worker'],
+        },
+      ],
+    }
+    expect(
+      (await client.agentSessions.update('org', 'session', input)).data?.tasks
+    ).toEqual(tasks)
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: JSON.stringify(input) })
+    )
+  })
   it('starts with the body and client activity header', async () => {
     fetch.mockResolvedValue(
       response({ session, url: '/agents', workerBrief: 'Workers' })

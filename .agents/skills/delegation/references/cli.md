@@ -5,8 +5,12 @@ snapshots, not current entitlements. Verify the installed CLI's help and availab
 models before invoking it. Current user/harness delegation and model instructions
 take precedence throughout this document; no section authorizes delegation itself.
 The catalog owns launcher profiles, including Command Code and Muse. Launch with
-`eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id>`
+`eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id> --task <id>`
 and either `--prompt "Work on the assigned issue"` or `-- <native command>`.
+`--task` links the launched child execution to the parent orchestrator's task.
+In `session_update`, task `issueId` identifies its issue and `workerExecutionIds`
+links direct child executions; only orchestrators may set worker links. Omit
+`workerExecutionIds` to preserve existing links, or pass `[]` to detach them.
 `eight76 mcp discover --json` reports installed harnesses. Profiles for absent CLIs
 remain unverified; check their help before use. Harnesses without a verified MCP
 file encoder provide launcher process tracking and need independently configured

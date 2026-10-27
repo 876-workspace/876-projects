@@ -9,6 +9,7 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { resolveWorkerTask } from '../run-tasks/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import {
@@ -1032,6 +1033,7 @@ export async function retrieveExecutionBySourceRef(
 
 export async function createExecution(
   params: {
+    taskId?: string | null
     id: string
     tenantId: string
     runId: string
@@ -1082,6 +1084,17 @@ export async function createExecution(
     async (tx, run) => {
       if (isTerminalRunStatus(run.status)) return null
       const { event, ...data } = params
+      if (
+        data.taskId &&
+        !(await resolveWorkerTask(
+          data.tenantId,
+          data.runId,
+          data.parentExecutionId,
+          data.taskId,
+          tx
+        ))
+      )
+        return null
       const row = await tx.execution.create({ data })
       if (event) {
         const { id, ...draft } = event

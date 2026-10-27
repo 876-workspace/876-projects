@@ -22,6 +22,9 @@ Keep using native todos. Every successful todo write, including an empty list,
 replaces that execution's RunTasks through the existing session API. Native child
 todos stay on the child, never the root. Use `session_update` for meaningful
 progress and `session_end` for an explicit outcome, summary and changed paths.
+An orchestrator's `session_update` tasks may include `issueId` and
+`workerExecutionIds` for direct child executions. Omitting `workerExecutionIds`
+preserves links; `[]` detaches them. Only orchestrators may set worker links.
 Solo work completes the assigned issue and ends the session; a separate report is
 needed only when requested.
 
@@ -57,7 +60,7 @@ child Execution on the parent's Run and supplies scoped credentials:
 
 ```bash
 eight76 agent run codex --run <runId> --parent-execution <executionId> \
-  --issue <issueId> --ensure -- codex "Implement the assigned change"
+  --issue <issueId> --task <taskId> --ensure -- codex "Implement the assigned change"
 ```
 
 The child's installed hooks bind `PROJECTS_EXECUTION_ID`, publish its own identity,
