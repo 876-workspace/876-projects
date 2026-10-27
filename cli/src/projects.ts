@@ -156,13 +156,30 @@ export function createLaunchProjectsClient(
   const org = config.organizationId
   const requestOptions = () => ({ signal: AbortSignal.timeout(15000) })
   function result<T, U>(
-    value: { data: T | null; error: { message: string } | null },
+    value: {
+      data: T | null
+      error: {
+        message: string
+        code?: string
+        param?: string
+        description?: string
+      } | null
+    },
     select: (data: T) => U
   ): LaunchResult<U> {
     if (value.error || value.data === null)
       return {
         data: null,
-        error: value.error?.message ?? 'Projects returned no data',
+        error: value.error
+          ? [
+              value.error.message,
+              value.error.code && `code: ${value.error.code}`,
+              value.error.param && `param: ${value.error.param}`,
+              value.error.description,
+            ]
+              .filter(Boolean)
+              .join(' | ')
+          : 'Projects returned no data',
       }
     return { data: select(value.data), error: null }
   }

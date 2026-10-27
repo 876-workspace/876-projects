@@ -308,4 +308,30 @@ describe('createLaunchProjectsClient', () => {
       ).error
     ).toContain('invalid response')
   })
+
+  it('preserves API field diagnostics for a rejected child execution', async () => {
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: (async () =>
+        jsonResponse(
+          {
+            error: {
+              code: 'projects/invalid-request',
+              message: 'The request could not be processed.',
+              param: 'taskId',
+              description: 'Unknown field taskId',
+            },
+          },
+          400
+        )) as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    const result = await client.createExecution('r', {
+      role: 'implementer',
+      parentExecutionId: 'p',
+      harnessKey: 'codex',
+    })
+    expect(result.error).toContain('projects/invalid-request')
+    expect(result.error).toContain('taskId')
+    expect(result.error).toContain('Unknown field taskId')
+  })
 })

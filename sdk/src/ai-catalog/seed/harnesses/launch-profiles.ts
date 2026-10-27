@@ -26,7 +26,11 @@ function profile<Id extends string>(
     configEffortFlags: [],
     mcp: null,
     hooks: null,
-    probes: { help: ['--help'], version: ['--version'] },
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [['-h'], ['-V']],
+    },
     verification: 'unverified',
     verifiedAt: null,
     notes:
@@ -52,6 +56,11 @@ const verified = {
 export const HARNESS_LAUNCH_PROFILES = {
   claude: profile('claude', ['-p'], positional, {
     ...verified,
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [['-h'], ['-v'], ['mcp', 'list'], ['doctor']],
+    },
     source: 'claude --help',
     effortFlags: ['--effort'],
     valueFlags: [
@@ -84,6 +93,18 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   codex: profile('codex', ['exec'], positional, {
     ...verified,
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [
+        ['-h'],
+        ['-V'],
+        ['exec', '--help'],
+        ['mcp', 'list'],
+        ['features', 'list'],
+        ['doctor'],
+      ],
+    },
     source: 'codex exec --help',
     configEffortFlags: ['-c', '--config'],
     valueFlags: [
@@ -124,6 +145,11 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   opencode: profile('opencode', ['run'], positional, {
     ...verified,
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [['-h'], ['-v'], ['models'], ['mcp', 'list']],
+    },
     source: 'opencode run --help',
     valueFlags: [
       '--variant',
@@ -162,6 +188,11 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   cline: profile('cline', [], positional, {
     ...verified,
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [['-h'], ['-V'], ['version']],
+    },
     source: 'cline --help',
     effortFlags: ['--thinking'],
     valueFlags: [
@@ -186,6 +217,11 @@ export const HARNESS_LAUNCH_PROFILES = {
     flag('--print', '-p', '--prompt', '--prompt-interactive', '-i'),
     {
       ...verified,
+      probes: {
+        help: ['--help'],
+        version: ['--version'],
+        readOnly: [['-h'], ['models'], ['agent'], ['agents'], ['mcp', 'list']],
+      },
       source: 'agy --help; https://antigravity.google/docs/mcp.md',
       effortFlags: ['--effort'],
       modelFlags: ['--model'],
@@ -204,6 +240,11 @@ export const HARNESS_LAUNCH_PROFILES = {
     { kind: 'positional', inlineFlags: ['--print', '-p'] },
     {
       ...verified,
+      probes: {
+        help: ['--help'],
+        version: ['--version'],
+        readOnly: [['-h'], ['-v'], ['--list-models'], ['status']],
+      },
       source: 'command-code --help; https://commandcode.ai/docs',
       effortFlags: ['--effort'],
       mcp: json('.commandcode/mcp.json'),
@@ -221,6 +262,17 @@ export const HARNESS_LAUNCH_PROFILES = {
   ),
   muse: profile('muse', ['exec'], positional, {
     ...verified,
+    probes: {
+      help: ['--help'],
+      version: ['--version'],
+      readOnly: [
+        ['-h'],
+        ['-V'],
+        ['config', 'status'],
+        ['skills', 'list'],
+        ['usage'],
+      ],
+    },
     source: 'muse exec --help',
     modelFlags: ['--model'],
     effortFlags: ['--reasoning-effort', '--effort'],

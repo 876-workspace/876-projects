@@ -39,6 +39,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
   probes: z.strictObject({
     help: z.array(z.string()).min(1),
     version: z.array(z.string()).min(1),
+    readOnly: z.array(z.array(z.string()).min(1)),
   }),
   verification: z.enum(['verified', 'unverified']),
   verifiedAt: z.string().nullable(),

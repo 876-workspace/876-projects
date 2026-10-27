@@ -70,6 +70,23 @@ describe('production work mutation authorization', () => {
   })
   afterEach(() => vi.unstubAllEnvs())
 
+  it('explains the missing native binding and how to provide it', async () => {
+    for (const key of [
+      'CODEX_THREAD_ID',
+      'CODEX_SESSION_ID',
+      'CLAUDE_SESSION_ID',
+      'CLAUDE_CODE_SESSION_ID',
+      'MUSE_SESSION_ID',
+    ])
+      vi.stubEnv(key, '')
+    const result = await authorizeWorkMutation(client, config, 'runs_create', {
+      issue: mockIssue.id,
+    })
+    expect(result && textOf(result)).toContain('CLAUDE_SESSION_ID')
+    expect(result && textOf(result)).toContain('MCP agent session alone')
+    expect(client.delivery.sessions.currentAuthorization).not.toHaveBeenCalled()
+  })
+
   it.each(['run_tasks_create', 'runs_create'])(
     'denies record-only %s before the handler writes',
     async (tool) => {
