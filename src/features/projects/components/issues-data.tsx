@@ -1,9 +1,13 @@
 import Link from 'next/link'
-import type { IssueDisplayState, ListIssuesQuery } from '@876/projects/contracts'
+import type {
+  IssueDisplayState,
+  ListIssuesQuery,
+} from '@876/projects/contracts'
 import { DEFAULT_ISSUE_DISPLAY } from '@876/projects/contracts'
 import { createIssueGroups } from '@/features/projects/issue-grouping'
 import { IssueSelectionBar } from '@/features/projects/components/issue-selection-bar'
 import { IssueBulkActions } from '@/features/projects/components/issue-bulk-actions'
+import { IssueSelectionCommands } from '@/features/projects/components/issue-selection-commands'
 import { IssueSelectionProvider } from '@/features/projects/issue-selection'
 import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 
@@ -27,16 +31,19 @@ export async function IssuesData({
   paginationHref?: string
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const [result, members, stateOptions, labels] = await Promise.all([
-    projects.issues.list(orgId, query),
-    loadMemberLabels(orgId),
-    loadWorkflowStateOptions(orgId),
-    projects.labels.list(orgId),
-  ])
+  const [result, members, stateOptions, labels, projectList] =
+    await Promise.all([
+      projects.issues.list(orgId, query),
+      loadMemberLabels(orgId),
+      loadWorkflowStateOptions(orgId),
+      projects.labels.list(orgId),
+      projects.projects.list(orgId, { limit: 100 }),
+    ])
   const rows = (result.data?.data ?? []).filter(
     (issue) => display.showSubIssues || !issue.parentIssueId
   )
-  const loadError = result.error ?? members.error ?? stateOptions.error ?? labels.error
+  const loadError =
+    result.error ?? members.error ?? stateOptions.error ?? labels.error
   if (result.error)
     return (
       <ProjectsNotice
@@ -61,6 +68,10 @@ export async function IssuesData({
     statuses: stateOptions.states.map((state) => ({
       key: state.key,
       label: state.name,
+    })),
+    projects: (projectList.data?.data ?? []).map((project) => ({
+      id: project.id,
+      name: project.name,
     })),
     currentUserId: userId,
   }
@@ -138,9 +149,11 @@ export async function IssuesData({
             statuses={actions.statuses}
             members={members.memberOptions ?? []}
             labels={labels.data?.data ?? []}
+            projects={actions.projects}
             currentUserId={userId}
           />
         </IssueSelectionBar>
+        <IssueSelectionCommands issues={rows} projects={actions.projects} />
       </div>
     </IssueSelectionProvider>
   )

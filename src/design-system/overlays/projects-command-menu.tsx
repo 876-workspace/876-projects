@@ -1,6 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { SearchIcon } from '@/components/ui/icons'
 import { cn } from '../../lib/utils.js'
@@ -17,6 +23,55 @@ export type ProjectsCommandItem = {
   href?: string
   keywords?: string[]
   onSelect?: () => void
+}
+
+type CommandItemSource = () => ProjectsCommandItem[]
+
+const itemSources = new Set<CommandItemSource>()
+const sourceListeners = new Set<() => void>()
+let sourcesVersion = 0
+
+function notifySources() {
+  sourcesVersion += 1
+  sourceListeners.forEach((listener) => listener())
+}
+
+function subscribeSources(listener: () => void) {
+  sourceListeners.add(listener)
+  return () => {
+    sourceListeners.delete(listener)
+  }
+}
+
+function getSourcesVersion() {
+  return sourcesVersion
+}
+
+function getServerSourcesVersion() {
+  return 0
+}
+
+/**
+ * Contributes dynamic items to every mounted command palette while the
+ * calling component stays mounted — the existing palette's extension point,
+ * not a second command system. Contributions re-read on every render of the
+ * calling component, so they can reflect live state such as a selection.
+ */
+export function useProjectsCommandItems(items: ProjectsCommandItem[]) {
+  const ref = useRef(items)
+  useEffect(() => {
+    const source: CommandItemSource = () => ref.current
+    itemSources.add(source)
+    notifySources()
+    return () => {
+      itemSources.delete(source)
+      notifySources()
+    }
+  }, [])
+  useEffect(() => {
+    ref.current = items
+    notifySources()
+  }, [items])
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {
@@ -63,13 +118,24 @@ export function ProjectsCommandMenu({
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sourcesVersion = useSyncExternalStore(
+    subscribeSources,
+    getSourcesVersion,
+    getServerSourcesVersion
+  )
+
+  const allItems = useMemo(() => {
+    // The version invalidates this snapshot when a contribution changes.
+    void sourcesVersion
+    return [...items, ...[...itemSources].flatMap((source) => source())]
+  }, [items, sourcesVersion])
 
   const results = useMemo(
     () =>
       query.trim() === ''
-        ? items
-        : items.filter((item) => matches(item, query)),
-    [items, query]
+        ? allItems
+        : allItems.filter((item) => matches(item, query)),
+    [allItems, query]
   )
   const groups = useMemo(() => {
     const order: string[] = []

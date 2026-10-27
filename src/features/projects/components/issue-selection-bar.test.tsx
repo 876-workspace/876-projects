@@ -9,7 +9,10 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { IssueSelectionProvider, useIssueSelection } from '../issue-selection.js'
+import {
+  IssueSelectionProvider,
+  useIssueSelection,
+} from '../issue-selection.js'
 import { IssueSelectionBar } from './issue-selection-bar.js'
 
 function Harness() {
@@ -44,6 +47,9 @@ describe('IssueSelectionBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select first' }))
 
     expect(screen.getByRole('status')).toHaveTextContent('1 selected')
+    expect(
+      screen.getByRole('toolbar', { name: 'Selected issue actions' })
+    ).toContainElement(screen.getByRole('button', { name: 'Clear' }))
     expect(screen.getByText('Bulk actions slot')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))

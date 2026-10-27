@@ -14,12 +14,16 @@ export function IssueSelectionBar({ children }: { children?: ReactNode }) {
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
+      role="toolbar"
+      aria-label="Selected issue actions"
       className="border-line bg-surface shadow-pop rounded-control fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 border px-3 py-2"
     >
-      <span className="text-fg text-small font-medium tabular-nums">
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="text-fg text-small font-medium tabular-nums"
+      >
         {selectedIds.size} selected
       </span>
       <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
