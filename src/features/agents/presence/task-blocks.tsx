@@ -16,8 +16,7 @@ export function taskBlockLabel(counts: TaskBlockCounts): string {
   return parts.join(' · ')
 }
 
-// One thin continuous track: done is solid, the active step breathes in the
-// same hue, trouble is amber. Proportional, so 3 or 300 steps read the same.
+// Completed work is solid; the active step is outlined, and trouble is amber.
 export function TaskBlocks({
   counts,
   label = 'Implementation tasks',
@@ -28,7 +27,10 @@ export function TaskBlocks({
   const { total } = counts
   if (total <= 0) return null
   const completed = Math.max(0, Math.min(counts.completed, total))
-  const inProgress = Math.max(0, Math.min(counts.inProgress, total - completed))
+  const inProgress = Math.max(
+    0,
+    Math.min(counts.inProgress, 1, total - completed)
+  )
   const troubled = Math.max(
     0,
     Math.min(
@@ -38,8 +40,11 @@ export function TaskBlocks({
   )
   const segments = [
     { count: completed, className: 'bg-good' },
-    { count: inProgress, className: 'bg-good live-delivery-active-block' },
-    { count: troubled, className: 'bg-warn' },
+    {
+      count: inProgress,
+      className: 'border border-good live-delivery-active-block',
+    },
+    { count: troubled, className: 'border border-warn' },
   ]
   return (
     <div
@@ -52,17 +57,19 @@ export function TaskBlocks({
       className="bg-line/60 relative flex h-1.5 overflow-hidden rounded-full"
       data-density={total >= 25 ? 'continuous' : 'steps'}
     >
-      {segments.filter((segment) => segment.count > 0).map(({ count, className }, index) => (
-        <span
-          key={index}
-          aria-hidden
-          style={{ width: `${count / total * 100}%` }}
-          className={cn(
-            'h-full shrink-0 transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none',
-            className
-          )}
-        />
-      ))}
+      {segments
+        .filter((segment) => segment.count > 0)
+        .map(({ count, className }, index) => (
+          <span
+            key={index}
+            aria-hidden
+            style={{ width: `${(count / total) * 100}%` }}
+            className={cn(
+              'h-full shrink-0 transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none',
+              className
+            )}
+          />
+        ))}
     </div>
   )
 }
