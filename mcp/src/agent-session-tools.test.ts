@@ -498,7 +498,8 @@ describe('agent sessions', () => {
       ['Claude Code', 'claude-code'],
       ['OpenCode', 'opencode'],
       ['Kilo Code', 'kilo-code'],
-      ['Gemini CLI', 'gemini-cli'],
+      ['agy', 'antigravity'],
+      ['Antigravity', 'antigravity'],
       ['My Tool', 'my-tool'],
     ])
       expect(harnessKey(name!)).toBe(key)
