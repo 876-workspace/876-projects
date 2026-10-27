@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+import { runMilestoneSchema } from './run-milestones.js'
 import {
   briefKindSchema,
   reportContractSchema,
@@ -3693,6 +3694,7 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
+  milestones: z.array(runMilestoneSchema).optional(),
   issueLifecycleResolution: z
     .object({
       state: z.literal('completed'),

@@ -38,6 +38,17 @@ export type TaskRow = {
   runAttempt?: TaskAttemptRow | null
 }
 
+export function listRunPlanEvidence(
+  tenantId: string,
+  runIds: string[],
+  db: Prisma.TransactionClient = prisma
+) {
+  return db.runTaskAttempt.findMany({
+    where: { tenantId, runId: { in: runIds }, task: { tenantId } },
+    select: { runId: true, taskId: true, createdAt: true },
+  })
+}
+
 export type TaskAttemptRow = {
   attemptNumber?: number
   sourceRef?: string | null

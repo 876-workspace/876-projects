@@ -1,10 +1,26 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as delivery from '../delivery/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
+
+/** Internal evidence reader; the calling service authorizes the Runs. */
+export function listRunDevelopmentEvidence(
+  tenantId: string,
+  runIds: string[],
+  executionIds: string[],
+  transaction?: Prisma.TransactionClient
+) {
+  return repository.listRunDevelopmentEvidence(
+    tenantId,
+    runIds,
+    executionIds,
+    transaction
+  )
+}
 
 export function findRunPullRequest(
   tenantId: string,

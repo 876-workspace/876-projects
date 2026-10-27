@@ -3,6 +3,33 @@ import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 import { appendOutboxEvent } from '../automation/index.js'
 
+export function listRunDevelopmentEvidence(
+  tenantId: string,
+  runIds: string[],
+  executionIds: string[],
+  db: Prisma.TransactionClient = prisma
+) {
+  return db.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId,
+      OR: [
+        { runId: { in: runIds } },
+        { runId: null, executionId: { in: executionIds } },
+      ],
+    },
+    select: {
+      id: true,
+      runId: true,
+      kind: true,
+      state: true,
+      url: true,
+      createdAt: true,
+      updatedAt: true,
+      executionId: true,
+    },
+  })
+}
+
 export async function findRunPullRequest(
   tenantId: string,
   runId: string,
@@ -213,7 +240,8 @@ export async function upsert(
 export async function upsertGitHub(
   params: CreateDevelopmentLinkParams,
   organizationId: string,
-  trigger?: 'development.pull-request.opened' | 'development.pull-request.merged'
+  trigger?:
+    'development.pull-request.opened' | 'development.pull-request.merged'
 ): Promise<DevelopmentLinkRow> {
   return prisma.$transaction(async (tx) => {
     const key = {
@@ -242,7 +270,12 @@ export async function upsertGitHub(
         type: trigger,
         subjectType: 'work-item',
         subjectId: params.workItemId,
-        payload: { organizationId, developmentLinkId: row.id, repositoryId: params.repositoryId, url: params.url },
+        payload: {
+          organizationId,
+          developmentLinkId: row.id,
+          repositoryId: params.repositoryId,
+          url: params.url,
+        },
       })
     }
     return toRow(row as PrismaDevelopmentLinkRow)

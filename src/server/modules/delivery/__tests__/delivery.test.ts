@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
+const milestoneReader = vi.hoisted(() => vi.fn(async () => new Map()))
+vi.mock('../delivery.milestone-service.js', () => ({
+  readRunMilestones: milestoneReader,
+}))
 
 const {
   tenantsMod,
@@ -30,6 +34,7 @@ const {
     retrieveRunBySourceRef: vi.fn(),
     createNumberedRun: vi.fn(),
     retrieveRun: vi.fn(),
+    listRunsByIssue: vi.fn(),
     retrieveRunFinalization: vi.fn(),
     updateRun: vi.fn(),
     withRunCompletionWrite: vi.fn(),
@@ -328,6 +333,25 @@ beforeEach(() => {
 })
 
 describe('Runs', () => {
+  it('projects earned milestones on Run retrieval and list reads', async () => {
+    const run = runRow()
+    const milestones = [
+      {
+        kind: 'plan-posted',
+        at: 10,
+        source: { type: 'run-task', id: 'task', url: '/tasks/task' },
+      },
+    ]
+    repository.retrieveRun.mockResolvedValue(run)
+    repository.listRunsByIssue.mockResolvedValue([run])
+    milestoneReader.mockResolvedValue(new Map([[run.id, milestones]]))
+    expect(
+      (await service.retrieveRun('org_1', run.id)).data?.milestones
+    ).toEqual(milestones)
+    expect(
+      (await service.listRuns('org_1', issue.id)).data?.[0]?.milestones
+    ).toEqual(milestones)
+  })
   it('rejects declared waits outside the four-hour bound before writing', async () => {
     const result = await service.updateRun('org_1', 'imprun_1', {
       declaredWait: {

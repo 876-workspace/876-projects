@@ -1,6 +1,7 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { readRunMilestones } from './delivery.milestone-service.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -399,7 +400,17 @@ export async function listRuns(
   const issue = await resolveIssue(organizationId, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
   const rows = await repository.listRunsByIssue(resolved.data.id, issue.id)
-  return { data: rows.map(serializeRun), error: null }
+  const milestones = await readRunMilestones(
+    resolved.data.id,
+    rows.map((row) => row.id)
+  )
+  return {
+    data: rows.map((row) => ({
+      ...serializeRun(row),
+      milestones: milestones.get(row.id) ?? [],
+    })),
+    error: null,
+  }
 }
 
 export type CreateRunResult = {
@@ -579,7 +590,14 @@ export async function retrieveRun(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
-  return { data: serializeRun(run.data), error: null }
+  const milestones = await readRunMilestones(resolved.data.id, [runId])
+  return {
+    data: {
+      ...serializeRun(run.data),
+      milestones: milestones.get(runId) ?? [],
+    },
+    error: null,
+  }
 }
 
 export async function listRunPlanAdoptions(

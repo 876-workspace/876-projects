@@ -14,12 +14,14 @@ const mocks = vi.hoisted(() => ({
   recordStage: vi.fn(),
   startLookups: vi.fn(),
   reconcile: vi.fn(),
+  milestones: vi.fn(async () => new Map()),
 }))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolve,
   createRunInTransaction: mocks.run,
   createExecutionInTransaction: mocks.execution,
   listExecutionStageEvents: mocks.stageEvents,
+  readRunMilestones: mocks.milestones,
   countExecutionStageEvents: vi.fn(
     (_tx, _tenant, id) =>
       events.filter((event) => event.executionId === id).length
@@ -200,6 +202,30 @@ beforeEach(() => {
   })
 })
 describe('agent sessions', () => {
+  it('exposes the shared Run milestones on root and child sessions', async () => {
+    rows.push(
+      row('root'),
+      row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+    )
+    const milestones = [
+      {
+        kind: 'report-filed',
+        at: 30,
+        source: {
+          type: 'execution-report',
+          id: 'report',
+          url: '/reports/report',
+        },
+      },
+    ]
+    mocks.milestones.mockResolvedValueOnce(new Map([['run', milestones]]))
+    const result = await service.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.milestones).toEqual(milestones)
+    expect(result.data?.sessions[0]?.children?.[0]?.milestones).toEqual(
+      milestones
+    )
+    expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
+  })
   it('records ordered stage transitions including loops and preserves them after ending', async () => {
     const started = await service.start('org', {
       title: 'Build API',
