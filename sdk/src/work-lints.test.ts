@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   lintIssue,
   lintGoal,
+  lintComment,
+  lintUngroupedIssues,
   lintTaskList,
   validateSemanticTasks,
 } from './work-lints.js'
@@ -115,12 +117,19 @@ describe('issue lints', () => {
   it.each([
     { title: 'Report' },
     { title: 'Production release report', userSuppliedTitle: true },
-    { title: 'Release results', description: 'What I did: deployed successfully.' },
+    {
+      title: 'Release results',
+      description: 'What I did: deployed successfully.',
+    },
   ])('steers run reports to the delivery record: $title', (input) => {
-    expect(lintIssue(input)).toEqual([{
-      code: 'ISSUE_LOOKS_LIKE_RUN_REPORT', severity: 'warning',
-      message: 'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
-    }])
+    expect(lintIssue(input)).toEqual([
+      {
+        code: 'ISSUE_LOOKS_LIKE_RUN_REPORT',
+        severity: 'warning',
+        message:
+          'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
+      },
+    ])
   })
 
   it('does not warn for ordinary work or partial word matches', () => {
@@ -186,5 +195,48 @@ describe('goal lints', () => {
         contributingIssueCount: 3,
       })
     ).toEqual([])
+  })
+})
+
+describe('comment and grouping lints', () => {
+  const codes = (body: string) => lintComment({ body }).map((l) => l.code)
+
+  it.each([
+    ['## Added scope\n- handle retries', 'COMMENT_LOOKS_LIKE_NEW_SCOPE'],
+    ['**New tasks**\n- a', 'COMMENT_LOOKS_LIKE_NEW_SCOPE'],
+    [
+      'New tasks needed:\n1. Add API\n2. Add UI\n3. Add docs',
+      'COMMENT_LOOKS_LIKE_NEW_SCOPE',
+    ],
+    ['Progress: wired the handler', 'PROGRESS_IN_COMMENT'],
+    ['## Next steps\n- ship', 'PROGRESS_IN_COMMENT'],
+    ['- [x] a\n- [ ] b\n- [x] c', 'PROGRESS_IN_COMMENT'],
+    ['## Summary\nok\n## Verification\npass', 'REPORT_IN_COMMENT'],
+    ['## Summary\nok\n## Changed files\n- a.ts', 'REPORT_IN_COMMENT'],
+  ])('flags %j', (body, code) => {
+    expect(codes(body)).toContain(code)
+  })
+
+  it.each([
+    'Looks good, thanks!',
+    'I think the progress bar component is the culprit here.',
+    'Can you add scope to the next steps discussion?',
+    '## Summary\nJust a short heading with the findings.',
+    'Steps to reproduce:\n1. Open page\n2. Click\n3. Crash',
+    '- [x] one done',
+    'The summary and verification of this are in the PR.',
+  ])('does not flag ordinary comment %j', (body) => {
+    expect(codes(body)).toEqual([])
+  })
+
+  it('lints are warnings only', () => {
+    expect(lintComment({ body: 'Progress: x' })[0]?.severity).toBe('warning')
+  })
+
+  it('warns on ungrouped issues only at the threshold', () => {
+    expect(lintUngroupedIssues({ ungroupedCount: 2 })).toEqual([])
+    expect(lintUngroupedIssues({ ungroupedCount: 3 })[0]?.code).toBe(
+      'ISSUES_WITHOUT_GROUPING'
+    )
   })
 })

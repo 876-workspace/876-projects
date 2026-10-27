@@ -8,7 +8,9 @@ import type {
   UpdateProjectInput,
 } from '@876/projects/contracts'
 import {
+  lintComment,
   lintIssue,
+  lintUngroupedIssues,
   lintTaskList,
   validateSemanticTasks,
   normalizePlanTitle,
@@ -1001,6 +1003,13 @@ export async function handleIssueDevelopmentLinks(
   )
 }
 
+/** In-memory per-MCP-session count of issues created without goal or parent. */
+let ungroupedIssuesCreated = 0
+
+export function resetUngroupedIssueCounter(): void {
+  ungroupedIssuesCreated = 0
+}
+
 export async function handleIssueCreate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1076,6 +1085,12 @@ export async function handleIssueCreate(
     description: result.data.description ?? null,
     userSuppliedTitle: parsed.data.titleSource === 'user',
   })
+  if (!parsed.data.goalId && !parsed.data.parentIssue) {
+    ungroupedIssuesCreated += 1
+    lints.push(
+      ...lintUngroupedIssues({ ungroupedCount: ungroupedIssuesCreated })
+    )
+  }
   return toolSuccess(withLintWarnings(formatIssue(result.data), lints), {
     issue: result.data,
     lints,
@@ -1195,8 +1210,10 @@ export async function handleIssueComment(
   })
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatComment(result.data), {
+  const lints = lintComment({ body: parsed.data.body ?? '' })
+  return toolSuccess(withLintWarnings(formatComment(result.data), lints), {
     comment: result.data,
+    lints,
   })
 }
 

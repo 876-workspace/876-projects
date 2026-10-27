@@ -31,6 +31,7 @@ import {
   handleProjectsList,
   handleProjectUpdate,
   handleWorkspaceGet,
+  resetUngroupedIssueCounter,
 } from './handlers.js'
 
 describe('handlers', () => {
@@ -633,6 +634,61 @@ describe('handlers', () => {
       authorUserId: 'usr_commenter',
     })
     expect(result.isError).toBeUndefined()
+  })
+
+  it('issue_comment warns about progress without altering the write', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const commentSpy = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+    const withUser: Config = { ...config, defaultUserId: 'usr_commenter' }
+    const body = 'Progress: wired the handler'
+    const result = await handleIssueComment(client, withUser, {
+      issue: 'CONSOLE-12',
+      body,
+    })
+    expect(result.isError).toBeUndefined()
+    expect(commentSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
+      body,
+      authorUserId: 'usr_commenter',
+    })
+    expect(textOf(result)).toContain('Warning [PROGRESS_IN_COMMENT]')
+    const plain = await handleIssueComment(client, withUser, {
+      issue: 'CONSOLE-12',
+      body: 'Looks fine to me',
+    })
+    expect(textOf(plain)).not.toContain('Warning [')
+  })
+
+  it('warns on the third ungrouped issue created in a session only', async () => {
+    resetUngroupedIssueCounter()
+    vi.spyOn(client.issues, 'create').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const texts: string[] = []
+    for (let i = 0; i < 3; i++)
+      texts.push(
+        textOf(
+          await handleIssueCreate(client, config, { title: `Fix thing ${i}` })
+        )
+      )
+    expect(texts[0]).not.toContain('ISSUES_WITHOUT_GROUPING')
+    expect(texts[1]).not.toContain('ISSUES_WITHOUT_GROUPING')
+    expect(texts[2]).toContain('Warning [ISSUES_WITHOUT_GROUPING]')
+    resetUngroupedIssueCounter()
+    for (let i = 0; i < 3; i++)
+      expect(
+        textOf(
+          await handleIssueCreate(client, config, {
+            title: `Fix thing ${i}`,
+            parentIssue: 'iss_parent',
+          })
+        )
+      ).not.toContain('ISSUES_WITHOUT_GROUPING')
   })
 
   it('lets an authenticated delegated worker comment without a default user', async () => {
