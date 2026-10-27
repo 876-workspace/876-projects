@@ -447,6 +447,10 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.executionId).toBe('agex_child')
+    expect(spawn).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ ignoreStdin: true })
+    )
     expect(projects.createExecution).toHaveBeenCalledWith(
       'imprun_1',
       expect.objectContaining({
@@ -832,6 +836,21 @@ describe('probeHarnessVersion', () => {
 })
 
 describe('defaultSpawn', () => {
+  it('closes stdin when requested for a headless child', async () => {
+    const child = new ChildProcess()
+    vi.mocked(nodeSpawn).mockReturnValue(child)
+    const result = defaultSpawn(['codex', 'exec', 'task'], {
+      env: {},
+      ignoreStdin: true,
+    })
+    expect(nodeSpawn).toHaveBeenCalledWith(
+      'codex',
+      ['exec', 'task'],
+      expect.objectContaining({ stdio: ['ignore', 'inherit', 'inherit'] })
+    )
+    child.emit('exit', 0, null)
+    await result
+  })
   it('clears timeout escalation and signal listeners after an exiting child', async () => {
     vi.useFakeTimers()
     const child = new ChildProcess()

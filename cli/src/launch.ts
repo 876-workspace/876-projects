@@ -308,6 +308,7 @@ export type SpawnFn = (
     cwd?: string
     env: Record<string, string>
     timeoutMs?: number
+    ignoreStdin?: boolean
     /** Fired synchronously after fork with the child pid (or null). */
     onSpawn?: (pid: number | null) => void
   }
@@ -333,6 +334,7 @@ export function defaultSpawn(
     cwd?: string
     env: Record<string, string>
     timeoutMs?: number
+    ignoreStdin?: boolean
     onSpawn?: (pid: number | null) => void
   }
 ): Promise<SpawnResult> {
@@ -341,7 +343,7 @@ export function defaultSpawn(
     const child = nodeSpawn(file, args, {
       cwd: options.cwd,
       env: options.env,
-      stdio: 'inherit',
+      stdio: [options.ignoreStdin ? 'ignore' : 'inherit', 'inherit', 'inherit'],
     })
     try {
       options.onSpawn?.(child.pid ?? null)
@@ -552,7 +554,7 @@ export async function launchAgent(
         : null)
     if (!externalSessionId) {
       base.warnings.push(
-        `telemetry unavailable: native session identity is not known before launch`
+        `telemetry unavailable: native session identity is not known before launch; bind an observer after the harness reports its session ID`
       )
     } else {
       const registered = await projects.registerObserver({
@@ -623,6 +625,10 @@ export async function launchAgent(
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
+      ignoreStdin:
+        request.harnessId === 'codex' &&
+        launchCommand.includes('exec') &&
+        !launchCommand.includes('-'),
     })
   } catch (error) {
     spawnError = error instanceof Error ? error.message : String(error)
