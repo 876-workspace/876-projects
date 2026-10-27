@@ -21,12 +21,15 @@ const harnessNames: Record<string, string> = {
   vscode: 'Visual Studio Code',
   'github-copilot': 'GitHub Copilot',
   'chatgpt-web': 'ChatGPT',
+  // Historical executions remain displayable; this is not an active catalog entry.
+  'gemini-cli': 'Gemini CLI (legacy)',
 }
 const aliases: Record<string, string> = {
   codex: 'codex-cli',
   'codex-cli': 'codex-cli',
   claude: 'claude-code',
   muse: 'muse-code',
+  agy: 'antigravity',
   gemini: 'gemini-cli',
   'muse-spark-(muse-code)': 'muse-code',
   'open-code': 'opencode',
@@ -40,7 +43,10 @@ export function resolveHarnessKey(value: string): string {
 export const AI_HARNESSES: readonly HarnessEntry[] = Object.values(
   AI_BRAND_MANIFEST
 )
-  .filter((asset) => asset.category === 'harnesses')
+  .filter(
+    (asset) =>
+      asset.category === 'harnesses' && asset.iconKey !== 'harnesses/gemini-cli'
+  )
   .map((asset) => {
     const key = asset.iconKey.slice('harnesses/'.length)
     return {
@@ -131,7 +137,15 @@ export function resolveAiIdentity({
   role?: string | null
 }): AiIdentity {
   const harnessKey = resolveHarnessKey(harness ?? '')
-  const knownHarness = AI_HARNESSES.find((entry) => entry.key === harnessKey)
+  // Read-only identity for stored executions; excluded from selectable harnesses.
+  const knownHarness =
+    harnessKey === 'gemini-cli'
+      ? {
+          key: harnessKey,
+          name: harnessNames[harnessKey]!,
+          iconKey: 'harnesses/gemini-cli',
+        }
+      : AI_HARNESSES.find((entry) => entry.key === harnessKey)
   const rawModel = model?.trim() ?? ''
   const family = AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel))
   const provider = AI_PROVIDERS.find(

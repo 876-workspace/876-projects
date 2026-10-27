@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { cleanRawModelIdentifier, resolveAiIdentity } from './identity.js'
+import {
+  AI_HARNESSES,
+  cleanRawModelIdentifier,
+  resolveAiIdentity,
+} from './identity.js'
 
 describe('canonical AI identity', () => {
+  it('excludes the legacy Gemini CLI from selectable harnesses', () => {
+    expect(AI_HARNESSES.some(({ key }) => key === 'gemini-cli')).toBe(false)
+    expect(AI_HARNESSES.some(({ key }) => key === 'antigravity')).toBe(true)
+  })
   it.each([
     ['codex', 'Codex', 'harnesses/codex-cli'],
     [' Codex CLI ', 'Codex', 'harnesses/codex-cli'],
     ['CLAUDE_CODE', 'Claude Code', 'harnesses/claude-code'],
     ['muse', 'Muse Code', 'harnesses/muse-code'],
     ['muse-code', 'Muse Code', 'harnesses/muse-code'],
-    ['gemini', 'Gemini Cli', 'harnesses/gemini-cli'],
+    ['gemini-cli', 'Gemini CLI (legacy)', 'harnesses/gemini-cli'],
+    ['agy', 'Antigravity', 'harnesses/antigravity'],
     ['Muse Spark (Muse Code)', 'Muse Code', 'harnesses/muse-code'],
     ['OpenCode', 'OpenCode', 'harnesses/opencode'],
     ['cline', 'Cline', 'harnesses/cline'],
