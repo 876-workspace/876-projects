@@ -28,7 +28,11 @@ describe('withConformingOutput', () => {
 
   it('leaves errors and non-conforming results untouched', async () => {
     const { server, registerTool } = capture()
-    const error = { isError: true, structuredContent: { error: { code: 'x' } } }
+    const error = {
+      content: [],
+      isError: true,
+      structuredContent: { error: { code: 'x' } },
+    }
     server.registerTool('a', { outputSchema }, async () => error)
     const handler = registerTool.mock.calls[0]![2] as () => Promise<unknown>
     expect(await handler()).toBe(error)

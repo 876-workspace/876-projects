@@ -15,7 +15,6 @@ import type {
   CustomModule,
   CustomRecord,
   Cycle,
-  HarnessSession,
   HealthReport,
   Brief,
   BriefList,
@@ -429,9 +428,7 @@ export function formatGoal(goal: GoalDetail): string {
   return lines.join('\n')
 }
 
-export function formatGoalList(
-  goals: readonly GoalDetail[]
-): string {
+export function formatGoalList(goals: readonly GoalDetail[]): string {
   if (goals.length === 0) return '0 goals found.'
   const header = `${goals.length} goal${goals.length === 1 ? '' : 's'}:`
   const lines = goals.map((goal) => {
@@ -694,6 +691,7 @@ export function toolError(
     | {
         code: string
         message: string
+        param?: string
         details?: unknown
         description?: string
         blockers?: CompletionBlocker[]
@@ -729,6 +727,7 @@ export function toolError(
         message: publicMessage,
         ...(typeof error !== 'string' && !isUnexpected
           ? {
+              ...(error.param ? { param: error.param } : {}),
               ...(error.description ? { description: error.description } : {}),
               ...(error.blockers ? { blockers: error.blockers } : {}),
               ...(error.nextAction ? { nextAction: error.nextAction } : {}),
