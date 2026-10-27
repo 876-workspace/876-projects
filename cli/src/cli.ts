@@ -221,7 +221,11 @@ async function commandSync(
   } else {
     for (const result of summary.harnesses) {
       const detail = result.detail ? ` — ${result.detail}` : ''
-      out.log(`${result.displayName}: ${syncLabel(result.action)}${detail}`)
+      const label =
+        options.force && result.action === 'dry-run'
+          ? 'would configure or rewrite (dry-run)'
+          : syncLabel(result.action)
+      out.log(`${result.displayName}: ${label}${detail}`)
     }
   }
   const failed = summary.harnesses.some(

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -102,6 +102,41 @@ it('requires an issue for tracked workers', async () => {
 })
 
 describe('eight76 mcp', () => {
+  it('previews forced rewrites without changing JSON or TOML registrations', async () => {
+    const env = await emptyEnv()
+    const codex = join(env.homeDir, '.codex', 'config.toml')
+    const claude = join(env.homeDir, '.claude.json')
+    const toml =
+      '[mcp_servers."876-projects"]\ncommand = "npx"\nargs = ["-y", "@876/projects-mcp"]\nenabled = false\n'
+    const json = JSON.stringify({
+      mcpServers: {
+        '876-projects': {
+          command: 'npx',
+          args: ['-y', '@876/projects-mcp'],
+          disabled: true,
+        },
+      },
+    })
+    await mkdir(join(env.homeDir, '.codex'), { recursive: true })
+    await writeFile(codex, toml)
+    await writeFile(claude, json)
+    const out = collector()
+    expect(
+      await runCli(['mcp', 'sync', '--force', '--dry-run', '--json'], env, out)
+    ).toBe(0)
+    const summary = JSON.parse(out.lines.join('\n'))
+    for (const id of ['codex', 'claude']) {
+      expect(
+        summary.harnesses.find((h: { id: string }) => h.id === id).action
+      ).toBe('dry-run')
+    }
+    expect(await readFile(codex, 'utf8')).toBe(toml)
+    expect(await readFile(claude, 'utf8')).toBe(json)
+    const actual = collector()
+    expect(await runCli(['mcp', 'sync', '--force'], env, actual)).toBe(0)
+    expect(await readFile(codex, 'utf8')).not.toBe(toml)
+    expect(await readFile(claude, 'utf8')).not.toBe(json)
+  })
   it('rejects unknown commands with usage', async () => {
     const out = collector()
     const code = await runCli(['mcp', 'frobnicate'], await emptyEnv(), out)
