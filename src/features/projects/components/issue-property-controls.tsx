@@ -102,7 +102,9 @@ function DueDateValue({
     ? new Date(dueDate * 1000).toISOString().slice(0, 10)
     : null
   const isOverdue =
-    dueUtcDay !== null && dueUtcDay < currentUtcDay && stateCategory !== 'completed'
+    dueUtcDay !== null &&
+    dueUtcDay < currentUtcDay &&
+    stateCategory !== 'completed'
 
   return (
     <span>
@@ -162,11 +164,7 @@ export function IssuePriorityControl({
   }
 
   if (!canEdit)
-    return (
-      <span title={READ_ONLY_TITLE}>
-        {formatIssuePriority(priority)}
-      </span>
-    )
+    return <span title={READ_ONLY_TITLE}>{formatIssuePriority(priority)}</span>
 
   return (
     <ProjectsNativeSelect
@@ -178,7 +176,10 @@ export function IssuePriorityControl({
         setSelected(next)
         void mutate(
           { priority: next },
-          { onRollback: () => setSelected(priority) }
+          {
+            inverse: { priority: selected },
+            onRollback: () => setSelected(priority),
+          }
         )
       }}
       className="w-32 max-w-full"
@@ -236,7 +237,10 @@ export function IssueAssigneeControl({
           setSelected(next)
           void mutate(
             { assigneeUserId: next },
-            { onRollback: () => setSelected(assigneeUserId) }
+            {
+              inverse: { assigneeUserId: selected },
+              onRollback: () => setSelected(assigneeUserId),
+            }
           )
         }}
         className="w-40 max-w-full"
@@ -252,13 +256,16 @@ export function IssueAssigneeControl({
         <ProjectsButton
           variant="ghost"
           size="sm"
-          className="h-auto px-1 py-0.5 text-caption"
+          className="text-caption h-auto px-1 py-0.5"
           disabled={pending}
           onClick={() => {
             setSelected(currentUserId)
             void mutate(
               { assigneeUserId: currentUserId },
-              { onRollback: () => setSelected(assigneeUserId) }
+              {
+                inverse: { assigneeUserId: selected },
+                onRollback: () => setSelected(assigneeUserId),
+              }
             )
           }}
         >
@@ -315,7 +322,10 @@ export function IssueLabelsControl({
     setSelectedIds(next)
     void mutate(
       { labelIds: next },
-      { onRollback: () => setSelectedIds(previous) }
+      {
+        inverse: { labelIds: [...previous] },
+        onRollback: () => setSelectedIds(previous),
+      }
     )
   }
 
@@ -334,7 +344,7 @@ export function IssueLabelsControl({
     <ProjectsPopover open={open} onOpenChange={handleOpenChange}>
       <ProjectsPopoverTrigger
         aria-label="Edit labels"
-        className="focus-visible:outline-info inline-flex min-w-0 max-w-full cursor-pointer flex-wrap items-center justify-end gap-x-2 gap-y-0.5 rounded-sm text-right focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info inline-flex max-w-full min-w-0 cursor-pointer flex-wrap items-center justify-end gap-x-2 gap-y-0.5 rounded-sm text-right focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {selectedLabels.length ? (
           <LabelValues labels={selectedLabels} />
@@ -370,7 +380,7 @@ export function IssueLabelsControl({
           <ul className="flex flex-col gap-0.5">
             {options.map((label) => (
               <li key={label.id}>
-                <label className="text-fg-body hover:bg-hover flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1.5 text-small">
+                <label className="text-fg-body hover:bg-hover text-small flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1.5">
                   <input
                     type="checkbox"
                     checked={selectedIds.includes(label.id)}
@@ -419,7 +429,10 @@ export function IssueEstimateControl({
       setDraft('')
       void mutate(
         { estimate: null },
-        { onRollback: () => setDraft(formatEstimate(estimate)) }
+        {
+          inverse: { estimate },
+          onRollback: () => setDraft(formatEstimate(estimate)),
+        }
       )
       return
     }
@@ -437,7 +450,10 @@ export function IssueEstimateControl({
     setDraft(String(parsed))
     void mutate(
       { estimate: parsed },
-      { onRollback: () => setDraft(formatEstimate(estimate)) }
+      {
+        inverse: { estimate },
+        onRollback: () => setDraft(formatEstimate(estimate)),
+      }
     )
   }
 
@@ -507,7 +523,10 @@ export function IssueDueDateControl({
     setDraft(value)
     void mutate(
       { dueDate: dueDateToUtcSeconds(value) },
-      { onRollback: () => setDraft(previous) }
+      {
+        inverse: { dueDate: dueDateToUtcSeconds(previous) },
+        onRollback: () => setDraft(previous),
+      }
     )
   }
 

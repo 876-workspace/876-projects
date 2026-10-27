@@ -18,6 +18,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { issuesClient } from '@/lib/client'
 
 import {
+  announceIssueAction,
   currentIssueRevision,
   recordIssueRevision,
 } from './issue-property-mutation.js'
@@ -70,9 +71,9 @@ export function IssueDuplicateAction({
     }
     recordIssueRevision(issue.identifier, result.data.duplicate.revision)
     setOpen(false)
-    toast.success(
-      `Marked ${result.data.duplicate.identifier} as a duplicate of ${result.data.canonical.identifier}.`
-    )
+    const message = `Marked ${result.data.duplicate.identifier} as a duplicate of ${result.data.canonical.identifier}.`
+    toast.success(message)
+    announceIssueAction(message)
     router.refresh()
   }
 

@@ -29,7 +29,10 @@ export function IssueParentControl({
   const [picking, setPicking] = useState(false)
 
   async function setParent(parentIssueId: string | null) {
-    const saved = await mutate({ parentIssueId })
+    const saved = await mutate(
+      { parentIssueId },
+      { inverse: { parentIssueId: parentIssue?.id ?? null } }
+    )
     if (saved) setPicking(false)
   }
 
