@@ -6,8 +6,14 @@ import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
-import { buildProjectsMcpServer, createProjectsOperatorClient } from './server.js'
-import { AGENT_INSTRUCTIONS, WORKER_INSTRUCTIONS } from './agent-instructions.js'
+import {
+  buildProjectsMcpServer,
+  createProjectsOperatorClient,
+} from './server.js'
+import {
+  AGENT_INSTRUCTIONS,
+  WORKER_INSTRUCTIONS,
+} from './agent-instructions.js'
 import { AGENT_TOOLS } from './tool-profile.js'
 import {
   getCurrentSession,
@@ -56,19 +62,40 @@ async function setup(profile: 'agent' | 'worker' | undefined = undefined) {
   const list = vi
     .spyOn(operator.agentSessions, 'list')
     .mockResolvedValue({ data: { sessions: [] }, error: null })
-  const retrieve = vi.spyOn(operator.agentSessions, 'retrieve').mockImplementation(async (_org, id) => ({ data: session(id), error: null }) as never)
+  const retrieve = vi
+    .spyOn(operator.agentSessions, 'retrieve')
+    .mockImplementation(
+      async (_org, id) => ({ data: session(id), error: null }) as never
+    )
   const reportActivity = vi.fn()
-  const report = vi.spyOn(operator.delivery.executions.reports, 'create')
+  const report = vi
+    .spyOn(operator.delivery.executions.reports, 'create')
     .mockImplementation(async () => {
       reportActivity(getRequestSession())
-      return { data: {
-      object: 'projects.execution-report', id: 'report_1', tenantId: 'tenant',
-      executionId: 'child', sequence: 1, kind: 'implementation', status: 'final',
-      result: 'completed', title: 'Worker results', summary: 'Verified',
-      bodyMarkdown: 'Implemented and verified', sourceRef: 'child:final',
-      artifactType: null, artifactMetadata: null, supersedesReportId: null,
-      submittedAt: 1, finalizedAt: 1, createdAt: 1, updatedAt: 1,
-      }, error: null }
+      return {
+        data: {
+          object: 'projects.execution-report',
+          id: 'report_1',
+          tenantId: 'tenant',
+          executionId: 'child',
+          sequence: 1,
+          kind: 'implementation',
+          status: 'final',
+          result: 'completed',
+          title: 'Worker results',
+          summary: 'Verified',
+          bodyMarkdown: 'Implemented and verified',
+          sourceRef: 'child:final',
+          artifactType: null,
+          artifactMetadata: null,
+          supersedesReportId: null,
+          submittedAt: 1,
+          finalizedAt: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        error: null,
+      }
     })
   const server = buildProjectsMcpServer({ ...config, profile }, operator)
   const [ct, st] = InMemoryTransport.createLinkedPair()
@@ -104,34 +131,87 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('agent sessions', () => {
-  it.each([true, false])('accepts reported model/effort/role with clientInfo present: %s', async (observed) => {
-    const s = await setup()
-    if (!observed) vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue(undefined)
-    try {
-      const result = await s.client.callTool({ name: 'session_start', arguments: {
-        title: 'Identity', project: 'PRJ', harness: 'claude-code', model: 'model', reasoningEffort: 'max', role: 'reviewer',
-      } })
-      expect(result.isError).toBeFalsy()
-      expect(s.start).toHaveBeenCalledWith(config.organizationId, expect.objectContaining({ identity: {
-        harness: observed ? 'codex' : 'claude-code', harnessVersion: observed ? '1.2.3' : undefined,
-        model: 'model', reasoningEffort: 'max', role: 'reviewer', source: 'reported',
-      } }))
-      if (observed) expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', { identity: { harness: 'codex', harnessVersion: '1.2.3', source: 'observed' } })
-      else expect(s.update).not.toHaveBeenCalled()
-    } finally { await s.close() }
-  })
+  it.each([true, false])(
+    'accepts reported model/effort/role with clientInfo present: %s',
+    async (observed) => {
+      const s = await setup()
+      if (!observed)
+        vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue(undefined)
+      try {
+        const result = await s.client.callTool({
+          name: 'session_start',
+          arguments: {
+            title: 'Identity',
+            project: 'PRJ',
+            harness: 'claude-code',
+            model: 'model',
+            reasoningEffort: 'max',
+            role: 'reviewer',
+          },
+        })
+        expect(result.isError).toBeFalsy()
+        expect(s.start).toHaveBeenCalledWith(
+          config.organizationId,
+          expect.objectContaining({
+            identity: {
+              harness: observed ? 'codex' : 'claude-code',
+              harnessVersion: observed ? '1.2.3' : undefined,
+              model: 'model',
+              reasoningEffort: 'max',
+              role: 'reviewer',
+              source: 'reported',
+            },
+          })
+        )
+        if (observed)
+          expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
+            identity: {
+              harness: 'codex',
+              harnessVersion: '1.2.3',
+              source: 'observed',
+            },
+          })
+        else expect(s.update).not.toHaveBeenCalled()
+      } finally {
+        await s.close()
+      }
+    }
+  )
 
   it('reuses the hook-created session using native transport identity', async () => {
     vi.stubEnv('CODEX_THREAD_ID', 'native-bound')
-    await writeState(process.env.HOME!, 'native-bound', { organizationId: config.organizationId, harness: 'codex', sessionId: 'hook-root' })
+    await writeState(process.env.HOME!, 'native-bound', {
+      organizationId: config.organizationId,
+      harness: 'codex',
+      sessionId: 'hook-root',
+    })
     const s = await setup()
     try {
-      const result = await s.client.callTool({ name: 'session_start', arguments: { title: 'Already started', model: 'reported' } })
+      const result = await s.client.callTool({
+        name: 'session_start',
+        arguments: { title: 'Already started', model: 'reported' },
+      })
       expect(result.structuredContent).toHaveProperty('sessionId', 'hook-root')
       expect(s.start).not.toHaveBeenCalled()
-      expect(s.retrieve).toHaveBeenCalledWith(config.organizationId, 'hook-root')
-      expect(s.update).toHaveBeenCalledWith(config.organizationId, 'hook-root', { identity: { model: 'reported', reasoningEffort: undefined, role: undefined, source: 'reported' } })
-    } finally { await s.close() }
+      expect(s.retrieve).toHaveBeenCalledWith(
+        config.organizationId,
+        'hook-root'
+      )
+      expect(s.update).toHaveBeenCalledWith(
+        config.organizationId,
+        'hook-root',
+        {
+          identity: {
+            model: 'reported',
+            reasoningEffort: undefined,
+            role: undefined,
+            source: 'reported',
+          },
+        }
+      )
+    } finally {
+      await s.close()
+    }
   })
   it('starts roots, pre-creates children, credits explicit sessions and clears only the current root', async () => {
     const s = await setup()
@@ -186,9 +266,17 @@ describe('agent sessions', () => {
       expect(textOf(child)).toContain(
         '876 tracking — your session: child.\nDo not call session_start.'
       )
-      expect(s.start).toHaveBeenLastCalledWith(config.organizationId,
-        expect.objectContaining({ parentSessionId: 'root', title: 'Worker',
-          identity: expect.objectContaining({ harness: 'claude-code', source: 'reported' }) }))
+      expect(s.start).toHaveBeenLastCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          parentSessionId: 'root',
+          title: 'Worker',
+          identity: expect.objectContaining({
+            harness: 'claude-code',
+            source: 'reported',
+          }),
+        })
+      )
       expect(textOf(child).split('\n').length).toBeLessThanOrEqual(12)
       await s.client.callTool({
         name: 'session_update',
@@ -208,14 +296,24 @@ describe('agent sessions', () => {
       )
       const report = await s.client.callTool({
         name: 'execution_report_submit',
-        arguments: { execution: 'child', bodyMarkdown: 'Implemented and verified',
-          status: 'final', result: 'completed', sourceRef: 'child:final' },
+        arguments: {
+          execution: 'child',
+          bodyMarkdown: 'Implemented and verified',
+          status: 'final',
+          result: 'completed',
+          sourceRef: 'child:final',
+        },
       })
       expect(report.isError).toBeFalsy()
-      expect(report.structuredContent).toHaveProperty('report.executionId', 'child')
+      expect(report.structuredContent).toHaveProperty(
+        'report.executionId',
+        'child'
+      )
       expect(s.report).toHaveBeenCalledWith(config.organizationId, 'child', {
-        bodyMarkdown: 'Implemented and verified', status: 'final',
-        result: 'completed', sourceRef: 'child:final',
+        bodyMarkdown: 'Implemented and verified',
+        status: 'final',
+        result: 'completed',
+        sourceRef: 'child:final',
       })
       expect(s.reportActivity).toHaveBeenCalledWith('child')
       await s.client.callTool({
@@ -281,6 +379,38 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('returns stage history in the sessions list structured output', async () => {
+    const s = await setup()
+    const stageHistory = [
+      { stage: 'planning', at: '2026-10-24T00:00:00Z' },
+      { stage: 'implementing', at: '2026-10-24T00:01:00Z' },
+    ]
+    s.list.mockResolvedValue({
+      data: {
+        sessions: [
+          {
+            id: 'root',
+            stage: 'implementing',
+            state: 'active',
+            title: 'Build',
+            stageHistory,
+          },
+        ],
+      },
+      error: null,
+    } as never)
+    try {
+      const result = await s.client.callTool({
+        name: 'sessions_list',
+        arguments: {},
+      })
+      expect(result.structuredContent).toMatchObject({
+        sessions: [{ stageHistory }],
+      })
+    } finally {
+      await s.close()
+    }
+  })
   it('lets a worker report its assigned session without prompting for a new one', async () => {
     vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'child')
     const s = await setup('worker')
@@ -288,12 +418,17 @@ describe('agent sessions', () => {
       const result = await s.client.callTool({
         name: 'execution_report_submit',
         arguments: {
-          execution: 'child', bodyMarkdown: 'Implemented and verified',
-          status: 'final', result: 'completed',
+          execution: 'child',
+          bodyMarkdown: 'Implemented and verified',
+          status: 'final',
+          result: 'completed',
         },
       })
       expect(result.isError).toBeFalsy()
-      expect(result.structuredContent).toHaveProperty('report.executionId', 'child')
+      expect(result.structuredContent).toHaveProperty(
+        'report.executionId',
+        'child'
+      )
       expect(textOf(result)).not.toContain('call session_start')
       expect(s.reportActivity).toHaveBeenCalledWith('child')
       expect(s.start).not.toHaveBeenCalled()
@@ -405,9 +540,14 @@ describe('agent surface budgets', () => {
             existsSync(resolve(import.meta.dirname, '../../..', path))
           ).toBe(true)
       }
-      expect(JSON.stringify(tools.map(({ inputSchema, description }) => ({
-        inputSchema, description,
-      })))).not.toMatch(
+      expect(
+        JSON.stringify(
+          tools.map(({ inputSchema, description }) => ({
+            inputSchema,
+            description,
+          }))
+        )
+      ).not.toMatch(
         /mandatory|never skip|fallback|disclose|repair|reuse matching/i
       )
       console.info(

@@ -132,7 +132,11 @@ export function mapSession(
 export function sessionTree(
   rows: SessionRow[],
   now = Date.now(),
-  reports: ReadonlyMap<string, AgentSessionReport> = new Map()
+  reports: ReadonlyMap<string, AgentSessionReport> = new Map(),
+  stageHistories: ReadonlyMap<
+    string,
+    NonNullable<AgentSession['stageHistory']>
+  > = new Map()
 ): AgentSession[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const runRoots = new Map<string, SessionRow>()
@@ -175,6 +179,7 @@ export function sessionTree(
           reports.get(row.id) ?? null
         ),
         parentId: parentOf(row),
+        stageHistory: stageHistories.get(row.id) ?? [],
         children: [] as AgentSession[],
       },
     ])

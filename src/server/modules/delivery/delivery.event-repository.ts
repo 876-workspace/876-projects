@@ -73,12 +73,48 @@ export function deliveryEventData(
 }
 
 export async function createDeliveryEvent(
-  params: DeliveryEventInsert
+  params: DeliveryEventInsert,
+  tx: Prisma.TransactionClient = prisma
 ): Promise<DeliveryEventRow> {
-  const row = await prisma.deliveryEvent.create({
+  const row = await tx.deliveryEvent.create({
     data: { ...params, metadata: params.metadata ?? undefined },
   })
   return row as DeliveryEventRow
+}
+
+export async function listExecutionStageEvents(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+) {
+  const rows = await tx.deliveryEvent.findMany({
+    where: {
+      tenantId,
+      executionId: { in: executionIds },
+      eventType: 'execution.stage-changed',
+    },
+    select: { executionId: true, metadata: true, occurredAt: true },
+  })
+  return rows.sort((a, b) => {
+    const sequence = (metadata: typeof a.metadata) =>
+      metadata &&
+      typeof metadata === 'object' &&
+      !Array.isArray(metadata) &&
+      typeof metadata.sequence === 'number'
+        ? metadata.sequence
+        : 0
+    return sequence(a.metadata) - sequence(b.metadata)
+  })
+}
+
+export function countExecutionStageEvents(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string
+) {
+  return tx.deliveryEvent.count({
+    where: { tenantId, executionId, eventType: 'execution.stage-changed' },
+  })
 }
 
 export async function retrieveDeliveryEvent(

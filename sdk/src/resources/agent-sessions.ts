@@ -31,6 +31,9 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     goalId: z.string().nullable(),
     title: z.string(),
     stage: z.enum(AGENT_SESSION_STAGES),
+    stageHistory: z
+      .array(z.object({ stage: z.enum(AGENT_SESSION_STAGES), at: z.string() }))
+      .optional(),
     state: z.enum(['active', 'idle', 'stalled', 'ended']),
     outcome: z.enum(AGENT_SESSION_OUTCOMES).nullable(),
     summary: z.string().nullable(),
