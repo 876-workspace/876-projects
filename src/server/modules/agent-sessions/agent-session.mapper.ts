@@ -27,6 +27,24 @@ const iso = (value: bigint | null) =>
 const placeholder =
   /^(agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown)$/i
 /**
+ * Five minutes without a RunTask change or a session_update is "No progress
+ * reported". Server activity (the execution state) is a separate signal: the
+ * two together tell a stuck worker apart from a quiet one.
+ */
+export const NO_PROGRESS_MS = 5 * 60_000
+export function progressStatus(
+  row: SessionRow,
+  now: number
+): NonNullable<AgentSession['progressStatus']> {
+  const started = Number(row.startedAt ?? row.createdAt) * 1000
+  const latest = Math.max(
+    started,
+    Number(row.lastSessionUpdateAt ?? 0) * 1000,
+    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000)
+  )
+  return now - latest >= NO_PROGRESS_MS ? 'no_progress' : 'reported'
+}
+/**
  * What the agent is working on: a real session or Issue title, else the task
  * it is on (in progress, next pending, last done). Never the harness name:
  * the card already shows the harness and the Issue key.
@@ -122,6 +140,7 @@ export function mapSession(
     state: row.sessionOutcome
       ? 'ended'
       : agentSessionState({ endedAt, startedAt, lastActivityAt }, now),
+    progressStatus: progressStatus(row, now),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
     summary: row.reportSummary,
     note: row.sessionNote,

@@ -318,12 +318,65 @@ async function mapped(
   const result = findSession(await treeWithReports(tx, tenantId, rows), id)
   return result ?? fail('agent-sessions/not-found')
 }
+/**
+ * Five minutes without an observer heartbeat is lost harness telemetry. An
+ * execution is "Telemetry lost" only when it has at least one live binding
+ * whose observer promised expected capabilities and every such observer went
+ * silent; harnesses that never report telemetry are never "lost".
+ */
+export const TELEMETRY_LOST_MS = 5 * 60_000
+async function telemetryLostExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rows: SessionRow[]
+): Promise<Set<string>> {
+  const bindings = await tx.runtimeSessionBinding.findMany({
+    where: {
+      tenantId,
+      executionId: { in: rows.map((row) => row.id) },
+      endedAt: null,
+    },
+    include: { observer: true },
+  })
+  const expectFresh = (observer: (typeof bindings)[number]['observer']) => {
+    const capabilities = observer.capabilitiesJson
+    return (
+      !observer.stoppedAt &&
+      Array.isArray(capabilities) &&
+      capabilities.some(
+        (capability) =>
+          capability !== null &&
+          typeof capability === 'object' &&
+          (capability as { expected?: unknown }).expected === true
+      )
+    )
+  }
+  const fresh = new Map<string, boolean[]>()
+  for (const binding of bindings) {
+    if (!binding.executionId || !expectFresh(binding.observer)) continue
+    const healthy =
+      Date.now() -
+        Number(binding.observer.lastHeartbeatAt ?? binding.observer.startedAt) *
+          1000 <
+      TELEMETRY_LOST_MS
+    fresh.set(binding.executionId, [
+      ...(fresh.get(binding.executionId) ?? []),
+      healthy,
+    ])
+  }
+  return new Set(
+    [...fresh]
+      .filter(([, heartbeats]) => heartbeats.every((healthy) => !healthy))
+      .map(([executionId]) => executionId)
+  )
+}
 async function treeWithReports(
   tx: Prisma.TransactionClient,
   tenantId: string,
   rows: SessionRow[]
 ) {
   if (!rows.length) return []
+  const telemetryLost = await telemetryLostExecutions(tx, tenantId, rows)
   const reports = await repository.reports(
     tx,
     tenantId,
@@ -389,6 +442,13 @@ async function treeWithReports(
   const attach = (sessions: AgentSession[]) => {
     for (const session of sessions) {
       session.milestones = milestones.get(session.runId) ?? []
+      // Progress is only a live signal: ended sessions have outcome, and a
+      // quiet execution needs fresh server activity to tell "No progress
+      // reported" apart from "No recent activity".
+      if (session.state === 'ended') session.progressStatus = 'unknown'
+      else if (telemetryLost.has(session.id))
+        session.progressStatus = 'telemetry_lost'
+      else if (session.state !== 'active') session.progressStatus = 'unknown'
       attach(session.children ?? [])
     }
   }
@@ -661,6 +721,7 @@ export function update(
         sessionTitle: input.title,
         sessionNote: input.note,
         lastServerActivityAt: timestamp,
+        lastSessionUpdateAt: timestamp,
         updatedAt: timestamp,
         ...identityPatch(input.identity, row),
       },

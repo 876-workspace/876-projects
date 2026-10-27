@@ -130,6 +130,13 @@ describe('agent session resource', () => {
       })
     )
   })
+  it('parses the server progress signal on sessions', async () => {
+    fetch.mockResolvedValue(
+      response({ sessions: [{ ...session, progressStatus: 'telemetry_lost' }] })
+    )
+    const result = await client.agentSessions.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.progressStatus).toBe('telemetry_lost')
+  })
   it('preserves ordered stage history from the server', async () => {
     const stageHistory = [
       { stage: 'implementing', at: '2026-10-24T00:00:00Z' },

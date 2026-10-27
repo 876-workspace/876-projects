@@ -106,6 +106,40 @@ it('maps a child assignment to its own issue while retaining its Run', () => {
     runId: 'run',
   })
 })
+it('tracks progress independently of server activity with a five minute threshold', () => {
+  const now = Number(timestamp) * 1000 + 300_000
+  expect(
+    mapSession(
+      row('root', { lastServerActivityAt: timestamp + 300n }),
+      'root',
+      now
+    ).progressStatus
+  ).toBe('no_progress')
+  expect(
+    mapSession(
+      row('root', { lastSessionUpdateAt: timestamp + 1n }),
+      'root',
+      now
+    ).progressStatus
+  ).toBe('reported')
+  expect(
+    mapSession(
+      row('root', {
+        assignedTasks: [
+          {
+            id: 't',
+            title: 'Work',
+            status: 'pending',
+            position: 0,
+            updatedAt: timestamp + 1n,
+          },
+        ],
+      }),
+      'root',
+      now
+    ).progressStatus
+  ).toBe('reported')
+})
 let rows: SessionRow[]
 let events: {
   executionId: string
@@ -122,6 +156,7 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
+  runtimeSessionBinding: { findMany: vi.fn() },
   runTask: {
     createMany: vi.fn(),
     update: vi.fn(),
@@ -134,6 +169,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
+  tx.runtimeSessionBinding.findMany.mockResolvedValue([])
   events = []
   mocks.stageEvents.mockImplementation((_tx, _tenant, executionIds: string[]) =>
     events.filter((event) => executionIds.includes(event.executionId))
@@ -438,6 +474,121 @@ describe('agent sessions', () => {
       milestones
     )
     expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
+  })
+  it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
+    rows.push(row('root'))
+    tx.runtimeSessionBinding.findMany.mockResolvedValue([
+      {
+        executionId: 'root',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          capabilitiesJson: [{ capability: 'turns', expected: true }],
+          lastHeartbeatAt: timestamp - 301n,
+        },
+      },
+    ])
+    const result = await service.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.state).toBe('active')
+    expect(result.data?.sessions[0]?.progressStatus).toBe('telemetry_lost')
+  })
+  it('allows a newly started observer time to send its first heartbeat', async () => {
+    rows.push(row('root'))
+    tx.runtimeSessionBinding.findMany.mockResolvedValue([
+      {
+        executionId: 'root',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          startedAt: timestamp,
+          capabilitiesJson: [{ capability: 'turns', expected: true }],
+          lastHeartbeatAt: null,
+        },
+      },
+    ])
+    const result = await service.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.progressStatus).toBe('reported')
+  })
+  it('keeps progress reported when any expected observer heartbeat is fresh', async () => {
+    rows.push(row('root'))
+    tx.runtimeSessionBinding.findMany.mockResolvedValue([
+      {
+        executionId: 'root',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          capabilitiesJson: [{ capability: 'turns', expected: true }],
+          lastHeartbeatAt: timestamp - 301n,
+        },
+      },
+      {
+        executionId: 'root',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          capabilitiesJson: [{ capability: 'turns', expected: true }],
+          lastHeartbeatAt: timestamp,
+        },
+      },
+    ])
+    const result = await service.list('org', { state: 'all' })
+    expect(result.data?.sessions[0]?.progressStatus).toBe('reported')
+  })
+  it('never marks telemetry lost without an expected capability or after ending', async () => {
+    rows.push(
+      row('root'),
+      row('ended', { sessionOutcome: 'completed', finishedAt: timestamp })
+    )
+    tx.runtimeSessionBinding.findMany.mockResolvedValue([
+      {
+        executionId: 'root',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          capabilitiesJson: [{ capability: 'turns', expected: false }],
+          lastHeartbeatAt: timestamp - 301n,
+        },
+      },
+      {
+        executionId: 'ended',
+        endedAt: null,
+        observer: {
+          stoppedAt: null,
+          capabilitiesJson: [{ capability: 'turns', expected: true }],
+          lastHeartbeatAt: timestamp - 301n,
+        },
+      },
+    ])
+    const result = await service.list('org', { state: 'all' })
+    const byId = new Map(
+      result.data?.sessions
+        .flatMap((s) => [s, ...(s.children ?? [])])
+        .map((s) => [s.id, s])
+    )
+    expect(byId.get('root')?.progressStatus).toBe('reported')
+    expect(byId.get('ended')?.progressStatus).toBe('unknown')
+  })
+  it('reports no progress for a live execution with stale plan activity and unknown once idle', async () => {
+    rows.push(
+      row('root', {
+        startedAt: timestamp - 600n,
+        lastServerActivityAt: timestamp,
+      }),
+      row('idle', {
+        startedAt: timestamp - 600n,
+        lastServerActivityAt: timestamp - 180n,
+      })
+    )
+    const result = await service.list('org', { state: 'all' })
+    const byId = new Map(
+      result.data?.sessions
+        .flatMap((s) => [s, ...(s.children ?? [])])
+        .map((s) => [s.id, s])
+    )
+    expect(byId.get('root')?.state).toBe('active')
+    expect(byId.get('root')?.progressStatus).toBe('no_progress')
+    expect(byId.get('idle')?.state).toBe('idle')
+    expect(byId.get('idle')?.progressStatus).toBe('unknown')
   })
   it('records ordered stage transitions including loops and preserves them after ending', async () => {
     const started = await service.start('org', {
