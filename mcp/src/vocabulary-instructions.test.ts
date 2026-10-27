@@ -1,12 +1,36 @@
 import { agentVocabularyBlock } from '@876/projects/vocabulary'
 import { describe, expect, it } from 'vitest'
-import { AGENT_INSTRUCTIONS } from './agent-instructions.js'
+import {
+  AGENT_INSTRUCTIONS,
+  ORCHESTRATOR_INSTRUCTIONS,
+} from './agent-instructions.js'
+import { systemGuidanceSeed } from '@876/projects/guidance'
 import {
   VOCABULARY_VERSION,
   vocabularyResourceText,
 } from './vocabulary-instructions.js'
 
 describe('vocabulary resource (agents-docs v2)', () => {
+  it('keeps orchestrator instructions and published workflow guidance on the existing planning records', () => {
+    const workflow = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/workflows'
+    )!.revision.bodyMarkdown
+    for (const text of [ORCHESTRATOR_INSTRUCTIONS, workflow]) {
+      for (const action of [
+        'plan_create',
+        'plan_links_update',
+        'run_steps_create',
+        'briefs_create',
+        '--brief <briefId>',
+        'brief_context',
+        'predecessorBriefId',
+        'continuationReason',
+      ])
+        expect(text).toContain(action)
+      expect(text).toContain('Keep Issues product-level')
+      expect(text).not.toContain('pre-create each delegated unit')
+    }
+  })
   it('serves the manifest-generated vocabulary block on demand, not in server instructions', () => {
     const composed = vocabularyResourceText()
     expect(composed).toContain(agentVocabularyBlock())
@@ -24,15 +48,13 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain('never a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain('Solo:')
     expect(AGENT_INSTRUCTIONS).toContain(
-      'create or choose Issues and launch each worker through eight76 agent run'
+      'role="orchestrator" with session_update'
     )
     expect(AGENT_INSTRUCTIONS).toContain(
-      'submits a final Execution Report, and ends its session'
+      'submit a final Execution Report and end their session'
     )
     expect(AGENT_INSTRUCTIONS).toContain('never create an issue for a report')
-    expect(AGENT_INSTRUCTIONS).toContain(
-      'exactly one task in_progress at a time'
-    )
+    expect(AGENT_INSTRUCTIONS).toContain('keep one task in_progress')
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
     expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())

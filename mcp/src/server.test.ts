@@ -241,12 +241,15 @@ describe('server', () => {
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(names.sort()).toEqual([
+      'brief_context',
       'docs_check',
       'execution_report_get',
       'execution_report_submit',
       'execution_reports_list',
       'guidance_get',
       'guidance_resolve',
+      'issue_comments',
+      'issue_get',
       'session_end',
       'session_update',
       'sessions_list',

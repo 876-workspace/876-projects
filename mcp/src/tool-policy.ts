@@ -138,7 +138,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   development_policy_get: read('projects.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
-  brief_context: read('run.read'),
+  brief_context: withAgent(read('run.read', MINIMAL_PROFILES)),
   issue_plan_get: read('run.read'),
   run_steps_list: read('run.read', MINIMAL_PROFILES),
   decisions_list: read('run.read', MINIMAL_PROFILES),
@@ -232,6 +232,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   issue_dependencies_list: orchestratorRead('issue.read'),
   plans_list: orchestratorRead('documentation.read'),
   plan_get: orchestratorRead('documentation.read'),
+  plan_history: orchestratorRead('documentation.read'),
+  plan_export: orchestratorRead('documentation.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -318,6 +320,9 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 /** Tools presented on the worker surface, derived from the registry. */
 export function workerPolicyTools(): string[] {
   return [
+    'issue_get',
+    'issue_comments',
+    'brief_context',
     'session_update',
     'session_end',
     'sessions_list',

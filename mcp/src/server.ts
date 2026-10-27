@@ -14,7 +14,7 @@ import {
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
-import { forToolProfile } from './tool-profile.js'
+import { forToolProfile, type ProjectsMcpProfile } from './tool-profile.js'
 import { withConformingOutput } from './tool-output.js'
 import { withToolAuthorization } from './tool-authorization.js'
 
@@ -86,14 +86,29 @@ export function buildProjectsMcpServer(
     }
   )
 
+  let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
   const tools = withToolAuthorization(
-    forToolProfile(withConformingOutput(server), config.profile ?? 'agent'),
+    forToolProfile(withConformingOutput(server), config.profile ?? 'agent', {
+      onChange: (update) => {
+        updateProfile = update
+      },
+    }),
     client,
     config
   )
   registerProjectTools(tools, client, config)
-  registerAgentSessionTools(tools, client, config, () =>
-    server.server.getClientVersion()
+  registerAgentSessionTools(
+    tools,
+    client,
+    config,
+    () => server.server.getClientVersion(),
+    (role) => {
+      const base = config.profile ?? 'agent'
+      if (base !== 'agent') return base
+      const profile = role === 'orchestrator' ? 'orchestrator' : base
+      updateProfile(profile)
+      return profile
+    }
   )
   registerGuidanceResources(server, client, config)
 

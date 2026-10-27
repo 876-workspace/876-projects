@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer, RegisteredTool } from '@modelcontextprotocol/server'
 
 import {
   agentPolicyTools,
@@ -21,8 +21,22 @@ export const MINIMAL_WORKER_TOOLS = new Set(minimalPolicyTools())
 /** Filter registration so unused tool schemas never reach a worker's context. */
 export function forToolProfile(
   server: McpServer,
-  profile: ProjectsMcpProfile
+  profile: ProjectsMcpProfile,
+  dynamic?: {
+    onChange: (update: (profile: ProjectsMcpProfile) => void) => void
+  }
 ): McpServer {
+  const registered: {
+    tool: RegisteredTool
+    allowed: (profile: ProjectsMcpProfile) => boolean
+  }[] = []
+  dynamic?.onChange((next) => {
+    profile = next
+    for (const { tool, allowed } of registered) {
+      const enabled = allowed(profile)
+      if (tool.enabled !== enabled) tool.update({ enabled })
+    }
+  })
   return new Proxy(server, {
     get(target, property, receiver) {
       if (property !== 'registerTool')
@@ -35,7 +49,7 @@ export function forToolProfile(
         definition: { annotations?: { readOnlyHint?: boolean } },
         ...rest: unknown[]
       ) => {
-        const allowed =
+        const allowed = (profile: ProjectsMcpProfile) =>
           profile === 'full'
             ? true
             : profile === 'agent'
@@ -49,7 +63,14 @@ export function forToolProfile(
                     : WORKER_TOOLS.has(name) ||
                       (profile === 'orchestrator' &&
                         ORCHESTRATOR_EXTRAS.has(name))
-        if (allowed) return register(name, definition, ...rest)
+        if (!dynamic) {
+          if (allowed(profile)) return register(name, definition, ...rest)
+          return
+        }
+        const tool = register(name, definition, ...rest) as RegisteredTool
+        if (!allowed(profile)) tool.disable()
+        registered.push({ tool, allowed })
+        return tool
       }
     },
   })
