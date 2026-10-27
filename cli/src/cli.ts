@@ -429,6 +429,7 @@ async function commandAgentRun(
       out.log(`exit code: ${outcome.exitCode ?? 'unknown'}`)
   }
   if (outcome.dryRun) return outcome.ok ? 0 : 1
+  if (outcome.timedOut) return 1
   if (outcome.exitCode !== null) return outcome.exitCode
   return outcome.ok ? 0 : 1
 }

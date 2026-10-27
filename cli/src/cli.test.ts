@@ -1,18 +1,70 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { runCli, type CliOutput } from './cli.js'
 import type { HostEnvironment } from './env.js'
+import * as launch from './launch.js'
 
 let fixtureDirs: string[] = []
 
 afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   await Promise.all(
     fixtureDirs.map((dir) => rm(dir, { recursive: true, force: true }))
   )
   fixtureDirs = []
+})
+
+it.each([
+  ['child creation failure', null, false, 'failed to create child execution'],
+  ['timeout followed by a zero exit', 0, true, 'command timed out'],
+])('returns nonzero for %s', async (_name, exitCode, timedOut, error) => {
+  vi.stubEnv('PROJECTS_API_URL', 'https://projects.example')
+  vi.stubEnv('PROJECTS_ORGANIZATION_ID', 'org_123')
+  vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_example')
+  vi.spyOn(launch, 'launchAgent').mockResolvedValue({
+    ok: false,
+    executionId: null,
+    degraded: false,
+    dryRun: false,
+    exitCode,
+    signal: null,
+    timedOut,
+    durationMs: 1,
+    preflight: {
+      ok: true,
+      harnessId: 'codex',
+      displayName: 'Codex',
+      harnessVersion: null,
+      steps: [],
+      ensured: false,
+    },
+    warnings: [],
+    error,
+  })
+  const out = collector()
+  const code = await runCli(
+    [
+      'agent',
+      'run',
+      'codex',
+      '--run',
+      'run',
+      '--parent-execution',
+      'parent',
+      '--issue',
+      'PROJ-27',
+      '--',
+      'codex',
+    ],
+    await emptyEnv(),
+    out
+  )
+  expect(code).toBe(1)
+  expect(out.lines.join('\n')).toContain(error)
 })
 
 async function emptyEnv(): Promise<HostEnvironment> {

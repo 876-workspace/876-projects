@@ -154,6 +154,49 @@ describe('resolveLaunchProjectsConfig', () => {
 })
 
 describe('createLaunchProjectsClient', () => {
+  it('exchanges the configured key and authenticates child creation', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.endsWith('/service-tokens'))
+        return jsonResponse({
+          data: {
+            object: 'service-token',
+            accessToken: 'token',
+            tokenType: 'Bearer',
+            expiresIn: 300,
+            expiresAt: Math.floor(Date.now() / 1000) + 300,
+            audience: 'projects',
+            scopes: [],
+            organizationId: null,
+          },
+        })
+      return jsonResponse({ data: { id: 'agex_1' } })
+    })
+    const client = createLaunchProjectsClient(
+      { ...CONFIG, secretKey: '876_sk_test_example' },
+      { fetch: fetchImpl as unknown as typeof fetch }
+    )
+    expect(
+      await client.createExecution('imprun_1', {
+        role: 'implementer',
+        parentExecutionId: 'agex_0',
+        harnessKey: 'codex',
+      })
+    ).toEqual({ data: { id: 'agex_1' }, error: null })
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://projects.example/service-tokens',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-876-api-key': '876_sk_test_example',
+        }),
+      })
+    )
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringContaining('/executions'),
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'x-876-service-token': 'token' }),
+      })
+    )
+  })
   it('creates executions with the service credential', async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse({ data: { id: 'agex_1' } })
