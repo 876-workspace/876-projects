@@ -239,9 +239,29 @@ export function registerDocsUnitTools(
         projectId: ref,
       })
       if (denial) return denial
+      const directory = process.env.INIT_CWD ?? process.cwd()
+      let units: typeof args.units
+      try {
+        units = await Promise.all(
+          args.units.map(async (unit) => ({
+            ...unit,
+            sources: await Promise.all(
+              unit.sources.map(async (source) => ({
+                ...source,
+                hash: await docsPathHash(directory, source.path),
+              }))
+            ),
+          }))
+        )
+      } catch (error) {
+        return toolError(
+          'projects/invalid-request',
+          `sources: cannot read workspace files in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
+        )
+      }
       const result = await client.docs.writeUnits(config.organizationId, ref, {
-        batchId: docsUnitsBatchId(args.units),
-        units: args.units,
+        batchId: docsUnitsBatchId(units),
+        units,
       })
       if (result.error) return toolError(result.error)
       return toolSuccess(

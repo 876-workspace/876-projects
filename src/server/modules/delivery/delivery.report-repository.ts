@@ -67,7 +67,18 @@ export async function withReportWrite<T>(
     const scope = { tenantId, executionId }
     return operation({
       execution,
-      briefKind: execution.briefId ? (await tx.brief.findFirst({ where: { tenantId, id: execution.briefId, runId: execution.runId }, select: { kind: true } }))?.kind ?? null : null,
+      briefKind: execution.briefId
+        ? ((
+            await tx.brief.findFirst({
+              where: {
+                tenantId,
+                id: execution.briefId,
+                runId: execution.runId,
+              },
+              select: { kind: true },
+            })
+          )?.kind ?? null)
+        : null,
       run: execution.run,
       report: async (id) =>
         (await tx.executionReport.findFirst({
@@ -171,9 +182,17 @@ export function retrieveExecutionReport(tenantId: string, id: string) {
   return prisma.executionReport.findFirst({ where: { tenantId, id } })
 }
 
-export function latestFinalReportForBrief(tenantId: string, runId: string, briefId: string) {
+export function latestFinalReportForBrief(
+  tenantId: string,
+  runId: string,
+  briefId: string
+) {
   return prisma.executionReport.findFirst({
-    where: { tenantId, status: 'final', execution: { tenantId, runId, briefId } },
+    where: {
+      tenantId,
+      status: 'final',
+      execution: { tenantId, runId, briefId },
+    },
     orderBy: [{ finalizedAt: 'desc' }, { id: 'desc' }],
   })
 }
@@ -244,6 +263,7 @@ const REPORT_SUMMARY_SELECT = {
       harnessKey: true,
       routeKey: true,
       role: true,
+      assignedIssue: { select: { id: true, identifier: true } },
       run: {
         select: {
           id: true,
@@ -298,11 +318,18 @@ export function reportListWhere(
       modelProviderKey: filter(query.modelProviderKey),
       harnessKey: filter(query.harnessKey),
       routeKey: filter(query.routeKey),
+      ...(query.issueId
+        ? {
+            OR: [
+              { assignedIssueId: query.issueId },
+              { assignedIssueId: null, run: { issueId: query.issueId } },
+            ],
+          }
+        : {}),
       run: {
         tenantId,
         id: query.runId,
         projectId: query.projectId,
-        issueId: query.issueId,
       },
     },
     ...(query.q

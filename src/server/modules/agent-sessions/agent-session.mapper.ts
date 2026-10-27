@@ -51,8 +51,11 @@ export function progressStatus(
  */
 function assignmentTitle(row: SessionRow): string {
   for (const title of [
+    row.assignedIssue
+      ? `${row.assignedIssue.identifier}: ${row.assignedIssue.title}`
+      : row.sessionTitle,
     row.sessionTitle,
-    (row.assignedIssue ?? row.run.issue).title,
+    row.run.issue.title,
   ]) {
     const trimmed = title?.trim()
     if (

@@ -66,7 +66,7 @@ export function serializeExecutionReportSummary(
   row: ExecutionReportSummaryRow
 ): ExecutionReportSummary {
   const { execution, ...report } = row
-  const { run, ...attribution } = execution
+  const { run, assignedIssue, ...attribution } = execution
   return executionReportSummarySchema.parse({
     ...report,
     ...sourceCounts(report.kind, report.artifactMetadata),
@@ -74,8 +74,8 @@ export function serializeExecutionReportSummary(
     object: 'projects.execution-report',
     runId: run.id,
     runNumber: run.number,
-    issueId: run.issueId,
-    issueIdentifier: run.issue.identifier,
+    issueId: assignedIssue?.id ?? run.issueId,
+    issueIdentifier: assignedIssue?.identifier ?? run.issue.identifier,
     projectId: run.projectId,
     projectKey: run.project.key,
     submittedAt: fromDbUnixSeconds(report.submittedAt),

@@ -131,6 +131,18 @@ describe('report repository transaction boundary', () => {
 })
 
 describe('report library query', () => {
+  it('filters by the assigned issue, falling back to the Run issue only when unassigned', () => {
+    const where = repository.reportListWhere(
+      'tenant_1',
+      listExecutionReportsQuerySchema.parse({ issueId: 'child' })
+    )
+    expect(where.execution).toMatchObject({
+      OR: [
+        { assignedIssueId: 'child' },
+        { assignedIssueId: null, run: { issueId: 'child' } },
+      ],
+    })
+  })
   it('filters report and attribution dimensions on the server with bigint dates', () => {
     const where = repository.reportListWhere(
       'tenant_1',

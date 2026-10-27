@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
 import {
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESSES,
@@ -10,6 +10,7 @@ import {
   injectWorkerPrompt,
 } from './harnesses/command.js'
 
+import { PROJECTS_MCP_SERVER_NAME } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import { discoverHarnesses } from './harnesses/index.js'
@@ -203,6 +204,27 @@ export async function runLaunchPreflight(
     steps,
     ensured,
   }
+}
+
+/**
+ * Codex starts stdio MCP servers with a fixed environment allowlist, so the
+ * worker's delegation token and checkout never reach the Projects MCP unless
+ * named in `env_vars`. Without them the MCP falls back to the host operator
+ * credential, losing delegated scoping, comment authorship and docs paths.
+ */
+export function forwardCodexMcpEnv(
+  command: string[],
+  names: readonly string[]
+): string[] {
+  if (basename(command[0] ?? '') !== 'codex' || names.length === 0)
+    return [...command]
+  const list = names.map((name) => JSON.stringify(name)).join(',')
+  return [
+    command[0]!,
+    '-c',
+    `mcp_servers.${PROJECTS_MCP_SERVER_NAME}.env_vars=[${list}]`,
+    ...command.slice(1),
+  ]
 }
 
 /** Orchestrator-side secrets that must never reach a child environment. */
@@ -503,15 +525,15 @@ export async function launchAgent(
       issueId: tracked.issueId,
       ...identity,
     })
-    // An API deployed before assigned issues and reasoning effort rejects
-    // those fields as unknown; retry with the fields it accepts.
-    if (created.error && (tracked.issueId || identity.rawReasoningEffort)) {
+    // Never discard an explicit issue: that would silently misattribute work.
+    // Older APIs may still accept a retry without reasoning effort alone.
+    if (created.error && !tracked.issueId && identity.rawReasoningEffort) {
       const legacy = await projects.createExecution(tracked.runId, legacyInput)
       if (!legacy.error && legacy.data) {
         created = legacy
         const version = (await projects.apiVersion?.()) ?? 'unknown'
         base.warnings.push(
-          `Projects API does not accept the assigned issue or reasoning effort yet; the worker shares the Run issue. API commit: ${version}.`
+          `Projects API does not accept reasoning effort yet. API commit: ${version}.`
         )
       }
     }
@@ -611,6 +633,7 @@ export async function launchAgent(
           PROJECTS_DELEGATION_TOKEN: token,
           PROJECTS_EXECUTION_ID: executionId,
           PROJECTS_RUN_ID: request.tracked.runId,
+          INIT_CWD: resolve(request.cwd ?? process.cwd()),
           ...(request.tracked.issueId
             ? { PROJECTS_ISSUE_ID: request.tracked.issueId }
             : {}),
@@ -623,7 +646,11 @@ export async function launchAgent(
   let result: SpawnResult
   let spawnError: string | null = null
   try {
-    result = await spawn(launchCommand, {
+    const childCommand =
+      request.harnessId === 'codex'
+        ? forwardCodexMcpEnv(launchCommand, Object.keys(injection))
+        : launchCommand
+    result = await spawn(childCommand, {
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,

@@ -125,6 +125,9 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
   expect(check).toHaveBeenCalledTimes(3)
 })
 it('publishes stable batches and rejects more than eight units at the tool boundary', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'thing.ts'), 'worker checkout')
+  vi.stubEnv('INIT_CWD', dir)
   const { client } = createClient()
   const { server, tools } = registry()
   const write = vi
@@ -150,6 +153,9 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   ).toBe(false)
   await tool.handler({ project: 'prj_1', units: [unit] })
   await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(write.mock.calls[0]?.[2].units[0]?.sources[0]?.hash).toBe(
+    docsContentHash('worker checkout')
+  )
   expect(write.mock.calls[0]?.[2].batchId).toBe(
     write.mock.calls[1]?.[2].batchId
   )

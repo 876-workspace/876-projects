@@ -4,7 +4,7 @@ set -uo pipefail
 
 app="${PROJECTS_MCP_DIR:-$HOME/projects/876-projects/mcp}"
 app="$(cd "$app" && pwd -P)" || exit 1
-export INIT_CWD="$PWD"
+export INIT_CWD="${INIT_CWD:-$PWD}"
 builds="$app/.mcp-builds"
 lock="${XDG_RUNTIME_DIR:-/tmp}/876-projects-mcp-build.lock"
 mkdir -p "$builds" || exit 1
