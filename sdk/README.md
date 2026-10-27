@@ -20,7 +20,11 @@ const projects = createProjectsClient({
 })
 
 await projects.issues.list('organization-id')
+await projects.runs.runs.retrieve('organization-id', 'run-id')
 ```
+
+The Runs namespace uses the `/runs` API namespace. The existing `delivery`
+client and `/delivery` routes remain available for compatibility.
 
 Browser authentication uses `createProjectsClient({ baseUrl: '/api' }).auth`
 through the same-origin web adapter. Never send a service credential to a browser.
@@ -67,12 +71,12 @@ Authority is selected by the import path, never by a `.admin` segment on a
 resource. The backing service is the authorization boundary; the entrypoint
 makes the intended caller visible and limits the typed surface.
 
-| Import                    | Caller                             | Credential                |
-| ------------------------- | ---------------------------------- | ------------------------- |
-| `@876/projects`           | the base client                    | supplied by the caller    |
-| `@876/projects/service`   | a first-party 876 app or backend   | scoped server credential  |
+| Import                    | Caller                             | Credential                 |
+| ------------------------- | ---------------------------------- | -------------------------- |
+| `@876/projects`           | the base client                    | supplied by the caller     |
+| `@876/projects/service`   | a first-party 876 app or backend   | scoped server credential   |
 | `@876/projects/operator`  | 876 administering any organization | scoped operator credential |
-| `@876/projects/contracts` | types and Zod schemas only         | —                         |
+| `@876/projects/contracts` | types and Zod schemas only         | —                          |
 
 `service` and `operator` currently resolve to the same credential class. Treat
 the names as caller intent; do not claim they carry distinct keys until the

@@ -22,7 +22,7 @@ import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
 import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
 import {
-  createDeliveryRouter,
+  createRunsRouter,
   createDeliveryRecoveryInternalRouter,
   createHistoricalReconciliationRouter,
 } from '../modules/delivery/index.js'
@@ -85,6 +85,21 @@ export function buildRoutes(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
 ) {
   const router = Router()
+  // Keep the original routes available while clients move to the Runs namespace.
+  // The same routers enforce the same authorization and validation on both paths.
+  const runsRouter = Router({ mergeParams: true })
+  runsRouter.use((req, _res, next) => {
+    req.url = `/delivery${req.url}`
+    next()
+  })
+  runsRouter.use(createRunsRouter())
+  runsRouter.use(createHistoricalReconciliationRouter())
+  runsRouter.use(createHarnessSessionRouter())
+  runsRouter.use(createAgentSessionRouter())
+  runsRouter.use(createAgentCaptureRouter())
+  runsRouter.use(createAiCatalogRouter())
+  runsRouter.use(createRunTaskRouter())
+  router.use('/v1/organizations/:organizationId/runs', runsRouter)
   router.use(createLocalAuthRouter())
   router.use(createServiceTokenRouter())
   router.use('/v1/host', createHostServicesRouter())
@@ -127,7 +142,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId',
     createExternalWorkItemsRouter()
   )
-  router.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  router.use('/v1/organizations/:organizationId', createRunsRouter())
   router.use('/v1/organizations/:organizationId', createRuntimeRouter())
   router.use(
     '/v1/organizations/:organizationId',

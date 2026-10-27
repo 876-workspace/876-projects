@@ -978,8 +978,7 @@ export function registerProjectTools(
   server.registerTool(
     'repositories_list',
     {
-      description:
-        'List implementation repositories available for delivery runs.',
+      description: 'List implementation repositories available for Runs.',
       inputSchema: repositoriesListSchema,
       outputSchema: repositoriesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

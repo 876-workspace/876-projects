@@ -57,10 +57,7 @@ export async function ReportDetailData({
         ) : null}
         {execution ? (
           <>
-            <Link
-              className={linkClass}
-              href={`/runs/${execution.runId}`}
-            >
+            <Link className={linkClass} href={`/runs/${execution.runId}`}>
               Run
             </Link>
             <Link
@@ -109,7 +106,7 @@ export async function ReportDetailData({
       </header>
       {execution ? (
         <nav
-          aria-label="Related delivery evidence"
+          aria-label="Related run evidence"
           className="text-fg text-small flex flex-wrap gap-4"
         >
           {execution.parentExecutionId ? (
@@ -207,10 +204,7 @@ export async function ReportDetailData({
               className="text-small flex gap-4"
             >
               {query.reportCursor ? (
-                <Link
-                  className={linkClass}
-                  href={`/reports/runs/${report.id}`}
-                >
+                <Link className={linkClass} href={`/reports/runs/${report.id}`}>
                   Newest reports
                 </Link>
               ) : null}

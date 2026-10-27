@@ -5,8 +5,7 @@ import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 function subjectHref(event: DeliveryEvent) {
   if (event.subjectType === 'execution')
     return `/runs/executions/${event.subjectId}`
-  if (event.subjectType === 'report')
-    return `/reports/runs/${event.subjectId}`
+  if (event.subjectType === 'report') return `/reports/runs/${event.subjectId}`
   if (event.subjectType === 'run') return `/runs/${event.runId}`
   if (event.subjectType === 'delegation-token')
     return `/runs/${event.runId}?section=executions#executions`
@@ -33,9 +32,7 @@ export function ActivityTimeline({
     executions.map((execution) => [execution.id, execution])
   )
   if (!events.length)
-    return (
-      <p className="text-fg-muted text-small">No delivery activity recorded.</p>
-    )
+    return <p className="text-fg-muted text-small">No run activity recorded.</p>
   return (
     <ol className="flex flex-col gap-4">
       {events.map((event) => {

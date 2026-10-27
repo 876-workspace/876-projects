@@ -153,6 +153,22 @@ describe('requireInternalKeyOrCron', () => {
 })
 
 describe('workerRoutePattern', () => {
+  it('authorizes the Runs namespace against the same worker route policy', async () => {
+    const app = express()
+    const alias = express.Router({ mergeParams: true })
+    alias.use((req, _res, next) => {
+      req.url = `/delivery${req.url}`
+      next()
+    })
+    alias.get('/delivery/runs/:runId', (req, res) => {
+      res.json({ pattern: workerRoutePattern(req) })
+    })
+    app.use('/v1/organizations/:organizationId/runs', alias)
+    const res = await request(app).get(
+      '/v1/organizations/org_1/runs/runs/run_1'
+    )
+    expect(res.body.pattern).toBe('/delivery/runs/:runId')
+  })
   async function patternFor(path: string) {
     const app = express()
     const inner = express.Router({ mergeParams: true })

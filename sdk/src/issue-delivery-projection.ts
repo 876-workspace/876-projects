@@ -91,6 +91,8 @@ export const issueDeliveryProjectionSchema = z.object({
 export type IssueDeliveryProjection = z.infer<
   typeof issueDeliveryProjectionSchema
 >
+export const issueRunProjectionSchema = issueDeliveryProjectionSchema
+export type IssueRunProjection = IssueDeliveryProjection
 
 const ACTIVE_RUN_STATUSES = new Set([
   'proposed',

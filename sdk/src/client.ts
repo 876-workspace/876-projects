@@ -87,6 +87,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     developmentLinks: createDevelopmentLinksResource(runtime),
     externalWorkItems: createExternalWorkItemsResource(runtime),
     delivery: createDeliveryResource(runtime),
+    runs: createDeliveryResource(runtime, 'runs'),
     agentSessions: createAgentSessionsResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),
