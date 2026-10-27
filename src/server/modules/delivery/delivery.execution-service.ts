@@ -28,7 +28,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
 import { resolveIssue } from '../issues/index.js'
-import { resolveWorkerTask } from '../run-tasks/index.js'
+import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
