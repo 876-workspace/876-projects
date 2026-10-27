@@ -248,6 +248,9 @@ function splitShell(source: string): {
 export const ACTIVE_LINE = (id: string) =>
   `876 session ${id} is active; your todo updates sync automatically. End with session_end.`
 
+export const GUIDANCE_NUDGE =
+  'Use the 876 Projects MCP server and follow its instructions for work tracking and guidance.'
+
 export interface HookDeps {
   homeDir: string
   env: Record<string, string | undefined>
@@ -309,7 +312,9 @@ export function contextOutput(
   if (harness === 'claude-code' && event === 'pre-compact') return line
   const hookEventName =
     event === 'prompt'
-      ? 'UserPromptSubmit'
+      ? harness === 'gemini'
+        ? 'BeforeAgent'
+        : 'UserPromptSubmit'
       : event === 'subagent-start'
         ? 'SubagentStart'
         : event === 'pre-compact'
@@ -404,15 +409,24 @@ async function handle(
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
         })
-      if (state.sessionId)
-        return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
-      return ''
+      return contextOutput(
+        harness,
+        event.kind,
+        state.sessionId
+          ? `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId)}`
+          : GUIDANCE_NUDGE
+      )
     }
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
-      if (!state.sessionId || !api) return ''
+      if (!state.sessionId || !api)
+        return contextOutput(harness, event.kind, GUIDANCE_NUDGE)
       await api.update(state.sessionId, {})
-      return contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
+      return contextOutput(
+        harness,
+        event.kind,
+        `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId)}`
+      )
     }
     case 'identity': {
       if (event.agentId) {

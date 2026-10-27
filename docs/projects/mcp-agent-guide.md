@@ -1,5 +1,11 @@
 # Agent sessions
 
+Repository instructions provide a short pointer to 876 Projects. The MCP
+server supplies the current workflow instructions and on-demand guidance; the
+repository does not duplicate that workflow. `eight76 setup` installs native
+hooks or the OpenCode plugin to point the harness to the server. Codex workers
+also receive a launcher preamble. Delegated workers use the existing execution.
+
 Run `eight76 login --org <organizationId> --project <projectKey>` and
 `eight76 setup` before starting a supported harness. Connection and prompt hooks
 discover identity without starting a Live card or publishing prompt text. The
@@ -38,12 +44,13 @@ Hook inventory before the reliability fix:
 
 Installed mappings (contracts checked 2026-10-25):
 
-| Harness                                                       | Identity and prompt                                                                                                                             | Todos                                                     | Native children and end                                                             |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit                           | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                             |
-| [Codex](https://learn.chatgpt.com/docs/hooks)                 | Hook payload when supplied; otherwise `$CODEX_HOME/config.toml` (default `~/.codex`) `model` / `model_reasoning_effort`; first UserPromptSubmit | PostToolUse update_plan                                   | SubagentStart/Stop; root SessionEnd (three-second harness limit)                    |
-| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                                          | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                       |
-| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                                                    | Explicit `session_update`; no documented native todo tool | Launcher lifecycle and explicit `session_end`; no native child/end/compaction hooks |
+| Harness                                                       | Identity and prompt                                                                                                   | Todos                                                     | Native children and end                                                             |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                             |
+| Codex                                                         | Launcher preamble and server instructions                                                                             | Explicit `session_update`                                 | Launcher lifecycle and explicit `session_end`                                       |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)     | SessionStart and BeforeAgent inject server guidance from `~/.gemini/settings.json`                                    | AfterTool events                                          | SessionEnd                                                                          |
+| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                       |
+| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                          | Explicit `session_update`; no documented native todo tool | Launcher lifecycle and explicit `session_end`; no native child/end/compaction hooks |
 
 The CLI probes the harness binary's version at startup. Missing identity remains
 unknown: native children do not inherit the root's model or effort. Claude's

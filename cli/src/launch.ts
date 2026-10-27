@@ -24,7 +24,7 @@ export type PreflightStep = {
 }
 
 export function workerPrompt(issueId: string, prompt: string): string {
-  return `Required worker protocol: Use the existing session in PROJECTS_EXECUTION_ID; do not call session_start. First issue_get ${issueId} with comments. Immediately session_update with your full plan and stage, then update task statuses as work progresses; keep exactly one task in_progress at a time. Use issue_comment for findings or blockers. Submit execution_report_submit with status="final" and result, then session_end with outcome, summary and changedPaths.\n\n${prompt}`
+  return `Use the 876 Projects MCP server and follow its worker instructions. Use the existing session in PROJECTS_EXECUTION_ID and retrieve issue ${issueId} with comments.\n\n${prompt}`
 }
 
 export const harnessIdentity = extractHarnessIdentity

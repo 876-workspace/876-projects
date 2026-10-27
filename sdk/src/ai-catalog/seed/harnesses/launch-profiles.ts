@@ -127,21 +127,6 @@ export const HARNESS_LAUNCH_PROFILES = {
       key: 'mcp_servers',
       entry: 'stdio',
     },
-    hooks: {
-      adapter: 'codex',
-      path: '.codex/hooks.json',
-      format: 'nested',
-      events: [
-        'UserPromptSubmit',
-        'SessionStart',
-        'PreCompact',
-        'PostCompact',
-        'PostToolUse',
-        'SubagentStart',
-        'SubagentStop',
-        'SessionEnd',
-      ],
-    },
   }),
   opencode: profile('opencode', ['run'], positional, {
     ...verified,

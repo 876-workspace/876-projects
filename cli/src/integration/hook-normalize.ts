@@ -3,7 +3,7 @@
  * payload fields differently; hooks only ever see the normalized shape.
  */
 export type HookHarness =
-  'claude-code' | 'codex' | 'opencode' | 'cursor' | 'agy'
+  'claude-code' | 'codex' | 'opencode' | 'cursor' | 'agy' | 'gemini'
 
 export const HOOK_HARNESSES: HookHarness[] = [
   'claude-code',
@@ -11,6 +11,7 @@ export const HOOK_HARNESSES: HookHarness[] = [
   'opencode',
   'cursor',
   'agy',
+  'gemini',
 ]
 
 export type HookEvent =
@@ -73,6 +74,9 @@ function canonicalEvent(event: string): string {
     sessiondeleted: 'sessionend',
     sessioncreated: 'sessionstart',
     toolexecuteafter: 'posttooluse',
+    beforeagent: 'userpromptsubmit',
+    aftertool: 'posttooluse',
+    precompress: 'precompact',
   }
   return alias[key] ?? key
 }

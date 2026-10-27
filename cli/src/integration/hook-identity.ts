@@ -63,6 +63,7 @@ export async function readHookIdentity(
     codex: 'codex',
     opencode: 'opencode',
     agy: 'agy',
+    gemini: 'gemini',
     cursor: 'cursor',
   }[harness]
   try {

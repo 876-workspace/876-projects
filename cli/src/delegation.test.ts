@@ -103,14 +103,11 @@ describe('tracked delegation', () => {
       },
     ])
   })
-  it('prepends the protocol to the task', () => {
+  it('points workers to server instructions and the assigned issue', () => {
     const prompt = workerPrompt('PROJ-42', 'Do the work')
-    expect(prompt).toContain('issue_get PROJ-42 with comments')
-    expect(prompt).toContain('session_update')
-    expect(prompt).toContain('exactly one task in_progress at a time')
-    expect(prompt).toContain('issue_comment')
-    expect(prompt).toContain('execution_report_submit')
-    expect(prompt).toContain('session_end')
+    expect(prompt).toContain('876 Projects MCP server')
+    expect(prompt).toContain('PROJECTS_EXECUTION_ID')
+    expect(prompt).toContain('issue PROJ-42 with comments')
     expect(prompt.endsWith('Do the work')).toBe(true)
   })
   it.each([
