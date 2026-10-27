@@ -1,10 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Issue } from '@876/projects/contracts'
 
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import {
+  ProjectsButton,
+  projectsButtonClass,
+} from '@/design-system/primitives/projects-button'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
@@ -27,13 +30,19 @@ export function IssueParentControl({
 }) {
   const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
   const [picking, setPicking] = useState(false)
+  const restoreFocus = useRef(false)
+
+  function closePicker() {
+    restoreFocus.current = true
+    setPicking(false)
+  }
 
   async function setParent(parentIssueId: string | null) {
     const saved = await mutate(
       { parentIssueId },
       { inverse: { parentIssueId: parentIssue?.id ?? null } }
     )
-    if (saved) setPicking(false)
+    if (saved && picking) closePicker()
   }
 
   if (!canEdit) {
@@ -60,13 +69,13 @@ export function IssueParentControl({
             autoFocus
             label="Search for a parent issue"
             onSelect={(item) => void setParent(item.id)}
-            onEscape={() => setPicking(false)}
+            onEscape={closePicker}
           />
           <ProjectsButton
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setPicking(false)}
+            onClick={closePicker}
           >
             Cancel
           </ProjectsButton>
@@ -84,15 +93,20 @@ export function IssueParentControl({
           ) : (
             <span className="text-fg-muted">No parent</span>
           )}
-          <ProjectsButton
+          <button
+            ref={(element) => {
+              if (element && restoreFocus.current) {
+                element.focus()
+                restoreFocus.current = false
+              }
+            }}
             type="button"
-            variant="ghost"
-            size="sm"
+            className={projectsButtonClass('ghost', 'sm')}
             disabled={pending}
             onClick={() => setPicking(true)}
           >
             {parentIssue ? 'Change' : 'Set parent'}
-          </ProjectsButton>
+          </button>
           {parentIssue ? (
             <ProjectsButton
               type="button"

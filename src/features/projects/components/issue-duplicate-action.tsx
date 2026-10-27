@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { Issue } from '@876/projects/contracts'
 
 import { toast } from '@/components/ui/components/sonner'
@@ -12,7 +12,7 @@ import {
   ProjectsDialogHeader,
   ProjectsDialogTitle,
 } from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { projectsButtonClass } from '@/design-system/primitives/projects-button'
 import { ProjectsMenuItem } from '@/design-system/primitives/projects-menu'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { issuesClient } from '@/lib/client'
@@ -30,6 +30,7 @@ type Props = {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showTrigger?: boolean
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -43,6 +44,7 @@ export function IssueDuplicateAction({
   open: controlledOpen,
   onOpenChange,
   showTrigger = true,
+  returnFocusRef,
 }: Props) {
   const router = useRouter()
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
@@ -53,6 +55,7 @@ export function IssueDuplicateAction({
   }
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   async function markDuplicate(canonicalIssueRef: string) {
     if (pending) return
@@ -85,14 +88,14 @@ export function IssueDuplicateAction({
             Mark as duplicate…
           </ProjectsMenuItem>
         ) : (
-          <ProjectsButton
+          <button
+            ref={triggerRef}
             type="button"
-            variant="ghost"
-            size="sm"
+            className={projectsButtonClass('ghost', 'sm')}
             onClick={() => setOpen(true)}
           >
             Mark as duplicate…
-          </ProjectsButton>
+          </button>
         )
       ) : null}
       <ProjectsDialog
@@ -104,7 +107,7 @@ export function IssueDuplicateAction({
           }
         }}
       >
-        <ProjectsDialogContent>
+        <ProjectsDialogContent finalFocus={returnFocusRef ?? triggerRef}>
           <ProjectsDialogHeader>
             <ProjectsDialogTitle>Mark as duplicate</ProjectsDialogTitle>
             <ProjectsDialogDescription>

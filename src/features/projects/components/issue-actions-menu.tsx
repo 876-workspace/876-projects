@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Issue, IssuePriority } from '@876/projects/contracts'
 
 import {
@@ -75,6 +75,7 @@ export function IssueActionsMenu({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const href = `${issuesHref}/${issue.identifier}`
 
   async function mutate(patch: {
@@ -183,6 +184,7 @@ export function IssueActionsMenu({
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger
+          ref={triggerRef}
           aria-label={`More actions for ${issue.identifier}`}
           className={projectsButtonClass('ghost', 'icon-sm')}
         >
@@ -313,6 +315,7 @@ export function IssueActionsMenu({
         open={duplicateOpen}
         onOpenChange={setDuplicateOpen}
         showTrigger={false}
+        returnFocusRef={triggerRef}
       />
     </>
   )

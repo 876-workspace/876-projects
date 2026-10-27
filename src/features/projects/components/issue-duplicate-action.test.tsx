@@ -75,6 +75,14 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('IssueDuplicateAction', () => {
+  it('returns focus to its trigger after the dialog closes', async () => {
+    render(<IssueDuplicateAction issue={issue} />)
+    const trigger = screen.getByRole('button', { name: 'Mark as duplicate…' })
+    trigger.focus()
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
   it('marks the issue as a duplicate with the current revision', async () => {
     render(<IssueDuplicateAction issue={issue} />)
 

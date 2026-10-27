@@ -142,6 +142,16 @@ describe('IssueParentControl', () => {
       })
     )
     expect(mocks.refresh).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Set parent' })).toHaveFocus()
+    )
+  })
+
+  it('returns focus to the parent button after cancelling the picker', () => {
+    renderControl()
+    fireEvent.click(screen.getByRole('button', { name: 'Set parent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Set parent' })).toHaveFocus()
   })
 
   it('removes the current parent', async () => {
