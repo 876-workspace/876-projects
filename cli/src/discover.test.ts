@@ -48,6 +48,22 @@ describe('discoverHarnesses', () => {
       'opencode',
       'cline',
       'agy',
+      'command-code',
+      'muse',
+      'cursor',
+      'copilot',
+      'amp',
+      'goose',
+      'aider',
+      'qwen',
+      'kimi',
+      'kiro',
+      'droid',
+      'grok',
+      'q',
+      'kilo',
+      'warp',
+      'openhands',
     ])
     for (const detection of detections) {
       expect(detection.installed).toBe(false)

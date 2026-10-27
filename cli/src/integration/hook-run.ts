@@ -1,4 +1,5 @@
 import { readConnectAccessToken, readCredentials } from './credentials.js'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import { readHookIdentity, transcriptModel } from './hook-identity.js'
 import {
   createConnectServiceCredential,
@@ -43,13 +44,9 @@ export function delegationDenial(payload: unknown): string | null {
     : null
 }
 
-const DELEGATE_CLIS = new Set([
-  'codex',
-  'opencode',
-  'command-code',
-  'cline',
-  'agy',
-])
+const DELEGATE_CLIS = new Set(
+  Object.values(HARNESS_LAUNCH_PROFILES).flatMap((profile) => profile.binaries)
+)
 const WRAPPERS = new Set([
   'env',
   'nohup',

@@ -1,6 +1,14 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
+import {
+  HARNESS_LAUNCH_PROFILES,
+  SEED_HARNESSES,
+} from '@876/projects/ai-catalog/seed'
+import {
+  extractHarnessIdentity,
+  injectWorkerPrompt,
+} from './harnesses/command.js'
 
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
@@ -19,40 +27,7 @@ export function workerPrompt(issueId: string, prompt: string): string {
   return `Required worker protocol: Use the existing session in PROJECTS_EXECUTION_ID; do not call session_start. First issue_get ${issueId} with comments. Immediately session_update with your full plan and stage, then update task statuses as work progresses; keep exactly one task in_progress at a time. Use issue_comment for findings or blockers. Submit execution_report_submit with status="final" and result, then session_end with outcome, summary and changedPaths.\n\n${prompt}`
 }
 
-export function harnessIdentity(command: string[]): {
-  rawModelIdentifier?: string
-  rawReasoningEffort?: string
-} {
-  let rawModelIdentifier: string | undefined
-  let rawReasoningEffort: string | undefined
-  for (let i = 1; i < command.length; i++) {
-    const arg = command[i]!
-    if (['-m', '--model'].includes(arg)) rawModelIdentifier = command[++i]
-    else if (arg.startsWith('--model=')) rawModelIdentifier = arg.slice(8)
-    else if (
-      ['--effort', '--thinking', '--variant', '--reasoning-effort'].includes(
-        arg
-      )
-    )
-      rawReasoningEffort = command[++i]
-    else if (/^--(?:effort|thinking|variant|reasoning-effort)=/.test(arg))
-      rawReasoningEffort = arg.slice(arg.indexOf('=') + 1)
-    else if (
-      (arg === '-c' && basename(command[0] ?? '') !== 'agy') ||
-      arg === '--config'
-    ) {
-      const config = command[++i] ?? ''
-      if (config.startsWith('model_reasoning_effort='))
-        rawReasoningEffort = config
-          .slice('model_reasoning_effort='.length)
-          .replace(/^['"]|['"]$/g, '')
-    }
-  }
-  return {
-    ...(rawModelIdentifier ? { rawModelIdentifier } : {}),
-    ...(rawReasoningEffort ? { rawReasoningEffort } : {}),
-  }
-}
+export const harnessIdentity = extractHarnessIdentity
 
 export type PreflightResult = {
   ok: boolean
@@ -64,13 +39,12 @@ export type PreflightResult = {
 }
 
 /** Best-effort harness version probe; null means no version CLI (cline). */
-export const HARNESS_VERSION_COMMANDS: Record<HarnessId, string[] | null> = {
-  claude: ['claude', '--version'],
-  codex: ['codex', '--version'],
-  opencode: ['opencode', '--version'],
-  cline: null,
-  agy: ['agy', '--version'],
-}
+export const HARNESS_VERSION_COMMANDS = Object.fromEntries(
+  Object.entries(HARNESS_LAUNCH_PROFILES).map(([id, profile]) => [
+    id,
+    [profile.binaries[0]!, ...profile.probes.version],
+  ])
+) as Record<HarnessId, string[]>
 
 export type ProbeVersionFn = (
   harnessId: HarnessId,
@@ -174,6 +148,23 @@ export async function runLaunchPreflight(
     ok: true,
     detail: `${telemetry.method} — ${telemetry.notes}`,
   })
+
+  if (!HARNESS_LAUNCH_PROFILES[harnessId].mcp) {
+    steps.push({
+      name: 'projects-mcp',
+      ok: true,
+      detail:
+        'No verified native MCP file integration; launcher tracks process execution only. Worker reporting requires independently configured Projects access.',
+    })
+    return {
+      ok: true,
+      harnessId,
+      displayName,
+      harnessVersion,
+      steps,
+      ensured: false,
+    }
+  }
 
   let mcp = detection.projectsMcp
   let ensured = false
@@ -404,51 +395,16 @@ export async function launchAgent(
   } = {}
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
+  const harnessKey = SEED_HARNESSES.find(
+    (harness) => harness.launchProfile?.id === request.harnessId
+  )!.key
   const spawn = deps.spawn ?? defaultSpawn
-  const launchCommand = [...request.command]
-  const directHarness = basename(launchCommand[0] ?? '')
-  // `agy --help`, verified 2026-10-27: these flags consume the prompt.
-  // Locate it explicitly so trailing model/effort flags stay intact.
-  if (request.tracked?.issueId && directHarness === 'agy') {
-    const promptFlags = [
-      '--print',
-      '-p',
-      '--prompt',
-      '--prompt-interactive',
-      '-i',
-    ]
-    const index = launchCommand.findIndex(
-      (arg) =>
-        promptFlags.includes(arg) ||
-        promptFlags.some((flag) => arg.startsWith(`${flag}=`))
-    )
-    if (index >= 0) {
-      const arg = launchCommand[index]!
-      const equals = arg.indexOf('=')
-      if (equals >= 0)
-        launchCommand[index] =
-          `${arg.slice(0, equals + 1)}${workerPrompt(request.tracked.issueId, arg.slice(equals + 1))}`
-      else if (launchCommand[index + 1])
-        launchCommand[index + 1] = workerPrompt(
-          request.tracked.issueId,
-          launchCommand[index + 1]!
-        )
-    }
-  }
-  if (
-    request.tracked?.issueId &&
-    ['claude', 'codex', 'opencode', 'cline', 'command-code'].includes(
-      directHarness
-    ) &&
-    launchCommand.length > 2 &&
-    !launchCommand.at(-1)?.startsWith('-')
-  ) {
-    const promptIndex = launchCommand.length - 1
-    launchCommand[promptIndex] = workerPrompt(
-      request.tracked.issueId,
-      launchCommand[promptIndex]!
-    )
-  }
+  const issueId = request.tracked?.issueId
+  const launchCommand = issueId
+    ? injectWorkerPrompt(request.command, (prompt) =>
+        workerPrompt(issueId, prompt)
+      )
+    : [...request.command]
   // Only direct, new Claude sessions support choosing a native ID up front.
   // Resume/continue and wrappers must supply their known identity explicitly.
   if (
@@ -531,7 +487,7 @@ export async function launchAgent(
     const legacyInput = {
       role: tracked.role ?? 'implementer',
       parentExecutionId: tracked.parentExecutionId,
-      harnessKey: request.harnessId,
+      harnessKey,
       ...(identity.rawModelIdentifier
         ? { rawModelIdentifier: identity.rawModelIdentifier }
         : {}),
@@ -603,7 +559,7 @@ export async function launchAgent(
         adapterInstanceId: executionId,
         projectId: tracked.projectId ?? null,
         externalSessionId,
-        harnessKey: request.harnessId,
+        harnessKey,
         harnessVersion: preflight.harnessVersion,
       })
       if (registered.error || !registered.data) {

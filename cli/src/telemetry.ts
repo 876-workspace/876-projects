@@ -15,7 +15,7 @@ export type HarnessTelemetry = {
   notes: string
 }
 
-export const HARNESS_TELEMETRY: Record<HarnessId, HarnessTelemetry> = {
+export const HARNESS_TELEMETRY: Partial<Record<HarnessId, HarnessTelemetry>> = {
   claude: {
     method: 'otlp-env',
     notes: 'Claude Code honors OTEL_EXPORTER_OTLP_* process env',
@@ -42,7 +42,12 @@ export const HARNESS_TELEMETRY: Record<HarnessId, HarnessTelemetry> = {
 export function describeHarnessTelemetry(
   harnessId: HarnessId
 ): HarnessTelemetry {
-  return HARNESS_TELEMETRY[harnessId]
+  return (
+    HARNESS_TELEMETRY[harnessId] ?? {
+      method: 'unsupported',
+      notes: 'no verified OTLP surface',
+    }
+  )
 }
 
 /**

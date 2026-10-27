@@ -1,6 +1,7 @@
 import type { HostEnvironment } from './env.js'
 
-export type HarnessId = 'claude' | 'codex' | 'opencode' | 'cline' | 'agy'
+export type { LaunchHarnessId as HarnessId } from '@876/projects/ai-catalog/seed'
+import type { LaunchHarnessId as HarnessId } from '@876/projects/ai-catalog/seed'
 
 export type HarnessMcpState =
   'registered' | 'broken' | 'missing' | 'unreadable' | 'not-installed'

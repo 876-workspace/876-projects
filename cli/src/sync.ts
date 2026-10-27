@@ -1,5 +1,6 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
   CANONICAL_PROJECTS_MCP,
@@ -7,14 +8,7 @@ import {
 } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
-import {
-  agyConfigPaths,
-  claudeConfigPaths,
-  clineConfigPaths,
-  codexConfigPaths,
-  HARNESS_ADAPTERS,
-  opencodeConfigPaths,
-} from './harnesses/adapters.js'
+import { HARNESS_ADAPTERS } from './harnesses/adapters.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import { fileExists, readTextFile } from './harnesses/shared.js'
 import {
@@ -58,7 +52,8 @@ async function backupFile(path: string): Promise<void> {
 async function writeJsonConfig(
   path: string,
   serversKey: string,
-  options: SyncOptions
+  options: SyncOptions,
+  profile: NonNullable<(typeof HARNESS_LAUNCH_PROFILES)[HarnessId]['mcp']>
 ): Promise<{
   action: 'configured' | 'already-configured' | 'misconfigured' | 'failed'
   detail?: string
@@ -82,6 +77,11 @@ async function writeJsonConfig(
       }
     }
   }
+  if (profile.forbiddenKeys?.some((key) => key in parsed))
+    return {
+      action: 'failed',
+      detail: `${path}: incompatible legacy MCP key; migrate before setup`,
+    }
   const serversRaw = parsed[serversKey]
   const servers: Record<string, unknown> =
     serversRaw !== null &&
@@ -108,6 +108,8 @@ async function writeJsonConfig(
     state === 'broken' ? entryLaunchProblem(current, opencode) : null
   servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry(opencode)
   parsed[serversKey] = servers
+  for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
+    if (!(key in parsed)) parsed[key] = value
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)
   await writeFile(path, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8')
@@ -116,9 +118,9 @@ async function writeJsonConfig(
     : { action: 'configured' }
 }
 
-const CODEX_SECTION = `[mcp_servers."${PROJECTS_MCP_SERVER_NAME}"]`
+const MCP_TOML_SECTION = `[mcp_servers."${PROJECTS_MCP_SERVER_NAME}"]`
 
-function codexSection(text: string): { start: number; end: number } | null {
+function tomlSection(text: string): { start: number; end: number } | null {
   const header =
     /^[ \t]*\[mcp_servers\.(?:"876-projects"|876-projects)\][ \t]*(?:#.*)?$/m.exec(
       text
@@ -130,12 +132,13 @@ function codexSection(text: string): { start: number; end: number } | null {
   return { start, end: nextHeader ? bodyStart + nextHeader.index : text.length }
 }
 
-function codexSectionStatus(
-  text: string
+function tomlSectionStatus(
+  text: string,
+  id: HarnessId
 ): 'match' | 'broken' | 'mismatch' | 'absent' {
-  const bounds = codexSection(text)
+  const bounds = tomlSection(text)
   if (!bounds) return 'absent'
-  const state = registrationStatus(text, 'codex')
+  const state = registrationStatus(text, id)
   return state === 'registered'
     ? 'match'
     : state === 'broken'
@@ -143,13 +146,14 @@ function codexSectionStatus(
       : 'mismatch'
 }
 
-function codexDesiredSection(): string {
+function tomlDesiredSection(): string {
   const args = CANONICAL_PROJECTS_MCP.args.map((arg) => `"${arg}"`).join(', ')
-  return `${CODEX_SECTION}\ncommand = "${CANONICAL_PROJECTS_MCP.command}"\nargs = [${args}]\n`
+  return `${MCP_TOML_SECTION}\ncommand = "${CANONICAL_PROJECTS_MCP.command}"\nargs = [${args}]\n`
 }
 
-async function writeCodexConfig(
+async function writeTomlConfig(
   path: string,
+  id: HarnessId,
   options: SyncOptions
 ): Promise<{
   action: 'configured' | 'already-configured' | 'misconfigured' | 'failed'
@@ -158,12 +162,12 @@ async function writeCodexConfig(
   const exists = await fileExists(path)
   const text = exists ? await readTextFile(path) : ''
   if (text === null) return { action: 'failed', detail: `${path}: unreadable` }
-  if (registrationStatus(text, 'codex') === 'unreadable')
+  if (registrationStatus(text, id) === 'unreadable')
     return {
       action: 'failed',
       detail: `${path}: unparseable; refusing to overwrite`,
     }
-  const status = codexSectionStatus(text)
+  const status = tomlSectionStatus(text, id)
   if (status === 'match' && !options.force)
     return { action: 'already-configured' }
   if (status === 'mismatch' && !options.force)
@@ -178,10 +182,10 @@ async function writeCodexConfig(
   if (status === 'absent') {
     const separator = text.length > 0 && !text.endsWith('\n') ? '\n' : ''
     const gap = text.length > 0 ? '\n' : ''
-    next = `${text}${separator}${gap}${codexDesiredSection()}`
+    next = `${text}${separator}${gap}${tomlDesiredSection()}`
   } else {
-    const { start, end } = codexSection(text)!
-    next = `${text.slice(0, start)}${codexDesiredSection()}${text.slice(end)}`
+    const { start, end } = tomlSection(text)!
+    next = `${text.slice(0, start)}${tomlDesiredSection()}${text.slice(end)}`
   }
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)
@@ -198,7 +202,12 @@ async function syncJsonHarness(
   serversKey: string,
   options: SyncOptions
 ): Promise<HarnessSyncResult> {
-  const outcome = await writeJsonConfig(targetPath, serversKey, options)
+  const outcome = await writeJsonConfig(
+    targetPath,
+    serversKey,
+    options,
+    HARNESS_LAUNCH_PROFILES[id].mcp!
+  )
   if (outcome.action === 'configured' && outcome.detail === 'dry-run') {
     return { id, displayName, action: 'dry-run', detail: targetPath }
   }
@@ -232,71 +241,42 @@ export async function syncHarness(
       action: 'skipped-not-installed',
     }
   }
-  switch (id) {
-    case 'claude':
-      return syncJsonHarness(
-        id,
-        adapter.displayName,
-        claudeConfigPaths(env)[0] ?? '',
-        'mcpServers',
-        options
-      )
-    case 'agy':
-      return syncJsonHarness(
-        id,
-        adapter.displayName,
-        agyConfigPaths(env)[0] ?? '',
-        'mcpServers',
-        options
-      )
-    case 'cline':
-      return syncJsonHarness(
-        id,
-        adapter.displayName,
-        clineConfigPaths(env)[0] ?? '',
-        'mcpServers',
-        options
-      )
-    case 'opencode': {
-      // Only plain JSON is safe to merge; .jsonc comments would not survive.
-      const [jsonPath, jsoncPath] = opencodeConfigPaths(env)
-      const jsonExists = jsonPath ? await fileExists(jsonPath) : false
-      const jsoncExists = jsoncPath ? await fileExists(jsoncPath) : false
-      if (!jsonExists && jsoncExists) {
-        return {
-          id,
-          displayName: adapter.displayName,
-          action: 'failed',
-          detail: `${jsoncPath}: jsonc is not merge-safe; migrate to opencode.json or register manually`,
-        }
-      }
-      return syncJsonHarness(
-        id,
-        adapter.displayName,
-        jsonPath ?? '',
-        'mcp',
-        options
-      )
+  const profile = HARNESS_LAUNCH_PROFILES[id].mcp
+  if (!profile)
+    return {
+      id,
+      displayName: adapter.displayName,
+      action: 'failed',
+      detail: 'No verified MCP file encoder for this harness',
     }
-    case 'codex': {
-      const target = codexConfigPaths(env)[0] ?? ''
-      const outcome = await writeCodexConfig(target, options)
-      if (outcome.action === 'configured' && outcome.detail === 'dry-run') {
-        return {
-          id,
-          displayName: adapter.displayName,
-          action: 'dry-run',
-          detail: target,
-        }
-      }
+  const target =
+    detection.configPaths.find((path) => detection.evidence.includes(path)) ??
+    detection.configPaths[0]!
+  if (profile.format === 'toml') {
+    const outcome = await writeTomlConfig(target, id, options)
+    if (outcome.action === 'configured' && outcome.detail === 'dry-run') {
       return {
         id,
         displayName: adapter.displayName,
-        action: outcome.action,
-        detail: outcome.detail,
+        action: 'dry-run',
+        detail: target,
       }
     }
+    return {
+      id,
+      displayName: adapter.displayName,
+      action: outcome.action,
+      detail: outcome.detail,
+    }
   }
+  if (target.endsWith('.jsonc'))
+    return {
+      id,
+      displayName: adapter.displayName,
+      action: 'failed',
+      detail: `${target}: jsonc is not merge-safe; migrate to JSON or register manually`,
+    }
+  return syncJsonHarness(id, adapter.displayName, target, profile.key, options)
 }
 
 async function syncRegistry(
