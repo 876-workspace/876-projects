@@ -41,6 +41,20 @@ describe('ProjectsBoardCard', () => {
 
     expect(markup).toContain('Raheem S')
   })
+
+  it('labels numeric and date properties for screen readers', () => {
+    const markup = renderToStaticMarkup(
+      <ProjectsBoardCard
+        issue={makeIssue()}
+        issuesHref="/issues"
+        properties={['dueDate', 'estimate', 'subIssueProgress', 'updated']}
+      />
+    )
+    expect(markup).toContain('Due date:')
+    expect(markup).toContain('Estimate:')
+    expect(markup).toContain('Sub-issues:')
+    expect(markup).toContain('Updated:')
+  })
 })
 
 describe('ProjectsBoard', () => {

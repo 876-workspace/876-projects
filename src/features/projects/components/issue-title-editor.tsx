@@ -16,7 +16,10 @@ export function IssueTitleEditor({
   issue: Issue
   revision: number
 }) {
-  const { mutate, pending } = useIssuePropertyMutation(issue.identifier, revision)
+  const { mutate, pending } = useIssuePropertyMutation(
+    issue.identifier,
+    revision
+  )
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(issue.title)
   const [titleError, setTitleError] = useState(false)
@@ -24,9 +27,10 @@ export function IssueTitleEditor({
 
   if (serverTitle !== issue.title) {
     setServerTitle(issue.title)
-    setDraft(issue.title)
-    setEditing(false)
-    setTitleError(false)
+    if (!editing) {
+      setDraft(issue.title)
+      setTitleError(false)
+    }
   }
 
   function startEditing() {
@@ -41,7 +45,7 @@ export function IssueTitleEditor({
     setEditing(false)
   }
 
-  function saveTitle() {
+  async function saveTitle() {
     const title = draft.trim()
     if (title === '') {
       setTitleError(true)
@@ -51,17 +55,8 @@ export function IssueTitleEditor({
       cancelEditing()
       return
     }
-    setEditing(false)
     setTitleError(false)
-    void mutate(
-      { title },
-      {
-        onRollback: () => {
-          setDraft(issue.title)
-          setEditing(false)
-        },
-      }
-    )
+    if (await mutate({ title })) setEditing(false)
   }
 
   function handleBlur() {
@@ -69,7 +64,7 @@ export function IssueTitleEditor({
       cancelEditing()
       return
     }
-    saveTitle()
+    void saveTitle()
   }
 
   if (editing)
@@ -89,7 +84,7 @@ export function IssueTitleEditor({
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              saveTitle()
+              void saveTitle()
             } else if (event.key === 'Escape') {
               event.preventDefault()
               cancelEditing()

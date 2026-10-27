@@ -1,11 +1,13 @@
 import type { Issue } from '@876/projects/contracts'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   listStates: vi.fn(),
   listProjects: vi.fn(),
+  listLabels: vi.fn(),
   loadMembers: vi.fn(),
   update: vi.fn(),
 }))
@@ -15,6 +17,7 @@ vi.mock('@/lib/clients/projects', () => ({
     issues: { list: mocks.listIssues },
     workflowStates: { list: mocks.listStates },
     projects: { list: mocks.listProjects },
+    labels: { list: mocks.listLabels },
   },
 }))
 vi.mock('@/features/projects/member-labels', () => ({
@@ -94,6 +97,7 @@ beforeEach(() => {
   })
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
   mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.listLabels.mockResolvedValue({ data: { data: [] }, error: null })
 })
 
 describe('BoardData', () => {
@@ -122,5 +126,67 @@ describe('BoardData', () => {
     expect(
       screen.getAllByRole('button', { name: /actions for PROJ-1/i }).length
     ).toBeGreaterThan(0)
+  })
+
+  it.each(['status', 'priority'] as const)(
+    'selects a card and exposes bulk actions in the %s board',
+    async (groupBy) => {
+      const user = userEvent.setup()
+      render(await BoardData({ query: {}, groupBy }))
+      const checkbox = screen.getAllByRole('checkbox', {
+        name: 'Select PROJ-1',
+      })[0]!
+      checkbox.focus()
+      await user.keyboard(' ')
+      expect(checkbox).toBeChecked()
+      expect(
+        screen.getByRole('toolbar', { name: 'Selected issue actions' })
+      ).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Clear' }))
+      expect(checkbox).not.toBeChecked()
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select all visible issues' })
+      )
+      expect(checkbox).toBeChecked()
+    }
+  )
+
+  it('opens card property actions from the keyboard', async () => {
+    const user = userEvent.setup()
+    render(await BoardData({ query: {}, groupBy: 'status' }))
+    const trigger = screen.getAllByRole('button', {
+      name: 'More actions for PROJ-1',
+    })[0]!
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByRole('menuitem', { name: 'Set priority' })
+    ).toBeInTheDocument()
+  })
+
+  it('selects the visible range when a second card is shift-clicked', async () => {
+    mocks.listIssues.mockResolvedValue({
+      data: {
+        data: [
+          issue(),
+          issue({ id: 'iss_2', identifier: 'PROJ-2', number: 2 }),
+        ],
+        has_more: false,
+      },
+      error: null,
+    })
+    const user = userEvent.setup()
+    render(await BoardData({ query: {}, groupBy: 'status' }))
+    const first = screen.getAllByRole('checkbox', { name: 'Select PROJ-1' })[0]!
+    const second = screen.getAllByRole('checkbox', {
+      name: 'Select PROJ-2',
+    })[0]!
+    await user.click(first)
+    await user.keyboard('{Shift>}')
+    await user.click(second)
+    await user.keyboard('{/Shift}')
+    expect(first).toBeChecked()
+    expect(second).toBeChecked()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 })

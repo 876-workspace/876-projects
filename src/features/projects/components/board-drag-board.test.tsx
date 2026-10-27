@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { BoardDragBoard } = await import('./board-drag-board.js')
+const { clearIssueRevisions } = await import('./issue-property-mutation.js')
 
 function makeBoardIssue(overrides: Partial<Issue> = {}): Issue {
   return {
@@ -70,8 +71,9 @@ const STATES = [
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearIssueRevisions()
   mocks.update.mockResolvedValue({
-    data: { object: 'projects.issue', id: 'iss_1' },
+    data: { object: 'projects.issue', id: 'iss_1', revision: 1 },
     error: null,
   })
 })
@@ -116,7 +118,10 @@ describe('BoardDragBoard', () => {
       target: { value: 'done' },
     })
 
-    expect(mocks.update).toHaveBeenCalledWith('PROJ-1', { status: 'done' })
+    expect(mocks.update).toHaveBeenCalledWith('PROJ-1', {
+      status: 'done',
+      expectedRevision: 0,
+    })
     expect(await screen.findAllByText('Ship the release')).toHaveLength(2)
   })
 
@@ -166,6 +171,7 @@ describe('BoardDragBoard', () => {
 
     expect(mocks.update).toHaveBeenLastCalledWith('PROJ-1', {
       status: 'done',
+      expectedRevision: 0,
       comment: 'Approved offline',
     })
   })
