@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { mutationContext } from '../issues/issues.controller.js'
 import {
   commentParamsSchema,
   commentVisibilityBodySchema,
@@ -46,7 +47,8 @@ export async function create(req: Request, res: Response) {
   const result = await service.create(
     params.organizationId,
     params.issueRef,
-    sessionUserId ? { ...body, authorUserId: sessionUserId } : body
+    sessionUserId ? { ...body, authorUserId: sessionUserId } : body,
+    mutationContext(req, res).actor
   )
   return sendProjectsResult(res, result, 201)
 }

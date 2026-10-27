@@ -70,6 +70,8 @@ export async function create(params: {
   tenantId: string
   issueId: string
   authorUserId?: string | null
+  actorType?: string | null
+  actorId?: string | null
   body: string
   contentFormat: string
   contentJson?: unknown
@@ -83,6 +85,8 @@ export async function create(params: {
       tenantId: params.tenantId,
       issueId: params.issueId,
       authorUserId: params.authorUserId,
+      actorType: params.actorType,
+      actorId: params.actorId,
       body: params.body,
       contentFormat: params.contentFormat,
       contentJson: jsonValue(params.contentJson),

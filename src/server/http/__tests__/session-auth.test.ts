@@ -383,7 +383,8 @@ describe('session tier', () => {
     expect(commentsService.create).toHaveBeenCalledWith(
       ORG,
       'ISS-1',
-      expect.objectContaining({ authorUserId: USER })
+      expect.objectContaining({ authorUserId: USER }),
+      { type: 'user', id: USER }
     )
   })
 

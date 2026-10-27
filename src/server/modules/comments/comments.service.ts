@@ -117,7 +117,8 @@ export async function retrieveById(
 export async function create(
   organizationId: string,
   issueRef: string,
-  body: CreateCommentBody
+  body: CreateCommentBody,
+  actor?: { type: 'user' | 'agent' | 'system'; id?: string | null }
 ): Promise<ServiceResult<SerializedComment>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -152,6 +153,8 @@ export async function create(
     tenantId: tenant.id,
     issueId: issue.id,
     authorUserId: body.authorUserId ?? null,
+    actorType: actor?.type ?? (body.authorUserId ? 'user' : null),
+    actorId: actor?.id ?? body.authorUserId ?? null,
     body: content.data.body,
     contentFormat: content.data.format,
     contentJson: content.data.format === 'richdoc' ? content.data.doc : null,

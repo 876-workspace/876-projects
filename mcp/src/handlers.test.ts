@@ -47,18 +47,28 @@ describe('handlers', () => {
 
   it.each([
     { title: 'Production release report' },
-    { title: 'Release results', description: 'What I did: shipped and verified.' },
+    {
+      title: 'Release results',
+      description: 'What I did: shipped and verified.',
+    },
     { title: 'Fix report export' },
-  ])('warns without blocking report-like issue creation: $title', async (input) => {
-    const issue = { ...mockIssue, ...input }
-    const create = vi.spyOn(client.issues, 'create').mockResolvedValue({ data: issue, error: null })
-    const result = await handleIssueCreate(client, config, input)
-    expect(result.isError).toBeUndefined()
-    expect(create).toHaveBeenCalledWith(config.organizationId, input)
-    expect(textOf(result)).toContain('Warning [ISSUE_LOOKS_LIKE_RUN_REPORT]')
-    expect(textOf(result)).toContain('execution_report_submit(execution=session id')
-    expect(result.structuredContent).toHaveProperty('issue.id', issue.id)
-  })
+  ])(
+    'warns without blocking report-like issue creation: $title',
+    async (input) => {
+      const issue = { ...mockIssue, ...input }
+      const create = vi
+        .spyOn(client.issues, 'create')
+        .mockResolvedValue({ data: issue, error: null })
+      const result = await handleIssueCreate(client, config, input)
+      expect(result.isError).toBeUndefined()
+      expect(create).toHaveBeenCalledWith(config.organizationId, input)
+      expect(textOf(result)).toContain('Warning [ISSUE_LOOKS_LIKE_RUN_REPORT]')
+      expect(textOf(result)).toContain(
+        'execution_report_submit(execution=session id'
+      )
+      expect(result.structuredContent).toHaveProperty('issue.id', issue.id)
+    }
+  )
 
   it('issues_list forwards tenant-configured workflow-state keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
@@ -510,11 +520,22 @@ describe('handlers', () => {
   })
 
   it('issue_update structured output satisfies the tool output schema', async () => {
-    vi.spyOn(client.issues, 'update').mockResolvedValue({ data: mockIssue, error: null })
-    const { issueUpdateOutputSchema, issueCreateOutputSchema } = await import('./schemas.js')
-    const result = await handleIssueUpdate(client, config, { issue: 'CONSOLE-12', title: 'x' })
-    expect(issueUpdateOutputSchema.safeParse(result.structuredContent).success).toBe(true)
-    expect(issueCreateOutputSchema.safeParse(result.structuredContent).success).toBe(true)
+    vi.spyOn(client.issues, 'update').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const { issueUpdateOutputSchema, issueCreateOutputSchema } =
+      await import('./schemas.js')
+    const result = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      title: 'x',
+    })
+    expect(
+      issueUpdateOutputSchema.safeParse(result.structuredContent).success
+    ).toBe(true)
+    expect(
+      issueCreateOutputSchema.safeParse(result.structuredContent).success
+    ).toBe(true)
   })
 
   it('issues_list forwards the workKind filter', async () => {
@@ -593,6 +614,33 @@ describe('handlers', () => {
       authorUserId: 'usr_commenter',
     })
     expect(result.isError).toBeUndefined()
+  })
+
+  it('lets an authenticated delegated worker comment without a default user', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const commentSpy = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+    const result = await handleIssueComment(
+      client,
+      {
+        ...config,
+        principal: {
+          role: 'worker',
+          grant: { issueIds: [mockIssue.id], executionId: 'exec_worker' },
+          capabilities: ['issue.comment.write'],
+          expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        },
+      },
+      { issue: mockIssue.id, body: 'Finding' }
+    )
+    expect(result.isError).toBeUndefined()
+    expect(commentSpy).toHaveBeenCalledWith('org_test_123', mockIssue.id, {
+      body: 'Finding',
+    })
   })
 
   it('issue_comment forwards rich content and rejects mixed bodies', async () => {
