@@ -1,0 +1,34 @@
+import type { RunMilestone } from '@876/projects/contracts'
+
+const labels: Record<RunMilestone['kind'], string> = {
+  'plan-posted': 'Plan posted',
+  'worker-launched': 'Worker launched',
+  'report-filed': 'Report filed',
+  'verification-passed': 'Verification passed',
+  'verification-failed': 'Verification failed',
+  'pr-opened': 'PR opened',
+  'pr-merged': 'PR merged',
+  deployed: 'Deployed',
+}
+
+export function MilestoneBadges({
+  milestones,
+}: {
+  milestones: RunMilestone[]
+}) {
+  if (!milestones.length) return null
+  return (
+    <ul aria-label="Earned milestones" className="flex flex-wrap gap-1.5">
+      {milestones.map((milestone) => (
+        <li key={`${milestone.kind}-${milestone.source.id}`}>
+          <a
+            href={milestone.source.url}
+            className="bg-surface-2 text-fg rounded-full px-2 py-1 text-xs underline-offset-2 hover:underline"
+          >
+            {labels[milestone.kind]}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}

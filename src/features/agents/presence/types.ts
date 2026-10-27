@@ -1,4 +1,4 @@
-import type { RunStep } from '@876/projects/contracts'
+import type { RunMilestone, RunStep } from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
 export type PresenceState = 'live' | 'quiet' | 'lost' | 'inactive' | 'ended'
@@ -67,6 +67,7 @@ export type PresenceStage =
 export type PresenceCardModel = {
   runSteps?: RunStep[]
   stageHistory?: { stage: PresenceStage; at: string }[]
+  milestones?: RunMilestone[]
   id: string
   title: string
   issueKey: string | null

@@ -1,0 +1,47 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { MilestoneBadges } from './milestone-badges'
+
+describe('MilestoneBadges', () => {
+  it('links earned milestones to their evidence', () => {
+    render(
+      <MilestoneBadges
+        milestones={[
+          {
+            kind: 'pr-merged',
+            at: 1,
+            source: {
+              type: 'development-link',
+              id: 'pr',
+              url: 'https://example.com/pr/1',
+            },
+          },
+          {
+            kind: 'report-filed',
+            at: 2,
+            source: {
+              type: 'execution-report',
+              id: 'report',
+              url: '/reports/report',
+            },
+          },
+        ]}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'PR merged' })).toHaveAttribute(
+      'href',
+      'https://example.com/pr/1'
+    )
+    expect(screen.getByRole('link', { name: 'Report filed' })).toHaveAttribute(
+      'href',
+      '/reports/report'
+    )
+    expect(screen.queryByText('Deployed')).not.toBeInTheDocument()
+  })
+  it('shows no placeholder when no evidence exists', () => {
+    render(<MilestoneBadges milestones={[]} />)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+})

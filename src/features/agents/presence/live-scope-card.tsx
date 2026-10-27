@@ -19,6 +19,7 @@ import {
 } from './execution-list'
 import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
+import { MilestoneBadges } from './milestone-badges'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel } from './types'
 import './live-delivery.css'
@@ -231,6 +232,7 @@ export function LiveScopeCard({
         ) : null}
 
         <StageTrack history={model.stageHistory ?? []} terminal={terminal} />
+        <MilestoneBadges milestones={model.milestones ?? []} />
 
         {attention ? (
           <p

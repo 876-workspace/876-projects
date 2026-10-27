@@ -150,6 +150,25 @@ describe('agent session resource', () => {
     expect(result.error).toBeNull()
     expect(result.data?.sessions[0]?.stageHistory).toEqual(stageHistory)
   })
+  it('preserves earned milestones from the server', async () => {
+    const milestones = [
+      {
+        kind: 'report-filed',
+        at: 1,
+        source: {
+          type: 'execution-report',
+          id: 'report',
+          url: '/reports/report',
+        },
+      },
+    ]
+    fetch.mockResolvedValue(
+      response({ sessions: [{ ...session, milestones }] })
+    )
+    const result = await client.agentSessions.list('org')
+    expect(result.error).toBeNull()
+    expect(result.data?.sessions[0]?.milestones).toEqual(milestones)
+  })
   it.each(['retrieve', 'update', 'end'] as const)(
     '%s uses the session path',
     async (method) => {
