@@ -250,10 +250,7 @@ export function LiveScopeCard({
             </span>
           </p>
         ) : (
-          <StageTrack
-            stage={model.stage}
-            shipped={terminal && model.phase.tone === 'good'}
-          />
+          <StageTrack steps={model.runSteps ?? []} />
         )}
 
         {attention ? null : (
@@ -277,9 +274,17 @@ export function LiveScopeCard({
             ) : null}
             {lead ? <LiveTodos todos={model.todos} owner={lead} /> : null}
             {orchestrated && shape === 'chain' ? (
-              <WorkerTimeline executions={children} now={now} onSelect={onSelect} />
+              <WorkerTimeline
+                executions={children}
+                now={now}
+                onSelect={onSelect}
+              />
             ) : orchestrated ? (
-              <LiveWorkers executions={children} now={now} onSelect={onSelect} />
+              <LiveWorkers
+                executions={children}
+                now={now}
+                onSelect={onSelect}
+              />
             ) : null}
             <EarlierAgents executions={earlier} now={now} onSelect={onSelect} />
           </div>

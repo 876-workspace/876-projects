@@ -1,3 +1,5 @@
+import type { RunStep } from '@876/projects/contracts'
+
 /** Presentational view models for the restored Live card. */
 export type PresenceState = 'live' | 'quiet' | 'lost' | 'ended'
 
@@ -60,6 +62,7 @@ export type PresenceStage =
   | 'waiting'
 
 export type PresenceCardModel = {
+  runSteps?: RunStep[]
   id: string
   title: string
   issueKey: string | null
