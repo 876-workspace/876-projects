@@ -350,6 +350,30 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('#1 First run')
   })
 
+  it('paginates runs using an ID cursor', async () => {
+    vi.spyOn(client.delivery.runs, 'list').mockResolvedValue({
+      data: listEnvelope([mockRun, { ...mockRun, id: 'run_2' }]),
+      error: null,
+    })
+    const first = await handleRunsList(client, config, {
+      ref: 'CONSOLE-12',
+      limit: 1,
+    })
+    expect(first.structuredContent).toMatchObject({
+      hasMore: true,
+      nextStartingAfter: mockRun.id,
+    })
+    const second = await handleRunsList(client, config, {
+      ref: 'CONSOLE-12',
+      limit: 1,
+      startingAfter: mockRun.id,
+    })
+    expect(second.structuredContent).toMatchObject({
+      runs: [{ id: 'run_2' }],
+      hasMore: false,
+    })
+  })
+
   it('runs_create separates the issue ref from the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.runs, 'create')

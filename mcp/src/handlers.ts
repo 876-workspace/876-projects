@@ -2337,10 +2337,22 @@ export async function handleRunsList(
     parsed.data.ref
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatRunList(result.data), {
-    runs: result.data.data,
+  const all = result.data.data
+  const offset = parsed.data.startingAfter
+    ? all.findIndex((run) => run.id === parsed.data.startingAfter) + 1
+    : 0
+  if (parsed.data.startingAfter && offset === 0)
+    return toolError(
+      'projects/invalid-request',
+      'startingAfter: run not found in this result'
+    )
+  const runs = all.slice(offset, offset + (parsed.data.limit ?? 25))
+  const hasMore = offset + runs.length < all.length || result.data.has_more
+  return toolSuccess(formatRunList({ ...result.data, data: runs }), {
+    runs,
     totalCount: result.data.total_count,
-    hasMore: result.data.has_more,
+    hasMore,
+    nextStartingAfter: hasMore ? (runs.at(-1)?.id ?? null) : null,
   })
 }
 
