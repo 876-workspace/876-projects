@@ -59,6 +59,24 @@ describe('tracked delegation', () => {
       })
     ).toBeNull()
   })
+
+  it('treats quoted arguments and heredoc bodies as data, while checking expansions and later commands', () => {
+    const deny = (command: string) =>
+      delegationDenial({ tool_name: 'Bash', tool_input: { command } })
+    for (const command of [
+      "gh pr create --body-file - <<'EOF'\ncommand-code --list-models\nEOF",
+      'gh pr create --body "command-code --list-models; codex exec task"',
+      "git commit -m 'command-code --list-models'",
+      "echo 'agy task; codex exec task'",
+      "printf '%s\\n' 'command-code --list-models'",
+      'cat <<EOF\ncommand-code --list-models\nEOF',
+      "cat <<-'EOF'\n\tagy task\n\tEOF",
+    ])
+      expect(deny(command)).toBeNull()
+    expect(deny('cat <<EOF\n$(codex exec task)\nEOF')).not.toBeNull()
+    expect(deny("cat <<'EOF'\n$(codex exec task)\nEOF")).toBeNull()
+    expect(deny("cat <<'EOF'\nagy task\nEOF\ncodex exec task")).not.toBeNull()
+  })
   it('returns Claude denial without relying on Projects access and installs the hook', async () => {
     const output = await runHook(
       'claude-code',

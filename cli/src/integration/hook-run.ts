@@ -125,6 +125,8 @@ function splitShell(source: string): {
   let word = ''
   let inWord = false
   let quote: "'" | '"' | null = null
+  const heredocs: { delimiter: string; stripTabs: boolean; quoted: boolean }[] =
+    []
   const endWord = () => {
     if (inWord) words.push(word)
     word = ''
@@ -176,6 +178,22 @@ function splitShell(source: string): {
       else word += c
       continue
     }
+    if (c === '<' && source[i + 1] === '<' && source[i + 2] !== '<') {
+      const match = source
+        .slice(i)
+        .match(/^<<(-?)[ \t]*((?:'[^']*'|"[^"]*"|\\.|[^\s;&|<>])+)/)
+      if (match) {
+        endWord()
+        const raw = match[2]!
+        heredocs.push({
+          delimiter: raw.replace(/['"]/g, '').replace(/\\(.)/g, '$1'),
+          stripTabs: match[1] === '-',
+          quoted: /['"\\]/.test(raw),
+        })
+        i += match[0].length - 1
+        continue
+      }
+    }
     if (c === "'" || c === '"') {
       quote = c
       inWord = true
@@ -183,8 +201,40 @@ function splitShell(source: string): {
       word += source[++i]
       inWord = true
     } else if (/\s/.test(c)) {
-      if (c === '\n') endCommand()
-      else endWord()
+      if (c === '\n') {
+        endCommand()
+        for (const heredoc of heredocs.splice(0)) {
+          let cursor = i + 1
+          while (cursor < source.length) {
+            const newline = source.indexOf('\n', cursor)
+            const end = newline < 0 ? source.length : newline
+            const line = source.slice(cursor, end)
+            if (
+              (heredoc.stripTabs ? line.replace(/^\t+/, '') : line) ===
+              heredoc.delimiter
+            ) {
+              i = end
+              break
+            }
+            if (!heredoc.quoted) {
+              for (let j = cursor; j < end; j++) {
+                if (source[j] === '\\') j++
+                else if (source[j] === '$' && source[j + 1] === '(')
+                  j = readSubstitution(j + 2)
+                else if (source[j] === '`') {
+                  const close = source.indexOf('`', j + 1)
+                  if (close >= 0) {
+                    substitutions.push(source.slice(j + 1, close))
+                    j = close
+                  }
+                }
+              }
+            }
+            i = end
+            cursor = end + 1
+          }
+        }
+      } else endWord()
     } else if (';&|()'.includes(c)) endCommand()
     else {
       word += c
