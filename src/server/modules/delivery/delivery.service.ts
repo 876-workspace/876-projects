@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { readRunMilestones } from './delivery.milestone-service.js'
+import { readRunAttempts } from './delivery.attempt-service.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -417,10 +418,15 @@ export async function listRuns(
     resolved.data.id,
     rows.map((row) => row.id)
   )
+  const attempts = await readRunAttempts(
+    resolved.data.id,
+    rows.map((row) => row.id)
+  )
   return {
     data: rows.map((row) => ({
       ...serializeRun(row),
       milestones: milestones.get(row.id) ?? [],
+      attempts: attempts.get(row.id) ?? [],
     })),
     error: null,
   }
@@ -604,10 +610,12 @@ export async function retrieveRun(
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
   const milestones = await readRunMilestones(resolved.data.id, [runId])
+  const attempts = await readRunAttempts(resolved.data.id, [runId])
   return {
     data: {
       ...serializeRun(run.data),
       milestones: milestones.get(runId) ?? [],
+      attempts: attempts.get(runId) ?? [],
     },
     error: null,
   }
