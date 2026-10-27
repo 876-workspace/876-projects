@@ -9,6 +9,38 @@ import { buildRuntime } from './runtime.js'
 import { create876ProjectsServiceClient } from './service-client.js'
 
 describe('client / runtime', () => {
+  it('reads agent configuration without caller-supplied identity', async () => {
+    const configuration = {
+      organizationId: 'org',
+      userId: 'user',
+      role: 'worker',
+      features: {
+        liveSessions: true,
+        goals: true,
+        cycles: true,
+        timeTracking: true,
+        captures: true,
+        transcriptCapture: false,
+      },
+    }
+    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ data: configuration, error: null }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const client = create876ProjectsClient({
+      baseUrl: 'https://projects.test',
+      credential: testCredential().credential,
+      fetch: mockFetch,
+    })
+    expect((await client.agentConfiguration.retrieve('org')).data).toEqual(
+      configuration
+    )
+    const url = new URL(String(mockFetch.mock.calls[0]?.[0]))
+    expect(url.pathname).toBe('/v1/organizations/org/agent-configuration')
+    expect(url.search).toBe('')
+  })
   it('preserves structured completion blockers through the request envelope', async () => {
     const error = {
       code: 'projects/completion-blocked',
@@ -122,6 +154,7 @@ describe('client / runtime', () => {
     })
     expect(Object.keys(client).sort()).toEqual([
       'activity',
+      'agentConfiguration',
       'agentSessions',
       'auth',
       'automationRules',

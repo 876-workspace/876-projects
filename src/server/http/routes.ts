@@ -1,7 +1,11 @@
 import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
+import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
 import { createLocalAuthRouter } from '../modules/local-access/index.js'
-import { createHostServicesRouter, createServiceTokenRouter } from '../modules/host-services/index.js'
+import {
+  createHostServicesRouter,
+  createServiceTokenRouter,
+} from '../modules/host-services/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import {
@@ -95,6 +99,10 @@ export function buildRoutes(
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    createAgentConfigurationRouter()
+  )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plans',
     createPlansRouter()
