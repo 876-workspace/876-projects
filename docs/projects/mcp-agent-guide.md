@@ -82,6 +82,9 @@ profile. Server activity determines liveness. A turn Stop/AfterAgent or root
 session.idle does not end a harness session; telemetry and transcript capture
 never prove completion. End hooks record session shutdown without marking
 unfinished RunTasks done or replacing the required delegated written report.
+An active execution shows “No progress reported” after five minutes without a
+RunTask update or `session_update`. “Telemetry lost” means all expected, bound
+observers have missed heartbeats for five minutes; this does not end the execution.
 
 ## Native-session binding and subagent reuse
 
