@@ -115,7 +115,7 @@ export async function IssueDeliveryProjectionData({
           </span>
         </div>
         <p className="text-fg-muted text-small mt-2">
-          {parts.length > 0 ? parts.join(' · ') : 'No delivery evidence yet.'}
+          {parts.length > 0 ? parts.join(' · ') : 'No run evidence yet.'}
         </p>
         <p className="text-fg-muted text-small mt-2">
           Acceptance: {acceptance}

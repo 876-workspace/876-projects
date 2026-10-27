@@ -159,7 +159,7 @@ export function RunOverviewPanel({
           error ? (
             <ProjectsNotice
               key={index}
-              title="Some delivery evidence is unavailable"
+              title="Some run evidence is unavailable"
               description={error.message}
             />
           ) : null

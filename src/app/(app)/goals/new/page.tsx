@@ -16,7 +16,7 @@ export default async function NewGoalPage() {
       <ProjectsPageHeader
         eyebrow="Goals"
         title="New goal"
-        description="Define a new delivery goal."
+        description="Define a new goal."
       />
       <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <NewGoalData />

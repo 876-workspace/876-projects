@@ -242,6 +242,15 @@ export type DeliveryEvent = z.infer<typeof deliveryEventSchema>
 export const deliveryEventListSchema = createListSchema(deliveryEventSchema)
 export type DeliveryEventList = z.infer<typeof deliveryEventListSchema>
 
+// The wire format remains compatible while clients adopt Run terminology.
+export const runEventSchema = deliveryEventSchema
+export const runEventListSchema = deliveryEventListSchema
+export type RunEvent = DeliveryEvent
+export type RunEventList = DeliveryEventList
+export type RunEventActorType = DeliveryEventActorType
+export type RunEventSubjectType = DeliveryEventSubjectType
+export type RunEventType = DeliveryEventType
+
 export const executionAttributionResolutionSchema = z.enum([
   'snapshot',
   'catalogue',

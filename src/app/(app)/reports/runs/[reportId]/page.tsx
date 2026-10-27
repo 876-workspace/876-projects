@@ -31,7 +31,7 @@ export default async function DeliveryReportPage({
         fallback={
           <div
             className="grid gap-4"
-            aria-label="Loading delivery report"
+            aria-label="Loading run report"
             aria-hidden="true"
           >
             <ProjectsSkeleton className="h-10" />

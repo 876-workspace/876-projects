@@ -134,7 +134,7 @@ describe('IssueDeliveryProjectionData', () => {
   it('shows an empty state when no evidence exists', async () => {
     await renderProjection()
 
-    expect(screen.getByText('No delivery evidence yet.')).toBeInTheDocument()
+    expect(screen.getByText('No run evidence yet.')).toBeInTheDocument()
   })
 
   it('collapses when delivery is disabled and notices other errors', async () => {

@@ -9,6 +9,33 @@ import { buildRuntime } from './runtime.js'
 import { create876ProjectsServiceClient } from './service-client.js'
 
 describe('client / runtime', () => {
+  it('exposes Runs alongside the compatible delivery namespace', async () => {
+    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: null,
+          error: { code: 'test', message: 'test' },
+        }),
+        {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    )
+    const client = create876ProjectsClient({
+      baseUrl: 'https://projects.test',
+      credential: testCredential().credential,
+      fetch: mockFetch,
+    })
+    await client.runs.runs.retrieve('org', 'run')
+    await client.delivery.runs.retrieve('org', 'run')
+    expect(new URL(String(mockFetch.mock.calls[0]?.[0])).pathname).toBe(
+      '/v1/organizations/org/runs/runs/run'
+    )
+    expect(new URL(String(mockFetch.mock.calls[1]?.[0])).pathname).toBe(
+      '/v1/organizations/org/delivery/runs/run'
+    )
+  })
   it('reads agent configuration without caller-supplied identity', async () => {
     const configuration = {
       organizationId: 'org',
@@ -203,6 +230,7 @@ describe('client / runtime', () => {
       'recordAttachments',
       'reminders',
       'reports',
+      'runs',
       'runtime',
       'software',
       'taskLists',

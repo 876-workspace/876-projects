@@ -48,6 +48,7 @@ export function workerRoutePattern(req: Request): string {
     segments
       .join('/')
       .replace(/^\/v1\/organizations\/[^/]+/, '')
+      .replace(/^\/runs\/delivery(?=\/|$)/, '/delivery')
       .replace(/(.)\/$/, '$1') || '/'
   )
 }

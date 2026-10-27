@@ -119,10 +119,6 @@ import {
   type UpdateVerificationInput,
 } from '../types.js'
 
-function base(organizationId: string) {
-  return `/v1/organizations/${encodeURIComponent(organizationId)}/delivery`
-}
-
 function joinFilter(value: string | string[]): string {
   return Array.isArray(value) ? value.join(',') : value
 }
@@ -212,7 +208,13 @@ function toAiCatalogQueryString(params?: AiCatalogQuery): string {
   return qs ? `?${qs}` : ''
 }
 
-export function createDeliveryResource(runtime: Runtime) {
+export function createDeliveryResource(
+  runtime: Runtime,
+  namespace: 'delivery' | 'runs' = 'delivery'
+) {
+  function base(organizationId: string) {
+    return `/v1/organizations/${encodeURIComponent(organizationId)}/${namespace}`
+  }
   const repositories = {
     list(organizationId: string, options: RequestOptions = {}) {
       return request(
@@ -329,8 +331,22 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   const runs = {
-    applyWorkflow(organizationId: string, runId: string, template: WorkflowTemplate, options: RequestOptions = {}) {
-      return request(runtime, { method: 'POST', path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/workflow`, body: { template }, signal: options.signal }, z.array(briefSchema))
+    applyWorkflow(
+      organizationId: string,
+      runId: string,
+      template: WorkflowTemplate,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/workflow`,
+          body: { template },
+          signal: options.signal,
+        },
+        z.array(briefSchema)
+      )
     },
     list(
       organizationId: string,
@@ -1408,8 +1424,21 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     reports: {
-      promote(organizationId: string, reportId: string, options: RequestOptions = {}) {
-        return request(runtime, { method: 'POST', path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}/promote`, body: {}, signal: options.signal }, docsApplyPatchResultSchema)
+      promote(
+        organizationId: string,
+        reportId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}/promote`,
+            body: {},
+            signal: options.signal,
+          },
+          docsApplyPatchResultSchema
+        )
       },
       list(
         organizationId: string,

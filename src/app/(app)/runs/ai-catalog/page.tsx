@@ -71,7 +71,7 @@ export default async function AiCatalogPage({
       <ProjectsPageHeader
         eyebrow={
           <Link href="/runs" className="hover:text-fg">
-            Delivery
+            Runs
           </Link>
         }
         title="AI Runtime Catalogue"
@@ -95,10 +95,7 @@ export default async function AiCatalogPage({
           </Link>
         ))}
       </nav>
-      <form
-        action="/runs/ai-catalog"
-        className="flex flex-wrap gap-3 text-xs"
-      >
+      <form action="/runs/ai-catalog" className="flex flex-wrap gap-3 text-xs">
         <input type="hidden" name="tab" value={tab} />
         <label>
           Search{' '}

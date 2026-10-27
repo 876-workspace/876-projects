@@ -147,7 +147,7 @@ describe('standalone run detail', () => {
       screen.getByText('Run #2 · Inventory implementation')
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Some delivery evidence is unavailable')
+      screen.getByText('Some run evidence is unavailable')
     ).toBeInTheDocument()
     expect(screen.getByText('Unavailable')).toBeInTheDocument()
     expect(
@@ -210,9 +210,7 @@ describe('standalone run detail', () => {
         searchParams: Promise.resolve({}),
       })
     )
-    expect(
-      screen.getByText('Run could not be loaded')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Run could not be loaded')).toBeInTheDocument()
   })
   it('retains safe development evidence and rejects unsafe links', async () => {
     mocks.development.mockResolvedValue({
