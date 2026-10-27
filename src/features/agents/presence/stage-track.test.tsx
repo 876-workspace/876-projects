@@ -34,4 +34,17 @@ describe('Run stages', () => {
     render(<StageTrack history={[{ stage: 'verifying', at: '1' }]} terminal />)
     expect(screen.getByText('Verifying')).not.toHaveAttribute('aria-current')
   })
+  it('identifies the current stage without claiming an inactive worker is live', () => {
+    render(
+      <StageTrack
+        history={[{ stage: 'waiting', at: '1' }]}
+        terminal={false}
+        live={false}
+      />
+    )
+    expect(screen.getByText('Waiting · current')).toHaveAttribute(
+      'aria-current',
+      'step'
+    )
+  })
 })

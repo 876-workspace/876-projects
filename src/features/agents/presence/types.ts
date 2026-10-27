@@ -69,6 +69,7 @@ export type PresenceCardModel = {
   stageHistory?: { stage: PresenceStage; at: string }[]
   milestones?: RunMilestone[]
   attempts?: Run['attempts']
+  runId?: string
   id: string
   title: string
   issueKey: string | null

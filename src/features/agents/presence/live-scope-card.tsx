@@ -71,6 +71,7 @@ export function LiveScopeCard({
   const isLive = Boolean(lead?.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
+  const showPlanMap = orchestrated && model.todos.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
   const earlier = shape === 'chain' ? [] : children
   const attention =
@@ -232,8 +233,15 @@ export function LiveScopeCard({
           </div>
         ) : null}
 
-        <StageTrack history={model.stageHistory ?? []} terminal={terminal} />
-        <MilestoneBadges milestones={model.milestones ?? []} />
+        <StageTrack
+          history={model.stageHistory ?? []}
+          terminal={terminal}
+          live={Boolean(lead?.live)}
+        />
+        <MilestoneBadges
+          milestones={model.milestones ?? []}
+          runId={model.runId}
+        />
 
         {attention ? (
           <p
@@ -275,11 +283,10 @@ export function LiveScopeCard({
                 {model.summary}
               </p>
             ) : null}
-            {lead && !orchestrated ? (
+            {lead && !showPlanMap ? (
               <LiveTodos todos={model.todos} owner={lead} workers={children} />
             ) : null}
-            {orchestrated &&
-            model.todos.some((task) => task.workerIds?.length) ? (
+            {showPlanMap ? (
               <PlanMap
                 todos={model.todos}
                 workers={children}
@@ -300,7 +307,7 @@ export function LiveScopeCard({
                 onSelect={onSelect}
               />
             ) : null}
-            {!model.todos.some((task) => task.workerIds?.length) ? (
+            {!showPlanMap ? (
               <EarlierAgents
                 executions={earlier}
                 now={now}

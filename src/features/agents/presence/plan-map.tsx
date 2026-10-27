@@ -1,6 +1,6 @@
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
-import { WorkerRow } from './execution-list'
+import { STATE_LABELS, WorkerRow } from './execution-list'
 import type { PresenceExecution, PresenceTodo } from './types'
 import { useNewEvidence } from './use-new-evidence'
 
@@ -90,14 +90,18 @@ export function PlanMap({
                             {attempt ? (
                               <p className="text-fg-muted mb-1 text-xs">
                                 attempt {attempt.number} ·{' '}
-                                {worker.live
-                                  ? 'live'
-                                  : (attempt.outcome ?? 'ended')}
+                                {worker.state === 'ended'
+                                  ? (attempt.outcome ?? 'ended')
+                                  : STATE_LABELS[worker.state].toLowerCase()}
                                 {attempt.number === 1 &&
                                 latest === 1 &&
                                 attempt.outcome === 'completed'
                                   ? ' · first try'
                                   : ''}
+                              </p>
+                            ) : task.workerStates?.[worker.id] ? (
+                              <p className="text-fg-muted mb-1 text-xs">
+                                {task.workerStates[worker.id]}
                               </p>
                             ) : null}
                             <WorkerRow

@@ -14,8 +14,10 @@ const labels: Record<RunMilestone['kind'], string> = {
 
 export function MilestoneBadges({
   milestones,
+  runId,
 }: {
   milestones: RunMilestone[]
+  runId?: string
 }) {
   const celebrated = milestones.filter(
     (m) => m.kind === 'pr-merged' || m.kind === 'verification-passed'
@@ -36,7 +38,15 @@ export function MilestoneBadges({
           }
         >
           <a
-            href={milestone.source.url}
+            href={
+              milestone.source.type === 'execution-report'
+                ? `/reports/runs/${encodeURIComponent(milestone.source.id)}`
+                : milestone.source.type === 'execution'
+                  ? `/runs/executions/${encodeURIComponent(milestone.source.id)}`
+                  : milestone.source.type === 'run-task' && runId
+                    ? `/runs/${encodeURIComponent(runId)}?section=tasks#task-${encodeURIComponent(milestone.source.id)}`
+                    : milestone.source.url
+            }
             className="bg-surface-2 text-fg rounded-full px-2 py-1 text-xs underline-offset-2 hover:underline"
           >
             {labels[milestone.kind]}

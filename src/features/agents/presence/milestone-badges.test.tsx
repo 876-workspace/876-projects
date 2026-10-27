@@ -36,13 +36,31 @@ describe('MilestoneBadges', () => {
     )
     expect(screen.getByRole('link', { name: 'Report filed' })).toHaveAttribute(
       'href',
-      '/reports/report'
+      '/reports/runs/report'
     )
     expect(screen.queryByText('Deployed')).not.toBeInTheDocument()
   })
   it('shows no placeholder when no evidence exists', () => {
     render(<MilestoneBadges milestones={[]} />)
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+  it('links a plan milestone to its task in the run', () => {
+    render(
+      <MilestoneBadges
+        runId="run"
+        milestones={[
+          {
+            kind: 'plan-posted',
+            at: 1,
+            source: { type: 'run-task', id: 'task', url: '/v1/task' },
+          },
+        ]}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'Plan posted' })).toHaveAttribute(
+      'href',
+      '/runs/run?section=tasks#task-task'
+    )
   })
   it('celebrates newly observed merged evidence, not initial evidence', () => {
     const milestone = {
