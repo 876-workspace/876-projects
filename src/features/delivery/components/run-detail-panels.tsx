@@ -423,7 +423,7 @@ export function RunTasksPanel({
         data.data.length ? (
           <ul className="flex flex-col gap-3">
             {data.data.map((task) => (
-              <li key={task.id}>
+              <li key={task.id} id={`task-${task.id}`}>
                 <ProjectsCard>
                   <div className="text-fg font-medium">
                     {task.key ? `${task.key} · ` : ''}
@@ -780,10 +780,7 @@ export function RunActivityPanel({
   const { run, activity, executions } = detail
   return (
     <div className="flex flex-col gap-4">
-      <ResultRegion
-        result={activity}
-        title="Run activity could not be loaded"
-      >
+      <ResultRegion result={activity} title="Run activity could not be loaded">
         {(data) => (
           <div className="flex flex-col gap-4">
             <ProjectsCard>

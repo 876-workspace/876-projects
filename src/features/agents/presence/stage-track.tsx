@@ -1,57 +1,55 @@
 import { cn } from '@/lib/utils'
-import type { RunStep } from '@876/projects/contracts'
+import type { PresenceStage } from './types'
 
-export function StageTrack({ steps }: { steps: RunStep[] }) {
-  if (!steps.length) return null
-  const ordered = [...steps].sort((a, b) => a.position - b.position)
+const labels: Record<PresenceStage, string> = {
+  planning: 'Planning',
+  implementing: 'Implementing',
+  verifying: 'Verifying',
+  reviewing: 'Reviewing',
+  blocked: 'Blocked',
+  waiting: 'Waiting',
+}
+
+export function StageTrack({
+  history,
+  terminal,
+  live = true,
+}: {
+  history: { stage: PresenceStage; at: string }[]
+  terminal: boolean
+  live?: boolean
+}) {
+  if (!history.length) return null
+  const counts = new Map<PresenceStage, number>()
   return (
-    <ol
-      data-testid="stage-track"
-      aria-label="Run phases"
-      className="flex min-w-0 items-start"
-    >
-      {ordered.map((step, index) => {
-        const done = step.status === 'completed'
-        const active = step.status === 'running'
+    <ol aria-label="Run stages" className="flex flex-wrap items-center gap-1.5">
+      {history.map((entry, index) => {
+        const count = (counts.get(entry.stage) ?? 0) + 1
+        counts.set(entry.stage, count)
+        const current = index === history.length - 1 && !terminal
         return (
           <li
-            key={step.id}
-            aria-current={active ? 'step' : undefined}
-            className={cn(
-              'flex min-w-0 items-start',
-              index < ordered.length - 1 && 'flex-1'
-            )}
+            key={`${entry.at}-${index}`}
+            className="flex items-center gap-1.5"
           >
-            <span className="flex min-w-11 flex-col items-center gap-1.5">
-              <span
-                aria-hidden
-                className={cn(
-                  'size-2.5 rounded-full transition-colors duration-300 motion-reduce:transition-none',
-                  done && 'bg-good',
-                  active &&
-                    'border-good border-2 shadow-[0_0_0_4px_color-mix(in_srgb,var(--projects-positive)_18%,transparent)]',
-                  !done && !active && 'border-line border-2'
-                )}
-              />
-              <span
-                className={cn(
-                  'text-tiny leading-none',
-                  active ? 'text-fg font-semibold' : 'text-fg-muted'
-                )}
-              >
-                {step.title}
+            {index > 0 ? (
+              <span aria-hidden className="text-fg-muted">
+                →
               </span>
-              <span className="sr-only">{step.status}</span>
-            </span>
-            {index < ordered.length - 1 ? (
-              <span
-                aria-hidden
-                className={cn(
-                  'mt-1 h-0.5 min-w-2 flex-1 rounded-full',
-                  done ? 'bg-good/70' : 'bg-line'
-                )}
-              />
             ) : null}
+            <span
+              aria-current={current ? 'step' : undefined}
+              className={cn(
+                'rounded-full px-2 py-1 text-xs',
+                current
+                  ? 'bg-good-soft text-good font-semibold'
+                  : 'bg-surface-2 text-fg-muted'
+              )}
+            >
+              {labels[entry.stage]}
+              {count > 1 ? ` ×${count}` : ''}
+              {current ? (live ? ' · live' : ' · current') : ''}
+            </span>
           </li>
         )
       })}

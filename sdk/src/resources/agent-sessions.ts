@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { request } from '../request.js'
+import { runMilestoneSchema } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
 import type {
   RequestOptions,
@@ -33,6 +34,20 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     stage: z.enum(AGENT_SESSION_STAGES),
     stageHistory: z
       .array(z.object({ stage: z.enum(AGENT_SESSION_STAGES), at: z.string() }))
+      .optional(),
+    milestones: z.array(runMilestoneSchema).optional(),
+    attempts: z
+      .array(
+        z.object({
+          issueId: z.string(),
+          executionId: z.string(),
+          number: z.number().int().positive(),
+          outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
+          briefId: z.string().nullable(),
+          predecessorBriefId: z.string().nullable(),
+          continuationReason: z.string().nullable(),
+        })
+      )
       .optional(),
     state: z.enum(['active', 'idle', 'stalled', 'ended']),
     progressStatus: z

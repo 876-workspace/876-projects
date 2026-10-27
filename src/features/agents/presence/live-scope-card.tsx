@@ -19,6 +19,8 @@ import {
 } from './execution-list'
 import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
+import { MilestoneBadges } from './milestone-badges'
+import { PlanMap } from './plan-map'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel } from './types'
 import './live-delivery.css'
@@ -69,6 +71,7 @@ export function LiveScopeCard({
   const isLive = Boolean(lead?.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
+  const showPlanMap = orchestrated && model.todos.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
   const earlier = shape === 'chain' ? [] : children
   const attention =
@@ -230,6 +233,16 @@ export function LiveScopeCard({
           </div>
         ) : null}
 
+        <StageTrack
+          history={model.stageHistory ?? []}
+          terminal={terminal}
+          live={Boolean(lead?.live)}
+        />
+        <MilestoneBadges
+          milestones={model.milestones ?? []}
+          runId={model.runId}
+        />
+
         {attention ? (
           <p
             role="status"
@@ -249,9 +262,7 @@ export function LiveScopeCard({
               {model.note ?? activity ?? attention.label}
             </span>
           </p>
-        ) : (
-          <StageTrack steps={model.runSteps ?? []} />
-        )}
+        ) : null}
 
         {attention ? null : (
           <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
@@ -272,10 +283,18 @@ export function LiveScopeCard({
                 {model.summary}
               </p>
             ) : null}
-            {lead ? (
+            {lead && !showPlanMap ? (
               <LiveTodos todos={model.todos} owner={lead} workers={children} />
             ) : null}
-            {orchestrated && shape === 'chain' ? (
+            {showPlanMap ? (
+              <PlanMap
+                todos={model.todos}
+                workers={children}
+                attempts={model.attempts ?? []}
+                now={now}
+                onSelect={onSelect}
+              />
+            ) : orchestrated && shape === 'chain' ? (
               <WorkerTimeline
                 executions={children}
                 now={now}
@@ -288,7 +307,13 @@ export function LiveScopeCard({
                 onSelect={onSelect}
               />
             ) : null}
-            <EarlierAgents executions={earlier} now={now} onSelect={onSelect} />
+            {!showPlanMap ? (
+              <EarlierAgents
+                executions={earlier}
+                now={now}
+                onSelect={onSelect}
+              />
+            ) : null}
           </div>
         </Collapse>
       ) : null}

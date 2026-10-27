@@ -13,7 +13,7 @@ const TODO_STATE = {
   'in-progress': {
     label: 'In progress',
     icon: Loader2Icon,
-    tone: 'text-info motion-safe:animate-spin',
+    tone: 'text-info',
   },
   completed: { label: 'Completed', icon: CheckCircle, tone: 'text-good' },
   skipped: { label: 'Skipped', icon: Minus, tone: 'text-fg-muted' },

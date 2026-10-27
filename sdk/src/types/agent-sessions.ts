@@ -1,5 +1,5 @@
 import type { RunMilestone } from '../run-milestones.js'
-import type { RunStep, RunTask } from '../contracts.js'
+import type { Run, RunStep, RunTask } from '../contracts.js'
 
 export const AGENT_SESSION_STAGES = [
   'planning',
@@ -47,6 +47,7 @@ export interface AgentSessionTask {
 export interface AgentSession {
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
+  attempts?: Run['attempts']
   id: string
   rootId: string
   parentId: string | null

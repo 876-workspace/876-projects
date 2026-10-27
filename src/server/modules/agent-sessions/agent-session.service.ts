@@ -23,6 +23,7 @@ import {
   listExecutionStageEvents,
   countExecutionStageEvents,
   readRunMilestones,
+  readRunAttempts,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -420,6 +421,11 @@ async function treeWithReports(
     [...new Set(rows.map((row) => row.runId))],
     tx
   )
+  const attempts = await readRunAttempts(
+    tenantId,
+    [...new Set(rows.map((row) => row.runId))],
+    tx
+  )
   const tree = sessionTree(
     rows,
     Date.now(),
@@ -442,6 +448,7 @@ async function treeWithReports(
   const attach = (sessions: AgentSession[]) => {
     for (const session of sessions) {
       session.milestones = milestones.get(session.runId) ?? []
+      session.attempts = attempts.get(session.runId) ?? []
       // Progress is only a live signal: ended sessions have outcome, and a
       // quiet execution needs fresh server activity to tell "No progress
       // reported" apart from "No recent activity".

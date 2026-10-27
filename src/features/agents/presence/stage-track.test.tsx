@@ -1,50 +1,50 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
-import { runStepSchema } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 import { StageTrack } from './stage-track'
 
-describe('Run phases', () => {
-  it('renders persisted phase order and status without inferring earlier completion', () => {
-    const step = runStepSchema.parse({
-      object: 'projects.run-step',
-      id: 'discovery',
-      tenantId: 'tenant',
-      runId: 'run',
-      key: 'discovery',
-      title: 'Discover constraints',
-      descriptionMarkdown: '',
-      status: 'planned',
-      position: 0,
-      createdAt: 1,
-      updatedAt: 1,
-    })
+describe('Run stages', () => {
+  it('shows a single current stage', () => {
+    render(
+      <StageTrack history={[{ stage: 'planning', at: '1' }]} terminal={false} />
+    )
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('Planning · live')).toHaveAttribute(
+      'aria-current',
+      'step'
+    )
+  })
+  it('preserves loops and numbers repeated stages', () => {
     render(
       <StageTrack
-        steps={[
-          {
-            ...step,
-            id: 'validate',
-            title: 'Validate design',
-            position: 1,
-            status: 'running',
-          },
-          step,
+        history={[
+          { stage: 'implementing', at: '1' },
+          { stage: 'verifying', at: '2' },
+          { stage: 'implementing', at: '3' },
         ]}
+        terminal={false}
       />
     )
-    const phases = screen.getAllByRole('listitem')
-    expect(phases.map((p) => p.textContent)).toEqual([
-      'Discover constraintsplanned',
-      'Validate designrunning',
-    ])
-    expect(phases[0]).not.toHaveAttribute('aria-current')
-    expect(phases[1]).toHaveAttribute('aria-current', 'step')
-    expect(screen.queryByText('Ship')).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual(['Implementing', '→Verifying', '→Implementing ×2 · live'])
   })
-  it('omits the rail when no phases exist', () => {
-    render(<StageTrack steps={[]} />)
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  it('does not mark the last stage live after the run ends', () => {
+    render(<StageTrack history={[{ stage: 'verifying', at: '1' }]} terminal />)
+    expect(screen.getByText('Verifying')).not.toHaveAttribute('aria-current')
+  })
+  it('identifies the current stage without claiming an inactive worker is live', () => {
+    render(
+      <StageTrack
+        history={[{ stage: 'waiting', at: '1' }]}
+        terminal={false}
+        live={false}
+      />
+    )
+    expect(screen.getByText('Waiting · current')).toHaveAttribute(
+      'aria-current',
+      'step'
+    )
   })
 })

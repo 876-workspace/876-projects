@@ -1,4 +1,5 @@
 import type { Run } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { listRunAttemptEvidence } from './delivery.attempt-repository.js'
 
 type Attempt = NonNullable<Run['attempts']>[number]
@@ -49,10 +50,14 @@ export function deriveRunAttempts(
   return result
 }
 
-export async function readRunAttempts(tenantId: string, runIds: string[]) {
+export async function readRunAttempts(
+  tenantId: string,
+  runIds: string[],
+  tx?: Prisma.TransactionClient
+) {
   if (!runIds.length) return new Map<string, Attempt[]>()
   return deriveRunAttempts(
     runIds,
-    await listRunAttemptEvidence(tenantId, runIds)
+    await listRunAttemptEvidence(tenantId, runIds, tx)
   )
 }

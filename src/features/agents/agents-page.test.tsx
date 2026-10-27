@@ -160,8 +160,8 @@ it('summarizes subagents and expands the execution list and todos', () => {
   )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByRole('region', { name: 'Todos' })).toBeInTheDocument()
-  expect(screen.getByLabelText('In progress')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Plan map' })).toBeInTheDocument()
+  expect(screen.getByText(/in progress/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Build rows' }))
   expect(onSelect).toHaveBeenCalledWith('child')
 })
@@ -203,7 +203,7 @@ it('shows the linked worker and status alongside the orchestrator task', () => {
     />
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  const todos = screen.getByRole('region', { name: 'Todos' })
+  const todos = screen.getByRole('region', { name: 'Plan map' })
   expect(within(todos).getByText('running')).toBeInTheDocument()
   expect(
     within(todos).getByRole('img', { name: 'GPT 6 · Codex' })
@@ -250,11 +250,13 @@ it('labels root and child todos with their separate owning assignments', () => {
   fireEvent.click(
     screen.getByRole('button', { name: 'Show todos for Verify lifecycle' })
   )
-  const [rootTodos, childTodos] = screen.getAllByRole('region', {
-    name: 'Todos',
-  })
+  const rootTodos = screen.getByRole('region', { name: 'Plan map' })
+  const childTodos = screen.getByRole('region', { name: 'Todos' })
   expect(within(rootTodos!).getByText('Coordinate work')).toBeInTheDocument()
-  expect(within(rootTodos!).queryByText('Run checks')).toBeNull()
+  // Worker todos live in the worker's own region, never on the orchestrator spine.
+  const spine = within(rootTodos).getAllByRole('list')[0]!
+  expect(within(spine).queryByText('Run checks')).toBeNull()
+  expect(rootTodos.contains(childTodos)).toBe(true)
   expect(within(childTodos!).getByText('Run checks')).toBeInTheDocument()
 })
 it('moves ended workers into the Earlier dropdown and out of Current', () => {
