@@ -38,26 +38,161 @@ export function delegationDenial(payload: unknown): string | null {
     typeof input.tool_input?.command !== 'string'
   )
     return null
-  const command = input.tool_input.command
-  // Examine each shell command separately: a tracked launch elsewhere in the
-  // same Bash invocation must not authorize an unrelated raw launch.
-  for (const part of command.split(/(?:&&|\|\||[;\n|])/)) {
-    const segment = part.trim()
-    if (
-      /^(?:\S*\/)?eight76\s+agent\s+run\b/.test(segment) &&
-      !segment.includes('$(')
-    )
-      continue
-    if (
-      !/(?:^|[\s/('"`])(?:codex\s+exec|opencode\s+run|command-code|cline|gemini|agy)(?=[\s)'"`;]|$)/.test(
-        segment
+  return launchesDelegate(input.tool_input.command)
+    ? 'Launch delegated workers with eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id> -- <harness command>.'
+    : null
+}
+
+const DELEGATE_CLIS = new Set([
+  'codex',
+  'opencode',
+  'command-code',
+  'cline',
+  'gemini',
+  'agy',
+])
+const WRAPPERS = new Set([
+  'env',
+  'nohup',
+  'sudo',
+  'time',
+  'nice',
+  'exec',
+  'command',
+  'setsid',
+  'stdbuf',
+  'timeout',
+  'xargs',
+])
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash'])
+const PROBES = new Set(['--help', '-h', '--version', '-V'])
+
+// Only the program each simple command runs is checked, so quoted text that
+// merely mentions a delegate CLI (grep, echo, commit messages) is allowed.
+// Every simple command is checked on its own: a tracked launch elsewhere in
+// the same Bash invocation does not authorize an unrelated raw launch.
+function launchesDelegate(source: string, depth = 0): boolean {
+  if (depth > 4) return false
+  const { commands, substitutions } = splitShell(source)
+  if (substitutions.some((inner) => launchesDelegate(inner, depth + 1)))
+    return true
+  return commands.some((words) => {
+    let i = 0
+    const skipOptions = () => {
+      while (
+        i < words.length &&
+        (words[i]!.startsWith('-') ||
+          /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]!) ||
+          /^\d+(?:\.\d+)?[smhd]?$/.test(words[i]!))
       )
-    )
-      continue
-    if (/(?:^|\s)--(?:help|version)(?:\s|$)/.test(segment)) continue
-    return 'Launch delegated workers with eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id> -- <harness command>.'
+        i++
+    }
+    while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]!)) i++
+    while (i < words.length && WRAPPERS.has(basename(words[i]!))) {
+      i++
+      skipOptions()
+    }
+    const name = basename(words[i] ?? '')
+    const args = words.slice(i + 1)
+    if (name === 'eight76') return false
+    if (SHELLS.has(name)) {
+      const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg))
+      return flag >= 0 && launchesDelegate(args[flag + 1] ?? '', depth + 1)
+    }
+    if (!DELEGATE_CLIS.has(name) || args.some((arg) => PROBES.has(arg)))
+      return false
+    if (name === 'codex') return args.includes('exec') || args.includes('e')
+    if (name === 'opencode') return args.includes('run')
+    return true
+  })
+}
+
+function basename(word: string): string {
+  return word.slice(word.lastIndexOf('/') + 1)
+}
+
+/**
+ * Splits shell source into simple commands (words with quotes removed) and
+ * the bodies of $(…) and `…` substitutions, which are checked separately.
+ */
+function splitShell(source: string): {
+  commands: string[][]
+  substitutions: string[]
+} {
+  const commands: string[][] = []
+  const substitutions: string[] = []
+  let words: string[] = []
+  let word = ''
+  let inWord = false
+  let quote: "'" | '"' | null = null
+  const endWord = () => {
+    if (inWord) words.push(word)
+    word = ''
+    inWord = false
   }
-  return null
+  const endCommand = () => {
+    endWord()
+    if (words.length) commands.push(words)
+    words = []
+  }
+  const readSubstitution = (start: number): number => {
+    let level = 1
+    let i = start
+    let inner: "'" | '"' | null = null
+    for (; i < source.length; i++) {
+      const c = source[i]!
+      if (inner) {
+        if (c === inner) inner = null
+      } else if (c === "'" || c === '"') inner = c
+      else if (c === '(') level++
+      else if (c === ')' && --level === 0) break
+    }
+    substitutions.push(source.slice(start, i))
+    return i
+  }
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!
+    if (quote === "'") {
+      if (c === "'") quote = null
+      else word += c
+      continue
+    }
+    if (c === '$' && source[i + 1] === '(') {
+      i = readSubstitution(i + 2)
+      inWord = true
+      continue
+    }
+    if (c === '`') {
+      const end = source.indexOf('`', i + 1)
+      const stop = end < 0 ? source.length : end
+      substitutions.push(source.slice(i + 1, stop))
+      i = stop
+      inWord = true
+      continue
+    }
+    if (quote === '"') {
+      if (c === '"') quote = null
+      else if (c === '\\' && i + 1 < source.length) word += source[++i]
+      else word += c
+      continue
+    }
+    if (c === "'" || c === '"') {
+      quote = c
+      inWord = true
+    } else if (c === '\\' && i + 1 < source.length) {
+      word += source[++i]
+      inWord = true
+    } else if (/\s/.test(c)) {
+      if (c === '\n') endCommand()
+      else endWord()
+    } else if (';&|()'.includes(c)) endCommand()
+    else {
+      word += c
+      inWord = true
+    }
+  }
+  endCommand()
+  return { commands, substitutions }
 }
 
 export const ACTIVE_LINE = (id: string) =>
