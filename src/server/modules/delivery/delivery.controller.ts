@@ -3,14 +3,35 @@ import { z } from 'zod'
 import { workflowTemplateSchema } from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
-import { getSessionUserId } from '../../http/session-auth.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as delegationService from './delivery.delegation-service.js'
+import * as runtimeService from './delivery.runtime-service.js'
+import * as accessService from './delivery.access-service.js'
+import * as prepareService from './delivery.prepare-service.js'
+import * as dispatchService from './delivery.dispatch-service.js'
+import {
+  dispatchEnqueueSchema,
+  dispatchClaimSchema,
+  dispatchLeaseSchema,
+  dispatchFinishSchema,
+  dispatchRetrySchema,
+  dispatchConfigSchema,
+  dispatchSupervisorSchema,
+} from './delivery.dispatch-schemas.js'
+import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
@@ -46,6 +67,12 @@ import {
   dependencyParamsSchema,
   executionParamsSchema,
   issueDelegationTokenBodySchema,
+  bindDelegationRuntimeBodySchema,
+  updateDelegationRuntimeBodySchema,
+  createAccessRequestBodySchema,
+  decideAccessRequestBodySchema,
+  prepareDelegationBodySchema,
+  exchangeDelegationClaimBodySchema,
   issueRunsParamsSchema,
   linkRepositoryBodySchema,
   organizationParamsSchema,
@@ -64,6 +91,7 @@ import {
   updateModuleStateBodySchema,
   updateRepositoryBodySchema,
   verifyDelegationTokenBodySchema,
+  refreshDelegationTokenBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
   adoptTrackingPolicyVersionBodySchema,
@@ -76,14 +104,23 @@ import * as service from './delivery.service.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
-  const body = z.strictObject({ template: workflowTemplateSchema }).parse(req.body)
-  const result = await applyWorkflow(params.organizationId, params.runId, body.template)
+  const body = z
+    .strictObject({ template: workflowTemplateSchema })
+    .parse(req.body)
+  const result = await applyWorkflow(
+    params.organizationId,
+    params.runId,
+    body.template
+  )
   return sendProjectsResult(res, result)
 }
 
 export async function promoteReport(req: Request, res: Response) {
   const params = executionReportParamsSchema.parse(req.params)
-  return sendProjectsResult(res, await promoteExecutionReport(params.organizationId, params.reportId))
+  return sendProjectsResult(
+    res,
+    await promoteExecutionReport(params.organizationId, params.reportId)
+  )
 }
 
 export async function getDevelopmentPolicy(req: Request, res: Response) {
@@ -713,6 +750,235 @@ export async function issueDelegationToken(req: Request, res: Response) {
   )
 }
 
+export async function bindDelegationRuntime(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await runtimeService.bindDelegationRuntime(
+      params.organizationId,
+      params.executionId,
+      bindDelegationRuntimeBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function updateDelegationRuntime(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await runtimeService.updateDelegationRuntime(
+      params.organizationId,
+      params.executionId,
+      updateDelegationRuntimeBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function createAccessRequest(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const principal = res.locals.projectsDelegation as
+    { executionId?: string; tokenId?: string } | undefined
+  if (!principal?.tokenId || principal.executionId !== params.executionId)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await accessService.createAccessRequest(
+      params.organizationId,
+      params.executionId,
+      principal.tokenId,
+      createAccessRequestBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function prepareDelegation(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const principal = res.locals.projectsDelegation as
+    | { claims?: import('@876/projects/contracts').DelegationTokenClaims }
+    | undefined
+  return sendProjectsResult(
+    res,
+    await prepareService.prepareDelegation(
+      params.organizationId,
+      params.runId,
+      prepareDelegationBodySchema.parse(req.body),
+      principal?.claims ?? null
+    ),
+    201
+  )
+}
+
+export async function exchangeDelegationClaim(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const { claim } = exchangeDelegationClaimBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await prepareService.exchangeDelegationClaim(params.organizationId, claim),
+    201
+  )
+}
+
+export async function enqueueDispatch(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.enqueue(
+      params.organizationId,
+      params.runId,
+      dispatchEnqueueSchema.parse(req.body)
+    ),
+    201
+  )
+}
+export async function listDispatch(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const query = z
+    .object({ parentExecutionId: z.string().min(1) })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await dispatchService.list(
+      params.organizationId,
+      params.runId,
+      query.parentExecutionId
+    )
+  )
+}
+export async function configureDispatch(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.configure(
+      params.organizationId,
+      params.runId,
+      dispatchConfigSchema.parse(req.body)
+    )
+  )
+}
+export async function claimDispatch(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.claim(
+      params.organizationId,
+      params.runId,
+      dispatchClaimSchema.parse(req.body)
+    )
+  )
+}
+export async function leaseDispatchSupervisor(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.supervisorLease(
+      params.organizationId,
+      params.runId,
+      dispatchSupervisorSchema.parse(req.body)
+    )
+  )
+}
+export async function heartbeatDispatch(req: Request, res: Response) {
+  const params = runParamsSchema
+    .extend({ itemId: z.string().min(1) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.heartbeat(
+      params.organizationId,
+      params.runId,
+      params.itemId,
+      dispatchLeaseSchema.parse(req.body)
+    )
+  )
+}
+export async function finishDispatch(req: Request, res: Response) {
+  const params = runParamsSchema
+    .extend({ itemId: z.string().min(1) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.finish(
+      params.organizationId,
+      params.runId,
+      params.itemId,
+      dispatchFinishSchema.parse(req.body)
+    )
+  )
+}
+export async function retryDispatch(req: Request, res: Response) {
+  const params = runParamsSchema
+    .extend({ itemId: z.string().min(1) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await dispatchService.retry(
+      params.organizationId,
+      params.runId,
+      params.itemId,
+      dispatchRetrySchema.parse(req.body)
+    )
+  )
+}
+
+export async function retrieveAccessRequest(req: Request, res: Response) {
+  const params = z
+    .object({ organizationId: z.string().min(1), requestId: z.string().min(1) })
+    .parse(req.params)
+  const session = getSessionPrincipal(res)
+  if (session) {
+    const admin = await isWorkspaceAdmin(params.organizationId, session.userId)
+    if (admin !== true)
+      return sendProjectsError(
+        res,
+        admin === null ? 'projects/identity-unavailable' : 'projects/forbidden'
+      )
+  }
+  const result = await accessService.retrieveAccessRequest(
+    params.organizationId,
+    params.requestId
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  const {
+    tokenId: _tokenId,
+    tenantId: _tenantId,
+    createdAt,
+    decidedAt,
+    ...request
+  } = result.data
+  return sendProjectsResult(res, {
+    data: {
+      ...request,
+      createdAt: Number(createdAt),
+      decidedAt: decidedAt === null ? null : Number(decidedAt),
+    },
+    error: null,
+  })
+}
+
+export async function decideAccessRequest(req: Request, res: Response) {
+  const params = z
+    .object({ organizationId: z.string().min(1), requestId: z.string().min(1) })
+    .parse(req.params)
+  const session = getSessionPrincipal(res)
+  if (session) {
+    const admin = await isWorkspaceAdmin(params.organizationId, session.userId)
+    if (admin !== true)
+      return sendProjectsError(
+        res,
+        admin === null ? 'projects/identity-unavailable' : 'projects/forbidden'
+      )
+  }
+  return sendProjectsResult(
+    res,
+    await accessService.decideAccessRequest(
+      params.organizationId,
+      params.requestId,
+      decideAccessRequestBodySchema.parse(req.body)
+    )
+  )
+}
+
 export async function verifyDelegationToken(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -720,6 +986,18 @@ export async function verifyDelegationToken(req: Request, res: Response) {
     await delegationService.verifyDelegationToken(
       params.organizationId,
       verifyDelegationTokenBodySchema.parse(req.body).token
+    )
+  )
+}
+
+export async function refreshDelegationToken(req: Request, res: Response) {
+  const params = delegationTokenParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await delegationService.refreshDelegationToken(
+      params.organizationId,
+      params.tokenId,
+      refreshDelegationTokenBodySchema.parse(req.body)
     )
   )
 }

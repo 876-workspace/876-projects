@@ -48,6 +48,12 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain('never a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain('Solo:')
     expect(AGENT_INSTRUCTIONS).toContain(
+      'use its prescribed delegation mechanism'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'do not start a competing worker'
+    )
+    expect(AGENT_INSTRUCTIONS).toContain(
       'role="orchestrator" with session_update'
     )
     expect(AGENT_INSTRUCTIONS).toContain(

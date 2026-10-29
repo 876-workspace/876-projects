@@ -154,6 +154,25 @@ describe('resolveLaunchProjectsConfig', () => {
 })
 
 describe('createLaunchProjectsClient', () => {
+  it('retrieves organization routing policy through the configured credential', async () => {
+    const routing = {
+      policy: {
+        harnessOrder: ['codex'],
+        modelsByHarness: { codex: 'model-key' },
+      },
+      resolvedModels: { codex: 'native-model' },
+    }
+    const fetchImpl = vi.fn(async () => jsonResponse({ data: routing }))
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(await client.agentRouting!()).toEqual({ data: routing, error: null })
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringContaining('/organizations/org_123/agent-routing'),
+      expect.objectContaining({ method: 'GET' })
+    )
+  })
   it('exchanges the configured key and authenticates child creation', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.endsWith('/service-tokens'))

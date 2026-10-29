@@ -177,7 +177,12 @@ export function WorkerRow({
         {isFinished(execution) ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-fg-muted text-xs">
-              {finishedLine(execution, now)}
+              {[
+                execution.outcome?.replaceAll('_', ' '),
+                finishedLine(execution, now),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
             <ReportMarker execution={execution} />
           </div>
@@ -190,10 +195,34 @@ export function WorkerRow({
           }
           live={execution.live}
         />
-        <TaskProgress
-          counts={execution.taskCounts}
-          label={`${execution.title} tasks`}
-        />
+        {execution.assignment?.task ||
+        execution.assignment?.brief ||
+        execution.runtime ? (
+          <p className="text-fg-muted text-xs">
+            {[
+              execution.assignment?.task
+                ? `Task: ${execution.assignment.task.title}`
+                : null,
+              execution.assignment?.brief
+                ? `Brief: ${execution.assignment.brief.title}`
+                : null,
+              execution.runtime
+                ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})`
+                : null,
+              execution.runtime?.accessMode
+                ? `Access: ${execution.runtime.accessMode}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        ) : null}
+        {!isFinished(execution) ? (
+          <TaskProgress
+            counts={execution.taskCounts}
+            label={`${execution.title} tasks`}
+          />
+        ) : null}
       </div>
       {expandable ? (
         <Collapse open={open} id={id}>

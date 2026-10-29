@@ -2,58 +2,708 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DelegationTokenClaims } from '@876/projects/contracts'
 
 const verify = vi.hoisted(() => vi.fn())
-vi.mock('../delivery.delegation-service.js', () => ({ verifyDelegationToken: verify }))
-vi.mock('../delivery.execution-service.js', () => ({ retrieveExecution: vi.fn(), retrieveCheck: vi.fn() }))
+vi.mock('../delivery.delegation-service.js', () => ({
+  verifyDelegationToken: verify,
+}))
+vi.mock('../delivery.execution-service.js', () => ({
+  retrieveExecution: vi.fn(),
+  retrieveCheck: vi.fn(),
+  listExecutions: vi.fn(),
+}))
 vi.mock('../../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
-vi.mock('../delivery.plan-service.js', () => ({ retrieveBrief: vi.fn() }))
+vi.mock('../../run-tasks/index.js', () => ({ listRunTasks: vi.fn() }))
+vi.mock('../delivery.plan-service.js', () => ({
+  retrieveBrief: vi.fn(),
+  retrieveStep: vi.fn(),
+}))
+vi.mock('../delivery.report-service.js', () => ({
+  retrieveExecutionReport: vi.fn(),
+}))
+vi.mock('../delivery.access-service.js', () => ({
+  retrieveAccessRequest: vi.fn(),
+}))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
+import {
+  listExecutions,
+  retrieveExecution,
+} from '../delivery.execution-service.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
+import { retrieveExecutionReport } from '../delivery.report-service.js'
+import { listRunTasks } from '../../run-tasks/index.js'
+import { retrieveAccessRequest } from '../delivery.access-service.js'
 
 const grant: DelegationTokenClaims = {
-  object: 'projects.delegation-claims', executionId: 'worker', parentExecutionId: 'parent',
-  projectId: 'project', runId: 'run', issueIds: ['issue'], capabilities: null, expiresAt: 9999999999,
+  object: 'projects.delegation-claims',
+  executionId: 'worker',
+  parentExecutionId: 'parent',
+  projectId: 'project',
+  runId: 'run',
+  issueIds: ['issue'],
+  capabilities: null,
+  expiresAt: 9999999999,
 }
 beforeEach(() => verify.mockResolvedValue({ data: grant, error: null }))
 
 describe('delegated hook session authority', () => {
-  it.each(['/delivery/runs/:runId/workflow', '/delivery/reports/:reportId/promote'])('denies operator mutation %s for scoped delegates', async (route) => {
-    expect(await authorizeWorkerRequest({ organizationId: 'org', token: 'scoped', method: 'POST', route, params: { runId: 'run', reportId: 'report' }, body: {} })).toBe(false)
+  it('allows only an orchestrator with delegation authority to read routing policy', async () => {
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'GET',
+      route: '/agent-routing',
+      params: {},
+      body: {},
+    }
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+        capabilities: ['projects.read', 'execution.delegate'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'worker',
+        capabilities: ['projects.read', 'execution.delegate'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    expect(await authorizeWorkerRequest({ ...input, method: 'PUT' })).toBe(
+      false
+    )
+  })
+  it('requires the parent capability and subtree for capability grants', async () => {
+    const request = {
+      executionId: 'child',
+      parentExecutionId: 'worker',
+      issueId: 'issue',
+      capability: 'run.read',
+      access: 'capability',
+    }
+    vi.mocked(retrieveAccessRequest).mockResolvedValue({
+      data: request,
+      error: null,
+    } as never)
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: { id: ref, projectId: 'project', parentIssueId: null },
+          error: null,
+        }) as never
+    )
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'POST',
+      route: '/delivery/access-requests/:requestId/decision',
+      params: { requestId: 'request' },
+      body: { parentExecutionId: 'worker', approve: true },
+    }
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+        capabilities: ['execution.delegate', 'run.read'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+        capabilities: ['projects.read'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+        capabilities: ['execution.delegate', 'run.read'],
+      },
+      error: null,
+    })
+    vi.mocked(retrieveAccessRequest).mockResolvedValue({
+      data: { ...request, issueId: 'outside' },
+      error: null,
+    } as never)
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+  })
+  it('requires a parent to have the requested scope before granting access', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeVersion: 2, scopeRole: 'orchestrator' },
+      error: null,
+    })
+    vi.mocked(listExecutions).mockResolvedValue({
+      data: [],
+      error: null,
+    } as never)
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: {
+            id: ref,
+            projectId: 'project',
+            parentIssueId: ref === 'child' ? 'issue' : null,
+          },
+          error: null,
+        }) as never
+    )
+    vi.mocked(retrieveAccessRequest).mockResolvedValue({
+      data: {
+        executionId: 'other-worker',
+        parentExecutionId: 'worker',
+        issueId: 'child',
+        capability: 'issue.comment.write',
+        access: 'write',
+      },
+      error: null,
+    } as never)
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'POST',
+      route: '/delivery/access-requests/:requestId/decision',
+      params: { requestId: 'request' },
+      body: { parentExecutionId: 'worker', approve: true },
+    }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    vi.mocked(retrieveAccessRequest).mockResolvedValue({
+      data: {
+        executionId: 'other-worker',
+        parentExecutionId: 'worker',
+        issueId: 'outside',
+        capability: 'issue.comment.write',
+        access: 'write',
+      },
+      error: null,
+    } as never)
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        body: { parentExecutionId: 'worker', approve: false },
+      })
+    ).toBe(true)
+  })
+  it('allows only the explicitly granted operation on the exact extra issue', async () => {
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        readIssueIds: ['extra'],
+        extraIssueGrants: [
+          { issueId: 'extra', capability: 'issue.comment.write' },
+        ],
+      },
+      error: null,
+    })
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: {
+            id: ref,
+            projectId: 'project',
+            parentIssueId: ref === 'descendant' ? 'extra' : null,
+          },
+          error: null,
+        }) as never
+    )
+    vi.mocked(listExecutions).mockResolvedValue({
+      data: [],
+      error: null,
+    } as never)
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'POST',
+      route: '/issues/:issueRef/comments',
+      params: { issueRef: 'extra' },
+      body: {},
+    }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { issueRef: 'descendant' },
+      })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        method: 'PATCH',
+        route: '/issues/:issueRef',
+        body: { status: 'in_progress' },
+      })
+    ).toBe(false)
+  })
+  it('only reads tasks listed in the delegated Run', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeVersion: 2 },
+      error: null,
+    })
+    vi.mocked(listRunTasks).mockResolvedValue({
+      data: [{ id: 'own' }],
+      error: null,
+    } as never)
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'GET',
+      route: '/delivery/tasks/:taskId',
+      params: { taskId: 'own' },
+      body: {},
+    }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(
+      await authorizeWorkerRequest({ ...input, params: { taskId: 'foreign' } })
+    ).toBe(false)
+  })
+  it('clamps child credentials to the actual caller grant', async () => {
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+        capabilities: ['execution.delegate', 'projects.read'],
+      },
+      error: null,
+    })
+    vi.mocked(retrieveIssue).mockResolvedValue({
+      data: { id: 'issue', projectId: 'project', parentIssueId: null },
+      error: null,
+    } as never)
+    vi.mocked(retrieveExecution).mockResolvedValue({
+      data: {
+        runId: 'run',
+        parentExecutionId: 'worker',
+        assignedIssueId: 'issue',
+        role: 'implementer',
+      },
+      error: null,
+    } as never)
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'POST',
+      route: '/delivery/executions/:executionId/delegation-tokens',
+      params: { executionId: 'child' },
+      body: {
+        createdByExecutionId: 'worker',
+        capabilities: null as string[] | null,
+      },
+    }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(input.body.capabilities).toEqual([
+      'projects.read',
+      'execution.delegate',
+    ])
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        body: {
+          createdByExecutionId: 'worker',
+          capabilities: ['issue.comment.write'],
+        },
+      })
+    ).toBe(false)
+  })
+  it('allows an orchestrator to write inside its subtree only', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeVersion: 2, scopeRole: 'orchestrator' },
+      error: null,
+    })
+    const issues: Record<
+      string,
+      { id: string; projectId: string; parentIssueId: string | null }
+    > = {
+      issue: { id: 'issue', projectId: 'project', parentIssueId: null },
+      child: { id: 'child', projectId: 'project', parentIssueId: 'issue' },
+      outsider: { id: 'outsider', projectId: 'project', parentIssueId: null },
+      foreign: { id: 'foreign', projectId: 'foreign', parentIssueId: 'issue' },
+    }
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) => ({ data: issues[ref], error: null }) as never
+    )
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'PATCH',
+      route: '/issues/:issueRef',
+      params: { issueRef: 'child' },
+      body: { status: 'done' },
+    }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    for (const ref of ['outsider', 'foreign'])
+      expect(
+        await authorizeWorkerRequest({ ...input, params: { issueRef: ref } })
+      ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        body: { status: 'done', parentIssueId: 'outsider' },
+      })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        method: 'POST',
+        route: '/issues/:issueRef/sub-issues',
+        body: { titles: ['Child'] },
+      })
+    ).toBe(true)
+  })
+  it('requires a matching Run for versioned report reads', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeVersion: 2 },
+      error: null,
+    })
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'GET',
+      route: '/delivery/reports',
+      params: {},
+      body: {},
+    }
+    expect(
+      await authorizeWorkerRequest({ ...input, query: { runId: 'run' } })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({ ...input, query: { runId: 'other' } })
+    ).toBe(false)
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    vi.mocked(retrieveExecutionReport).mockResolvedValue({
+      data: { executionId: 'peer' },
+      error: null,
+    } as never)
+    vi.mocked(retrieveExecution).mockResolvedValue({
+      data: { runId: 'run' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        route: '/delivery/reports/:reportId',
+        params: { reportId: 'report' },
+      })
+    ).toBe(true)
+    vi.mocked(retrieveExecution).mockResolvedValue({
+      data: { runId: 'other' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        route: '/delivery/reports/:reportId',
+        params: { reportId: 'report' },
+      })
+    ).toBe(false)
+  })
+  it('limits versioned Run reads to issues and executions in that Run', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, scopeVersion: 2 },
+      error: null,
+    })
+    vi.mocked(listExecutions).mockResolvedValue({
+      data: [{ assignedIssueId: 'second' }],
+      error: null,
+    } as never)
+    const issues: Record<
+      string,
+      { id: string; projectId: string; parentIssueId: string | null }
+    > = {
+      issue: { id: 'issue', projectId: 'project', parentIssueId: null },
+      second: { id: 'second', projectId: 'project', parentIssueId: null },
+      child: { id: 'child', projectId: 'project', parentIssueId: 'second' },
+      other: { id: 'other', projectId: 'project', parentIssueId: null },
+      foreign: { id: 'foreign', projectId: 'foreign', parentIssueId: 'second' },
+    }
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) => ({ data: issues[ref], error: null }) as never
+    )
+    for (const [ref, allowed] of [
+      ['second', true],
+      ['child', true],
+      ['other', false],
+      ['foreign', false],
+    ] as const) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'scoped',
+          method: 'GET',
+          route: '/issues/:issueRef',
+          params: { issueRef: ref },
+          body: {},
+        })
+      ).toBe(allowed)
+    }
+    vi.mocked(retrieveExecution).mockImplementation(
+      async (_org, id) =>
+        ({
+          data: { runId: id === 'peer' ? 'run' : 'other-run' },
+          error: null,
+        }) as never
+    )
+    for (const [id, allowed] of [
+      ['peer', true],
+      ['foreign', false],
+    ] as const) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'scoped',
+          method: 'GET',
+          route: '/delivery/executions/:executionId/reports',
+          params: { executionId: id },
+          body: {},
+        })
+      ).toBe(allowed)
+    }
+  })
+  it.each([
+    '/delivery/runs/:runId/workflow',
+    '/delivery/reports/:reportId/promote',
+  ])('denies operator mutation %s for scoped delegates', async (route) => {
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'scoped',
+        method: 'POST',
+        route,
+        params: { runId: 'run', reportId: 'report' },
+        body: {},
+      })
+    ).toBe(false)
   })
   it.each([
     ['GET', '/delivery/agent-sessions/:sessionId', 'execution.self.read'],
-    ['POST', '/delivery/agent-sessions/:sessionId/update', 'execution.self.write'],
+    [
+      'POST',
+      '/delivery/agent-sessions/:sessionId/update',
+      'execution.self.write',
+    ],
     ['POST', '/delivery/agent-sessions/:sessionId/end', 'execution.self.write'],
   ])('allows only its own %s %s with %s', async (method, route, capability) => {
-    const input = { organizationId: 'org', token: 'scoped', method, route, params: { sessionId: 'worker' }, body: {} }
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method,
+      route,
+      params: { sessionId: 'worker' },
+      body: {},
+    }
     expect(await authorizeWorkerRequest(input)).toBe(true)
-    expect(await authorizeWorkerRequest({ ...input, params: { sessionId: 'parent' } })).toBe(false)
-    verify.mockResolvedValue({ data: { ...grant, capabilities: [] }, error: null })
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { sessionId: 'parent' },
+      })
+    ).toBe(false)
+    verify.mockResolvedValue({
+      data: { ...grant, capabilities: [] },
+      error: null,
+    })
     expect(await authorizeWorkerRequest(input)).toBe(false)
-    verify.mockResolvedValue({ data: { ...grant, capabilities: [capability] }, error: null })
+    verify.mockResolvedValue({
+      data: { ...grant, capabilities: [capability] },
+      error: null,
+    })
     expect(await authorizeWorkerRequest(input)).toBe(true)
     verify.mockResolvedValue({ data: null, error: { code: 'revoked' } })
     expect(await authorizeWorkerRequest(input)).toBe(false)
   })
 
-  it.each(['GET', 'POST'])('keeps %s root session collection denied', async (method) => {
-    expect(await authorizeWorkerRequest({ organizationId: 'org', token: 'scoped', method,
-      route: '/delivery/agent-sessions', params: {}, body: { parentSessionId: 'worker' },
-    })).toBe(false)
-  })
+  it.each(['GET', 'POST'])(
+    'keeps %s root session collection denied',
+    async (method) => {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'scoped',
+          method,
+          route: '/delivery/agent-sessions',
+          params: {},
+          body: { parentSessionId: 'worker' },
+        })
+      ).toBe(false)
+    }
+  )
   it.each([
     ['GET', 'issue.read'],
     ['POST', 'issue.comment.write'],
-  ])('allows %s comments only on assigned issues with %s', async (method, capability) => {
-    const input = { organizationId: 'org', token: 'scoped', method, route: '/issues/:issueRef/comments', params: { issueRef: 'PROJ-1' }, body: {} }
-    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'issue' }, error: null } as never)
+  ])(
+    'allows %s comments only on assigned issues with %s',
+    async (method, capability) => {
+      const input = {
+        organizationId: 'org',
+        token: 'scoped',
+        method,
+        route: '/issues/:issueRef/comments',
+        params: { issueRef: 'PROJ-1' },
+        body: {},
+      }
+      vi.mocked(retrieveIssue).mockResolvedValue({
+        data: { id: 'issue', projectId: 'project', parentIssueId: null },
+        error: null,
+      } as never)
+      expect(await authorizeWorkerRequest(input)).toBe(true)
+      vi.mocked(retrieveIssue).mockImplementation(
+        async (_org, ref) =>
+          ({
+            data: {
+              id: ref === 'issue' ? 'issue' : 'other',
+              projectId: 'project',
+              parentIssueId: null,
+            },
+            error: null,
+          }) as never
+      )
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      vi.mocked(retrieveIssue).mockResolvedValue({
+        data: { id: 'issue', projectId: 'project', parentIssueId: null },
+        error: null,
+      } as never)
+      verify.mockResolvedValue({
+        data: { ...grant, capabilities: [] },
+        error: null,
+      })
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      verify.mockResolvedValue({
+        data: { ...grant, capabilities: [capability] },
+        error: null,
+      })
+      expect(await authorizeWorkerRequest(input)).toBe(true)
+    }
+  )
+
+  it('reads ancestors and siblings and their comments without granting writes', async () => {
+    const issues: Record<
+      string,
+      { id: string; projectId: string; parentIssueId: string | null }
+    > = {
+      issue: { id: 'issue', projectId: 'project', parentIssueId: 'parent' },
+      sibling: { id: 'sibling', projectId: 'project', parentIssueId: 'parent' },
+      parent: { id: 'parent', projectId: 'project', parentIssueId: 'root' },
+      root: { id: 'root', projectId: 'project', parentIssueId: null },
+      unrelated: { id: 'unrelated', projectId: 'project', parentIssueId: null },
+      foreign: { id: 'foreign', projectId: 'other', parentIssueId: 'parent' },
+    }
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) => ({ data: issues[ref], error: null }) as never
+    )
+    for (const ref of [
+      'issue',
+      'sibling',
+      'parent',
+      'root',
+      'unrelated',
+      'foreign',
+    ]) {
+      for (const route of ['/issues/:issueRef', '/issues/:issueRef/comments']) {
+        const input = {
+          organizationId: 'org',
+          token: 'scoped',
+          method: 'GET',
+          route,
+          params: { issueRef: ref },
+          body: {},
+        }
+        expect(await authorizeWorkerRequest(input)).toBe(
+          !['unrelated', 'foreign'].includes(ref)
+        )
+        if (route.endsWith('/comments'))
+          expect(
+            await authorizeWorkerRequest({ ...input, method: 'POST' })
+          ).toBe(ref === 'issue')
+      }
+    }
+  })
+
+  it('permits only assigned issue progress transitions', async () => {
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: { id: ref, projectId: 'project', parentIssueId: null },
+          error: null,
+        }) as never
+    )
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'PATCH',
+      route: '/issues/:issueRef',
+      params: { issueRef: 'issue' },
+      body: { status: 'in_progress' },
+    }
     expect(await authorizeWorkerRequest(input)).toBe(true)
-    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'other' }, error: null } as never)
-    expect(await authorizeWorkerRequest(input)).toBe(false)
-    vi.mocked(retrieveIssue).mockResolvedValue({ data: { id: 'issue' }, error: null } as never)
-    verify.mockResolvedValue({ data: { ...grant, capabilities: [] }, error: null })
-    expect(await authorizeWorkerRequest(input)).toBe(false)
-    verify.mockResolvedValue({ data: { ...grant, capabilities: [capability] }, error: null })
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        body: { status: 'in_review', expectedRevision: 1 },
+      })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({ ...input, body: { status: 'done' } })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        body: { status: 'in_review', title: 'changed' },
+      })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({ ...input, params: { issueRef: 'parent' } })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { issueRef: 'sibling' },
+      })
+    ).toBe(false)
+  })
+  it('permits an explicitly granted issue transition only for that issue', async () => {
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeVersion: 2,
+        extraIssueGrants: [
+          { issueId: 'extra', capability: 'issue.transition' },
+        ],
+      },
+      error: null,
+    })
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: { id: ref, projectId: 'project', parentIssueId: null },
+          error: null,
+        }) as never
+    )
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'PATCH',
+      route: '/issues/:issueRef',
+      params: { issueRef: 'extra' },
+      body: { status: 'done' },
+    }
     expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(
+      await authorizeWorkerRequest({ ...input, params: { issueRef: 'issue' } })
+    ).toBe(false)
   })
 })

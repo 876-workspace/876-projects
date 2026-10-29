@@ -17,6 +17,18 @@ export const sessionInclude = {
     include: { issue: true, steps: { orderBy: { position: 'asc' as const } } },
   },
   assignedIssue: true,
+  task: { select: { id: true, title: true } },
+  brief: { select: { id: true, title: true } },
+  runtimeBinding: {
+    select: {
+      provider: true,
+      authority: true,
+      harness: true,
+      model: true,
+      reasoningEffort: true,
+      accessMode: true,
+    },
+  },
   assignedTasks: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.ExecutionInclude
 export type SessionRow = Prisma.ExecutionGetPayload<{
@@ -89,6 +101,14 @@ export function mapSession(
     value,
     source: sources[key] ?? null,
   })
+  const boundField = (
+    key: string,
+    resolved: string | null | undefined,
+    fallback: string | null
+  ) =>
+    resolved
+      ? { value: resolved, source: 'reported' as const }
+      : field(key, fallback)
   const taskStatus = (status: string): AgentSessionTaskStatus =>
     status === 'completed'
       ? 'done'
@@ -148,15 +168,35 @@ export function mapSession(
     summary: row.reportSummary,
     note: row.sessionNote,
     identity: {
-      harness: field('harness', row.harnessKey),
+      harness: boundField(
+        'harness',
+        row.runtimeBinding?.harness,
+        row.harnessKey
+      ),
       harnessVersion: field('harnessVersion', row.harnessVersion),
-      model: field('model', row.rawModelIdentifier ?? row.modelKey),
-      reasoningEffort: field(
+      model: boundField(
+        'model',
+        row.runtimeBinding?.model,
+        row.rawModelIdentifier ?? row.modelKey
+      ),
+      reasoningEffort: boundField(
         'reasoningEffort',
+        row.runtimeBinding?.reasoningEffort,
         row.rawReasoningEffort ?? row.reasoningEffort
       ),
       role: row.role || null,
     },
+    assignment: {
+      task: row.task ? { id: row.task.id, title: row.task.title } : null,
+      brief: row.brief ? { id: row.brief.id, title: row.brief.title } : null,
+    },
+    runtime: row.runtimeBinding
+      ? {
+          provider: row.runtimeBinding.provider,
+          authority: row.runtimeBinding.authority,
+          accessMode: row.runtimeBinding.accessMode,
+        }
+      : null,
     ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)
       ?.changedPaths instanceof Array
       ? {

@@ -18,7 +18,8 @@ function buildCommit(): string {
 }
 
 export default defineConfig({
-  entry: ['src/cli.ts'],
+  entry: ['src/cli.ts', 'src/index.ts'],
+  dts: true,
   outDir: 'dist',
   format: ['esm'],
   target: 'node22',

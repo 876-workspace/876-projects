@@ -73,9 +73,15 @@ export async function requireInternalKey(
           method: req.method,
           route,
           params: req.params,
+          query: req.query,
           body: req.body && typeof req.body === 'object' ? req.body : {},
-          onAuthorized(executionId) {
+          onAuthorized(executionId, claims) {
             res.locals.projectsAuth = { userId: null, role: 'worker' }
+            res.locals.projectsDelegation = {
+              executionId,
+              tokenId: claims.tokenId,
+              claims,
+            }
             req.headers['x-issue-actor-type'] = 'agent'
             req.headers['x-issue-actor-id'] = executionId
             // Reads, presence traffic and failed writes advance no work clock.
@@ -93,8 +99,71 @@ export async function requireInternalKey(
                 )
             })
           },
+          onDenied(claims) {
+            const missingScope = route.startsWith('/issues/')
+              ? req.method === 'GET'
+                ? 'issue.read'
+                : route.endsWith('/comments')
+                  ? 'issue.comment.write'
+                  : req.method === 'PATCH'
+                    ? claims.scopeRole === 'orchestrator'
+                      ? 'issue.transition'
+                      : 'issue.transition.assigned'
+                    : 'issue.create'
+              : route.startsWith('/delivery/') && req.method === 'GET'
+                ? route.startsWith('/delivery/executions/') ||
+                  route.startsWith('/delivery/agent-sessions/')
+                  ? 'execution.self.read'
+                  : 'run.read'
+                : route.startsWith('/delivery/executions/') &&
+                    req.method === 'PATCH'
+                  ? 'execution.self.write'
+                  : route.startsWith('/delivery/executions/') &&
+                      route.endsWith('/reports')
+                    ? 'delivery.self.create'
+                    : route.includes('delegation') ||
+                        route.includes('/dispatch/') ||
+                        route.includes('/runtime-binding') ||
+                        route.includes('/runtime-update')
+                      ? 'execution.delegate'
+                      : `permission for ${req.method} ${route}`
+            res.locals.delegationDenial = {
+              resource:
+                req.params.issueRef ??
+                req.params.executionId ??
+                req.params.runId ??
+                route,
+              operation: `${req.method} ${route}`,
+              missingScope,
+              currentScope: {
+                projectId: claims.projectId,
+                runId: claims.runId,
+                issueIds: claims.issueIds,
+                readIssueIds: claims.readIssueIds ?? [],
+                extraIssueGrants: claims.extraIssueGrants ?? [],
+                capabilities: claims.capabilities,
+                role: claims.scopeRole ?? 'worker',
+              },
+            }
+          },
         }))
-      if (!permitted) return sendProjectsError(res, 'projects/forbidden')
+      if (!permitted) {
+        if (res.locals.delegationDenial)
+          return res
+            .status(403)
+            .json({
+              data: null,
+              error: {
+                code: 'projects/forbidden',
+                message:
+                  'The delegated credential cannot perform this operation.',
+                details: res.locals.delegationDenial,
+                nextAction:
+                  'Call access_request with the associated issue and continue other work.',
+              },
+            })
+        return sendProjectsError(res, 'projects/forbidden')
+      }
       return agentSessionActivity(req, res, next)
     }
     const decision = await authorizeProjectsScope(

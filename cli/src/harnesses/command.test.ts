@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import type { HarnessId } from '../harness.js'
 import { delegationDenial } from '../integration/hook-run.js'
 import {
   buildHarnessCommand,
+  buildDelegatedHarnessCommand,
   extractHarnessIdentity,
   injectWorkerPrompt,
 } from './command.js'
@@ -33,6 +35,28 @@ const commands: [HarnessId, string[]][] = [
 ]
 
 describe('catalog headless commands', () => {
+  it.each(commands)(
+    'preserves structured %s settings when injecting the worker protocol',
+    (id) => {
+      const supportsModel = HARNESS_LAUNCH_PROFILES[id].modelFlags.length > 0
+      const command = buildDelegatedHarnessCommand(
+        {
+          taskId: 'task',
+          briefId: 'brief',
+          harness: id,
+          access: 'standard',
+          ...(supportsModel ? { model: 'chosen-model' } : {}),
+        },
+        'assignment'
+      )
+      const injected = injectWorkerPrompt(
+        command,
+        (prompt) => `Worker: ${prompt}`
+      )
+      if (supportsModel) expect(injected).toContain('chosen-model')
+      expect(injected).toContain('Worker: assignment')
+    }
+  )
   it.each([
     ['claude', 'mcp list', "-p 'Fix auth'"],
     ['codex', 'features list', "exec 'Fix auth'"],

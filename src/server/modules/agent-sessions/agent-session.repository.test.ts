@@ -20,23 +20,52 @@ describe('agent session activity repository', () => {
   })
   it('expires only open tenant-owned executions at the cutoff and ends closed-issue work', async () => {
     const update = vi.fn().mockResolvedValue({ count: 0 })
-    const tx = { execution: { updateMany: update } } as unknown as Prisma.TransactionClient
+    const tx = {
+      execution: { updateMany: update },
+      runDispatchSupervisor: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ parentExecutionId: 'supervisor' }]),
+      },
+    } as unknown as Prisma.TransactionClient
     await reconcile(tx, 'tenant', 10_000n)
     const [expired, closed] = update.mock.calls.map(([input]) => input)
     expect(expired.where).toEqual({
-      tenantId: 'tenant', run: { executions: { some: { sessionTitle: { not: null } } } }, finishedAt: null,
-      sessionOutcome: null, status: 'running',
+      tenantId: 'tenant',
+      run: { executions: { some: { sessionTitle: { not: null } } } },
+      finishedAt: null,
+      sessionOutcome: null,
+      status: 'running',
+      id: { notIn: ['supervisor'] },
       OR: [
         { lastServerActivityAt: { lte: 6400n } },
         { lastServerActivityAt: null, startedAt: { lte: 6400n } },
-        { lastServerActivityAt: null, startedAt: null, createdAt: { lte: 6400n } },
+        {
+          lastServerActivityAt: null,
+          startedAt: null,
+          createdAt: { lte: 6400n },
+        },
       ],
     })
-    expect(expired.data).toMatchObject({ status: 'cancelled', sessionOutcome: 'cancelled', finishedAt: 10_000n })
-    expect(closed.where).toMatchObject({ tenantId: 'tenant', finishedAt: null, run: { issue: { OR: [
-      { completedAt: { not: null } }, { canceledAt: { not: null } },
-      { archivedAt: { not: null } }, { deletedAt: { not: null } },
-    ] } } })
+    expect(expired.data).toMatchObject({
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: 10_000n,
+    })
+    expect(closed.where).toMatchObject({
+      tenantId: 'tenant',
+      finishedAt: null,
+      run: {
+        issue: {
+          OR: [
+            { completedAt: { not: null } },
+            { canceledAt: { not: null } },
+            { archivedAt: { not: null } },
+            { deletedAt: { not: null } },
+          ],
+        },
+      },
+    })
     expect(closed.data.reportSummary).toBe('Ended because the issue is closed.')
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
   })

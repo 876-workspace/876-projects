@@ -61,6 +61,23 @@ describe('resources — delivery reports', () => {
     fetch.mockReset()
   })
 
+  it('binds a delegated runtime to its child execution', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse({ bound: true }))
+    const result = await client.delivery.delegation.bind('org_1', 'child_1', {
+      parentExecutionId: 'parent_1',
+      provider: 'remote',
+      authority: 'external',
+    })
+    expect(result.data).toEqual({ bound: true })
+    expect(String(fetch.mock.calls[0]?.[0])).toContain(
+      '/executions/child_1/runtime-binding'
+    )
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({
+      parentExecutionId: 'parent_1',
+      authority: 'external',
+    })
+  })
+
   it('reports.list encodes array filters with commas and pagination', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({

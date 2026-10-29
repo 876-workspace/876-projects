@@ -35,6 +35,7 @@ describe('delivery provenance contracts', () => {
       id: 'agex_legacy',
       tenantId: 'tenant_example',
       runId: 'run_example',
+      assignedIssueId: 'issue_assigned',
       stepId: null,
       briefId: null,
       parentExecutionId: null,
@@ -61,6 +62,7 @@ describe('delivery provenance contracts', () => {
     })
     expect(execution).toMatchObject({
       sourceRef: null,
+      assignedIssueId: 'issue_assigned',
       modelProviderKey: null,
       gatewayProviderKey: null,
       acceptedAt: null,

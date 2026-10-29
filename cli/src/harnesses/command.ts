@@ -5,6 +5,67 @@ import {
   type HarnessLaunchProfile,
   type LaunchHarnessId,
 } from '@876/projects/ai-catalog/seed'
+import type { DelegationSpec } from '../delegation.js'
+
+export class DelegationCommandError extends Error {
+  constructor(
+    public readonly code: 'MODEL_UNSUPPORTED' | 'ACCESS_MODE_UNSUPPORTED',
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+/** Build a headless command without silently dropping requested settings. */
+export function buildDelegatedHarnessCommand(
+  spec: DelegationSpec,
+  prompt: string
+): string[] {
+  const profile: HarnessLaunchProfile = HARNESS_LAUNCH_PROFILES[spec.harness]
+  const options: string[] = []
+  if (spec.model) {
+    const flag = profile.modelFlags[0]
+    if (!flag)
+      throw new DelegationCommandError(
+        'MODEL_UNSUPPORTED',
+        `${spec.harness} does not support model selection`
+      )
+    options.push(flag, spec.model)
+  }
+  if (spec.effort) {
+    if (profile.effortFlags[0])
+      options.push(profile.effortFlags[0], spec.effort)
+    else if (profile.configEffortFlags[0])
+      options.push(
+        profile.configEffortFlags[0],
+        `model_reasoning_effort=${JSON.stringify(spec.effort)}`
+      )
+    else if (spec.harness === 'opencode') options.push('--variant', spec.effort)
+    else
+      throw new DelegationCommandError(
+        'MODEL_UNSUPPORTED',
+        `${spec.harness} does not support effort selection`
+      )
+  }
+  if (spec.access === 'trusted') {
+    if (spec.harness === 'codex')
+      options.push('--dangerously-bypass-approvals-and-sandbox')
+    else if (spec.harness === 'claude')
+      options.push('--dangerously-skip-permissions')
+    else
+      throw new DelegationCommandError(
+        'ACCESS_MODE_UNSUPPORTED',
+        `${spec.harness} cannot represent trusted access`
+      )
+  }
+  return [
+    profile.binaries[0]!,
+    ...profile.command,
+    ...options,
+    ...(profile.prompt.kind === 'flag' ? [profile.prompt.flags[0]!] : []),
+    prompt,
+  ]
+}
 
 export function buildHarnessCommand(
   id: LaunchHarnessId,

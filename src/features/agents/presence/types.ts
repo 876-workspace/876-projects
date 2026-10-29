@@ -36,6 +36,16 @@ export type PresenceExecution = {
   todos: PresenceTodo[]
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
+  outcome?: string | null
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+  } | null
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from './cli.js'
 import type { HostEnvironment } from './env.js'
 import * as launch from './launch.js'
+import * as supervisor from './supervisor.js'
 
 let fixtureDirs: string[] = []
 
@@ -19,30 +20,24 @@ afterEach(async () => {
 })
 
 it.each([
-  ['child creation failure', null, false, 'failed to create child execution'],
-  ['timeout followed by a zero exit', 0, true, 'command timed out'],
-])('returns nonzero for %s', async (_name, exitCode, timedOut, error) => {
+  ['child creation failure', 'failed to create child execution'],
+  ['startup timeout', 'Worker did not connect before the startup timeout.'],
+])('returns nonzero for %s', async (_name, error) => {
   vi.stubEnv('PROJECTS_API_URL', 'https://projects.example')
   vi.stubEnv('PROJECTS_ORGANIZATION_ID', 'org_123')
   vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_example')
-  vi.spyOn(launch, 'launchAgent').mockResolvedValue({
+  vi.spyOn(launch, 'runLaunchPreflight').mockResolvedValue({
+    ok: true,
+    harnessId: 'codex',
+    displayName: 'Codex',
+    harnessVersion: null,
+    steps: [],
+    ensured: false,
+  })
+  vi.spyOn(supervisor, 'startDetachedSupervisor').mockResolvedValue({
     ok: false,
-    executionId: null,
-    degraded: false,
-    dryRun: false,
-    exitCode,
-    signal: null,
-    timedOut,
-    durationMs: 1,
-    preflight: {
-      ok: true,
-      harnessId: 'codex',
-      displayName: 'Codex',
-      harnessVersion: null,
-      steps: [],
-      ensured: false,
-    },
-    warnings: [],
+    executionId: '',
+    status: 'failed',
     error,
   })
   const out = collector()
@@ -65,6 +60,51 @@ it.each([
   )
   expect(code).toBe(1)
   expect(out.lines.join('\n')).toContain(error)
+})
+
+it('returns a connected execution for a legacy tracked launch', async () => {
+  vi.stubEnv('PROJECTS_API_URL', 'https://projects.example')
+  vi.stubEnv('PROJECTS_ORGANIZATION_ID', 'org_123')
+  vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_example')
+  vi.spyOn(launch, 'runLaunchPreflight').mockResolvedValue({
+    ok: true,
+    harnessId: 'codex',
+    displayName: 'Codex',
+    harnessVersion: null,
+    steps: [],
+    ensured: false,
+  })
+  vi.spyOn(supervisor, 'startDetachedSupervisor').mockResolvedValue({
+    ok: true,
+    executionId: 'child',
+    status: 'connected',
+  })
+  const out = collector()
+  const code = await runCli(
+    [
+      'agent',
+      'run',
+      'codex',
+      '--run',
+      'run',
+      '--parent-execution',
+      'parent',
+      '--issue',
+      'PROJ-27',
+      '--json',
+      '--',
+      'codex',
+    ],
+    await emptyEnv(),
+    out
+  )
+  expect(code).toBe(0)
+  expect(JSON.parse(out.lines[0]!)).toMatchObject({
+    ok: true,
+    executionId: 'child',
+    issue: 'PROJ-27',
+    status: 'connected',
+  })
 })
 
 async function emptyEnv(): Promise<HostEnvironment> {
@@ -99,6 +139,38 @@ it('requires an issue for tracked workers', async () => {
   )
   expect(code).toBe(2)
   expect(out.lines.join('\n')).toContain('--issue')
+})
+
+it('returns a structured failure code for an unsupported delegation access mode', async () => {
+  const out = collector()
+  const code = await runCli(
+    [
+      'agent',
+      'delegate',
+      '--run',
+      'run',
+      '--parent-execution',
+      'parent',
+      '--issue',
+      'issue',
+      '--task',
+      'task',
+      '--brief',
+      'brief',
+      '--harness',
+      'opencode',
+      '--access',
+      'trusted',
+      '--json',
+    ],
+    await emptyEnv(),
+    out
+  )
+  expect(code).toBe(1)
+  expect(JSON.parse(out.lines[0]!)).toMatchObject({
+    ok: false,
+    code: 'ACCESS_MODE_UNSUPPORTED',
+  })
 })
 
 describe('eight76 mcp', () => {

@@ -85,6 +85,16 @@ returns `{ recorded }`. It updates only `metadata.presenceFailure`; even if a
 session ends concurrently, diagnostics cannot revive it, refresh activity, or
 extend its lease. Read diagnostics through the normal harness-session GET.
 
+## Delegation credential decision
+
+Delegated workers should receive a short-lived, single-use claim, rather than
+the worker token in the portable assignment. Store only a hash of that claim
+and atomically consume it when exchanging it for the child-scoped token. The
+exchange must preserve the specific authenticated parent's issue and capability
+grant; the union of other live tokens for the same parent is not equivalent.
+Claim storage and atomic consumption exist, but issuance and exchange are not
+yet exposed. A claim must never be recorded in launch provenance or metadata.
+
 ## Delivery reports
 
 `delivery.report-service.ts` owns report submission, finalization, supersession
@@ -222,6 +232,33 @@ returned `nextCursor` as `--starting-after=<id>` on the next invocation until it
 is null. The command uses database credentials, never a tenant-facing endpoint;
 each page is transactional. Reconciliation updates derived execution categories
 and preserves raw identifiers and runtime snapshots. It never makes fuzzy merges.
+
+## Delegated execution and dispatch
+
+Delegation preparation binds an Execution to its parent, RunTask, Brief and
+Issue, and returns a short-lived, single-use claim. The runtime exchanges the
+claim for a scoped credential; a parent can refresh that credential while the
+child remains active. Children can request issue-specific access or a missing
+capability within their existing resource scope. A parent may approve only
+access within its own grant. Decisions update the existing credential and
+remain visible in session status. An explicit `issue.transition` grant can
+allow a worker to transition that issue beyond its normal progress states.
+
+Runs own dispatch items and attempt history. Each orchestrator may hold one
+supervisor lease, while all supervisors share the Run's concurrency limit.
+Items retain their worktree, dependencies and ordered escalation policy;
+completion requires a final completed execution report. Expired leases do not
+authorize a replacement while the previous Execution remains active. The Run
+delegation depth defaults to two and can be configured up to four by its root
+orchestrator. An orchestrator cannot complete while its own queue has queued,
+running, or blocked items; a blocked item can be requeued with extra retry
+profiles after its blocker has been resolved.
+Attempt history records available before-and-after Git revisions and a count
+of the Execution's Verifications. These observations provide context and do
+not replace a final report or establish completion by themselves.
+An early blocked attempt with an explicit empty changed-path report, no
+completed tasks or Verifications, and an unchanged recorded revision is
+classified as failed for retry while preserving the worker's session outcome.
 
 ## Plan lineage
 

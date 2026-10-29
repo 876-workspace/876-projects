@@ -63,7 +63,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 159 tools', async () => {
+  it('builds server with instructions and registers all 174 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -75,9 +75,24 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(159)
+    expect(toolsRes.tools.length).toBe(174)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'access_request',
+        'access_request_get',
+        'access_grant',
+        'orchestration_status',
+        'delegation_prepare',
+        'delegation_bind',
+        'delegation_runtime_update',
+        'worker_delegate',
+        'dispatch_enqueue',
+        'dispatch_list',
+        'dispatch_retry',
+        'dispatch_start',
+        'dispatch_config',
+        'agent_routing_get',
+        'agent_routing_config',
         'run_workflow_apply',
         'execution_report_promote',
         'session_start',
@@ -256,6 +271,8 @@ describe('server', () => {
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(names.sort()).toEqual([
+      'access_request',
+      'access_request_get',
       'brief_context',
       'docs_check',
       'execution_report_get',
@@ -452,8 +469,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(159)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(159)
+    expect(toolsRes.tools.length).toBe(174)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(174)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

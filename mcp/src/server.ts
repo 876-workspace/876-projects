@@ -88,6 +88,12 @@ export function buildProjectsMcpServer(
 ): McpServer {
   const client = customClient ?? createProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
+  const initialProfile =
+    (config.profile ?? 'agent') === 'agent' &&
+    config.principal?.scopeVersion === 2 &&
+    config.principal.role === 'orchestrator'
+      ? 'orchestrator'
+      : (config.profile ?? 'agent')
 
   const server = new McpServer(
     {
@@ -96,7 +102,7 @@ export function buildProjectsMcpServer(
     },
     {
       instructions: filterFeatureInstructions(
-        instructionsForProfile(config.profile ?? 'agent'),
+        instructionsForProfile(initialProfile),
         features
       ),
     }
@@ -106,21 +112,17 @@ export function buildProjectsMcpServer(
   const tools = withCardDelivery(
     withToolAuthorization(
       withForgivingInput(
-        forToolProfile(
-          withConformingOutput(server),
-          config.profile ?? 'agent',
-          {
-            onChange: (update) => {
-              updateProfile = update
-            },
-            features: featureOptions?.initial,
-            onFeatures: (update) =>
-              featureOptions?.onChange((next) => {
-                features = next
-                update(next)
-              }),
-          }
-        )
+        forToolProfile(withConformingOutput(server), initialProfile, {
+          onChange: (update) => {
+            updateProfile = update
+          },
+          features: featureOptions?.initial,
+          onFeatures: (update) =>
+            featureOptions?.onChange((next) => {
+              features = next
+              update(next)
+            }),
+        })
       ),
       client,
       config

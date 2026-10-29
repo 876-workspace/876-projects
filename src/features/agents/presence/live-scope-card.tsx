@@ -268,7 +268,7 @@ export function LiveScopeCard({
           <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
         )}
 
-        {model.taskCounts.total > 0 ? (
+        {!model.terminal && model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
             <TaskProgress counts={model.taskCounts} />
           </section>

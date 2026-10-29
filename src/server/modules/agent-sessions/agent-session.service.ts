@@ -9,8 +9,8 @@ import type {
 import {
   AGENT_SESSION_STAGES,
   normalizeExecutionRole,
+  unfinishedChildren,
 } from '@876/projects/contracts'
-import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
   getError,
@@ -400,6 +400,11 @@ async function treeWithReports(
     tenantId,
     rows.map((row) => row.id)
   )
+  const accessRequests = await repository.accessRequests(
+    tx,
+    tenantId,
+    rows.map((row) => row.id)
+  )
   const events = await listExecutionStageEvents(
     tx,
     tenantId,
@@ -429,8 +434,7 @@ async function treeWithReports(
   }
   const preferred = new Map<string, (typeof reports)[number]>()
   for (const report of reports) {
-    const previous = preferred.get(report.executionId)
-    if (!previous || (previous.status !== 'final' && report.status === 'final'))
+    if (!preferred.has(report.executionId))
       preferred.set(report.executionId, report)
   }
   const milestones = await readRunMilestones(
@@ -454,6 +458,7 @@ async function treeWithReports(
           status: report.status,
           result: report.result,
           title: report.title,
+          summary: report.summary ?? null,
           submittedAt: new Date(
             Number(report.submittedAt) * 1000
           ).toISOString(),
@@ -464,6 +469,14 @@ async function treeWithReports(
   )
   const attach = (sessions: AgentSession[]) => {
     for (const session of sessions) {
+      session.accessRequests = accessRequests
+        .filter(
+          (request) =>
+            request.executionId === session.id ||
+            (request.parentExecutionId === session.id &&
+              request.status === 'pending')
+        )
+        .map(({ parentExecutionId: _parentExecutionId, ...request }) => request)
       session.milestones = milestones.get(session.runId) ?? []
       session.attempts = attempts.get(session.runId) ?? []
       // Progress is only a live signal: ended sessions have outcome, and a
@@ -529,7 +542,10 @@ export async function start(
     const parent = input.parentSessionId
       ? await lockedSession(tx, tenantId, input.parentSessionId)
       : null
-    if (parent && parent.delegationDepth + 1 > MAX_DELEGATION_DEPTH)
+    if (
+      parent &&
+      parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
+    )
       fail('agent-sessions/depth-exceeded')
     let runId = parent?.runId
     let projectId = parent?.run.projectId
@@ -728,6 +744,48 @@ export function retrieve(organizationId: string, id: string) {
     return mapped(tx, tenantId, id)
   })
 }
+
+export async function orchestrationStatus(organizationId: string, id: string) {
+  const result = await retrieve(organizationId, id)
+  if (result.error) return result
+  const timestamp = Date.now()
+  return {
+    data: (result.data.children ?? []).map((child) => {
+      const ageSeconds = Math.max(
+        0,
+        Math.floor(
+          (timestamp - Date.parse(child.lastActivityAt ?? child.startedAt)) /
+            1000
+        )
+      )
+      return {
+        executionId: child.id,
+        issue: child.issueKey ?? child.issueId,
+        state: child.state,
+        stage: child.stage,
+        outcome: child.outcome,
+        reportResult: child.report?.result ?? null,
+        summary: child.report?.summary ?? child.summary,
+        accessRequests: child.accessRequests ?? [],
+        lastActivityAgeSeconds: ageSeconds,
+        attention:
+          child.stage === 'blocked' ||
+          child.outcome === 'failed' ||
+          child.outcome === 'handed_off' ||
+          child.report?.status === 'partial' ||
+          (child.accessRequests ?? []).some(
+            (request) => request.status === 'pending'
+          ) ||
+          child.report?.result === 'partial' ||
+          child.report?.result === 'failed' ||
+          (child.state === 'ended' &&
+            (!child.report || child.report.status !== 'final')) ||
+          (child.state !== 'ended' && ageSeconds >= 900),
+      }
+    }),
+    error: null,
+  }
+}
 export function update(
   organizationId: string,
   id: string,
@@ -778,15 +836,60 @@ export function end(
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
-    const status = input.outcome === 'handed_off' ? 'completed' : input.outcome
+    if (input.outcome === 'completed' && row.role === 'orchestrator') {
+      const dispatchItems = await tx.runDispatchItem.findMany({
+        where: {
+          tenantId,
+          runId: row.runId,
+          parentExecutionId: id,
+          state: { in: ['queued', 'running', 'blocked'] },
+        },
+        select: { id: true, issueId: true, state: true, previousSummary: true },
+      })
+      if (dispatchItems.length)
+        fail('agent-sessions/unfinished-dispatch', {
+          details: { items: dispatchItems },
+        })
+      const unfinished = unfinishedChildren(
+        await mapped(tx, tenantId, id, row.runId)
+      )
+      const acknowledgements = input.acknowledgements ?? []
+      if (
+        unfinished.some(
+          (child) =>
+            !acknowledgements.some(
+              (ack) => ack.childId === child.id && ack.reason.trim()
+            )
+        )
+      )
+        fail('agent-sessions/unfinished-children', {
+          details: {
+            children: unfinished.map((child) => ({
+              id: child.id,
+              issueId: child.issueId,
+              outcome: child.outcome,
+              report: child.report ?? null,
+            })),
+          },
+        })
+    }
+    let outcome = input.outcome
+    if (row.parentExecutionId && outcome === 'completed') {
+      const reports = await repository.reports(tx, tenantId, [id])
+      const final = reports[0]?.status === 'final' ? reports[0] : undefined
+      if (!final || final.result === 'failed') outcome = 'failed'
+      else if (final.result === 'partial') outcome = 'handed_off'
+    }
+    const status = outcome === 'handed_off' ? 'completed' : outcome
     await tx.execution.update({
       where: { id },
       data: {
         status,
         finishedAt: timestamp,
-        sessionOutcome: input.outcome,
+        sessionOutcome: outcome,
         reportSummary: input.summary,
-        ...(input.changedPaths !== undefined
+        ...(input.changedPaths !== undefined ||
+        input.acknowledgements !== undefined
           ? {
               runtimeConfiguration: {
                 ...(row.runtimeConfiguration &&
@@ -794,14 +897,19 @@ export function end(
                 !Array.isArray(row.runtimeConfiguration)
                   ? row.runtimeConfiguration
                   : {}),
-                changedPaths: [...new Set(input.changedPaths)],
+                ...(input.changedPaths !== undefined
+                  ? { changedPaths: [...new Set(input.changedPaths)] }
+                  : {}),
+                ...(input.acknowledgements !== undefined
+                  ? { acknowledgements: input.acknowledgements }
+                  : {}),
               },
             }
           : {}),
         updatedAt: timestamp,
       },
     })
-    const taskStatus = input.outcome === 'completed' ? 'completed' : 'skipped'
+    const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
     await tx.runTask.updateMany({
       where: {
         tenantId,

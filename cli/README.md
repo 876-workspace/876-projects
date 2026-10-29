@@ -55,18 +55,41 @@ mismatched entries).
 
 ```bash
 eight76 agent run codex --run <runId> --parent-execution <execId> \
-  --issue <issueId> --task <taskId> --ensure -- node -e "console.log('hi')"
+  --issue <issueId> --task <taskId> --brief <briefId> --ensure -- codex exec "Implement the assigned work"
 ```
 
-`agent run` executes the delegation preflight (installed + Projects MCP,
-optionally `--ensure` to reconcile), creates the child execution, issues
-a short-lived scoped delegation token, launches the command with only
-child-scoped credentials in its environment (orchestrator secrets are
-stripped, stale tokens never inherited), observes termination, then
-reconciles the execution to completed/failed and revokes the token.
+`agent run` starts a detached supervisor and returns after server activity
+confirms the child connected (or the startup timeout expires). With a task and
+Brief, it prepares a scoped assignment before starting the supervisor. The
+supervisor owns termination, credential
+refresh, and reconciliation. `--json` returns the execution ID and startup
+status. `agent delegate` builds the harness command from the assignment:
+
+```bash
+eight76 agent delegate --run <runId> --parent-execution <execId> \
+  --issue <issueId> --task <taskId> --brief <briefId> --harness codex --json
+```
+
+The launcher strips orchestrator credentials from the child environment. A
+tracked `agent run` without a task or Brief uses legacy execution preparation.
 `--degraded` launches explicitly untracked; `--dry-run` runs the
-preflight only. The launcher exits with the child's exit code.
+preflight only. Degraded foreground launches exit with the child's exit code.
 `--task` links the child to a task assigned to the parent orchestrator.
+
+The Run queue is configured and populated through the Projects SDK or MCP
+`dispatch_config` and `dispatch_enqueue` tools. Start its detached supervisor
+with `eight76 agent dispatch --run <runId> --parent-execution <execId>`.
+Retries use the configured model profiles and keep the assigned worktree.
+After resolving a blocker, `dispatch_retry` can requeue the item and append
+retry profiles without discarding its attempt history.
+
+An organization can set its preferred harness order and model keys through
+the SDK's `agentConfiguration.updateRouting` or MCP `agent_routing_config`.
+`agent delegate --harness auto --model auto` selects an installed executable
+in that order and resolves the model through an active AI-catalog binding.
+If no configured model is available, automatic model selection fails with
+`MODEL_UNSUPPORTED`; no model identifier is guessed. For `agent run`, automatic
+routing requires `--prompt` instead of an explicit command.
 
 Tracked launches need the same environment as the Projects MCP:
 `PROJECTS_API_URL`, `PROJECTS_ORGANIZATION_ID`, `API_876_SECRET_KEY`

@@ -30,11 +30,13 @@ import {
   handleDecisionsCreate,
   handleRunStepsUpdate,
   handleIssueComment,
+  handleIssueUpdate,
   handleIssueDevelopmentLink,
   handleVerificationCreate,
   handleVerificationUpdate,
 } from './handlers.js'
 import { registerSoftwareTools } from './software-tools.js'
+import type { Config } from './config.js'
 
 const { client } = createClient()
 
@@ -98,6 +100,76 @@ describe('worker resource scoping', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+  })
+
+  it('limits worker updates to assigned issue progress', async () => {
+    grantEnv()
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const update = vi
+      .spyOn(client.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const run = (args: object) => handleIssueUpdate(client, workerConfig, args)
+    expect(
+      errorCode(await run({ issue: 'CONSOLE-12', status: 'in_review' }))
+    ).not.toContain('auth/')
+    expect(update).toHaveBeenCalledWith(config.organizationId, 'CONSOLE-12', {
+      status: 'in_review',
+    })
+    expect(
+      errorCode(await run({ issue: 'CONSOLE-12', status: 'done' }))
+    ).toContain('auth/forbidden-capability')
+    expect(
+      errorCode(
+        await run({
+          issue: 'CONSOLE-12',
+          status: 'in_progress',
+          title: 'changed',
+        })
+      )
+    ).toContain('auth/forbidden-capability')
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, id: 'iss_other', identifier: 'OTHER-1' },
+      error: null,
+    })
+    expect(
+      errorCode(await run({ issue: 'OTHER-1', status: 'in_progress' }))
+    ).toContain('auth/forbidden-capability')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+  it('allows an explicitly granted transition on the exact issue', async () => {
+    const scoped: Config = {
+      ...workerConfig,
+      principal: {
+        role: 'worker',
+        scopeVersion: 2,
+        grant: { executionId: 'exec_own', runId: 'run_own', issueIds: [] },
+        capabilities: ['issue.read'],
+        extraIssueGrants: [
+          { issueId: mockIssue.id, capability: 'issue.transition' },
+        ],
+        expiresAt: 9999999999,
+      },
+    }
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const update = vi
+      .spyOn(client.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const result = await handleIssueUpdate(client, scoped, {
+      issue: mockIssue.identifier,
+      status: 'done',
+    })
+    expect(result.isError).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      config.organizationId,
+      mockIssue.identifier,
+      { status: 'done' }
+    )
   })
 
   it('lets a worker comment on an assigned issue but not elsewhere', async () => {

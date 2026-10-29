@@ -104,12 +104,12 @@ export function delegationCard(): GuidanceCard {
   return {
     id: 'delegation',
     text: [
-      'Each worker binds native identity and admission.',
       'Parent presence, credentials and todo state are never inherited as proof.',
-      'Plans hold delivery, RunSteps phases, Briefs worker scope. Issues stay product-level.',
-      'Launch eight76 agent run --run --parent-execution --issue --brief. Workers read brief_context; retries use successor Briefs with continuationReason.',
-      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end.',
-      'Reports attach to Executions and Runs, never new Issues.',
+      'Plans hold delivery; RunSteps phases; Briefs worker scope.',
+      'Use active host delegation; otherwise launch eight76 agent run with Run, parent, issue and Brief. Read brief_context; retry with successor Briefs.',
+      'Never report delegation done while a child is not completed; continue or escalate effort.',
+      'On access denial, request access and continue independent work.',
+      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Reports attach to Executions and Runs.',
     ].join('\n'),
   }
 }

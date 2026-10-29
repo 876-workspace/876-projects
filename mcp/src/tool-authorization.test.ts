@@ -37,6 +37,93 @@ async function connected(overrides: Partial<Config>) {
 }
 
 describe('registered tool authority', () => {
+  it('allows a scoped child to ask for access even when the requested capability is missing', async () => {
+    const { operator, client, close } = await connected({
+      profile: 'worker',
+      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+    })
+    const requestAccess = vi
+      .spyOn(operator.delivery.delegation, 'requestAccess')
+      .mockResolvedValue({
+        data: { id: 'request', status: 'pending' },
+        error: null,
+      })
+    try {
+      const result = await client.callTool({
+        name: 'access_request',
+        arguments: {
+          issueId: 'PROJ-1',
+          capability: 'issue.read',
+          reason: 'Need context',
+        },
+      })
+      expect(result.isError).not.toBe(true)
+      expect(requestAccess).toHaveBeenCalledWith('org_test_123', 'exec_own', {
+        issueId: 'PROJ-1',
+        capability: 'issue.read',
+        reason: 'Need context',
+      })
+    } finally {
+      await close()
+    }
+  })
+  it('accepts a request for a Run capability while retaining the issue context', async () => {
+    const { operator, client, close } = await connected({
+      profile: 'worker',
+      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+    })
+    const requestAccess = vi
+      .spyOn(operator.delivery.delegation, 'requestAccess')
+      .mockResolvedValue({
+        data: { id: 'request', status: 'pending' },
+        error: null,
+      })
+    try {
+      const result = await client.callTool({
+        name: 'access_request',
+        arguments: {
+          issueId: 'PROJ-1',
+          capability: 'run.read',
+          reason: 'Need Run context',
+        },
+      })
+      expect(result.isError).not.toBe(true)
+      expect(requestAccess).toHaveBeenCalledWith('org_test_123', 'exec_own', {
+        issueId: 'PROJ-1',
+        capability: 'run.read',
+        reason: 'Need Run context',
+      })
+    } finally {
+      await close()
+    }
+  })
+  it('rejects an expired credential when requesting access', async () => {
+    const { operator, client, close } = await connected({
+      profile: 'worker',
+      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+    })
+    const requestAccess = vi.spyOn(
+      operator.delivery.delegation,
+      'requestAccess'
+    )
+    vi.spyOn(Date, 'now').mockReturnValue(principal.expiresAt * 1000)
+    try {
+      const result = await client.callTool({
+        name: 'access_request',
+        arguments: {
+          issueId: 'PROJ-1',
+          capability: 'issue.read',
+          reason: 'Need context',
+        },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result)).toContain('auth/credential-expired')
+      expect(requestAccess).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+      await close()
+    }
+  })
   it('denies full-surface tools without a delegated policy', async () => {
     const { operator, client, close } = await connected({})
     const create = vi.spyOn(operator.labels, 'create')
@@ -65,6 +152,9 @@ describe('registered tool authority', () => {
       })
       expect(result.isError).toBe(true)
       expect(JSON.stringify(result)).toContain('outside the delegated subset')
+      expect(JSON.stringify(result)).toContain('missingScope')
+      expect(JSON.stringify(result)).toContain('currentScope')
+      expect(JSON.stringify(result)).toContain('access_request')
       expect(retrieve).not.toHaveBeenCalled()
     } finally {
       await close()
@@ -85,6 +175,26 @@ describe('registered tool authority', () => {
       expect(retrieve).not.toHaveBeenCalled()
     } finally {
       vi.restoreAllMocks()
+      await close()
+    }
+  })
+
+  it('adds actionable scope context to handler-level forbidden errors', async () => {
+    const { operator, client, close } = await connected({})
+    vi.spyOn(operator.issues, 'retrieve').mockResolvedValue({
+      data: null,
+      error: { code: 'projects/forbidden', message: 'Denied by service' },
+    })
+    try {
+      const result = await client.callTool({
+        name: 'issue_get',
+        arguments: { issue: 'iss_123' },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result)).toContain('missingScope')
+      expect(JSON.stringify(result)).toContain('iss_123')
+      expect(JSON.stringify(result)).toContain('access_request')
+    } finally {
       await close()
     }
   })

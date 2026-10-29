@@ -45,6 +45,14 @@ export interface AgentSessionTask {
   workerStatus?: string | null
 }
 export interface AgentSession {
+  accessRequests?: {
+    id: string
+    executionId: string
+    issueId: string
+    capability: string
+    reason: string
+    status: string
+  }[]
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
   attempts?: Run['attempts']
@@ -68,6 +76,15 @@ export interface AgentSession {
   summary: string | null
   note: string | null
   identity: AgentSessionIdentity
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+  } | null
   taskCounts: { total: number; done: number }
   currentTask: string | null
   tasks?: AgentSessionTask[]
@@ -84,6 +101,7 @@ export interface AgentSessionReport {
   status: string // final | partial
   result: string | null
   title: string
+  summary?: string | null
   submittedAt: string // ISO
 }
 
@@ -137,6 +155,38 @@ export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome
   summary: string /* ≤ 2000 */
   changedPaths?: string[] // ≤ 500 paths, each ≤ 500 chars
+  acknowledgements?: { childId: string; reason: string }[]
+}
+
+/** Latest direct attempt per issue that has not completed successfully. */
+export function unfinishedChildren(session: AgentSession): AgentSession[] {
+  const latest = new Map<string, AgentSession>()
+  const numbers = new Map(
+    (session.attempts ?? []).map((attempt) => [
+      attempt.executionId,
+      attempt.number,
+    ])
+  )
+  for (const child of session.children ?? []) {
+    const previous = latest.get(child.issueId)
+    if (
+      !previous ||
+      (numbers.get(child.id) ?? 0) > (numbers.get(previous.id) ?? 0) ||
+      ((numbers.get(child.id) ?? 0) === (numbers.get(previous.id) ?? 0) &&
+        (child.startedAt > previous.startedAt ||
+          (child.startedAt === previous.startedAt && child.id > previous.id)))
+    )
+      latest.set(child.issueId, child)
+  }
+  return [...latest.values()].filter(
+    (child) =>
+      child.stage === 'blocked' ||
+      child.outcome === 'failed' ||
+      child.outcome === 'handed_off' ||
+      child.outcome === 'cancelled' ||
+      child.report?.status !== 'final' ||
+      child.report.result !== 'completed'
+  )
 }
 export interface ListAgentSessionsQuery {
   rootId?: string

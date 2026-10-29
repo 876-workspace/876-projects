@@ -9,7 +9,11 @@ const sessionRun = {
 } satisfies Prisma.RunWhereInput
 const sessionExecution = {
   run: sessionRun,
-  OR: [{ sessionTitle: { not: null } }, { startedAt: { not: null } }],
+  OR: [
+    { sessionTitle: { not: null } },
+    { startedAt: { not: null } },
+    { parentExecutionId: { not: null } },
+  ],
 } satisfies Prisma.ExecutionWhereInput
 
 export const transaction = <T>(
@@ -60,7 +64,7 @@ export const listRun = (
   runId: string
 ) =>
   tx.execution.findMany({
-    where: { tenantId, runId, ...sessionExecution },
+    where: { tenantId, runId, run: sessionRun },
     include: sessionInclude,
   })
 export const retrieve = (
@@ -91,7 +95,34 @@ export const reports = (
       status: true,
       result: true,
       title: true,
+      summary: true,
       submittedAt: true,
+    },
+  })
+
+export const accessRequests = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+) =>
+  tx.delegationAccessRequest.findMany({
+    where: {
+      tenantId,
+      OR: [
+        { executionId: { in: executionIds } },
+        { parentExecutionId: { in: executionIds } },
+      ],
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 500,
+    select: {
+      id: true,
+      executionId: true,
+      parentExecutionId: true,
+      issueId: true,
+      capability: true,
+      reason: true,
+      status: true,
     },
   })
 
@@ -109,9 +140,15 @@ export async function reconcile(
     status: 'running',
   }
   const cutoff = timestamp - 60n * 60n
+  const supervising = await tx.runDispatchSupervisor.findMany({
+    where: { tenantId, expiresAt: { gt: timestamp } },
+    select: { parentExecutionId: true },
+  })
+  const supervisorIds = supervising.map((lease) => lease.parentExecutionId)
   await tx.execution.updateMany({
     where: {
       ...open,
+      id: { notIn: supervisorIds },
       OR: [
         { lastServerActivityAt: { lte: cutoff } },
         { lastServerActivityAt: null, startedAt: { lte: cutoff } },

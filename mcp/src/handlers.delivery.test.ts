@@ -865,6 +865,30 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('Variant inventory implementation')
   })
 
+  it('limits versioned delegated report lists to their Run', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.reports, 'list')
+      .mockResolvedValue({ data: mockReportList, error: null })
+    const delegated = {
+      ...config,
+      principal: {
+        role: 'worker' as const,
+        scopeVersion: 2,
+        grant: { runId: 'run_own' },
+        capabilities: null,
+        expiresAt: 9999999999,
+      },
+    }
+    await handleExecutionReportsList(client, delegated, { limit: 10 })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      limit: 10,
+      runId: 'run_own',
+    })
+    listSpy.mockClear()
+    await handleExecutionReportsList(client, delegated, { runId: 'run_other' })
+    expect(listSpy).not.toHaveBeenCalled()
+  })
+
   it('execution_report_get retrieves the report', async () => {
     const retrieveSpy = vi
       .spyOn(client.delivery.reports, 'retrieve')

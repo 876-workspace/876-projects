@@ -80,6 +80,17 @@ export const updateSchema = object({
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
   summary: z.string().max(2000),
+  acknowledgements: z
+    .array(
+      z
+        .object({
+          childId: z.string().trim().min(1),
+          reason: z.string().trim().min(1).max(2000),
+        })
+        .strict()
+    )
+    .max(500)
+    .optional(),
   changedPaths: z
     .preprocess(
       singleArray,

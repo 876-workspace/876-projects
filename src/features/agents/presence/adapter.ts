@@ -182,6 +182,9 @@ export function toPresenceExecution(
     modelIconKey: identity.modelIconKey,
     title: assignmentTitle(session),
     role: session.identity.role,
+    outcome: session.outcome,
+    assignment: session.assignment,
+    runtime: session.runtime,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
     currentTask:
       session.currentTask ??

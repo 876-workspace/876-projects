@@ -92,6 +92,54 @@ function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  agent_routing_get: orchestratorRead('execution.delegate'),
+  agent_routing_config: orchestratorWrite(
+    'policy.manage',
+    'Organization routing policy'
+  ),
+  access_request: {
+    access: 'write',
+    capability: 'execution.self.read',
+    profiles: ['agent', 'worker', 'orchestrator', 'minimal'],
+    resource: 'Authenticated execution',
+  },
+  access_request_get: read('execution.self.read', [
+    'agent',
+    'worker',
+    'orchestrator',
+    'minimal',
+  ]),
+  access_grant: orchestratorWrite(
+    'execution.delegate',
+    'Direct child access request'
+  ),
+  delegation_prepare: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  delegation_bind: orchestratorWrite(
+    'execution.delegate',
+    'Direct child execution'
+  ),
+  delegation_runtime_update: orchestratorWrite(
+    'execution.delegate',
+    'Direct child execution'
+  ),
+  worker_delegate: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  dispatch_enqueue: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  dispatch_list: orchestratorRead('run.read'),
+  dispatch_retry: orchestratorWrite(
+    'execution.delegate',
+    'Blocked item owned by the caller'
+  ),
+  dispatch_start: orchestratorWrite('execution.delegate', 'Caller Run'),
+  dispatch_config: orchestratorWrite('run.update', 'Caller Run'),
   session_start: {
     access: 'write',
     capability: 'session.start',
@@ -116,6 +164,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'orchestrator',
     'minimal',
   ]),
+  orchestration_status: read('execution.self.read', ['agent', 'orchestrator']),
   docs_check: {
     access: 'write',
     capability: 'documentation.read',
@@ -250,7 +299,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   // ---- Orchestrator extras: writes ----
   issue_create: withAgent(orchestratorWrite('issue.create')),
   issue_update: withAgent(
-    orchestratorWrite('issue.update', 'args.issue identifies the mutated issue')
+    workerWrite('issue.transition.assigned', 'resolved assigned issue')
   ),
   issue_dependency_create: orchestratorWrite(
     'issue.update',
@@ -322,6 +371,8 @@ export function workerPolicyTools(): string[] {
   return [
     'issue_get',
     'issue_comments',
+    'access_request',
+    'access_request_get',
     'brief_context',
     'session_update',
     'session_end',

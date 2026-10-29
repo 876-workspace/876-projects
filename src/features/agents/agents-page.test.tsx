@@ -289,6 +289,61 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
   fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
   expect(screen.getByText('Finished worker')).toBeInTheDocument()
 })
+it('shows the delegated assignment and runtime details on a worker', () => {
+  const child = {
+    ...session,
+    id: 'child',
+    parentId: 'root',
+    depth: 1,
+    title: 'API worker',
+    assignment: {
+      task: { id: 'task', title: 'Build API' },
+      brief: { id: 'brief', title: 'API brief' },
+    },
+    runtime: {
+      provider: 'host',
+      authority: 'external',
+      accessMode: 'standard',
+    },
+  }
+  render(
+    <AgentSessionRow
+      session={{ ...session, children: [child] }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(
+    screen.getByText(
+      /Task: Build API.*Brief: API brief.*Runtime: host \(external\).*Access: standard/
+    )
+  ).toBeInTheDocument()
+})
+it('shows an ended worker outcome without an in-flight progress bar', () => {
+  const stopped = {
+    ...session,
+    id: 'stopped',
+    parentId: 'root',
+    depth: 1,
+    title: 'Stopped worker',
+    outcome: 'handed_off' as const,
+    endedAt: '2026-10-24T00:00:30Z',
+    taskCounts: { total: 2, done: 0 },
+  }
+  render(
+    <AgentSessionRow
+      session={{ ...session, children: [stopped] }}
+      now={Date.parse(session.startedAt) / 1000}
+      onSelect={vi.fn()}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  const row = screen.getByText('Stopped worker').closest('li')!
+  expect(within(row).getByText(/handed off/)).toBeInTheDocument()
+  expect(within(row).queryByRole('progressbar')).toBeNull()
+})
 it('never names a worker by a raw model id or general-purpose', () => {
   render(
     <AgentSessionRow
@@ -440,6 +495,16 @@ it('renders a solo run as a compact card without a worker section', () => {
   expect(screen.queryByTestId('agent-rollup')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
   expect(screen.getByText('2 of 4')).toBeInTheDocument()
+})
+it('does not show a progress bar for an ended root session', () => {
+  renderRow({
+    ...session,
+    state: 'ended',
+    outcome: 'handed_off',
+    endedAt: '2026-10-24T00:00:30Z',
+  })
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByText(/Handed off/i)).toBeInTheDocument()
 })
 it('keeps parallel workers as a flat list, not a timeline', () => {
   const { container } = renderRow({

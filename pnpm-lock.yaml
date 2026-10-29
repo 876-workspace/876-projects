@@ -392,6 +392,9 @@ importers:
 
   mcp:
     dependencies:
+      '@876/agent-runtime':
+        specifier: workspace:^
+        version: link:../cli
       '@876/projects':
         specifier: workspace:^
         version: link:../sdk
