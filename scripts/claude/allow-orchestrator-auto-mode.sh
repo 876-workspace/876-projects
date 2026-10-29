@@ -29,6 +29,8 @@ for rule in [
     "Bash(eight76 agent run:*)",
     "Bash(codex exec:*)",
     "Bash(node /tmp/orch/mcp-call.mjs:*)",
+    "Bash(pnpm dlx vercel deploy --prod:*)",
+    "Bash(pnpm exec prisma migrate deploy:*)",
 ]:
     add(permissions, rule)
 
@@ -61,5 +63,6 @@ finally:
     if os.path.exists(temporary):
         os.unlink(temporary)
 print("Updated:", path)
+print(json.dumps({"permissions": data["permissions"], "autoMode": auto}, indent=2))
 print("Restart Claude Code or reload /config to pick up the changes.")
 PY
