@@ -58,43 +58,6 @@ export function ReasoningChip({ effort }: { effort: string }) {
   )
 }
 
-/**
- * Report marker for an ended agent: "Report" when it filed one (final reads
- * as good, partial as neutral), "No report" when a delegated worker ended
- * without one. Unknown (`undefined`) shows nothing.
- */
-export function ReportMarker({ execution }: { execution: PresenceExecution }) {
-  if (execution.state !== 'ended' || execution.report === undefined) return null
-  const { report } = execution
-  if (report === null || (report.status !== 'final' && execution.depth > 0)) {
-    if (execution.depth < 1) return null
-    return (
-      <span
-        data-testid="agent-report"
-        data-report="missing"
-        title="This worker ended without filing a final Execution Report"
-        className="bg-warn-soft text-fg text-tiny inline-flex shrink-0 items-center rounded-full px-2 py-0.5"
-      >
-        No final report
-      </span>
-    )
-  }
-  const final = report.status === 'final'
-  return (
-    <span
-      data-testid="agent-report"
-      data-report={final ? 'final' : 'partial'}
-      title={report.title}
-      className={cn(
-        'text-tiny inline-flex shrink-0 items-center rounded-full px-2 py-0.5',
-        final ? 'bg-good-soft text-fg' : 'bg-surface-2 text-fg-muted'
-      )}
-    >
-      Report
-    </span>
-  )
-}
-
 // A role that every sub-agent shares says nothing; show only distinguishing ones.
 const GENERIC_ROLE =
   /^(general[- ]?purpose|subagent|agent|worker|default|implementer)$/i

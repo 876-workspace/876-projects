@@ -268,6 +268,7 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
     depth: 1,
     endedAt: '2026-10-24T00:00:30Z',
     outcome: 'completed' as const,
+    taskCounts: { total: 0, done: 0 },
   }
   const live = {
     ...session,
@@ -287,7 +288,7 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
   expect(screen.queryByText('Finished worker')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByText('Live worker')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
+  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
   expect(screen.getByText('Finished worker')).toBeInTheDocument()
 })
 it('shows the delegated assignment and runtime details on a worker', () => {
@@ -340,9 +341,8 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
     />
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
   const row = screen.getByText('Stopped worker').closest('li')!
-  expect(within(row).getByText(/handed off/)).toBeInTheDocument()
+  expect(within(row).getByText('Handed off')).toBeInTheDocument()
   expect(within(row).queryByRole('progressbar')).toBeNull()
 })
 it('shows pending access requests from the parent session only', () => {
@@ -576,51 +576,69 @@ it('renders workers that ran one after another as a timeline', () => {
   expect(screen.getByText('Worker a')).toBeInTheDocument()
   expect(screen.getByText('Worker b')).toBeInTheDocument()
 })
-it('flags an ended worker that filed no report', () => {
+const worked = { taskCounts: { total: 1, done: 1 } }
+it('flags an ended worker that did real work but filed no report', () => {
   renderRow({
     ...session,
     children: [
-      ended('a', { report: null, endedAt: '2026-10-24T00:00:10Z' }),
+      ended('a', { report: null, endedAt: '2026-10-24T00:00:10Z', ...worked }),
       worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('No final report')).toBeInTheDocument()
+  expect(screen.getByText('Done, no final report')).toBeInTheDocument()
 })
-it('flags a missing report in the Earlier list too', () => {
+it('does not call a worker that did nothing "no final report"', () => {
   renderRow({
     ...session,
-    children: [ended('a', { report: null }), worker('b')],
+    children: [
+      ended('a', { report: null, taskCounts: { total: 0, done: 0 } }),
+      worker('b'),
+    ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
-  expect(screen.getByText('No final report')).toBeInTheDocument()
+  expect(screen.queryByText(/no final report/i)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+  expect(screen.getByText('Stopped early')).toBeInTheDocument()
 })
-it('shows a Report chip titled after a final report', () => {
+it('offers Review for a worker with a final report', () => {
   renderRow({
     ...session,
-    children: [ended('a', { report: report() }), worker('b')],
+    children: [ended('a', { report: report(), ...worked }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
-  const chip = screen.getByText('Report')
-  expect(chip).toHaveAttribute('title', 'Shipped the thing')
-  expect(chip).toHaveAttribute('data-report', 'final')
-  expect(screen.queryByText('No final report')).toBeNull()
+  expect(screen.getByText('Ready to review')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
+  expect(screen.queryByText(/no final report/i)).toBeNull()
 })
-it('flags a partial report as missing a final report', () => {
+it('treats a partial report as no final report', () => {
   renderRow({
     ...session,
-    children: [ended('a', { report: report('partial') }), worker('b')],
+    children: [ended('a', { report: report('partial'), ...worked }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Earlier · 1 finished/ }))
-  expect(screen.getByText('No final report')).toHaveAttribute(
-    'data-report',
-    'missing'
+  expect(screen.getByText('Done, no final report')).toBeInTheDocument()
+})
+it('says why a failed worker stopped and what to do', () => {
+  renderRow({
+    ...session,
+    children: [
+      ended('a', {
+        outcome: 'failed',
+        endReason: { reason: 'usage-limit', detail: 'Usage limit reached.' },
+        ...worked,
+      }),
+      worker('b'),
+    ],
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(screen.getByText('Stopped: usage limit reached')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Why?' }))
+  expect(screen.getByTestId('failure-reason')).toHaveTextContent(
+    /Resume or retry/
   )
 })
-it('shows no report marker while the report is unknown', () => {
+it('shows no report claim while the report is unknown', () => {
   renderRow({
     ...session,
     children: [
@@ -628,7 +646,7 @@ it('shows no report marker while the report is unknown', () => {
       worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
     ],
   })
-  expect(screen.queryByTestId('agent-report')).toBeNull()
+  expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('says what a waiting agent needs instead of a stage track', () => {
   renderRow({ ...session, stage: 'waiting', note: 'Approve the migration' })

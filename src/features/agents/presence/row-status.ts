@@ -70,7 +70,7 @@ export function rowStatus(
   if (execution.supersededBy && outcome !== 'completed')
     return status('superseded', 'Replaced by a later attempt', 'muted')
   if (outcome === 'completed' && reason !== 'exited-without-report') {
-    if (report) return status('done', 'Done', 'good')
+    if (report?.status === 'final') return status('done', 'Done', 'good')
     return work
       ? status('done-no-report', 'Done, no final report', 'muted')
       : status('quiet', 'Stopped early', 'muted')
@@ -165,4 +165,18 @@ export function quietDisclosureLabel(
     return plural(superseded, 'earlier attempt')
   if (stopped && !superseded) return `${stopped} stopped early`
   return `${rows.length} earlier or stopped`
+}
+
+/** Elapsed time that ticks honestly: "12s", "4m 05s", "1h 05m". */
+export function formatElapsed(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes}m ${String(total % 60).padStart(2, '0')}s`
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+}
+
+/** "No activity for 6 min" for a live row whose data has gone quiet. */
+export function staleLabel(ageSeconds: number): string {
+  return `No activity for ${Math.max(1, Math.floor(ageSeconds / 60))} min`
 }
