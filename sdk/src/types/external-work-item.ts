@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateBranchFormat } from '../branch-name.js'
 import { createListSchema } from '../list-schema.js'
 import {
   formalIssueDocumentSchema,
@@ -47,10 +48,25 @@ export const githubProjectConfigSchema = z.object({
   primaryRepositoryId: z.string().nullable(),
   typeMappings: githubTypeMappingsSchema,
   labelMappings: z.record(z.string(), z.string()),
+  /** Generated branch names: {identifier} once, {slug} optionally. */
+  branchFormat: z
+    .string()
+    .refine((value) => validateBranchFormat(value).valid, {
+      message: 'Invalid branch format.',
+    }),
+  /** Post an identifier-and-link comment on linked pull requests. */
+  linkbacksEnabled: z.boolean(),
+  /** Canceling an Issue closes pull requests linked only to it. */
+  cancelClosesPullRequests: z.boolean(),
 })
 export type GitHubProjectConfig = z.infer<typeof githubProjectConfigSchema>
 export const githubConfigInputSchema = githubProjectConfigSchema
   .omit({ object: true, projectId: true })
+  .partial({
+    branchFormat: true,
+    linkbacksEnabled: true,
+    cancelClosesPullRequests: true,
+  })
   .strict()
 export type GitHubConfigInput = z.infer<typeof githubConfigInputSchema>
 export const githubPublicationInputSchema = z.strictObject({

@@ -1,3 +1,4 @@
+import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
@@ -875,4 +876,13 @@ export async function backfillIssueTypeReferences(
       where: { tenantId, typeKey: 'task', workItemTypeId: null },
       data: { workItemTypeId: task.id, revision: { increment: 1 } },
     })
+}
+
+/** The project's configured branch format, or the default when none is configured. */
+export async function getBranchFormat(projectId: string): Promise<string> {
+  const config = await prisma.gitHubProjectConfig.findUnique({
+    where: { projectId },
+    select: { branchFormat: true },
+  })
+  return config?.branchFormat ?? DEFAULT_BRANCH_FORMAT
 }

@@ -1,3 +1,4 @@
+import { formatBranchName } from '@876/projects/branch-name'
 import type { ExternalTrackingReference } from '@876/projects/external-work-items'
 import {
   fromDbUnixSeconds,
@@ -86,6 +87,8 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  /** Present on single-Issue reads: the branch name in the project's configured format. */
+  branchName?: string
   externalWorkItems?: ExternalTrackingReference[]
   object: 'projects.issue'
   id: string
@@ -168,6 +171,8 @@ export function serializeIssue(
     blocked?: boolean
     relationCount?: number
     dependencyCount?: number
+    /** The project's branch format; when set, the Issue carries its branch name. */
+    branchFormat?: string
   }
 ): SerializedIssue {
   const projectKey = options?.projectKey ?? row.project?.key ?? ''
@@ -185,6 +190,15 @@ export function serializeIssue(
 
   return {
     object: 'projects.issue',
+    ...(options?.branchFormat !== undefined
+      ? {
+          branchName: formatBranchName({
+            identifier: row.identifier,
+            title: row.title,
+            template: options.branchFormat,
+          }),
+        }
+      : {}),
     ...(row.externalWorkItems
       ? {
           externalWorkItems: row.externalWorkItems.map((link) => ({

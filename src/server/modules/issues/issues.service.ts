@@ -1,3 +1,4 @@
+import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import {
   authorizeIssueMutation,
@@ -794,9 +795,13 @@ export async function retrieve(
   const details = enrichment.get(row.id)
   const structure = await workStructure.getIssueStructure(tenant.id, row)
   const linkSummary = (await summarizeLinks(tenant.id, [row.id])).get(row.id)
+  const branchFormat = row.projectId
+    ? await repository.getBranchFormat(row.projectId)
+    : DEFAULT_BRANCH_FORMAT
 
   return {
     data: serializeIssue(row, {
+      branchFormat,
       projectKey: row.project?.key,
       labels: details?.labels,
       commentCount: details?.commentCount ?? 0,

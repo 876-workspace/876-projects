@@ -296,6 +296,59 @@ export async function createGitHubCodeProvider(
   }
   return {
     repository,
+    /** Creates `name` from the head of `base`. An existing branch is a typed conflict. */
+    async createBranch(name: string, base: string) {
+      const baseRef = z
+        .object({ object: z.object({ sha }) })
+        .safeParse(
+          await get(
+            `${root}/git/ref/heads/${base.split('/').map(encodeURIComponent).join('/')}`
+          )
+        )
+      if (!baseRef.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      try {
+        await request(`${root}/git/refs`, credential.token, 'POST', {
+          ref: `refs/heads/${name}`,
+          sha: baseRef.data.object.sha,
+        })
+      } catch (error) {
+        if (
+          error instanceof GitHubProviderError &&
+          error.code === 'projects/github-validation-failed'
+        )
+          throw new GitHubProviderError('projects/github-branch-exists')
+        throw error
+      }
+      return { sha: baseRef.data.object.sha }
+    },
+    /** Marker-bearing comments on a pull request, newest page only; bodies are matched, not stored. */
+    async findCommentWithMarker(number: number, marker: string) {
+      const parsed = z
+        .array(z.object({ id: z.number().int().positive(), body: z.string().nullable() }))
+        .safeParse(
+          await get(`${root}/issues/${number}/comments?per_page=100&sort=created&direction=desc`)
+        )
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      const found = parsed.data.find((comment) => comment.body?.includes(marker))
+      return found ? String(found.id) : null
+    },
+    async createComment(number: number, body: string) {
+      const parsed = z
+        .object({ id: z.number().int().positive() })
+        .safeParse(
+          await request(`${root}/issues/${number}/comments`, credential.token, 'POST', { body })
+        )
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response', true)
+      return String(parsed.data.id)
+    },
+    async closePullRequest(number: number) {
+      await request(`${root}/pulls/${number}`, credential.token, 'PATCH', {
+        state: 'closed',
+      })
+    },
     async getPullRequest(number: number) {
       if (!Number.isSafeInteger(number) || number <= 0)
         throw new GitHubProviderError('projects/github-validation-failed')
