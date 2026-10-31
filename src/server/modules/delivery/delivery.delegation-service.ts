@@ -15,6 +15,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
 import { recordDeliveryEvent } from './delivery.event-write.js'
+import { retrieve as retrieveIssue } from '../issues/index.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import {
   resolveEnabledTenant,
@@ -67,9 +68,12 @@ export async function issueDelegationToken(
   const run = await resolveRun(tenantId, execution.runId)
   if (run.error !== null) return run
   const input = issueInput(rawInput)
+  const scopeRole =
+    execution.role === 'orchestrator' ? 'orchestrator' : 'worker'
+  const roleCapabilities = ROLE_CAPABILITIES[scopeRole]
   if (input.capabilities) {
-    const workerSet = new Set<string>(ROLE_CAPABILITIES.worker)
-    if (input.capabilities.some((capability) => !workerSet.has(capability)))
+    const roleSet = new Set<string>(roleCapabilities)
+    if (input.capabilities.some((capability) => !roleSet.has(capability)))
       return {
         data: null,
         error: getError('projects/delegation-capability-invalid'),
@@ -80,7 +84,11 @@ export async function issueDelegationToken(
       tenantId,
       input.createdByExecutionId
     )
-    if (!creator || creator.runId !== execution.runId)
+    if (
+      !creator ||
+      creator.runId !== execution.runId ||
+      execution.parentExecutionId !== creator.id
+    )
       return {
         data: null,
         error: getError('projects/execution-not-found'),
@@ -102,31 +110,69 @@ export async function issueDelegationToken(
       timestamp
     )
     const assignedIssueId = execution.assignedIssueId ?? run.data.issueId
+    const ancestry = new Set([assignedIssueId])
     if (
+      creatorGrants.some(
+        (grant) => grant.scopeVersion >= 2 && grant.scopeRole === 'orchestrator'
+      )
+    ) {
+      let next: string | null = assignedIssueId
+      while (next) {
+        const issue = await retrieveIssue(organizationId, next)
+        if (issue.error || issue.data.projectId !== run.data.projectId) break
+        const parent: string | null = issue.data.parentIssueId
+        if (!parent || ancestry.has(parent)) break
+        ancestry.add(parent)
+        next = parent
+      }
+    }
+    const applicableGrants = creatorGrants.filter(
+      (grant) =>
+        Array.isArray(grant.issueIds) &&
+        grant.issueIds.some(
+          (issueId: unknown) =>
+            typeof issueId === 'string' &&
+            (issueId === assignedIssueId ||
+              (grant.scopeVersion >= 2 &&
+                grant.scopeRole === 'orchestrator' &&
+                ancestry.has(issueId)))
+        )
+    )
+    if (creatorGrants.length > 0 && applicableGrants.length === 0)
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
+    if (
+      scopeRole === 'orchestrator' &&
       creatorGrants.length > 0 &&
-      !creatorGrants.some(
-        (grant) =>
-          Array.isArray(grant.issueIds) &&
-          grant.issueIds.includes(assignedIssueId)
+      !applicableGrants.some(
+        (grant) => grant.scopeVersion >= 2 && grant.scopeRole === 'orchestrator'
       )
     )
       return {
         data: null,
         error: getError('projects/delegation-capability-invalid'),
       }
-    const explicitGrants = creatorGrants.filter((grant) =>
-      Array.isArray(grant.capabilities)
-    )
-    const creatorHasFullGrant = creatorGrants.length > explicitGrants.length
-    if (!creatorHasFullGrant && explicitGrants.length > 0) {
-      const union = new Set(
-        explicitGrants.flatMap(
-          (grant) => grant.capabilities as unknown as string[]
+    if (applicableGrants.length > 0) {
+      const union = new Set<string>(
+        applicableGrants.flatMap((grant) =>
+          Array.isArray(grant.capabilities)
+            ? (grant.capabilities as string[])
+            : [
+                ...ROLE_CAPABILITIES[
+                  grant.scopeRole === 'orchestrator' && grant.scopeVersion >= 2
+                    ? 'orchestrator'
+                    : 'worker'
+                ],
+              ]
         )
       )
       if (capabilities === null) {
-        capabilities = [...union]
-        nestedNarrowed = true
+        capabilities = roleCapabilities.filter((capability) =>
+          union.has(capability)
+        )
+        nestedNarrowed = capabilities.length < roleCapabilities.length
       } else if (capabilities.some((capability) => !union.has(capability))) {
         return {
           data: null,
@@ -171,6 +217,8 @@ export async function issueDelegationToken(
       projectId: run.data.projectId,
       issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
+      scopeVersion: 2,
+      scopeRole,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
       sourceRef: input.sourceRef,
@@ -205,6 +253,8 @@ export async function issueDelegationToken(
       projectId: run.data.projectId,
       issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
+      scopeVersion: 2,
+      scopeRole,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
       sourceRef: input.sourceRef,
@@ -275,11 +325,51 @@ export async function verifyDelegationToken(
       projectId: row.projectId,
       runId: row.runId,
       issueIds: (row.issueIds ?? []) as string[],
+      readIssueIds: (row.readIssueIds ?? []) as string[],
+      extraIssueGrants: (row.extraIssueGrants ?? []) as {
+        issueId: string
+        capability: string
+      }[],
+      tokenId: row.id,
       capabilities: (row.capabilities ?? null) as string[] | null,
+      scopeVersion: row.scopeVersion ?? 1,
+      scopeRole:
+        row.scopeRole === 'orchestrator' && row.scopeVersion >= 2
+          ? 'orchestrator'
+          : 'worker',
       expiresAt: fromDbUnixSeconds(row.expiresAt),
     },
     error: null,
   }
+}
+
+export async function delegationTokenOwnedByParent(
+  organizationId: string,
+  tokenId: string,
+  parentExecutionId: string,
+  runId: string
+): Promise<boolean> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return false
+  const token = await repository.retrieveDelegationTokenById(
+    tenant.data.id,
+    tokenId
+  )
+  if (
+    !token ||
+    token.createdByExecutionId !== parentExecutionId ||
+    token.runId !== runId
+  )
+    return false
+  const child = await repository.retrieveExecution(
+    tenant.data.id,
+    token.executionId
+  )
+  return (
+    !!child &&
+    child.parentExecutionId === parentExecutionId &&
+    child.runId === runId
+  )
 }
 
 export async function revokeDelegationToken(
@@ -311,6 +401,26 @@ export async function revokeDelegationToken(
     actorType: 'system',
   })
   return { data: { revoked: true }, error: null }
+}
+
+export async function refreshDelegationToken(
+  organizationId: string,
+  tokenId: string,
+  input: { parentExecutionId: string; ttlSeconds: number }
+): Promise<ServiceResult<{ expiresAt: number }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const now = nowUnixSeconds()
+  const row = await repository.refreshDelegationToken(
+    tenant.data.id,
+    tokenId,
+    input.parentExecutionId,
+    toDbUnixSeconds(now),
+    toDbUnixSeconds(now + input.ttlSeconds)
+  )
+  return row
+    ? { data: { expiresAt: fromDbUnixSeconds(row.expiresAt) }, error: null }
+    : { data: null, error: getError('projects/delegation-token-invalid') }
 }
 
 export async function purgeExpiredDelegationTokens(

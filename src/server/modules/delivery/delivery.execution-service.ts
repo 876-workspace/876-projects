@@ -5,7 +5,6 @@ import {
   findDeliveryRoute,
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
-import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import type { AcceptExecutionInput } from '@876/projects/contracts'
 import {
   effectiveRuntimeSelection,
@@ -276,7 +275,13 @@ export async function listExecutions(
 export async function createExecution(
   organizationId: string,
   runId: string,
-  body: CreateExecutionBody
+  body: CreateExecutionBody,
+  options: {
+    exclusiveTask?: boolean
+    launchProvenance?: Parameters<
+      typeof repository.createExecution
+    >[0]['launchProvenance']
+  } = {}
 ): Promise<ServiceResult<SerializedExecution>> {
   const selection = effectiveRuntimeSelection(body)
   const tenantResolution = await resolveEnabledTenant(organizationId)
@@ -321,6 +326,14 @@ export async function createExecution(
           'issueId must identify an active issue in the Run project.',
       }),
     }
+  if (options.exclusiveTask && task && assignedIssue?.id !== task.issueId)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'issueId',
+        description: 'The delegated issue must match the task issue.',
+      }),
+    }
   body = { ...body, issueId: assignedIssue?.id ?? null }
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
@@ -340,7 +353,7 @@ export async function createExecution(
     body.parentExecutionId
   )
   if ('error' in ancestry) return { data: null, error: ancestry.error }
-  if (ancestry.depth > MAX_DELEGATION_DEPTH)
+  if (ancestry.depth > (run.data.delegationMaxDepth ?? 2))
     return { data: null, error: getError('projects/execution-max-depth') }
   const delegationDepth = ancestry.depth
   if (run.data.executionPattern === 'direct' && body.parentExecutionId) {
@@ -418,6 +431,15 @@ export async function createExecution(
       delegationDepth,
       harnessSessionId: body.harnessSessionId ?? null,
       taskId: body.taskId ?? null,
+      exclusiveTask: options.exclusiveTask,
+      launchProvenance: options.launchProvenance
+        ? {
+            ...options.launchProvenance,
+            resolvedHarness: attribution.harnessKey,
+            resolvedModel: attribution.modelKey,
+            resolvedEffort: attribution.reasoningCanonical ?? null,
+          }
+        : undefined,
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
       role: body.role,
@@ -444,6 +466,17 @@ export async function createExecution(
       updatedAt: timestamp,
     })
   } catch (error) {
+    if (error instanceof Error && error.name === 'TaskAlreadyDelegatedError') {
+      if (body.sourceRef) {
+        const existing = await repository.retrieveExecutionBySourceRef(
+          tenantId,
+          body.sourceRef
+        )
+        if (existing && sameExecutionIntent(existing, run.data.id, body))
+          return { data: serializeExecution(existing), error: null }
+      }
+      return { data: null, error: getError('projects/task-already-delegated') }
+    }
     if (!body.sourceRef || (error as { code?: unknown }).code !== 'P2002')
       throw error
     const raced = await repository.retrieveExecutionBySourceRef(

@@ -23,6 +23,8 @@ const { repository, service, eventWrite } = vi.hoisted(() => ({
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
 vi.mock('../delivery.event-write.js', () => eventWrite)
+vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+import { retrieve as retrieveIssue } from '../../issues/index.js'
 
 const delegationService = await import('../delivery.delegation-service.js')
 
@@ -188,6 +190,26 @@ describe('delegation tokens', () => {
     )
   })
 
+  it('does not combine capabilities from a grant for another issue', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent' ? executionRow({ id }) : executionRow()
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({ issueIds: ['iss_1'], capabilities: ['projects.read'] }),
+      tokenRow({ issueIds: ['iss_other'], capabilities: ['session.start'] }),
+    ])
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {
+        createdByExecutionId: 'agex_parent',
+        capabilities: ['projects.read', 'session.start'],
+      }
+    )
+    expect(result.error?.code).toBe('projects/delegation-capability-invalid')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
   it('does not widen a nested token to another issue', async () => {
     repository.retrieveExecution.mockImplementation(async (_t, id) =>
       id === 'agex_parent'
@@ -201,6 +223,76 @@ describe('delegation tokens', () => {
       'org_1',
       'agex_child',
       { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error?.code).toBe('projects/delegation-capability-invalid')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
+  it('permits a descendant only under an orchestrator grant', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id })
+        : executionRow({ assignedIssueId: 'iss_child' })
+    )
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: {
+            id: ref,
+            projectId: 'prj_1',
+            parentIssueId: ref === 'iss_child' ? 'iss_1' : null,
+          },
+          error: null,
+        }) as never
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({
+        executionId: 'agex_parent',
+        issueIds: ['iss_1'],
+        scopeVersion: 2,
+        scopeRole: 'orchestrator',
+      }),
+    ])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueIds: ['iss_child'],
+        scopeRole: 'worker',
+        scopeVersion: 2,
+      })
+    )
+  })
+
+  it('rejects an orchestrator capability when its parent has only worker authority', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id })
+        : executionRow({ role: 'orchestrator' })
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({
+        executionId: 'agex_parent',
+        scopeVersion: 2,
+        scopeRole: 'worker',
+        capabilities: null,
+      }),
+    ])
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {
+        createdByExecutionId: 'agex_parent',
+        capabilities: ['issue.create'],
+      }
     )
     expect(result.error?.code).toBe('projects/delegation-capability-invalid')
     expect(repository.createDelegationToken).not.toHaveBeenCalled()
@@ -376,7 +468,9 @@ describe('delegation tokens', () => {
   })
 
   it('emits an audit event on issuance', async () => {
-    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveExecution.mockImplementation(async (_tenant, id) =>
+      executionRow({ id })
+    )
     repository.createDelegationToken.mockImplementation(async (params) => ({
       ...tokenRow(),
       ...params,

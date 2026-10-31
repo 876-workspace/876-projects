@@ -44,6 +44,10 @@ model ProjectRepository {
 }
 
 model Run {
+  delegationMaxDepth Int @default(2) @map("delegation_max_depth")
+  dispatchConcurrency Int @default(5) @map("dispatch_concurrency")
+  dispatchProfiles Json @default("{}") @map("dispatch_profiles")
+  dispatchPolicy Json @default("[]") @map("dispatch_policy")
   id                      String   @id
   tenantId                String   @map("tenant_id")
   issueId                 String   @map("issue_id")
@@ -98,6 +102,8 @@ model Run {
   transcripts        AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts     AgentTraceArtifact[]
+  dispatchItems      RunDispatchItem[]
+  dispatchSupervisors RunDispatchSupervisor[]
 
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
@@ -108,6 +114,79 @@ model Run {
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@map("projects_runs")
+}
+
+model RunDispatchSupervisor {
+  runId             String @map("run_id")
+  parentExecutionId String @map("parent_execution_id")
+  tenantId          String @map("tenant_id")
+  leaseId           String @map("lease_id")
+  expiresAt         BigInt @map("expires_at")
+  run               Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@id([runId, parentExecutionId])
+  @@index([tenantId, expiresAt])
+  @@map("projects_run_dispatch_supervisors")
+}
+
+// Dispatch is execution scheduling; semantic task progress remains on RunTask.
+model RunDispatchItem {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  runId             String @map("run_id")
+  parentExecutionId String @map("parent_execution_id")
+  issueId           String @map("issue_id")
+  taskId            String @map("task_id")
+  briefId           String @map("brief_id")
+  priority          Int @default(0)
+  dependsOn         Json @default("[]") @map("depends_on")
+  spec              Json
+  policy            Json
+  state             String @default("queued")
+  attemptCount      Int @default(0) @map("attempt_count")
+  leaseId           String? @map("lease_id")
+  leaseExpiresAt    BigInt? @map("lease_expires_at")
+  previousSummary   String? @map("previous_summary")
+  createdAt         BigInt @map("created_at")
+  updatedAt         BigInt @map("updated_at")
+  tenant            Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run               Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  attempts          RunDispatchAttempt[]
+
+  @@unique([runId, taskId])
+  @@index([tenantId, runId, state, priority])
+  @@map("projects_run_dispatch_items")
+}
+
+model RunDispatchAttempt {
+  id             String @id
+  tenantId       String @map("tenant_id")
+  itemId         String @map("item_id")
+  attemptNumber  Int @map("attempt_number")
+  leaseId        String @map("lease_id")
+  executionId    String? @map("execution_id")
+  status         String @default("running")
+  harness        String
+  modelProfile   String? @map("model_profile")
+  modelIdentifier String? @map("model_identifier")
+  workerPid      Int? @map("worker_pid")
+  workerHost     String? @map("worker_host")
+  baseRevision   String? @map("base_revision")
+  resultRevision String? @map("result_revision")
+  verificationCount Int? @map("verification_count")
+  effort         String?
+  worktree       String?
+  startedAt      BigInt @map("started_at")
+  heartbeatAt    BigInt @map("heartbeat_at")
+  leaseExpiresAt BigInt @map("lease_expires_at")
+  summary        String?
+  finishedAt     BigInt? @map("finished_at")
+  tenant         Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item           RunDispatchItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, attemptNumber])
+  @@index([tenantId, itemId])
+  @@map("projects_run_dispatch_attempts")
 }
 
 model RunStep {
@@ -386,6 +465,9 @@ model Execution {
   traceArtifacts     AgentTraceArtifact[]
   usage              ExecutionUsage?
   delegationTokens   DelegationToken[]
+  delegationClaims   DelegationClaim[]
+  runtimeBinding     ExecutionRuntimeBinding?
+  launchProvenance   ExecutionLaunchProvenance?
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -397,6 +479,51 @@ model Execution {
   @@map("projects_executions")
 }
 
+// Immutable launch intent and resolution; credentials are never stored here.
+model ExecutionLaunchProvenance {
+  executionId            String  @id @map("execution_id")
+  launchSource           String  @map("launch_source")
+  requestedHarness       String? @map("requested_harness")
+  resolvedHarness        String? @map("resolved_harness")
+  requestedModel         String? @map("requested_model")
+  resolvedModel          String? @map("resolved_model")
+  requestedEffort        String? @map("requested_effort")
+  resolvedEffort         String? @map("resolved_effort")
+  requestedAccess        String? @map("requested_access")
+  resolvedAccess         String? @map("resolved_access")
+  taskId                 String? @map("task_id")
+  briefId                String? @map("brief_id")
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@map("projects_execution_launch_provenance")
+}
+
+// Runtime references are provider-neutral; they do not establish execution
+// liveness or replace a worker's final report and session outcome.
+model ExecutionRuntimeBinding {
+  executionId     String  @id @map("execution_id")
+  provider        String
+  authority       String
+  taskRef         String? @map("task_ref")
+  threadRef       String? @map("thread_ref")
+  runRef          String? @map("run_ref")
+  nodeRef         String? @map("node_ref")
+  harness         String?
+  model           String?
+  reasoningEffort String? @map("reasoning_effort")
+  accessMode      String? @map("access_mode")
+  metadata        Json?
+  runtimeStatus   String  @default("pending") @map("runtime_status")
+  runtimeUpdatedAt BigInt? @map("runtime_updated_at")
+  exitCode        Int?    @map("exit_code")
+  terminationReason String? @map("termination_reason")
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@map("projects_execution_runtime_bindings")
+}
+
 model DelegationToken {
   id                   String  @id
   tenantId             String  @map("tenant_id")
@@ -404,7 +531,11 @@ model DelegationToken {
   runId                String  @map("run_id")
   projectId            String  @map("project_id")
   issueIds             Json    @map("issue_ids")
+  readIssueIds         Json    @default("[]") @map("read_issue_ids")
+  extraIssueGrants     Json    @default("[]") @map("extra_issue_grants")
   capabilities         Json?   @map("capabilities")
+  scopeVersion         Int     @default(1) @map("scope_version")
+  scopeRole            String  @default("worker") @map("scope_role")
   tokenHash            String  @map("token_hash")
   createdByExecutionId String? @map("created_by_execution_id")
   sourceRef            String? @map("source_ref")
@@ -419,6 +550,46 @@ model DelegationToken {
   @@unique([tenantId, sourceRef])
   @@index([tenantId, executionId])
   @@map("projects_delegation_tokens")
+}
+
+model DelegationAccessRequest {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  executionId       String @map("execution_id")
+  parentExecutionId String @map("parent_execution_id")
+  tokenId           String @map("token_id")
+  issueId           String @map("issue_id")
+  capability        String
+  access            String
+  reason            String
+  status            String @default("pending")
+  decisionReason    String? @map("decision_reason")
+  createdAt         BigInt @map("created_at")
+  decidedAt         BigInt? @map("decided_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, executionId, status], map: "projects_access_requests_execution_idx")
+  @@index([tenantId, parentExecutionId, status], map: "projects_access_requests_parent_idx")
+  @@map("projects_delegation_access_requests")
+}
+
+// A claim is a short-lived bearer secret exchanged once for a worker token.
+// Only its digest is stored; consumption is atomic across API instances.
+model DelegationClaim {
+  tokenHash            String @id @map("token_hash")
+  tenantId             String @map("tenant_id")
+  executionId          String @map("execution_id")
+  createdByExecutionId String @map("created_by_execution_id")
+  creatorTokenId       String? @map("creator_token_id")
+  capabilities         Json?
+  expiresAt            BigInt @map("expires_at")
+  consumedAt           BigInt? @map("consumed_at")
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, executionId])
+  @@map("projects_delegation_claims")
 }
 
 model RunPlanAdoption {

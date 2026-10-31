@@ -1,4 +1,6 @@
 import { registerDocsUnitTools } from './docs-unit-tools.js'
+import { registerDelegationAccessTools } from './delegation-access-tools.js'
+import { registerDelegationTools } from './delegation-tools.js'
 import { registerResearchWorkflowTools } from './research-workflow-tools.js'
 import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
@@ -355,6 +357,8 @@ export function registerProjectTools(
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
   registerDocsUnitTools(server, client, config)
+  registerDelegationAccessTools(server, client, config)
+  registerDelegationTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
 
   // 1. workspace_get

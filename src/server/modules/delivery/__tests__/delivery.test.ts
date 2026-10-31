@@ -1358,6 +1358,36 @@ describe('executions', () => {
     expect(repository.createExecution).not.toHaveBeenCalled()
   })
 
+  it('enforces the Run delegation depth and permits a configured higher limit', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({
+        id: 'parent',
+        delegationDepth: 2,
+        parentExecutionId: null,
+      })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow({ delegationMaxDepth: 2 }))
+    const rejected = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      { role: 'orchestrator', parentExecutionId: 'parent' }
+    )
+    expect(rejected.error?.code).toBe('projects/execution-max-depth')
+    repository.retrieveRun.mockResolvedValue(runRow({ delegationMaxDepth: 3 }))
+    repository.createExecution.mockResolvedValue(
+      executionRow({ id: 'child', parentExecutionId: 'parent' })
+    )
+    const accepted = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      { role: 'orchestrator', parentExecutionId: 'parent' }
+    )
+    expect(accepted.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({ delegationDepth: 3 })
+    )
+  })
+
   it.each(['completed', 'failed', 'canceled', 'quota-exhausted', 'killed'])(
     'cannot restart a terminal %s execution',
     async (status) => {

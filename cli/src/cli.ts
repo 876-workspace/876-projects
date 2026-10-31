@@ -1,11 +1,14 @@
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
-import { buildHarnessCommand } from './harnesses/command.js'
+import {
+  buildDelegatedHarnessCommand,
+  buildHarnessCommand,
+} from './harnesses/command.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
 import { readCredentials } from './integration/credentials.js'
-import { launchAgent, type LaunchRequest } from './launch.js'
+import { harnessIdentity, launchAgent, type LaunchRequest } from './launch.js'
 import {
   createLaunchProjectsClient,
   resolveLaunchProjectsConfig,
@@ -22,6 +25,54 @@ import {
   runIntegrationCommand,
 } from './integration/commands.js'
 import { agentRuntimeProvenance } from './version.js'
+import { randomUUID } from 'node:crypto'
+import {
+  buildDelegatedLaunchRequest,
+  type DelegationSpec,
+} from './delegation.js'
+import { runLaunchPreflight } from './launch.js'
+import {
+  runSupervisor,
+  startDetachedSupervisor,
+  type SupervisorPayload,
+} from './supervisor.js'
+import {
+  runDispatchSupervisor,
+  startDispatchSupervisor,
+  type DispatchSupervisorInput,
+} from './dispatch-supervisor.js'
+import { findBinary } from './harnesses/shared.js'
+import { resolveAutoRoute } from './auto-routing.js'
+
+async function resolveHostRoute(
+  env: HostEnvironment,
+  projects: ReturnType<typeof createLaunchProjectsClient>,
+  harness: string,
+  model: string | undefined,
+  effort: string | undefined,
+  access: 'standard' | 'trusted'
+) {
+  const routing = await projects.agentRouting!()
+  if (routing.error || !routing.data)
+    throw new Error(
+      routing.error ?? 'Organization routing policy is unavailable.'
+    )
+  const installed = (
+    await Promise.all(
+      Object.entries(HARNESS_LAUNCH_PROFILES).map(async ([id, profile]) =>
+        (await findBinary(env, profile.binaries)) ? id : null
+      )
+    )
+  ).filter((id): id is string => id !== null)
+  return resolveAutoRoute({
+    harness,
+    model,
+    effort,
+    access,
+    installed,
+    routing: routing.data,
+  })
+}
 
 export interface CliOutput {
   log(message: string): void
@@ -268,7 +319,293 @@ function usage(out: CliOutput): number {
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 agent run <harness> [options] -- <command>')
+  out.log(
+    '       eight76 agent delegate --run <id> --parent-execution <id> --issue <id> --task <id> --brief <id> --harness <id>'
+  )
+  out.log(
+    '       eight76 agent dispatch --run <id> --parent-execution <id> [--profile alias=model]'
+  )
   return 2
+}
+
+export async function commandAgentDispatch(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[],
+  supervisorExecutable?: string
+): Promise<number> {
+  const runId = flagValue(args, '--run') ?? process.env.PROJECTS_RUN_ID
+  const parentExecutionId =
+    flagValue(args, '--parent-execution') ?? process.env.PROJECTS_EXECUTION_ID
+  const pollMs = Number(flagValue(args, '--poll-ms') ?? 5000)
+  const leaseSeconds = Number(flagValue(args, '--lease-seconds') ?? 120)
+  const concurrencyRaw = flagValue(args, '--concurrency')
+  const concurrency =
+    concurrencyRaw === undefined ? undefined : Number(concurrencyRaw)
+  if (
+    !runId ||
+    !parentExecutionId ||
+    !Number.isInteger(pollMs) ||
+    pollMs < 1000 ||
+    !Number.isInteger(leaseSeconds) ||
+    leaseSeconds < 30 ||
+    leaseSeconds > 3600 ||
+    (concurrency !== undefined &&
+      (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 32))
+  ) {
+    out.log(
+      'agent dispatch requires a Run, parent execution and valid polling, lease and concurrency settings.'
+    )
+    return 2
+  }
+  const profiles: Record<string, string> = {}
+  for (const entry of flagValues(args, '--profile')) {
+    const separator = entry.indexOf('=')
+    if (separator < 1 || separator === entry.length - 1) {
+      out.log('Profiles must use alias=model syntax.')
+      return 2
+    }
+    profiles[entry.slice(0, separator)] = entry.slice(separator + 1)
+  }
+  const resolved = resolveLaunchProjectsConfig(
+    process.env,
+    await readCredentials(env.homeDir)
+  )
+  if (!resolved.data) {
+    out.log(resolved.error)
+    return 1
+  }
+  const projects = createLaunchProjectsClient(resolved.data)
+  if (concurrency !== undefined || Object.keys(profiles).length > 0) {
+    const configured = await projects.dispatchConfigure!(runId, {
+      parentExecutionId,
+      ...(concurrency !== undefined ? { concurrency } : {}),
+      ...(Object.keys(profiles).length > 0 ? { profiles } : {}),
+    })
+    if (configured.error !== null) {
+      out.log(configured.error)
+      return 1
+    }
+  }
+  const result = await startDispatchSupervisor(
+    { runId, parentExecutionId, profiles, pollMs, leaseSeconds },
+    supervisorExecutable
+  )
+  out.log(
+    args.includes('--json')
+      ? JSON.stringify(result)
+      : result.ok
+        ? 'Dispatch supervisor is running.'
+        : `Dispatch supervisor failed: ${result.error}`
+  )
+  return result.ok ? 0 : 1
+}
+
+export async function commandAgentDelegate(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[],
+  supervisorExecutable?: string,
+  queue?: SupervisorPayload['queue']
+): Promise<number> {
+  const fail = (message: string, exitCode = 1, failureCode?: string) => {
+    out.log(
+      args.includes('--json')
+        ? JSON.stringify({
+            ok: false,
+            error: message,
+            ...(failureCode ? { code: failureCode } : {}),
+          })
+        : failureCode
+          ? `${failureCode}: ${message}`
+          : message
+    )
+    return exitCode
+  }
+  const runId = flagValue(args, '--run') ?? process.env.PROJECTS_RUN_ID
+  const parentExecutionId =
+    flagValue(args, '--parent-execution') ?? process.env.PROJECTS_EXECUTION_ID
+  const issueId = flagValue(args, '--issue')
+  const taskId = flagValue(args, '--task')
+  const briefId = flagValue(args, '--brief')
+  let harness = flagValue(args, '--harness')
+  let model = flagValue(args, '--model')
+  const requestedHarness = harness
+  const requestedModel = model
+  const access = flagValue(args, '--access') ?? 'standard'
+  if (
+    !runId ||
+    !parentExecutionId ||
+    !issueId ||
+    !taskId ||
+    !briefId ||
+    !harness ||
+    (harness !== 'auto' &&
+      !Object.keys(HARNESS_LAUNCH_PROFILES).includes(harness)) ||
+    !['standard', 'trusted'].includes(access)
+  ) {
+    return fail(
+      'agent delegate requires a Run, parent execution, issue, task, brief, supported harness and access mode.',
+      2
+    )
+  }
+  const timeoutMs = flagValue(args, '--timeout')
+    ? Number(flagValue(args, '--timeout'))
+    : undefined
+  const startupTimeoutMs = flagValue(args, '--startup-timeout')
+    ? Number(flagValue(args, '--startup-timeout'))
+    : 30_000
+  if (
+    (timeoutMs !== undefined &&
+      (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) ||
+    !Number.isFinite(startupTimeoutMs) ||
+    startupTimeoutMs <= 0
+  ) {
+    return fail('Timeouts must be positive milliseconds.', 2)
+  }
+  let projects: ReturnType<typeof createLaunchProjectsClient> | undefined
+  if (harness === 'auto' || model === 'auto') {
+    const resolved = resolveLaunchProjectsConfig(
+      process.env,
+      await readCredentials(env.homeDir)
+    )
+    if (!resolved.data) return fail(resolved.error)
+    projects = createLaunchProjectsClient(resolved.data)
+    try {
+      const selected = await resolveHostRoute(
+        env,
+        projects,
+        harness,
+        model,
+        flagValue(args, '--effort'),
+        access as 'standard' | 'trusted'
+      )
+      harness = selected.harness
+      model = selected.model
+    } catch (error) {
+      return fail(
+        error instanceof Error ? error.message : String(error),
+        1,
+        typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          typeof error.code === 'string'
+          ? error.code
+          : undefined
+      )
+    }
+  }
+  const spec: DelegationSpec = {
+    taskId,
+    briefId,
+    harness: harness as HarnessId,
+    model,
+    effort: flagValue(args, '--effort'),
+    role: flagValue(args, '--role') ?? 'implementer',
+    access: access as 'standard' | 'trusted',
+    cwd: flagValue(args, '--cwd'),
+    timeoutMs,
+    capabilities: flagValues(args, '--capability'),
+  }
+  if (!spec.capabilities?.length) delete spec.capabilities
+  let request: LaunchRequest
+  try {
+    request = buildDelegatedLaunchRequest(spec, {
+      runId,
+      parentExecutionId,
+      issueId,
+    })
+  } catch (error) {
+    return fail(
+      error instanceof Error ? error.message : String(error),
+      1,
+      typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string'
+        ? error.code
+        : undefined
+    )
+  }
+  const preflight = await runLaunchPreflight(env, spec.harness, {
+    ensure: true,
+  })
+  if (!preflight.ok)
+    return fail(
+      preflight.steps.find((step) => !step.ok)?.detail ?? 'Preflight failed.',
+      1,
+      preflight.steps.some((step) => step.name === 'installed' && !step.ok)
+        ? 'HARNESS_NOT_INSTALLED'
+        : 'MCP_UNAVAILABLE'
+    )
+  if (!projects) {
+    const resolved = resolveLaunchProjectsConfig(
+      process.env,
+      await readCredentials(env.homeDir)
+    )
+    if (!resolved.data) return fail(resolved.error)
+    projects = createLaunchProjectsClient(resolved.data)
+  }
+  const prepared = await projects.prepareDelegation!(runId, {
+    parentExecutionId,
+    taskId,
+    briefId,
+    issueId,
+    sourceRef: `delegate:${randomUUID()}`,
+    role: spec.role ?? 'implementer',
+    harness,
+    model: spec.model,
+    requestedHarness,
+    requestedModel,
+    effort: spec.effort,
+    access: spec.access,
+    hostSupportsMcp: true,
+    capabilities: spec.capabilities,
+  })
+  if (prepared.error || !prepared.data) {
+    const error = prepared.error ?? 'Delegation preparation failed.'
+    return fail(
+      error,
+      1,
+      error.includes('projects/brief-not-found')
+        ? 'BRIEF_RUN_MISMATCH'
+        : error.includes('projects/task-already-delegated')
+          ? 'TASK_ALREADY_DELEGATED'
+          : undefined
+    )
+  }
+  request.tracked!.prepared = {
+    executionId: prepared.data.executionId,
+    claim: prepared.data.claim,
+  }
+  const ready = await startDetachedSupervisor(
+    { request, startupTimeoutMs, queue },
+    supervisorExecutable
+  )
+  if (!ready.ok) {
+    await projects.updateExecution(ready.executionId, { status: 'running' })
+    await projects.updateExecution(ready.executionId, {
+      status: 'failed',
+      terminationReason: ready.error,
+      finishedAt: Math.floor(Date.now() / 1000),
+    })
+  }
+  const result = {
+    ...ready,
+    issue: issueId,
+    harness,
+    model: spec.model ?? null,
+    effort: spec.effort ?? null,
+    role: spec.role,
+  }
+  out.log(
+    args.includes('--json')
+      ? JSON.stringify(result)
+      : ready.ok
+        ? `Connected: ${ready.executionId} (${issueId})`
+        : `Delegation failed: ${ready.error}`
+  )
+  return ready.ok ? 0 : 1
 }
 
 function agentUsage(out: CliOutput): number {
@@ -312,12 +649,12 @@ async function commandAgentRun(
   const separator = args.indexOf('--')
   const flags = separator >= 0 ? args.slice(0, separator) : args
   let command = separator >= 0 ? args.slice(separator + 1) : []
-  const [harnessRaw] = flags
+  let [harnessRaw] = flags
+  const requestedHarness = harnessRaw
   const valid = Object.keys(HARNESS_LAUNCH_PROFILES)
-  if (!harnessRaw || !valid.includes(harnessRaw)) return agentUsage(out)
+  if (!harnessRaw || (harnessRaw !== 'auto' && !valid.includes(harnessRaw)))
+    return agentUsage(out)
   const prompt = flagValue(flags, '--prompt')
-  if (command.length === 0 && prompt)
-    command = buildHarnessCommand(harnessRaw as HarnessId, prompt)
   const json = flags.includes('--json')
   const degraded = flags.includes('--degraded')
   const dryRun = flags.includes('--dry-run')
@@ -330,6 +667,71 @@ async function commandAgentRun(
     )
     return 2
   }
+  let resolvedModel = flagValue(flags, '--model')
+  const requestedModel = resolvedModel
+  if (harnessRaw === 'auto' || resolvedModel === 'auto') {
+    if (degraded || !prompt || command.length > 0) {
+      const error =
+        'Automatic routing requires a tracked launch with --prompt and no explicit command.'
+      out.log(json ? JSON.stringify({ ok: false, error }) : error)
+      return 2
+    }
+    const resolved = resolveLaunchProjectsConfig(
+      process.env,
+      await readCredentials(env.homeDir)
+    )
+    if (!resolved.data) {
+      const error = `tracked launch unavailable: ${resolved.error}`
+      out.log(json ? JSON.stringify({ ok: false, error }) : error)
+      return 1
+    }
+    try {
+      const selected = await resolveHostRoute(
+        env,
+        createLaunchProjectsClient(resolved.data),
+        harnessRaw,
+        resolvedModel,
+        flagValue(flags, '--effort'),
+        'standard'
+      )
+      harnessRaw = selected.harness
+      resolvedModel = selected.model
+      command = buildDelegatedHarnessCommand(
+        {
+          harness: selected.harness,
+          taskId: 'task',
+          briefId: 'brief',
+          model: selected.model,
+          effort: flagValue(flags, '--effort'),
+          access: 'standard',
+        },
+        prompt
+      )
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      const failureCode =
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string'
+          ? error.code
+          : undefined
+      out.log(
+        json
+          ? JSON.stringify({
+              ok: false,
+              error: message,
+              ...(failureCode ? { code: failureCode } : {}),
+            })
+          : failureCode
+            ? `${failureCode}: ${message}`
+            : message
+      )
+      return 1
+    }
+  }
+  if (command.length === 0 && prompt)
+    command = buildHarnessCommand(harnessRaw as HarnessId, prompt)
   if (command.length === 0 && !dryRun) {
     out.log('agent run requires a command after --')
     return 2
@@ -399,6 +801,82 @@ async function commandAgentRun(
   if (request.tracked && request.tracked.capabilities?.length === 0)
     delete request.tracked.capabilities
 
+  if (request.tracked && issueId && !dryRun && projects) {
+    const preflight = await runLaunchPreflight(env, request.harnessId, {
+      ensure: request.ensure !== false,
+    })
+    if (!preflight.ok) {
+      const error =
+        preflight.steps.find((step) => !step.ok)?.detail ?? 'MCP_UNAVAILABLE'
+      out.log(json ? JSON.stringify({ ok: false, error }) : error)
+      return 1
+    }
+    const startupTimeoutMs = Number(
+      flagValue(flags, '--startup-timeout') ?? 30_000
+    )
+    if (!Number.isFinite(startupTimeoutMs) || startupTimeoutMs <= 0) {
+      out.log('--startup-timeout must be a positive number of milliseconds')
+      return 2
+    }
+    const role = request.tracked.role ?? 'implementer'
+    const identity = harnessIdentity(request.command)
+    const model = resolvedModel ?? identity.rawModelIdentifier ?? undefined
+    const effort =
+      flagValue(flags, '--effort') ?? identity.rawReasoningEffort ?? undefined
+    if (request.tracked.taskId && request.tracked.briefId) {
+      const prepared = await projects.prepareDelegation!(runId!, {
+        parentExecutionId: parentExecutionId!,
+        taskId: request.tracked.taskId,
+        briefId: request.tracked.briefId,
+        issueId,
+        sourceRef: `delegate:${randomUUID()}`,
+        role,
+        harness: harnessRaw,
+        model,
+        requestedHarness,
+        requestedModel,
+        effort,
+        access: 'standard',
+        hostSupportsMcp: true,
+        capabilities: request.tracked.capabilities,
+      })
+      if (prepared.error || !prepared.data) {
+        const error = prepared.error ?? 'Delegation preparation failed.'
+        out.log(json ? JSON.stringify({ ok: false, error }) : error)
+        return 1
+      }
+      request.tracked.prepared = {
+        executionId: prepared.data.executionId,
+        claim: prepared.data.claim,
+      }
+    }
+    const ready = await startDetachedSupervisor({ request, startupTimeoutMs })
+    if (!ready.ok && ready.executionId) {
+      await projects.updateExecution(ready.executionId, { status: 'running' })
+      await projects.updateExecution(ready.executionId, {
+        status: 'failed',
+        terminationReason: ready.error,
+        finishedAt: Math.floor(Date.now() / 1000),
+      })
+    }
+    const result = {
+      ...ready,
+      issue: issueId,
+      harness: harnessRaw,
+      model: model ?? null,
+      effort: effort ?? null,
+      role,
+    }
+    out.log(
+      json
+        ? JSON.stringify(result)
+        : ready.ok
+          ? `Connected: ${ready.executionId} (${issueId})`
+          : `Delegation failed: ${ready.error}`
+    )
+    return ready.ok ? 0 : 1
+  }
+
   const outcome = await launchAgent(env, request, { projects })
   if (json) {
     out.log(
@@ -453,6 +931,48 @@ export async function runCli(
     )
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)
+  if (group === 'agent' && command === 'delegate')
+    return commandAgentDelegate(env, out, rest)
+  if (group === 'agent' && command === 'dispatch')
+    return commandAgentDispatch(env, out, rest)
+  if (group === 'agent' && command === '__supervise') {
+    if (!process.send) return 2
+    const payload = await new Promise<SupervisorPayload>((resolve) =>
+      process.once('message', (message) =>
+        resolve(message as SupervisorPayload)
+      )
+    )
+    await runSupervisor(payload, (result) => {
+      if (process.connected) process.send?.(result)
+    })
+    return 0
+  }
+  if (group === 'agent' && command === '__dispatch') {
+    if (!process.send) return 2
+    const input = await new Promise<DispatchSupervisorInput>((resolve) =>
+      process.once('message', (message) =>
+        resolve(message as DispatchSupervisorInput)
+      )
+    )
+    const resolved = resolveLaunchProjectsConfig(
+      process.env,
+      await readCredentials(env.homeDir)
+    )
+    if (!resolved.data) {
+      process.send?.({ ok: false, error: resolved.error })
+      return 1
+    }
+    await runDispatchSupervisor(
+      input,
+      env,
+      createLaunchProjectsClient(resolved.data),
+      commandAgentDelegate,
+      (result) => {
+        if (process.connected) process.send?.(result)
+      }
+    )
+    return 0
+  }
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')
   switch (command) {

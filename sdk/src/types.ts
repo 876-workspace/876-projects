@@ -4235,6 +4235,7 @@ export const executionSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   runId: z.string(),
+  assignedIssueId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   briefId: z.string().nullable(),
   briefContentHash: z.string().nullable().optional(),
@@ -4311,10 +4312,133 @@ export const delegationTokenClaimsSchema = z.object({
   projectId: z.string(),
   runId: z.string(),
   issueIds: z.array(z.string()),
+  readIssueIds: z.array(z.string()).optional(),
+  extraIssueGrants: z
+    .array(z.object({ issueId: z.string(), capability: z.string() }))
+    .optional(),
+  tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
+  scopeVersion: z.number().int().optional(),
+  scopeRole: z.enum(['worker', 'orchestrator']).optional(),
   expiresAt: z.number(),
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
+export type DelegationRuntimeBindingInput = {
+  parentExecutionId: string
+  provider: string
+  authority: 'projects' | 'external'
+  taskRef?: string | null
+  threadRef?: string | null
+  runRef?: string | null
+  nodeRef?: string | null
+  harness?: string | null
+  model?: string | null
+  reasoningEffort?: string | null
+  accessMode?: string | null
+  metadata?: Record<string, unknown> | null
+}
+export type DelegationRuntimeUpdateInput = {
+  parentExecutionId: string
+  status: 'running' | 'completed' | 'failed' | 'canceled'
+  exitCode?: number | null
+  terminationReason?: string | null
+}
+export const delegationAccessRequestSchema = z.object({
+  id: z.string(),
+  executionId: z.string(),
+  parentExecutionId: z.string(),
+  issueId: z.string(),
+  capability: z.string(),
+  access: z.enum(['read', 'write', 'capability']),
+  reason: z.string(),
+  status: z.enum(['pending', 'approved', 'denied']),
+  decisionReason: z.string().nullable(),
+  createdAt: z.number(),
+  decidedAt: z.number().nullable(),
+})
+export type DelegationAccessRequest = z.infer<
+  typeof delegationAccessRequestSchema
+>
+export type CreateDelegationAccessRequestInput = {
+  issueId: string
+  capability: import('./agent-authority.js').AgentCapability
+  reason: string
+}
+export type PrepareDelegationInput = {
+  parentExecutionId: string
+  taskId: string
+  briefId: string
+  issueId: string
+  sourceRef: string
+  role: z.infer<typeof executionRoleSchema>
+  harness: string
+  model?: string
+  requestedHarness?: string
+  requestedModel?: string
+  effort?: string
+  access: 'standard' | 'trusted'
+  hostSupportsMcp: boolean
+  capabilities?: string[]
+}
+export const dispatchProfileSchema = z.object({
+  modelProfile: z.string().nullable().optional(),
+  effort: z.string().nullable().optional(),
+})
+export const dispatchSpecSchema = z.object({
+  harness: z.string(),
+  role: executionRoleSchema,
+  access: z.enum(['standard', 'trusted']),
+  worktree: z.string(),
+  timeoutMs: z.number().nullable().optional(),
+})
+export const dispatchItemSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  parentExecutionId: z.string(),
+  issueId: z.string(),
+  taskId: z.string(),
+  briefId: z.string(),
+  priority: z.number(),
+  dependsOn: z.array(z.string()),
+  spec: dispatchSpecSchema,
+  policy: z.array(dispatchProfileSchema),
+  state: z.enum(['queued', 'running', 'blocked', 'completed']),
+  attemptCount: z.number(),
+  leaseId: z.string().nullable(),
+  leaseExpiresAt: z.number().nullable(),
+  previousSummary: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export const dispatchAttemptSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  itemId: z.string(),
+  attemptNumber: z.number(),
+  leaseId: z.string(),
+  executionId: z.string().nullable(),
+  status: z.string(),
+  harness: z.string(),
+  modelProfile: z.string().nullable(),
+  modelIdentifier: z.string().nullable(),
+  workerPid: z.number().nullable(),
+  workerHost: z.string().nullable(),
+  baseRevision: z.string().nullable().optional(),
+  resultRevision: z.string().nullable().optional(),
+  verificationCount: z.number().nullable().optional(),
+  effort: z.string().nullable(),
+  worktree: z.string().nullable(),
+  startedAt: z.number(),
+  heartbeatAt: z.number(),
+  leaseExpiresAt: z.number(),
+  summary: z.string().nullable(),
+  finishedAt: z.number().nullable(),
+})
+export type DispatchItem = z.infer<typeof dispatchItemSchema>
+export type DispatchAttempt = z.infer<typeof dispatchAttemptSchema>
+export type DispatchProfile = z.infer<typeof dispatchProfileSchema>
+export type DispatchSpec = z.infer<typeof dispatchSpecSchema>
 export type CreateExecutionInput = {
   taskId?: string | null
   issueId?: string | null

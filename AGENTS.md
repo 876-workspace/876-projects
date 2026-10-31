@@ -48,7 +48,8 @@ Follow the server instructions and retrieve further guidance from 876.
 - `$876` is the Account root; Workspace, Platform, and product resources have explicit roots.
 - Files follow canonical Storage ownership; read its index before changing uploads or keys.
 - Keep secrets and privileged credentials out of source and browser bundles.
-- Vercel is the deployment target; Cloudflare is for development Tunnels.
+- Netlify is the current deployment target ([guide](docs/deployment/netlify.md)) while
+  Vercel is paused; Cloudflare is for DNS and development Tunnels.
   Deployment wiring and live infrastructure require verification against
   [FREEZE.md](docs/history/FREEZE.md) and the deployment skill.
 

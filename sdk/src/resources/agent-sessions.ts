@@ -21,6 +21,18 @@ const field = z.object({
 })
 const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
   z.object({
+    accessRequests: z
+      .array(
+        z.object({
+          id: z.string(),
+          executionId: z.string(),
+          issueId: z.string(),
+          capability: z.string(),
+          reason: z.string(),
+          status: z.string(),
+        })
+      )
+      .optional(),
     id: z.string(),
     rootId: z.string(),
     parentId: z.string().nullable(),
@@ -63,6 +75,20 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       reasoningEffort: field,
       role: z.string().nullable(),
     }),
+    assignment: z
+      .object({
+        task: z.object({ id: z.string(), title: z.string() }).nullable(),
+        brief: z.object({ id: z.string(), title: z.string() }).nullable(),
+      })
+      .optional(),
+    runtime: z
+      .object({
+        provider: z.string(),
+        authority: z.string(),
+        accessMode: z.string().nullable(),
+      })
+      .nullable()
+      .optional(),
     taskCounts: z.object({ total: z.number(), done: z.number() }),
     currentTask: z.string().nullable(),
     report: z
@@ -71,6 +97,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         status: z.string(),
         result: z.string().nullable(),
         title: z.string(),
+        summary: z.string().nullable().optional(),
         submittedAt: z.string(),
       })
       .nullable()
@@ -148,6 +175,45 @@ export function createAgentSessionsResource(runtime: Runtime) {
         runtime,
         { method: 'GET', path: path(organizationId, id), ...options },
         sessionSchema
+      )
+    },
+    orchestrationStatus(
+      organizationId: string,
+      id: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${path(organizationId, id)}/orchestration-status`,
+          ...options,
+        },
+        z.array(
+          z.object({
+            executionId: z.string(),
+            issue: z.string(),
+            state: z.string(),
+            stage: z.string(),
+            outcome: z.string().nullable(),
+            reportResult: z.string().nullable(),
+            summary: z.string().nullable(),
+            accessRequests: z
+              .array(
+                z.object({
+                  id: z.string(),
+                  executionId: z.string(),
+                  issueId: z.string(),
+                  capability: z.string(),
+                  reason: z.string(),
+                  status: z.string(),
+                })
+              )
+              .optional(),
+            lastActivityAgeSeconds: z.number(),
+            attention: z.boolean(),
+          })
+        )
       )
     },
     update(

@@ -21,6 +21,9 @@ importers:
       '@heroicons/react':
         specifier: 2.2.0
         version: 2.2.0(react@19.2.8)
+      '@netlify/functions':
+        specifier: 6.0.3
+        version: 6.0.3
       '@posthog/react':
         specifier: 1.10.3
         version: 1.10.3(@types/react@19.2.18)(posthog-js@1.418.1)(react@19.2.8)
@@ -207,6 +210,9 @@ importers:
       server-only:
         specifier: 0.0.1
         version: 0.0.1
+      serverless-http:
+        specifier: 4.0.0
+        version: 4.0.0
       shadcn:
         specifier: 4.18.0
         version: 4.18.0(typescript@5.9.3)
@@ -247,6 +253,9 @@ importers:
       '@editorjs/underline':
         specifier: 1.2.1
         version: 1.2.1
+      '@netlify/plugin-nextjs':
+        specifier: 5.16.5
+        version: 5.16.5
       '@playwright/test':
         specifier: 1.62.1
         version: 1.62.1
@@ -392,6 +401,9 @@ importers:
 
   mcp:
     dependencies:
+      '@876/agent-runtime':
+        specifier: workspace:^
+        version: link:../cli
       '@876/projects':
         specifier: workspace:^
         version: link:../sdk
@@ -1378,6 +1390,18 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || ^2.0.0-alpha.4
       '@emnapi/runtime': ^1.7.1 || ^2.0.0-alpha.4
+
+  '@netlify/functions@6.0.3':
+    resolution: {integrity: sha512-6KHpsR2L4VQL2gMm3VvG46xBNTga/SbOziluInR0++gkvOuQ/T2pxsxf2Rys5wOikpNY3Zv1IoE52/pWBJjZ9Q==}
+    engines: {node: '>=22.12.0'}
+
+  '@netlify/plugin-nextjs@5.16.5':
+    resolution: {integrity: sha512-pt0j/YCZr5Kn2ziGS4Ps+RvREEn5LN2M9iv9iqEgNWZGb4esu7MCMy4RIYS0UR3JuBHxVtsvPHo0gEv+RKFpag==}
+    engines: {node: '>=18.0.0'}
+
+  '@netlify/types@3.3.0':
+    resolution: {integrity: sha512-u/uh0vOFslJsTcG8nnynAKnTpVIakXbv3mkBG9DTqKZrDEzmfLKDZ3I7evHA3/CYUmNB24pNrzlHj2nIsqEwzg==}
+    engines: {node: '>=22.12.0'}
 
   '@next/env@16.3.1':
     resolution: {integrity: sha512-35G3xwkQUb2oETSDjFXGrVugknoayLFBh7vSE+yAcl9IP2zT9wyGwq7297AYHR11kJld807t5f8AJBs6WBzXsQ==}
@@ -7562,6 +7586,10 @@ packages:
   server-only@0.0.1:
     resolution: {integrity: sha512-qepMx2JxAa5jjfzxG79yPPq+8BuFToHd1hm7kI+Z4zAq1ftQiP7HcxMhDDItrbtwVeLg/cY2JnKnrcFkmiswNA==}
 
+  serverless-http@4.0.0:
+    resolution: {integrity: sha512-KKl9h1+VApX9y2vHsVMogf906UXBwO3FDYiWPzqS0mCjEEx4Sx91JrssbWA7RN43HBuxrtoh8MkocZPvjyGnLg==}
+    engines: {node: '>=12.0'}
+
   serwist@9.5.12:
     resolution: {integrity: sha512-PwREKJrSb3ja40XJyBntPOm7okcYZJCJPd++jUVz8tzxY1VYO9dyKSm0MimZ8LtUk0pIUTN0q2cfGe7R0wQsaQ==}
     peerDependencies:
@@ -9360,6 +9388,14 @@ snapshots:
       '@emnapi/runtime': 1.10.0
       '@tybys/wasm-util': 0.10.3
     optional: true
+
+  '@netlify/functions@6.0.3':
+    dependencies:
+      '@netlify/types': 3.3.0
+
+  '@netlify/plugin-nextjs@5.16.5': {}
+
+  '@netlify/types@3.3.0': {}
 
   '@next/env@16.3.1': {}
 
@@ -16304,6 +16340,8 @@ snapshots:
       - supports-color
 
   server-only@0.0.1: {}
+
+  serverless-http@4.0.0: {}
 
   serwist@9.5.12(browserslist@4.28.6)(typescript@5.9.3):
     dependencies:

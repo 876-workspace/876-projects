@@ -1,3 +1,4 @@
+export { resolveBrandAccent } from './accent.js'
 export { AI_BRAND_MANIFEST } from './manifest.js'
 export {
   fallbackInitials,

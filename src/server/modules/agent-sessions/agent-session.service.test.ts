@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   listRun: vi.fn(),
   reports: vi.fn(),
+  accessRequests: vi.fn(),
   stageEvents: vi.fn(),
   recordStage: vi.fn(),
   startLookups: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('./agent-session.repository.js', () => ({
   list: mocks.list,
   listRun: mocks.listRun,
   reports: mocks.reports,
+  accessRequests: mocks.accessRequests,
   startLookups: mocks.startLookups,
   reconcile: mocks.reconcile,
   replaceTaskWorkers: mocks.replaceWorkers,
@@ -99,13 +101,45 @@ it('maps a child assignment to its own issue while retaining its Run', () => {
       title: 'Child task',
       goalId: null,
     },
+    parentExecutionId: 'root',
     sessionTitle: 'Parent title',
   })
-  expect(mapSession(child, 'root')).toMatchObject({
+  const parent = row('root', { sessionTitle: 'Parent title' })
+  expect(mapSession(child, 'root', Date.now(), null, [parent])).toMatchObject({
     issueId: 'issue-child',
     issueKey: 'PRJ-2',
-    title: 'PRJ-2: Child task',
+    title: 'Child task',
     runId: 'run',
+  })
+})
+it('exposes assignment titles and resolved runtime details for a delegated session', () => {
+  const child = row('child', {
+    task: { id: 'task', title: 'Implement API' },
+    brief: { id: 'brief', title: 'API brief' },
+    runtimeBinding: {
+      provider: 'host',
+      authority: 'external',
+      harness: 'codex',
+      model: 'resolved-model',
+      reasoningEffort: 'high',
+      accessMode: 'standard',
+    },
+  })
+  expect(mapSession(child, 'root')).toMatchObject({
+    assignment: {
+      task: { id: 'task', title: 'Implement API' },
+      brief: { id: 'brief', title: 'API brief' },
+    },
+    runtime: {
+      provider: 'host',
+      authority: 'external',
+      accessMode: 'standard',
+    },
+    identity: {
+      harness: { value: 'codex' },
+      model: { value: 'resolved-model' },
+      reasoningEffort: { value: 'high' },
+    },
   })
 })
 it('tracks progress independently of server activity with a five minute threshold', () => {
@@ -159,6 +193,7 @@ const tx = {
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
   runtimeSessionBinding: { findMany: vi.fn() },
+  runDispatchItem: { findMany: vi.fn() },
   runTask: {
     createMany: vi.fn(),
     update: vi.fn(),
@@ -172,6 +207,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   tx.runtimeSessionBinding.findMany.mockResolvedValue([])
+  tx.runDispatchItem.findMany.mockResolvedValue([])
   events = []
   mocks.stageEvents.mockImplementation((_tx, _tenant, executionIds: string[]) =>
     events.filter((event) => executionIds.includes(event.executionId))
@@ -197,6 +233,7 @@ beforeEach(() => {
   )
   mocks.list.mockImplementation(() => rows)
   mocks.reports.mockResolvedValue([])
+  mocks.accessRequests.mockResolvedValue([])
   mocks.listRun.mockImplementation((_tx, _tenant, runId) =>
     rows.filter((row) => row.runId === runId)
   )
@@ -782,7 +819,7 @@ Without Projects access, return report for orchestrator to save, then:
       changedPaths: ['old'],
     })
   })
-  it('serves the latest final report for each session with one batched lookup', async () => {
+  it('serves the latest report for each session with one batched lookup', async () => {
     rows.push(row('root'), row('child', { parentExecutionId: 'root' }))
     mocks.reports.mockResolvedValue([
       {
@@ -806,16 +843,69 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.reports).toHaveBeenCalledOnce()
     expect(mocks.reports).toHaveBeenCalledWith(tx, 'tenant', ['root', 'child'])
     expect(result.data?.sessions[0]?.report).toEqual({
-      id: 'final',
-      status: 'final',
-      result: 'completed',
-      title: 'Result',
-      submittedAt: new Date(Number(timestamp + 10n) * 1000).toISOString(),
+      id: 'partial',
+      status: 'partial',
+      result: null,
+      title: 'Draft',
+      summary: null,
+      submittedAt: new Date(Number(timestamp + 20n) * 1000).toISOString(),
     })
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
     expect((await service.retrieve('org', 'root')).data?.report?.id).toBe(
-      'final'
+      'partial'
     )
+  })
+  it('flags partial reports and silent direct children in orchestration status', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp + 1200n) * 1000)
+    rows.push(
+      row('root'),
+      row('child', {
+        parentExecutionId: 'root',
+        finishedAt: timestamp + 60n,
+        sessionOutcome: 'handed_off',
+      }),
+      row('silent', { parentExecutionId: 'root' }),
+      row('unreported', {
+        parentExecutionId: 'root',
+        finishedAt: timestamp,
+        status: 'failed',
+      }),
+      row('grandchild', { parentExecutionId: 'child' })
+    )
+    mocks.reports.mockResolvedValue([
+      {
+        id: 'report',
+        executionId: 'child',
+        status: 'final',
+        result: 'partial',
+        title: 'Result',
+        summary: 'Access denied',
+        submittedAt: timestamp + 60n,
+      },
+    ])
+    const result = await service.orchestrationStatus('org', 'root')
+    expect(result.error).toBeNull()
+    expect(result.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          executionId: 'child',
+          reportResult: 'partial',
+          summary: 'Access denied',
+          attention: true,
+        }),
+        expect.objectContaining({
+          executionId: 'unreported',
+          state: 'ended',
+          attention: true,
+        }),
+        expect.objectContaining({
+          executionId: 'silent',
+          lastActivityAgeSeconds: 1200,
+          attention: true,
+        }),
+      ])
+    )
+    expect(result.data).toHaveLength(3)
   })
   it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
     'closes open assigned tasks when a session ends %s',
@@ -842,6 +932,121 @@ Without Projects access, return report for orchestrator to save, then:
       })
     }
   )
+  it('does not complete an orchestrator while its dispatch queue needs attention', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    tx.runDispatchItem.findMany.mockResolvedValue([
+      {
+        id: 'item',
+        issueId: 'issue',
+        state: 'blocked',
+        previousSummary: 'Needs input',
+      },
+    ])
+    const result = await service.end('org', 'root', {
+      outcome: 'completed',
+      summary: 'Done',
+    })
+    expect(result.error).toMatchObject({
+      code: 'agent-sessions/unfinished-dispatch',
+      details: {
+        items: [expect.objectContaining({ id: 'item', state: 'blocked' })],
+      },
+    })
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
+  it('requires and persists acknowledgement of unfinished children', async () => {
+    rows.push(
+      row('root', { role: 'orchestrator' }),
+      row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+    )
+    const blocked = await service.end('org', 'root', {
+      outcome: 'completed',
+      summary: 'Done',
+    })
+    expect(blocked.error).toMatchObject({
+      code: 'agent-sessions/unfinished-children',
+      details: { children: [expect.objectContaining({ id: 'child' })] },
+    })
+    expect(tx.execution.update).not.toHaveBeenCalled()
+    const acknowledgements = [{ childId: 'child', reason: 'Escalated' }]
+    await service.end('org', 'root', {
+      outcome: 'completed',
+      summary: 'Done',
+      acknowledgements,
+    })
+    expect(tx.execution.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          runtimeConfiguration: { acknowledgements },
+        }),
+      })
+    )
+  })
+  it.each([
+    [null, 'failed'],
+    ['partial', 'handed_off'],
+  ] as const)(
+    'does not end a child completed with final report result %s',
+    async (result, outcome) => {
+      rows.push(
+        row('root'),
+        row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+      )
+      mocks.reports.mockResolvedValue(
+        result
+          ? [
+              {
+                id: 'report',
+                executionId: 'child',
+                status: 'final',
+                result,
+                title: 'Result',
+                submittedAt: timestamp,
+              },
+            ]
+          : []
+      )
+      await service.end('org', 'child', {
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(tx.execution.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sessionOutcome: outcome }),
+        })
+      )
+    }
+  )
+  it('does not complete a child when a newer partial report follows a completed report', async () => {
+    rows.push(
+      row('root'),
+      row('child', { parentExecutionId: 'root', delegationDepth: 1 })
+    )
+    mocks.reports.mockResolvedValue([
+      {
+        id: 'new',
+        executionId: 'child',
+        status: 'partial',
+        result: null,
+        title: 'Working',
+        submittedAt: timestamp + 1n,
+      },
+      {
+        id: 'old',
+        executionId: 'child',
+        status: 'final',
+        result: 'completed',
+        title: 'Earlier',
+        submittedAt: timestamp,
+      },
+    ])
+    await service.end('org', 'child', { outcome: 'completed', summary: 'Done' })
+    expect(tx.execution.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ sessionOutcome: 'failed' }),
+      })
+    )
+  })
   it('preserves completed tasks when handing off after a partial final report', async () => {
     rows.push(row('root'))
     mocks.reports.mockResolvedValue([
@@ -1182,8 +1387,17 @@ Without Projects access, return report for orchestrator to save, then:
     ).toBe('agent-sessions/issue-not-found')
     rows.push(
       row('deep', { delegationDepth: 100 }),
+      row('default-limit', { delegationDepth: 2 }),
       row('ended', { finishedAt: timestamp })
     )
+    expect(
+      (
+        await service.start('org', {
+          title: 'Child',
+          parentSessionId: 'default-limit',
+        })
+      ).error?.code
+    ).toBe('agent-sessions/depth-exceeded')
     expect(
       (await service.start('org', { title: 'Child', parentSessionId: 'deep' }))
         .error?.code

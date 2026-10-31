@@ -60,6 +60,38 @@ describe('tracked delegation', () => {
     ).toBeNull()
   })
 
+  it('ignores redirections and lets read-only subcommands take arguments', () => {
+    const deny = (command: string) =>
+      delegationDenial({ tool_name: 'Bash', tool_input: { command } })
+    for (const command of [
+      'opencode models 2>&1 | grep -i glm',
+      'opencode --version 2>&1 | head -2',
+      'opencode models >/dev/null',
+      'opencode models > /tmp/out',
+      'opencode models </dev/null',
+      'opencode models &>/dev/null',
+      'opencode models anthropic',
+      'codex --version 2>/dev/null',
+      'claude mcp list 2>&1',
+    ])
+      expect(deny(command)).toBeNull()
+    for (const command of [
+      'opencode run task 2>&1 | tee out',
+      'opencode run task >/dev/null',
+      'codex exec task 2>&1',
+      'claude -p task 2>&1 | head',
+      'opencode models 2>&1; opencode run task',
+      'opencode models | opencode run task',
+      'echo $(opencode run task 2>&1)',
+      'opencode bogus 2>&1',
+      'opencode --version task',
+    ])
+      expect(deny(command)).toContain('eight76 agent run')
+    expect(
+      deny('eight76 agent run opencode -- opencode run task 2>&1')
+    ).toBeNull()
+  })
+
   it('treats quoted arguments and heredoc bodies as data, while checking expansions and later commands', () => {
     const deny = (command: string) =>
       delegationDenial({ tool_name: 'Bash', tool_input: { command } })

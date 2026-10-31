@@ -661,6 +661,10 @@ export type {
   SubmitExecutionReportInput,
   DelegationToken,
   DelegationTokenClaims,
+  DispatchItem,
+  DispatchAttempt,
+  DispatchProfile,
+  DispatchSpec,
   DelegationTokenIssueInput,
   Verification,
   VerificationList,
@@ -720,3 +724,4 @@ export * from './types/docs.js'
 export * from './docs-templates.js'
 export * from './docs-classify.js'
 export * from './types/docs-units.js'
+export * from './agent-work-name.js'

@@ -1,3 +1,36 @@
+@keyframes live-delivery-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes live-delivery-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Soft, slow pulse for text that belongs to a live agent. */
+@keyframes live-delivery-text-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
 @keyframes live-delivery-pulse {
   0%,
   100% {
@@ -32,7 +65,7 @@
 }
 
 .live-delivery-active-block {
-  opacity: 0.65;
+  opacity: 1;
 }
 
 .live-delivery-sheen {
@@ -61,9 +94,37 @@
   opacity: 0.55;
 }
 
+/* Brand tint: --agent-accent is set inline from the ai-branding accent
+   lookup and only ever mixed into theme surfaces, so contrast follows the
+   theme in light and dark. Agents without an accent stay neutral. */
+.agent-tint {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+}
+
+.agent-tile {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  border-color: color-mix(in srgb, var(--agent) 38%, var(--projects-border));
+  background: color-mix(in srgb, var(--agent) 13%, var(--projects-card));
+}
+
+.agent-rail {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  border-inline-start: 2px solid
+    color-mix(in srgb, var(--agent) 28%, var(--projects-border));
+}
+
+.agent-rail[data-live='true'] {
+  border-inline-start-color: color-mix(
+    in srgb,
+    var(--agent) 80%,
+    var(--projects-card)
+  );
+}
+
 /* Smooth expand/collapse without measuring height. */
 .live-delivery-collapse {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
   transition: grid-template-rows 200ms ease;
 }
@@ -78,6 +139,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .live-delivery-ping {
+    animation: live-delivery-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .live-delivery-text-pulse {
+    animation: live-delivery-text-pulse 2.4s ease-in-out infinite;
+  }
+
+  .live-delivery-breathe {
+    animation: live-delivery-breathe 1.8s ease-in-out infinite;
+  }
+
+  .live-delivery-settle {
+    animation: live-delivery-settle 320ms ease-out;
+  }
+
   .live-delivery-active-block {
     animation: live-delivery-pulse 1.8s ease-in-out infinite;
   }
@@ -91,6 +168,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .live-delivery-ping {
+    opacity: 0;
+  }
   .live-delivery-collapse {
     transition: none;
   }

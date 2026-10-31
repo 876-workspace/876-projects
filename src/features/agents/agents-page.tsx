@@ -26,7 +26,7 @@ export function agentSessionsQuery(filters: AgentFilters) {
   if (filters.projectId.trim()) query.set('projectId', filters.projectId.trim())
   return query.toString()
 }
-const pollInterval = () => 5000
+const pollInterval = () => 30_000
 export const AgentSessionRow = AgentPresenceCard
 
 function SessionDetails({ session, now }: { session: AgentSession; now: number }) {

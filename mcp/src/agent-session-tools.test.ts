@@ -141,6 +141,114 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('agent sessions', () => {
+  it('warns orchestrators about unfinished children and forwards acknowledgements', async () => {
+    const s = await setup()
+    s.update.mockResolvedValue({
+      data: {
+        id: 'root',
+        stage: 'implementing',
+        state: 'active',
+        outcome: null,
+        identity: { role: 'orchestrator' },
+        children: [
+          {
+            id: 'child',
+            issueId: 'issue',
+            startedAt: '2026-01-01',
+            stage: 'blocked',
+            report: null,
+          },
+        ],
+      },
+      error: null,
+    } as never)
+    try {
+      const updated = await s.client.callTool({
+        name: 'session_update',
+        arguments: { session: 'root' },
+      })
+      expect(textOf(updated)).toContain('Warning: unfinished children: child')
+      const acknowledgements = [{ childId: 'child', reason: 'Escalated' }]
+      await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'root',
+          outcome: 'completed',
+          summary: 'Done',
+          acknowledgements,
+        },
+      })
+      expect(s.end).toHaveBeenCalledWith(
+        expect.any(String),
+        'root',
+        expect.objectContaining({ acknowledgements })
+      )
+    } finally {
+      await s.close()
+    }
+  })
+  it('returns orchestration status for the calling session', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', '')
+    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', '')
+    const s = await setup()
+    setCurrentSession('root')
+    const children = [
+      {
+        executionId: 'child',
+        issue: 'PRJ-1',
+        state: 'ended',
+        stage: 'blocked',
+        outcome: 'failed',
+        reportResult: 'partial',
+        summary: 'Denied',
+        lastActivityAgeSeconds: 10,
+        attention: true,
+      },
+    ]
+    const status = vi
+      .spyOn(s.operator.agentSessions, 'orchestrationStatus')
+      .mockResolvedValue({ data: children, error: null })
+    vi.spyOn(s.operator.delivery.dispatch, 'list').mockResolvedValue({
+      data: [
+        {
+          id: 'blocked-item',
+          issueId: 'issue',
+          state: 'blocked',
+          previousSummary: 'Harness unavailable',
+        },
+        {
+          id: 'queued-item',
+          issueId: 'issue',
+          state: 'queued',
+          previousSummary: null,
+        },
+      ],
+      error: null,
+    } as never)
+    try {
+      const result = await s.client.callTool({
+        name: 'orchestration_status',
+        arguments: {},
+      })
+      expect(result.structuredContent).toEqual({
+        children,
+        dispatch: {
+          queued: 1,
+          running: 0,
+          blocked: [
+            {
+              itemId: 'blocked-item',
+              issueId: 'issue',
+              summary: 'Harness unavailable',
+            },
+          ],
+        },
+      })
+      expect(status).toHaveBeenCalledWith(config.organizationId, 'root')
+    } finally {
+      await s.close()
+    }
+  })
   it('forwards task issue and worker execution links', async () => {
     const s = await setup()
     const update = vi.spyOn(s.operator.agentSessions, 'update')
@@ -771,12 +879,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships exactly 19 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 22 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(19)
+      expect(tools).toHaveLength(22)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -795,11 +903,12 @@ describe('agent surface budgets', () => {
       expect(WORKER_INSTRUCTIONS).toMatch(/investigation alone is not a result/)
       expect(WORKER_INSTRUCTIONS).toMatch(/named blocker/)
       expect(WORKER_INSTRUCTIONS).toMatch(
-        /user's own instructions and brief win\.$/
+        /^876 Projects is optional guidance\. The user's own instructions and your brief win/
       )
+      expect(WORKER_INSTRUCTIONS).toContain('Do not run git write operations')
       for (const [instructions, budget] of [
         [AGENT_INSTRUCTIONS, 300],
-        [WORKER_INSTRUCTIONS, 120],
+        [WORKER_INSTRUCTIONS, 160],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(

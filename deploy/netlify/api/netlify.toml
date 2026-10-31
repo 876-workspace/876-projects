@@ -1,0 +1,7 @@
+# Projects API, deployed from this directory with the Netlify CLI.
+[build]
+  publish = "public"
+
+[functions]
+  directory = "functions"
+  node_bundler = "esbuild"

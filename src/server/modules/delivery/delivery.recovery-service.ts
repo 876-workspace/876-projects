@@ -109,12 +109,17 @@ export async function requestRunResume(
   )
 }
 
+/** Unset or blank enforces, so an abandoned Run cannot stay active forever. */
+export function resolveRecoveryMode(value = process.env.DELIVERY_RECOVERY_MODE) {
+  return z
+    .enum(['off', 'dry-run', 'enforce'])
+    .parse(value?.trim() || 'enforce')
+}
+
 // Successful reconciliation is deliberately operator-assisted in the initial rollout.
 export async function interruptAbandonedRuns(
   limit = 100,
-  mode = z
-    .enum(['off', 'dry-run', 'enforce'])
-    .parse(process.env.DELIVERY_RECOVERY_MODE ?? 'off')
+  mode = resolveRecoveryMode()
 ) {
   const result = { examined: 0, interrupted: 0, deferred: 0 }
   if (mode === 'off') return result

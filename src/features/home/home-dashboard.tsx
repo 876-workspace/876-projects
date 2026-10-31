@@ -41,7 +41,7 @@ import type {
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
 const REPORTS_LIMIT = 6
-const pollInterval = () => 5000
+const pollInterval = () => 60_000
 
 type HomeSummary = { mine: number; open: number; dueSoon: number }
 export type HomeDashboardProps = {

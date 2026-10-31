@@ -107,6 +107,7 @@ export type ProjectRepositoryRow = {
 }
 
 export type RunRow = {
+  delegationMaxDepth?: number
   issueLifecycleResolution?: import('@876/projects/contracts').Run['issueLifecycleResolution']
   finalization?: import('@876/projects/contracts').Run['finalization']
   waitReason?: string | null

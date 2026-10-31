@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { formatReasoningEffortLabel, reasoningEffortOrdinal } from './reasoning-label'
+import {
+  formatReasoningEffortLabel,
+  reasoningEffortOrdinal,
+} from './reasoning-label'
 
 describe('formatReasoningEffortLabel', () => {
   it.each([
@@ -27,7 +30,11 @@ describe('formatReasoningEffortLabel', () => {
     expect(formatReasoningEffortLabel('__proto__')).toBe('Proto')
   })
   it('keeps every known level distinct without ranking unknown strings', () => {
-    expect(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(reasoningEffortOrdinal)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(
+      ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(
+        reasoningEffortOrdinal
+      )
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     expect(reasoningEffortOrdinal('future-level')).toBeUndefined()
   })
 })

@@ -33,9 +33,23 @@ export type PresenceExecution = {
   modelIconKey: string | null
   /** Assignment: the session title, never a raw id. */
   title: string
+  /** Stable descriptive name; `title` follows the active task while live. */
+  stableTitle?: string
+  /** One or two sentences on what this agent did or is doing. */
+  summary?: string | null
   todos: PresenceTodo[]
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
+  outcome?: string | null
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+  } | null
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null
@@ -51,6 +65,16 @@ export type PresenceTodo = {
   workerIds?: string[]
   workerStates?: Record<string, string>
   workerStatus?: string | null
+}
+
+/** A delegated access request waiting on the parent's approval. */
+export type PresenceAccessRequest = {
+  id: string
+  executionId: string
+  issueId: string
+  capability: string
+  reason: string | null
+  status: string
 }
 
 export type PresenceTone = 'neutral' | 'good' | 'bad'
@@ -90,6 +114,8 @@ export type PresenceCardModel = {
   lastActivityAt: number
   executions: PresenceExecution[]
   todos: PresenceTodo[]
+  /** Children's access requests that were not answered yet, from the parent session. */
+  pendingAccessRequests?: PresenceAccessRequest[]
   taskCounts: {
     total: number
     completed: number

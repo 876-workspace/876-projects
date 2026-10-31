@@ -749,7 +749,7 @@ export function toolError(
     content: [
       {
         type: 'text',
-        text: `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}`,
+        text: `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}${typeof error !== 'string' && ['projects/forbidden', 'auth/forbidden-capability'].includes(code) && error.nextAction ? `\n${error.nextAction}` : ''}`,
       },
     ],
   }

@@ -64,7 +64,7 @@ Rules:
   nothing, is switched for the next model in the same pool, then the next pool.
   Record which model finished the run in the Execution Report.
 - **Free and prepaid models always run at their maximum reasoning level**
-  (user, 2026-09-14): Cline `--thinking xhigh`, opencode `--variant max`, Command
+  (user, 2026-09-14): Cline `--thinking xhigh`, opencode `-m <model>#max`, Command
   Code `--effort max`. If a model rejects the top level, use the highest it accepts.
 - **Probe before a long run** (one-word prompt, costs nothing) when a model may be
   exhausted — see each CLI's probe command below.
@@ -80,7 +80,7 @@ Rules:
 | Tool                    | Command                                                                                                                                                                                             | Notes                                                                                                                                                                                                                                                                        |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cline**               | `eight76 agent run cline --run <runId> --parent-execution <session> --issue <id> -- cline -c <dir> -m <model> --thinking xhigh -t <secs> "<prompt>"`                                                | Free pool #1. Headless act mode, auto-approve. **Reads a lot** — see "Briefing the free tier".                                                                                                                                                                               |
-| **opencode**            | `eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m <model> --variant max --auto "<prompt>"`                                                     | Free pool #2. An invalid flag prints help and exits 0 with no changes — check the diff.                                                                                                                                                                                      |
+| **opencode**            | `eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m <model>#max --auto "<prompt>"`                                                     | Free pool #2. An invalid flag exits 1 with no changes (`--variant` was removed; use `model#variant`) — check the diff.                                                                                                                                                                                      |
 | **Command Code**        | `eight76 agent run command-code --run <runId> --parent-execution <session> --issue <id> -- command-code -p --yolo --skip-onboarding -m <model> --effort max --max-turns <n> "<prompt>"`             | Prepaid; DeepSeek V4.1 Flash is the workhorse. `--effort low\|medium\|high`, `--output-format json` for an NDJSON stream. `--list-models` shows ~70 models.                                                                                                                  |
 | **Codex**               | `eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -m gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "<prompt>"` | Models (2026-09-22): `gpt-6-sol` (default), `gpt-6-luna` (cheaper). `gpt-6-terra` is rejected on the ChatGPT plan. **All `gpt-5.x` models are out of date — never use them.** **`gpt-6-astra` only when the user explicitly asks** (see below). Always pass `-m` and effort. |
 | **Muse Code** (Meta)    | `muse exec --trust-workspace`                                                                                                                                                                       | Cannot run commands in this container — see its section.                                                                                                                                                                                                                     |
@@ -118,7 +118,7 @@ Traps worth remembering:
 
 **Reasoning-effort note:** the `Agent` tool's `model` parameter only selects the
 model; express depth in the brief. For CLIs pass the effort flag explicitly
-(`-c model_reasoning_effort=`, `--variant`, `--effort`, `--thinking`); free and prepaid models always at their maximum level.
+(`-c model_reasoning_effort=`, `--effort`, `--thinking`); free and prepaid models always at their maximum level.
 
 ## Code exploration on Sonnet (high effort) — matching orchestrator-quality results
 
@@ -609,7 +609,7 @@ Free models (2026-09-14): `opencode/muse-spark-1.3-contributor-free`,
 `opencode/nemotron-3.5-lightning-free`, `opencode/ling-3.0-flash-fin-free`.
 List live: `opencode models | grep -i free`.
 
-- muse-spark-1.3 at `--variant max` delivered the Couriers settings sidebar and
+- muse-spark-1.3 at `#max` delivered the Couriers settings sidebar and
   users/roles split (69 tests) cleanly on 2026-09-14 — the best free option for
   UI work when its quota is available.
 - `--dangerously-skip-permissions` and `-q` do not exist on this CLI.

@@ -13,6 +13,7 @@ import {
 import { PROJECTS_MCP_SERVER_NAME } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
+import type { DelegationSpec } from './delegation.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { syncHarness } from './sync.js'
@@ -25,7 +26,7 @@ export type PreflightStep = {
 }
 
 export function workerPrompt(issueId: string, prompt: string): string {
-  return `Use the 876 Projects MCP server and follow its worker instructions. Use the existing session in PROJECTS_EXECUTION_ID and retrieve issue ${issueId} with comments.\n\n${prompt}`
+  return `Use the 876 Projects MCP server and follow its worker instructions. Use the existing session in PROJECTS_EXECUTION_ID and retrieve issue ${issueId} with comments. On forbidden issue access, call access_request and continue independent work while waiting.\n\n${prompt}`
 }
 
 export const harnessIdentity = extractHarnessIdentity
@@ -305,6 +306,7 @@ export type TrackedLaunch = {
   projectId?: string
   /** Known native session for adapters/resumed launches; never a launcher ID. */
   externalSessionId?: string
+  prepared?: { executionId: string; claim: string }
 }
 
 export type LaunchRequest = {
@@ -315,6 +317,8 @@ export type LaunchRequest = {
   extraEnv?: Record<string, string>
   ensure?: boolean
   dryRun?: boolean
+  /** Structured identity takes precedence over parsing the generated command. */
+  delegation?: DelegationSpec
   /** Null means explicit degraded (untracked) mode. */
   tracked: TrackedLaunch | null
 }
@@ -349,6 +353,7 @@ export type LaunchOutcome = {
   preflight: PreflightResult
   warnings: string[]
   error: string | null
+  code?: 'HARNESS_NOT_INSTALLED' | 'MCP_UNAVAILABLE'
 }
 
 export function defaultSpawn(
@@ -410,6 +415,112 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000)
 }
 
+export function startDelegationRefresh(
+  projects: LaunchProjectsClient,
+  tokenId: string,
+  parentExecutionId: string,
+  ttlSeconds: number,
+  expiresAt: number,
+  warnings: string[]
+): () => Promise<void> {
+  if (!projects.refreshDelegationToken) return async () => {}
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let inFlight: Promise<void> | undefined
+  const schedule = (delayMs: number) => {
+    timer = setTimeout(() => {
+      if (stopped) return
+      inFlight = (async () => {
+        try {
+          const result = await projects.refreshDelegationToken!(
+            tokenId,
+            parentExecutionId,
+            ttlSeconds
+          )
+          if (result.error !== null) {
+            warnings.push(`failed to refresh delegation token: ${result.error}`)
+            if (!stopped) schedule(30_000)
+          } else if (!stopped)
+            schedule(
+              Math.max(
+                1_000,
+                (result.data.expiresAt -
+                  nowSeconds() -
+                  Math.min(300, Math.max(30, ttlSeconds / 5))) *
+                  1000
+              )
+            )
+        } catch (error) {
+          warnings.push(
+            `failed to refresh delegation token: ${error instanceof Error ? error.message : String(error)}`
+          )
+          if (!stopped) schedule(30_000)
+        }
+      })()
+    }, delayMs)
+    timer.unref?.()
+  }
+  schedule(
+    Math.max(
+      1_000,
+      (expiresAt - nowSeconds() - Math.min(300, Math.max(30, ttlSeconds / 5))) *
+        1000
+    )
+  )
+  return async () => {
+    stopped = true
+    if (timer) clearTimeout(timer)
+    await inFlight
+  }
+}
+
+/** Reconcile and independently revoke both credentials even if an API call throws. */
+async function finalizeLaunch(
+  projects: LaunchProjectsClient,
+  executionId: string,
+  tokenId: string | null,
+  observerCredentialId: string | null,
+  result: SpawnResult,
+  terminationReason: string | null,
+  warnings: string[],
+  status: 'completed' | 'failed',
+  partial: boolean
+): Promise<void> {
+  const attempt = async (
+    label: string,
+    action: () => Promise<{ error: string | null }>
+  ) => {
+    try {
+      const response = await action()
+      if (response.error) warnings.push(`${label}: ${response.error}`)
+    } catch (error) {
+      warnings.push(
+        `${label}: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
+  if (!partial)
+    await attempt('failed to reconcile execution', async () => {
+      const response = await projects.updateExecution(executionId, {
+        status,
+        exitCode: result.exitCode,
+        terminationReason,
+        finishedAt: nowSeconds(),
+      })
+      if (!response.error) return response
+      const version = await projects.apiVersion?.().catch(() => 'unknown')
+      return { error: `${response.error}; API commit: ${version ?? 'unknown'}` }
+    })
+  if (tokenId)
+    await attempt('failed to revoke delegation token', () =>
+      projects.revokeDelegationToken(tokenId)
+    )
+  if (observerCredentialId)
+    await attempt('failed to revoke observer credential', () =>
+      projects.revokeObserverCredential(observerCredentialId)
+    )
+}
+
 export async function launchAgent(
   host: HostEnvironment,
   request: LaunchRequest,
@@ -417,6 +528,7 @@ export async function launchAgent(
     projects?: LaunchProjectsClient
     spawn?: SpawnFn
     probeVersion?: ProbeVersionFn
+    onSpawn?: (pid: number | null, executionId: string | null) => void
   } = {}
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
@@ -481,6 +593,15 @@ export async function launchAgent(
     return finish({
       ...base,
       ok: false,
+      ...(request.delegation
+        ? {
+            code: preflight.steps.some(
+              (step) => step.name === 'installed' && !step.ok
+            )
+              ? ('HARNESS_NOT_INSTALLED' as const)
+              : ('MCP_UNAVAILABLE' as const),
+          }
+        : {}),
       error:
         preflight.steps.find((step) => !step.ok)?.detail ??
         'delegation preflight failed',
@@ -496,6 +617,7 @@ export async function launchAgent(
   let executionId: string | null = null
   let tokenId: string | null = null
   let token: string | null = null
+  let tokenExpiresAt: number | null = null
   let observerCredentialId: string | null = null
   let observerInjection: Record<string, string> = {}
   const projects = deps.projects
@@ -508,7 +630,16 @@ export async function launchAgent(
         error: 'tracked launch requires a Projects client',
       })
     const tracked = request.tracked
-    const identity = harnessIdentity(request.command)
+    const identity = request.delegation
+      ? {
+          ...(request.delegation.model
+            ? { rawModelIdentifier: request.delegation.model }
+            : {}),
+          ...(request.delegation.effort
+            ? { rawReasoningEffort: request.delegation.effort }
+            : {}),
+        }
+      : harnessIdentity(request.command)
     const legacyInput = {
       role: tracked.role ?? 'implementer',
       parentExecutionId: tracked.parentExecutionId,
@@ -520,11 +651,13 @@ export async function launchAgent(
       taskId: tracked.taskId,
       startedAt: nowSeconds(),
     }
-    let created = await projects.createExecution(tracked.runId, {
-      ...legacyInput,
-      issueId: tracked.issueId,
-      ...identity,
-    })
+    let created = tracked.prepared
+      ? { data: { id: tracked.prepared.executionId }, error: null }
+      : await projects.createExecution(tracked.runId, {
+          ...legacyInput,
+          issueId: tracked.issueId,
+          ...identity,
+        })
     // Never discard an explicit issue: that would silently misattribute work.
     // Older APIs may still accept a retry without reasoning effort alone.
     if (created.error && !tracked.issueId && identity.rawReasoningEffort) {
@@ -544,86 +677,125 @@ export async function launchAgent(
         error: `failed to create child execution: ${created.error}`,
       })
     executionId = created.data.id
-    const running = await projects.updateExecution(executionId, {
-      status: 'running',
-    })
-    if (running.error)
-      base.warnings.push(`failed to mark execution running: ${running.error}`)
-    const issued = await projects.issueDelegationToken(executionId, {
-      ttlSeconds: tracked.ttlSeconds ?? 7200,
-      capabilities: tracked.capabilities,
-      createdByExecutionId: tracked.parentExecutionId,
-    })
-    if (issued.error || !issued.data) {
-      await projects.updateExecution(executionId, {
-        status: 'failed',
-        terminationReason: `delegation token issuance failed: ${issued.error}`,
-        finishedAt: nowSeconds(),
+    try {
+      const running = await projects.updateExecution(executionId, {
+        status: 'running',
       })
-      return finish({
-        ...base,
-        executionId,
-        ok: false,
-        error: `failed to issue delegation token: ${issued.error}`,
-      })
-    }
-    tokenId = issued.data.id
-    token = issued.data.token
-    // Telemetry uses a separate ingestion-scoped credential.
-    const sessionFlag = launchCommand.indexOf('--session-id')
-    const externalSessionId =
-      tracked.externalSessionId ??
-      (request.harnessId === 'claude' && sessionFlag > 0
-        ? (launchCommand[sessionFlag + 1] ?? null)
-        : null)
-    if (!externalSessionId) {
-      base.warnings.push(
-        `telemetry unavailable: native session identity is not known before launch; bind an observer after the harness reports its session ID`
+      if (running.error)
+        base.warnings.push(`failed to mark execution running: ${running.error}`)
+      const exchanged =
+        tracked.prepared && projects.exchangeClaim
+          ? await projects.exchangeClaim(tracked.prepared.claim)
+          : null
+      if (
+        tracked.prepared &&
+        (!exchanged?.data ||
+          exchanged.data.executionId !== executionId ||
+          exchanged.data.runId !== tracked.runId)
       )
-    } else {
-      const registered = await projects.registerObserver({
-        executionId,
-        adapterInstanceId: executionId,
-        projectId: tracked.projectId ?? null,
-        externalSessionId,
-        harnessKey,
-        harnessVersion: preflight.harnessVersion,
-      })
-      if (registered.error || !registered.data) {
+        throw new Error(
+          `claim exchange failed: ${exchanged?.error ?? 'assignment mismatch'}`
+        )
+      const issued = tracked.prepared
+        ? {
+            data: {
+              id: exchanged!.data!.tokenId,
+              token: exchanged!.data!.token,
+              expiresAt: exchanged!.data!.expiresAt,
+            },
+            error: null,
+          }
+        : await projects.issueDelegationToken(executionId, {
+            ttlSeconds: tracked.ttlSeconds ?? 7200,
+            capabilities: tracked.capabilities,
+            createdByExecutionId: tracked.parentExecutionId,
+          })
+      if (issued.error || !issued.data) {
+        await projects.updateExecution(executionId, {
+          status: 'failed',
+          terminationReason: `delegation token issuance failed: ${issued.error}`,
+          finishedAt: nowSeconds(),
+        })
+        return finish({
+          ...base,
+          executionId,
+          ok: false,
+          error: `failed to issue delegation token: ${issued.error}`,
+        })
+      }
+      tokenId = issued.data.id
+      token = issued.data.token
+      tokenExpiresAt = issued.data.expiresAt
+      // Telemetry uses a separate ingestion-scoped credential.
+      const sessionFlag = launchCommand.indexOf('--session-id')
+      const externalSessionId =
+        tracked.externalSessionId ??
+        (request.harnessId === 'claude' && sessionFlag > 0
+          ? (launchCommand[sessionFlag + 1] ?? null)
+          : null)
+      if (!externalSessionId) {
         base.warnings.push(
-          `telemetry unavailable: observer registration failed: ${registered.error}`
+          `telemetry unavailable: native session identity is not known before launch; bind an observer after the harness reports its session ID`
         )
       } else {
-        const minted = await projects.mintObserverCredential(
-          registered.data.id,
-          {
-            ttlSeconds: tracked.ttlSeconds ?? 7200,
-          }
-        )
-        if (minted.error || !minted.data) {
+        const registered = await projects.registerObserver({
+          executionId,
+          adapterInstanceId: executionId,
+          projectId: tracked.projectId ?? null,
+          externalSessionId,
+          harnessKey,
+          harnessVersion: preflight.harnessVersion,
+        })
+        if (registered.error || !registered.data) {
           base.warnings.push(
-            `telemetry unavailable: observer credential mint failed: ${minted.error}`
+            `telemetry unavailable: observer registration failed: ${registered.error}`
           )
         } else {
-          observerCredentialId = minted.data.id
-          observerInjection = {
-            PROJECTS_OBSERVER_ID: registered.data.id,
-            PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
-            PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
-          }
-          if (
-            describeHarnessTelemetry(request.harnessId).method === 'otlp-env'
-          ) {
+          const minted = await projects.mintObserverCredential(
+            registered.data.id,
+            {
+              ttlSeconds: tracked.ttlSeconds ?? 7200,
+            }
+          )
+          if (minted.error || !minted.data) {
+            base.warnings.push(
+              `telemetry unavailable: observer credential mint failed: ${minted.error}`
+            )
+          } else {
+            observerCredentialId = minted.data.id
             observerInjection = {
-              ...observerInjection,
-              ...buildOtlpEnv(
-                projects.runtimeOtlpEndpoint(),
-                minted.data.token
-              ),
+              PROJECTS_OBSERVER_ID: registered.data.id,
+              PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
+              PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
+            }
+            if (
+              describeHarnessTelemetry(request.harnessId).method === 'otlp-env'
+            ) {
+              observerInjection = {
+                ...observerInjection,
+                ...buildOtlpEnv(
+                  projects.runtimeOtlpEndpoint(),
+                  minted.data.token
+                ),
+              }
             }
           }
         }
       }
+    } catch (error) {
+      const reason = `launch preparation failed: ${error instanceof Error ? error.message : String(error)}`
+      await finalizeLaunch(
+        projects,
+        executionId,
+        tokenId,
+        observerCredentialId,
+        { exitCode: null, signal: null, timedOut: false },
+        reason,
+        base.warnings,
+        'failed',
+        false
+      )
+      return finish({ ...base, executionId, ok: false, error: reason })
     }
   }
 
@@ -645,6 +817,17 @@ export async function launchAgent(
       : {}
   let result: SpawnResult
   let spawnError: string | null = null
+  const stopRefresh =
+    projects && tokenId && tokenExpiresAt && request.tracked?.parentExecutionId
+      ? startDelegationRefresh(
+          projects,
+          tokenId,
+          request.tracked.parentExecutionId,
+          request.tracked.ttlSeconds ?? 7200,
+          tokenExpiresAt,
+          base.warnings
+        )
+      : async () => {}
   try {
     const childCommand =
       request.harnessId === 'codex'
@@ -658,17 +841,38 @@ export async function launchAgent(
         request.harnessId === 'codex' &&
         launchCommand.includes('exec') &&
         !launchCommand.includes('-'),
+      onSpawn: (pid) => deps.onSpawn?.(pid, executionId),
     })
   } catch (error) {
     spawnError = error instanceof Error ? error.message : String(error)
     result = { exitCode: null, signal: null, timedOut: false }
+  } finally {
+    await stopRefresh()
   }
 
-  const status =
+  let status: 'completed' | 'failed' =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
+  let reportFailure: string | null = null
   if (projects && executionId) {
+    let partial = false
+    try {
+      const report = await projects.finalReport(executionId)
+      partial = report.data?.result === 'partial'
+      if (report.error || !report.data || report.data.result !== 'completed') {
+        status = 'failed'
+        reportFailure =
+          report.error ??
+          (report.data
+            ? `final report result: ${report.data.result}${report.data.summary ? `: ${report.data.summary}` : ''}`
+            : 'worker exited without a final report')
+      }
+    } catch (error) {
+      status = 'failed'
+      reportFailure = error instanceof Error ? error.message : String(error)
+    }
     const terminationReason =
       spawnError ??
+      reportFailure ??
       (result.timedOut
         ? `launch timeout after ${request.timeoutMs}ms`
         : result.signal
@@ -676,33 +880,17 @@ export async function launchAgent(
           : result.exitCode === null
             ? 'process failed to start'
             : null)
-    const reconciled = await projects.updateExecution(executionId, {
-      status,
-      exitCode: result.exitCode,
+    await finalizeLaunch(
+      projects,
+      executionId,
+      tokenId,
+      observerCredentialId,
+      result,
       terminationReason,
-      finishedAt: nowSeconds(),
-    })
-    if (reconciled.error) {
-      const version = (await projects.apiVersion?.()) ?? 'unknown'
-      base.warnings.push(
-        `failed to reconcile execution: ${reconciled.error}; API commit: ${version}`
-      )
-    }
-    if (tokenId) {
-      const revoked = await projects.revokeDelegationToken(tokenId)
-      if (revoked.error)
-        base.warnings.push(
-          `failed to revoke delegation token: ${revoked.error}`
-        )
-    }
-    if (observerCredentialId) {
-      const revokedObserver =
-        await projects.revokeObserverCredential(observerCredentialId)
-      if (revokedObserver.error)
-        base.warnings.push(
-          `failed to revoke observer credential: ${revokedObserver.error}`
-        )
-    }
+      base.warnings,
+      status,
+      partial
+    )
   }
 
   return finish({
@@ -714,6 +902,7 @@ export async function launchAgent(
     timedOut: result.timedOut,
     error:
       spawnError ??
+      reportFailure ??
       (status === 'completed'
         ? null
         : result.timedOut

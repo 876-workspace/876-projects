@@ -207,8 +207,8 @@ export function LiveScopeCard({
         ) : null}
 
         {orchestrated ? (
-          <div className="bg-surface-2/70 flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5">
-            <span aria-hidden className="flex shrink-0 ps-1.5">
+          <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
+            <span aria-hidden className="flex shrink-0 items-center ps-1.5">
               {children.slice(0, 4).map((child) => (
                 <span
                   key={child.id}
@@ -217,17 +217,24 @@ export function LiveScopeCard({
                   <AgentAvatar execution={child} size="sm" />
                 </span>
               ))}
+              {children.length > 4 ? (
+                <span className="bg-surface-2 text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
+                  +{children.length - 4}
+                </span>
+              ) : null}
             </span>
             <span
               data-testid="agent-rollup"
-              className="text-fg-muted flex min-w-0 flex-1 items-center gap-2 text-xs tabular-nums"
+              className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
             >
-              <span className="text-fg text-[13px]">
+              <span className="text-fg text-[13px] font-medium">
                 {children.length} {children.length === 1 ? 'agent' : 'agents'}
               </span>
-              <span className="ml-auto shrink-0">
-                {liveCount} live · {doneCount} done
-                {children.length > 4 ? ` · +${children.length - 4}` : ''}
+              <span className="text-fg-muted ms-auto">
+                <span className={liveCount > 0 ? 'text-good font-medium' : ''}>
+                  {liveCount} live
+                </span>{' '}
+                · {doneCount} done
               </span>
             </span>
           </div>
@@ -264,11 +271,32 @@ export function LiveScopeCard({
           </p>
         ) : null}
 
+        {model.pendingAccessRequests?.length ? (
+          <section
+            aria-label="Pending access requests"
+            className="bg-warn-soft text-fg rounded-xl px-3 py-2.5 text-[13px] leading-[18px]"
+          >
+            <p className="font-medium">
+              {model.pendingAccessRequests.length === 1
+                ? '1 access request waiting on the orchestrator'
+                : `${model.pendingAccessRequests.length} access requests waiting on the orchestrator`}
+            </p>
+            <ul className="text-fg-muted mt-1 space-y-0.5 text-xs">
+              {model.pendingAccessRequests.map((request) => (
+                <li key={request.id} className="break-words">
+                  {request.capability}
+                  {request.reason ? `: ${request.reason}` : ''}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {attention ? null : (
           <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
         )}
 
-        {model.taskCounts.total > 0 ? (
+        {!model.terminal && model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
             <TaskProgress counts={model.taskCounts} />
           </section>
@@ -279,7 +307,7 @@ export function LiveScopeCard({
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
             {model.summary?.trim() ? (
-              <p className="text-fg-muted text-[13px] leading-5">
+              <p className="text-fg-muted text-[13px] leading-5 [overflow-wrap:anywhere]">
                 {model.summary}
               </p>
             ) : null}

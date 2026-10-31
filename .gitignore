@@ -132,3 +132,6 @@ plans/**/*-run.log
 
 # Immutable local MCP launcher builds
 mcp/.mcp-builds/
+
+# Netlify CLI
+.netlify/

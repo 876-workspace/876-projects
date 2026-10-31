@@ -3,7 +3,9 @@
   "version": "0.2.0",
   "description": "876 Projects MCP server for Claude Code, Codex, and Muse Code.",
   "private": false,
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "876-projects-mcp": "./dist/index.js",
@@ -24,6 +26,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@876/agent-runtime": "workspace:^",
     "@876/projects": "workspace:^",
     "@modelcontextprotocol/server": "2.0.0",
     "typescript": "5.9.3",

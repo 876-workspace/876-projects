@@ -2,13 +2,22 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.post('/delivery/runs/:runId/workflow', [requireInternalKey, requireModules('delivery')], controller.applyRunWorkflow)
-  router.post('/delivery/reports/:reportId/promote', [requireInternalKey, requireModules('delivery', 'documentation')], controller.promoteReport)
+  router.post(
+    '/delivery/runs/:runId/workflow',
+    [requireInternalKey, requireModules('delivery')],
+    controller.applyRunWorkflow
+  )
+  router.post(
+    '/delivery/reports/:reportId/promote',
+    [requireInternalKey, requireModules('delivery', 'documentation')],
+    controller.promoteReport
+  )
   router.post(
     '/delivery/runs/:runId/operator-finalize',
     [requireInternalKey, requireModules('delivery')],
@@ -347,6 +356,95 @@ export function createDeliveryRouter(): Router {
     controller.issueDelegationToken
   )
   router.post(
+    '/delivery/executions/:executionId/runtime-binding',
+    [requireInternalKey, requireModules('delivery')],
+    controller.bindDelegationRuntime
+  )
+  router.post(
+    '/delivery/executions/:executionId/runtime-update',
+    [requireInternalKey, requireModules('delivery')],
+    controller.updateDelegationRuntime
+  )
+  router.post(
+    '/delivery/executions/:executionId/access-requests',
+    [requireInternalKey, requireModules('delivery')],
+    controller.createAccessRequest
+  )
+  router.post(
+    '/delivery/runs/:runId/delegation-prepare',
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      delegationRateLimit('issue'),
+    ],
+    controller.prepareDelegation
+  )
+  router.post(
+    '/delivery/delegation-claims/exchange',
+    [delegationRateLimit('verify'), requireModules('delivery')],
+    controller.exchangeDelegationClaim
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/items',
+    [requireInternalKey, requireModules('delivery')],
+    controller.enqueueDispatch
+  )
+  router.get(
+    '/delivery/runs/:runId/dispatch/items',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDispatch
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/config',
+    [requireInternalKey, requireModules('delivery')],
+    controller.configureDispatch
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/claim',
+    [requireInternalKey, requireModules('delivery')],
+    controller.claimDispatch
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/supervisor',
+    [requireInternalKey, requireModules('delivery')],
+    controller.leaseDispatchSupervisor
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/items/:itemId/heartbeat',
+    [requireInternalKey, requireModules('delivery')],
+    controller.heartbeatDispatch
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/items/:itemId/finish',
+    [requireInternalKey, requireModules('delivery')],
+    controller.finishDispatch
+  )
+  router.post(
+    '/delivery/runs/:runId/dispatch/items/:itemId/retry',
+    [requireInternalKey, requireModules('delivery')],
+    controller.retryDispatch
+  )
+  router.get(
+    '/delivery/access-requests/:requestId',
+    [
+      requireInternalKeyOrSession({
+        permission: 'settings.edit',
+        module: 'delivery',
+      }),
+    ],
+    controller.retrieveAccessRequest
+  )
+  router.post(
+    '/delivery/access-requests/:requestId/decision',
+    [
+      requireInternalKeyOrSession({
+        permission: 'settings.edit',
+        module: 'delivery',
+      }),
+    ],
+    controller.decideAccessRequest
+  )
+  router.post(
     '/delivery/delegation-tokens/verify',
     [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('verify'),
@@ -357,6 +455,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('revoke'),
     controller.revokeDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/:tokenId/refresh',
+    [requireInternalKey, requireModules('delivery')],
+    controller.refreshDelegationToken
   )
   router.post(
     '/delivery/delegation-tokens/purge-expired',

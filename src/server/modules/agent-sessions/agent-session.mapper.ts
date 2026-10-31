@@ -7,6 +7,7 @@ import {
   type AgentIdentitySource,
   type AgentSessionTaskStatus,
   type AgentSessionReport,
+  workNameCandidates,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
@@ -17,6 +18,18 @@ export const sessionInclude = {
     include: { issue: true, steps: { orderBy: { position: 'asc' as const } } },
   },
   assignedIssue: true,
+  task: { select: { id: true, title: true } },
+  brief: { select: { id: true, title: true } },
+  runtimeBinding: {
+    select: {
+      provider: true,
+      authority: true,
+      harness: true,
+      model: true,
+      reasoningEffort: true,
+      accessMode: true,
+    },
+  },
   assignedTasks: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.ExecutionInclude
 export type SessionRow = Prisma.ExecutionGetPayload<{
@@ -24,8 +37,6 @@ export type SessionRow = Prisma.ExecutionGetPayload<{
 }>
 const iso = (value: bigint | null) =>
   value === null ? null : new Date(Number(value) * 1000).toISOString()
-const placeholder =
-  /^(agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown)$/i
 /**
  * Five minutes without a RunTask change or a session_update is "No progress
  * reported". Server activity (the execution state) is a separate signal: the
@@ -45,34 +56,35 @@ export function progressStatus(
   return now - latest >= NO_PROGRESS_MS ? 'no_progress' : 'reported'
 }
 /**
- * What the agent is working on: a real session or Issue title, else the task
- * it is on (in progress, next pending, last done). Never the harness name:
- * the card already shows the harness and the Issue key.
+ * Ordered candidate names for what the agent is doing (see
+ * workNameCandidates for the precedence). The card already shows the harness
+ * and the Issue key, so neither appears in the name.
  */
-function assignmentTitle(row: SessionRow): string {
-  for (const title of [
-    row.assignedIssue
-      ? `${row.assignedIssue.identifier}: ${row.assignedIssue.title}`
-      : row.sessionTitle,
-    row.sessionTitle,
-    row.run.issue.title,
-  ]) {
-    const trimmed = title?.trim()
-    if (
-      trimmed &&
-      !placeholder.test(trimmed) &&
-      trimmed.toLowerCase() !== row.role?.toLowerCase()
-    )
-      return trimmed
-  }
+export function titleCandidates(
+  row: SessionRow,
+  executions: readonly SessionRow[] = []
+): string[] {
   const tasks = row.assignedTasks
-  const task =
-    tasks.find(
+  const parent = row.parentExecutionId
+    ? executions.find((candidate) => candidate.id === row.parentExecutionId)
+    : undefined
+  return workNameCandidates({
+    isRoot: !row.parentExecutionId || row.role === 'orchestrator',
+    sessionTitle: row.sessionTitle,
+    runTitle: row.run.title,
+    issueTitle: row.run.issue.title,
+    assignedIssueTitle: row.assignedIssue?.title,
+    parentTitle: parent?.sessionTitle ?? parent?.run.title,
+    briefTitle: row.brief?.title,
+    taskTitle: row.task?.title,
+    currentTask: tasks.find(
       (t) => t.status === 'in-progress' || t.status === 'in_progress'
-    ) ??
-    tasks.find((t) => t.status === 'pending') ??
-    tasks.findLast((t) => t.status === 'completed')
-  return task?.title.trim() || 'Untitled work'
+    )?.title,
+    pendingTask: tasks.find((t) => t.status === 'pending')?.title,
+    doneTask: tasks.findLast((t) => t.status === 'completed')?.title,
+    role: row.role,
+    reserved: [row.harnessKey, row.modelKey, row.rawModelIdentifier],
+  })
 }
 export function mapSession(
   row: SessionRow,
@@ -89,6 +101,14 @@ export function mapSession(
     value,
     source: sources[key] ?? null,
   })
+  const boundField = (
+    key: string,
+    resolved: string | null | undefined,
+    fallback: string | null
+  ) =>
+    resolved
+      ? { value: resolved, source: 'reported' as const }
+      : field(key, fallback)
   const taskStatus = (status: string): AgentSessionTaskStatus =>
     status === 'completed'
       ? 'done'
@@ -138,7 +158,7 @@ export function mapSession(
       )
     ),
     goalId: issue.goalId,
-    title: assignmentTitle(row),
+    title: titleCandidates(row, executions)[0]!,
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state: row.sessionOutcome
       ? 'ended'
@@ -148,15 +168,35 @@ export function mapSession(
     summary: row.reportSummary,
     note: row.sessionNote,
     identity: {
-      harness: field('harness', row.harnessKey),
+      harness: boundField(
+        'harness',
+        row.runtimeBinding?.harness,
+        row.harnessKey
+      ),
       harnessVersion: field('harnessVersion', row.harnessVersion),
-      model: field('model', row.rawModelIdentifier ?? row.modelKey),
-      reasoningEffort: field(
+      model: boundField(
+        'model',
+        row.runtimeBinding?.model,
+        row.rawModelIdentifier ?? row.modelKey
+      ),
+      reasoningEffort: boundField(
         'reasoningEffort',
+        row.runtimeBinding?.reasoningEffort,
         row.rawReasoningEffort ?? row.reasoningEffort
       ),
       role: row.role || null,
     },
+    assignment: {
+      task: row.task ? { id: row.task.id, title: row.task.title } : null,
+      brief: row.brief ? { id: row.brief.id, title: row.brief.title } : null,
+    },
+    runtime: row.runtimeBinding
+      ? {
+          provider: row.runtimeBinding.provider,
+          authority: row.runtimeBinding.authority,
+          accessMode: row.runtimeBinding.accessMode,
+        }
+      : null,
     ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)
       ?.changedPaths instanceof Array
       ? {
@@ -170,8 +210,13 @@ export function mapSession(
       total: tasks.length,
       done: tasks.filter((task) => task.status === 'done').length,
     },
+    // Present-tense form ("Wiring goals over MCP") when the plan carries one.
     currentTask:
-      tasks.find((task) => task.status === 'in_progress')?.title ?? null,
+      row.assignedTasks
+        .find((task) => taskStatus(task.status) === 'in_progress')
+        ?.activeForm?.trim() ||
+      tasks.find((task) => task.status === 'in_progress')?.title ||
+      null,
     startedAt,
     lastActivityAt,
     endedAt,
@@ -234,6 +279,28 @@ export function sessionTree(
       },
     ])
   )
+  // Siblings that resolved to the same name fall through to the next
+  // distinguishing candidate. Retries of one task keep a shared name.
+  const siblingKey = (row: SessionRow) => row.taskId ?? row.briefId ?? row.id
+  const groups = new Map<string, SessionRow[]>()
+  for (const row of ordered) {
+    const parentId = mapped.get(row.id)?.parentId
+    if (parentId) groups.set(parentId, [...(groups.get(parentId) ?? []), row])
+  }
+  for (const group of groups.values()) {
+    const owner = new Map<string, string>()
+    for (const row of group) {
+      const candidates = titleCandidates(row, rows)
+      const key = siblingKey(row)
+      const pick =
+        candidates.find((name) => {
+          const holder = owner.get(name.toLowerCase())
+          return holder === undefined || holder === key
+        }) ?? candidates[0]!
+      owner.set(pick.toLowerCase(), key)
+      mapped.get(row.id)!.title = pick
+    }
+  }
   const roots: AgentSession[] = []
   for (const session of mapped.values()) {
     const parent = session.parentId ? mapped.get(session.parentId) : null

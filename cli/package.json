@@ -2,10 +2,20 @@
   "name": "@876/agent-runtime",
   "version": "0.1.0",
   "private": false,
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "eight76": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "projects-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cli": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsup",

@@ -12,6 +12,7 @@ model Tenant {
   activityEvents      ActivityEvent[]
   triageProjectId     String?              @map("triage_project_id")
   presetKey           String               @default("software-development") @map("preset_key")
+  agentRoutingPolicy   Json                 @default("{}") @map("agent_routing_policy")
   createdAt           BigInt               @map("created_at")
   updatedAt           BigInt               @map("updated_at")
 
@@ -109,6 +110,9 @@ model Tenant {
   decisions                       Decision[]
   executions                      Execution[]
   delegationTokens                DelegationToken[]
+  delegationAccessRequests        DelegationAccessRequest[]
+  dispatchItems                   RunDispatchItem[]
+  dispatchAttempts                RunDispatchAttempt[]
   executionReports                ExecutionReport[]
   executionUsages                 ExecutionUsage[]
   deliveryEvents                  DeliveryEvent[]

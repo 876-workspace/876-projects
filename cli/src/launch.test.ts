@@ -60,6 +60,10 @@ function stubProjects(): LaunchProjectsClient & { calls: string[] } {
   const calls: string[] = []
   return {
     calls,
+    finalReport: vi.fn(async () => ({
+      data: { result: 'completed' },
+      error: null,
+    })),
     createExecution: vi.fn(async () => {
       calls.push('createExecution')
       return { data: { id: 'agex_child' }, error: null }
@@ -309,6 +313,119 @@ describe('buildChildEnv', () => {
 })
 
 describe('launchAgent', () => {
+  it('returns a structured failure code without starting an absent harness', async () => {
+    const { env } = await fixtureHome()
+    const spawn = vi.fn()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'agy',
+        command: ['agy', '--print', 'work'],
+        delegation: {
+          taskId: 'task_1',
+          briefId: 'brief_1',
+          harness: 'agy',
+          access: 'standard',
+        },
+        tracked: { runId: 'run_1', parentExecutionId: 'parent' },
+      },
+      { projects: stubProjects(), spawn }
+    )
+    expect(outcome.code).toBe('HARNESS_NOT_INSTALLED')
+    expect(spawn).not.toHaveBeenCalled()
+  })
+  it('returns MCP_UNAVAILABLE before starting a structured worker without MCP', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'codex')
+    const spawn = vi.fn()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'codex',
+        command: ['codex', 'exec', 'work'],
+        ensure: false,
+        delegation: {
+          taskId: 'task_1',
+          briefId: 'brief_1',
+          harness: 'codex',
+          access: 'standard',
+        },
+        tracked: { runId: 'run_1', parentExecutionId: 'parent' },
+      },
+      { projects: stubProjects(), spawn }
+    )
+    expect(outcome.code).toBe('MCP_UNAVAILABLE')
+    expect(spawn).not.toHaveBeenCalled()
+  })
+  it('attempts both credential revocations when reconciliation and token revocation throw', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await writeFile(
+      join(homeDir, '.claude.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const projects = stubProjects()
+    projects.updateExecution = vi.fn(async (_id, input) => {
+      if (input.status !== 'running') throw new Error('reconcile unavailable')
+      return { data: { id: 'agex_child' }, error: null }
+    })
+    projects.revokeDelegationToken = vi.fn(async () => {
+      throw new Error('revoke unavailable')
+    })
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'claude',
+        command: ['claude', 'work'],
+        tracked: { runId: 'run_1', parentExecutionId: 'parent' },
+      },
+      {
+        projects,
+        spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+      }
+    )
+    expect(projects.revokeDelegationToken).toHaveBeenCalledWith('pjdt_1')
+    expect(projects.revokeObserverCredential).toHaveBeenCalledWith('rtcred_1')
+    expect(outcome.warnings.join(' ')).toContain('reconcile unavailable')
+    expect(outcome.warnings.join(' ')).toContain('revoke unavailable')
+  })
+  it('records structured model and effort instead of parsing command flags', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'agy')
+    const projects = stubProjects()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'agy',
+        command: ['agy', '--print', 'work', '--model', 'other'],
+        delegation: {
+          taskId: 'task_1',
+          briefId: 'brief_1',
+          harness: 'agy',
+          model: 'requested',
+          effort: 'high',
+          access: 'standard',
+        },
+        tracked: {
+          runId: 'run_1',
+          parentExecutionId: 'parent',
+          issueId: 'PROJ-75',
+        },
+      },
+      {
+        projects,
+        spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+      }
+    )
+    expect(outcome.ok).toBe(true)
+    expect(projects.createExecution).toHaveBeenCalledWith(
+      'run_1',
+      expect.objectContaining({
+        rawModelIdentifier: 'requested',
+        rawReasoningEffort: 'high',
+      })
+    )
+  })
   it.each(['invalid-env', 'spawn-throws'])(
     'cleans up a tracked launch when %s',
     async (failure) => {
@@ -592,6 +709,39 @@ describe('launchAgent', () => {
     expect(projects.calls).toContain('revokeDelegationToken')
   })
 
+  it.each([null, 'partial'] as const)(
+    'does not mark a worker completed with report %s',
+    async (result) => {
+      const { homeDir, binDir, env } = await fixtureHome()
+      await installBinary(binDir, 'codex')
+      await mkdir(join(homeDir, '.codex'), { recursive: true })
+      await writeFile(
+        join(homeDir, '.codex', 'config.toml'),
+        '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+      )
+      const projects = stubProjects()
+      vi.mocked(projects.finalReport).mockResolvedValue({
+        data: result ? { result } : null,
+        error: null,
+      })
+      const outcome = await launchAgent(
+        env,
+        {
+          harnessId: 'codex',
+          command: ['codex', 'exec'],
+          tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+        },
+        {
+          projects,
+          spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+        }
+      )
+      expect(outcome.ok).toBe(false)
+      expect(projects.calls).not.toContain('updateExecution:completed')
+      if (!result) expect(projects.calls).toContain('updateExecution:failed')
+    }
+  )
+
   it('forwards worker credentials to the Codex MCP server', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'codex')
@@ -718,6 +868,52 @@ describe('launchAgent', () => {
     expect(outcome.error).toContain('delegation token')
     expect(projects.calls).toContain('updateExecution:failed')
     expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('reconciles and revokes the token when observer preparation throws', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    const projects = stubProjects()
+    projects.registerObserver = vi.fn(async () => {
+      throw new Error('observer unavailable')
+    })
+    const spawn = vi.fn()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'claude',
+        command: ['claude', 'work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      { projects, spawn }
+    )
+    expect(outcome.ok).toBe(false)
+    expect(outcome.error).toContain('observer unavailable')
+    expect(projects.calls).toContain('updateExecution:failed')
+    expect(projects.calls).toContain('revokeDelegationToken')
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('revokes both credentials if telemetry setup throws after minting', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    const projects = stubProjects()
+    projects.runtimeOtlpEndpoint = () => {
+      throw new Error('endpoint unavailable')
+    }
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'claude',
+        command: ['claude', 'work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      { projects, spawn: vi.fn() }
+    )
+    expect(outcome.ok).toBe(false)
+    expect(projects.calls).toContain('updateExecution:failed')
+    expect(projects.calls).toContain('revokeDelegationToken')
+    expect(projects.calls).toContain('revokeObserverCredential')
   })
 
   it('surfaces reconcile failures as warnings without hiding them', async () => {

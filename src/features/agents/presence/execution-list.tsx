@@ -2,13 +2,17 @@
 
 import { useId, useState } from 'react'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
-import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { cn } from '@/lib/utils'
 import {
   formatDuration,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
-import { AgentRow, CurrentTaskLine, ReportMarker } from './agent-row'
+import {
+  AgentRow,
+  agentAccentStyle,
+  CurrentTaskLine,
+  ReportMarker,
+} from './agent-row'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -102,7 +106,15 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
-/** One worker as a quiet inset panel: identity, current task, its own progress and todos. */
+/** Small uppercase section label shared by every worker list. */
+export const SECTION_LABEL =
+  'text-fg-muted text-[11px] font-semibold tracking-[0.06em] uppercase'
+
+/**
+ * One worker as a flat row, never a card: a rail tinted with the agent's brand
+ * accent (strong while live), indented a step per level up to two. The row
+ * carries identity, current task, progress and its own todos.
+ */
 export function WorkerRow({
   execution,
   depth,
@@ -110,6 +122,7 @@ export function WorkerRow({
   onSelect,
   as: Tag = 'li',
   className,
+  rail = true,
 }: {
   execution: PresenceExecution
   depth: number
@@ -117,6 +130,8 @@ export function WorkerRow({
   onSelect?: (id: string) => void
   as?: 'li' | 'div'
   className?: string
+  /** Off when a parent already draws the rail, like the run timeline. */
+  rail?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -124,16 +139,14 @@ export function WorkerRow({
   return (
     <Tag
       data-depth={depth}
-      style={
-        Tag === 'li'
+      data-live={execution.live}
+      style={{
+        ...agentAccentStyle(execution),
+        ...(depth > 0
           ? { marginInlineStart: Math.min(depth, 2) * 12 }
-          : undefined
-      }
-      className={cn(
-        'bg-surface-2/60 rounded-[14px] border p-3',
-        execution.live ? 'border-good/30' : 'border-line',
-        className
-      )}
+          : undefined),
+      }}
+      className={cn('min-w-0', rail && 'agent-rail ps-3', className)}
     >
       <AgentRow
         execution={execution}
@@ -143,7 +156,7 @@ export function WorkerRow({
           onSelect ? (
             <button
               type="button"
-              className="text-left hover:underline"
+              className="text-left [overflow-wrap:anywhere] hover:underline"
               onClick={() => onSelect(execution.id)}
             >
               {execution.title}
@@ -165,7 +178,7 @@ export function WorkerRow({
                 aria-controls={id}
                 aria-label={`${open ? 'Hide' : 'Show'} todos for ${execution.title}`}
                 onClick={() => setOpen(!open)}
-                className="text-fg-muted hover:text-fg focus-visible:outline-info flex size-8 items-center justify-center rounded focus-visible:outline-2"
+                className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-1 flex size-8 items-center justify-center rounded-lg focus-visible:outline-2"
               >
                 <Chevron open={open} />
               </button>
@@ -173,11 +186,16 @@ export function WorkerRow({
           </div>
         }
       />
-      <div className="mt-2.5 space-y-2">
+      <div className="mt-2 space-y-2 ps-10">
         {isFinished(execution) ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-fg-muted text-xs">
-              {finishedLine(execution, now)}
+            <p className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
+              {[
+                execution.outcome?.replaceAll('_', ' '),
+                finishedLine(execution, now),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
             <ReportMarker execution={execution} />
           </div>
@@ -190,24 +208,38 @@ export function WorkerRow({
           }
           live={execution.live}
         />
-        <TaskProgress
-          counts={execution.taskCounts}
-          label={`${execution.title} tasks`}
-        />
+        {execution.assignment?.task ||
+        execution.assignment?.brief ||
+        execution.runtime ? (
+          <p className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
+            {[
+              execution.assignment?.task
+                ? `Task: ${execution.assignment.task.title}`
+                : null,
+              execution.assignment?.brief
+                ? `Brief: ${execution.assignment.brief.title}`
+                : null,
+              execution.runtime
+                ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})`
+                : null,
+              execution.runtime?.accessMode
+                ? `Access: ${execution.runtime.accessMode}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        ) : null}
+        {!isFinished(execution) ? (
+          <TaskProgress
+            counts={execution.taskCounts}
+            label={`${execution.title} tasks`}
+          />
+        ) : null}
       </div>
       {expandable ? (
         <Collapse open={open} id={id}>
-          <div className="pt-3">
-            <div className="text-fg-muted mb-3 flex items-center gap-2 text-xs">
-              {execution.harnessIconKey ? (
-                <AiBrandIcon
-                  iconKey={execution.harnessIconKey}
-                  name={execution.harnessName}
-                  size={16}
-                />
-              ) : null}
-              {execution.harnessName}
-            </div>
+          <div className="ps-10 pt-3">
             <LiveTodos todos={execution.todos} owner={execution} />
           </div>
         </Collapse>
@@ -230,13 +262,13 @@ export function LiveWorkers({
   if (!current.length) return null
   return (
     <section aria-label="Current" data-testid="agent-workers">
-      <h4 className="text-fg-muted mb-2.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
+      <h4 className={cn(SECTION_LABEL, 'mb-3')}>
         Agents{' '}
         <span className="font-normal tracking-normal normal-case">
           · {current.length} open
         </span>
       </h4>
-      <ol className="space-y-2.5">
+      <ol className="space-y-4">
         {executionTree(current).map(({ execution, depth }) => (
           <WorkerRow
             key={execution.id}
@@ -308,13 +340,21 @@ export function EarlierAgents({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={id}
-        className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-8 items-center gap-1 rounded text-xs font-medium focus-visible:outline-2"
+        className={cn(
+          SECTION_LABEL,
+          'hover:text-fg focus-visible:outline-info flex min-h-8 items-center gap-1.5 rounded focus-visible:outline-2'
+        )}
       >
-        Earlier · {finished.length} finished
+        <span>
+          Earlier{' '}
+          <span className="font-normal tracking-normal normal-case">
+            · {finished.length} finished
+          </span>
+        </span>
         <Chevron open={open} />
       </button>
       <Collapse open={open} id={id}>
-        <ol className="space-y-2.5 pt-1">
+        <ol className="space-y-4 pt-3">
           {finished.map((execution) => (
             <FinishedRow
               key={execution.id}
@@ -360,7 +400,7 @@ export function WorkerTimeline({
       data-testid="agent-workers"
       data-layout="timeline"
     >
-      <h4 className="text-fg-muted mb-2 text-xs font-medium">Run timeline</h4>
+      <h4 className={cn(SECTION_LABEL, 'mb-3')}>Run timeline</h4>
       <ol data-testid="worker-timeline">
         {steps.map(({ execution, depth }, index) => {
           const last = index === steps.length - 1
@@ -401,7 +441,8 @@ export function WorkerTimeline({
                 depth={depth}
                 now={now}
                 onSelect={onSelect}
-                className="pt-1.5"
+                rail={false}
+                className="pt-1"
               />
             </li>
           )

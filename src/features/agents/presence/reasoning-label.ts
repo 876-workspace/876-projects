@@ -11,7 +11,9 @@ const REASONING_EFFORT_LABELS: Record<string, string> = {
 
 /** Unknown levels retain their label without pretending to have a rank. */
 export function reasoningEffortOrdinal(value: string): number | undefined {
-  const index = Object.keys(REASONING_EFFORT_LABELS).indexOf(value.trim().toLowerCase())
+  const index = Object.keys(REASONING_EFFORT_LABELS).indexOf(
+    value.trim().toLowerCase()
+  )
   return index < 0 ? undefined : index
 }
 

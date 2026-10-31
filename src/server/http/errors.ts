@@ -2,6 +2,20 @@ import type { HttpStatusCode } from '@876/projects/shared/core/index'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/delegation-mcp-unavailable': {
+    message:
+      'MCP_UNAVAILABLE: the selected host cannot deliver Projects credentials.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'agent-sessions/unfinished-dispatch': {
+    message:
+      'Resolve queued, running, or blocked dispatch items before completing this session.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'agent-sessions/unfinished-children': {
+    message: 'Unfinished child executions require acknowledgement.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'agent-sessions/not-found': {
     message: 'Agent session not found.',
     httpStatus: 404 as HttpStatusCode,
@@ -376,6 +390,10 @@ export const PROJECTS_ERRORS = {
   'projects/invalid-execution-transition': {
     message:
       'This execution status transition is not allowed. A retry requires a new execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/task-already-delegated': {
+    message: 'This task already has a live delegated execution.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/invalid-run-transition': {

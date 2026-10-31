@@ -1,9 +1,12 @@
 import {
   agentSessionState,
+  cleanWorkName,
+  resolveWorkName,
+  summarizeWork,
   type AgentSession,
   type AgentSessionState,
 } from '@876/projects/contracts'
-import { isGenericAgentName, resolvePresenceIdentity } from './identity'
+import { resolvePresenceIdentity } from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
 import type {
@@ -22,6 +25,8 @@ const STATE_MAP: Record<AgentSessionState, PresenceState> = {
   stalled: 'inactive',
   ended: 'ended',
 }
+const GENERIC_ACTIVITY =
+  /^(agent|agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown|untitled work)$/i
 const seconds = (iso: string | null | undefined) =>
   iso ? Date.parse(iso) / 1000 : 0
 
@@ -78,7 +83,7 @@ function toTodos(session: AgentSession): PresenceTodo[] {
     .sort((a, b) => a.position - b.position)
     .map((task) => ({
       id: task.id,
-      title: task.title,
+      title: cleanWorkName(task.title) || task.title,
       workerIds: task.workerExecutions?.map((worker) => worker.id),
       workerStates: Object.fromEntries(
         (task.workerExecutions ?? []).map((worker) => [
@@ -96,39 +101,28 @@ function toTodos(session: AgentSession): PresenceTodo[] {
     }))
 }
 
-/** Assignment title; placeholders and raw ids fall back to the task or role. */
-function assignmentTitle(session: AgentSession): string {
-  const title = session.title?.trim()
-  const raw = [
-    session.identity.model.value,
-    session.identity.harness.value,
-  ].map((value) => value?.trim().toLowerCase())
-  const placeholder = raw.some(
-    (value) => value && title?.toLowerCase() === `${value} session`
-  )
-  // Older servers fell back to "<harness> · <ISSUE-KEY>"; the card already
-  // shows both, so that is a placeholder too.
-  const legacy =
-    title === 'Untitled work' ||
-    Boolean(session.issueKey && title?.endsWith(` · ${session.issueKey}`))
-  if (
-    title &&
-    !placeholder &&
-    !legacy &&
-    !isGenericAgentName(title) &&
-    title.toLowerCase() !== session.identity.role?.toLowerCase() &&
-    !raw.includes(title.toLowerCase())
-  )
-    return title
+/**
+ * Descriptive name. The server resolves it; this re-runs the same shared
+ * resolver so titles from older servers (issue-key prefixes, "<harness> ·
+ * <KEY>", placeholders) still read as a name. Run and parent titles are only
+ * known server-side, so sibling and Run-title de-duplication stays there.
+ */
+function stableTitle(session: AgentSession): string {
   const tasks = [...(session.tasks ?? [])].sort(
     (a, b) => a.position - b.position
   )
-  return (
-    session.currentTask?.trim() ||
-    tasks.find((task) => task.status === 'pending')?.title.trim() ||
-    tasks.findLast((task) => task.status === 'done')?.title.trim() ||
-    'Untitled work'
-  )
+  return resolveWorkName({
+    isRoot:
+      session.parentId === null || session.identity.role === 'orchestrator',
+    sessionTitle: session.title,
+    briefTitle: session.assignment?.brief?.title,
+    taskTitle: session.assignment?.task?.title,
+    currentTask: session.currentTask,
+    pendingTask: tasks.find((task) => task.status === 'pending')?.title,
+    doneTask: tasks.findLast((task) => task.status === 'done')?.title,
+    role: session.identity.role,
+    reserved: [session.identity.model.value, session.identity.harness.value],
+  })
 }
 
 /** A root session is live work only while not ended. */
@@ -165,6 +159,13 @@ export function toPresenceExecution(
   })
   const effort = session.identity.reasoningEffort.value?.trim()
   const todos = toTodos(session)
+  const live = aged === 'active' && state !== 'ended'
+  // While live, the title follows the in-progress task (like Claude Code's
+  // subagent list); ended rows read as the stable name. Generic labels never win.
+  const activity = cleanWorkName(session.currentTask)
+  const activityOk = activity && !GENERIC_ACTIVITY.test(activity)
+  const isWorker =
+    session.parentId !== null && session.identity.role !== 'orchestrator'
   return {
     id: session.id,
     parentId: session.parentId,
@@ -175,13 +176,22 @@ export function toPresenceExecution(
     lastActivityAt: seconds(session.lastActivityAt ?? session.startedAt),
     state,
     // "No progress reported" still has fresh server activity, so it is live.
-    live: aged === 'active' && state !== 'ended',
+    live,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
-    title: assignmentTitle(session),
+    title: isWorker && live && activityOk ? activity : stableTitle(session),
+    stableTitle: stableTitle(session),
+    summary: summarizeWork(
+      session.report?.summary,
+      session.summary,
+      session.note
+    ),
     role: session.identity.role,
+    outcome: session.outcome,
+    assignment: session.assignment,
+    runtime: session.runtime,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
     currentTask:
       session.currentTask ??
@@ -269,6 +279,9 @@ export function toPresenceCard(
     lastActivityAt: own.lastActivityAt,
     executions,
     todos,
+    pendingAccessRequests: (session.accessRequests ?? []).filter(
+      (request) => request.status === 'pending'
+    ),
     taskCounts: {
       total: session.taskCounts.total,
       completed: session.taskCounts.done,

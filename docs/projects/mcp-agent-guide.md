@@ -6,12 +6,24 @@ repository does not duplicate that workflow. `eight76 setup` installs native
 hooks or the OpenCode plugin to point the harness to the server. Codex workers
 also receive a launcher preamble. Delegated workers use the existing execution.
 
+The guidance is a fallback. A user's own instructions (user, `CLAUDE.md`,
+`AGENTS.md`, repo) win, then organization and project guidance from
+`guidance_get`, then these defaults. Hooks inject one short pointer at session
+start (and on compact/resume and subagent start), never on every prompt. Each fact
+is recorded once: Issue comments are for people (questions, decisions, replies);
+PR, branch and state go in development links and Run fields; findings and
+verification go in the Execution Report. Reports list each check as command,
+result, and observed, not-run or could-not-run-here, and never claim an unobserved
+check. The orchestrator owns commits, branches, pushes and merges and reviews
+delegated diffs; workers do not run git write operations unless told to. A plan is
+optional: write one for delegation, multi-module work or an open design decision.
+
 Run `eight76 login --org <organizationId> --project <projectKey>` and
 `eight76 setup` before starting a supported harness. Connection and prompt hooks
 discover identity without starting a Live card or publishing prompt text. The
 first nonempty native todo write in the configured project starts assigned work;
 an explicit `session_start` can claim an Issue before that. Later prompts reuse
-the same bound Execution and record server activity.
+the same bound Execution and record server activity without injecting context.
 Explicit `PROJECTS_PROJECT_ID` or `PROJECTS_PROJECT_KEY` overrides the saved
 project. Hooks need working credentials and API connectivity. Re-run setup after
 upgrading eight76, and review/trust the installed hooks in the harness when required.

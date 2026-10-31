@@ -2,7 +2,10 @@ import { getCurrentSession } from './agent-session-tools.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
-import { effectiveAuthorityRole, requireToolCapability } from './authorization.js'
+import {
+  effectiveAuthorityRole,
+  requireToolCapability,
+} from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, withToolErrorBoundary, type ToolResult } from './format.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
@@ -67,6 +70,68 @@ export function withToolAuthorization(
                 }
                 const policy = MCP_TOOL_POLICY[name]
                 if (
+                  config.principal &&
+                  Math.floor(Date.now() / 1000) >= config.principal.expiresAt
+                )
+                  return toolError({
+                    code: 'auth/credential-expired',
+                    message: 'The delegation credential has expired.',
+                  })
+                const explainDenial = (result: ToolResult): ToolResult => {
+                  const principal = config.principal
+                  const denial = (
+                    result.structuredContent as
+                      | {
+                          error?: {
+                            code?: string
+                            message?: string
+                            details?: unknown
+                          }
+                        }
+                      | undefined
+                  )?.error
+                  if (
+                    !principal ||
+                    !denial ||
+                    ![
+                      'auth/forbidden-capability',
+                      'projects/forbidden',
+                    ].includes(denial.code ?? '') ||
+                    denial.details
+                  )
+                    return result
+                  const input =
+                    args[0] && typeof args[0] === 'object'
+                      ? (args[0] as Record<string, unknown>)
+                      : {}
+                  return toolError({
+                    code: denial.code!,
+                    message:
+                      denial.message ??
+                      'The delegated credential cannot perform this operation.',
+                    details: {
+                      operation: name,
+                      resource:
+                        input.issue ??
+                        input.issueId ??
+                        input.ref ??
+                        input.execution ??
+                        input.run ??
+                        name,
+                      missingScope: policy?.capability ?? name,
+                      currentScope: {
+                        ...principal.grant,
+                        readIssueIds: principal.readIssueIds ?? [],
+                        extraIssueGrants: principal.extraIssueGrants ?? [],
+                        capabilities: principal.capabilities,
+                        role: principal.role,
+                      },
+                    },
+                    nextAction:
+                      'Call access_request with the associated issue and continue independent work.',
+                  })
+                }
+                if (
                   !policy &&
                   effectiveAuthorityRole(config) !== 'orchestrator'
                 )
@@ -74,13 +139,56 @@ export function withToolAuthorization(
                     code: 'auth/forbidden-capability',
                     message: 'This tool has no delegated authority policy.',
                   })
-                if (policy) {
+                if (
+                  policy &&
+                  !(
+                    config.principal?.scopeVersion === 2 &&
+                    ['access_request', 'access_request_get'].includes(name)
+                  )
+                ) {
                   const denied = requireToolCapability(
                     config,
                     policy.capability,
                     policy.access
                   )
-                  if (denied) return denied
+                  if (denied) {
+                    if (!config.principal) return denied
+                    const denial = (
+                      denied.structuredContent as
+                        | { error?: { code?: string; message?: string } }
+                        | undefined
+                    )?.error
+                    if (denial?.code !== 'auth/forbidden-capability')
+                      return denied
+                    const input =
+                      args[0] && typeof args[0] === 'object'
+                        ? (args[0] as Record<string, unknown>)
+                        : {}
+                    return toolError({
+                      code: 'auth/forbidden-capability',
+                      message: `The delegated credential cannot perform ${name}: ${denial.message ?? 'outside the delegated subset'}.`,
+                      details: {
+                        operation: name,
+                        resource:
+                          input.issue ??
+                          input.ref ??
+                          input.execution ??
+                          input.run ??
+                          name,
+                        missingScope: policy.capability,
+                        currentScope: {
+                          ...config.principal.grant,
+                          readIssueIds: config.principal.readIssueIds ?? [],
+                          extraIssueGrants:
+                            config.principal.extraIssueGrants ?? [],
+                          capabilities: config.principal.capabilities,
+                          role: config.principal.role,
+                        },
+                      },
+                      nextAction:
+                        'Call access_request with the associated issue and continue independent work.',
+                    })
+                  }
                 }
                 const boundExecutionId =
                   config.principal?.grant.executionId ?? callerExecutionId()
@@ -120,8 +228,8 @@ export function withToolAuthorization(
                   name,
                   args[0]
                 )
-                if (workDenied) return workDenied
-                const result = await handler(...args)
+                if (workDenied) return explainDenial(workDenied)
+                const result = explainDenial(await handler(...args))
                 if (
                   (config.profile ?? 'agent') === 'agent' ||
                   config.profile === 'worker' ||
@@ -140,7 +248,11 @@ export function withToolAuthorization(
                       !getCurrentSession() &&
                       !config.principal?.grant.executionId &&
                       !callerExecutionId() &&
-                      !['session_update', 'session_end', 'execution_report_submit'].includes(name)
+                      ![
+                        'session_update',
+                        'session_end',
+                        'execution_report_submit',
+                      ].includes(name)
                   )
                 }
                 const root = (

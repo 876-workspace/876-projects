@@ -10,6 +10,7 @@ import { setServiceAuthenticatorForTests } from '../http/scoped-auth.js'
 
 vi.mock('../platform/workspace-membership.js', () => ({
   isWorkspaceMember: vi.fn(async () => true),
+  isWorkspaceAdmin: vi.fn(async () => false),
 }))
 
 // Domain route tests start with the product's enabled default capability set.

@@ -261,7 +261,10 @@ function writeScopeError(): ToolResult {
  */
 function requireAssignedIssue(
   config: Config,
-  capability: 'issue.comment.write' | 'development_link.create.assigned',
+  capability:
+    | 'issue.comment.write'
+    | 'development_link.create.assigned'
+    | 'issue.transition.assigned',
   issue: { id: string; identifier: string }
 ): ToolResult | null {
   const byId = requireWriteCapability(config, capability, {
@@ -1102,8 +1105,6 @@ export async function handleIssueUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  const issueAuthz = requireWriteCapability(config, 'issue.update')
-  if (issueAuthz) return issueAuthz
   const parsed = issueUpdateSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -1113,6 +1114,55 @@ export async function handleIssueUpdate(
         .join(', '),
     })
 
+  const worker = effectiveAuthorityRole(config) !== 'orchestrator'
+  if (worker) {
+    if (
+      !parsed.data.status ||
+      Object.keys(parsed.data).some(
+        (key) => !['issue', 'status', 'expectedRevision'].includes(key)
+      )
+    )
+      return toolError({
+        code: 'auth/forbidden-capability',
+        message:
+          'Workers may only transition their assigned issue to in_progress or in_review.',
+      })
+    const issue = await client.issues.retrieve(
+      config.organizationId,
+      parsed.data.issue
+    )
+    if (issue.error) return toolError(issue.error)
+    if (
+      !['in_progress', 'in_review'].includes(parsed.data.status) &&
+      !config.principal?.extraIssueGrants?.some(
+        (grant) =>
+          grant.issueId === issue.data.id &&
+          grant.capability === 'issue.transition'
+      )
+    )
+      return toolError({
+        code: 'auth/forbidden-capability',
+        message:
+          'An explicit issue.transition grant is required for this status.',
+      })
+    const authz = requireAssignedIssue(
+      config,
+      'issue.transition.assigned',
+      issue.data
+    )
+    if (authz) return authz
+  } else {
+    const statusOnly =
+      parsed.data.status !== undefined &&
+      Object.keys(parsed.data).every((key) =>
+        ['issue', 'status', 'expectedRevision'].includes(key)
+      )
+    const authz = requireWriteCapability(
+      config,
+      statusOnly ? 'issue.transition' : 'issue.update'
+    )
+    if (authz) return authz
+  }
   const input: UpdateIssueInput = {}
   if (parsed.data.title !== undefined) input.title = parsed.data.title
   if (parsed.data.summary !== undefined) input.summary = parsed.data.summary
@@ -1135,7 +1185,7 @@ export async function handleIssueUpdate(
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (parsed.data.expectedRevision !== undefined)
     input.expectedRevision = parsed.data.expectedRevision
-  if (config.defaultUserId) input.actorUserId = config.defaultUserId
+  if (!worker && config.defaultUserId) input.actorUserId = config.defaultUserId
   if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
     const parent = await client.issues.retrieve(
       config.organizationId,
@@ -3445,9 +3495,18 @@ export async function handleExecutionReportsList(
 ): Promise<ToolResult> {
   const parsed = executionReportsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const runId =
+    config.principal?.scopeVersion === 2
+      ? config.principal.grant.runId
+      : undefined
+  if (runId && parsed.data.runId && parsed.data.runId !== runId)
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message: 'Run is outside the delegated scope.',
+    })
   const result = await client.delivery.reports.list(
     config.organizationId,
-    parsed.data
+    runId ? { ...parsed.data, runId } : parsed.data
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatExecutionReportList(result.data), {
