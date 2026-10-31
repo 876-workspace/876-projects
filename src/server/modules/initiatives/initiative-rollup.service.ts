@@ -123,8 +123,7 @@ export async function getInitiativeRollups(
     let unknown = 0
     let canceled = 0
     let finished = 0
-    let doneIssues = 0
-    let totalIssues = 0
+    let ratioSum = 0
     const onProjectHealth = { onTrack: 0, atRisk: 0, offTrack: 0, noUpdate: 0 }
     const rates: InitiativeRollup['completionRatePerWeek'] = []
 
@@ -138,8 +137,7 @@ export async function getInitiativeRollups(
       const work = progress.get(projectId)?.work
       if (work && work.total > 0) {
         measurable++
-        doneIssues += work.completed
-        totalIssues += work.total
+        ratioSum += work.completed / work.total
       } else unknown++
       if (status === 'active') {
         const value = health.get(projectId)
@@ -165,9 +163,8 @@ export async function getInitiativeRollups(
       generatedAt,
       initiativeCount: members.size,
       percentage:
-        measurable > 0 && totalIssues > 0
-          ? Math.round((doneIssues / totalIssues) * 10_000) / 100
-          : null,
+        // Projects weigh equally, so one large Project cannot hide the others.
+        measurable > 0 ? Math.round((ratioSum / measurable) * 10_000) / 100 : null,
       measurableProjects: measurable,
       completedProjects: finished,
       canceledProjects: canceled,

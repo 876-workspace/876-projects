@@ -390,6 +390,22 @@ describe.runIf(enabled)('Initiatives in PostgreSQL', () => {
       ).toBe(0.25)
     })
 
+    it('weighs Projects equally rather than by Issue count', async () => {
+      const parent = await make('Equal weight')
+      const small = await project(tenantA)
+      const large = await project(tenantA)
+      await issue(tenantA, small, 'completed', now - 86_400)
+      for (let index = 0; index < 9; index++)
+        await issue(tenantA, large, 'backlog')
+      await links.attachProject(orgA, parent.id, { projectId: small })
+      await links.attachProject(orgA, parent.id, { projectId: large })
+
+      const rollup = (await getInitiativeRollups(tenantA, [parent.id])).get(
+        parent.id
+      )!
+      expect(rollup.percentage).toBe(50)
+    })
+
     it('does not complete an Initiative at 100%', async () => {
       const row = await make('Hundred', undefined)
       await service.update(orgA, row.id, { status: 'active' })
