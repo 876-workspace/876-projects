@@ -14,7 +14,10 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ['src/server/modules/projects/__tests__/*.integration.test.ts'],
+    include: [
+      'src/server/modules/projects/__tests__/*.integration.test.ts',
+      'src/server/modules/coordination/__tests__/draft-context.integration.test.ts',
+    ],
     maxWorkers: 1,
     testTimeout: 60_000,
     hookTimeout: 60_000,

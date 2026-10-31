@@ -215,6 +215,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           projectId,
           issueId,
           number: 1,
+          targets: [],
           title: 'Run 1 for EVID-1',
           status: 'completed',
           result: 'succeeded',

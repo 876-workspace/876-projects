@@ -1,3 +1,4 @@
+import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -36,7 +37,7 @@ export async function listDependencies(
     return { data: null, error: getError('projects/project-not-found') }
 
   const { blockers, blocking } = await repository.listDependenciesForProject(
-    projectsRepo.prisma,
+    prisma,
     tenant.id,
     project.id
   )

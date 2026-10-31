@@ -55,6 +55,7 @@ export const ENTITY_PREFIXES = {
   issueRelation: 'isr_',
   issueDependency: 'isd_',
   projectDependency: 'prjdep_',
+  reconciliationObligation: 'recobl_',
   projectBaseline: 'prjbl_',
   projectBaselineItem: 'prjbli_',
   projectEvent: 'prjev_',

@@ -185,7 +185,9 @@ export async function list(
   const hasMore = rows.length > limit
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeInitiative),
+      items: (hasMore ? rows.slice(0, limit) : rows).map((row) =>
+        serializeInitiative(row)
+      ),
       hasMore,
       totalCount: await repository.count(tenantId, filters),
     },
@@ -422,7 +424,9 @@ export async function listChildren(
   const hasMore = rows.length > limit
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeInitiative),
+      items: (hasMore ? rows.slice(0, limit) : rows).map((row) =>
+        serializeInitiative(row)
+      ),
       hasMore,
       totalCount: null,
     },
