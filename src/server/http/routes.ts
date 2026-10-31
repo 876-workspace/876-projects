@@ -64,6 +64,10 @@ import { createActivityRouter } from '../modules/collaboration/activity.routes.j
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import {
+  createInitiativesRouter,
+  createProjectInitiativesRouter,
+} from '../modules/initiatives/index.js'
+import {
   createResourcePinsRouter,
   createSavedViewsRouter,
   createStatusUpdatesRouter,
@@ -200,6 +204,22 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/resources',
     createResourcePinsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/initiatives/:projectId/updates',
+    createStatusUpdatesRouter('initiative')
+  )
+  router.use(
+    '/v1/organizations/:organizationId/initiatives/:projectId/resources',
+    createResourcePinsRouter('initiative')
+  )
+  router.use(
+    '/v1/organizations/:organizationId/initiatives',
+    createInitiativesRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/initiatives',
+    createProjectInitiativesRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/views',

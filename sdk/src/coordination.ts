@@ -202,13 +202,20 @@ export const projectViewFilterSchema = z.strictObject({
 })
 export type ProjectViewFilter = z.infer<typeof projectViewFilterSchema>
 
-/** Minimal Initiative list filter. */
+/** Initiative list filter: the fields the list endpoint accepts. */
 export const initiativeViewFilterSchema = z.strictObject({
   v: z.literal(SAVED_VIEW_FILTER_VERSION),
   status: filterStrings.optional(),
   health: filterStrings.optional(),
+  priority: filterStrings.optional(),
   ownerUserId: filterStrings.optional(),
+  /** Lead Team ids. `teamId` is the earlier name and means the same. */
+  leadTeamId: filterStrings.optional(),
   teamId: filterStrings.optional(),
+  labelId: filterStrings.optional(),
+  /** Unix seconds; the target date must fall inside the range. */
+  targetDateFrom: z.number().int().optional(),
+  targetDateTo: z.number().int().optional(),
   q: z.string().trim().max(200).optional(),
 })
 export type InitiativeViewFilter = z.infer<typeof initiativeViewFilterSchema>

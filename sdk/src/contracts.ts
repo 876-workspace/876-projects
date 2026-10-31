@@ -698,6 +698,7 @@ export type {
 export * from './layout-rules.js'
 export * from './goal-details.js'
 export * from './coordination.js'
+export * from './initiatives.js'
 export * from './home-dashboard.js'
 export type {
   RunStatus,

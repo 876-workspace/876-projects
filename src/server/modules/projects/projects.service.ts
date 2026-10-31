@@ -634,6 +634,19 @@ export async function update(
   return { data: serializeProject(outcome.row, undefined, values), error: null }
 }
 
+/**
+ * Removes a Project that was created moments ago by a flow that then failed
+ * (for example Create-Project-from-Initiative). Not a user-facing delete: it
+ * ignores DELETION_MODE because the Project holds no data yet.
+ */
+export async function discardNewProject(
+  tenantId: string,
+  projectId: string
+): Promise<void> {
+  await labels.deleteEntityLabels(tenantId, 'project', projectId)
+  await repository.hardDelete(tenantId, projectId)
+}
+
 export async function remove(
   organizationId: string,
   projectId: string,

@@ -4,7 +4,6 @@ import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
-import * as discussions from '../discussions/index.js'
 import type {
   CreateStatusUpdateBody,
   CreateStatusUpdateCommentBody,
@@ -27,9 +26,12 @@ import {
 } from './coordination.serializers.js'
 import {
   NO_SIGNAL_HEALTH,
+  recordSubjectUpdatePublished,
   resolveSubject,
+  resolveSubjectActor,
   setSubjectHealth,
   type CoordinationSubject,
+  type CoordinationSubjectType,
 } from './coordination.subject.js'
 import { tenantFor } from './coordination.tenant.js'
 
@@ -71,11 +73,12 @@ function requestKey(
 
 async function resolveProjectSubject(
   organizationId: string,
-  projectRef: string
+  projectRef: string,
+  type: CoordinationSubjectType = 'project'
 ) {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { error: tenant.error }
-  const resolved = await resolveSubject(tenant.tenantId, 'project', projectRef)
+  const resolved = await resolveSubject(tenant.tenantId, type, projectRef)
   if (resolved.error) return { error: resolved.error }
   return { tenantId: tenant.tenantId, subject: resolved.subject }
 }
@@ -97,7 +100,8 @@ export async function listUpdates(
   organizationId: string,
   projectRef: string,
   query: ListUpdatesQuery,
-  viewer: CoordinationViewer
+  viewer: CoordinationViewer,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<Page<SerializedStatusUpdate>>> {
   const drafts = query.drafts === 'true'
   if (drafts && !canEditProjects(viewer))
@@ -107,7 +111,7 @@ export async function listUpdates(
         description: 'Listing drafts requires projects.edit.',
       }),
     }
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listStatusUpdates(
@@ -130,9 +134,10 @@ export async function listUpdates(
 export async function retrieveUpdate(
   organizationId: string,
   projectRef: string,
-  updateId: string
+  updateId: string,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedStatusUpdate>> {
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const row = await repository.findStatusUpdate(
     ctx.tenantId,
@@ -148,9 +153,10 @@ export async function retrieveUpdate(
 export async function createUpdate(
   organizationId: string,
   projectRef: string,
-  body: CreateStatusUpdateBody
+  body: CreateStatusUpdateBody,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedStatusUpdate>> {
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const { tenantId, subject } = ctx
   const key = requestKey(tenantId, `update:${subject.type}:${subject.id}`, body)
@@ -161,9 +167,10 @@ export async function createUpdate(
 
   const content = resolveContent(body)
   if (content.error) return { data: null, error: content.error }
-  const actor = await discussions.resolveActor(
+  const actor = await resolveSubjectActor(
     organizationId,
-    subject.projectId,
+    tenantId,
+    subject,
     body
   )
   if (actor.error) return { data: null, error: actor.error }
@@ -197,7 +204,16 @@ export async function createUpdate(
         publishedByUserId: publishes ? (body.authorUserId ?? null) : null,
         createdAt: timestamp,
       })
-      if (publishes) await setSubjectHealth(tx, tenantId, subject, body.health)
+      if (publishes) {
+        await setSubjectHealth(tx, tenantId, subject, body.health)
+        await recordSubjectUpdatePublished(
+          tx,
+          tenantId,
+          subject,
+          row,
+          body.authorUserId ?? null
+        )
+      }
       return row
     })
     return { data: serializeStatusUpdate(created), error: null }
@@ -213,9 +229,10 @@ export async function editUpdate(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  body: UpdateStatusUpdateBody
+  body: UpdateStatusUpdateBody,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedStatusUpdate>> {
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const { tenantId, subject } = ctx
   const editsContent =
@@ -273,9 +290,10 @@ export async function publishUpdate(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  publishedByUserId: string | null
+  publishedByUserId: string | null,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedStatusUpdate>> {
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const { tenantId, subject } = ctx
   const found = await repository.findStatusUpdate(
@@ -319,6 +337,13 @@ export async function publishUpdate(
       progress,
     })
     await setSubjectHealth(tx, tenantId, subject, published.health)
+    await recordSubjectUpdatePublished(
+      tx,
+      tenantId,
+      subject,
+      published,
+      publishedByUserId
+    )
     return published
   })
   if (!row)
@@ -329,9 +354,10 @@ export async function publishUpdate(
 export async function removeUpdate(
   organizationId: string,
   projectRef: string,
-  updateId: string
+  updateId: string,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<Tombstone>> {
-  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
   const { tenantId, subject } = ctx
   const timestamp = now()
@@ -388,9 +414,10 @@ export async function listComments(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  query: ListPageQuery
+  query: ListPageQuery,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<Page<SerializedStatusUpdateComment>>> {
-  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  const found = await retrieveUpdate(organizationId, projectRef, updateId, type)
   if (found.error) return { data: null, error: found.error }
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listStatusUpdateComments(
@@ -415,9 +442,10 @@ export async function createComment(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  body: CreateStatusUpdateCommentBody
+  body: CreateStatusUpdateCommentBody,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedStatusUpdateComment>> {
-  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  const found = await retrieveUpdate(organizationId, projectRef, updateId, type)
   if (found.error) return { data: null, error: found.error }
   const tenantId = found.data.tenantId
   const key = requestKey(tenantId, `comment:${updateId}`, body)
@@ -436,9 +464,12 @@ export async function createComment(
         description: 'A comment requires a body.',
       }),
     }
-  const actor = await discussions.resolveActor(
+  const subjectResolved = await resolveSubject(tenantId, type, found.data.subjectId)
+  if (subjectResolved.error) return { data: null, error: subjectResolved.error }
+  const actor = await resolveSubjectActor(
     organizationId,
-    found.data.subjectId,
+    tenantId,
+    subjectResolved.subject,
     body
   )
   if (actor.error) return { data: null, error: actor.error }
@@ -470,9 +501,10 @@ export async function removeComment(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  commentId: string
+  commentId: string,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<Tombstone>> {
-  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  const found = await retrieveUpdate(organizationId, projectRef, updateId, type)
   if (found.error) return { data: null, error: found.error }
   const comment = await repository.retrieveStatusUpdateComment(
     found.data.tenantId,

@@ -1185,6 +1185,35 @@ export const PROJECTS_ERRORS = {
     message: 'The notification could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/initiative-not-found': {
+    message: 'Initiative not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/initiative-revision-conflict': {
+    message:
+      'This initiative changed while it was being edited. Reload it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-parent-cycle': {
+    message: 'An initiative cannot be moved under itself or its descendants.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-depth-exceeded': {
+    message: 'Initiatives can be nested at most five levels deep.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/initiative-project-already-attached': {
+    message: 'This project is already attached to the initiative.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-project-not-attached': {
+    message: 'This project is not attached to the initiative.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/invalid-initiative-owner': {
+    message: 'The owner must be an active Projects user.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/subject-not-supported': {
     message: 'This subject type is not supported yet.',
     httpStatus: 422 as HttpStatusCode,

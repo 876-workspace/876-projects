@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+import { initiativeSummarySchema } from './initiatives.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
   briefKindSchema,
@@ -595,6 +596,7 @@ export const projectOverviewSchema = z.object({
   ),
   labels: z.array(labelSchema),
   progress: projectProgressSchema,
+  initiatives: z.array(initiativeSummarySchema).default([]),
   recentActivity: z.array(
     z.object({
       id: z.string(),
@@ -611,6 +613,7 @@ export const projectOverviewSchema = z.object({
     members: z.number(),
     collaborators: z.number(),
     labels: z.number(),
+    initiatives: z.number().default(0),
   }),
 })
 export type ProjectOverview = z.infer<typeof projectOverviewSchema>
