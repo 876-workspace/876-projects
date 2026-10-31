@@ -512,6 +512,7 @@ export const softwareSeedResultSchema = z.strictObject({
 export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>
 
 export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
+export type SerializedEntity = SoftwareEntity
 export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>
 export type SoftwareEntityInput = z.infer<typeof softwareEntityInputSchema>
 export type SoftwareRelationInput = z.infer<typeof softwareRelationInputSchema>

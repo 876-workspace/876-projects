@@ -170,7 +170,7 @@ async function progressChunk(
     if (!target) continue
     const bucket = workBucket(category.get(row.workflowStateId))
     const n = row._count._all
-    const estimate = row._sum.estimate ?? 0
+    const estimate = row._sum?.estimate ?? 0
     target.work[bucket] += n
     if (bucket === 'canceled') continue
     target.work.total += n
@@ -475,8 +475,10 @@ export async function getProjectProgressDrilldown(
       prisma.reconciliationObligation.count({ where: obligationWhere }),
       listActiveUnits(tenantId, projectId, pageUnit, take),
     ])
-    const pages = units.rows
-    count = obligationTotal + units.total
+    const pages = Array.isArray(units) ? units : (units?.rows ?? [])
+    count =
+      obligationTotal +
+      (Array.isArray(units) ? units.length : (units?.total ?? 0))
     items = [
       ...obligations.map((row): ProgressDrilldownItem => ({
         kind: 'reconciliation-obligation',

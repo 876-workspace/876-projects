@@ -76,6 +76,9 @@ export const projects = {
   get resourcePins() {
     return getServiceClient().resourcePins
   },
+  get savedViews() {
+    return getServiceClient().savedViews
+  },
   get projectTeams() {
     return getServiceClient().projectTeams
   },

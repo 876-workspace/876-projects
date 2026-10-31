@@ -13,6 +13,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as customFields from '../custom-fields/index.js'
+import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
 import * as tenants from '../tenants/index.js'
 import { getProjectProgressMany } from './project-progress.service.js'
 import {
@@ -202,8 +203,7 @@ export async function listPortfolioProjects(
   }
 
   const projectIds = projectRows.map((r) => r.id)
-  const issuesModule = await import('../issues/index.js')
-  const sampleBlockedWhere = issuesModule.openBlockedProjectIssuesWhere(
+  const sampleBlockedWhere = openBlockedProjectIssuesWhere(
     tenantId,
     projectIds[0]!
   )

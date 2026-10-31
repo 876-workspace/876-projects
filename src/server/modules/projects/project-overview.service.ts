@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import * as customFields from '../custom-fields/index.js'
+import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
 import { getProjectProgress } from './project-progress.service.js'
@@ -147,12 +148,9 @@ export async function getProjectOverview(
         OVERVIEW_LIMITS.initiatives
       )
     ),
-    // Dynamic import: issues depends on this module.
-    import('../issues/index.js').then((issues) =>
-      prisma.issue.count({
-        where: issues.openBlockedProjectIssuesWhere(tenantId, row.id),
-      })
-    ),
+    prisma.issue.count({
+      where: openBlockedProjectIssuesWhere(tenantId, row.id),
+    }),
   ])
 
   return {

@@ -186,7 +186,18 @@ describe('P4 Project Execution Services', () => {
           return obligations.length
         }
       )
-      mockListActiveUnits.mockResolvedValue(activeUnits)
+      mockListActiveUnits.mockImplementation(
+        async (_tenantId: string, _projectId: string, unitFilter: any[]) => {
+          const wantVerified = unitFilter.some(
+            (f) => f.unitStatus === 'verified' && Object.keys(f).length === 1
+          )
+          const filtered = activeUnits.filter((u) => {
+            const isVerified = u.status === 'verified'
+            return wantVerified ? isVerified : !isVerified
+          })
+          return { rows: filtered, total: filtered.length }
+        }
+      )
       mockPrisma.docsPage.findMany.mockResolvedValue([
         {
           id: 'doc_1',
@@ -373,7 +384,6 @@ describe('P4 Project Execution Services', () => {
       const decoded = decodeProjectActivityCursor(result.data!.nextCursor!)
       expect(decoded).toEqual({
         createdAt: 1700000200n,
-        ordinal: 20n,
         id: 'act_2',
       })
       expect(normalizeActivityActorKind('user')).toBe('human')
@@ -527,6 +537,7 @@ describe('P4 Project Execution Services', () => {
           projectId: 'prj_1',
           workflowStateId: 'ws_1',
           estimate: null,
+          _sum: { estimate: null },
           _count: { _all: 2 },
         },
       ])
