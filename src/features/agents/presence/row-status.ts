@@ -31,10 +31,15 @@ const ATTENTION_REASONS: readonly AgentEndReason[] = [
 ]
 
 export function didRealWork(execution: PresenceExecution, now: number) {
+  const isUntitled = /^(untitled work|untitled)$/i.test(
+    (execution.title ?? '').trim()
+  )
   const end = execution.finishedAt ?? now
+  const durationWork =
+    !isUntitled && end - execution.startedAt >= QUIET_MAX_SECONDS
   return (
     Boolean(execution.report) ||
-    end - execution.startedAt >= QUIET_MAX_SECONDS ||
+    durationWork ||
     execution.taskCounts.completed > 0 ||
     (execution.changedPathCount ?? 0) > 0
   )

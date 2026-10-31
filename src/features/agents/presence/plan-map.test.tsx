@@ -160,4 +160,33 @@ describe('PlanMap', () => {
     const visible = seen.join(' ')
     expect(visible).not.toMatch(/pending|in progress|in-progress/i)
   })
+  it('shows worker status on the task row when all workers ended and does not keep the step looking active', () => {
+    render(
+      <PlanMap
+        now={100}
+        todos={[
+          {
+            id: 'task-1',
+            title: 'Wired API',
+            status: 'in-progress',
+            workerIds: ['w1'],
+          },
+        ]}
+        workers={[
+          worker('w1', {
+            state: 'ended',
+            live: false,
+            outcome: 'failed',
+            endReason: { reason: 'usage-limit', detail: 'Rate limit' },
+            finishedAt: 50,
+          }),
+        ]}
+        attempts={[]}
+      />
+    )
+    expect(screen.getByTestId('step-worker-status')).toHaveTextContent(
+      'Worker ended: Stopped: usage limit reached'
+    )
+    expect(screen.getByText('(No worker running)')).toBeInTheDocument()
+  })
 })

@@ -52,6 +52,8 @@ describe('rowStatus', () => {
     ['canceled with work', { outcome: 'cancelled' }, 'quiet', 'Canceled'],
     ['old row: no outcome, final report', { report: { title: 'r', status: 'final' } }, 'done', 'Done'],
     ['old row: no outcome, long, no report', {}, 'done-no-report', 'Ended, no final report'],
+    ['untitled work row with no report or tasks goes to quiet', { title: 'Untitled work' }, 'quiet', 'Stopped early'],
+    ['untitled work auto-ended goes to quiet Discontinued', { title: 'Untitled work', autoEnded: true, outcome: 'cancelled' }, 'quiet', 'Discontinued'],
   ] as const)('%s', (_n, patch, kind, label) => {
     const s = rowStatus(exec(patch as Partial<PresenceExecution>), NOW)
     expect(s.kind).toBe(kind)
