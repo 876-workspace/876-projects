@@ -261,7 +261,9 @@ export function UpdateCard({
   const when = update.publishedAt ?? update.createdAt
   const health = presentHealth(update.health, when, now)
 
-  async function run(action: () => ReturnType<typeof projectOverviewClient.publishUpdate>) {
+  async function run(
+    action: () => Promise<{ error: { message: string } | null }>
+  ) {
     setPending(true)
     setError(null)
     const result = await action()
@@ -375,12 +377,8 @@ export function UpdateCard({
               disabled={pending}
               onClick={async () => {
                 if (
-                  await run(
-                    () =>
-                      projectOverviewClient.deleteUpdate(
-                        projectId,
-                        update.id
-                      ) as ReturnType<typeof projectOverviewClient.publishUpdate>
+                  await run(() =>
+                    projectOverviewClient.deleteUpdate(projectId, update.id)
                   )
                 )
                   setConfirmDelete(false)
