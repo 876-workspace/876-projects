@@ -277,6 +277,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   workspace_get: orchestratorRead('projects.read'),
   projects_list: orchestratorRead('projects.read'),
   project_get: orchestratorRead('projects.read'),
+  project_overview_get: orchestratorRead('projects.read'),
   issues_list: withAgent(orchestratorRead('issue.read')),
   issue_dependencies_list: orchestratorRead('issue.read'),
   plans_list: orchestratorRead('documentation.read'),

@@ -104,6 +104,7 @@ import {
   handleGoalGet,
   handleProjectCreate,
   handleProjectGet,
+  handleProjectOverviewGet,
   handleProjectsList,
   handleProjectUpdate,
   handleRepositoriesCreate,
@@ -272,6 +273,8 @@ import {
   projectCreateSchema,
   projectGetOutputSchema,
   projectGetSchema,
+  projectOverviewGetOutputSchema,
+  projectOverviewGetSchema,
   projectsListOutputSchema,
   projectsListSchema,
   projectUpdateOutputSchema,
@@ -398,6 +401,20 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleProjectGet(client, config, args))
+  )
+
+  server.registerTool(
+    'project_overview_get',
+    {
+      description:
+        'Retrieve a project overview by ID or key: project fields, teams, members, labels, derived progress (Work, Runs, Verification, Documentation; ratio is null when there is nothing to measure), recent activity and the true totals behind each bounded list.',
+      inputSchema: projectOverviewGetSchema,
+      outputSchema: projectOverviewGetOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleProjectOverviewGet(client, config, args)
+    )
   )
 
   // 4. project_create

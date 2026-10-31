@@ -28,6 +28,7 @@ import {
   handleGoalGet,
   handleProjectCreate,
   handleProjectGet,
+  handleProjectOverviewGet,
   handleProjectsList,
   handleProjectUpdate,
   handleWorkspaceGet,
@@ -1500,6 +1501,68 @@ describe('handlers', () => {
     })
     expect(retrieveSpy).toHaveBeenCalledWith('org_test_123', 'prj_console')
     expect(result.isError).toBeUndefined()
+  })
+
+  it('project_overview_get resolves a key and returns the overview', async () => {
+    vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
+      data: {
+        object: 'list',
+        data: [mockProject],
+        has_more: false,
+        total_count: 1,
+        url: '/projects',
+      },
+      error: null,
+    })
+    const overview = {
+      object: 'projects.project-overview' as const,
+      schemaVersion: 1 as const,
+      project: mockProject,
+      teams: [],
+      members: [],
+      collaborators: [],
+      labels: [],
+      progress: {
+        object: 'projects.project-progress' as const,
+        schemaVersion: 1 as const,
+        projectId: mockProject.id,
+        generatedAt: 1,
+        work: {
+          total: 0,
+          completed: 0,
+          started: 0,
+          notStarted: 0,
+          canceled: 0,
+          countRatio: null,
+          estimate: { total: 0, completed: 0, unestimated: 0, ratio: null },
+        },
+        runs: { active: 0, completed: 0, failed: 0 },
+        verification: {
+          verified: 0,
+          pending: 0,
+          failed: 0,
+          checks: { verified: 0, pending: 0, failed: 0, skipped: 0 },
+          criteria: { verified: 0, pending: 0, failed: 0 },
+        },
+        documentation: { current: 0, pending: 0 },
+      },
+      recentActivity: [],
+      totals: { teams: 0, members: 0, collaborators: 0, labels: 0 },
+    }
+    const overviewSpy = vi
+      .spyOn(client.projects, 'overview')
+      .mockResolvedValueOnce({ data: overview, error: null })
+
+    const result = await handleProjectOverviewGet(client, config, {
+      project: 'CONSOLE',
+    })
+
+    expect(overviewSpy).toHaveBeenCalledWith('org_test_123', 'prj_console')
+    expect(result.isError).toBeUndefined()
+    expect(result.structuredContent).toEqual({ overview })
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('Work: 0/0 done (no data)'),
+    })
   })
 
   it('projects_list forwards project filters', async () => {

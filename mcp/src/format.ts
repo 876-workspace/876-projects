@@ -31,6 +31,7 @@ import type {
   Label,
   LabelList,
   Project,
+  ProjectOverview,
   ProjectList,
   ProjectTemplate,
   RecordAttachment,
@@ -155,6 +156,31 @@ export function formatIssue(issue: Issue): string {
     lines.push(`\nDescription:\n${issue.description}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
+  return lines.join('\n')
+}
+
+const ratioText = (ratio: number | null) =>
+  ratio === null ? 'no data' : `${Math.round(ratio * 100)}%`
+
+export function formatProjectOverview(overview: ProjectOverview): string {
+  const { project, progress, totals } = overview
+  const { work, runs, verification, documentation } = progress
+  const lines = [
+    formatProject(project),
+    `Revision: ${project.revision}`,
+    `Priority: ${project.priority}`,
+    `Work: ${work.completed}/${work.total} done (${ratioText(work.countRatio)}); ${work.started} started, ${work.notStarted} not started, ${work.canceled} canceled (excluded)`,
+    `Runs: ${runs.active} active, ${runs.completed} completed, ${runs.failed} failed`,
+    `Verification: ${verification.verified} verified, ${verification.pending} pending, ${verification.failed} failed`,
+    `Documentation: ${documentation.current} current, ${documentation.pending} pending`,
+    `Teams: ${overview.teams.map((team) => `${team.key}${team.role === 'lead' ? ' (lead)' : ''}`).join(', ') || 'none'}${totals.teams > overview.teams.length ? ` (+${totals.teams - overview.teams.length} more)` : ''}`,
+    `Labels: ${overview.labels.map((label) => label.name).join(', ') || 'none'}`,
+  ]
+  if (overview.recentActivity.length > 0) {
+    lines.push('Recent activity:')
+    for (const event of overview.recentActivity)
+      lines.push(`  ${event.eventType} (${event.actorType})`)
+  }
   return lines.join('\n')
 }
 

@@ -88,6 +88,7 @@ import {
   formatGoal,
   formatRecordAttachmentList,
   formatProject,
+  formatProjectOverview,
   formatProjectList,
   formatRepository,
   formatRepositoryList,
@@ -139,6 +140,7 @@ import {
   goalGetSchema,
   projectCreateSchema,
   projectGetSchema,
+  projectOverviewGetSchema,
   projectsListSchema,
   projectUpdateSchema,
   reportBudgetVarianceSchema,
@@ -388,6 +390,38 @@ export async function handleProjectGet(
 
   return toolSuccess(formatProject(result.data), {
     project: result.data,
+  })
+}
+
+export async function handleProjectOverviewGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = projectOverviewGetSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues
+        .map((i) => `${i.path.join('.')}: ${i.message}`)
+        .join(', '),
+    })
+
+  const resolved = await resolveProjectId(
+    client,
+    config.organizationId,
+    parsed.data.project
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+
+  const result = await client.projects.overview(
+    config.organizationId,
+    resolved.id
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(formatProjectOverview(result.data), {
+    overview: result.data,
   })
 }
 
