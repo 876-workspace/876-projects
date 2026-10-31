@@ -233,6 +233,26 @@ export async function syncIssueInbound(
         { linkId: link.id, workItemId: link.workItemId },
         'Sync conflict detected; recording conflictAt.'
       )
+      const notifyUser =
+        internalIssue.assigneeUserId ?? internalIssue.creatorUserId
+      if (notifyUser && (prisma as any).notification?.create) {
+        try {
+          await (prisma as any).notification.create({
+            data: {
+              id: generateId('notification'),
+              tenantId: link.tenantId,
+              userId: notifyUser,
+              kind: 'github_sync_conflict',
+              title: `GitHub sync conflict detected on ${internalIssue.identifier}`,
+              subjectType: 'issue',
+              subjectId: internalIssue.id,
+              createdAt: nowDb,
+            },
+          })
+        } catch {
+          // notification failure does not stop sync
+        }
+      }
     }
 
     // Per-field last-writer-wins by provider timestamp
@@ -296,6 +316,29 @@ export async function syncIssueInbound(
       }
     }
 
+    // Sub-issue mapping: check if remote issue has parent or body references parent
+    let nextParentIssueId = internalIssue.parentIssueId
+    const remoteParentNumber =
+      (remote as any).parent?.number ??
+      (() => {
+        const m = remote.body?.match(/Parent:\s*#(\d+)/i)
+        return m ? parseInt(m[1], 10) : null
+      })()
+
+    if (remoteParentNumber && link.repositoryId) {
+      const parentLink = await prisma.externalWorkItemLink.findFirst({
+        where: {
+          tenantId: link.tenantId,
+          repositoryId: link.repositoryId,
+          externalNumber: remoteParentNumber,
+          provider: 'github',
+        },
+      })
+      if (parentLink) {
+        nextParentIssueId = parentLink.workItemId
+      }
+    }
+
     // Apply updates to internal Issue
     await prisma.issue.update({
       where: { id: internalIssue.id },
@@ -306,6 +349,7 @@ export async function syncIssueInbound(
         workflowStateId: nextWorkflowStateId,
         assigneeUserId: nextAssigneeUserId,
         priority: nextPriority,
+        parentIssueId: nextParentIssueId,
         updatedAt: nowDb,
       },
     })
@@ -565,12 +609,35 @@ export async function syncCommentOutbound(
   }
 
   const provider = await createGitHubIssueProvider(connection)
-  if (!provider.createIssueComment) {
-    return { published: false, reason: 'Provider comment creation unavailable' }
-  }
 
   const hash = computeBodyHash(comment.body)
   const bodyWithMarker = appendSyncMarker(comment.body, hash)
+
+  const existingCommentLink = await repository.findCommentLinkByCommentId(
+    tenantId,
+    commentId
+  )
+  if (existingCommentLink) {
+    if (provider.updateIssueComment) {
+      await provider.updateIssueComment(
+        existingCommentLink.githubCommentId,
+        bodyWithMarker
+      )
+      await prisma.externalCommentLink.update({
+        where: { id: existingCommentLink.id },
+        data: {
+          bodyHash: hash,
+          updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+        },
+      })
+      return { published: true }
+    }
+    return { published: false, reason: 'Provider comment update unavailable' }
+  }
+
+  if (!provider.createIssueComment) {
+    return { published: false, reason: 'Provider comment creation unavailable' }
+  }
 
   const remote = await provider.createIssueComment(
     link.externalNumber,
@@ -633,7 +700,20 @@ export async function syncIssueOutbound(
 
   const provider = await createGitHubIssueProvider(connection)
 
-  const rawBody = issue.description ?? ''
+  let rawBody = issue.description ?? ''
+  if (issue.parentIssueId && !rawBody.match(/Parent:\s*#/i)) {
+    const parentLink = await prisma.externalWorkItemLink.findFirst({
+      where: {
+        tenantId,
+        workItemId: issue.parentIssueId,
+        provider: 'github',
+      },
+    })
+    if (parentLink?.externalNumber) {
+      rawBody = `Parent: #${parentLink.externalNumber}\n\n${rawBody}`
+    }
+  }
+
   const hash = computeBodyHash(`${issue.title}\n${rawBody}`)
   const bodyWithMarker = appendSyncMarker(rawBody, hash)
 

@@ -733,4 +733,152 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       }
     })
   })
+
+  // 11. WEBHOOK REPLAY IDEMPOTENCY
+  describe('Webhook replay idempotency', () => {
+    it('handles replayed inbound webhook idempotently without creating conflict', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_replay',
+          number: 55,
+          title: 'Existing Title',
+          body: 'Existing Description',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/55',
+          updatedAt: 100,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
+      // Already synced at t=100 with matching content
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_replay',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_replay',
+        repositoryId: 'repo_1',
+        externalNumber: 55,
+        lastInboundHash: computeBodyHash('Existing Title\nExisting Description'),
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_replay',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Existing Title',
+        description: 'Existing Description',
+        status: 'todo',
+        updatedAt: 100n,
+        workflowStateId: 'ws_todo',
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_replay')
+
+      // No conflict recorded
+      expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'link_replay', tenantId: 'tenant_1' },
+          data: expect.objectContaining({
+            conflictAt: null,
+          }),
+        })
+      )
+    })
+  })
+
+  // 12. SUB-ISSUE SYNC
+  describe('Sub-issue and parent sync', () => {
+    it('resolves parent issue from remote Parent marker and updates parentIssueId', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_child',
+          number: 202,
+          title: 'Sub-issue task',
+          body: 'Parent: #100\n\nChild task description',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/202',
+          updatedAt: 400,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst)
+        // 1st call for child link
+        .mockResolvedValueOnce({
+          id: 'link_child',
+          tenantId: 'tenant_1',
+          workItemId: 'iss_child',
+          repositoryId: 'repo_1',
+          externalNumber: 202,
+          lastSyncedAt: 100n,
+          availability: 'available',
+        } as any)
+        // 2nd call for parent link lookup (#100)
+        .mockResolvedValueOnce({
+          id: 'link_parent',
+          tenantId: 'tenant_1',
+          workItemId: 'iss_parent_root',
+          repositoryId: 'repo_1',
+          externalNumber: 100,
+        } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_child',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Old child title',
+        description: 'Old desc',
+        status: 'todo',
+        updatedAt: 100n,
+        parentIssueId: null,
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_child')
+
+      // Child issue updated with parentIssueId = 'iss_parent_root'
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'iss_child' },
+          data: expect.objectContaining({
+            parentIssueId: 'iss_parent_root',
+          }),
+        })
+      )
+    })
+  })
 })

@@ -46,6 +46,9 @@ const KNOWN_PATHS = new Set([
   'pull_request',
   'repositoryId',
   'issues',
+  'parent',
+  'sub_issues',
+  'sub_issues_summary',
 ])
 
 export function mapGitHubIssues(
