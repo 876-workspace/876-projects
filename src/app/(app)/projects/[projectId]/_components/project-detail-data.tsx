@@ -119,6 +119,7 @@ export async function ProjectDetailData({
         recentActivity={overview.recentActivity}
         activeIssues={activeIssues}
         now={now}
+        blockedIssues={overview.totals.blockedIssues}
         actions={
           <>
             <FollowData

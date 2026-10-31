@@ -24,6 +24,7 @@ import {
   DocsToc,
 } from '@/features/docs/components/docs-data'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
   params,
@@ -112,6 +113,15 @@ export default async function DocsPageDetailPage({
       >
         <DocsMobileSections detail={detail} />
         <DocsDetail detail={detail} />
+        <div className="mt-6">
+          <Suspense fallback={null}>
+            <DocsPageProvenanceData
+              orgId={orgId}
+              projectId={projectId}
+              pageId={detail.page.id}
+            />
+          </Suspense>
+        </div>
         {detail.page.entityId ? (
           <Suspense fallback={null}>
             <DocsEntityRelations

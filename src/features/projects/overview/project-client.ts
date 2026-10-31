@@ -103,7 +103,7 @@ export const projectOverviewClient = {
   },
   pinRecord(
     projectId: string,
-    targetType: 'issue' | 'goal' | 'project',
+    targetType: 'issue' | 'goal' | 'project' | 'plan',
     targetId: string
   ) {
     return request<ResourcePin>(`${base(projectId)}/resource-pins`, {

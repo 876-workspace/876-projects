@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
+import * as plans from '../plans/index.js'
 import * as portal from '../portal/index.js'
 import * as projects from '../projects/index.js'
 import * as workStructure from '../work-structure/index.js'
@@ -56,7 +57,10 @@ export function validateExternalUrl(
 async function resolveInternalTarget(
   tenantId: string,
   subject: CoordinationSubject,
-  target: { targetType: 'issue' | 'goal' | 'project'; targetId: string }
+  target: {
+    targetType: 'issue' | 'goal' | 'project' | 'plan'
+    targetId: string
+  }
 ): Promise<
   | { id: string; title: string; error: null }
   | { id: null; title: null; error: ProjectsError }
@@ -88,6 +92,19 @@ async function resolveInternalTarget(
           error: getError('projects/goal-not-found'),
         }
       return { id: goal.id, title: goal.name, error: null }
+    }
+    case 'plan': {
+      const plan = await plans.resolvePlanById(tenantId, target.targetId)
+      if (
+        !plan ||
+        !(await executionBelongsToSubject(tenantId, subject, plan.projectId))
+      )
+        return {
+          id: null,
+          title: null,
+          error: getError('projects/plan-not-found'),
+        }
+      return { id: plan.id, title: plan.title, error: null }
     }
     case 'project': {
       const project = await projects.resolveProject(tenantId, target.targetId)

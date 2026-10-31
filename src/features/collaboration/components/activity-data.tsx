@@ -1,5 +1,9 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import * as tenants from '@/server/modules/tenants/index'
+import * as projectsModule from '@/server/modules/projects/index'
+import { listProjectActivityUnion } from '@/server/modules/projects/project-activity'
+import { ProjectActivityUnionView } from '@/features/projects/activity/project-activity-union-view'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapActivityItem } from '../mappers.js'
@@ -17,44 +21,49 @@ export async function ProjectActivityData({
   projectId: string
   cursor?: string
 }) {
-  const [activityResult, membersResult] = await Promise.all([
-    projects.activity.listProjectActivity(orgId, projectId, {
+  const tenant = await tenants.resolveTenant(orgId)
+  if (!tenant) {
+    return (
+      <ProjectsNotice
+        title="Activity could not be loaded"
+        description="Tenant could not be resolved."
+      />
+    )
+  }
+  const project = await projectsModule.resolveProject(tenant.id, projectId)
+  if (!project) {
+    return (
+      <ProjectsNotice
+        title="Activity could not be loaded"
+        description="Project not found."
+      />
+    )
+  }
+
+  const [unionResult, membersResult] = await Promise.all([
+    listProjectActivityUnion(tenant.id, project.id, {
       limit: PAGE_LIMIT,
       ...(cursor ? { cursor } : {}),
     }),
     loadMemberLabels(orgId),
   ])
-  if (activityResult.error || !activityResult.data)
+  if (unionResult.error || !unionResult.data)
     return (
       <ProjectsNotice
         title="Activity could not be loaded"
         description={
-          activityResult.error?.message ?? 'Activity could not be loaded.'
+          unionResult.error?.message ?? 'Activity could not be loaded.'
         }
       />
     )
 
-  const items = activityResult.data.items.map((item) =>
-    mapActivityItem(item, membersResult.labels)
-  )
-  const nextCursor = activityResult.data.nextCursor
-  const nextHref =
-    activityResult.data.hasMore && nextCursor !== null
-      ? `/projects/${encodeURIComponent(projectId)}/activity?cursor=${encodeURIComponent(nextCursor)}`
-      : null
-
   return (
-    <ActivityFeed
-      items={items}
-      hrefBases={{
-        project: '/projects',
-        goal: '/goals',
-        'work-item': '/issues',
-        timesheet: '/time',
-        'automation-run': '/settings/automation',
-        discussion: `/projects/${encodeURIComponent(projectId)}/posts`,
-      }}
-      nextHref={nextHref}
+    <ProjectActivityUnionView
+      projectId={project.id}
+      items={unionResult.data.items}
+      nextCursor={unionResult.data.nextCursor}
+      hasMore={unionResult.data.hasMore}
+      userLabels={membersResult.labels}
     />
   )
 }

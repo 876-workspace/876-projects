@@ -69,7 +69,7 @@ export const projectResourceCreateSchema = z.strictObject({
   targetType: z
     .enum(RESOURCE_PIN_INTERNAL_TARGET_TYPES)
     .optional()
-    .describe('Internal target type: issue, goal or project.'),
+    .describe('Internal target type: issue, goal, project or plan.'),
   targetId: z
     .string()
     .trim()

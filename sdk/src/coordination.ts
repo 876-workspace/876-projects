@@ -119,6 +119,7 @@ export const RESOURCE_PIN_INTERNAL_TARGET_TYPES = [
   'issue',
   'goal',
   'project',
+  'plan',
 ] as const
 export const resourcePinInternalTargetTypeSchema = z.enum(
   RESOURCE_PIN_INTERNAL_TARGET_TYPES
@@ -198,6 +199,17 @@ export const projectViewFilterSchema = z.strictObject({
   health: filterStrings.optional(),
   leadUserId: filterStrings.optional(),
   teamId: filterStrings.optional(),
+  memberUserId: filterStrings.optional(),
+  customerId: filterStrings.optional(),
+  targetDateFrom: z.number().int().optional(),
+  targetDateTo: z.number().int().optional(),
+  overdue: z.boolean().optional(),
+  maxUpdateAgeDays: z.number().int().min(0).max(3650).optional(),
+  blocked: z.boolean().optional(),
+  activeRun: z.boolean().optional(),
+  failedRun: z.boolean().optional(),
+  verificationPending: z.boolean().optional(),
+  docsPending: z.boolean().optional(),
   q: z.string().trim().max(200).optional(),
 })
 export type ProjectViewFilter = z.infer<typeof projectViewFilterSchema>

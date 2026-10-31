@@ -19,12 +19,13 @@ export function buildProjectTabs(
   modules: readonly ProjectModuleTab[]
 ): ProjectsTab[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
-  // Context, Runs and Verification belong to slice P4 and are left out until
-  // those pages exist rather than linking to empty routes.
   return [
     { label: 'Overview', href: base, exact: true },
     { label: 'Work', href: `${base}/issues` },
     { label: 'Plan', href: `${base}/plans` },
+    { label: 'Context', href: `${base}/context` },
+    { label: 'Runs', href: `${base}/runs` },
+    { label: 'Verification', href: `${base}/verification` },
     { label: 'Docs', href: `${base}/docs` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },
     { label: 'Posts', href: `${base}/posts`, overflow: true },

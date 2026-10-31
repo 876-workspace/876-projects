@@ -59,6 +59,8 @@ export type ProjectOverview = {
     collaborators: number
     labels: number
     initiatives: number
+    /** Open Issues held up by a blocker that is not done, one count query. */
+    blockedIssues: number
   }
 }
 
@@ -91,6 +93,7 @@ export async function getProjectOverview(
     activity,
     progress,
     memberOf,
+    blockedIssues,
   ] = await Promise.all([
     customFields.listCustomFieldValuesForTenant(tenantId, row.id),
     prisma.projectTeam.findMany({
@@ -144,6 +147,12 @@ export async function getProjectOverview(
         OVERVIEW_LIMITS.initiatives
       )
     ),
+    // Dynamic import: issues depends on this module.
+    import('../issues/index.js').then((issues) =>
+      prisma.issue.count({
+        where: issues.openBlockedProjectIssuesWhere(tenantId, row.id),
+      })
+    ),
   ])
 
   return {
@@ -176,6 +185,7 @@ export async function getProjectOverview(
         collaborators: collaboratorTotal,
         labels: entityLabels.total,
         initiatives: memberOf.total,
+        blockedIssues,
       },
     } satisfies ProjectOverview,
     error: null,

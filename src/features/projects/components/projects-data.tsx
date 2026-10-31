@@ -1,189 +1,186 @@
-import Link from 'next/link'
-import type { Project } from '@876/projects/contracts'
-import { formatDate } from '@/features/projects/format-date'
-import {
-  formatProjectHealth,
-  formatProjectStatus,
-} from '@/features/projects/status-badges'
+import type {
+  ProjectViewFilter,
+  SavedViewDisplay,
+} from '@876/projects/contracts'
+import { SAVED_VIEW_FILTER_VERSION } from '@876/projects/contracts'
 import type { ProjectFilterStatus } from '@/features/projects/status-options'
-import { Plus } from '@/components/ui/icons'
-
-import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
+  requireProjectsContext,
+  hasProjectsPermission,
+} from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { personLabel, type PersonLabels } from '@/lib/people/display'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { listPortfolioProjects } from '@/server/modules/projects/project-portfolio.service'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { StatusChip } from '@/design-system/data/status-dot'
-import {
-  projectHealthTone,
-  projectStatusTone,
-} from '@/design-system/data/status-tones'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+  DEFAULT_PORTFOLIO_COLUMNS,
+  ProjectsPortfolioView,
+  type PortfolioColumnKey,
+  type PortfolioGroupBy,
+  type PortfolioLayout,
+} from '@/features/projects/portfolio/projects-portfolio-view'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-function projectMeta(project: Project): string {
-  return project.description
-    ? `${project.key} · ${project.description}`
-    : project.key
+export type PortfolioQueryParams = {
+  view?: string
+  status?: string
+  health?: string
+  lead?: string
+  team?: string
+  member?: string
+  customer?: string
+  overdue?: string
+  maxUpdateAgeDays?: string
+  blocked?: string
+  activeRun?: string
+  failedRun?: string
+  verificationPending?: string
+  docsPending?: string
+  q?: string
+  layout?: string
+  groupBy?: string
 }
 
-function ProjectRow({
-  project,
-  people,
-}: {
-  project: Project
-  people: PersonLabels
-}) {
-  const href = `/projects/${project.id}`
-  return (
-    <ProjectsTableRow href={href}>
-      <td className="max-w-0 min-w-56">
-        <Link
-          href={href}
-          className="projects-cell-title focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {project.name}
-        </Link>
-        <span className="projects-cell-meta">{projectMeta(project)}</span>
-      </td>
-      <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
-        {personLabel(people, project.leadUserId, 'No lead')}
-      </td>
-      <td>
-        <StatusChip tone={projectStatusTone(project.status)}>
-          {formatProjectStatus(project.status)}
-        </StatusChip>
-      </td>
-      <td>
-        <StatusChip tone={projectHealthTone(project.health)}>
-          {formatProjectHealth(project.health)}
-        </StatusChip>
-      </td>
-      <td className="projects-numeric text-fg-body">
-        {project.targetDate ? formatDate(project.targetDate) : '—'}
-      </td>
-    </ProjectsTableRow>
-  )
-}
-
-function ProjectMobileRow({ project }: { project: Project }) {
-  return (
-    <Link
-      href={`/projects/${project.id}`}
-      className="projects-list-row focus-visible:outline-info focus-visible:outline-2 focus-visible:-outline-offset-2"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="projects-cell-title">{project.name}</span>
-        <span className="projects-cell-meta">
-          {project.key} · {formatProjectStatus(project.status)}
-          {project.targetDate ? ` · ${formatDate(project.targetDate)}` : ''}
-        </span>
-      </span>
-      <StatusChip tone={projectHealthTone(project.health)}>
-        {formatProjectHealth(project.health)}
-      </StatusChip>
-    </Link>
-  )
-}
-
-function countLabel(count: number, hasMore: boolean): string {
-  const noun = count === 1 ? 'project' : 'projects'
-  return hasMore ? `First ${count} ${noun}` : `${count} ${noun}`
+function splitCsv(val?: string): string[] | undefined {
+  if (!val) return undefined
+  const parts = val
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return parts.length > 0 ? parts : undefined
 }
 
 export async function ProjectsData({
-  status,
+  status = 'active',
+  queryParams = {},
 }: {
-  status: ProjectFilterStatus
+  status?: ProjectFilterStatus
+  queryParams?: PortfolioQueryParams
 }) {
-  const { orgId } = await requireProjectsContext()
-  const [result, members] = await Promise.all([
-    projects.projects.list(orgId, {
-      status: status === 'all' ? undefined : status,
-      limit: 100,
-      signal: AbortSignal.timeout(10_000),
+  const ctx = await requireProjectsContext()
+  const { orgId } = ctx
+  const canEdit = hasProjectsPermission(ctx, 'projects.edit')
+
+  const [savedViewsRes, members] = await Promise.all([
+    projects.savedViews.list(orgId, {
+      subjectType: 'project',
+      scopeType: 'tenant',
     }),
     loadMemberLabels(orgId),
   ])
-  const rows = result.data?.data ?? []
-  const hasMore = result.data?.has_more ?? false
-  const emptyAction = (
-    <ProjectsButton href="/projects/new" size="sm">
-      <Plus aria-hidden="true" />
-      New project
-    </ProjectsButton>
-  )
+
+  const savedViews = savedViewsRes.data?.data ?? []
+  const selectedSavedView = queryParams.view
+    ? savedViews.find((v) => v.id === queryParams.view)
+    : undefined
+
+  let rawFilters: Partial<ProjectViewFilter> = {
+    v: SAVED_VIEW_FILTER_VERSION,
+  }
+  let initialLayout: PortfolioLayout = 'list'
+  let initialGroupBy: PortfolioGroupBy = 'none'
+  let initialColumns: PortfolioColumnKey[] = DEFAULT_PORTFOLIO_COLUMNS
+
+  if (selectedSavedView) {
+    rawFilters = {
+      v: SAVED_VIEW_FILTER_VERSION,
+      ...(selectedSavedView.filters as Partial<ProjectViewFilter>),
+    }
+    const display = selectedSavedView.display as SavedViewDisplay | undefined
+    if (display?.layout === 'board' || display?.layout === 'list') {
+      initialLayout = display.layout
+    }
+    if (
+      display?.groupBy &&
+      ['none', 'status', 'health', 'lead', 'team', 'targetDate'].includes(
+        display.groupBy
+      )
+    ) {
+      initialGroupBy = display.groupBy as PortfolioGroupBy
+    }
+    if (display?.properties && display.properties.length > 0) {
+      initialColumns = display.properties as PortfolioColumnKey[]
+    }
+  } else {
+    const statusParam = queryParams.status ?? status
+    if (statusParam && statusParam !== 'all') {
+      rawFilters.status = splitCsv(statusParam)
+    } else if (statusParam === 'all') {
+      rawFilters.status = ['all']
+    }
+    const healthList = splitCsv(queryParams.health)
+    if (healthList) rawFilters.health = healthList
+    const leadList = splitCsv(queryParams.lead)
+    if (leadList) rawFilters.leadUserId = leadList
+    const teamList = splitCsv(queryParams.team)
+    if (teamList) rawFilters.teamId = teamList
+    const memberList = splitCsv(queryParams.member)
+    if (memberList) rawFilters.memberUserId = memberList
+    const customerList = splitCsv(queryParams.customer)
+    if (customerList) rawFilters.customerId = customerList
+    if (queryParams.overdue === 'true') rawFilters.overdue = true
+    if (queryParams.maxUpdateAgeDays) {
+      const parsedAge = Number.parseInt(queryParams.maxUpdateAgeDays, 10)
+      if (!Number.isNaN(parsedAge) && parsedAge >= 0) {
+        rawFilters.maxUpdateAgeDays = parsedAge
+      }
+    }
+    if (queryParams.blocked === 'true') rawFilters.blocked = true
+    if (queryParams.activeRun === 'true') rawFilters.activeRun = true
+    if (queryParams.failedRun === 'true') rawFilters.failedRun = true
+    if (queryParams.verificationPending === 'true')
+      rawFilters.verificationPending = true
+    if (queryParams.docsPending === 'true') rawFilters.docsPending = true
+    if (queryParams.q?.trim()) rawFilters.q = queryParams.q.trim()
+
+    if (queryParams.layout === 'board' || queryParams.layout === 'list') {
+      initialLayout = queryParams.layout
+    }
+    if (
+      queryParams.groupBy &&
+      ['none', 'status', 'health', 'lead', 'team', 'targetDate'].includes(
+        queryParams.groupBy
+      )
+    ) {
+      initialGroupBy = queryParams.groupBy as PortfolioGroupBy
+    }
+  }
+
+  const portfolioResult = await listPortfolioProjects(orgId, rawFilters)
+  if (portfolioResult.error || !portfolioResult.data) {
+    return (
+      <ProjectsNotice
+        title="Some project data could not be loaded"
+        description={
+          portfolioResult.error?.message ?? 'Could not load project portfolio.'
+        }
+      />
+    )
+  }
+
+  let activeViewId = 'active'
+  if (selectedSavedView) {
+    activeViewId = selectedSavedView.id
+  } else if (queryParams.blocked === 'true') {
+    activeViewId = 'blocked'
+  } else if (queryParams.health === 'at-risk,off-track') {
+    activeViewId = 'at-risk'
+  } else if ((queryParams.status ?? status) === 'all') {
+    activeViewId = 'all'
+  }
 
   return (
-    <>
-      {result.error ? (
-        <ProjectsNotice
-          title="Some project data could not be loaded"
-          description={result.error.message}
-        />
-      ) : null}
-      <ProjectsTableCard
-        ariaLabel="Projects"
-        description={`${countLabel(rows.length, hasMore)} in this view`}
-        footer={
-          hasMore
-            ? 'More projects are available. Narrow the view to find a project.'
-            : undefined
-        }
-      >
-        <div className="hidden sm:block">
-          <ProjectsTable
-            caption="Projects"
-            columns={[
-              { key: 'project', header: 'Project' },
-              { key: 'lead', header: 'Lead' },
-              { key: 'status', header: 'Status' },
-              { key: 'health', header: 'Health' },
-              {
-                key: 'target',
-                header: 'Target',
-                className: 'projects-numeric',
-              },
-            ]}
-          >
-            {rows.length === 0 ? (
-              <ProjectsTableEmpty
-                colSpan={5}
-                title="No projects yet"
-                description="Create a project to start organizing work."
-                action={emptyAction}
-              />
-            ) : (
-              rows.map((project) => (
-                <ProjectRow
-                  key={project.id}
-                  project={project}
-                  people={members.labels}
-                />
-              ))
-            )}
-          </ProjectsTable>
-        </div>
-        <div className="projects-list-rows sm:hidden">
-          {rows.length === 0 ? (
-            <ProjectsEmptyState
-              title="No projects yet"
-              description="Create a project to start organizing work."
-              action={emptyAction}
-            />
-          ) : (
-            rows.map((project) => (
-              <ProjectMobileRow key={project.id} project={project} />
-            ))
-          )}
-        </div>
-      </ProjectsTableCard>
-    </>
+    <ProjectsPortfolioView
+      items={portfolioResult.data.items}
+      people={members.labels}
+      availableTeams={portfolioResult.data.availableTeams}
+      availableCustomers={portfolioResult.data.availableCustomers}
+      savedViews={savedViews}
+      activeViewId={activeViewId}
+      appliedFilters={portfolioResult.data.appliedFilters}
+      initialLayout={initialLayout}
+      initialGroupBy={initialGroupBy}
+      initialColumns={initialColumns}
+      canEdit={canEdit}
+    />
   )
 }
