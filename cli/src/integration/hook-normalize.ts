@@ -259,6 +259,8 @@ export type TodoStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
 export interface MappedTodo {
   title: string
   status: TodoStatus
+  /** Present-tense text Claude Code shows while the item runs. Local only. */
+  activeForm?: string
 }
 
 export const NATIVE_TODO_TOOLS = [
@@ -307,6 +309,7 @@ export function mapNativeTodos(
       title,
       status:
         STATUS[(str(item.status) ?? 'pending').toLowerCase()] ?? 'pending',
+      ...(str(item.activeForm) ? { activeForm: str(item.activeForm)!.slice(0, 300) } : {}),
     })
   }
   return out.slice(0, 50)
@@ -352,7 +355,14 @@ export function applyTaskTool(
       String(list.length + 1)
     return [
       ...list.filter((entry) => entry.id !== id),
-      { id, title, status: 'pending' as const },
+      {
+        id,
+        title,
+        status: 'pending' as const,
+        ...(str(input.activeForm)
+          ? { activeForm: str(input.activeForm)!.slice(0, 300) }
+          : {}),
+      },
     ].slice(-50)
   }
   if (bare === 'TaskUpdate') {
@@ -367,6 +377,9 @@ export function applyTaskTool(
             ...entry,
             title: str(input.subject)?.slice(0, 300) ?? entry.title,
             status: status ?? entry.status,
+            ...(str(input.activeForm)
+              ? { activeForm: str(input.activeForm)!.slice(0, 300) }
+              : {}),
           }
         : entry
     )

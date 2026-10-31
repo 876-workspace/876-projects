@@ -188,6 +188,7 @@ const CLI = ${JSON.stringify(cli)}
 const args = new Map()
 const models = new Map()
 const parents = new Map()
+const lastActivity = new Map()
 let queue = Promise.resolve()
 
 function send(event, payload) {
@@ -275,13 +276,32 @@ export const Eight76 = async () => ({
       await send('UserPromptSubmit', { session_id: input.sessionID, prompt })
   },
   'tool.execute.before': async (input, output) => {
-    if (input?.callID && /todowrite|session_start/.test(input.tool))
-      args.set(input.callID, output?.args)
+    if (input?.callID) args.set(input.callID, output?.args)
   },
   'tool.execute.after': async (input, output) => {
     const tool = input?.tool
     if (!tool || !input.sessionID) return
-    if (!/todowrite|session_start/.test(tool)) return
+    if (!/todowrite|session_start/.test(tool)) {
+      // Activity only: at most one event per session each 5s, and only the
+      // file path or the command's first word leaves the plugin.
+      const now = Date.now()
+      const a = input.args ?? args.get(input.callID) ?? {}
+      args.delete(input.callID)
+      if (now - (lastActivity.get(input.sessionID) ?? 0) < 5000) return
+      lastActivity.set(input.sessionID, now)
+      await send('PostToolUse', {
+        session_id: input.sessionID,
+        tool_name: tool,
+        tool_input: {
+          filePath: a.filePath ?? a.path,
+          command:
+            typeof a.command === 'string'
+              ? a.command.trim().split(/\s+/)[0]
+              : undefined,
+        },
+      })
+      return
+    }
     await send('PostToolUse', {
       session_id: input.sessionID,
       tool_name: tool,

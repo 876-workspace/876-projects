@@ -1,5 +1,30 @@
 import { z } from 'zod'
 
+/**
+ * supported: implemented and verified against vendor docs or the installed CLI.
+ * partial: the harness documents the signal but this repo does not enroll it
+ *   (or only covers part of it).
+ * none: the harness has no such signal, or the adapter does not read it.
+ * unverified: not checked; the UI must fall back to the generic stage and task.
+ */
+export const liveCapabilityLevelSchema = z.enum([
+  'supported',
+  'partial',
+  'none',
+  'unverified',
+])
+export type LiveCapabilityLevel = z.infer<typeof liveCapabilityLevelSchema>
+
+export const liveCapabilitiesSchema = z.strictObject({
+  /** A sanitized "doing now" line (tool category plus file basename). */
+  activity: liveCapabilityLevelSchema,
+  /** A present-tense title that changes with the work (e.g. activeForm). */
+  dynamicTitle: liveCapabilityLevelSchema,
+  todos: liveCapabilityLevelSchema,
+  subAgents: liveCapabilityLevelSchema,
+})
+export type LiveCapabilities = z.infer<typeof liveCapabilitiesSchema>
+
 export const harnessLaunchProfileSchema = z.strictObject({
   id: z.string().min(1),
   binaries: z.array(z.string().min(1)).min(1),
@@ -41,6 +66,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
     version: z.array(z.string()).min(1),
     readOnly: z.array(z.array(z.string()).min(1)),
   }),
+  liveCapabilities: liveCapabilitiesSchema,
   verification: z.enum(['verified', 'unverified']),
   verifiedAt: z.string().nullable(),
   source: z.string().min(1),

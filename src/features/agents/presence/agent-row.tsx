@@ -334,9 +334,14 @@ export function AgentRow({
 export function CurrentTaskLine({
   text,
   live,
+  at,
+  now,
 }: {
   text: string | null
   live: boolean
+  /** When the text was observed (unix seconds); shown as an honest age. */
+  at?: number
+  now?: number
 }) {
   if (!text) return null
   return (
@@ -357,6 +362,15 @@ export function CurrentTaskLine({
       >
         {text}
       </span>
+      {at !== undefined && now !== undefined ? (
+        <time
+          suppressHydrationWarning
+          dateTime={new Date(at * 1000).toISOString()}
+          className="text-fg-subtle shrink-0 text-xs tabular-nums"
+        >
+          · {formatCompactRelativeTime(at, now)}
+        </time>
+      ) : null}
     </p>
   )
 }

@@ -293,7 +293,16 @@ export function LiveScopeCard({
         ) : null}
 
         {attention ? null : (
-          <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
+          lead?.activity ? (
+            <CurrentTaskLine
+              text={lead.activity.text}
+              live={Boolean(lead.live)}
+              at={lead.activity.at}
+              now={now}
+            />
+          ) : (
+            <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
+          )
         )}
 
         {!model.terminal && model.taskCounts.total > 0 ? (

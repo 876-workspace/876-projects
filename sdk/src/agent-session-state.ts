@@ -18,7 +18,7 @@ export interface SessionState {
    * The plan rebuilt from incremental task tools (Claude Code TaskCreate /
    * TaskUpdate), which never send the whole list at once.
    */
-  tasks?: { id: string; title: string; status: 'pending' | 'in_progress' | 'done' | 'skipped' }[]
+  tasks?: { id: string; title: string; status: 'pending' | 'in_progress' | 'done' | 'skipped'; activeForm?: string }[]
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */
   agentTasks?: Record<string, NonNullable<SessionState['tasks']>>
   /**
@@ -36,6 +36,10 @@ export interface SessionState {
   }[]
   /** 876 sessions this hook created for sub-agents; precreated-worker reuse must never adopt these. */
   created?: string[]
+  /** The in-progress task's present-tense text per agent key (`_root` for the main session). */
+  forms?: Record<string, string>
+  /** Last activity kind sent per 876 session id; a kind change is always sent. */
+  kinds?: Record<string, string>
   /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
   sent?: Record<string, number>
 }

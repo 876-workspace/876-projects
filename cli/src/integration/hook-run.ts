@@ -1,6 +1,8 @@
 import { readConnectAccessToken, readCredentials } from './credentials.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import { GUIDANCE_NUDGE } from './hook-config.js'
+import type { AgentActivityKind } from '@876/projects/agent-activity'
+import { deriveToolActivity, planActivity } from './hook-activity.js'
 import {
   readHookIdentity,
   subagentMeta,
@@ -358,6 +360,8 @@ export function contextOutput(
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
 const TOUCH_INTERVAL_MS = 5000
+/** A kind change is sent at once, but never faster than this. */
+const KIND_CHANGE_FLOOR_MS = 1000
 const LAUNCH_TTL_MS = 10 * 60_000
 const SCALAR_KEYS = [
   'organizationId',
@@ -449,15 +453,24 @@ async function handle(
   const childOf = (agentId: string) => state.children?.[subKey(agentId)]
   // At most one send per agent each 5s. The server throttles activity too;
   // this keeps tool hooks from queueing a request per tool call.
-  const touch = async (target: string, force = false) => {
+  type Live = {
+    text: string
+    kind: AgentActivityKind
+    source: 'plan' | 'tool' | 'harness'
+    title?: string
+  }
+  const touch = async (target: string, activity?: Live, force = false) => {
     if (!api) return
-    if (!force && Date.now() - (state.sent?.[target] ?? 0) < TOUCH_INTERVAL_MS)
+    const elapsed = Date.now() - (state.sent?.[target] ?? 0)
+    const kindChanged = activity && state.kinds?.[target] !== activity.kind
+    if (!force && elapsed < (kindChanged ? KIND_CHANGE_FLOOR_MS : TOUCH_INTERVAL_MS))
       return
-    await api.update(target, {})
+    await api.update(target, activity ? { activity } : {})
     await commit((latest) => {
       latest.sent = { ...latest.sent, [target]: Date.now() }
-      const keys = Object.keys(latest.sent)
-      if (keys.length > 50) delete latest.sent[keys[0]!]
+      if (activity) latest.kinds = { ...latest.kinds, [target]: activity.kind }
+      for (const map of [latest.sent, latest.kinds])
+        for (const key of Object.keys(map ?? {}).slice(0, -50)) delete map![key]
     })
   }
   const ensureSession = async (
@@ -648,7 +661,12 @@ async function handle(
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
       // Guidance is injected at session start only; prompts just count as activity.
-      if (state.sessionId && api) await api.update(state.sessionId, {})
+      if (state.sessionId && api)
+        await touch(
+          state.sessionId,
+          { text: 'Working on a new prompt', kind: 'thinking', source: 'harness' },
+          true
+        )
       return ''
     }
     case 'identity': {
@@ -675,7 +693,11 @@ async function handle(
       if (!changed) {
         // A turn ended: that is activity, even when nothing about the agent changed.
         if (api && state.sessionId && !event.agentId)
-          await api.update(state.sessionId, {})
+          await touch(
+            state.sessionId,
+            { text: 'Waiting for the next prompt', kind: 'waiting', source: 'harness' },
+            true
+          )
         return ''
       }
       if (model) state.model = model
@@ -784,19 +806,42 @@ async function handle(
           else latest.tasks = rebuilt
         })
       }
-      const todos =
-        rebuilt?.map(({ title, status }) => ({ title, status })) ??
-        mapNativeTodos(event.toolName, event.toolInput)
+      const mapped = rebuilt ?? mapNativeTodos(event.toolName, event.toolInput)
+      const todos = mapped?.map(({ title, status }) => ({ title, status }))
+      const formKey = owner ?? '_root'
+      if (mapped) {
+        // The in-progress item's own present-tense text is the best live line.
+        const form = mapped.find((item) => item.status === 'in_progress')?.activeForm
+        await commit((latest) => {
+          const forms = { ...latest.forms }
+          if (form) forms[formKey] = form
+          else delete forms[formKey]
+          latest.forms = forms
+        })
+      }
+      const form = state.forms?.[formKey]
+      const derived = deriveToolActivity(event.toolName, event.toolInput)
+      const plan = form ? planActivity(form) : null
+      const activity: Live | undefined =
+        plan || derived
+          ? {
+              text: plan?.text ?? derived!.text,
+              kind: derived?.kind ?? plan!.kind,
+              source: plan ? 'plan' : 'tool',
+              ...(plan ? { title: plan.text.slice(0, 80) } : {}),
+            }
+          : undefined
       const target = (owner ? childOf(owner) : undefined) ?? state.sessionId
       // Never attach an unbound subagent's plan or activity to the parent.
       if (owner && !childOf(owner)) return ''
       if (!todos || !api) {
-        if (target) await touch(target)
+        if (target) await touch(target, activity)
         return ''
       }
       if (target) {
         await api.update(target, {
           tasks: todos,
+          ...(plan && activity ? { activity } : {}),
           ...(event.model || event.effort
             ? {
                 identity: {

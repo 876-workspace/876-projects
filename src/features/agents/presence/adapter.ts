@@ -162,7 +162,7 @@ export function toPresenceExecution(
   const live = aged === 'active' && state !== 'ended'
   // While live, the title follows the in-progress task (like Claude Code's
   // subagent list); ended rows read as the stable name. Generic labels never win.
-  const activity = cleanWorkName(session.currentTask)
+  const activity = cleanWorkName(session.activity?.title || session.currentTask)
   const activityOk = activity && !GENERIC_ACTIVITY.test(activity)
   const isWorker =
     session.parentId !== null && session.identity.role !== 'orchestrator'
@@ -199,6 +199,15 @@ export function toPresenceExecution(
       null,
     todos,
     stage: state === 'ended' ? null : session.stage,
+    activity:
+      session.activity && state !== 'ended'
+        ? {
+            text: session.activity.text,
+            kind: session.activity.kind,
+            at: seconds(session.activity.at),
+            title: session.activity.title ?? null,
+          }
+        : null,
     taskCounts: {
       total: session.taskCounts.total,
       completed: session.taskCounts.done,

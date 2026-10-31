@@ -218,14 +218,23 @@ export function WorkerRow({
             <ReportMarker execution={execution} />
           </div>
         ) : null}
-        <CurrentTaskLine
-          text={
-            execution.currentTask === execution.title
-              ? null
-              : execution.currentTask
-          }
-          live={execution.live}
-        />
+        {execution.activity && !isFinished(execution) ? (
+          <CurrentTaskLine
+            text={execution.activity.text}
+            live={execution.live}
+            at={execution.activity.at}
+            now={now}
+          />
+        ) : (
+          <CurrentTaskLine
+            text={
+              execution.currentTask === execution.title
+                ? null
+                : execution.currentTask
+            }
+            live={execution.live}
+          />
+        )}
         {execution.assignment?.task ||
         execution.assignment?.brief ||
         execution.runtime ? (

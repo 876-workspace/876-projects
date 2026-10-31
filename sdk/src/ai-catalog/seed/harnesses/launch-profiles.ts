@@ -31,6 +31,12 @@ function profile<Id extends string>(
       version: ['--version'],
       readOnly: [['-h'], ['-V']],
     },
+    liveCapabilities: {
+      activity: 'unverified',
+      dynamicTitle: 'unverified',
+      todos: 'unverified',
+      subAgents: 'unverified',
+    },
     verification: 'unverified',
     verifiedAt: null,
     notes:
@@ -56,6 +62,12 @@ const verified = {
 export const HARNESS_LAUNCH_PROFILES = {
   claude: profile('claude', ['-p'], positional, {
     ...verified,
+    liveCapabilities: {
+      activity: 'supported',
+      dynamicTitle: 'supported',
+      todos: 'supported',
+      subAgents: 'supported',
+    },
     probes: {
       help: ['--help'],
       version: ['--version'],
@@ -93,6 +105,12 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   codex: profile('codex', ['exec'], positional, {
     ...verified,
+    liveCapabilities: {
+      activity: 'partial',
+      dynamicTitle: 'none',
+      todos: 'partial',
+      subAgents: 'partial',
+    },
     probes: {
       help: ['--help'],
       version: ['--version'],
@@ -130,6 +148,12 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   opencode: profile('opencode', ['run'], positional, {
     ...verified,
+    liveCapabilities: {
+      activity: 'supported',
+      dynamicTitle: 'none',
+      todos: 'supported',
+      subAgents: 'partial',
+    },
     probes: {
       help: ['--help'],
       version: ['--version'],
@@ -173,6 +197,12 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   cline: profile('cline', [], positional, {
     ...verified,
+    liveCapabilities: {
+      activity: 'unverified',
+      dynamicTitle: 'none',
+      todos: 'none',
+      subAgents: 'none',
+    },
     probes: {
       help: ['--help'],
       version: ['--version'],
@@ -282,6 +312,12 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   cursor: profile('cursor', ['-p'], positional, {
     binaries: ['cursor-agent', 'agent'],
+    liveCapabilities: {
+      activity: 'none',
+      dynamicTitle: 'none',
+      todos: 'unverified',
+      subAgents: 'partial',
+    },
     source: 'https://cursor.com/docs/cli/headless',
     valueFlags: ['--output-format', '--mode'],
     mcp: json('.cursor/mcp.json'),

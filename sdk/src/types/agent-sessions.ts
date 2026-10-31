@@ -1,5 +1,6 @@
 import type { RunMilestone } from '../run-milestones.js'
 import type { Run, RunStep, RunTask } from '../contracts.js'
+import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
 
 export const AGENT_SESSION_STAGES = [
   'planning',
@@ -75,6 +76,8 @@ export interface AgentSession {
   outcome: AgentSessionOutcome | null
   summary: string | null
   note: string | null
+  /** Latest sanitized "doing now" signal; absent when the harness reports none. */
+  activity?: AgentActivity | null
   identity: AgentSessionIdentity
   assignment?: {
     task: { id: string; title: string } | null
@@ -143,6 +146,8 @@ export interface UpdateAgentSessionInput {
   title?: string // ≤ 200 chars; session display title
   stage?: AgentSessionStage
   note?: string // ≤ 1000
+  /** Overwrites the single current activity; text is sanitized again server-side. */
+  activity?: AgentActivityInput
   tasks?: {
     title: string
     status: AgentSessionTaskStatus

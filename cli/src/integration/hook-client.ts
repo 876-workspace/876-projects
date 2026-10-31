@@ -2,6 +2,7 @@ import {
   createProjectsClient,
   createProjectsServiceCredential,
 } from '@876/projects'
+import type { AgentActivityInput } from '@876/projects/agent-activity'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
@@ -31,7 +32,13 @@ export interface HookSessionApi {
   }): Promise<{ id: string }>
   update(
     id: string,
-    input: { title?: string; tasks?: HookTask[]; identity?: HookIdentity; note?: string }
+    input: {
+      title?: string
+      tasks?: HookTask[]
+      identity?: HookIdentity
+      note?: string
+      activity?: AgentActivityInput
+    }
   ): Promise<void>
   /** Open worker children of a parent session, with start time (ms). */
   listWorkers(parentId: string): Promise<{ id: string; startedAt: number }[]>

@@ -132,3 +132,18 @@ describe('WorkerRow expansion', () => {
     expect(screen.queryByText(/General purpose/i)).not.toBeInTheDocument()
   })
 })
+
+describe('WorkerRow activity line', () => {
+  it('shows the activity with an honest age and nothing when absent', () => {
+    const live = {
+      ...worker(1),
+      title: 'Fix the card',
+      activity: { text: 'Editing agent-row.tsx', kind: 'editing', at: 100, title: null },
+    }
+    const { rerender } = render(<WorkerRow execution={live} depth={1} now={190} />)
+    expect(screen.getByText('Editing agent-row.tsx')).toBeInTheDocument()
+    expect(screen.getByText(/1m ago/)).toBeInTheDocument()
+    rerender(<WorkerRow execution={{ ...live, activity: null }} depth={1} now={190} />)
+    expect(screen.queryByTestId('agent-current-task')).not.toBeInTheDocument()
+  })
+})

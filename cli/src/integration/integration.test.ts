@@ -287,7 +287,7 @@ describe('todo mapping and binding', () => {
         ],
       })
     ).toEqual([
-      { title: 'a', status: 'done' },
+      { title: 'a', status: 'done', activeForm: 'A' },
       { title: 'b', status: 'in_progress' },
       { title: 'c', status: 'pending' },
     ])
@@ -889,7 +889,19 @@ describe('automatic harness lifecycle', () => {
       deps
     )
     expect(prompt).toBe('')
-    expect(calls).toEqual([['update', 'ses_p', {}]])
+    expect(calls).toEqual([
+      [
+        'update',
+        'ses_p',
+        {
+          activity: {
+            text: 'Working on a new prompt',
+            kind: 'thinking',
+            source: 'harness',
+          },
+        },
+      ],
+    ])
     expect(
       await runHook(
         'claude-code',
@@ -958,7 +970,7 @@ describe('automatic harness lifecycle', () => {
           },
         },
       ],
-      ['update', 'agex_worker', {}],
+      ['update', 'agex_worker', { activity: expect.objectContaining({ kind: 'waiting' }) }],
     ])
     expect(
       normalizeHookPayload('agy', 'SubagentStart', {
@@ -1049,7 +1061,11 @@ describe('automatic harness lifecycle', () => {
         { tasks: [{ title: 'Work', status: 'done' }] },
       ])
       expect(calls).toContainEqual(['update', 'ses_1', { tasks: [] }])
-      expect(calls).toContainEqual(['update', 'ses_1', {}])
+      expect(calls).toContainEqual([
+        'update',
+        'ses_1',
+        { activity: expect.objectContaining({ kind: 'thinking' }) },
+      ])
       await send('Stop', {})
       expect(calls.filter(([kind]) => kind === 'end')).toEqual([])
       await send('SessionEnd', {})
@@ -1200,7 +1216,7 @@ describe('automatic harness lifecycle', () => {
           },
         },
       ],
-      ['update', 'delegated', {}],
+      ['update', 'delegated', { activity: expect.objectContaining({ kind: 'thinking' }) }],
       [
         'update',
         'delegated',
@@ -1505,7 +1521,11 @@ describe('sub-agent visibility', () => {
       }),
       deps
     )
-    expect(calls.at(-1)).toEqual(['update', 'ses_c1', {}])
+    expect(calls.at(-1)).toEqual([
+      'update',
+      'ses_c1',
+      { activity: { text: 'Editing a.ts', kind: 'editing', source: 'tool' } },
+    ])
     const count = calls.length
     await runHook(
       'claude-code',
@@ -1527,5 +1547,91 @@ describe('sub-agent visibility', () => {
       ['Agent|Task', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true])
+  })
+})
+
+describe('live activity', () => {
+  it('derives categories and never carries command arguments', async () => {
+    const { deriveToolActivity } = await import('./hook-activity.js')
+    expect(deriveToolActivity('Edit', { file_path: '/a/b/project-progress.service.ts' })).toEqual({
+      text: 'Editing project-progress.service.ts',
+      kind: 'editing',
+    })
+    expect(deriveToolActivity('Read', { file_path: '/p/plan.md' })?.text).toBe('Reading plan.md')
+    expect(deriveToolActivity('Grep', { pattern: 'secret-token' })).toEqual({
+      text: 'Searching code',
+      kind: 'searching',
+    })
+    expect(deriveToolActivity('Agent', { prompt: 'do the secret thing' })?.kind).toBe('delegating')
+    const run = deriveToolActivity('Bash', {
+      command: 'vitest run --token=sk-live-abcdefghijklmnop https://u:p@x.test',
+    })
+    expect(run).toEqual({ text: 'Running tests', kind: 'running' })
+    expect(JSON.stringify(deriveToolActivity('Bash', { command: 'FOO=1 curl https://x.test?token=abc' }))).not.toMatch(/token|x\.test/)
+    expect(deriveToolActivity('mcp__other__thing', {})).toBeNull()
+  })
+
+  it('uses the in-progress activeForm as the live line and title, per agent', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', {
+      harness: 'claude-code',
+      sessionId: 'ses_root',
+      children: { a1: 'ses_c1' },
+    })
+    open.add('ses_root')
+    open.add('ses_c1')
+    const deps = { homeDir: h, env: {}, api }
+    const send = (payload: Record<string, unknown>) =>
+      runHook('claude-code', 'PostToolUse', JSON.stringify({ session_id: 'p', ...payload }), deps)
+    await send({
+      agent_id: 'a1',
+      tool_name: 'TaskCreate',
+      tool_input: { subject: 'Wire goals', activeForm: 'Wiring goals over MCP' },
+      tool_response: { task: { id: '1', subject: 'Wire goals' } },
+    })
+    await send({
+      agent_id: 'a1',
+      tool_name: 'TaskUpdate',
+      tool_input: { taskId: '1', status: 'in_progress' },
+    })
+    expect(calls.at(-1)).toMatchObject([
+      'update',
+      'ses_c1',
+      {
+        activity: { text: 'Wiring goals over MCP', source: 'plan', title: 'Wiring goals over MCP' },
+      },
+    ])
+    expect(JSON.stringify(calls)).not.toContain('activeForm')
+    // A kind change goes out at once, with the plan text kept as the line.
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await send({ agent_id: 'a1', tool_name: 'Bash', tool_input: { command: 'vitest run' } })
+    expect(calls.at(-1)).toMatchObject([
+      'update',
+      'ses_c1',
+      { activity: { text: 'Wiring goals over MCP', kind: 'running', source: 'plan' } },
+    ])
+    // The root session has no plan text of its own and stays derived.
+    await send({ tool_name: 'Read', tool_input: { file_path: '/x/plan.md' } })
+    expect(calls.at(-1)).toMatchObject([
+      'update',
+      'ses_root',
+      { activity: { text: 'Reading plan.md', kind: 'reading', source: 'tool' } },
+    ])
+  })
+
+  it('never fails the harness when delivery fails', async () => {
+    const h = home()
+    const { api } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    const failing = { ...api, update: async () => { throw new Error('down') } }
+    await expect(
+      runHook(
+        'claude-code',
+        'PostToolUse',
+        JSON.stringify({ session_id: 'p', tool_name: 'Edit', tool_input: { file_path: '/a.ts' } }),
+        { homeDir: h, env: {}, api: failing }
+      )
+    ).resolves.toBe('')
   })
 })

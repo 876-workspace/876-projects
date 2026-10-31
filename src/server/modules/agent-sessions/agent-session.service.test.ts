@@ -69,6 +69,11 @@ function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
     sessionStage: 'implementing',
     sessionOutcome: null,
     sessionNote: null,
+    sessionActivityText: null,
+    sessionActivityKind: null,
+    sessionActivitySource: null,
+    sessionActivityTitle: null,
+    sessionActivityAt: null,
     reportSummary: null,
     identitySources: {},
     harnessKey: null,
@@ -1408,5 +1413,41 @@ Without Projects access, return report for orchestrator to save, then:
     expect((await service.retrieve('org', 'unknown')).error?.code).toBe(
       'agent-sessions/not-found'
     )
+  })
+})
+
+describe('session activity', () => {
+  it('overwrites one sanitized activity and maps it back', async () => {
+    rows.push(row('root'))
+    const result = await service.update('org', 'root', {
+      activity: {
+        text: 'Running tests\nwith token=abcdef123456 and https://u:p@x.test/a',
+        kind: 'running',
+        source: 'tool',
+        title: 'Running the suite',
+      },
+    })
+    expect(result.error).toBeNull()
+    const stored = rows.find((entry) => entry.id === 'root')!
+    expect(stored.sessionActivityText).not.toMatch(/abcdef123456|u:p@|\n/)
+    expect(stored.sessionActivityText!.length).toBeLessThanOrEqual(120)
+    expect(stored.sessionActivityKind).toBe('running')
+    expect(stored.sessionActivityTitle).toBe('Running the suite')
+    expect(
+      mapSession(stored, 'root', Date.now()).activity
+    ).toMatchObject({ kind: 'running', source: 'tool', title: 'Running the suite' })
+    await service.update('org', 'root', {
+      activity: { text: 'Reading plan.md', kind: 'reading', source: 'tool' },
+    })
+    expect(stored.sessionActivityText).toBe('Reading plan.md')
+  })
+  it('stores nothing for unusable text and maps no activity when absent', async () => {
+    rows.push(row('root'))
+    await service.update('org', 'root', {
+      activity: { text: ' \n ', kind: 'thinking', source: 'tool' },
+    })
+    const stored = rows.find((entry) => entry.id === 'root')!
+    expect(stored.sessionActivityText ?? null).toBeNull()
+    expect(mapSession(stored, 'root', Date.now()).activity).toBeUndefined()
   })
 })

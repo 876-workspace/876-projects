@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import {
+  AGENT_ACTIVITY_KINDS,
+  AGENT_ACTIVITY_SOURCES,
   AGENT_SESSION_STAGES,
   AGENT_SESSION_OUTCOMES,
 } from '@876/projects/contracts'
@@ -52,8 +54,17 @@ export const startSchema = object({
   summary: z.string().optional(),
   identity: identity.optional(),
 })
+const activity = object({
+  // Sanitized and capped again in the service; this only bounds the payload.
+  text: z.string().max(1000),
+  kind: enumValue('kind', AGENT_ACTIVITY_KINDS),
+  source: enumValue('source', AGENT_ACTIVITY_SOURCES),
+  at: z.number().int().positive().optional(),
+  title: z.string().max(1000).optional(),
+})
 export const updateSchema = object({
   title: title.max(200).optional(),
+  activity: activity.optional(),
   stage: enumValue('stage', AGENT_SESSION_STAGES).optional(),
   note: z.string().max(1000).optional(),
   tasks: z
