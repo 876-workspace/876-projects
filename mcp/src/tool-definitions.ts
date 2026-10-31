@@ -3,6 +3,7 @@ import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
 import { registerResearchWorkflowTools } from './research-workflow-tools.js'
 import { registerCoordinationTools } from './coordination-tools.js'
+import { registerInitiativeTools } from './initiative-tools.js'
 import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
@@ -356,6 +357,7 @@ export function registerProjectTools(
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerCoordinationTools(server, client, config)
+  registerInitiativeTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config, getFeatures)
   registerRuntimeTimelineTools(server, client, config)
