@@ -196,8 +196,13 @@ describe('enumerations', () => {
     ])
   })
 
-  it('PROJECT_HEALTHS contains the three expected values in order', () => {
-    expect(PROJECT_HEALTHS).toEqual(['on-track', 'at-risk', 'off-track'])
+  it('PROJECT_HEALTHS contains no-signal first, then the three signals', () => {
+    expect(PROJECT_HEALTHS).toEqual([
+      'no-signal',
+      'on-track',
+      'at-risk',
+      'off-track',
+    ])
   })
 
   it('PROJECT_MEMBER_ROLES contains the three expected values in order', () => {
@@ -305,8 +310,12 @@ describe('other schemas', () => {
       leadMembershipId: null,
       status: 'active',
       health: 'on-track',
+      priority: 'none',
       startDate: 1680000000,
       targetDate: 1700000000,
+      startDatePrecision: 'day',
+      targetDatePrecision: 'day',
+      revision: 0,
       nextIssueNumber: 15,
       customerId: null,
       defaultWorkItemTypeId: null,

@@ -88,6 +88,12 @@
       "import": "./dist/primary-development-link.js",
       "default": "./dist/primary-development-link.js"
     },
+    "./project-progress": {
+      "projects-source": "./src/project-progress.ts",
+      "types": "./dist/project-progress.d.ts",
+      "import": "./dist/project-progress.js",
+      "default": "./dist/project-progress.js"
+    },
     "./project-identity": {
       "projects-source": "./src/project-identity.ts",
       "types": "./dist/project-identity.d.ts",

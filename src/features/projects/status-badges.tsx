@@ -169,6 +169,8 @@ export function ProjectStatusBadge({
 
 export function formatProjectHealth(health: ProjectHealth): string {
   switch (health) {
+    case 'no-signal':
+      return 'No signal'
     case 'on-track':
       return 'On track'
     case 'at-risk':
@@ -188,6 +190,12 @@ export function ProjectHealthBadge({
   className?: string
 }) {
   switch (health) {
+    case 'no-signal':
+      return (
+        <Badge variant="secondary" className={className}>
+          No signal
+        </Badge>
+      )
     case 'on-track':
       return (
         <Badge variant="success" className={className}>
