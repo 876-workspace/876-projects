@@ -1,5 +1,6 @@
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { countCodeMetric } from '../../platform/code-metrics.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
 import {
@@ -71,6 +72,11 @@ export async function linkGitHubDevelopmentObject(
     const issue = matches.get(reference.identifier)
     return issue ? [{ reference, issue }] : []
   })
+  if (resolved.length < references.length)
+    countCodeMetric('reference.unresolved', {
+      tenantId: connection.tenantId,
+      count: references.length - resolved.length,
+    })
   const suppressed = await repository.listSuppressedWorkItems(
     connection.tenantId,
     object.kind,

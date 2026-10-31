@@ -20,7 +20,9 @@ import {
   serializeCodeRepository,
   type SerializedCodePullRequest,
 } from './code.serializers.js'
+import { countCodeMetric } from '../../platform/code-metrics.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { recordCheckEvidence } from './code.check-evidence.js'
 
 async function guarded<T>(
   operation: () => Promise<T | ProjectsError>
@@ -31,8 +33,11 @@ async function guarded<T>(
       ? { data: null, error: value }
       : { data: value, error: null }
   } catch (error) {
-    if (error instanceof GitHubProviderError)
+    if (error instanceof GitHubProviderError) {
+      if (error.code === 'projects/github-rate-limited')
+        countCodeMetric('rate-limit.pressure', { code: error.code })
       return { data: null, error: getError(error.code) }
+    }
     throw error
   }
 }
@@ -130,6 +135,11 @@ export function reconcilePullRequest(
       number
     )
     if (!detail) return getError('projects/github-pull-request-not-found')
+    await recordCheckEvidence(detail)
+    countCodeMetric('reconcile.repaired', {
+      tenantId: tenant.id,
+      code: detail.state,
+    })
     return serializeCodePullRequest(detail)
   })
 }
