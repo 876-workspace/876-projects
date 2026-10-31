@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  resolveTenant: vi.fn(),
+  getConnectionState: vi.fn(),
+  provider: vi.fn(),
+  upsert: vi.fn(),
+  applyReview: vi.fn(),
+  applyCheck: vi.fn(),
+  detail: vi.fn(),
+  updateRepos: vi.fn(),
+  link: vi.fn(),
+  attach: vi.fn(),
+  createUserLink: vi.fn(),
+  findLink: vi.fn(),
+  rewrite: vi.fn(),
+}))
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: mocks.resolveTenant,
+}))
+vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+vi.mock('../code.repository.js', () => ({
+  getConnectionState: mocks.getConnectionState,
+  upsertPullRequest: mocks.upsert,
+  applyReview: mocks.applyReview,
+  applyCheck: mocks.applyCheck,
+  getPullRequestDetail: mocks.detail,
+  updateRepositoryConnections: mocks.updateRepos,
+  createUserLink: mocks.createUserLink,
+  findUserLinkByGitHubId: mocks.findLink,
+}))
+vi.mock('../../development-links/index.js', async (original) => ({
+  ...(await original<typeof import('../../development-links/index.js')>()),
+  linkGitHubDevelopmentObject: mocks.link,
+  attachCodePullRequestToLinks: mocks.attach,
+  rewriteGitHubLinkUrls: mocks.rewrite,
+  listIssueCodePullRequestIds: vi.fn().mockResolvedValue([]),
+}))
+vi.mock(
+  '../../../providers/github/github-pull-requests.js',
+  async (original) => ({
+    ...(await original<
+      typeof import('../../../providers/github/github-pull-requests.js')
+    >()),
+    createGitHubCodeProvider: mocks.provider,
+  })
+)
+
+import { GitHubProviderError } from '../../../providers/github/github-issues.js'
+import { reconcilePullRequest } from '../code.service.js'
+import { createUserLink, resolveUserByGitHubId } from '../code.user-links.js'
+
+const connection = {
+  tenantId: 't1',
+  repositoryId: 'repo1',
+  installationId: '7',
+  githubRepositoryId: '88',
+  fullName: 'org/repo',
+  enabled: true,
+  removedAt: null,
+  installation: { state: 'active' },
+}
+const snapshot = {
+  number: 9,
+  url: 'https://github.com/org/repo/pull/9',
+  title: 'PROJ-1',
+  state: 'open' as const,
+  draft: false,
+  authorLogin: 'a',
+  authorIsBot: false,
+  baseBranch: 'main',
+  headBranch: 'proj-1',
+  headSha: 'a'.repeat(40),
+  baseSha: 'b'.repeat(40),
+  mergeCommitSha: null,
+  additions: 1,
+  deletions: 1,
+  changedFiles: 1,
+  requestedReviewers: [],
+  requestedTeams: [],
+  mergeable: true,
+  mergeableState: 'clean',
+  updatedAt: 100,
+  openedAt: 1,
+  closedAt: null,
+  mergedAt: null,
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  mocks.resolveTenant.mockResolvedValue({ id: 't1' })
+  mocks.getConnectionState.mockResolvedValue(connection)
+  mocks.upsert.mockResolvedValue({
+    row: { ...snapshot, id: 'cpr_1', headBranch: 'proj-1', state: 'open' },
+    applied: true,
+  })
+  mocks.detail.mockResolvedValue({
+    id: 'cpr_1',
+    tenantId: 't1',
+    repositoryId: 'repo1',
+    number: 9,
+    url: snapshot.url,
+    reviewers: [],
+    checks: [],
+    previews: [],
+    checksDetail: [],
+    lastEventAt: 100n,
+    updatedAt: 100n,
+  })
+  mocks.provider.mockResolvedValue({
+    repository: {
+      fullName: 'org/repo',
+      defaultBranch: 'main',
+      isPrivate: false,
+      isArchived: false,
+    },
+    getPullRequest: vi.fn().mockResolvedValue({
+      snapshot,
+      bodyForMentionExtraction: 'Closes PROJ-1. private text',
+    }),
+    listReviews: vi.fn().mockResolvedValue([
+      {
+        id: '1',
+        account: { login: 'r', githubUserId: '2', bot: false },
+        state: 'APPROVED',
+        submittedAt: 50,
+      },
+      { id: '2', account: null, state: 'APPROVED', submittedAt: 60 },
+    ]),
+    listChecks: vi.fn().mockResolvedValue({
+      checks: [
+        {
+          kind: 'check-run',
+          externalId: '1',
+          name: 'build',
+          url: null,
+          headSha: snapshot.headSha,
+          state: 'PASSING',
+          observedAt: 90,
+          pullRequestNumbers: [],
+        },
+      ],
+      statuses: [],
+    }),
+  })
+})
+
+describe('reconcilePullRequest', () => {
+  it('writes the PR, reviews and checks through the shared writers', async () => {
+    const result = await reconcilePullRequest('org1', 'repo1', 9)
+    expect(result.error).toBeNull()
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      't1',
+      'repo1',
+      expect.objectContaining({ number: 9 })
+    )
+    expect(mocks.link).toHaveBeenCalledWith(
+      expect.objectContaining({ fullName: 'org/repo' }),
+      expect.objectContaining({
+        mentions: ['PROJ-1'],
+        codePullRequestId: 'cpr_1',
+      })
+    )
+    expect(JSON.stringify(mocks.link.mock.calls)).not.toContain('private text')
+    // Only the review with an account is applied.
+    expect(mocks.applyReview).toHaveBeenCalledTimes(1)
+    expect(mocks.applyCheck).toHaveBeenCalledWith(
+      't1',
+      'repo1',
+      [9],
+      expect.objectContaining({ name: 'build', state: 'PASSING' })
+    )
+  })
+
+  it('is blocked for a removed repository without calling the provider', async () => {
+    mocks.getConnectionState.mockResolvedValue({
+      ...connection,
+      enabled: false,
+      removedAt: 5n,
+    })
+    const result = await reconcilePullRequest('org1', 'repo1', 9)
+    expect(result.error?.code).toBe('projects/github-integration-removed')
+    expect(mocks.provider).not.toHaveBeenCalled()
+  })
+
+  it('is blocked for a suspended installation', async () => {
+    mocks.getConnectionState.mockResolvedValue({
+      ...connection,
+      installation: { state: 'suspended' },
+    })
+    expect((await reconcilePullRequest('org1', 'repo1', 9)).error?.code).toBe(
+      'projects/github-integration-removed'
+    )
+  })
+
+  it('surfaces rate limits and missing PRs as typed errors', async () => {
+    mocks.provider.mockRejectedValue(
+      new GitHubProviderError('projects/github-rate-limited')
+    )
+    expect((await reconcilePullRequest('org1', 'repo1', 9)).error?.code).toBe(
+      'projects/github-rate-limited'
+    )
+  })
+
+  it('rejects an unknown tenant', async () => {
+    mocks.resolveTenant.mockResolvedValue(null)
+    expect((await reconcilePullRequest('org1', 'repo1', 9)).error?.code).toBe(
+      'projects/tenant-not-found'
+    )
+  })
+})
+
+describe('GitHub user links', () => {
+  it('maps unique violations to a typed conflict', async () => {
+    mocks.createUserLink.mockRejectedValue({ code: 'P2002' })
+    const result = await createUserLink(
+      'org1',
+      { userId: 'u1', githubUserId: '10', githubLogin: 'octo' },
+      'admin'
+    )
+    expect(result.error?.code).toBe('projects/github-user-link-conflict')
+  })
+
+  it('resolves a GitHub id to the linked user in one tenant', async () => {
+    mocks.findLink.mockResolvedValue({ userId: 'u1' })
+    expect(await resolveUserByGitHubId('t1', '10')).toBe('u1')
+    expect(mocks.findLink).toHaveBeenCalledWith('t1', '10')
+    mocks.findLink.mockResolvedValue(null)
+    expect(await resolveUserByGitHubId('t1', '11')).toBeNull()
+  })
+})

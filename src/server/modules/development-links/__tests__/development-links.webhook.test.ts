@@ -53,4 +53,17 @@ describe('linkGitHubDevelopmentObject', () => {
     })).toBe(0)
     expect(mocks.upsertGitHub).not.toHaveBeenCalled()
   })
+
+  it('keeps old URLs out and new URLs in after the connection is renamed', async () => {
+    const renamed = { ...connection, fullName: '876/renamed' }
+    const object = {
+      kind: 'pull-request' as const, externalId: '8', label: 'PROJ-34', title: 'PROJ-34', state: 'open' as const,
+    }
+    expect(await linkGitHubDevelopmentObject(renamed, { ...object, url: 'https://github.com/876/repo/pull/8' })).toBe(0)
+    expect(await linkGitHubDevelopmentObject(renamed, { ...object, url: 'https://github.com/876/renamed/pull/8', codePullRequestId: 'cpr_1' })).toBe(1)
+    expect(mocks.upsertGitHub).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'https://github.com/876/renamed/pull/8', codePullRequestId: 'cpr_1' }),
+      'org_1', undefined
+    )
+  })
 })

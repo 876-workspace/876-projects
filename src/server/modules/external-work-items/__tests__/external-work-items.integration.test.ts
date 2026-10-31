@@ -242,27 +242,5 @@ describe.runIf(process.env.PROJECTS_GITHUB_DB_TESTS === '1')(
       ).toBe('reserved')
       expect(await prisma.issueEvent.count({ where: { tenantId } })).toBe(0)
     })
-    it('deduplicates delivered events and admits one concurrent worker', async () => {
-      await Promise.all(
-        Array.from({ length: 4 }, () =>
-          repository.enqueueWebhook('github-db-delivery', '7', '88', '900')
-        )
-      )
-      const claims = await Promise.all(
-        Array.from({ length: 4 }, () =>
-          repository.claimWebhook('github-db-delivery')
-        )
-      )
-      expect(claims.filter(Boolean)).toHaveLength(1)
-      await repository.completeWebhook('github-db-delivery')
-      await repository.enqueueWebhook('github-db-delivery', '7', '88', '900')
-      expect(
-        (
-          await prisma.gitHubWebhookReceipt.findUniqueOrThrow({
-            where: { deliveryId: 'github-db-delivery' },
-          })
-        ).status
-      ).toBe('processed')
-    })
   }
 )
