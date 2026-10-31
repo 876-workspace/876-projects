@@ -165,6 +165,8 @@ export const ENTITY_PREFIXES = {
   statusUpdateComment: 'stuc_',
   resourcePin: 'rpin_',
   savedView: 'view_',
+  initiative: 'ini_',
+  initiativeProject: 'inip_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES
