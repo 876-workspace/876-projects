@@ -1150,6 +1150,26 @@ export const PROJECTS_ERRORS = {
     message: 'The notification could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/subject-not-supported': {
+    message: 'This subject type is not supported yet.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/status-update-not-found': {
+    message: 'The update could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/status-update-comment-not-found': {
+    message: 'The update comment could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/resource-pin-not-found': {
+    message: 'The resource could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/saved-view-not-found': {
+    message: 'The view could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/discussion-not-found': {
     message: 'The post could not be found.',
     httpStatus: 404 as HttpStatusCode,

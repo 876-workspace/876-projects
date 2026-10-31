@@ -1,0 +1,278 @@
+import { z } from 'zod'
+
+import { createListSchema } from './list-schema.js'
+import { issueFilterSchema } from './issue-filters.js'
+
+export const COORDINATION_SUBJECT_TYPES = ['project', 'initiative'] as const
+export const coordinationSubjectTypeSchema = z.enum(COORDINATION_SUBJECT_TYPES)
+export type CoordinationSubjectType = z.infer<
+  typeof coordinationSubjectTypeSchema
+>
+
+/** Health a person can publish. `no-signal` is only ever restored, never posted. */
+export const STATUS_UPDATE_HEALTHS = [
+  'on-track',
+  'at-risk',
+  'off-track',
+] as const
+export const statusUpdateHealthSchema = z.enum(STATUS_UPDATE_HEALTHS)
+export type StatusUpdateHealth = z.infer<typeof statusUpdateHealthSchema>
+
+export const STATUS_UPDATE_SOURCES = [
+  'manual',
+  'agent-draft',
+  'automation',
+] as const
+export const statusUpdateSourceSchema = z.enum(STATUS_UPDATE_SOURCES)
+
+/** Immutable progress snapshot captured when an Update is posted. */
+export const statusUpdateProgressSchema = z.looseObject({
+  schemaVersion: z.number().int().positive(),
+})
+export type StatusUpdateProgress = z.infer<typeof statusUpdateProgressSchema>
+
+const actorSchema = z.record(z.string(), z.unknown()).nullable()
+const contentFormatSchema = z.enum(['markdown', 'richdoc'])
+
+export const statusUpdateSchema = z.object({
+  object: z.literal('projects.status-update'),
+  id: z.string(),
+  tenantId: z.string(),
+  subjectType: coordinationSubjectTypeSchema,
+  subjectId: z.string(),
+  health: statusUpdateHealthSchema,
+  body: z.string(),
+  contentFormat: contentFormatSchema,
+  content: z.unknown().nullable(),
+  source: statusUpdateSourceSchema,
+  actor: actorSchema,
+  authorUserId: z.string().nullable(),
+  authorExecutionId: z.string().nullable(),
+  progress: statusUpdateProgressSchema.nullable(),
+  revision: z.number().int(),
+  editedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type StatusUpdate = z.infer<typeof statusUpdateSchema>
+export const statusUpdateListSchema = createListSchema(statusUpdateSchema)
+export type StatusUpdateList = z.infer<typeof statusUpdateListSchema>
+
+export const statusUpdateCommentSchema = z.object({
+  object: z.literal('projects.status-update-comment'),
+  id: z.string(),
+  tenantId: z.string(),
+  updateId: z.string(),
+  body: z.string(),
+  contentFormat: contentFormatSchema,
+  content: z.unknown().nullable(),
+  actor: actorSchema,
+  authorUserId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type StatusUpdateComment = z.infer<typeof statusUpdateCommentSchema>
+export const statusUpdateCommentListSchema = createListSchema(
+  statusUpdateCommentSchema
+)
+
+export interface CreateStatusUpdateInput {
+  health: StatusUpdateHealth
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+  source?: (typeof STATUS_UPDATE_SOURCES)[number]
+  /** Retry key; replaying the same value returns the original Update. */
+  requestId?: string
+  authorUserId?: string
+  authorExecutionId?: string
+}
+export interface UpdateStatusUpdateInput {
+  health?: StatusUpdateHealth
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+}
+export interface CreateStatusUpdateCommentInput {
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+  requestId?: string
+  authorUserId?: string
+  authorExecutionId?: string
+}
+export interface ListStatusUpdatesQuery {
+  limit?: number
+  startingAfter?: string
+}
+
+export const RESOURCE_PIN_KINDS = [
+  'internal',
+  'external-link',
+  'attachment',
+] as const
+export const RESOURCE_PIN_INTERNAL_TARGET_TYPES = [
+  'issue',
+  'goal',
+  'project',
+] as const
+export const resourcePinInternalTargetTypeSchema = z.enum(
+  RESOURCE_PIN_INTERNAL_TARGET_TYPES
+)
+
+export const resourcePinSchema = z.object({
+  object: z.literal('projects.resource-pin'),
+  id: z.string(),
+  tenantId: z.string(),
+  subjectType: coordinationSubjectTypeSchema,
+  subjectId: z.string(),
+  kind: z.enum(RESOURCE_PIN_KINDS),
+  title: z.string(),
+  url: z.string().nullable(),
+  target: z
+    .object({
+      type: resourcePinInternalTargetTypeSchema,
+      id: z.string(),
+    })
+    .nullable(),
+  position: z.number().int(),
+  /** True for project-level attachments surfaced from AttachmentLink. */
+  readOnly: z.boolean(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ResourcePin = z.infer<typeof resourcePinSchema>
+export const resourcePinListSchema = createListSchema(resourcePinSchema)
+export type ResourcePinList = z.infer<typeof resourcePinListSchema>
+
+export type CreateResourcePinInput =
+  | {
+      kind: 'external-link'
+      url: string
+      title?: string
+      position?: number
+      authorUserId?: string
+      authorExecutionId?: string
+    }
+  | {
+      kind: 'internal'
+      targetType: (typeof RESOURCE_PIN_INTERNAL_TARGET_TYPES)[number]
+      targetId: string
+      title?: string
+      position?: number
+      authorUserId?: string
+      authorExecutionId?: string
+    }
+export interface UpdateResourcePinInput {
+  title?: string
+  position?: number
+}
+
+export const SAVED_VIEW_SUBJECT_TYPES = [
+  'issue',
+  'project',
+  'initiative',
+] as const
+export const savedViewSubjectTypeSchema = z.enum(SAVED_VIEW_SUBJECT_TYPES)
+export type SavedViewSubjectType = z.infer<typeof savedViewSubjectTypeSchema>
+export const SAVED_VIEW_SCOPE_TYPES = [
+  'tenant',
+  'project',
+  'initiative',
+  'team',
+] as const
+export const savedViewScopeTypeSchema = z.enum(SAVED_VIEW_SCOPE_TYPES)
+export const savedViewVisibilitySchema = z.enum(['personal', 'shared'])
+
+export const SAVED_VIEW_FILTER_VERSION = 1 as const
+const filterStrings = z.array(z.string().trim().min(1).max(200)).max(50)
+
+/** Minimal Project list filter. Issue views reuse the Issue filter schema. */
+export const projectViewFilterSchema = z.strictObject({
+  v: z.literal(SAVED_VIEW_FILTER_VERSION),
+  status: filterStrings.optional(),
+  health: filterStrings.optional(),
+  leadUserId: filterStrings.optional(),
+  teamId: filterStrings.optional(),
+  q: z.string().trim().max(200).optional(),
+})
+export type ProjectViewFilter = z.infer<typeof projectViewFilterSchema>
+
+/** Minimal Initiative list filter. */
+export const initiativeViewFilterSchema = z.strictObject({
+  v: z.literal(SAVED_VIEW_FILTER_VERSION),
+  status: filterStrings.optional(),
+  health: filterStrings.optional(),
+  ownerUserId: filterStrings.optional(),
+  teamId: filterStrings.optional(),
+  q: z.string().trim().max(200).optional(),
+})
+export type InitiativeViewFilter = z.infer<typeof initiativeViewFilterSchema>
+
+export const savedViewDisplaySchema = z.strictObject({
+  layout: z.enum(['list', 'board', 'timeline']).optional(),
+  groupBy: z.string().trim().min(1).max(60).optional(),
+  orderBy: z.string().trim().min(1).max(60).optional(),
+  orderDirection: z.enum(['asc', 'desc']).optional(),
+  properties: z.array(z.string().trim().min(1).max(60)).max(40).optional(),
+})
+export type SavedViewDisplay = z.infer<typeof savedViewDisplaySchema>
+
+export function savedViewFilterSchemaFor(
+  subjectType: SavedViewSubjectType
+): z.ZodType<unknown> {
+  switch (subjectType) {
+    case 'issue':
+      return issueFilterSchema
+    case 'project':
+      return projectViewFilterSchema
+    case 'initiative':
+      return initiativeViewFilterSchema
+  }
+}
+
+export const savedViewSchema = z.object({
+  object: z.literal('projects.saved-view'),
+  id: z.string(),
+  tenantId: z.string(),
+  subjectType: savedViewSubjectTypeSchema,
+  scopeType: savedViewScopeTypeSchema,
+  scopeId: z.string().nullable(),
+  name: z.string(),
+  description: z.string().nullable(),
+  filters: z.unknown(),
+  display: savedViewDisplaySchema,
+  position: z.number().int(),
+  visibility: savedViewVisibilitySchema,
+  ownerUserId: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type SavedView = z.infer<typeof savedViewSchema>
+export const savedViewListSchema = createListSchema(savedViewSchema)
+export type SavedViewList = z.infer<typeof savedViewListSchema>
+
+export interface CreateSavedViewInput {
+  subjectType: SavedViewSubjectType
+  scopeType: (typeof SAVED_VIEW_SCOPE_TYPES)[number]
+  scopeId?: string | null
+  name: string
+  description?: string | null
+  filters: unknown
+  display?: SavedViewDisplay
+  position?: number
+  visibility?: 'personal' | 'shared'
+}
+export interface UpdateSavedViewInput {
+  name?: string
+  description?: string | null
+  filters?: unknown
+  display?: SavedViewDisplay
+  position?: number
+  visibility?: 'personal' | 'shared'
+}
+export interface ListSavedViewsQuery {
+  subjectType?: SavedViewSubjectType
+  scopeType?: (typeof SAVED_VIEW_SCOPE_TYPES)[number]
+  scopeId?: string
+}

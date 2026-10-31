@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import {
   classifyProjectIdentity,
@@ -199,6 +200,21 @@ export async function resolveProject(
   }
 
   return repository.retrieveByKey(tenantId, projectIdOrKey.toUpperCase())
+}
+
+export async function setHealth(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  health: string
+): Promise<void> {
+  await repository.setHealth(
+    client,
+    tenantId,
+    projectId,
+    health,
+    toDbUnixSeconds(nowUnixSeconds())
+  )
 }
 
 export async function list(
@@ -534,9 +550,12 @@ export async function remove(
   if (!existing)
     return { data: null, error: getError('projects/project-not-found') }
 
-  if (process.env.DELETION_MODE === 'hard')
+  if (process.env.DELETION_MODE === 'hard') {
     await repository.hardDelete(tenant.id, projectId)
-  else
+    // Dynamic import: coordination depends on this module.
+    const coordination = await import('../coordination/index.js')
+    await coordination.removeSubjectRows(tenant.id, 'project', projectId)
+  } else
     await repository.archive(
       tenant.id,
       projectId,

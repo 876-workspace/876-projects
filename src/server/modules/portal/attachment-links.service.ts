@@ -58,6 +58,18 @@ async function resolveLinks(
   return null
 }
 
+/** Project-level links only (no issue, no goal); read-only for callers. */
+export async function listProjectLevelAttachmentLinks(
+  tenantId: string,
+  projectId: string
+): Promise<SerializedAttachmentLink[]> {
+  const rows = await repository.listProjectLevelAttachmentLinks(
+    tenantId,
+    projectId
+  )
+  return rows.map(serializeAttachmentLink)
+}
+
 export async function listAttachmentLinks(
   organizationId: string,
   projectIdOrKey: string,

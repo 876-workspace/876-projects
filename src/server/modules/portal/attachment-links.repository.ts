@@ -26,6 +26,18 @@ export async function listAttachmentLinks(
   return rows as AttachmentLinkRow[]
 }
 
+export async function listProjectLevelAttachmentLinks(
+  tenantId: string,
+  projectId: string
+): Promise<AttachmentLinkRow[]> {
+  const rows = await prisma.attachmentLink.findMany({
+    where: { tenantId, projectId, issueId: null, goalId: null },
+    take: 100,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as AttachmentLinkRow[]
+}
+
 export async function retrieveAttachmentLink(
   tenantId: string,
   projectId: string,

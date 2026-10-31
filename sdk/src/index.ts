@@ -12,6 +12,7 @@ export type { IssueRunProjection } from './issue-delivery-projection.js'
 export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
+export * from './coordination.js'
 export type {
   RunStatus,
   RunStrategy,

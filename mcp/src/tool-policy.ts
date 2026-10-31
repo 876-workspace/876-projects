@@ -315,6 +315,16 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'authorize args.projectId and args.input.runId against the grant',
     MINIMAL_PROFILES
   ),
+  project_update_list: read('projects.read', ['agent', 'orchestrator']),
+  project_resources_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
+  ),
+  project_resource_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
+  ),
   goal_create: orchestratorWrite('goal.manage'),
   goal_update: orchestratorWrite('goal.manage'),
   plan_create: orchestratorWrite(
