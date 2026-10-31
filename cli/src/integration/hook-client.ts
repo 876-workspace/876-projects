@@ -94,7 +94,9 @@ export function createHookClient(
     })
   const projects = projectsFor()
   const org = config.organizationId
-  const options = (ms = REQUEST_TIMEOUT_MS) => ({ signal: AbortSignal.timeout(ms) })
+  const options = (ms = REQUEST_TIMEOUT_MS) => ({
+    signal: AbortSignal.timeout(ms),
+  })
   function unwrap<T>(result: {
     data: T | null
     error: { message: string } | null
@@ -105,16 +107,32 @@ export function createHookClient(
   }
   return {
     async start(input) {
-      const data = unwrap(await projects.agentSessions.start(org, input, options(START_TIMEOUT_MS)))
+      const data = unwrap(
+        await projects.agentSessions.start(
+          org,
+          input,
+          options(START_TIMEOUT_MS)
+        )
+      )
       return { id: data.session.id }
     },
     async update(id, input) {
-      unwrap(await projectsFor(id).agentSessions.update(org, id, input, options()))
+      unwrap(
+        await projectsFor(id).agentSessions.update(org, id, input, options())
+      )
     },
     async listWorkers(parentId) {
-      const parent = unwrap(await projects.agentSessions.retrieve(org, parentId, options()))
+      const parent = unwrap(
+        await projects.agentSessions.retrieve(org, parentId, options())
+      )
       return (parent.children ?? [])
-        .filter((c) => c.parentId === parentId && c.state !== 'ended' && c.endedAt == null && c.identity.role === 'worker')
+        .filter(
+          (c) =>
+            c.parentId === parentId &&
+            c.state !== 'ended' &&
+            c.endedAt == null &&
+            c.identity.role === 'worker'
+        )
         .map((c) => ({ id: c.id, startedAt: Date.parse(c.startedAt) }))
     },
     async isOpen(id) {

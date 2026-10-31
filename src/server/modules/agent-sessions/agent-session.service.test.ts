@@ -1433,9 +1433,11 @@ describe('session activity', () => {
     expect(stored.sessionActivityText!.length).toBeLessThanOrEqual(120)
     expect(stored.sessionActivityKind).toBe('running')
     expect(stored.sessionActivityTitle).toBe('Running the suite')
-    expect(
-      mapSession(stored, 'root', Date.now()).activity
-    ).toMatchObject({ kind: 'running', source: 'tool', title: 'Running the suite' })
+    expect(mapSession(stored, 'root', Date.now()).activity).toMatchObject({
+      kind: 'running',
+      source: 'tool',
+      title: 'Running the suite',
+    })
     await service.update('org', 'root', {
       activity: { text: 'Reading plan.md', kind: 'reading', source: 'tool' },
     })

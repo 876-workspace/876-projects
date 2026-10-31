@@ -142,7 +142,9 @@ export function activityColumns(
   const text = sanitizeActivityText(input.text)
   if (!text) return {}
   const observed =
-    input.at !== undefined && BigInt(input.at) <= timestamp && timestamp - BigInt(input.at) < 86_400n
+    input.at !== undefined &&
+    BigInt(input.at) <= timestamp &&
+    timestamp - BigInt(input.at) < 86_400n
       ? BigInt(input.at)
       : timestamp
   return {
@@ -820,7 +822,9 @@ export function update(
     const timestamp = now()
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
-    const activity = input.activity ? activityColumns(input.activity, timestamp) : {}
+    const activity = input.activity
+      ? activityColumns(input.activity, timestamp)
+      : {}
     await tx.execution.update({
       where: { id },
       data: {

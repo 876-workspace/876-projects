@@ -104,7 +104,12 @@ export async function subagentMeta(
     const name = agentId.startsWith('agent-') ? agentId : `agent-${agentId}`
     const raw: unknown = JSON.parse(
       await readFile(
-        join(dirname(transcriptPath), session, 'subagents', `${name}.meta.json`),
+        join(
+          dirname(transcriptPath),
+          session,
+          'subagents',
+          `${name}.meta.json`
+        ),
         { encoding: 'utf8', flag: 'r' }
       )
     )

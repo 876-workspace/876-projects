@@ -18,7 +18,12 @@ export interface SessionState {
    * The plan rebuilt from incremental task tools (Claude Code TaskCreate /
    * TaskUpdate), which never send the whole list at once.
    */
-  tasks?: { id: string; title: string; status: 'pending' | 'in_progress' | 'done' | 'skipped'; activeForm?: string }[]
+  tasks?: {
+    id: string
+    title: string
+    status: 'pending' | 'in_progress' | 'done' | 'skipped'
+    activeForm?: string
+  }[]
   /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */
   agentTasks?: Record<string, NonNullable<SessionState['tasks']>>
   /**
@@ -59,7 +64,10 @@ const processAlive = (pid: number) => {
  */
 async function lockIsStale(lock: string): Promise<boolean> {
   try {
-    const owner = Number.parseInt(await readFile(join(lock, 'owner'), 'utf8'), 10)
+    const owner = Number.parseInt(
+      await readFile(join(lock, 'owner'), 'utf8'),
+      10
+    )
     if (Number.isInteger(owner) && owner > 0) return !processAlive(owner)
   } catch {
     // No owner file yet: the holder may be between mkdir and writeFile.
@@ -84,16 +92,25 @@ export async function withSessionStateLock<T>(
       await writeFile(join(lock, 'owner'), String(process.pid), 'utf8')
       break
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || Date.now() >= deadline) throw error
+      if (
+        (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
+        Date.now() >= deadline
+      )
+        throw error
       try {
-        if (await lockIsStale(lock)) await rm(lock, { recursive: true, force: true })
+        if (await lockIsStale(lock))
+          await rm(lock, { recursive: true, force: true })
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
       await setTimeout(25)
     }
   }
-  try { return await work() } finally { await rm(lock, { recursive: true, force: true }) }
+  try {
+    return await work()
+  } finally {
+    await rm(lock, { recursive: true, force: true })
+  }
 }
 
 /**
@@ -127,7 +144,10 @@ export async function readState(
 ): Promise<SessionState | null> {
   try {
     const v: unknown = JSON.parse(
-      await readFile(join(sessionsDir(homeDir), `${safe(nativeId)}.json`), 'utf8')
+      await readFile(
+        join(sessionsDir(homeDir), `${safe(nativeId)}.json`),
+        'utf8'
+      )
     )
     return typeof v === 'object' && v !== null ? (v as SessionState) : null
   } catch (error) {

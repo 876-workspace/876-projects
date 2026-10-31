@@ -55,7 +55,9 @@ describe('WorkerRow nesting', () => {
     render(
       <WorkerRow execution={worker(1)} depth={1} now={2} onSelect={() => {}} />
     )
-    const button = screen.getByRole('button', { name: /^https:\/\/example\.com/ })
+    const button = screen.getByRole('button', {
+      name: /^https:\/\/example\.com/,
+    })
     expect(button).not.toHaveClass('truncate')
     const title = screen.getByTestId('worker-title')
     expect(title).toHaveClass('line-clamp-2')
@@ -113,9 +115,16 @@ describe('WorkerRow expansion', () => {
   it('expands in place to the current task, stage, todos and a session link', () => {
     const picked: string[] = []
     render(
-      <WorkerRow execution={base()} depth={1} now={2} onSelect={(id) => picked.push(id)} />
+      <WorkerRow
+        execution={base()}
+        depth={1}
+        now={2}
+        onSelect={(id) => picked.push(id)}
+      />
     )
-    const toggle = screen.getByRole('button', { name: 'Show todos for Fix the card' })
+    const toggle = screen.getByRole('button', {
+      name: 'Show todos for Fix the card',
+    })
     expect(toggle).toHaveClass('size-11')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
@@ -138,12 +147,21 @@ describe('WorkerRow activity line', () => {
     const live = {
       ...worker(1),
       title: 'Fix the card',
-      activity: { text: 'Editing agent-row.tsx', kind: 'editing', at: 100, title: null },
+      activity: {
+        text: 'Editing agent-row.tsx',
+        kind: 'editing',
+        at: 100,
+        title: null,
+      },
     }
-    const { rerender } = render(<WorkerRow execution={live} depth={1} now={190} />)
+    const { rerender } = render(
+      <WorkerRow execution={live} depth={1} now={190} />
+    )
     expect(screen.getByText('Editing agent-row.tsx')).toBeInTheDocument()
     expect(screen.getByText(/1m ago/)).toBeInTheDocument()
-    rerender(<WorkerRow execution={{ ...live, activity: null }} depth={1} now={190} />)
+    rerender(
+      <WorkerRow execution={{ ...live, activity: null }} depth={1} now={190} />
+    )
     expect(screen.queryByTestId('agent-current-task')).not.toBeInTheDocument()
   })
 })

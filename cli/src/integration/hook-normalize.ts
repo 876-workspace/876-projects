@@ -212,7 +212,7 @@ export function normalizeHookPayload(
           ? { subagentType: str(input.subagent_type) }
           : {}),
         ...(str(input.model) ? { model: str(input.model) } : {}),
-        ...(str(rec(input.effort).level) ?? str(input.effort)
+        ...((str(rec(input.effort).level) ?? str(input.effort))
           ? { effort: str(rec(input.effort).level) ?? str(input.effort) }
           : {}),
       }
@@ -309,7 +309,9 @@ export function mapNativeTodos(
       title,
       status:
         STATUS[(str(item.status) ?? 'pending').toLowerCase()] ?? 'pending',
-      ...(str(item.activeForm) ? { activeForm: str(item.activeForm)!.slice(0, 300) } : {}),
+      ...(str(item.activeForm)
+        ? { activeForm: str(item.activeForm)!.slice(0, 300) }
+        : {}),
     })
   }
   return out.slice(0, 50)

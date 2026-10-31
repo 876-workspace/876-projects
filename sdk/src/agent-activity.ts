@@ -70,9 +70,13 @@ export function sanitizeActivityText(
 ): string | null {
   if (typeof value !== 'string') return null
   let text = value
-  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]')
+  for (const pattern of SECRET_PATTERNS)
+    text = text.replace(pattern, '[redacted]')
   // eslint-disable-next-line no-control-regex
-  text = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+  text = text
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
   if (!text) return null
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }

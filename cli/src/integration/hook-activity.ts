@@ -21,7 +21,12 @@ const rec = (value: unknown): Record<string, unknown> =>
     : {}
 
 function fileName(input: Record<string, unknown>): string | null {
-  const raw = [input.file_path, input.filePath, input.path, input.notebook_path].find(
+  const raw = [
+    input.file_path,
+    input.filePath,
+    input.path,
+    input.notebook_path,
+  ].find(
     (value): value is string => typeof value === 'string' && value.length > 0
   )
   if (!raw) return null
@@ -33,16 +38,28 @@ const BASH: Record<string, DerivedActivity> = {}
 const bash = (names: string, activity: DerivedActivity) => {
   for (const name of names.split(' ')) BASH[name] = activity
 }
-bash('vitest jest pytest mocha phpunit rspec', { text: 'Running tests', kind: 'running' })
+bash('vitest jest pytest mocha phpunit rspec', {
+  text: 'Running tests',
+  kind: 'running',
+})
 bash('tsc', { text: 'Type-checking', kind: 'running' })
 bash('eslint prettier biome oxlint ruff', { text: 'Linting', kind: 'running' })
 bash('git gh', { text: 'Using git', kind: 'running' })
-bash('pnpm npm yarn bun npx pnpx', { text: 'Running a package script', kind: 'running' })
+bash('pnpm npm yarn bun npx pnpx', {
+  text: 'Running a package script',
+  kind: 'running',
+})
 bash('grep rg ag find fd ack', { text: 'Searching code', kind: 'searching' })
-bash('cat ls head tail less wc tree stat file', { text: 'Reading files', kind: 'reading' })
+bash('cat ls head tail less wc tree stat file', {
+  text: 'Reading files',
+  kind: 'reading',
+})
 bash('curl wget', { text: 'Making a web request', kind: 'running' })
 bash('docker podman kubectl', { text: 'Using containers', kind: 'running' })
-bash('cargo go make cmake gradle mvn dotnet', { text: 'Building', kind: 'running' })
+bash('cargo go make cmake gradle mvn dotnet', {
+  text: 'Building',
+  kind: 'running',
+})
 bash('python python3 node deno', { text: 'Running a script', kind: 'running' })
 bash('sleep', { text: 'Waiting', kind: 'waiting' })
 
@@ -74,11 +91,17 @@ export function deriveToolActivity(
     case 'apply_patch':
     case 'patch': {
       const name = fileName(input)
-      return { text: name ? `Editing ${name}` : 'Editing files', kind: 'editing' }
+      return {
+        text: name ? `Editing ${name}` : 'Editing files',
+        kind: 'editing',
+      }
     }
     case 'read': {
       const name = fileName(input)
-      return { text: name ? `Reading ${name}` : 'Reading files', kind: 'reading' }
+      return {
+        text: name ? `Reading ${name}` : 'Reading files',
+        kind: 'reading',
+      }
     }
     case 'grep':
     case 'glob':
@@ -96,7 +119,9 @@ export function deriveToolActivity(
     case 'local_shell': {
       const command = typeof input.command === 'string' ? input.command : ''
       const name = command ? program(command) : null
-      return (name && BASH[name]) || { text: 'Running a command', kind: 'running' }
+      return (
+        (name && BASH[name]) || { text: 'Running a command', kind: 'running' }
+      )
     }
     default:
       return null
@@ -105,11 +130,17 @@ export function deriveToolActivity(
 
 /** Past the verb of a present-tense plan label, what kind of work it is. */
 export function kindFromPlanText(text: string): AgentActivityKind {
-  if (/^(edit|writ|updat|implement|add|fix|refactor|creat|renam|chang)/i.test(text))
+  if (
+    /^(edit|writ|updat|implement|add|fix|refactor|creat|renam|chang)/i.test(
+      text
+    )
+  )
     return 'editing'
-  if (/^(read|review|inspect|check|examin|understand|explor)/i.test(text)) return 'reading'
+  if (/^(read|review|inspect|check|examin|understand|explor)/i.test(text))
+    return 'reading'
   if (/^(search|find|investigat|look)/i.test(text)) return 'searching'
-  if (/^(run|test|build|verif|lint|typecheck|migrat)/i.test(text)) return 'running'
+  if (/^(run|test|build|verif|lint|typecheck|migrat)/i.test(text))
+    return 'running'
   if (/^(delegat|launch|spawn)/i.test(text)) return 'delegating'
   return 'thinking'
 }

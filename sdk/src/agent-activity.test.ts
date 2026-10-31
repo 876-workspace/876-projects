@@ -3,7 +3,9 @@ import { sanitizeActivityText } from './agent-activity.js'
 
 describe('sanitizeActivityText', () => {
   it('collapses to one capped line', () => {
-    expect(sanitizeActivityText('Editing\n  a.ts\tnow')).toBe('Editing a.ts now')
+    expect(sanitizeActivityText('Editing\n  a.ts\tnow')).toBe(
+      'Editing a.ts now'
+    )
     const long = sanitizeActivityText('x '.repeat(200))!
     expect(long.length).toBeLessThanOrEqual(120)
     expect(long.endsWith('…')).toBe(true)
@@ -23,7 +25,9 @@ describe('sanitizeActivityText', () => {
     ]) {
       const out = sanitizeActivityText(input)!
       expect(out).toContain('[redacted]')
-      expect(out).not.toMatch(/hunter2|supersecret|pw@|abc123|abcdefghijklmnopqrstuvwxyz|AKIAABC/)
+      expect(out).not.toMatch(
+        /hunter2|supersecret|pw@|abc123|abcdefghijklmnopqrstuvwxyz|AKIAABC/
+      )
     }
   })
   it('keeps ordinary labels and rejects empty or non-string input', () => {

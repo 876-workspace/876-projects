@@ -441,7 +441,10 @@ async function handle(
   // together), so every write re-reads the file under its lock. `save` copies
   // this handler's scalar changes; collections change only through `commit`.
   const commit = async (change: (latest: SessionState) => void) => {
-    Object.assign(state, await updateState(homeDir, event.nativeId, state, change))
+    Object.assign(
+      state,
+      await updateState(homeDir, event.nativeId, state, change)
+    )
   }
   const save = () =>
     commit((latest) => {
@@ -463,7 +466,10 @@ async function handle(
     if (!api) return
     const elapsed = Date.now() - (state.sent?.[target] ?? 0)
     const kindChanged = activity && state.kinds?.[target] !== activity.kind
-    if (!force && elapsed < (kindChanged ? KIND_CHANGE_FLOOR_MS : TOUCH_INTERVAL_MS))
+    if (
+      !force &&
+      elapsed < (kindChanged ? KIND_CHANGE_FLOOR_MS : TOUCH_INTERVAL_MS)
+    )
       return
     await api.update(target, activity ? { activity } : {})
     await commit((latest) => {
@@ -545,20 +551,28 @@ async function handle(
         if (known) return known
         if (!state.sessionId) return null
         const meta = await subagentMeta(info.transcriptPath, key)
-        const launch = pickLaunch(state.launches ?? [], meta?.toolUseId, info.agentType)
+        const launch = pickLaunch(
+          state.launches ?? [],
+          meta?.toolUseId,
+          info.agentType
+        )
         const description = meta?.description ?? launch?.description
         const model = info.model ?? meta?.model ?? launch?.model
         const bound = new Set(Object.values(state.children ?? {}))
         const mine = new Set(state.created ?? [])
         // Reuse an orchestrator-precreated worker (<=5 min old, not yet bound) instead of duplicating it.
-        const reusable = (await api.listWorkers(state.sessionId).catch(() => []))
+        const reusable = (
+          await api.listWorkers(state.sessionId).catch(() => [])
+        )
           .filter(
             (w) =>
               !bound.has(w.id) &&
               !mine.has(w.id) &&
               Date.now() - w.startedAt <= PRECREATED_WORKER_WINDOW_MS
           )
-          .sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))[0]
+          .sort(
+            (a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)
+          )[0]
         const identity = {
           harness,
           ...(model ? { model } : {}),
@@ -572,7 +586,10 @@ async function handle(
         } else {
           id = (
             await api.start({
-              title: (description ?? info.agentType ?? 'subagent').slice(0, 200),
+              title: (description ?? info.agentType ?? 'subagent').slice(
+                0,
+                200
+              ),
               parentSessionId: state.sessionId,
               identity: {
                 ...identityOf(harness, { harness, version: state.version }),
@@ -585,7 +602,8 @@ async function handle(
         }
         await commit((latest) => {
           latest.children = { ...latest.children, [key]: id }
-          if (!reusable) latest.created = [...(latest.created ?? []), id].slice(-200)
+          if (!reusable)
+            latest.created = [...(latest.created ?? []), id].slice(-200)
           if (launch)
             latest.launches = (latest.launches ?? []).filter(
               (entry) => entry.toolUseId !== launch.toolUseId
@@ -602,7 +620,8 @@ async function handle(
     result: Extract<HookEvent, { kind: 'tool' }>
   ) => {
     const response = parseObject(result.toolResponse)
-    const agentId = typeof response.agentId === 'string' ? subKey(response.agentId) : null
+    const agentId =
+      typeof response.agentId === 'string' ? subKey(response.agentId) : null
     if (result.toolUseId)
       await commit((latest) => {
         latest.launches = (latest.launches ?? []).filter(
@@ -615,12 +634,20 @@ async function handle(
     const description =
       typeof input.description === 'string' ? input.description.trim() : ''
     const resolved =
-      typeof response.resolvedModel === 'string' ? response.resolvedModel : undefined
+      typeof response.resolvedModel === 'string'
+        ? response.resolvedModel
+        : undefined
     if (description || resolved)
       await api.update(childId, {
         ...(description ? { title: description.slice(0, 200) } : {}),
         ...(resolved
-          ? { identity: { harness, model: resolved, source: 'observed' as const } }
+          ? {
+              identity: {
+                harness,
+                model: resolved,
+                source: 'observed' as const,
+              },
+            }
           : {}),
       })
     if (response.status === 'completed') await endChild(agentId, childId)
@@ -664,7 +691,11 @@ async function handle(
       if (state.sessionId && api)
         await touch(
           state.sessionId,
-          { text: 'Working on a new prompt', kind: 'thinking', source: 'harness' },
+          {
+            text: 'Working on a new prompt',
+            kind: 'thinking',
+            source: 'harness',
+          },
           true
         )
       return ''
@@ -695,7 +726,11 @@ async function handle(
         if (api && state.sessionId && !event.agentId)
           await touch(
             state.sessionId,
-            { text: 'Waiting for the next prompt', kind: 'waiting', source: 'harness' },
+            {
+              text: 'Waiting for the next prompt',
+              kind: 'waiting',
+              source: 'harness',
+            },
             true
           )
         return ''
@@ -729,9 +764,7 @@ async function handle(
             toolUseId: event.toolUseId,
             at: Date.now(),
             ...(event.description ? { description: event.description } : {}),
-            ...(event.subagentType
-              ? { subagentType: event.subagentType }
-              : {}),
+            ...(event.subagentType ? { subagentType: event.subagentType } : {}),
             ...(event.model ? { model: event.model } : {}),
             ...(event.effort ? { effort: event.effort } : {}),
           },
@@ -811,7 +844,9 @@ async function handle(
       const formKey = owner ?? '_root'
       if (mapped) {
         // The in-progress item's own present-tense text is the best live line.
-        const form = mapped.find((item) => item.status === 'in_progress')?.activeForm
+        const form = mapped.find(
+          (item) => item.status === 'in_progress'
+        )?.activeForm
         await commit((latest) => {
           const forms = { ...latest.forms }
           if (form) forms[formKey] = form
@@ -884,7 +919,8 @@ async function handle(
       const key = subKey(event.agentId)
       const childId = childOf(key)
       if (!api || !childId) return ''
-      const model = event.model ?? (await transcriptModel(event.agentTranscriptPath))
+      const model =
+        event.model ?? (await transcriptModel(event.agentTranscriptPath))
       if (model || event.effort)
         await api.update(childId, {
           identity: {
