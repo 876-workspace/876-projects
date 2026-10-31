@@ -239,6 +239,20 @@ export async function update(
   return row as ProjectRow
 }
 
+/** Writes health with the caller's client so it can share a transaction. */
+export async function setHealth(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  health: string,
+  updatedAt: bigint
+): Promise<void> {
+  await client.project.updateMany({
+    where: { id, tenantId },
+    data: { health, updatedAt },
+  })
+}
+
 export async function archive(
   tenantId: string,
   id: string,

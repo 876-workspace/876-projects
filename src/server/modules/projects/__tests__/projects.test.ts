@@ -210,6 +210,8 @@ vi.mock(
   '../../custom-fields/project-custom-fields.repository.js',
   () => projectCustomFieldsRepo
 )
+vi.mock('../../coordination/index.js', () => ({ removeSubjectRows: vi.fn() }))
+const coordination = await import('../../coordination/index.js')
 const service = await import('../projects.service.js')
 const schemas = await import('../projects.schemas.js')
 
@@ -578,6 +580,11 @@ describe('projects service', () => {
     expect(hard.data?.deleted).toBe(true)
     expect(repository.hardDelete).toHaveBeenCalledWith(
       tenant.id,
+      mockProjectRow.id
+    )
+    expect(coordination.removeSubjectRows).toHaveBeenCalledWith(
+      tenant.id,
+      'project',
       mockProjectRow.id
     )
   })

@@ -19,6 +19,7 @@ export {
 export {
   createAttachmentLink,
   listAttachmentLinks,
+  listProjectLevelAttachmentLinks,
   removeAttachmentLink,
   retrieveAttachmentLink,
   setAttachmentVisibility,

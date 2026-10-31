@@ -1,0 +1,421 @@
+import { createHash } from 'node:crypto'
+
+import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as collaboration from '../collaboration/index.js'
+import * as discussions from '../discussions/index.js'
+import type {
+  CreateStatusUpdateBody,
+  CreateStatusUpdateCommentBody,
+  ListPageQuery,
+  UpdateStatusUpdateBody,
+} from './coordination.schemas.js'
+import * as repository from './coordination.repository.js'
+import { captureProgressSnapshot } from './coordination.progress.js'
+import type { ServiceResult } from './coordination.service.js'
+import {
+  serializeStatusUpdate,
+  serializeStatusUpdateComment,
+  type SerializedStatusUpdate,
+  type SerializedStatusUpdateComment,
+} from './coordination.serializers.js'
+import {
+  NO_SIGNAL_HEALTH,
+  resolveSubject,
+  setSubjectHealth,
+  type CoordinationSubject,
+} from './coordination.subject.js'
+import { tenantFor } from './coordination.tenant.js'
+
+const BODY_LIMIT = 20000
+
+export type Page<T> = {
+  items: T[]
+  hasMore: boolean
+  totalCount: number | null
+}
+export type Tombstone = { object: string; id: string; deleted: true }
+
+function now() {
+  return toDbUnixSeconds(nowUnixSeconds())
+}
+
+function requestKey(
+  tenantId: string,
+  scope: string,
+  body: {
+    requestId?: string
+    authorUserId?: string
+    authorExecutionId?: string
+  }
+) {
+  if (!body.requestId) return null
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        tenantId,
+        scope,
+        body.authorUserId ?? null,
+        body.authorExecutionId ?? null,
+        body.requestId,
+      ])
+    )
+    .digest('hex')
+}
+
+async function resolveProjectSubject(
+  organizationId: string,
+  projectRef: string
+) {
+  const tenant = await tenantFor(organizationId)
+  if (tenant.error) return { error: tenant.error }
+  const resolved = await resolveSubject(tenant.tenantId, 'project', projectRef)
+  if (resolved.error) return { error: resolved.error }
+  return { tenantId: tenant.tenantId, subject: resolved.subject }
+}
+
+function resolveContent(body: {
+  body?: string
+  content?: unknown
+  contentFormat?: string
+}) {
+  return collaboration.resolveCommentContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+    maxBodyChars: BODY_LIMIT,
+  })
+}
+
+export async function listUpdates(
+  organizationId: string,
+  projectRef: string,
+  query: ListPageQuery
+): Promise<ServiceResult<Page<SerializedStatusUpdate>>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
+  const rows = await repository.listStatusUpdates(
+    ctx.tenantId,
+    ctx.subject.type,
+    ctx.subject.id,
+    { limit, startingAfter: query.starting_after }
+  )
+  const hasMore = rows.length > limit
+  return {
+    data: {
+      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeStatusUpdate),
+      hasMore,
+      totalCount: null,
+    },
+    error: null,
+  }
+}
+
+export async function retrieveUpdate(
+  organizationId: string,
+  projectRef: string,
+  updateId: string
+): Promise<ServiceResult<SerializedStatusUpdate>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const row = await repository.findStatusUpdate(
+    ctx.tenantId,
+    ctx.subject.type,
+    ctx.subject.id,
+    updateId
+  )
+  if (!row)
+    return { data: null, error: getError('projects/status-update-not-found') }
+  return { data: serializeStatusUpdate(row), error: null }
+}
+
+export async function createUpdate(
+  organizationId: string,
+  projectRef: string,
+  body: CreateStatusUpdateBody
+): Promise<ServiceResult<SerializedStatusUpdate>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const { tenantId, subject } = ctx
+  const key = requestKey(tenantId, `update:${subject.type}:${subject.id}`, body)
+  if (key) {
+    const accepted = await repository.findStatusUpdateByRequestKey(key)
+    if (accepted) return { data: serializeStatusUpdate(accepted), error: null }
+  }
+
+  const content = resolveContent(body)
+  if (content.error) return { data: null, error: content.error }
+  const actor = await discussions.resolveActor(
+    organizationId,
+    subject.projectId,
+    body
+  )
+  if (actor.error) return { data: null, error: actor.error }
+  const progress = await captureProgressSnapshot(subject)
+  const timestamp = now()
+
+  try {
+    const created = await repository.transaction(async (tx) => {
+      await repository.lockSubject(tx, tenantId, subject.type, subject.id)
+      const row = await repository.createStatusUpdate(tx, {
+        id: generateId('statusUpdate'),
+        tenantId,
+        subjectType: subject.type,
+        subjectId: subject.id,
+        health: body.health,
+        body: content.data.body,
+        contentFormat: content.data.format,
+        contentJson:
+          content.data.format === 'richdoc' ? content.data.doc : null,
+        contentSchemaVersion:
+          content.data.format === 'richdoc' ? content.data.doc.version : null,
+        source: body.source ?? 'manual',
+        actor: actor.data,
+        authorUserId: body.authorUserId ?? null,
+        authorExecutionId: body.authorExecutionId ?? null,
+        progress,
+        requestKey: key,
+        createdAt: timestamp,
+      })
+      await setSubjectHealth(tx, tenantId, subject, body.health)
+      return row
+    })
+    return { data: serializeStatusUpdate(created), error: null }
+  } catch (error) {
+    if (!key || !repository.isUniqueViolation(error)) throw error
+    const accepted = await repository.findStatusUpdateByRequestKey(key)
+    if (!accepted) throw error
+    return { data: serializeStatusUpdate(accepted), error: null }
+  }
+}
+
+export async function editUpdate(
+  organizationId: string,
+  projectRef: string,
+  updateId: string,
+  body: UpdateStatusUpdateBody
+): Promise<ServiceResult<SerializedStatusUpdate>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const { tenantId, subject } = ctx
+  const editsContent =
+    body.body !== undefined ||
+    body.content !== undefined ||
+    body.contentFormat !== undefined
+  const content = editsContent ? resolveContent(body) : null
+  if (content?.error) return { data: null, error: content.error }
+  const timestamp = now()
+
+  const row = await repository.transaction(async (tx) => {
+    await repository.lockSubject(tx, tenantId, subject.type, subject.id)
+    const existing = await repository.retrieveStatusUpdate(
+      tx,
+      tenantId,
+      subject.type,
+      subject.id,
+      updateId
+    )
+    if (!existing) return null
+    const edited = await repository.editStatusUpdate(tx, existing.id, {
+      ...(body.health ? { health: body.health } : {}),
+      ...(content
+        ? {
+            body: content.data.body,
+            contentFormat: content.data.format,
+            contentJson:
+              content.data.format === 'richdoc' ? content.data.doc : null,
+            contentSchemaVersion:
+              content.data.format === 'richdoc'
+                ? content.data.doc.version
+                : null,
+          }
+        : {}),
+      editedAt: timestamp,
+    })
+    if (body.health && body.health !== existing.health) {
+      const latest = await repository.latestStatusUpdate(
+        tx,
+        tenantId,
+        subject.type,
+        subject.id
+      )
+      if (latest?.id === existing.id)
+        await setSubjectHealth(tx, tenantId, subject, body.health)
+    }
+    return edited
+  })
+  if (!row)
+    return { data: null, error: getError('projects/status-update-not-found') }
+  return { data: serializeStatusUpdate(row), error: null }
+}
+
+export async function removeUpdate(
+  organizationId: string,
+  projectRef: string,
+  updateId: string
+): Promise<ServiceResult<Tombstone>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const { tenantId, subject } = ctx
+  const timestamp = now()
+
+  const removed = await repository.transaction(async (tx) => {
+    await repository.lockSubject(tx, tenantId, subject.type, subject.id)
+    const existing = await repository.retrieveStatusUpdate(
+      tx,
+      tenantId,
+      subject.type,
+      subject.id,
+      updateId
+    )
+    if (!existing) return false
+    const latest = await repository.latestStatusUpdate(
+      tx,
+      tenantId,
+      subject.type,
+      subject.id
+    )
+    await repository.softDeleteStatusUpdate(tx, existing.id, timestamp)
+    if (latest?.id === existing.id) await restoreHealth(tx, tenantId, subject)
+    return true
+  })
+  if (!removed)
+    return { data: null, error: getError('projects/status-update-not-found') }
+  return {
+    data: { object: 'projects.status-update', id: updateId, deleted: true },
+    error: null,
+  }
+}
+
+/** Health follows the newest live Update, or `no-signal` when none remain. */
+async function restoreHealth(
+  tx: repository.Tx,
+  tenantId: string,
+  subject: CoordinationSubject
+) {
+  const previous = await repository.latestStatusUpdate(
+    tx,
+    tenantId,
+    subject.type,
+    subject.id
+  )
+  await setSubjectHealth(
+    tx,
+    tenantId,
+    subject,
+    previous?.health ?? NO_SIGNAL_HEALTH
+  )
+}
+
+export async function listComments(
+  organizationId: string,
+  projectRef: string,
+  updateId: string,
+  query: ListPageQuery
+): Promise<ServiceResult<Page<SerializedStatusUpdateComment>>> {
+  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  if (found.error) return { data: null, error: found.error }
+  const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
+  const rows = await repository.listStatusUpdateComments(
+    found.data.tenantId,
+    updateId,
+    { limit, startingAfter: query.starting_after }
+  )
+  const hasMore = rows.length > limit
+  return {
+    data: {
+      items: (hasMore ? rows.slice(0, limit) : rows).map(
+        serializeStatusUpdateComment
+      ),
+      hasMore,
+      totalCount: null,
+    },
+    error: null,
+  }
+}
+
+export async function createComment(
+  organizationId: string,
+  projectRef: string,
+  updateId: string,
+  body: CreateStatusUpdateCommentBody
+): Promise<ServiceResult<SerializedStatusUpdateComment>> {
+  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  if (found.error) return { data: null, error: found.error }
+  const tenantId = found.data.tenantId
+  const key = requestKey(tenantId, `comment:${updateId}`, body)
+  if (key) {
+    const accepted = await repository.findStatusUpdateCommentByRequestKey(key)
+    if (accepted)
+      return { data: serializeStatusUpdateComment(accepted), error: null }
+  }
+  const content = resolveContent(body)
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'markdown' && !content.data.body.trim())
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A comment requires a body.',
+      }),
+    }
+  const actor = await discussions.resolveActor(
+    organizationId,
+    found.data.subjectId,
+    body
+  )
+  if (actor.error) return { data: null, error: actor.error }
+  try {
+    const row = await repository.createStatusUpdateComment({
+      id: generateId('statusUpdateComment'),
+      tenantId,
+      updateId,
+      body: content.data.body,
+      contentFormat: content.data.format,
+      contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+      contentSchemaVersion:
+        content.data.format === 'richdoc' ? content.data.doc.version : null,
+      actor: actor.data,
+      authorUserId: body.authorUserId ?? null,
+      requestKey: key,
+      createdAt: now(),
+    })
+    return { data: serializeStatusUpdateComment(row), error: null }
+  } catch (error) {
+    if (!key || !repository.isUniqueViolation(error)) throw error
+    const accepted = await repository.findStatusUpdateCommentByRequestKey(key)
+    if (!accepted) throw error
+    return { data: serializeStatusUpdateComment(accepted), error: null }
+  }
+}
+
+export async function removeComment(
+  organizationId: string,
+  projectRef: string,
+  updateId: string,
+  commentId: string
+): Promise<ServiceResult<Tombstone>> {
+  const found = await retrieveUpdate(organizationId, projectRef, updateId)
+  if (found.error) return { data: null, error: found.error }
+  const comment = await repository.retrieveStatusUpdateComment(
+    found.data.tenantId,
+    updateId,
+    commentId
+  )
+  if (!comment)
+    return {
+      data: null,
+      error: getError('projects/status-update-comment-not-found'),
+    }
+  await repository.softDeleteStatusUpdateComment(comment.id, now())
+  return {
+    data: {
+      object: 'projects.status-update-comment',
+      id: commentId,
+      deleted: true,
+    },
+    error: null,
+  }
+}
