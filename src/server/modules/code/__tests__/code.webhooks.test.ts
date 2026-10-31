@@ -23,29 +23,36 @@ const mocks = vi.hoisted(() => ({
   refreshScope: vi.fn(),
   refreshBranchScope: vi.fn(),
 }))
-vi.mock('../external-work-items.repository.js', () => ({
+vi.mock('../code.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
   pendingWebhooks: mocks.pending,
   claimWebhook: mocks.claim,
-  findWebhookLinks: mocks.links,
-  getConnection: mocks.connection,
-  updateSnapshot: mocks.snapshot,
   completeWebhook: mocks.complete,
   retryWebhook: mocks.retry,
   webhookConnections: mocks.connections,
+}))
+vi.mock('../../external-work-items/external-work-items.repository.js', () => ({
+  findWebhookLinks: mocks.links,
+  getConnection: mocks.connection,
+  updateSnapshot: mocks.snapshot,
+  markUnavailable: vi.fn(),
 }))
 vi.mock('../../development-links/index.js', async (original) => ({
   ...(await original<typeof import('../../development-links/index.js')>()),
   reconcileSignedMerge: mocks.merge,
   linkGitHubDevelopmentObject: mocks.linkDevelopment,
 }))
-vi.mock('../github-change-set.js', async (original) => ({
-  ...(await original<typeof import('../github-change-set.js')>()),
+vi.mock('../../external-work-items/github-change-set.js', async (original) => ({
+  ...(await original<
+    typeof import('../../external-work-items/github-change-set.js')
+  >()),
   refreshLinkedPullRequestChangeSets: mocks.refreshScope,
   invalidateLinkedPullRequestChangeSetsForBranch: mocks.refreshBranchScope,
 }))
 vi.mock('../../../providers/github/github-issues.js', async (original) => ({
-  ...(await original<typeof import('../../../providers/github/github-issues.js')>()),
+  ...(await original<
+    typeof import('../../../providers/github/github-issues.js')
+  >()),
   createGitHubIssueProvider: mocks.provider,
 }))
 vi.mock('../../delivery/index.js', async (original) => ({
@@ -60,10 +67,8 @@ vi.mock('../../docs/index.js', async (original) => ({
   ...(await original<typeof import('../../docs/index.js')>()),
   reconcilePostMerge: mocks.reconcilePostMerge,
 }))
-import {
-  createGitHubWebhookRouter,
-  verifyGitHubWebhook,
-} from '../github-webhooks.js'
+import { createGitHubWebhookRouter } from '../code.routes.js'
+import { verifyGitHubWebhook } from '../code.ingress.js'
 import { GitHubProviderError } from '../../../providers/github/github-issues.js'
 import { SignedMergeRepositoryMismatchError } from '../../development-links/index.js'
 const body = JSON.stringify({
@@ -475,10 +480,10 @@ describe('GitHub signed inbound issue events', () => {
       (
         await call('/webhooks/github', 'POST', body, {
           'x-hub-signature-256': signature(body),
-          'x-github-event': 'issue_comment',
+          'x-github-event': 'star',
         })
       ).status
-    ).toBe(204)
+    ).toBe(202)
     expect(mocks.enqueue).not.toHaveBeenCalled()
   })
   it('requires authorization for the background worker', async () => {

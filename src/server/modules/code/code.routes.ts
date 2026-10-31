@@ -1,0 +1,198 @@
+import { Router, type Request, type Response } from 'express'
+import { z } from 'zod'
+import {
+  requireInternalKey,
+  requireInternalKeyOrCron,
+} from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
+import {
+  requireInternalKeyOrSession,
+  getSessionUserId,
+} from '../../http/session-auth.js'
+import {
+  ingestGitHubEvent,
+  isGitHubEvent,
+  MAX_WEBHOOK_BYTES,
+  verifyGitHubWebhook,
+} from './code.ingress.js'
+import { processPendingWebhooks } from './code.processor.js'
+import * as repository from './code.repository.js'
+import * as service from './code.service.js'
+import * as userLinks from './code.user-links.js'
+
+const orgParams = z.object({ organizationId: z.string().min(1) })
+
+/** Signed GitHub ingress and the cron-driven receipt worker. Route and secret are unchanged. */
+export function createGitHubWebhookRouter() {
+  const router = Router()
+  router.post('/webhooks/github', async (req: Request, res: Response) => {
+    const secret = process.env.PROJECTS_GITHUB_WEBHOOK_SECRET
+    if (!secret) return sendProjectsError(res, 'projects/github-not-configured')
+    if (
+      !Buffer.isBuffer(req.body) ||
+      !verifyGitHubWebhook(
+        req.body,
+        req.header('x-hub-signature-256') ?? '',
+        secret
+      )
+    )
+      return sendProjectsError(res, 'projects/unauthorized')
+    if (req.body.length > MAX_WEBHOOK_BYTES)
+      return sendProjectsError(res, 'projects/github-webhook-too-large')
+    const eventKind = req.header('x-github-event')
+    // Unknown events are acknowledged so GitHub does not retry or disable the hook.
+    if (!isGitHubEvent(eventKind)) return res.sendStatus(202)
+    const deliveryId = req.header('x-github-delivery')
+    if (!deliveryId || !/^[a-zA-Z0-9-]{1,100}$/.test(deliveryId))
+      return sendProjectsError(res, 'projects/invalid-request')
+    let payload: unknown
+    try {
+      payload = JSON.parse(req.body.toString('utf8'))
+    } catch {
+      return sendProjectsError(res, 'projects/invalid-request')
+    }
+    const outcome = await ingestGitHubEvent(eventKind, deliveryId, payload)
+    if (outcome === 'invalid')
+      return sendProjectsError(res, 'projects/invalid-request')
+    return res.sendStatus(outcome === 'queued' ? 202 : 204)
+  })
+  router.get(
+    '/internal/github/webhooks/process',
+    requireInternalKeyOrCron,
+    async (_req, res) =>
+      res.json({
+        data: { processed: await processPendingWebhooks() },
+        error: null,
+      })
+  )
+  router.get(
+    '/internal/github/webhooks/retention',
+    requireInternalKeyOrCron,
+    async (_req, res) =>
+      res.json({ data: await repository.purgeReceipts(), error: null })
+  )
+  return router
+}
+
+const issueParams = orgParams.extend({ issueRef: z.string().min(1) })
+const reconcileParams = orgParams.extend({
+  repositoryId: z.string().min(1),
+  number: z.coerce.number().int().positive(),
+})
+const linkParams = orgParams.extend({ id: z.string().min(1) })
+const actor = (res: Response, supplied?: string) =>
+  getSessionUserId(res) ?? supplied ?? 'system'
+
+/** Org-scoped Code APIs. User links share the GitHub configuration guard. */
+export function createCodeRouter() {
+  const router = Router({ mergeParams: true })
+  const read = requireInternalKeyOrSession({
+    module: 'issues',
+    permission: 'issues.view',
+  })
+  const write = requireInternalKeyOrSession({
+    module: 'issues',
+    permission: 'issues.edit',
+  })
+  const admin = [requireInternalKey, requireModules('integrations')]
+  router.get(
+    '/issues/:issueRef/code/pull-requests',
+    read,
+    async (req: Request, res: Response) => {
+      const p = issueParams.parse(req.params)
+      return sendProjectsList(
+        res,
+        await service.listIssuePullRequests(p.organizationId, p.issueRef),
+        req.originalUrl
+      )
+    }
+  )
+  router.get(
+    '/code/repositories',
+    read,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      return sendProjectsList(
+        res,
+        await service.listRepositories(p.organizationId),
+        req.originalUrl
+      )
+    }
+  )
+  router.post(
+    '/code/repositories/:repositoryId/pull-requests/:number/reconcile',
+    write,
+    async (req: Request, res: Response) => {
+      const p = reconcileParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.reconcilePullRequest(
+          p.organizationId,
+          p.repositoryId,
+          p.number
+        )
+      )
+    }
+  )
+  router.get(
+    '/code/github-user-links',
+    admin,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      return sendProjectsList(
+        res,
+        await userLinks.listUserLinks(p.organizationId),
+        req.originalUrl
+      )
+    }
+  )
+  router.post(
+    '/code/github-user-links',
+    admin,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      const body = userLinks.githubUserLinkInputSchema.parse(req.body)
+      return sendProjectsResult(
+        res,
+        await userLinks.createUserLink(
+          p.organizationId,
+          body,
+          actor(res, body.actorUserId)
+        ),
+        201
+      )
+    }
+  )
+  router.patch(
+    '/code/github-user-links/:id',
+    admin,
+    async (req: Request, res: Response) => {
+      const p = linkParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await userLinks.updateUserLink(
+          p.organizationId,
+          p.id,
+          userLinks.githubUserLinkUpdateSchema.parse(req.body)
+        )
+      )
+    }
+  )
+  router.delete(
+    '/code/github-user-links/:id',
+    admin,
+    async (req: Request, res: Response) => {
+      const p = linkParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await userLinks.deleteUserLink(p.organizationId, p.id)
+      )
+    }
+  )
+  return router
+}

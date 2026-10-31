@@ -39,6 +39,11 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/github-rate-limited': 429,
   'projects/github-invalid-response': 502,
   'projects/github-validation-failed': 422,
+  'projects/github-integration-removed': 409,
+  'projects/github-pull-request-not-found': 404,
+  'projects/github-webhook-too-large': 413,
+  'projects/github-user-link-conflict': 409,
+  'projects/github-user-link-not-found': 404,
 
   'projects/tenant-not-found': 404,
   'projects/time-entry-not-found': 404,

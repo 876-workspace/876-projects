@@ -31,6 +31,7 @@ export const ENTITY_PREFIXES = {
   codePullRequest: 'cpr_',
   codePullRequestReviewer: 'cprr_',
   codePullRequestCheck: 'cprc_',
+  codePullRequestComment: 'cprm_',
   codePullRequestPreview: 'cprp_',
   githubUserLink: 'ghul_',
   comment: 'cmt_',

@@ -9,6 +9,7 @@ import {
   createGitHubIssueProvider,
   GitHubProviderError,
 } from '../../providers/github/github-issues.js'
+import { isConnectionActive } from '../../providers/github/connection-state.js'
 import * as tenants from '../tenants/index.js'
 import * as issues from '../issues/index.js'
 import * as delivery from '../delivery/index.js'
@@ -49,12 +50,16 @@ export async function associations(organizationId: string, projectId: string) {
   if (links.error) return links.error
   return links.data
 }
+/** Writes need an active installation and repository; reads of retained history stay possible. */
 export async function connectedProvider(
   tenantId: string,
-  repositoryId: string
+  repositoryId: string,
+  access: 'read' | 'write' = 'write'
 ) {
   const connection = await repository.getConnection(tenantId, repositoryId)
   if (!connection) return getError('projects/github-repository-not-connected')
+  if (access === 'write' && !isConnectionActive(connection))
+    return getError('projects/github-integration-removed')
   return createGitHubIssueProvider(connection)
 }
 

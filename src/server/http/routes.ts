@@ -10,9 +10,12 @@ import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import {
   createExternalWorkItemsRouter,
-  createGitHubWebhookRouter,
 } from '../modules/external-work-items/index.js'
 
+import {
+  createCodeRouter,
+  createGitHubWebhookRouter,
+} from '../modules/code/index.js'
 import { createCalendarRouter } from '../modules/calendar/calendar.routes.js'
 import { createFinanceRouter } from '../modules/finance/finance.routes.js'
 import { createReportsRouter } from '../modules/reports/reports.routes.js'
@@ -123,6 +126,7 @@ export function buildRoutes(
     createPlansRouter()
   )
   router.use(createGitHubWebhookRouter())
+  router.use('/v1/organizations/:organizationId', createCodeRouter())
   router.use('/v1/tenants', createTenantsRouter())
   router.use(
     '/v1/organizations/:organizationId/projects',

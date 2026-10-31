@@ -63,7 +63,11 @@ export function link(
       )
     )
       return getError('projects/github-repository-unauthorized')
-    const provider = await connectedProvider(tenantId, input.repositoryId)
+    const provider = await connectedProvider(
+      tenantId,
+      input.repositoryId,
+      'read'
+    )
     if (isProjectsError(provider)) return provider
     const remote = await provider.getIssue(input.githubIssueNumber)
     const attached = await repository.attach({
@@ -103,7 +107,7 @@ export function get(organizationId: string, issueRef: string, id: string) {
     const resolved = await resolveLink(organizationId, issueRef, id)
     if (isProjectsError(resolved)) return resolved
     const { tenantId, issue, row } = resolved
-    const provider = await connectedProvider(tenantId, row.repositoryId)
+    const provider = await connectedProvider(tenantId, row.repositoryId, 'read')
     if (isProjectsError(provider)) return provider
     const remote = await provider.getIssue(row.externalNumber)
     if (remote.externalId !== row.externalId)
@@ -142,7 +146,11 @@ export function refresh(
     if (isProjectsError(resolved)) return resolved
     const { tenantId, issue, row } = resolved
     try {
-      const provider = await connectedProvider(tenantId, row.repositoryId)
+      const provider = await connectedProvider(
+        tenantId,
+        row.repositoryId,
+        'read'
+      )
       if (isProjectsError(provider)) return provider
       const remote = await provider.getIssue(row.externalNumber)
       const updated = await repository.updateSnapshot(

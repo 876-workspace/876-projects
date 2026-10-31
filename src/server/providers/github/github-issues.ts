@@ -45,7 +45,7 @@ const tokenSchema = z.object({
   permissions: z.record(z.string(), z.string()),
 })
 
-async function request(
+export async function request(
   path: string,
   token: string,
   method = 'GET',
@@ -153,7 +153,7 @@ export async function inspectGitHubInstallation(installationId: string) {
   }
 }
 
-async function installationToken(installationId: string, repositoryId: string) {
+export async function installationToken(installationId: string, repositoryId: string) {
   const jwt = await appToken()
   const raw = await request(
     `/app/installations/${encodeURIComponent(installationId)}/access_tokens`,

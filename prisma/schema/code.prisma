@@ -23,6 +23,20 @@ model CodePullRequest {
   reviewState  String @default("NONE") @map("review_state")
   /// UNKNOWN | PENDING | PASSING | FAILING | CANCELLED for the current head SHA
   checksState  String @default("UNKNOWN") @map("checks_state")
+  mergeable    Boolean?
+  /// clean | blocked | unstable | dirty | behind | draft | unknown; a known value is never overwritten by an absent one
+  mergeableState String? @map("mergeable_state")
+  /// Metadata only: counts distinct comment ids, never bodies
+  commentCount Int @default(0) @map("comment_count")
+  latestActivityAt BigInt? @map("latest_activity_at")
+  checksTotal  Int @default(0) @map("checks_total")
+  checksPending Int @default(0) @map("checks_pending")
+  checksFailed Int @default(0) @map("checks_failed")
+  /// Head SHA the checks rollup and detail belong to
+  checksHeadSha String? @map("checks_head_sha")
+  /// Up to 20 failing or pending checks: name, status, url
+  checksDetail Json @default("[]") @map("checks_detail")
+  lastSyncedAt BigInt? @map("last_synced_at")
   /// pull_request.updated_at of the last applied event (Unix seconds)
   lastEventAt  BigInt @map("last_event_at")
   openedAt     BigInt? @map("opened_at")
@@ -36,6 +50,7 @@ model CodePullRequest {
   reviewers  CodePullRequestReviewer[]
   checks     CodePullRequestCheck[]
   previews   CodePullRequestPreview[]
+  comments   CodePullRequestComment[]
   developmentLinks WorkItemDevelopmentLink[]
 
   @@unique([tenantId, repositoryId, number])
@@ -48,6 +63,8 @@ model CodePullRequestReviewer {
   tenantId      String  @map("tenant_id")
   pullRequestId String  @map("pull_request_id")
   login         String
+  /// user | team (team review requests; teams never decide the rollup)
+  kind          String  @default("user")
   githubUserId  String? @map("github_user_id")
   bot           Boolean @default(false)
   /// PENDING (requested) | APPROVED | CHANGES_REQUESTED | COMMENTED | DISMISSED
@@ -73,6 +90,7 @@ model CodePullRequestCheck {
   kind          String
   externalId    String @map("external_id")
   name          String
+  url           String?
   /// PENDING | PASSING | FAILING | CANCELLED
   state         String
   /// Unix seconds of the provider update; older events never overwrite it.
@@ -121,4 +139,18 @@ model GitHubUserLink {
   @@unique([tenantId, userId])
   @@unique([tenantId, githubUserId])
   @@map("projects_github_user_links")
+}
+
+/// Comment ids only, so counts are idempotent. No comment text is stored.
+model CodePullRequestComment {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  pullRequestId String @map("pull_request_id")
+  commentId     String @map("comment_id")
+  createdAt     BigInt @map("created_at")
+
+  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, commentId])
+  @@map("code_pull_request_comments")
 }

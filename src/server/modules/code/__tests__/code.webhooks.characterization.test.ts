@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   retry: vi.fn(),
   connections: vi.fn(),
 }))
-vi.mock('../external-work-items.repository.js', () => ({
+vi.mock('../code.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
   pendingWebhooks: mocks.pending,
   claimWebhook: mocks.claim,
@@ -25,7 +25,7 @@ vi.mock('../external-work-items.repository.js', () => ({
   updateSnapshot: vi.fn(),
 }))
 
-import { createGitHubWebhookRouter } from '../github-webhooks.js'
+import { createGitHubWebhookRouter } from '../code.routes.js'
 
 const sign = (value: string, secret = 'webhook-secret') =>
   'sha256=' + createHmac('sha256', secret).update(value).digest('hex')
@@ -159,8 +159,8 @@ describe('GitHub webhook ingress characterization', () => {
       'x-github-delivery': 'merge-1',
       'x-hub-signature-256': sign(value),
     })
-    const [delivery, installation, repository, external, payload, kind] =
-      mocks.enqueue.mock.calls[0] as unknown[]
+    const [delivery, installation, repository, external, payload, kind] = mocks
+      .enqueue.mock.calls[0] as unknown[]
     expect([delivery, installation, repository, external]).toEqual([
       'merge-1',
       '7',

@@ -1,7 +1,17 @@
 import { z } from 'zod'
 
 export const pullRequestChangeSchema = z.object({
-  action: z.enum(['opened', 'reopened', 'synchronize', 'edited', 'closed']),
+  action: z.enum([
+    'opened',
+    'reopened',
+    'synchronize',
+    'edited',
+    'closed',
+    'ready_for_review',
+    'converted_to_draft',
+    'review_requested',
+    'review_request_removed',
+  ]),
   installation: z.object({
     id: z.number().int().positive().refine(Number.isSafeInteger),
   }),

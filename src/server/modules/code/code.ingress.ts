@@ -1,0 +1,321 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { mergedPullRequestSchema } from '../development-links/index.js'
+import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
+import { pullRequestChangeSchema } from '../external-work-items/index.js'
+import {
+  envelopeSchema,
+  extractCheck,
+  extractCommentEvent,
+  extractDeployment,
+  extractPullRequestSnapshot,
+  extractReviewEvent,
+  installationEventSchema,
+  installationRepositoriesEventSchema,
+  issueCommentEventSchema,
+  refEventSchema,
+  repositoryEventSchema,
+} from './code.events.js'
+import * as repository from './code.repository.js'
+import { z } from 'zod'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
+
+/** GitHub caps deliveries at 25 MB; a 1 MiB bound covers every event this domain reads. */
+export const MAX_WEBHOOK_BYTES = 1024 * 1024
+
+/** Constant-time HMAC check over the exact raw bytes. */
+export function verifyGitHubWebhook(
+  body: Buffer,
+  signature: string,
+  secret: string
+) {
+  if (!/^sha256=[a-f0-9]{64}$/.test(signature) || !secret) return false
+  const expected = createHmac('sha256', secret).update(body).digest('hex')
+  return timingSafeEqual(
+    Buffer.from(signature.slice(7), 'hex'),
+    Buffer.from(expected, 'hex')
+  )
+}
+
+/** Keep queued receipts minimal: identifiers replace raw PR bodies and commit messages. */
+function withoutRawText<T extends { pull_request: { body?: string | null } }>(
+  event: T
+): T {
+  const { body, ...pullRequest } = event.pull_request
+  const mentions = extractIssueIdentifiers(body)
+  return {
+    ...event,
+    pull_request: mentions.length ? { ...pullRequest, mentions } : pullRequest,
+  }
+}
+
+const issueEventSchema = envelopeSchema.extend({
+  issue: z.object({
+    id: z.number().int().positive().refine(Number.isSafeInteger),
+  }),
+})
+const pushEventSchema = envelopeSchema.extend({
+  ref: z.string().regex(/^refs\/heads\/.{1,255}$/),
+  deleted: z.boolean(),
+  created: z.boolean().optional(),
+  commits: z
+    .array(
+      z.object({
+        id: z.string(),
+        url: z.url(),
+        // Raw messages are reduced to a title and extracted identifiers
+        // before the receipt is queued.
+        message: z.string().optional(),
+        title: z.string().max(200).optional(),
+        mentions: z.array(z.string()).max(20).optional(),
+      })
+    )
+    .max(100)
+    .optional(),
+})
+export { pushEventSchema }
+
+export const GITHUB_EVENTS = [
+  'issues',
+  'pull_request',
+  'push',
+  'create',
+  'delete',
+  'installation',
+  'installation_repositories',
+  'repository',
+  'pull_request_review',
+  'check_run',
+  'check_suite',
+  'deployment_status',
+  'issue_comment',
+  'pull_request_review_comment',
+] as const
+export type GitHubEvent = (typeof GITHUB_EVENTS)[number]
+export const isGitHubEvent = (
+  value: string | undefined
+): value is GitHubEvent =>
+  (GITHUB_EVENTS as readonly string[]).includes(value ?? '')
+
+/** invalid: reject (400). ignored: acknowledged without a receipt. */
+export type IngestOutcome = 'queued' | 'ignored' | 'invalid'
+
+const json = (value: unknown) => value as Prisma.InputJsonObject
+const ids = (value: z.infer<typeof envelopeSchema>) =>
+  [String(value.installation.id), String(value.repository.id)] as const
+
+/**
+ * Reduces one signed delivery to a minimal receipt. Extraction happens here, at
+ * receipt: PR bodies, commit messages, review text and comment text are never
+ * queued or stored.
+ */
+export async function ingestGitHubEvent(
+  event: GitHubEvent,
+  deliveryId: string,
+  payload: unknown
+): Promise<IngestOutcome> {
+  if (event === 'push') {
+    const parsed = pushEventSchema.safeParse(payload)
+    if (!parsed.success) return 'invalid'
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(parsed.data),
+      parsed.data.ref.slice('refs/heads/'.length),
+      json({
+        ...parsed.data,
+        commits: parsed.data.commits?.map((commit) => ({
+          id: commit.id,
+          url: commit.url,
+          title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
+          mentions: extractIssueIdentifiers(commit.message),
+        })),
+      }),
+      'push-updated'
+    )
+    return 'queued'
+  }
+  if (event === 'create' || event === 'delete') {
+    // Branch creation and deletion reuse the push path; tags are not tracked.
+    const ref = refEventSchema.safeParse(payload)
+    const envelope = envelopeSchema.safeParse(payload)
+    if (!ref.success || !envelope.success) return 'invalid'
+    if (ref.data.ref_type !== 'branch') return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(envelope.data),
+      ref.data.ref,
+      json({
+        ...envelope.data,
+        ref: `refs/heads/${ref.data.ref}`,
+        deleted: event === 'delete',
+        created: event === 'create',
+      }),
+      'push-updated'
+    )
+    return 'queued'
+  }
+  if (event === 'pull_request') {
+    const snapshot = extractPullRequestSnapshot(payload)
+    const extra = snapshot ? { codePullRequest: snapshot } : {}
+    const merged = mergedPullRequestSchema.safeParse(payload)
+    if (merged.success) {
+      await repository.enqueueWebhook(
+        deliveryId,
+        String(merged.data.installation.id),
+        String(merged.data.repository.id),
+        String(merged.data.pull_request.number),
+        json({ ...withoutRawText(merged.data), ...extra })
+      )
+      return 'queued'
+    }
+    const changed = pullRequestChangeSchema.safeParse(payload)
+    if (!changed.success) return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      String(changed.data.installation.id),
+      String(changed.data.repository.id),
+      String(changed.data.pull_request.number),
+      json({ ...withoutRawText(changed.data), ...extra }),
+      'pull-request-updated'
+    )
+    return 'queued'
+  }
+  if (event === 'pull_request_review') {
+    const envelope = envelopeSchema.safeParse(payload)
+    if (!envelope.success) return 'invalid'
+    const review = extractReviewEvent(payload)
+    if (!review) return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(envelope.data),
+      String(review.pullRequestNumber),
+      json(review),
+      'pull-request-review'
+    )
+    return 'queued'
+  }
+  if (event === 'check_run' || event === 'check_suite') {
+    const envelope = envelopeSchema.safeParse(payload)
+    if (!envelope.success) return 'invalid'
+    const check = extractCheck(event, payload)
+    if (!check) return 'invalid'
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(envelope.data),
+      check.externalId,
+      json({ check }),
+      'check'
+    )
+    return 'queued'
+  }
+  if (event === 'deployment_status') {
+    const envelope = envelopeSchema.safeParse(payload)
+    if (!envelope.success) return 'invalid'
+    const deployment = extractDeployment(payload)
+    if (!deployment) return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(envelope.data),
+      deployment.deploymentId,
+      json({ deployment }),
+      'deployment-status'
+    )
+    return 'queued'
+  }
+  if (event === 'installation') {
+    const parsed = installationEventSchema.safeParse(payload)
+    if (!parsed.success) return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      String(parsed.data.installation.id),
+      '0',
+      parsed.data.action,
+      json({
+        action: parsed.data.action,
+        permissions: parsed.data.installation.permissions,
+        events: parsed.data.installation.events,
+        suspendedAt: parsed.data.installation.suspended_at,
+      }),
+      'installation'
+    )
+    return 'queued'
+  }
+  if (event === 'installation_repositories') {
+    const parsed = installationRepositoriesEventSchema.safeParse(payload)
+    if (!parsed.success) return 'invalid'
+    await repository.enqueueWebhook(
+      deliveryId,
+      String(parsed.data.installation.id),
+      '0',
+      parsed.data.action,
+      json({
+        added: (parsed.data.repositories_added ?? []).map((entry) => ({
+          id: String(entry.id),
+          fullName: entry.full_name,
+          isPrivate: entry.private ?? null,
+        })),
+        removed: (parsed.data.repositories_removed ?? []).map((entry) => ({
+          id: String(entry.id),
+        })),
+      }),
+      'installation-repositories'
+    )
+    return 'queued'
+  }
+  if (event === 'repository') {
+    const parsed = repositoryEventSchema.safeParse(payload)
+    if (!parsed.success) return 'ignored'
+    await repository.enqueueWebhook(
+      deliveryId,
+      String(parsed.data.installation.id),
+      String(parsed.data.repository.id),
+      parsed.data.action,
+      json({
+        action: parsed.data.action,
+        fullName: parsed.data.repository.full_name,
+        defaultBranch: parsed.data.repository.default_branch ?? null,
+        isPrivate: parsed.data.repository.private ?? null,
+        isArchived: parsed.data.repository.archived ?? null,
+        defaultBranchChanged: Boolean(parsed.data.changes?.default_branch),
+      }),
+      'repository'
+    )
+    return 'queued'
+  }
+  if (event === 'issue_comment' || event === 'pull_request_review_comment') {
+    // Only metadata is kept: comment ids and times for PR counts. Bodies are
+    // never read. Comments on plain issues stay receipt-only; comment sync is
+    // decided with GitHub issue sync.
+    const envelope = envelopeSchema.safeParse(payload)
+    if (!envelope.success) return 'invalid'
+    const comment = extractCommentEvent(event, payload, nowUnixSeconds())
+    if (!comment) {
+      const issue = issueCommentEventSchema.safeParse(payload)
+      if (!issue.success) return 'invalid'
+      await repository.enqueueWebhook(
+        deliveryId,
+        ...ids(issue.data),
+        String(issue.data.issue.id),
+        undefined,
+        'issue-comment'
+      )
+      return 'queued'
+    }
+    await repository.enqueueWebhook(
+      deliveryId,
+      ...ids(envelope.data),
+      String(comment.pullRequestNumber),
+      json(comment),
+      'pull-request-comment'
+    )
+    return 'queued'
+  }
+  const parsed = issueEventSchema.safeParse(payload)
+  if (!parsed.success) return 'invalid'
+  await repository.enqueueWebhook(
+    deliveryId,
+    ...ids(parsed.data),
+    String(parsed.data.issue.id)
+  )
+  return 'queued'
+}

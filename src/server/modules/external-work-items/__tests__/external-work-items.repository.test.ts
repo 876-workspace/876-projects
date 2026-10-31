@@ -211,26 +211,6 @@ describe('external relationship atomicity and tenant isolation', () => {
       }),
     })
   })
-  it('deduplicates webhook deliveries without resetting processed state', async () => {
-    await repository.enqueueWebhook('delivery1', '7', '88', '900')
-    expect(db.receipt.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({ installationId: '7', externalId: '900' }),
-      ],
-      skipDuplicates: true,
-    })
-  })
-  it('leases a due receipt using atomic compare-and-set', async () => {
-    db.receipt.updateMany.mockResolvedValue({ count: 1 })
-    expect(await repository.claimWebhook('delivery1')).toBe(true)
-    expect(db.receipt.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        deliveryId: 'delivery1',
-        status: 'pending',
-      }),
-      data: expect.objectContaining({ nextAttemptAt: expect.any(BigInt) }),
-    })
-  })
   it('prevents installation identity from crossing tenants', async () => {
     db.installation.findUniqueOrThrow.mockResolvedValue({ tenantId: 'other' })
     const result = await repository.registerInstallation('tenant1', '7', {
