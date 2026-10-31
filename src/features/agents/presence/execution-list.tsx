@@ -25,6 +25,15 @@ export const STATE_LABELS: Record<PresenceState, string> = {
   ended: 'Ended',
 }
 
+const STAGE_LABELS = {
+  planning: 'Planning',
+  implementing: 'Implementing',
+  verifying: 'Verifying',
+  reviewing: 'Reviewing',
+  blocked: 'Blocked',
+  waiting: 'Waiting',
+} as const
+
 export const isFinished = (execution: PresenceExecution) =>
   execution.state === 'ended'
 
@@ -135,7 +144,16 @@ export function WorkerRow({
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const expandable = execution.todos.length > 0
+  const hasTodos = execution.todos.length > 0
+  const activeLine =
+    execution.currentTask && execution.currentTask !== execution.title
+      ? execution.currentTask
+      : null
+  const stageLabel =
+    execution.stage && !isFinished(execution)
+      ? STAGE_LABELS[execution.stage]
+      : null
+  const expandable = hasTodos || Boolean(activeLine || stageLabel || onSelect)
   return (
     <Tag
       data-depth={depth}
@@ -176,9 +194,9 @@ export function WorkerRow({
                 type="button"
                 aria-expanded={open}
                 aria-controls={id}
-                aria-label={`${open ? 'Hide' : 'Show'} todos for ${execution.title}`}
+                aria-label={`${open ? 'Hide' : 'Show'} ${hasTodos ? 'todos' : 'details'} for ${execution.title}`}
                 onClick={() => setOpen(!open)}
-                className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-1 flex size-8 items-center justify-center rounded-lg focus-visible:outline-2"
+                className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2"
               >
                 <Chevron open={open} />
               </button>
@@ -200,14 +218,23 @@ export function WorkerRow({
             <ReportMarker execution={execution} />
           </div>
         ) : null}
-        <CurrentTaskLine
-          text={
-            execution.currentTask === execution.title
-              ? null
-              : execution.currentTask
-          }
-          live={execution.live}
-        />
+        {execution.activity && !isFinished(execution) ? (
+          <CurrentTaskLine
+            text={execution.activity.text}
+            live={execution.live}
+            at={execution.activity.at}
+            now={now}
+          />
+        ) : (
+          <CurrentTaskLine
+            text={
+              execution.currentTask === execution.title
+                ? null
+                : execution.currentTask
+            }
+            live={execution.live}
+          />
+        )}
         {execution.assignment?.task ||
         execution.assignment?.brief ||
         execution.runtime ? (
@@ -239,8 +266,27 @@ export function WorkerRow({
       </div>
       {expandable ? (
         <Collapse open={open} id={id}>
-          <div className="ps-10 pt-3">
-            <LiveTodos todos={execution.todos} owner={execution} />
+          <div className="space-y-3 ps-10 pt-3">
+            {stageLabel ? (
+              <p className="text-fg-muted text-xs">Stage: {stageLabel}</p>
+            ) : null}
+            {activeLine ? (
+              <p className="text-fg text-[13px] leading-5 [overflow-wrap:anywhere]">
+                Now: {activeLine}
+              </p>
+            ) : null}
+            {hasTodos ? (
+              <LiveTodos todos={execution.todos} owner={execution} />
+            ) : null}
+            {onSelect ? (
+              <button
+                type="button"
+                onClick={() => onSelect(execution.id)}
+                className="text-info hover:bg-surface-2 focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm focus-visible:outline-2"
+              >
+                Open session
+              </button>
+            ) : null}
           </div>
         </Collapse>
       ) : null}

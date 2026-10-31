@@ -18,31 +18,118 @@ export interface SessionState {
    * The plan rebuilt from incremental task tools (Claude Code TaskCreate /
    * TaskUpdate), which never send the whole list at once.
    */
-  tasks?: { id: string; title: string; status: 'pending' | 'in_progress' | 'done' | 'skipped' }[]
+  tasks?: {
+    id: string
+    title: string
+    status: 'pending' | 'in_progress' | 'done' | 'skipped'
+    activeForm?: string
+  }[]
+  /** Plans of sub-agents rebuilt the same way, keyed by the harness subagent id. */
+  agentTasks?: Record<string, NonNullable<SessionState['tasks']>>
+  /**
+   * Agent/Task tool launches seen by PreToolUse and not yet matched to a
+   * SubagentStart, oldest first. Holds only the launch description, requested
+   * model and agent type, never the prompt.
+   */
+  launches?: {
+    toolUseId: string
+    at: number
+    description?: string
+    subagentType?: string
+    model?: string
+    effort?: string
+  }[]
+  /** 876 sessions this hook created for sub-agents; precreated-worker reuse must never adopt these. */
+  created?: string[]
+  /** The in-progress task's present-tense text per agent key (`_root` for the main session). */
+  forms?: Record<string, string>
+  /** Last activity kind sent per 876 session id; a kind change is always sent. */
+  kinds?: Record<string, string>
+  /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
+  sent?: Record<string, number>
+}
+
+const processAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/**
+ * A lock is stale when its owner process is gone (a harness kills timed-out
+ * hooks before their `finally` runs), or when it is old and has no owner file.
+ */
+async function lockIsStale(lock: string): Promise<boolean> {
+  try {
+    const owner = Number.parseInt(
+      await readFile(join(lock, 'owner'), 'utf8'),
+      10
+    )
+    if (Number.isInteger(owner) && owner > 0) return !processAlive(owner)
+  } catch {
+    // No owner file yet: the holder may be between mkdir and writeFile.
+  }
+  return Date.now() - (await stat(lock)).mtimeMs > 2000
 }
 
 /** Serializes hooks and MCP calls for one native session across processes. */
-export async function withSessionStateLock<T>(homeDir: string, nativeId: string, work: () => Promise<T>): Promise<T> {
+export async function withSessionStateLock<T>(
+  homeDir: string,
+  nativeId: string,
+  work: () => Promise<T>,
+  waitMs = 5000
+): Promise<T> {
   const dir = sessionsDir(homeDir)
   await mkdir(dir, { recursive: true })
   const lock = join(dir, `${safe(nativeId)}.lock`)
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + waitMs
   while (true) {
     try {
       await mkdir(lock)
+      await writeFile(join(lock, 'owner'), String(process.pid), 'utf8')
       break
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || Date.now() >= deadline) throw error
-      // Recover after a harness kills a timed-out hook before its finally runs.
+      if (
+        (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
+        Date.now() >= deadline
+      )
+        throw error
       try {
-        if (Date.now() - (await stat(lock)).mtimeMs > 30_000) await rm(lock, { recursive: true, force: true })
+        if (await lockIsStale(lock))
+          await rm(lock, { recursive: true, force: true })
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
       await setTimeout(25)
     }
   }
-  try { return await work() } finally { await rm(lock, { recursive: true, force: true }) }
+  try {
+    return await work()
+  } finally {
+    await rm(lock, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Read-modify-write of one native session's state under its lock. The lock is
+ * held only for the file work, never for network calls, so parallel hooks
+ * (sub-agents start together) cannot overwrite each other's changes.
+ */
+export async function updateState(
+  homeDir: string,
+  nativeId: string,
+  base: SessionState,
+  change: (state: SessionState) => void
+): Promise<SessionState> {
+  return withSessionStateLock(homeDir, nativeId, async () => {
+    const state = (await readState(homeDir, nativeId)) ?? base
+    change(state)
+    await writeState(homeDir, nativeId, state)
+    return state
+  })
 }
 
 export function sessionsDir(homeDir: string): string {
@@ -57,7 +144,10 @@ export async function readState(
 ): Promise<SessionState | null> {
   try {
     const v: unknown = JSON.parse(
-      await readFile(join(sessionsDir(homeDir), `${safe(nativeId)}.json`), 'utf8')
+      await readFile(
+        join(sessionsDir(homeDir), `${safe(nativeId)}.json`),
+        'utf8'
+      )
     )
     return typeof v === 'object' && v !== null ? (v as SessionState) : null
   } catch (error) {
@@ -74,7 +164,7 @@ export async function writeState(
   const dir = sessionsDir(homeDir)
   await mkdir(dir, { recursive: true })
   const file = join(dir, `${safe(nativeId)}.json`)
-  const tmp = `${file}.${process.pid}.tmp`
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
   await writeFile(tmp, `${JSON.stringify(state)}\n`, 'utf8')
   await rename(tmp, file)
 }

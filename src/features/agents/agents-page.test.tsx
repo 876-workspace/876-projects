@@ -394,9 +394,7 @@ it('never names a worker by a raw model id or general-purpose', () => {
   expect(screen.getByTestId('agent-model')).toHaveTextContent(
     'Claude Sonnet 5.5'
   )
-  expect(screen.getByTestId('agent-meta')).toHaveTextContent(
-    'Claude Code · Worker'
-  )
+  expect(screen.getByTestId('agent-meta')).toHaveTextContent(/^Claude Code$/)
 })
 it('names hook placeholder sessions after their current task', () => {
   render(

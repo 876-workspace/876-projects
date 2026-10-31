@@ -53,6 +53,15 @@ export type PresenceExecution = {
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null
+  /** Latest sanitized "doing now" signal; absent when the harness reports none. */
+  activity?: {
+    text: string
+    kind: string
+    at: number
+    title: string | null
+  } | null
+  /** Working stage while the agent is open; null once ended. */
+  stage?: PresenceStage | null
 }
 
 export type PresenceTodoStatus =

@@ -1,5 +1,7 @@
 import {
   agentSessionState,
+  type AgentActivityKind,
+  type AgentActivitySource,
   runStepSchema,
   type AgentSession,
   type AgentSessionStage,
@@ -167,6 +169,20 @@ export function mapSession(
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
     summary: row.reportSummary,
     note: row.sessionNote,
+    ...(row.sessionActivityText &&
+    row.sessionActivityKind &&
+    row.sessionActivitySource &&
+    row.sessionActivityAt !== null
+      ? {
+          activity: {
+            text: row.sessionActivityText,
+            kind: row.sessionActivityKind as AgentActivityKind,
+            source: row.sessionActivitySource as AgentActivitySource,
+            at: iso(row.sessionActivityAt)!,
+            title: row.sessionActivityTitle,
+          },
+        }
+      : {}),
     identity: {
       harness: boundField(
         'harness',

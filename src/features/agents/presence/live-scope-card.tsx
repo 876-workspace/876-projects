@@ -292,7 +292,14 @@ export function LiveScopeCard({
           </section>
         ) : null}
 
-        {attention ? null : (
+        {attention ? null : lead?.activity ? (
+          <CurrentTaskLine
+            text={lead.activity.text}
+            live={Boolean(lead.live)}
+            at={lead.activity.at}
+            now={now}
+          />
+        ) : (
           <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
         )}
 

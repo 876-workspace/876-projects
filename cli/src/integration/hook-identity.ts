@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
-import { open } from 'node:fs/promises'
-import { join } from 'node:path'
+import { open, readFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { parse } from 'smol-toml'
 
@@ -77,4 +77,58 @@ export async function readHookIdentity(
     // A missing executable/version must not prevent the session from appearing.
   }
   return result
+}
+
+export interface SubagentMeta {
+  description?: string
+  toolUseId?: string
+  model?: string
+  agentType?: string
+  finished?: boolean
+}
+
+/**
+ * Claude Code writes `<session>/subagents/agent-<id>.meta.json` beside the
+ * transcript when it spawns a sub-agent (observed locally 2026-10-31; not a
+ * documented contract). It names the launching tool use exactly, which makes
+ * correlation with the Agent tool's PreToolUse safe. Only those five keys are
+ * read, every value is length-capped, and anything unreadable yields null.
+ */
+export async function subagentMeta(
+  transcriptPath: string | undefined,
+  agentId: string
+): Promise<SubagentMeta | null> {
+  if (!transcriptPath || !/^[\w-]{1,100}$/.test(agentId)) return null
+  try {
+    const session = basename(transcriptPath).replace(/\.jsonl$/, '')
+    const name = agentId.startsWith('agent-') ? agentId : `agent-${agentId}`
+    const raw: unknown = JSON.parse(
+      await readFile(
+        join(
+          dirname(transcriptPath),
+          session,
+          'subagents',
+          `${name}.meta.json`
+        ),
+        { encoding: 'utf8', flag: 'r' }
+      )
+    )
+    if (typeof raw !== 'object' || raw === null) return null
+    const field = (key: string, max: number) => {
+      const value = (raw as Record<string, unknown>)[key]
+      return typeof value === 'string' && value.trim()
+        ? value.trim().slice(0, max)
+        : undefined
+    }
+    const finished = (raw as Record<string, unknown>).finished
+    return {
+      description: field('description', 200),
+      toolUseId: field('toolUseId', 100),
+      model: field('model', 120),
+      agentType: field('agentType', 120),
+      ...(typeof finished === 'boolean' ? { finished } : {}),
+    }
+  } catch {
+    return null
+  }
 }
