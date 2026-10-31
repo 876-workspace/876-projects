@@ -48,7 +48,6 @@ export function summarizePullRequest(
   const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\//.exec(pr.url)
   return {
     ...pr,
-    object: 'pull-request-summary' as const,
     provider: 'github' as const,
     repository: {
       id: pr.repositoryId,

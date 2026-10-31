@@ -47,6 +47,10 @@ export const githubProjectConfigSchema = z.object({
   primaryRepositoryId: z.string().nullable(),
   typeMappings: githubTypeMappingsSchema,
   labelMappings: z.record(z.string(), z.string()),
+  /** Off by default: lets linked, write-permitted people merge from an Issue. */
+  allowMergeFromProjects: z.boolean().optional(),
+  /** Off by default: merge readiness also needs 876 verification. */
+  requireVerificationForMerge: z.boolean().optional(),
 })
 export type GitHubProjectConfig = z.infer<typeof githubProjectConfigSchema>
 export const githubConfigInputSchema = githubProjectConfigSchema

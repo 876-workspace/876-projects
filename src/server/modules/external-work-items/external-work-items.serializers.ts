@@ -46,6 +46,8 @@ export function serializeConfig(
     primaryRepositoryId: string | null
     typeMappings: unknown
     labelMappings: unknown
+    allowMergeFromProjects: boolean
+    requireVerificationForMerge: boolean
   }
 ) {
   return githubProjectConfigSchema.parse({
@@ -55,5 +57,7 @@ export function serializeConfig(
     primaryRepositoryId: row?.primaryRepositoryId ?? null,
     typeMappings: row?.typeMappings ?? {},
     labelMappings: row?.labelMappings ?? {},
+    allowMergeFromProjects: row?.allowMergeFromProjects ?? false,
+    requireVerificationForMerge: row?.requireVerificationForMerge ?? false,
   })
 }

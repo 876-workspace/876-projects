@@ -1,7 +1,11 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
-  codePullRequestListSchema,
+  mergePullRequestInputSchema,
+  mergePullRequestResultSchema,
+  pullRequestFilesSchema,
+  pullRequestSummaryListSchema,
+  type MergePullRequestInput,
   codePullRequestSchema,
   codeRepositoryListSchema,
 } from '../types/code.js'
@@ -13,7 +17,7 @@ const root = (organizationId: string) =>
 /** Provider-neutral Code reads plus an on-demand reconcile. MCP tools come later. */
 export function createCodeResource(runtime: Runtime) {
   return {
-    /** Pull requests linked to an Issue, with review, checks and preview state. */
+    /** Pull requests linked to an Issue with server-computed readiness, verification and `stale`. */
     pullRequestsByIssue(
       organizationId: string,
       issueRef: string,
@@ -26,7 +30,7 @@ export function createCodeResource(runtime: Runtime) {
           path: `${root(organizationId)}/issues/${encodeURIComponent(issueRef)}/code/pull-requests`,
           signal: options.signal,
         },
-        codePullRequestListSchema
+        pullRequestSummaryListSchema
       )
     },
     listRepositories(organizationId: string, options: RequestOptions = {}) {
@@ -55,6 +59,42 @@ export function createCodeResource(runtime: Runtime) {
           signal: options.signal,
         },
         codePullRequestSchema
+      )
+    },
+    /** Changed file names and counts, fetched live and capped at 300. */
+    pullRequestFiles(
+      organizationId: string,
+      repositoryId: string,
+      number: number,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/repositories/${encodeURIComponent(repositoryId)}/pull-requests/${number}/files`,
+          signal: options.signal,
+        },
+        pullRequestFilesSchema
+      )
+    },
+    /** Merge from Projects. The server recomputes readiness and passes the head SHA to GitHub. */
+    mergePullRequest(
+      organizationId: string,
+      repositoryId: string,
+      number: number,
+      input: MergePullRequestInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/code/repositories/${encodeURIComponent(repositoryId)}/pull-requests/${number}/merge`,
+          body: mergePullRequestInputSchema.parse(input),
+          signal: options.signal,
+        },
+        mergePullRequestResultSchema
       )
     },
   }

@@ -30,6 +30,12 @@ export function GitHubConfiguration({
   const [defaultBranch, setDefaultBranch] = useState('main')
   const [policy, setPolicy] = useState(config.publicationPolicy)
   const [primary, setPrimary] = useState(config.primaryRepositoryId ?? '')
+  const [allowMerge, setAllowMerge] = useState(
+    config.allowMergeFromProjects ?? false
+  )
+  const [requireVerification, setRequireVerification] = useState(
+    config.requireVerificationForMerge ?? false
+  )
   const [mappings, setMappings] = useState(config.typeMappings)
   const [labels, setLabels] = useState(
     Object.entries(config.labelMappings)
@@ -60,6 +66,8 @@ export function GitHubConfiguration({
       primaryRepositoryId: primary || null,
       typeMappings: mappings,
       labelMappings,
+      allowMergeFromProjects: allowMerge,
+      requireVerificationForMerge: requireVerification,
     })
     if (!parsed.success) {
       setMessage('Provide valid repository and type mappings.')
@@ -234,6 +242,24 @@ export function GitHubConfiguration({
               </option>
             ))}
           </ProjectsNativeSelect>
+        </label>
+        <label className="text-small flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={allowMerge}
+            onChange={(event) => setAllowMerge(event.target.checked)}
+          />
+          Allow merging pull requests from Projects (primary repository)
+        </label>
+        <label className="text-small flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={requireVerification}
+            onChange={(event) => setRequireVerification(event.target.checked)}
+          />
+          Require verification in 876 before merge
         </label>
         {workItemTypes.map((item) => (
           <label className="text-small grid gap-1.5" key={item.key}>
