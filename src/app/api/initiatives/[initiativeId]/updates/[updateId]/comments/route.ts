@@ -9,6 +9,20 @@ export const runtime = 'nodejs'
 
 const schema = z.strictObject({ body: z.string().trim().min(1).max(10_000) })
 
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ initiativeId: string; updateId: string }> }
+) {
+  const { initiativeId, updateId } = await params
+  return initiativeRoute('projects.view', null, ({ orgId }) =>
+    projects.initiatives.updates.listComments(
+      orgId,
+      segment(initiativeId),
+      segment(updateId)
+    )
+  )(request)
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ initiativeId: string; updateId: string }> }
