@@ -19,21 +19,26 @@ export function buildProjectTabs(
   modules: readonly ProjectModuleTab[]
 ): ProjectsTab[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
+  // Context, Runs and Verification belong to slice P4 and are left out until
+  // those pages exist rather than linking to empty routes.
   return [
     { label: 'Overview', href: base, exact: true },
-    { label: 'Issues', href: `${base}/issues` },
-    { label: 'Activity', href: `${base}/activity` },
-    { label: 'Plans', href: `${base}/plans` },
+    { label: 'Work', href: `${base}/issues` },
+    { label: 'Plan', href: `${base}/plans` },
     { label: 'Docs', href: `${base}/docs` },
-    { label: 'Posts', href: `${base}/posts` },
-    { label: 'Clients', href: `${base}/clients` },
-    { label: 'Gantt', href: `${base}/gantt` },
-    { label: 'Time', href: `${base}/time` },
-    { label: 'Finance', href: `${base}/finance` },
+    { label: 'Updates', href: `${base}/updates`, overflow: true },
+    { label: 'Posts', href: `${base}/posts`, overflow: true },
+    { label: 'Activity', href: `${base}/activity`, overflow: true },
+    { label: 'Gantt', href: `${base}/gantt`, overflow: true },
+    { label: 'Time', href: `${base}/time`, overflow: true },
+    { label: 'Clients', href: `${base}/clients`, overflow: true },
+    { label: 'Finance', href: `${base}/finance`, overflow: true },
     ...modules.map((module) => ({
       label: module.pluralName,
       href: `${base}/m/${encodeURIComponent(module.key)}`,
+      overflow: true,
     })),
+    { label: 'Settings', href: `${base}/settings`, overflow: true },
   ]
 }
 

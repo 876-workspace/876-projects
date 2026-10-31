@@ -2,12 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 export type ProjectsTab = {
   label: ReactNode
   href: string
   exact?: boolean
+  /** Listed under a "More" disclosure instead of the main rail. */
+  overflow?: boolean
 }
 
 export function isProjectsTabActive(
@@ -28,6 +30,11 @@ export function isProjectsTabActive(
  */
 export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   const pathname = usePathname()
+  const moreId = useId()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const mainTabs = tabs.filter((tab) => !tab.overflow)
+  const moreTabs = tabs.filter((tab) => tab.overflow)
+  const moreActive = moreTabs.some((tab) => isProjectsTabActive(tab, pathname))
   const activeRef = useRef<HTMLAnchorElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
 
@@ -56,9 +63,15 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   }, [tabs.length, pathname])
 
   return (
-    <nav aria-label="Detail sections" className="projects-tab-rail">
-      <div ref={trackRef} className="projects-tab-track">
-        {tabs.map((tab) => {
+    <nav
+      aria-label="Detail sections"
+      className={`projects-tab-rail${moreTabs.length > 0 ? 'flex items-stretch' : ''}`}
+    >
+      <div
+        ref={trackRef}
+        className={`projects-tab-track${moreTabs.length > 0 ? 'min-w-0 flex-1' : ''}`}
+      >
+        {mainTabs.map((tab) => {
           const active = isProjectsTabActive(tab, pathname)
           return (
             <Link
@@ -73,6 +86,42 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
           )
         })}
       </div>
+      {moreTabs.length > 0 ? (
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            onClick={() => setMoreOpen((open) => !open)}
+            className="projects-tab focus-visible:outline-info min-h-11 focus-visible:outline-2 md:min-h-0"
+            data-active={moreActive || undefined}
+          >
+            More
+          </button>
+          {moreOpen ? (
+            <ul
+              id={moreId}
+              className="border-line bg-surface absolute right-0 z-20 mt-1 min-w-44 rounded-lg border p-1 shadow-lg"
+            >
+              {moreTabs.map((tab) => {
+                const active = isProjectsTabActive(tab, pathname)
+                return (
+                  <li key={tab.href}>
+                    <Link
+                      href={tab.href}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setMoreOpen(false)}
+                      className="text-small hover:bg-fg/[0.05] focus-visible:outline-info flex min-h-11 items-center rounded-md px-3 focus-visible:outline-2 aria-[current=page]:font-medium"
+                    >
+                      {tab.label}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </nav>
   )
 }

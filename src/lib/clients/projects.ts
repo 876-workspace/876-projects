@@ -70,6 +70,12 @@ export const projects = {
   get projectCollaborators() {
     return getServiceClient().projectCollaborators
   },
+  get statusUpdates() {
+    return getServiceClient().statusUpdates
+  },
+  get resourcePins() {
+    return getServiceClient().resourcePins
+  },
   get projectTeams() {
     return getServiceClient().projectTeams
   },
