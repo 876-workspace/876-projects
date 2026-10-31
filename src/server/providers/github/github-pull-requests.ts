@@ -244,6 +244,27 @@ const remoteRepositorySchema = z.object({
   archived: z.boolean(),
 })
 
+export const MAX_CHANGED_FILES = 300
+const FILES_PER_PAGE = 100
+
+const changedFileSchema = z
+  .object({
+    filename: z.string().min(1).max(1000),
+    status: z.string().min(1).max(40),
+    additions: count,
+    deletions: count,
+    previous_filename: z.string().max(1000).optional(),
+  })
+  .transform((file) => ({
+    filename: file.filename,
+    status: file.status,
+    additions: file.additions,
+    deletions: file.deletions,
+    previousFilename: file.previous_filename ?? null,
+  }))
+
+export type MergeMethod = 'merge' | 'squash' | 'rebase'
+
 const MAX_REVIEW_PAGES = 5
 const MAX_CHECK_PAGES = 3
 
@@ -369,6 +390,114 @@ export async function createGitHubCodeProvider(
       if (!parsed.success)
         throw new GitHubProviderError('projects/github-invalid-response')
       return parsed.data
+    },
+    /** GitHub's current permission for a login; false when it cannot be confirmed. */
+    async hasWriteAccess(login: string) {
+      if (!/^[A-Za-z0-9-]{1,39}(\[bot\])?$/.test(login)) return false
+      try {
+        const parsed = z
+          .object({ permission: z.string() })
+          .safeParse(
+            await get(
+              `${root}/collaborators/${encodeURIComponent(login)}/permission`
+            )
+          )
+        return (
+          parsed.success &&
+          ['admin', 'maintain', 'write'].includes(parsed.data.permission)
+        )
+      } catch (error) {
+        if (
+          error instanceof GitHubProviderError &&
+          (error.code === 'projects/github-issue-not-found' ||
+            error.code === 'projects/github-permission-required')
+        )
+          return false
+        throw error
+      }
+    },
+    /** Names and counts only, never patches. Capped at 300 files. */
+    async listChangedFiles(number: number, totalHint: number | null) {
+      const files: z.output<typeof changedFileSchema>[] = []
+      let lastPageFull = false
+      for (let page = 1; page * FILES_PER_PAGE <= MAX_CHANGED_FILES; page++) {
+        const parsed = z
+          .array(changedFileSchema)
+          .safeParse(
+            await get(
+              `${root}/pulls/${number}/files?per_page=${FILES_PER_PAGE}&page=${page}`
+            )
+          )
+        if (!parsed.success)
+          throw new GitHubProviderError('projects/github-invalid-response')
+        files.push(...parsed.data)
+        lastPageFull = parsed.data.length === FILES_PER_PAGE
+        if (!lastPageFull) break
+      }
+      return {
+        files,
+        truncated:
+          lastPageFull &&
+          files.length >= MAX_CHANGED_FILES &&
+          (totalHint === null || totalHint > MAX_CHANGED_FILES),
+      }
+    },
+    /**
+     * Merges only if the head is still `sha` (GitHub rejects a moved head with
+     * 409). 405 means GitHub considers the pull request not mergeable.
+     */
+    async merge(number: number, expectedSha: string, method: MergeMethod) {
+      let response: Response
+      try {
+        response = await fetch(
+          `https://api.github.com${root}/pulls/${number}/merge`,
+          {
+            method: 'PUT',
+            redirect: 'error',
+            signal: AbortSignal.timeout(20000),
+            headers: {
+              authorization: `Bearer ${credential.token}`,
+              accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2026-03-10',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ sha: expectedSha, merge_method: method }),
+          }
+        )
+      } catch {
+        throw new GitHubProviderError('projects/github-unavailable', true)
+      }
+      if (response.status === 409)
+        throw new GitHubProviderError('projects/github-merge-head-changed')
+      if (response.status === 405) {
+        const detail = z
+          .object({ message: z.string() })
+          .safeParse(await response.json().catch(() => null))
+        throw new GitHubProviderError(
+          detail.success &&
+            /(merge commits|squash|rebase|merge method).*not allowed/i.test(
+              detail.data.message
+            )
+            ? 'projects/github-merge-method-not-allowed'
+            : 'projects/github-merge-not-allowed'
+        )
+      }
+      if (response.status === 401 || response.status === 403)
+        throw new GitHubProviderError('projects/github-permission-required')
+      if (response.status === 404)
+        throw new GitHubProviderError('projects/github-pull-request-not-found')
+      if (response.status === 422)
+        throw new GitHubProviderError('projects/github-validation-failed')
+      if (response.status === 429)
+        throw new GitHubProviderError('projects/github-rate-limited')
+      if (!response.ok)
+        throw new GitHubProviderError('projects/github-unavailable', true)
+      const parsed = z
+        .object({ merged: z.boolean(), sha: sha.optional() })
+        .safeParse(await response.json().catch(() => null))
+      if (!parsed.success || !parsed.data.merged)
+        throw new GitHubProviderError('projects/github-merge-not-allowed')
+      return { mergeCommitSha: parsed.data.sha ?? null }
     },
     async listReviews(number: number) {
       const reviews: GitHubReview[] = []

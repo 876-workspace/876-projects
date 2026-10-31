@@ -1054,6 +1054,39 @@ export const PROJECTS_ERRORS = {
     message: 'The GitHub user link could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/github-merge-disabled': {
+    message:
+      'Merging from Projects is turned off for this repository. Enable it in the GitHub settings for the Project.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-user-link-required': {
+    message:
+      'Your account is not linked to a GitHub account. Ask a workspace admin to link it before merging.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-write-permission-required': {
+    message:
+      'GitHub does not give your linked account write access to this repository.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-merge-blocked': {
+    message: 'This pull request is not ready to merge.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-head-changed': {
+    message:
+      'The pull request changed since you loaded it. Review the new commits and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-not-allowed': {
+    message:
+      'GitHub refused the merge because the pull request is not mergeable. Open it on GitHub for details.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-method-not-allowed': {
+    message: 'The repository does not allow that merge method.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,

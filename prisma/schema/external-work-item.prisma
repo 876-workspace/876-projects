@@ -106,6 +106,10 @@ model GitHubProjectConfig {
   linkbacksEnabled    Boolean @default(false) @map("linkbacks_enabled")
   /// Canceling an Issue closes pull requests linked only to it. Off by default.
   cancelClosesPullRequests Boolean @default(false) @map("cancel_closes_pull_requests")
+  /// Off by default. Lets a person with a linked GitHub account merge a ready PR from an Issue.
+  allowMergeFromProjects       Boolean @default(false) @map("allow_merge_from_projects")
+  /// Off by default. When on, merge readiness also needs 876 verification (never GitHub evidence).
+  requireVerificationForMerge Boolean @default(false) @map("require_verification_for_merge")
   updatedAt           BigInt  @map("updated_at")
   tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

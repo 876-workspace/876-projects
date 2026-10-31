@@ -90,6 +90,65 @@ export const codePullRequestSchema = z.object({
 })
 export const codePullRequestListSchema = createListSchema(codePullRequestSchema)
 
+export const verificationStateSchema = z.enum([
+  'not_required',
+  'pending',
+  'passed',
+  'failed',
+])
+const readinessItemSchema = z.object({ code: z.string(), message: z.string() })
+export const mergeReadinessSchema = z.object({
+  state: z.enum(['ready', 'blocked', 'merged']),
+  blockers: z.array(readinessItemSchema),
+  warnings: z.array(readinessItemSchema),
+})
+
+/** Issue-facing PR read model. Readiness is computed by the server. */
+export const pullRequestSummarySchema = codePullRequestSchema.extend({
+  provider: z.literal('github'),
+  repository: z.object({
+    id: z.string(),
+    owner: z.string().nullable(),
+    name: z.string().nullable(),
+  }),
+  verification: z.object({ state: verificationStateSchema }),
+  readiness: mergeReadinessSchema,
+  merge: z.object({ enabled: z.boolean(), available: z.boolean() }),
+  stale: z.boolean(),
+  syncedAt: z.number().nullable(),
+})
+export const pullRequestSummaryListSchema = createListSchema(
+  pullRequestSummarySchema
+)
+
+export const pullRequestFilesSchema = z.object({
+  object: z.literal('pull-request-files'),
+  pullRequestNumber: z.number().int(),
+  files: z.array(
+    z.object({
+      filename: z.string(),
+      status: z.string(),
+      additions: z.number().int(),
+      deletions: z.number().int(),
+      previousFilename: z.string().nullable(),
+    })
+  ),
+  truncated: z.boolean(),
+  limit: z.number().int(),
+})
+
+export const mergePullRequestInputSchema = z.strictObject({
+  expectedHeadSha: z.string().regex(/^[a-f0-9]{40,64}$/),
+  method: z.enum(['merge', 'squash', 'rebase']).optional(),
+  /** Set by the Next.js adapter on behalf of the signed-in user. */
+  actorUserId: z.string().min(1).optional(),
+})
+export const mergePullRequestResultSchema = z.object({
+  merged: z.literal(true),
+  alreadyMerged: z.boolean(),
+  pullRequest: pullRequestSummarySchema,
+})
+
 export const codeRepositorySchema = z.object({
   object: z.literal('code-repository'),
   repositoryId: z.string(),
@@ -107,3 +166,10 @@ export const codeRepositoryListSchema = createListSchema(codeRepositorySchema)
 
 export type CodePullRequest = z.infer<typeof codePullRequestSchema>
 export type CodeRepository = z.infer<typeof codeRepositorySchema>
+export type PullRequestSummary = z.infer<typeof pullRequestSummarySchema>
+export type MergeReadiness = z.infer<typeof mergeReadinessSchema>
+export type PullRequestFiles = z.infer<typeof pullRequestFilesSchema>
+export type MergePullRequestInput = z.infer<typeof mergePullRequestInputSchema>
+export type MergePullRequestResult = z.infer<
+  typeof mergePullRequestResultSchema
+>

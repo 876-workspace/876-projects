@@ -48,19 +48,6 @@ export async function listPullRequestsForIssue(
   return rows.map((row) => serializeCodePullRequest(row))
 }
 
-export function listIssuePullRequests(
-  organizationId: string,
-  issueRef: string
-) {
-  return guarded(async () => {
-    const tenant = await tenants.resolveTenant(organizationId)
-    if (!tenant) return getError('projects/tenant-not-found')
-    const issue = await issues.retrieve(organizationId, issueRef)
-    if (issue.error) return issue.error
-    return listPullRequestsForIssue(tenant.id, issue.data.id)
-  })
-}
-
 export function listRepositories(organizationId: string) {
   return guarded(async () => {
     const tenant = await tenants.resolveTenant(organizationId)

@@ -49,6 +49,8 @@ export function serializeConfig(
     branchFormat?: string
     linkbacksEnabled?: boolean
     cancelClosesPullRequests?: boolean
+    allowMergeFromProjects: boolean
+    requireVerificationForMerge: boolean
   }
 ) {
   return githubProjectConfigSchema.parse({
@@ -61,5 +63,7 @@ export function serializeConfig(
     branchFormat: row?.branchFormat ?? '{identifier}-{slug}',
     linkbacksEnabled: row?.linkbacksEnabled ?? false,
     cancelClosesPullRequests: row?.cancelClosesPullRequests ?? false,
+    allowMergeFromProjects: row?.allowMergeFromProjects ?? false,
+    requireVerificationForMerge: row?.requireVerificationForMerge ?? false,
   })
 }

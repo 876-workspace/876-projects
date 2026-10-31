@@ -801,3 +801,61 @@ export const recordIssueActivity = (data: {
       createdAt: now(),
     },
   })
+
+/* Merge from Projects. */
+
+/** A Project that opted in to merging for this repository. */
+export const findMergeEnabledConfig = (
+  tenantId: string,
+  repositoryId: string
+) =>
+  prisma.gitHubProjectConfig.findFirst({
+    where: {
+      tenantId,
+      primaryRepositoryId: repositoryId,
+      allowMergeFromProjects: true,
+    },
+    select: { projectId: true },
+  })
+export const findUserLinkByUserId = (tenantId: string, userId: string) =>
+  prisma.gitHubUserLink.findUnique({
+    where: { tenantId_userId: { tenantId, userId } },
+  })
+/** Audit row. Metadata holds ids, SHAs and codes only; never tokens or text. */
+export const recordMergeAudit = (params: {
+  tenantId: string
+  actorUserId: string
+  pullRequestId: string
+  eventType: 'code.pull_request.merged' | 'code.pull_request.merge_rejected'
+  metadata: Record<string, string | number | boolean | null>
+}) =>
+  prisma.activityEvent.create({
+    data: {
+      id: generateId('activityEvent'),
+      tenantId: params.tenantId,
+      actorType: 'user',
+      actorId: params.actorUserId,
+      entityType: 'pull_request',
+      entityId: params.pullRequestId,
+      eventType: params.eventType,
+      metadata: params.metadata,
+      createdAt: now(),
+    },
+  })
+/** One query for the repositories (among `repositoryIds`) that allow merging. */
+export const listMergeEnabledRepositoryIds = async (
+  tenantId: string,
+  repositoryIds: string[]
+) =>
+  new Set(
+    (
+      await prisma.gitHubProjectConfig.findMany({
+        where: {
+          tenantId,
+          allowMergeFromProjects: true,
+          primaryRepositoryId: { in: repositoryIds },
+        },
+        select: { primaryRepositoryId: true },
+      })
+    ).flatMap((c) => (c.primaryRepositoryId ? [c.primaryRepositoryId] : []))
+  )

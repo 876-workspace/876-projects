@@ -4,6 +4,8 @@ import type { DevelopmentLink } from '@876/projects/contracts'
 import { ExternalLink, GitCommitVertical } from '@/components/ui/icons'
 import { useState } from 'react'
 
+import type { PullRequestSummary } from '@876/projects/code'
+import { PullRequestCard } from './issue-pull-request-card'
 import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
 
 const GROUPS = [
@@ -41,8 +43,10 @@ function linkState(link: DevelopmentLink): string | null {
 
 export function IssueDevelopmentLinksPanel({
   links,
+  pullRequests = [],
 }: {
   links: readonly DevelopmentLink[]
+  pullRequests?: readonly PullRequestSummary[]
 }) {
   const [showAll, setShowAll] = useState(false)
   const grouped = groupDevelopmentLinks(links)
@@ -56,10 +60,13 @@ export function IssueDevelopmentLinksPanel({
     ? grouped
     : grouped.map((group) => ({ ...group, links: group.links.slice(0, 3) }))
 
-  if (!links.length) return null
+  if (!links.length && !pullRequests.length) return null
   return (
     <ProjectsRailSection title="Development" summary={summary} defaultOpen>
       <div className="space-y-1">
+        {pullRequests.map((pullRequest) => (
+          <PullRequestCard key={pullRequest.id} pullRequest={pullRequest} />
+        ))}
         {visible.map((group) => <div key={group.kind}>
           <p className="text-fg-muted text-tiny py-1 font-medium">{group.title}</p>
           {group.links.map((link) => (

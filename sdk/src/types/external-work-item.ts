@@ -58,6 +58,10 @@ export const githubProjectConfigSchema = z.object({
   linkbacksEnabled: z.boolean(),
   /** Canceling an Issue closes pull requests linked only to it. */
   cancelClosesPullRequests: z.boolean(),
+  /** Off by default: lets linked, write-permitted people merge from an Issue. */
+  allowMergeFromProjects: z.boolean().optional(),
+  /** Off by default: merge readiness also needs 876 verification. */
+  requireVerificationForMerge: z.boolean().optional(),
 })
 export type GitHubProjectConfig = z.infer<typeof githubProjectConfigSchema>
 export const githubConfigInputSchema = githubProjectConfigSchema

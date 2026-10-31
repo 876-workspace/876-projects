@@ -66,17 +66,35 @@ function setup(data: unknown) {
   return { client, fetch }
 }
 
+const summary = {
+  ...pullRequest,
+  provider: 'github',
+  repository: { id: 'repo_1', owner: 'org', name: 'repo' },
+  verification: { state: 'not_required' },
+  readiness: {
+    state: 'blocked',
+    blockers: [{ code: 'checks-failing', message: 'Checks failing: build.' }],
+    warnings: [],
+  },
+  merge: { enabled: false, available: false },
+  stale: false,
+  syncedAt: 11,
+}
+
 describe('code resource', () => {
   it('lists pull requests for an issue', async () => {
     const { client, fetch } = setup({
       object: 'list',
-      data: [pullRequest],
+      data: [summary],
       has_more: false,
       total_count: null,
       url: '/x',
     })
     const result = await client.code.pullRequestsByIssue('org 1', 'PROJ-1')
     expect(result.data?.data[0]?.reviewState).toBe('APPROVED')
+    expect(result.data?.data[0]?.readiness.blockers[0]?.code).toBe(
+      'checks-failing'
+    )
     const [url] = fetch.mock.calls[0] ?? []
     expect(String(url)).toBe(
       'https://projects.test/v1/organizations/org%201/issues/PROJ-1/code/pull-requests'
@@ -119,6 +137,50 @@ describe('code resource', () => {
       '/code/repositories/repo_1/pull-requests/7/reconcile'
     )
     expect(init?.method).toBe('POST')
+  })
+
+  it('lists changed files with GET', async () => {
+    const { client, fetch } = setup({
+      object: 'pull-request-files',
+      pullRequestNumber: 7,
+      files: [
+        {
+          filename: 'a.ts',
+          status: 'added',
+          additions: 1,
+          deletions: 0,
+          previousFilename: null,
+        },
+      ],
+      truncated: false,
+      limit: 300,
+    })
+    const result = await client.code.pullRequestFiles('org', 'repo_1', 7)
+    expect(result.data?.files[0]?.filename).toBe('a.ts')
+    expect(String(fetch.mock.calls[0]?.[0])).toContain(
+      '/code/repositories/repo_1/pull-requests/7/files'
+    )
+  })
+
+  it('merges with POST and the expected head', async () => {
+    const { client, fetch } = setup({
+      merged: true,
+      alreadyMerged: false,
+      pullRequest: { ...summary, state: 'merged' },
+    })
+    const head = 'a'.repeat(40)
+    const result = await client.code.mergePullRequest('org', 'repo_1', 7, {
+      expectedHeadSha: head,
+      method: 'squash',
+    })
+    expect(result.data?.merged).toBe(true)
+    const [url, init] = fetch.mock.calls[0] ?? []
+    expect(String(url)).toContain('/pull-requests/7/merge')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      expectedHeadSha: head,
+      method: 'squash',
+    })
   })
 
   it('rejects a malformed response', async () => {

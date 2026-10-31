@@ -8,7 +8,10 @@ export async function IssueDevelopmentLinksData({
   orgId: string
   issueRef: string
 }) {
-  const result = await projects.developmentLinks.list(orgId, issueRef)
+  const [result, pullRequests] = await Promise.all([
+    projects.developmentLinks.list(orgId, issueRef),
+    projects.code.pullRequestsByIssue(orgId, issueRef),
+  ])
   if (result.error) {
     return (
       <p role="alert" className="text-fg-muted text-caption px-4 py-2">
@@ -19,5 +22,10 @@ export async function IssueDevelopmentLinksData({
       </p>
     )
   }
-  return <IssueDevelopmentLinksPanel links={result.data?.data ?? []} />
+  return (
+    <IssueDevelopmentLinksPanel
+      links={result.data?.data ?? []}
+      pullRequests={pullRequests.data?.data ?? []}
+    />
+  )
 }
