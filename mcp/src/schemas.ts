@@ -30,6 +30,7 @@ import {
   captureSchema,
   goalDetailSchema,
   projectHealthSchema,
+  projectOverviewSchema,
   projectSchema,
   projectStatusSchema,
   projectTemplateSchema,
@@ -234,6 +235,18 @@ export const projectGetSchema = z
   })
   .strict()
 
+export const projectOverviewGetSchema = z
+  .object({
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The unique ID (prj_...) or key (such as CONSOLE) of the project.'
+      ),
+  })
+  .strict()
+
 export const projectCreateSchema = z
   .object({
     name: z.string().trim().min(1).describe('Display name of the project.'),
@@ -264,7 +277,7 @@ export const projectCreateSchema = z
     health: projectHealthSchema
       .optional()
       .describe(
-        'Project health signal (on-track, at-risk, off-track; default: on-track).'
+        'Project health signal (no-signal, on-track, at-risk, off-track; default: no-signal).'
       ),
     targetDate: timestampSchema.describe(
       'Target completion date as Unix timestamp seconds or ISO-8601 string.'
@@ -352,7 +365,9 @@ export const projectUpdateSchema = z
       ),
     health: projectHealthSchema
       .optional()
-      .describe('New project health signal (on-track, at-risk, off-track).'),
+      .describe(
+        'New project health signal (no-signal, on-track, at-risk, off-track).'
+      ),
     targetDate: nullableTimestampSchema.describe(
       'New target completion date as Unix timestamp seconds or ISO-8601 string. Pass null to clear.'
     ),
@@ -1457,6 +1472,10 @@ export const projectGetOutputSchema = z.object({
   project: projectSchema,
 })
 
+export const projectOverviewGetOutputSchema = z.object({
+  overview: projectOverviewSchema,
+})
+
 export const projectCreateOutputSchema = z.object({
   project: projectSchema,
 })
@@ -1879,6 +1898,7 @@ export const timeEntryCreateOutputSchema = z.object({
 
 export type WorkspaceGetArgs = z.infer<typeof workspaceGetSchema>
 export type ProjectsListArgs = z.infer<typeof projectsListSchema>
+export type ProjectOverviewGetArgs = z.infer<typeof projectOverviewGetSchema>
 export type ProjectGetArgs = z.infer<typeof projectGetSchema>
 export type ProjectCreateArgs = z.infer<typeof projectCreateSchema>
 export type ProjectUpdateArgs = z.infer<typeof projectUpdateSchema>

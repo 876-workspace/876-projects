@@ -16,9 +16,13 @@ model Project {
   identityObservation    Json?                  @map("identity_observation")
   leadUserId             String?                @map("lead_user_id")
   status                 String                 @default("planned") // planned|active|paused|completed|canceled
-  health                 String                 @default("on-track") // on-track|at-risk|off-track
+  health                 String                 @default("no-signal") // no-signal|on-track|at-risk|off-track
+  priority               String                 @default("none") // none|low|medium|high|urgent
   startDate              BigInt?                @map("start_date")
   targetDate             BigInt?                @map("target_date")
+  startDatePrecision     String                 @default("day") @map("start_date_precision") // year|half|quarter|month|day
+  targetDatePrecision    String                 @default("day") @map("target_date_precision") // year|half|quarter|month|day
+  revision               Int                    @default(0)
   nextIssueNumber        Int                    @default(1) @map("next_issue_number")
   customerId             String?                @map("customer_id") // opaque billing customer registry id
   defaultWorkItemTypeId  String?                @map("default_work_item_type_id")

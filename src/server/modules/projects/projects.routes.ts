@@ -50,6 +50,54 @@ export function createProjectsRouter(): Router {
     }),
     controller.retrieve
   )
+  router.get(
+    '/:projectId/overview',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.overview
+  )
+  router.get(
+    '/:projectId/progress',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.progress
+  )
+  router.get(
+    '/:projectId/progress/history',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.progressHistory
+  )
+  router.get(
+    '/:projectId/progress/:dimension',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.progressDrilldown
+  )
+  router.get(
+    '/:projectId/labels',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.listLabels
+  )
+  router.put(
+    '/:projectId/labels',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.edit',
+    }),
+    controller.setLabels
+  )
   router.patch(
     '/:projectId',
     [requireInternalKey, requireModules('projects')],

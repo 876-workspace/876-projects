@@ -9,6 +9,7 @@ model Label {
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issues IssueLabel[]
+  entityLinks EntityLabel[]
 
   @@unique([tenantId, name])
   @@map("projects_labels")
@@ -24,4 +25,23 @@ model IssueLabel {
   @@id([issueId, labelId])
   @@index([labelId])
   @@map("projects_issue_labels")
+}
+
+/// Polymorphic label link for Projects and Initiatives. Issues keep IssueLabel.
+/// The subject is not a foreign key; the owning service removes links when it
+/// hard-deletes the subject.
+model EntityLabel {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  subjectType String @map("subject_type") // project|initiative
+  subjectId   String @map("subject_id")
+  labelId     String @map("label_id")
+  createdAt   BigInt @map("created_at")
+
+  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectType, subjectId, labelId])
+  @@index([tenantId, subjectType, subjectId])
+  @@index([labelId])
+  @@map("projects_entity_labels")
 }

@@ -22,6 +22,7 @@ import {
 } from '@876/projects/teams'
 import { getError, type ProjectsErrorCode } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
+import { recordProjectEvents } from '../projects/project-activity.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import type { CoreTeamPerson } from '../../platform/team-identity.js'
 import {
@@ -33,12 +34,18 @@ import { serializeTeam } from './teams.serializers.js'
 import type { TeamEntitlements } from './team-entitlements.js'
 
 export class TeamOperationError extends Error {
-  constructor(public code: ProjectsErrorCode) {
+  constructor(
+    public code: ProjectsErrorCode,
+    public details?: Record<string, unknown>
+  ) {
     super(getError(code).message)
   }
 }
-function fail(code: ProjectsErrorCode): never {
-  throw new TeamOperationError(code)
+function fail(
+  code: ProjectsErrorCode,
+  details?: Record<string, unknown>
+): never {
+  throw new TeamOperationError(code, details)
 }
 const now = () => toDbUnixSeconds(nowUnixSeconds())
 async function audit(
@@ -1123,8 +1130,61 @@ export async function attachProjectTeam(
       role === 'lead' ? 'project.lead_team_changed' : 'project.team_added',
       { projectId, role }
     )
+    if (!currentAssociation)
+      await recordProjectEvents(tx, {
+        tenantId: p.tenantId,
+        projectId,
+        actor: { type: 'user', id: p.membershipId },
+        createdAt: timestamp,
+        events: [
+          {
+            type: 'team_added',
+            to: teamId,
+            metadata: { role, actorIdKind: 'membership' },
+          },
+        ],
+      })
     return serializeProjectTeam(association)
   })
+}
+
+/**
+ * Non-terminal Issues a Team still owns in a Project. Terminal means the
+ * workflow state category is completed or canceled; deleted and archived
+ * Issues are out of play.
+ */
+async function openIssueCounts(
+  tx: TeamTransaction,
+  tenantId: string,
+  projectId: string,
+  teamId: string
+) {
+  const rows = await tx.issue.groupBy({
+    by: ['workflowStateId'],
+    where: {
+      tenantId,
+      projectId,
+      teamId,
+      deletedAt: null,
+      archivedAt: null,
+      workflowState: { is: { category: { notIn: ['completed', 'canceled'] } } },
+    },
+    _count: { _all: true },
+  })
+  if (rows.length === 0) return { total: 0, byCategory: {} }
+  const states = await tx.workflowState.findMany({
+    where: { tenantId, id: { in: rows.map((row) => row.workflowStateId) } },
+    select: { id: true, category: true },
+  })
+  const category = new Map(states.map((state) => [state.id, state.category]))
+  const byCategory: Record<string, number> = {}
+  let total = 0
+  for (const row of rows) {
+    const key = category.get(row.workflowStateId) ?? 'unknown'
+    byCategory[key] = (byCategory[key] ?? 0) + row._count._all
+    total += row._count._all
+  }
+  return { total, byCategory }
 }
 
 export async function removeProjectTeam(
@@ -1147,8 +1207,29 @@ export async function removeProjectTeam(
     })
     if (!association) return fail('projects/team-not-found')
     if (association.role === 'lead') return fail('projects/invalid-request')
+    const open = await openIssueCounts(tx, p.tenantId, projectId, teamId)
+    if (open.total > 0)
+      return fail('projects/project-team-has-open-issues', {
+        projectId,
+        teamId,
+        openIssueCount: open.total,
+        byCategory: open.byCategory,
+      })
     await tx.projectTeam.delete({ where: { id: association.id } })
     await audit(tx, p, teamId, 'project.team_removed', { projectId })
+    await recordProjectEvents(tx, {
+      tenantId: p.tenantId,
+      projectId,
+      actor: { type: 'user', id: p.membershipId },
+      createdAt: now(),
+      events: [
+        {
+          type: 'team_removed',
+          from: teamId,
+          metadata: { actorIdKind: 'membership' },
+        },
+      ],
+    })
     return { id: association.id, projectId, teamId, removed: true }
   })
 }

@@ -56,6 +56,8 @@ const {
     retrieveBySlug: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    applyUpdate: vi.fn(),
+    addMember: vi.fn(),
     archive: vi.fn(),
     hardDelete: vi.fn(),
     listMembers: vi.fn(),
@@ -181,6 +183,11 @@ const {
   },
 }))
 
+vi.mock('../../labels/entity-labels.service.js', () => ({
+  deleteEntityLabels: vi.fn(),
+  listEntityLabels: vi.fn(),
+  setEntityLabels: vi.fn(),
+}))
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
 vi.mock('../projects.repository.js', () => repository)
 vi.mock(
@@ -191,10 +198,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/work-item-type-access.js', () => typeAccess)
@@ -488,9 +492,9 @@ describe('projects service', () => {
 
   it('allows clearing the project default work item type', async () => {
     repository.retrieve.mockResolvedValue(mockProjectRow)
-    repository.update.mockResolvedValue({
-      ...mockProjectRow,
-      defaultWorkItemTypeId: null,
+    repository.applyUpdate.mockResolvedValue({
+      kind: 'updated',
+      row: { ...mockProjectRow, defaultWorkItemTypeId: null },
     })
 
     const result = await service.update('org_test_1', mockProjectRow.id, {
@@ -498,12 +502,56 @@ describe('projects service', () => {
     })
 
     expect(typeAccess.resolveOwnedWorkItemType).not.toHaveBeenCalled()
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.applyUpdate).toHaveBeenCalledWith(
       tenant.id,
       mockProjectRow.id,
-      expect.objectContaining({ defaultWorkItemTypeId: null })
+      expect.objectContaining({
+        data: expect.objectContaining({ defaultWorkItemTypeId: null }),
+      })
     )
     expect(result.data?.defaultWorkItemTypeId).toBeNull()
+  })
+
+  it('maps a stale expectedRevision to a 409 conflict carrying both revisions', async () => {
+    repository.retrieve.mockResolvedValue(mockProjectRow)
+    repository.applyUpdate.mockResolvedValue({
+      kind: 'revision-conflict',
+      currentRevision: 4,
+    })
+
+    const result = await service.update('org_test_1', mockProjectRow.id, {
+      name: 'Renamed',
+      expectedRevision: 2,
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/project-revision-conflict',
+      httpStatus: 409,
+      details: { expectedRevision: 2, currentRevision: 4 },
+    })
+    expect(repository.applyUpdate).toHaveBeenCalledWith(
+      tenant.id,
+      mockProjectRow.id,
+      expect.objectContaining({ expectedRevision: 2 })
+    )
+  })
+
+  it('creates Projects with no-signal health and day precision by default', async () => {
+    repository.retrieveByKey.mockResolvedValue(null)
+    repository.retrieveBySlug.mockResolvedValue(null)
+    repository.create.mockResolvedValue(mockProjectRow)
+
+    await service.create('org_test_1', { name: 'Console Platform' })
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        health: 'no-signal',
+        priority: 'none',
+        startDatePrecision: 'day',
+        targetDatePrecision: 'day',
+      })
+    )
   })
 
   it('validates a non-null project default before updating', async () => {
@@ -515,7 +563,7 @@ describe('projects service', () => {
     })
 
     expect(result.error?.code).toBe('projects/work-item-type-not-found')
-    expect(repository.update).not.toHaveBeenCalled()
+    expect(repository.applyUpdate).not.toHaveBeenCalled()
   })
 
   it('rejects invalid and colliding explicit project keys', async () => {
@@ -569,7 +617,8 @@ describe('projects service', () => {
     expect(repository.archive).toHaveBeenCalledWith(
       tenant.id,
       mockProjectRow.id,
-      expect.any(BigInt)
+      expect.any(BigInt),
+      { type: 'system', id: null }
     )
 
     vi.clearAllMocks()
@@ -593,7 +642,7 @@ describe('projects service', () => {
     repository.retrieve.mockResolvedValue(mockProjectRow)
     repository.listMembers.mockResolvedValue([mockMemberRow])
     repository.retrieveMember.mockResolvedValueOnce(null)
-    repository.createMember.mockResolvedValue(mockMemberRow)
+    repository.addMember.mockResolvedValue(mockMemberRow)
 
     const list = await service.listMembers('org_test_1', mockProjectRow.id)
     expect(list.data?.[0]?.userId).toBe('usr_member_1')
@@ -611,8 +660,10 @@ describe('projects service', () => {
     )
     expect(remove.data?.deleted).toBe(true)
     expect(repository.removeMember).toHaveBeenCalledWith(
+      tenant.id,
       mockProjectRow.id,
-      'usr_member_1'
+      'usr_member_1',
+      { type: 'system', id: null }
     )
   })
 

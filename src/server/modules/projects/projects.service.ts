@@ -18,6 +18,11 @@ import * as customFields from '../custom-fields/index.js'
 import * as layouts from '../layouts/index.js'
 import * as tenants from '../tenants/index.js'
 import { resolveOwnedWorkItemType } from '../work-structure/work-item-type-access.js'
+import * as labels from '../labels/index.js'
+import { loadCoreTeamPeople } from '../../platform/team-identity.js'
+import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SYSTEM_ACTOR, type ProjectActor } from './project-activity.js'
+import type { ProjectLead } from './project-lead.js'
 import * as repository from './projects.repository.js'
 import type {
   CreateProjectBody,
@@ -126,6 +131,35 @@ async function validateDefaultWorkItemType(
     : getError('projects/work-item-type-not-found')
 }
 
+/**
+ * Resolves a legacy User id to the canonical Core Membership lead. Fails
+ * closed: a lead must be an active Projects user, and Core being unreachable
+ * is an error rather than a silently unmirrored lead.
+ */
+async function resolveLead(
+  organizationId: string,
+  userId: string
+): Promise<
+  { lead: ProjectLead; error: null } | { lead: null; error: ProjectsError }
+> {
+  try {
+    const person = (await loadCoreTeamPeople(organizationId)).find(
+      (row) =>
+        row.userId === userId && row.status === 'active' && row.projectsAccess
+    )
+    if (!person)
+      return { lead: null, error: getError('projects/invalid-project-lead') }
+    return {
+      lead: { userId: person.userId, membershipId: person.membershipId },
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof SessionIdentityUnavailable)
+      return { lead: null, error: getError('projects/identity-unavailable') }
+    throw error
+  }
+}
+
 function projectLayoutIncoming(body: CreateProjectBody | UpdateProjectBody) {
   const incoming: layouts.LayoutFieldInput = {}
   if (body.name !== undefined) incoming.title = body.name
@@ -215,6 +249,14 @@ export async function setHealth(
     health,
     toDbUnixSeconds(nowUnixSeconds())
   )
+}
+
+/** Existence check inside a tenant for sibling routes that scope to a Project. */
+export async function projectExists(
+  tenantId: string,
+  projectId: string
+): Promise<boolean> {
+  return (await repository.retrieve(tenantId, projectId)) !== null
 }
 
 export async function list(
@@ -367,6 +409,13 @@ export async function create(
     key = await deriveUniqueKey(tenant.id, body.name)
   }
 
+  let lead: ProjectLead | undefined
+  if (body.leadUserId) {
+    const resolvedLead = await resolveLead(organizationId, body.leadUserId)
+    if (resolvedLead.error) return { data: null, error: resolvedLead.error }
+    lead = resolvedLead.lead
+  }
+
   const slug = await deriveUniqueSlug(tenant.id, body.name)
   const now = toDbUnixSeconds(nowUnixSeconds())
 
@@ -378,11 +427,14 @@ export async function create(
     key,
     slug,
     description: body.description ?? null,
-    leadUserId: body.leadUserId ?? null,
+    ...(lead ? { lead } : {}),
     status: body.status ?? 'planned',
-    health: body.health ?? 'on-track',
+    health: body.health ?? 'no-signal',
+    priority: body.priority ?? 'none',
     startDate: nullableToDbUnixSeconds(body.startDate),
     targetDate: nullableToDbUnixSeconds(body.targetDate),
+    startDatePrecision: body.startDatePrecision ?? 'day',
+    targetDatePrecision: body.targetDatePrecision ?? 'day',
     nextIssueNumber: 1,
     customerId: body.customerId ?? null,
     defaultWorkItemTypeId: body.defaultWorkItemTypeId ?? null,
@@ -416,7 +468,8 @@ export async function retrieve(
 export async function update(
   organizationId: string,
   projectId: string,
-  body: UpdateProjectBody
+  body: UpdateProjectBody,
+  actor: ProjectActor = SYSTEM_ACTOR
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -518,29 +571,73 @@ export async function update(
   if (body.key !== undefined) updatedParams.key = body.key
   if (body.description !== undefined)
     updatedParams.description = body.description
-  if (body.leadUserId !== undefined) updatedParams.leadUserId = body.leadUserId
   if (body.status !== undefined) updatedParams.status = body.status
   if (body.health !== undefined) updatedParams.health = body.health
+  if (body.priority !== undefined) updatedParams.priority = body.priority
   if (body.startDate !== undefined)
     updatedParams.startDate = nullableToDbUnixSeconds(body.startDate)
   if (body.targetDate !== undefined)
     updatedParams.targetDate = nullableToDbUnixSeconds(body.targetDate)
+  if (body.startDatePrecision !== undefined)
+    updatedParams.startDatePrecision = body.startDatePrecision
+  if (body.targetDatePrecision !== undefined)
+    updatedParams.targetDatePrecision = body.targetDatePrecision
   if (body.customerId !== undefined) updatedParams.customerId = body.customerId
   if (body.defaultWorkItemTypeId !== undefined)
     updatedParams.defaultWorkItemTypeId = body.defaultWorkItemTypeId
   if (body.position !== undefined) updatedParams.position = body.position
 
-  const updated = await repository.update(tenant.id, projectId, updatedParams)
+  let lead: ProjectLead | null | undefined
+  if (body.leadUserId === null) lead = null
+  else if (
+    body.leadUserId !== undefined &&
+    (body.leadUserId !== existing.leadUserId || !existing.leadMembershipId)
+  ) {
+    const resolvedLead = await resolveLead(organizationId, body.leadUserId)
+    if (resolvedLead.error) return { data: null, error: resolvedLead.error }
+    lead = resolvedLead.lead
+  }
+
+  const { updatedAt, ...data } = updatedParams
+  const outcome = await repository.applyUpdate(tenant.id, projectId, {
+    data,
+    updatedAt,
+    expectedRevision: body.expectedRevision,
+    lead,
+    archived: body.archived,
+    bumpRevision: Object.keys(body).some(
+      (key) =>
+        key !== 'identityObservation' &&
+        key !== 'refreshIdentity' &&
+        key !== 'expectedRevision'
+    ),
+    actor,
+  })
+  if (outcome.kind === 'not-found')
+    return { data: null, error: getError('projects/project-not-found') }
+  if (outcome.kind === 'revision-conflict')
+    return {
+      data: null,
+      error: getError('projects/project-revision-conflict', {
+        param: 'expectedRevision',
+        description: `Expected revision ${body.expectedRevision} but the current revision is ${outcome.currentRevision}.`,
+        details: {
+          expectedRevision: body.expectedRevision,
+          currentRevision: outcome.currentRevision,
+        },
+      }),
+    }
   const values = await customFields.listCustomFieldValuesForTenant(
     tenant.id,
-    updated.id
+    outcome.row.id
   )
-  return { data: serializeProject(updated, undefined, values), error: null }
+  return { data: serializeProject(outcome.row, undefined, values), error: null }
 }
 
 export async function remove(
   organizationId: string,
-  projectId: string
+  projectId: string,
+  actor: ProjectActor = SYSTEM_ACTOR
 ): Promise<ServiceResult<SerializedProjectTombstone>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -551,16 +648,19 @@ export async function remove(
     return { data: null, error: getError('projects/project-not-found') }
 
   if (process.env.DELETION_MODE === 'hard') {
+    await labels.deleteEntityLabels(tenant.id, 'project', projectId)
     await repository.hardDelete(tenant.id, projectId)
     // Dynamic import: coordination depends on this module.
     const coordination = await import('../coordination/index.js')
     await coordination.removeSubjectRows(tenant.id, 'project', projectId)
-  } else
+  } else {
     await repository.archive(
       tenant.id,
       projectId,
-      toDbUnixSeconds(nowUnixSeconds())
+      toDbUnixSeconds(nowUnixSeconds()),
+      actor
     )
+  }
 
   return {
     data: { object: 'projects.project', id: projectId, deleted: true },
@@ -589,7 +689,8 @@ export async function listMembers(
 export async function addMember(
   organizationId: string,
   projectId: string,
-  input: { userId: string; role?: string }
+  input: { userId: string; role?: string },
+  actor: ProjectActor = SYSTEM_ACTOR
 ): Promise<ServiceResult<SerializedProjectMember>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -606,12 +707,26 @@ export async function addMember(
   if (existingMember)
     return { data: null, error: getError('projects/member-exists') }
 
-  const member = await repository.createMember({
-    id: generateId('projectMember'),
-    projectId,
-    userId: input.userId,
-    role: input.role ?? 'member',
-    createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  // A lead member is the legacy mirror of the canonical lead, so it can only
+  // be created by changing the lead through the single lead writer.
+  let lead: ProjectLead | undefined
+  if (input.role === 'lead') {
+    const resolvedLead = await resolveLead(organizationId, input.userId)
+    if (resolvedLead.error) return { data: null, error: resolvedLead.error }
+    lead = resolvedLead.lead
+  }
+
+  const member = await repository.addMember({
+    tenantId: tenant.id,
+    actor,
+    lead,
+    member: {
+      id: generateId('projectMember'),
+      projectId,
+      userId: input.userId,
+      role: input.role ?? 'member',
+      createdAt: toDbUnixSeconds(nowUnixSeconds()),
+    },
   })
 
   return { data: serializeMember(member), error: null }
@@ -620,7 +735,8 @@ export async function addMember(
 export async function removeMember(
   organizationId: string,
   projectId: string,
-  userId: string
+  userId: string,
+  actor: ProjectActor = SYSTEM_ACTOR
 ): Promise<ServiceResult<SerializedProjectMemberTombstone>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -633,8 +749,13 @@ export async function removeMember(
   const existingMember = await repository.retrieveMember(projectId, userId)
   if (!existingMember)
     return { data: null, error: getError('projects/member-not-found') }
+  if (project.leadUserId === userId)
+    return {
+      data: null,
+      error: getError('projects/project-lead-collaborator-required'),
+    }
 
-  await repository.removeMember(projectId, userId)
+  await repository.removeMember(tenant.id, projectId, userId, actor)
   return {
     data: {
       object: 'projects.project-member',

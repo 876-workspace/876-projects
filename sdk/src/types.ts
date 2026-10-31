@@ -41,6 +41,7 @@ import {
   criterionStatusSchema,
 } from './delivery-enums.js'
 import { createListSchema } from './list-schema.js'
+import { projectProgressSchema } from './project-progress.js'
 import type {
   RuntimeSelectionInput,
   ExecutionUsageInput,
@@ -163,9 +164,34 @@ export const PROJECT_STATUSES = [
 export const projectStatusSchema = z.enum(PROJECT_STATUSES)
 export type ProjectStatus = z.infer<typeof projectStatusSchema>
 
-export const PROJECT_HEALTHS = ['on-track', 'at-risk', 'off-track'] as const
+export const PROJECT_HEALTHS = [
+  'no-signal',
+  'on-track',
+  'at-risk',
+  'off-track',
+] as const
 export const projectHealthSchema = z.enum(PROJECT_HEALTHS)
 export type ProjectHealth = z.infer<typeof projectHealthSchema>
+
+export const PROJECT_PRIORITIES = [
+  'none',
+  'low',
+  'medium',
+  'high',
+  'urgent',
+] as const
+export const projectPrioritySchema = z.enum(PROJECT_PRIORITIES)
+export type ProjectPriority = z.infer<typeof projectPrioritySchema>
+
+export const DATE_PRECISIONS = [
+  'year',
+  'half',
+  'quarter',
+  'month',
+  'day',
+] as const
+export const datePrecisionSchema = z.enum(DATE_PRECISIONS)
+export type DatePrecision = z.infer<typeof datePrecisionSchema>
 
 export const PROJECT_MEMBER_ROLES = ['lead', 'member', 'viewer'] as const
 export const projectMemberRoleSchema = z.enum(PROJECT_MEMBER_ROLES)
@@ -533,8 +559,12 @@ export const projectSchema = z.object({
   leadMembershipId: z.string().nullable(),
   status: projectStatusSchema,
   health: projectHealthSchema,
+  priority: projectPrioritySchema,
   startDate: z.number().nullable(),
   targetDate: z.number().nullable(),
+  startDatePrecision: datePrecisionSchema,
+  targetDatePrecision: datePrecisionSchema,
+  revision: z.number().int().nonnegative(),
   nextIssueNumber: z.number(),
   customerId: z.string().nullable(),
   defaultWorkItemTypeId: z.string().nullable(),
@@ -546,6 +576,49 @@ export const projectSchema = z.object({
   customFields: z.array(projectCustomFieldValueSchema),
 })
 export type Project = z.infer<typeof projectSchema>
+
+export const projectOverviewSchema = z.object({
+  object: z.literal('projects.project-overview'),
+  schemaVersion: z.literal(1),
+  project: projectSchema,
+  teams: z.array(
+    z.object({
+      teamId: z.string(),
+      key: z.string(),
+      name: z.string(),
+      role: z.enum(['lead', 'contributor']),
+    })
+  ),
+  members: z.array(z.object({ userId: z.string(), role: z.string() })),
+  collaborators: z.array(
+    z.object({ membershipId: z.string(), role: z.string() })
+  ),
+  labels: z.array(labelSchema),
+  progress: projectProgressSchema,
+  recentActivity: z.array(
+    z.object({
+      id: z.string(),
+      eventType: z.string(),
+      actorType: z.string(),
+      actorId: z.string().nullable(),
+      metadata: z.record(z.string(), z.unknown()),
+      createdAt: z.number(),
+    })
+  ),
+  /** Total records behind each bounded array, so callers can show "+N more". */
+  totals: z.object({
+    teams: z.number(),
+    members: z.number(),
+    collaborators: z.number(),
+    labels: z.number(),
+  }),
+})
+export type ProjectOverview = z.infer<typeof projectOverviewSchema>
+
+export const projectLabelListSchema = createListSchema(labelSchema)
+export interface SetProjectLabelsInput {
+  labelIds: string[]
+}
 
 export const issueSchema = z.object({
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
@@ -1184,14 +1257,19 @@ export interface CreateProjectInput {
   leadUserId?: string | null
   status?: ProjectStatus
   health?: ProjectHealth
+  priority?: ProjectPriority
   startDate?: number | null
   targetDate?: number | null
+  startDatePrecision?: DatePrecision
+  targetDatePrecision?: DatePrecision
   customerId?: string | null
   defaultWorkItemTypeId?: string | null
   position?: number
 }
 
 export interface UpdateProjectInput {
+  /** Rejected with 409 `projects/project-revision-conflict` when stale. */
+  expectedRevision?: number
   identity?: ManualProjectIdentity | null
   identityObservation?: ProjectIdentityObservation
   refreshIdentity?: true
@@ -1201,8 +1279,11 @@ export interface UpdateProjectInput {
   leadUserId?: string | null
   status?: ProjectStatus
   health?: ProjectHealth
+  priority?: ProjectPriority
   startDate?: number | null
   targetDate?: number | null
+  startDatePrecision?: DatePrecision
+  targetDatePrecision?: DatePrecision
   customerId?: string | null
   defaultWorkItemTypeId?: string | null
   position?: number

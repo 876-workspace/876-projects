@@ -31,7 +31,7 @@ export const add = teamEndpoint(async (req: Request, res: Response) => {
   )
 })
 export const update = teamEndpoint(async (req: Request, res: Response) => {
-  const { principal } = teamContext(res)
+  const { principal, people } = teamContext(res)
   const input = projectCollaboratorRoleInputSchema.parse(req.body)
   return sendProjectsResult(
     res,
@@ -39,7 +39,8 @@ export const update = teamEndpoint(async (req: Request, res: Response) => {
       principal,
       String(req.params.projectId),
       String(req.params.membershipId),
-      input.role
+      input.role,
+      people
     )
   )
 })

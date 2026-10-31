@@ -7,6 +7,13 @@ import type {
 } from '@876/projects/project-identity'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  diffProjectEvents,
+  recordProjectEvents,
+  type ProjectActor,
+} from './project-activity.js'
+import { applyProjectLead, type ProjectLead } from './project-lead.js'
 
 export type ListProjectsOptions = {
   status?: string
@@ -151,8 +158,11 @@ export async function create(params: {
   leadUserId?: string | null
   status: string
   health: string
+  priority?: string
   startDate?: bigint | null
   targetDate?: bigint | null
+  startDatePrecision?: string
+  targetDatePrecision?: string
   nextIssueNumber: number
   customerId?: string | null
   defaultWorkItemTypeId?: string | null
@@ -160,8 +170,9 @@ export async function create(params: {
   createdAt: bigint
   updatedAt: bigint
   leadTeamId?: string
+  lead?: ProjectLead
 }): Promise<ProjectRow | null> {
-  const { leadTeamId, ...projectData } = params
+  const { leadTeamId, lead, ...projectData } = params
   return prisma.$transaction(async (tx) => {
     if (leadTeamId) {
       const team = await tx.team.findFirst({
@@ -196,7 +207,21 @@ export async function create(params: {
         },
       })
     }
-    return row as ProjectRow
+    if (lead)
+      await applyProjectLead(tx, {
+        tenantId: params.tenantId,
+        projectId: params.id,
+        lead,
+        createdAt: params.createdAt,
+      })
+    return (
+      lead
+        ? await tx.project.findUniqueOrThrow({
+            where: { id: params.id },
+            include: includeMemberCount,
+          })
+        : row
+    ) as ProjectRow
   })
 }
 
@@ -214,8 +239,11 @@ export async function update(
     leadUserId?: string | null
     status?: string
     health?: string
+    priority?: string
     startDate?: bigint | null
     targetDate?: bigint | null
+    startDatePrecision?: string
+    targetDatePrecision?: string
     customerId?: string | null
     defaultWorkItemTypeId?: string | null
     position?: number
@@ -253,22 +281,98 @@ export async function setHealth(
   })
 }
 
+export type ProjectUpdateData = Omit<
+  Parameters<typeof update>[2],
+  'leadUserId' | 'updatedAt'
+>
+
+export type ApplyUpdateOutcome =
+  | { kind: 'updated'; row: ProjectRow }
+  | { kind: 'not-found' }
+  | { kind: 'revision-conflict'; currentRevision: number }
+
+const includeMemberCount = { _count: { select: { members: true } } } as const
+
+/**
+ * Applies one Project change atomically: row lock, optimistic revision check,
+ * lead mirror sync, revision bump and the ActivityEvents the change implies.
+ * `lead: undefined` leaves the lead untouched; `null` clears it.
+ */
+export async function applyUpdate(
+  tenantId: string,
+  id: string,
+  plan: {
+    data: ProjectUpdateData
+    updatedAt: bigint
+    expectedRevision?: number
+    lead?: ProjectLead | null
+    archived?: boolean
+    /** False for machine-derived writes such as identity detection. */
+    bumpRevision?: boolean
+    actor: ProjectActor
+  }
+): Promise<ApplyUpdateOutcome> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM projects_projects WHERE tenant_id = ${tenantId} AND id = ${id} FOR UPDATE`
+    const before = await tx.project.findFirst({ where: { tenantId, id } })
+    if (!before) return { kind: 'not-found' } as const
+    if (
+      plan.expectedRevision !== undefined &&
+      before.revision !== plan.expectedRevision
+    )
+      return {
+        kind: 'revision-conflict',
+        currentRevision: before.revision,
+      } as const
+    if (plan.lead !== undefined)
+      await applyProjectLead(tx, {
+        tenantId,
+        projectId: id,
+        lead: plan.lead,
+        createdAt: plan.updatedAt,
+      })
+    const { manualIdentity, ...data } = plan.data
+    const row = await tx.project.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(manualIdentity !== undefined
+          ? {
+              manualIdentity:
+                manualIdentity === null ? Prisma.DbNull : manualIdentity,
+            }
+          : {}),
+        ...(plan.archived === undefined
+          ? {}
+          : { archivedAt: plan.archived ? plan.updatedAt : null }),
+        updatedAt: plan.updatedAt,
+        ...(plan.bumpRevision === false ? {} : { revision: { increment: 1 } }),
+      },
+      include: includeMemberCount,
+    })
+    await recordProjectEvents(tx, {
+      tenantId,
+      projectId: id,
+      actor: plan.actor,
+      createdAt: plan.updatedAt,
+      events: diffProjectEvents(before, row),
+    })
+    return { kind: 'updated', row: row as ProjectRow } as const
+  })
+}
+
 export async function archive(
   tenantId: string,
   id: string,
-  archivedAt: bigint
-): Promise<ProjectRow> {
-  const row = await prisma.project.update({
-    where: { id },
-    data: { archivedAt, updatedAt: archivedAt },
-    include: {
-      _count: {
-        select: { members: true },
-      },
-    },
+  archivedAt: bigint,
+  actor: ProjectActor
+): Promise<ApplyUpdateOutcome> {
+  return applyUpdate(tenantId, id, {
+    data: {},
+    updatedAt: archivedAt,
+    archived: true,
+    actor,
   })
-
-  return row as ProjectRow
 }
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
@@ -301,22 +405,94 @@ export async function retrieveMember(
   return row as ProjectMemberRow | null
 }
 
-export async function createMember(params: {
-  id: string
-  projectId: string
-  userId: string
-  role: string
-  createdAt: bigint
+/** Adds a roster member and its event; a lead member goes through the lead writer. */
+export async function addMember(params: {
+  tenantId: string
+  actor: ProjectActor
+  lead?: ProjectLead
+  member: {
+    id: string
+    projectId: string
+    userId: string
+    role: string
+    createdAt: bigint
+  }
 }): Promise<ProjectMemberRow> {
-  const row = await prisma.projectMember.create({
-    data: params,
+  const { tenantId, actor, lead, member } = params
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM projects_projects WHERE tenant_id = ${tenantId} AND id = ${member.projectId} FOR UPDATE`
+    if (lead) {
+      const before = await tx.project.findFirstOrThrow({
+        where: { tenantId, id: member.projectId },
+      })
+      await applyProjectLead(tx, {
+        tenantId,
+        projectId: member.projectId,
+        lead,
+        createdAt: member.createdAt,
+      })
+      const after = await tx.project.update({
+        where: { id: member.projectId },
+        data: { revision: { increment: 1 }, updatedAt: member.createdAt },
+      })
+      await recordProjectEvents(tx, {
+        tenantId,
+        projectId: member.projectId,
+        actor,
+        createdAt: member.createdAt,
+        events: diffProjectEvents(before, after),
+      })
+    } else {
+      await tx.projectMember.create({ data: member })
+    }
+    await recordProjectEvents(tx, {
+      tenantId,
+      projectId: member.projectId,
+      actor,
+      createdAt: member.createdAt,
+      events: [
+        {
+          type: 'member_added',
+          to: member.userId,
+          metadata: { role: member.role },
+        },
+      ],
+    })
+    return (await tx.projectMember.findUniqueOrThrow({
+      where: {
+        projectId_userId: {
+          projectId: member.projectId,
+          userId: member.userId,
+        },
+      },
+    })) as ProjectMemberRow
   })
-
-  return row as ProjectMemberRow
 }
 
-export async function removeMember(projectId: string, userId: string) {
-  return prisma.projectMember.delete({
-    where: { projectId_userId: { projectId, userId } },
+export async function removeMember(
+  tenantId: string,
+  projectId: string,
+  userId: string,
+  actor: ProjectActor
+) {
+  const createdAt = toDbUnixSeconds(nowUnixSeconds())
+  return prisma.$transaction(async (tx) => {
+    const removed = await tx.projectMember.delete({
+      where: { projectId_userId: { projectId, userId } },
+    })
+    await recordProjectEvents(tx, {
+      tenantId,
+      projectId,
+      actor,
+      createdAt,
+      events: [
+        {
+          type: 'member_removed',
+          from: userId,
+          metadata: { role: removed.role },
+        },
+      ],
+    })
+    return removed
   })
 }

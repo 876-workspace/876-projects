@@ -3,12 +3,20 @@ import {
   projectIdentityBackfillResultSchema,
   type ProjectIdentityBackfillInput,
 } from '../project-identity.js'
+import {
+  projectProgressDrilldownSchema,
+  projectProgressHistorySchema,
+  projectProgressSchema,
+  type ProgressDimension,
+} from '../project-progress.js'
 import type { Runtime } from '../runtime.js'
 import {
   deletedSchema,
   projectListSchema,
   projectMemberListSchema,
+  projectLabelListSchema,
   projectMemberSchema,
+  projectOverviewSchema,
   projectSchema,
   projectTemplateSchema,
   type AddProjectMemberInput,
@@ -16,6 +24,7 @@ import {
   type CreateProjectInput,
   type ListProjectsQuery,
   type RequestOptions,
+  type SetProjectLabelsInput,
   type SaveAsTemplateInput,
   type UpdateProjectInput,
 } from '../types.js'
@@ -170,6 +179,109 @@ export function createProjectsResource(runtime: Runtime) {
         },
         projectTemplateSchema
       )
+    },
+    overview(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/overview`,
+          signal: options.signal,
+        },
+        projectOverviewSchema
+      )
+    },
+    progress: {
+      get(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress`,
+            signal: options.signal,
+          },
+          projectProgressSchema
+        )
+      },
+      drilldown(
+        organizationId: string,
+        projectId: string,
+        dimension: ProgressDimension,
+        query: { bucket?: string; limit?: number } & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.bucket) search.set('bucket', query.bucket)
+        if (typeof query.limit === 'number')
+          search.set('limit', String(query.limit))
+        const qs = search.toString()
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress/${dimension}${qs ? `?${qs}` : ''}`,
+            signal: query.signal,
+          },
+          projectProgressDrilldownSchema
+        )
+      },
+      history(
+        organizationId: string,
+        projectId: string,
+        query: { days?: number } & RequestOptions = {}
+      ) {
+        const qs = typeof query.days === 'number' ? `?days=${query.days}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress/history${qs}`,
+            signal: query.signal,
+          },
+          projectProgressHistorySchema
+        )
+      },
+    },
+    labels: {
+      list(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/labels`,
+            signal: options.signal,
+          },
+          projectLabelListSchema
+        )
+      },
+      set(
+        organizationId: string,
+        projectId: string,
+        input: SetProjectLabelsInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/labels`,
+            body: input,
+            signal: options.signal,
+          },
+          projectLabelListSchema
+        )
+      },
     },
     members: {
       list(
