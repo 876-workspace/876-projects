@@ -121,7 +121,9 @@ export async function latestPublishedHealthMany(
   const unique = [...new Set(subjectIds)]
   for (let start = 0; start < unique.length; start += 1000) {
     const ids = unique.slice(start, start + 1000)
-    const rows = await prisma.$queryRaw<{ subject_id: string; health: string }[]>`
+    const rows = await prisma.$queryRaw<
+      { subject_id: string; health: string }[]
+    >`
       SELECT DISTINCT ON (subject_id) subject_id, health
       FROM projects_status_updates
       WHERE tenant_id = ${tenantId}

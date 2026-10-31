@@ -176,7 +176,9 @@ export async function createUpdate(
   if (actor.error) return { data: null, error: actor.error }
   // Agent drafts stay unpublished: no snapshot, no health change.
   const publishes = (body.source ?? 'manual') !== 'agent-draft'
-  const progress = publishes ? await captureProgressSnapshot(tenantId, subject) : null
+  const progress = publishes
+    ? await captureProgressSnapshot(tenantId, subject)
+    : null
   const timestamp = now()
 
   try {
@@ -464,7 +466,11 @@ export async function createComment(
         description: 'A comment requires a body.',
       }),
     }
-  const subjectResolved = await resolveSubject(tenantId, type, found.data.subjectId)
+  const subjectResolved = await resolveSubject(
+    tenantId,
+    type,
+    found.data.subjectId
+  )
   if (subjectResolved.error) return { data: null, error: subjectResolved.error }
   const actor = await resolveSubjectActor(
     organizationId,
