@@ -33,8 +33,6 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/github-merge-head-changed': 409,
   'projects/github-merge-not-allowed': 409,
   'projects/github-merge-method-not-allowed': 422,
-  'projects/github-integration-removed': 409,
-  'projects/github-rate-limited': 429,
   'projects/github-issue-not-found': 404,
   'projects/github-type-mapping-required': 422,
   'projects/github-publication-disabled': 403,

@@ -94,6 +94,9 @@ export const projects = {
   get externalWorkItems() {
     return getServiceClient().externalWorkItems
   },
+  get code() {
+    return getServiceClient().code
+  },
   get developmentLinks() {
     return getServiceClient().developmentLinks
   },
