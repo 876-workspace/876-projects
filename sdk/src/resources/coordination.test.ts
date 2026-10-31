@@ -58,6 +58,30 @@ describe('coordination resources', () => {
     )
   })
 
+  it('publishes a draft and lists drafts', async () => {
+    const updates = createStatusUpdatesResource(runtime)
+    await updates.publish('org_1', 'prj_1', 'stu_1')
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: `${base}/projects/prj_1/updates/stu_1/publish`,
+        signal: undefined,
+      },
+      statusUpdateSchema
+    )
+    await updates.list('org_1', 'prj_1', { drafts: true })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: `${base}/projects/prj_1/updates?drafts=true`,
+        signal: undefined,
+      },
+      statusUpdateListSchema
+    )
+  })
+
   it('deletes a status update', async () => {
     await createStatusUpdatesResource(runtime).delete('org_1', 'prj_1', 'stu_1')
     expect(requestMock).toHaveBeenCalledWith(

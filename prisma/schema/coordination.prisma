@@ -22,6 +22,8 @@ model StatusUpdate {
   progress             Json?
   requestKey           String? @unique @map("request_key")
   revision             Int     @default(1)
+  publishedAt          BigInt? @map("published_at")
+  publishedByUserId    String? @map("published_by_user_id")
   editedAt             BigInt? @map("edited_at")
   deletedAt            BigInt? @map("deleted_at")
   createdAt            BigInt  @map("created_at")

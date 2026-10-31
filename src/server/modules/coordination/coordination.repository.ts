@@ -48,6 +48,8 @@ export type CreateStatusUpdateRow = {
   authorExecutionId: string | null
   progress: unknown
   requestKey: string | null
+  publishedAt: bigint | null
+  publishedByUserId: string | null
   createdAt: bigint
 }
 
@@ -95,8 +97,14 @@ export function latestStatusUpdate(
   subjectId: string
 ) {
   return client.statusUpdate.findFirst({
-    where: { tenantId, subjectType, subjectId, deletedAt: null },
-    orderBy: { ordinal: 'desc' },
+    where: {
+      tenantId,
+      subjectType,
+      subjectId,
+      deletedAt: null,
+      publishedAt: { not: null },
+    },
+    orderBy: [{ publishedAt: 'desc' }, { ordinal: 'desc' }],
   })
 }
 
@@ -104,10 +112,16 @@ export function listStatusUpdates(
   tenantId: string,
   subjectType: string,
   subjectId: string,
-  options: { limit: number; startingAfter?: string }
+  options: { limit: number; startingAfter?: string; drafts?: boolean }
 ) {
   return prisma.statusUpdate.findMany({
-    where: { tenantId, subjectType, subjectId, deletedAt: null },
+    where: {
+      tenantId,
+      subjectType,
+      subjectId,
+      deletedAt: null,
+      publishedAt: options.drafts ? null : { not: null },
+    },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
@@ -138,6 +152,26 @@ export function editStatusUpdate(
         : {}),
       revision: { increment: 1 },
       updatedAt: data.editedAt,
+    },
+  })
+}
+
+export function publishStatusUpdate(
+  tx: Tx,
+  id: string,
+  data: {
+    publishedAt: bigint
+    publishedByUserId: string | null
+    progress: unknown
+  }
+) {
+  return tx.statusUpdate.update({
+    where: { id },
+    data: {
+      publishedAt: data.publishedAt,
+      publishedByUserId: data.publishedByUserId,
+      progress: jsonValue(data.progress),
+      updatedAt: data.publishedAt,
     },
   })
 }

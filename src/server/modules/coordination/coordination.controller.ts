@@ -8,6 +8,7 @@ import {
   createStatusUpdateBodySchema,
   createStatusUpdateCommentBodySchema,
   listPageQuerySchema,
+  listUpdatesQuerySchema,
   listSavedViewsQuerySchema,
   organizationParamsSchema,
   pinParamsSchema,
@@ -52,10 +53,15 @@ export function viewerFrom(req: Request, res: Response): CoordinationViewer {
 
 export async function listUpdates(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const query = listPageQuerySchema.parse(req.query)
+  const query = listUpdatesQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await updates.listUpdates(params.organizationId, params.projectId, query),
+    await updates.listUpdates(
+      params.organizationId,
+      params.projectId,
+      query,
+      viewerFrom(req, res)
+    ),
     projectUrl(req, 'updates')
   )
 }
@@ -83,6 +89,19 @@ export async function retrieveUpdate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId
+    )
+  )
+}
+
+export async function publishUpdate(req: Request, res: Response) {
+  const params = updateParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await updates.publishUpdate(
+      params.organizationId,
+      params.projectId,
+      params.updateId,
+      sessionOrHeaderUserId(req, res)
     )
   )
 }

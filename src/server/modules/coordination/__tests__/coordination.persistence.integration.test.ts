@@ -190,6 +190,96 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     expect(await health(A.project)).toBe('on-track')
   })
 
+  it('keeps agent drafts out of health, latest and the default list until published', async () => {
+    await prisma.statusUpdate.deleteMany({ where: { tenantId: A.tenant } })
+    const published = await updates.createUpdate(A.org, A.project, {
+      health: 'on-track',
+      body: 'Published',
+    })
+    const draft = await updates.createUpdate(A.org, A.project, {
+      health: 'off-track',
+      body: 'Draft',
+      source: 'agent-draft',
+    })
+    expect(draft.data).toMatchObject({ publishedAt: null, progress: null })
+    expect(await health(A.project)).toBe('on-track')
+
+    // Not in the default list; drafts need projects.edit.
+    const listed = await updates.listUpdates(A.org, A.project, {}, editor)
+    expect(listed.data!.items.map((u) => u.id)).toEqual([published.data!.id])
+    const drafts = await updates.listUpdates(
+      A.org,
+      A.project,
+      { drafts: 'true' },
+      editor
+    )
+    expect(drafts.data!.items.map((u) => u.id)).toEqual([draft.data!.id])
+    expect(
+      (await updates.listUpdates(A.org, A.project, { drafts: 'true' }, alice))
+        .error?.code
+    ).toBe('projects/forbidden')
+
+    // Editing a draft never touches health.
+    await updates.editUpdate(A.org, A.project, draft.data!.id, {
+      health: 'at-risk',
+    })
+    expect(await health(A.project)).toBe('on-track')
+
+    // A draft is never the latest: deleting the published one ignores it.
+    await updates.removeUpdate(A.org, A.project, published.data!.id)
+    expect(await health(A.project)).toBe('no-signal')
+  })
+
+  it('publishes a draft once: sets health, captures the snapshot at publish time', async () => {
+    await prisma.statusUpdate.deleteMany({ where: { tenantId: A.tenant } })
+    const earlier = await updates.createUpdate(A.org, A.project, {
+      health: 'on-track',
+    })
+    const draft = await updates.createUpdate(A.org, A.project, {
+      health: 'at-risk',
+      source: 'agent-draft',
+    })
+    const snapshot = { schemaVersion: 1, done: 7 }
+    const progress = await import('../coordination.progress.js')
+    const capture = vi
+      .spyOn(progress, 'captureProgressSnapshot')
+      .mockResolvedValue(snapshot)
+    const first = await updates.publishUpdate(
+      A.org,
+      A.project,
+      draft.data!.id,
+      'usr_alice'
+    )
+    expect(first.data).toMatchObject({
+      progress: snapshot,
+      publishedByUserId: 'usr_alice',
+    })
+    expect(first.data!.publishedAt).not.toBeNull()
+    expect(await health(A.project)).toBe('at-risk')
+
+    // Double publish is a no-op: same row, no new capture, no health change.
+    capture.mockClear()
+    await prisma.project.update({
+      where: { id: A.project },
+      data: { health: 'off-track' },
+    })
+    const second = await updates.publishUpdate(
+      A.org,
+      A.project,
+      draft.data!.id,
+      'usr_bob'
+    )
+    expect(second.data).toEqual(first.data)
+    expect(capture).not.toHaveBeenCalled()
+    expect(await health(A.project)).toBe('off-track')
+    capture.mockRestore()
+
+    // The published draft is now latest; deleting it restores the earlier health.
+    await updates.removeUpdate(A.org, A.project, draft.data!.id)
+    expect(await health(A.project)).toBe('on-track')
+    expect(earlier.error).toBeNull()
+  })
+
   it('replays a retried Update by requestId, including concurrent retries', async () => {
     const input = {
       health: 'on-track' as const,
@@ -232,9 +322,9 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
       body: 'Tenant A',
     })
     // Tenant B cannot address Tenant A's project, update or comments.
-    expect((await updates.listUpdates(B.org, A.project, {})).error?.code).toBe(
-      'projects/project-not-found'
-    )
+    expect(
+      (await updates.listUpdates(B.org, A.project, {}, editor)).error?.code
+    ).toBe('projects/project-not-found')
     expect(
       (await updates.removeUpdate(B.org, B.project, update.data!.id)).error
         ?.code

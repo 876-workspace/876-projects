@@ -39,7 +39,7 @@ export const projectUpdateCreateSchema = z.strictObject({
   health: z
     .enum(STATUS_UPDATE_HEALTHS)
     .describe(
-      'Health being published. It becomes the Project health immediately; never infer it.'
+      'Proposed health. A draft never changes Project health until a person publishes it; never infer it.'
     ),
   body: z
     .string()
@@ -137,7 +137,7 @@ export function registerCoordinationTools(
     'project_update_create',
     {
       description:
-        'Publish a status Update on a Project. This explicitly sets the Project health to the health you pass, so only call it when you are asked to report status. Recorded as an agent draft with your provenance.',
+        'Create a draft status Update on a Project with your proposed health and assessment. It is an unpublished agent draft with your provenance: it does not change Project health and a person must publish it.',
       inputSchema: projectUpdateCreateSchema,
       outputSchema: z.object({ update: statusUpdateSchema }),
       annotations: {

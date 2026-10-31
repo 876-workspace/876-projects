@@ -9,8 +9,13 @@ import type {
   CreateStatusUpdateBody,
   CreateStatusUpdateCommentBody,
   ListPageQuery,
+  ListUpdatesQuery,
   UpdateStatusUpdateBody,
 } from './coordination.schemas.js'
+import {
+  canEditProjects,
+  type CoordinationViewer,
+} from './coordination.viewer.js'
 import * as repository from './coordination.repository.js'
 import { captureProgressSnapshot } from './coordination.progress.js'
 import type { ServiceResult } from './coordination.service.js'
@@ -91,8 +96,17 @@ function resolveContent(body: {
 export async function listUpdates(
   organizationId: string,
   projectRef: string,
-  query: ListPageQuery
+  query: ListUpdatesQuery,
+  viewer: CoordinationViewer
 ): Promise<ServiceResult<Page<SerializedStatusUpdate>>> {
+  const drafts = query.drafts === 'true'
+  if (drafts && !canEditProjects(viewer))
+    return {
+      data: null,
+      error: getError('projects/forbidden', {
+        description: 'Listing drafts requires projects.edit.',
+      }),
+    }
   const ctx = await resolveProjectSubject(organizationId, projectRef)
   if (ctx.error) return { data: null, error: ctx.error }
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
@@ -100,7 +114,7 @@ export async function listUpdates(
     ctx.tenantId,
     ctx.subject.type,
     ctx.subject.id,
-    { limit, startingAfter: query.starting_after }
+    { limit, startingAfter: query.starting_after, drafts }
   )
   const hasMore = rows.length > limit
   return {
@@ -153,7 +167,9 @@ export async function createUpdate(
     body
   )
   if (actor.error) return { data: null, error: actor.error }
-  const progress = await captureProgressSnapshot(subject)
+  // Agent drafts stay unpublished: no snapshot, no health change.
+  const publishes = (body.source ?? 'manual') !== 'agent-draft'
+  const progress = publishes ? await captureProgressSnapshot(subject) : null
   const timestamp = now()
 
   try {
@@ -177,9 +193,11 @@ export async function createUpdate(
         authorExecutionId: body.authorExecutionId ?? null,
         progress,
         requestKey: key,
+        publishedAt: publishes ? timestamp : null,
+        publishedByUserId: publishes ? (body.authorUserId ?? null) : null,
         createdAt: timestamp,
       })
-      await setSubjectHealth(tx, tenantId, subject, body.health)
+      if (publishes) await setSubjectHealth(tx, tenantId, subject, body.health)
       return row
     })
     return { data: serializeStatusUpdate(created), error: null }
@@ -245,6 +263,63 @@ export async function editUpdate(
         await setSubjectHealth(tx, tenantId, subject, body.health)
     }
     return edited
+  })
+  if (!row)
+    return { data: null, error: getError('projects/status-update-not-found') }
+  return { data: serializeStatusUpdate(row), error: null }
+}
+
+export async function publishUpdate(
+  organizationId: string,
+  projectRef: string,
+  updateId: string,
+  publishedByUserId: string | null
+): Promise<ServiceResult<SerializedStatusUpdate>> {
+  const ctx = await resolveProjectSubject(organizationId, projectRef)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const { tenantId, subject } = ctx
+  const found = await repository.findStatusUpdate(
+    tenantId,
+    subject.type,
+    subject.id,
+    updateId
+  )
+  if (!found)
+    return { data: null, error: getError('projects/status-update-not-found') }
+  if (found.publishedAt !== null)
+    return { data: serializeStatusUpdate(found), error: null }
+  // The snapshot describes the subject when it is published, not when drafted.
+  const progress = await captureProgressSnapshot(subject)
+
+  const row = await repository.transaction(async (tx) => {
+    await repository.lockSubject(tx, tenantId, subject.type, subject.id)
+    const existing = await repository.retrieveStatusUpdate(
+      tx,
+      tenantId,
+      subject.type,
+      subject.id,
+      updateId
+    )
+    if (!existing) return null
+    if (existing.publishedAt !== null) return existing
+    const latest = await repository.latestStatusUpdate(
+      tx,
+      tenantId,
+      subject.type,
+      subject.id
+    )
+    // Publishing makes this the latest even within the same second.
+    const publishedAt =
+      latest?.publishedAt && latest.publishedAt > now()
+        ? latest.publishedAt
+        : now()
+    const published = await repository.publishStatusUpdate(tx, existing.id, {
+      publishedAt,
+      publishedByUserId,
+      progress,
+    })
+    await setSubjectHealth(tx, tenantId, subject, published.health)
+    return published
   })
   if (!row)
     return { data: null, error: getError('projects/status-update-not-found') }

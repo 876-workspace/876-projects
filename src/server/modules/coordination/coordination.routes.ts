@@ -19,6 +19,7 @@ export function createStatusUpdatesRouter(): Router {
   router.post('/', edit, controller.createUpdate)
   router.get('/:updateId', view, controller.retrieveUpdate)
   router.patch('/:updateId', edit, controller.editUpdate)
+  router.post('/:updateId/publish', edit, controller.publishUpdate)
   router.delete('/:updateId', edit, controller.removeUpdate)
   router.get('/:updateId/comments', view, controller.listComments)
   router.post('/:updateId/comments', edit, controller.createComment)
