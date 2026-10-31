@@ -680,7 +680,7 @@ describe('setup', () => {
     const snapshot = read(settings, 'utf8')
     const parsed = JSON.parse(snapshot)
     expect(parsed.theme).toBe('dark')
-    expect(parsed.hooks.PostToolUse).toHaveLength(2)
+    expect(parsed.hooks.PostToolUse).toHaveLength(3)
     expect(parsed.hooks.SubagentStart).toBeDefined()
     expect(
       JSON.parse(read(join(h, '.claude.json'), 'utf8')).mcpServers.other
@@ -690,7 +690,7 @@ describe('setup', () => {
     expect(read(settings, 'utf8')).toBe(snapshot)
     // switching invocation replaces our entries instead of duplicating them
     await setupTarget(target, env, { cli: ['npx', '-y', 'eight76'], launch })
-    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(2)
+    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(3)
   })
   it('writes codex toml, opencode plugin, cursor, agy and cline entries idempotently', async () => {
     const h = home()
@@ -1358,3 +1358,174 @@ it.each([true, false])(
       expect(ask).toHaveBeenCalledWith('Default project key (optional): ')
   }
 )
+
+describe('sub-agent visibility', () => {
+  const agentPayload = (id: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      session_id: 'p',
+      agent_id: id,
+      agent_type: 'general-purpose',
+      ...extra,
+    })
+
+  it('parallel starts yield one Execution each, titled by launch description', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    open.add('ses_root')
+    const deps = { homeDir: h, env: {}, api }
+    const ids = ['a1', 'a2', 'a3', 'a4', 'a5']
+    await Promise.all(
+      ids.map((id, index) =>
+        runHook(
+          'claude-code',
+          'PreToolUse',
+          JSON.stringify({
+            session_id: 'p',
+            tool_name: 'Agent',
+            tool_use_id: `tu${index}`,
+            tool_input: {
+              description: `Task ${index}`,
+              subagent_type: 'general-purpose',
+              model: 'sonnet',
+              prompt: 'secret prompt',
+            },
+          }),
+          deps
+        )
+      )
+    )
+    const state = await readState(h, 'p')
+    expect(state?.launches).toHaveLength(5)
+    expect(JSON.stringify(state)).not.toContain('secret prompt')
+    await Promise.all(
+      ids.map((id) => runHook('claude-code', 'SubagentStart', agentPayload(id), deps))
+    )
+    const starts = calls.filter((c) => c[0] === 'start')
+    expect(starts).toHaveLength(5)
+    const after = await readState(h, 'p')
+    expect(Object.keys(after?.children ?? {}).sort()).toEqual(ids)
+    expect(new Set(Object.values(after?.children ?? {})).size).toBe(5)
+    expect(after?.created).toHaveLength(5)
+    expect(
+      starts.map((c) => (c[1] as { title: string }).title).sort()
+    ).toEqual(['Task 0', 'Task 1', 'Task 2', 'Task 3', 'Task 4'])
+    expect(
+      (starts[0]![1] as { identity: { model?: string } }).identity.model
+    ).toBe('sonnet')
+  })
+
+  it('uses the exact tool-use id from the sub-agent meta file', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    open.add('ses_root')
+    const transcript = join(h, 'proj', 'p.jsonl')
+    mkdirSync(join(h, 'proj', 'p', 'subagents'), { recursive: true })
+    writeFileSync(
+      join(h, 'proj', 'p', 'subagents', 'agent-zz.meta.json'),
+      JSON.stringify({ description: 'Exact one', toolUseId: 'tu2', model: 'opus' })
+    )
+    const deps = { homeDir: h, env: {}, api }
+    for (const n of [1, 2])
+      await runHook(
+        'claude-code',
+        'PreToolUse',
+        JSON.stringify({
+          session_id: 'p',
+          tool_name: 'Agent',
+          tool_use_id: `tu${n}`,
+          tool_input: { description: `Guess ${n}`, subagent_type: 'general-purpose' },
+        }),
+        deps
+      )
+    await runHook(
+      'claude-code',
+      'SubagentStart',
+      agentPayload('zz', { transcript_path: transcript }),
+      deps
+    )
+    expect(calls[0]).toMatchObject(['start', { title: 'Exact one' }])
+  })
+
+  it('does not adopt a child the hook created, and ends finished work', async () => {
+    const h = home()
+    const { api, calls, open, workers } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    open.add('ses_root')
+    const deps = { homeDir: h, env: {}, api }
+    await runHook('claude-code', 'SubagentStart', agentPayload('a1', { agent_type: 'worker' }), deps)
+    // The created child looks like a fresh unbound worker to the server.
+    workers.push({ id: 'ses_1', parent: 'ses_root', startedAt: Date.now() })
+    await writeState(h, 'p', { ...(await readState(h, 'p'))!, children: {} })
+    await runHook('claude-code', 'SubagentStart', agentPayload('a2', { agent_type: 'worker' }), deps)
+    expect(calls.filter((c) => c[0] === 'start')).toHaveLength(2)
+    await runHook('claude-code', 'SubagentStop', agentPayload('a2'), deps)
+    expect(calls.some((c) => c[0] === 'end' && c[1] === 'ses_2')).toBe(true)
+    expect((await readState(h, 'p'))?.children?.a2).toBeUndefined()
+  })
+
+  it('keeps sub-agent plans and activity on the right child', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', {
+      harness: 'claude-code',
+      sessionId: 'ses_root',
+      children: { a1: 'ses_c1' },
+    })
+    open.add('ses_root')
+    open.add('ses_c1')
+    const deps = { homeDir: h, env: {}, api }
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'a1',
+        tool_name: 'TaskCreate',
+        tool_input: { subject: 'Sub step' },
+        tool_response: { task: { id: '1', subject: 'Sub step' } },
+      }),
+      deps
+    )
+    expect(calls.at(-1)).toMatchObject([
+      'update',
+      'ses_c1',
+      { tasks: [{ title: 'Sub step', status: 'pending' }] },
+    ])
+    expect((await readState(h, 'p'))?.tasks).toBeUndefined()
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'a1',
+        tool_name: 'Edit',
+        tool_input: { file_path: '/x/a.ts' },
+      }),
+      deps
+    )
+    expect(calls.at(-1)).toEqual(['update', 'ses_c1', {}])
+    const count = calls.length
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({ session_id: 'p', agent_id: 'a1', tool_name: 'Read', tool_input: {} }),
+      deps
+    )
+    expect(calls).toHaveLength(count) // throttled
+  })
+
+  it('registers the launch capture synchronously and activity hooks asynchronously', () => {
+    const hooks = mergeHooks('claude-code', undefined, ['eight76'])
+    const flat = (event: string) =>
+      (hooks[event] as { matcher?: string; hooks: { async?: boolean }[] }[]).map(
+        (entry) => [entry.matcher, entry.hooks[0]!.async ?? false]
+      )
+    expect(flat('PreToolUse')).toEqual([
+      ['Bash', false],
+      ['Agent|Task', false],
+    ])
+    expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true])
+  })
+})
