@@ -2604,7 +2604,7 @@ export async function assignIssueStructure(
       }
     })
 
-    for (const id of Object.keys(input)) {
+    for (const id of issueIds) {
       await syncIssueOutbound(tenantId, id).catch((error: unknown) =>
         getLogger('issues').warn({ error, issueId: id }, 'GitHub outbound sync failed')
       )
