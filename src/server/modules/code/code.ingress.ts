@@ -1,7 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { mergedPullRequestSchema } from '../development-links/index.js'
-import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
+import {
+  referencesFromBody,
+  referencesFromCommit,
+  referencesSchema,
+} from '../development-links/magic-words.js'
 import { pullRequestChangeSchema } from '../external-work-items/index.js'
 import {
   envelopeSchema,
@@ -42,10 +46,13 @@ function withoutRawText<T extends { pull_request: { body?: string | null } }>(
   event: T
 ): T {
   const { body, ...pullRequest } = event.pull_request
-  const mentions = extractIssueIdentifiers(body)
+  // The body is parsed once, here, and only {identifier, tier, source} survives.
+  const references = referencesFromBody(body)
   return {
     ...event,
-    pull_request: mentions.length ? { ...pullRequest, mentions } : pullRequest,
+    pull_request: references.length
+      ? { ...pullRequest, references }
+      : pullRequest,
   }
 }
 
@@ -67,7 +74,7 @@ const pushEventSchema = envelopeSchema.extend({
         // before the receipt is queued.
         message: z.string().optional(),
         title: z.string().max(200).optional(),
-        mentions: z.array(z.string()).max(20).optional(),
+        references: referencesSchema.optional(),
       })
     )
     .max(100)
@@ -127,7 +134,7 @@ export async function ingestGitHubEvent(
           id: commit.id,
           url: commit.url,
           title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
-          mentions: extractIssueIdentifiers(commit.message),
+          references: referencesFromCommit(commit.message),
         })),
       }),
       'push-updated'

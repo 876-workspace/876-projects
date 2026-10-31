@@ -170,7 +170,11 @@ describe('GitHub webhook ingress characterization', () => {
     expect(kind).toBeUndefined()
     const queued = payload as { pull_request: Record<string, unknown> }
     expect(queued.pull_request).not.toHaveProperty('body')
-    expect(queued.pull_request.mentions).toEqual(['PROJ-1'])
+    expect(queued.pull_request.references).toEqual(
+      expect.arrayContaining([
+        { identifier: 'PROJ-1', tier: 'closing', source: 'body-keyword' },
+      ])
+    )
     expect(JSON.stringify(payload)).not.toContain('Private text')
   })
 
@@ -184,7 +188,7 @@ describe('GitHub webhook ingress characterization', () => {
         {
           id: 'd'.repeat(40),
           url: 'https://github.com/org/repo/commit/' + 'd'.repeat(40),
-          message: 'PROJ-1 first line\n\nsecret body text',
+          message: 'Fixes PROJ-1 first line\n\nsecret body text',
         },
       ],
     }
@@ -195,11 +199,13 @@ describe('GitHub webhook ingress characterization', () => {
       'x-hub-signature-256': sign(value),
     })
     const queued = mocks.enqueue.mock.calls[0]?.[4] as {
-      commits: { title: string; mentions: string[] }[]
+      commits: { title: string; references: unknown[] }[]
     }
     expect(queued.commits[0]).toMatchObject({
-      title: 'PROJ-1 first line',
-      mentions: ['PROJ-1'],
+      title: 'Fixes PROJ-1 first line',
+      references: [
+        { identifier: 'PROJ-1', tier: 'closing', source: 'commit-keyword' },
+      ],
     })
     expect(JSON.stringify(queued)).not.toContain('secret body text')
   })

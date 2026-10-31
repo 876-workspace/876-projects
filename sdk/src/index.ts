@@ -749,6 +749,7 @@ export type {
   InstantiateTemplateInput,
   CloneProjectInput,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './plans.js'
 export * from './plan-artifacts.js'

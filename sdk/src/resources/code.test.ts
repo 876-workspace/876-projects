@@ -127,4 +127,22 @@ describe('code resource', () => {
     expect(result.data).toBeNull()
     expect(result.error).not.toBeNull()
   })
+
+  it('creates a branch and signals a copied branch with POST', async () => {
+    const created = setup({
+      object: 'projects.issue-branch',
+      name: 'proj-1-fix',
+      base: 'main',
+      url: 'https://github.com/org/repo/tree/proj-1-fix',
+      repositoryId: 'repo_1',
+    })
+    const branch = await created.client.code.createBranch('org', 'PROJ-1', { repositoryId: 'repo_1' })
+    expect(branch.data?.name).toBe('proj-1-fix')
+    const [url, init] = created.fetch.mock.calls[0] ?? []
+    expect(String(url)).toBe('https://projects.test/v1/organizations/org/issues/PROJ-1/code/branch')
+    expect(init?.method).toBe('POST')
+    const copied = setup({ object: 'projects.issue-branch-copied', name: 'proj-1-fix' })
+    expect((await copied.client.code.branchCopied('org', 'PROJ-1')).data?.name).toBe('proj-1-fix')
+    expect(String(copied.fetch.mock.calls[0]?.[0])).toContain('/code/branch-copied')
+  })
 })

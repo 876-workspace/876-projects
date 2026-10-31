@@ -43,6 +43,11 @@ export function createAutomationRouter(): Router {
     [requireInternalKey, requireModules('automation')],
     controller.testRule
   )
+  router.post(
+    '/automation-rules/preview',
+    [requireInternalKey, requireModules('automation')],
+    controller.previewRules
+  )
   router.get(
     '/notifications',
     requireInternalKeyOrSession({

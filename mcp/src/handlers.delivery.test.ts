@@ -1034,6 +1034,8 @@ describe('issue_development_link', () => {
           executionId: null,
           repositoryId: null,
           codePullRequestId: null,
+          tier: null,
+          referenceSource: null,
           metadata: null,
           createdAt: 1,
           updatedAt: 1,

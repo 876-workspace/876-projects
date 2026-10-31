@@ -188,11 +188,26 @@ async function lockPullRequest(tx: Tx, id: string) {
  * Rollups are derived from reviewers and from checks of the current head SHA
  * only, so a new head with no checks reads UNKNOWN and old green checks never count.
  */
+const factsOf = (row: {
+  state: string
+  draft: boolean
+  reviewState: string
+  checksState: string
+  mergeableState: string | null
+}) => ({
+  state: row.state,
+  draft: row.draft,
+  reviewState: row.reviewState,
+  checksState: row.checksState,
+  mergeableState: row.mergeableState,
+})
+
+/** Returns the updated row and `previous`: the facts before this recompute. */
 async function recomputeRollup(tx: Tx, pullRequestId: string) {
   const pullRequest = await tx.codePullRequest.findUniqueOrThrow({
     where: { id: pullRequestId },
-    select: { headSha: true },
   })
+  const previous = factsOf(pullRequest)
   const [reviewers, checks] = await Promise.all([
     tx.codePullRequestReviewer.findMany({
       where: { pullRequestId },
@@ -210,7 +225,7 @@ async function recomputeRollup(tx: Tx, pullRequestId: string) {
   const unresolved = checks.filter(
     (check) => check.state === 'FAILING' || check.state === 'PENDING'
   )
-  return tx.codePullRequest.update({
+  const updated = await tx.codePullRequest.update({
     where: { id: pullRequestId },
     data: {
       reviewState: computeReviewRollup(
@@ -232,6 +247,7 @@ async function recomputeRollup(tx: Tx, pullRequestId: string) {
       updatedAt: now(),
     },
   })
+  return Object.assign(updated, { previous })
 }
 
 /** A request overrides an older state only; a review at the same second wins. */
@@ -345,6 +361,7 @@ export async function upsertPullRequest(
     })
     const at = BigInt(snapshot.updatedAt)
     let applied = created.count === 1
+    const before = applied ? null : factsOf(locked)
     if (!applied && locked.lastEventAt <= at) {
       applied = true
       const sticky = locked.state === 'merged'
@@ -392,7 +409,7 @@ export async function upsertPullRequest(
         at
       )
     const row = await recomputeRollup(tx, locked.id)
-    return { row, applied }
+    return { row, applied, before }
   })
 }
 
@@ -732,3 +749,55 @@ export async function applyComment(
     })
   })
 }
+
+/* Development automation helpers. */
+
+export const getProjectGitHubConfig = (tenantId: string, projectId: string) =>
+  prisma.gitHubProjectConfig.findFirst({ where: { tenantId, projectId } })
+
+export const getPullRequestById = (tenantId: string, id: string) =>
+  prisma.codePullRequest.findFirst({ where: { tenantId, id } })
+
+export const findLinkback = (workItemId: string, pullRequestId: string) =>
+  prisma.developmentLinkback.findUnique({
+    where: { workItemId_pullRequestId: { workItemId, pullRequestId } },
+  })
+
+export const saveLinkback = (data: {
+  tenantId: string
+  workItemId: string
+  pullRequestId: string
+  commentId: string
+}) =>
+  prisma.developmentLinkback.upsert({
+    where: {
+      workItemId_pullRequestId: {
+        workItemId: data.workItemId,
+        pullRequestId: data.pullRequestId,
+      },
+    },
+    create: { id: generateId('developmentLinkback'), ...data, createdAt: now() },
+    update: {},
+  })
+
+/** Audit record on the Issue's activity log for provider-side effects. */
+export const recordIssueActivity = (data: {
+  tenantId: string
+  issueId: string
+  actor: { type: 'user' | 'system'; id: string | null }
+  eventType: string
+  metadata: Record<string, string | number | boolean | null>
+}) =>
+  prisma.activityEvent.create({
+    data: {
+      id: generateId('activityEvent'),
+      tenantId: data.tenantId,
+      actorType: data.actor.type,
+      actorId: data.actor.id,
+      entityType: 'issue',
+      entityId: data.issueId,
+      eventType: data.eventType,
+      metadata: data.metadata,
+      createdAt: now(),
+    },
+  })

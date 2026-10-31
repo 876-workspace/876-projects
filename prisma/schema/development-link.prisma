@@ -13,6 +13,10 @@ model WorkItemDevelopmentLink {
   metadata     Json?
   /// Provider pull request state lives in the Code domain; reconcile and webhooks fill this.
   codePullRequestId String? @map("code_pull_request_id")
+  /// closing | non-closing | relation. Null for links that predate magic words and for manual non-PR evidence.
+  tier         String?
+  /// How the tier was decided: manual, generated-branch, branch, title, title-keyword, body-keyword, body, commit-keyword
+  referenceSource String? @map("reference_source")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
 

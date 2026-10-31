@@ -8,7 +8,7 @@ import { GitHubProviderError } from '../../providers/github/github-issues.js'
 import { isConnectionActive } from '../../providers/github/connection-state.js'
 import { createGitHubCodeProvider } from '../../providers/github/github-pull-requests.js'
 import { listIssueCodePullRequestIds } from '../development-links/index.js'
-import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
+import { referencesFromBody } from '../development-links/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import { isReviewState } from '../../providers/github/github-pull-requests.js'
@@ -95,18 +95,14 @@ export function reconcilePullRequest(
     const target = { ...connection, fullName }
     const remote = await provider.getPullRequest(number)
     // The body is read only to extract identifiers, then dropped.
-    const mentions = extractIssueIdentifiers(remote.bodyForMentionExtraction)
+    const references = referencesFromBody(remote.bodyForMentionExtraction)
     const { row } = await recordPullRequest(
       target,
       { ...remote.snapshot, repositoryFullName: fullName },
       {
-        mentions,
-        trigger:
-          remote.snapshot.state === 'merged'
-            ? 'development.pull-request.merged'
-            : remote.snapshot.state === 'open'
-              ? 'development.pull-request.opened'
-              : undefined,
+        references,
+        // Reconcile has no delivery; each reconcile is its own idempotency scope.
+        deliveryId: `reconcile-${nowUnixSeconds()}-${number}`,
       }
     )
     const reviews = (await provider.listReviews(number))

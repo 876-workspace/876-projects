@@ -6,7 +6,6 @@ import {
   mergedPullRequestSchema,
   SignedMergeRepositoryMismatchError,
 } from '../development-links/index.js'
-import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
 import {
   invalidateLinkedPullRequestChangeSetsForBranch,
   pullRequestChangeSchema,
@@ -82,15 +81,11 @@ async function processPullRequestUpdated(receipt: Receipt) {
     if (!changed.success) continue
     const pr = changed.data.pull_request
     const action = changed.data.action
-    const trigger =
-      action === 'opened' || action === 'reopened'
-        ? ('development.pull-request.opened' as const)
-        : undefined
     if (snapshot) {
       try {
         await recordPullRequest(connection, snapshot, {
-          mentions: pr.mentions,
-          trigger,
+          references: pr.references,
+          deliveryId: receipt.deliveryId,
         })
       } catch (error) {
         if (!(error instanceof SignedMergeRepositoryMismatchError)) throw error
@@ -106,9 +101,9 @@ async function processPullRequestUpdated(receipt: Receipt) {
       state: action === 'closed' ? 'closed' : 'open',
       branch: pr.head?.ref,
       title: pr.title,
-      mentions: pr.mentions,
+      references: pr.references,
       draft: pr.draft,
-      trigger,
+      deliveryId: receipt.deliveryId,
     })
   }
 }
@@ -129,6 +124,10 @@ async function processPush(receipt: Receipt) {
       label: branch,
       state: parsed.data.deleted ? 'closed' : 'open',
       branch,
+      deliveryId: receipt.deliveryId,
+      ...(parsed.data.deleted
+        ? {}
+        : { triggerOnCreate: 'development.branch.created' as const }),
     })
     for (const commit of parsed.data.commits ?? []) {
       if (!/^[a-f0-9]{40,64}$/i.test(commit.id)) continue
@@ -138,7 +137,13 @@ async function processPush(receipt: Receipt) {
         externalId: commit.id,
         label: commit.title || commit.id,
         branch,
-        mentions: commit.mentions ?? extractIssueIdentifiers(commit.message),
+        references: commit.references,
+        deliveryId: receipt.deliveryId,
+        // Only a commit that reaches the default branch can complete work, and
+        // only through a closing word; the rule engine checks the tier.
+        ...(!parsed.data.deleted && branch === connection.defaultBranch
+          ? { triggerOnCreate: 'development.commit.default-branch' as const }
+          : {}),
       })
     }
   }
@@ -162,8 +167,8 @@ async function processMerged(receipt: Receipt) {
       const pr = merged.pull_request
       if (snapshot) {
         await recordPullRequest(connection, snapshot, {
-          mentions: pr.mentions,
-          trigger: 'development.pull-request.merged',
+          references: pr.references,
+          deliveryId: receipt.deliveryId,
         })
       } else {
         await linkGitHubDevelopmentObject(connection, {
@@ -174,9 +179,9 @@ async function processMerged(receipt: Receipt) {
           state: 'merged',
           branch: pr.head.ref,
           title: pr.title,
-          mentions: pr.mentions,
+          references: pr.references,
           draft: pr.draft,
-          trigger: 'development.pull-request.merged',
+          deliveryId: receipt.deliveryId,
         })
       }
       const pending = await reconcileDocsForSignedMerge(
@@ -219,7 +224,9 @@ async function processReceipt(receipt: Receipt) {
       const parsed = storedReviewSchema.safeParse(receipt.payload)
       if (parsed.success)
         await forEachConnection(receipt, (connection) =>
-          recordReview(connection, parsed.data)
+          recordReview(connection, parsed.data, {
+            deliveryId: receipt.deliveryId,
+          })
         )
       return
     }
@@ -227,7 +234,9 @@ async function processReceipt(receipt: Receipt) {
       const parsed = storedCheckEventSchema.safeParse(receipt.payload)
       if (parsed.success)
         await forEachConnection(receipt, (connection) =>
-          recordCheck(connection, parsed.data.check)
+          recordCheck(connection, parsed.data.check, {
+            deliveryId: receipt.deliveryId,
+          })
         )
       return
     }

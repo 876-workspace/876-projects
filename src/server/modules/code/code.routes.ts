@@ -22,6 +22,7 @@ import {
 } from './code.ingress.js'
 import { processPendingWebhooks } from './code.processor.js'
 import * as repository from './code.repository.js'
+import * as providerActions from './code.provider-actions.js'
 import * as service from './code.service.js'
 import * as userLinks from './code.user-links.js'
 
@@ -109,6 +110,46 @@ export function createCodeRouter() {
         res,
         await service.listIssuePullRequests(p.organizationId, p.issueRef),
         req.originalUrl
+      )
+    }
+  )
+  const edit = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.edit',
+  })
+  router.post(
+    '/issues/:issueRef/code/branch',
+    edit,
+    async (req: Request, res: Response) => {
+      const p = issueParams.parse(req.params)
+      const body = z
+        .strictObject({ repositoryId: z.string().min(1).optional() })
+        .parse(req.body ?? {})
+      return sendProjectsResult(
+        res,
+        await providerActions.createIssueBranch(
+          p.organizationId,
+          p.issueRef,
+          actor(res),
+          body.repositoryId
+        ),
+        201
+      )
+    }
+  )
+  router.post(
+    '/issues/:issueRef/code/branch-copied',
+    edit,
+    async (req: Request, res: Response) => {
+      const p = issueParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await providerActions.recordBranchCopied(
+          p.organizationId,
+          p.issueRef,
+          actor(res)
+        ),
+        202
       )
     }
   )

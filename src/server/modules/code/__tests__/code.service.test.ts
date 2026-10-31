@@ -32,6 +32,7 @@ vi.mock('../code.repository.js', () => ({
 vi.mock('../../development-links/index.js', async (original) => ({
   ...(await original<typeof import('../../development-links/index.js')>()),
   linkGitHubDevelopmentObject: mocks.link,
+  emitPullRequestTriggers: vi.fn().mockResolvedValue(0),
   attachCodePullRequestToLinks: mocks.attach,
   rewriteGitHubLinkUrls: mocks.rewrite,
   listIssueCodePullRequestIds: vi.fn().mockResolvedValue([]),
@@ -157,7 +158,9 @@ describe('reconcilePullRequest', () => {
     expect(mocks.link).toHaveBeenCalledWith(
       expect.objectContaining({ fullName: 'org/repo' }),
       expect.objectContaining({
-        mentions: ['PROJ-1'],
+        references: expect.arrayContaining([
+          { identifier: 'PROJ-1', tier: 'closing', source: 'body-keyword' },
+        ]),
         codePullRequestId: 'cpr_1',
       })
     )

@@ -22,20 +22,38 @@ beforeEach(() => {
 })
 
 describe('upsertGitHub', () => {
-  it('writes the PR link and opened event inside the same transaction', async () => {
-    await upsertGitHub(input, 'org_1', 'development.pull-request.opened')
+  const onCreate = () => ({
+    trigger: 'development.branch.created',
+    payload: { issueId: 'iss_1' },
+  })
+
+  it('writes the link and the creation event inside the same transaction', async () => {
+    const result = await upsertGitHub(input, 'org_1', { onCreate })
+    expect(result.created).toBe(true)
     expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { workItemId_kind_externalId: { workItemId: 'iss_1', kind: 'pull-request', externalId: '8' } },
     }))
     expect(mocks.appendOutboxEvent).toHaveBeenCalledWith(
       expect.objectContaining({ workItemDevelopmentLink: expect.anything() }),
-      expect.objectContaining({ tenantId: 'tenant_1', type: 'development.pull-request.opened', subjectId: 'iss_1' })
+      expect.objectContaining({
+        tenantId: 'tenant_1', type: 'development.branch.created', subjectId: 'iss_1',
+        payload: { organizationId: 'org_1', issueId: 'iss_1' },
+      })
     )
   })
 
-  it('does not reemit an event for an unchanged PR state', async () => {
+  it('does not reemit the creation event for an existing link', async () => {
     mocks.findUnique.mockResolvedValue({ state: 'open' })
-    await upsertGitHub(input, 'org_1', 'development.pull-request.opened')
+    const result = await upsertGitHub(input, 'org_1', { onCreate })
+    expect(result.created).toBe(false)
     expect(mocks.appendOutboxEvent).not.toHaveBeenCalled()
+  })
+
+  it('keeps a manual link manual when a webhook refreshes it', async () => {
+    mocks.findUnique.mockResolvedValue({ state: 'open', referenceSource: 'manual' })
+    await upsertGitHub({ ...input, tier: 'closing', referenceSource: 'branch' }, 'org_1')
+    const update = mocks.upsert.mock.calls[0]![0].update
+    expect(update).not.toHaveProperty('tier')
+    expect(update).not.toHaveProperty('referenceSource')
   })
 })

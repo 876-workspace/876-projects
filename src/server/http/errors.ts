@@ -1037,6 +1037,10 @@ export const PROJECTS_ERRORS = {
     message: 'The GitHub pull request is unavailable or does not exist.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/github-branch-exists': {
+    message: 'A branch with that name already exists in the repository.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/github-webhook-too-large': {
     message: 'The webhook payload exceeds the size limit.',
     httpStatus: 413 as HttpStatusCode,

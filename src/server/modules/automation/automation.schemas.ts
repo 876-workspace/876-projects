@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { layoutConditionSchema } from '../layouts/index.js'
+import { DEVELOPMENT_TRIGGERS } from './automation.development.js'
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -20,8 +21,7 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
-  'development.pull-request.opened',
-  'development.pull-request.merged',
+  ...DEVELOPMENT_TRIGGERS,
   'delivery.finalized',
   'run.completed',
   'execution.completed',
@@ -109,7 +109,23 @@ export const createSubItemActionSchema = z.strictObject({
   assigneeUserId: z.string().trim().nullable().optional(),
 })
 
+/** Development rules only: records that this event intentionally does nothing. */
+export const noActionActionSchema = z.strictObject({
+  type: z.literal('no-action'),
+})
+
+/**
+ * Assigns the GitHub actor, resolved through the admin-managed GitHub user
+ * link. Never guesses by name and keeps an existing assignee unless told to overwrite.
+ */
+export const assignGitHubActorActionSchema = z.strictObject({
+  type: z.literal('assign-github-actor'),
+  overwrite: z.boolean().optional(),
+})
+
 export const automationActionSchema = z.discriminatedUnion('type', [
+  noActionActionSchema,
+  assignGitHubActorActionSchema,
   setFieldActionSchema,
   assignActionSchema,
   addLabelActionSchema,
@@ -121,7 +137,33 @@ export const automationActionSchema = z.discriminatedUnion('type', [
   createSubItemActionSchema,
 ])
 
+const branchMatcherSchema = z.strictObject({
+  type: z.enum(['exact', 'regex']),
+  value: z.string().min(1).max(255),
+})
+export const developmentConditionsSchema = z.strictObject({
+  targetBranch: branchMatcherSchema.optional(),
+  sourceBranch: branchMatcherSchema.optional(),
+  repositoryId: z.string().trim().min(1).optional(),
+  draft: z.boolean().optional(),
+})
+export const ruleModeSchema = z.enum(['active', 'shadow'])
+
+export const previewRuleBodySchema = z.strictObject({
+  trigger: z.enum(DEVELOPMENT_TRIGGERS),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  teamId: z.string().trim().min(1).nullable().optional(),
+  repositoryId: z.string().trim().min(1).nullable().optional(),
+  targetBranch: z.string().min(1).max(255).nullable().optional(),
+  sourceBranch: z.string().min(1).max(255).nullable().optional(),
+  draft: z.boolean().nullable().optional(),
+})
+
 export const createRuleBodySchema = z.strictObject({
+  mode: ruleModeSchema.optional(),
+  priority: z.number().int().min(-1000).max(1000).optional(),
+  teamId: z.string().trim().min(1).nullable().optional(),
+  developmentConditions: developmentConditionsSchema.optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
   name: z.string().trim().min(1).max(120),
   enabled: z.boolean().optional(),
@@ -133,6 +175,10 @@ export const createRuleBodySchema = z.strictObject({
 
 export const updateRuleBodySchema = z
   .strictObject({
+    mode: ruleModeSchema.optional(),
+    priority: z.number().int().min(-1000).max(1000).optional(),
+    teamId: z.string().trim().min(1).nullable().optional(),
+    developmentConditions: developmentConditionsSchema.optional(),
     projectId: z.string().trim().min(1).nullable().optional(),
     name: z.string().trim().min(1).max(120).optional(),
     enabled: z.boolean().optional(),
@@ -162,4 +208,5 @@ export type AutomationSubjectType = z.infer<typeof automationSubjectTypeSchema>
 export type AutomationAction = z.infer<typeof automationActionSchema>
 export type CreateRuleBody = z.infer<typeof createRuleBodySchema>
 export type UpdateRuleBody = z.infer<typeof updateRuleBodySchema>
+export type PreviewRuleBody = z.infer<typeof previewRuleBodySchema>
 export type TestRuleBody = z.infer<typeof testRuleBodySchema>

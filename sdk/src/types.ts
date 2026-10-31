@@ -624,6 +624,8 @@ export interface SetProjectLabelsInput {
 }
 
 export const issueSchema = z.object({
+  /** Single-Issue reads: the branch name in the project's configured format. */
+  branchName: z.string().optional(),
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   object: z.literal('projects.issue'),
   id: z.string(),
@@ -702,6 +704,8 @@ export const developmentLinkSchema = z.object({
   executionId: z.string().nullable().default(null),
   repositoryId: z.string().nullable(),
   codePullRequestId: z.string().nullable().default(null),
+  tier: z.enum(['closing', 'non-closing', 'relation']).nullable().default(null),
+  referenceSource: z.string().nullable().default(null),
   metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -718,6 +722,8 @@ export type CreateDevelopmentLinkInput = {
   runId?: string | null
   repositoryId?: string | null
   metadata?: Record<string, unknown> | null
+  /** Manual links default to relation, which never fires automations. */
+  tier?: 'closing' | 'non-closing' | 'relation'
 }
 export type UpdateDevelopmentLinkInput = {
   executionId?: string | null
@@ -726,6 +732,7 @@ export type UpdateDevelopmentLinkInput = {
   runId?: string | null
   repositoryId?: string | null
   metadata?: Record<string, unknown> | null
+  tier?: 'closing' | 'non-closing' | 'relation'
 }
 
 export type IssueActor = {
@@ -1105,6 +1112,20 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
+  'development.branch.created',
+  'development.branch.copied',
+  'development.pull-request.drafted',
+  'development.pull-request.opened',
+  'development.pull-request.ready',
+  'development.pull-request.review-requested',
+  'development.pull-request.approved',
+  'development.pull-request.changes-requested',
+  'development.pull-request.ready-for-merge',
+  'development.pull-request.checks-passed',
+  'development.pull-request.checks-failed',
+  'development.pull-request.merged',
+  'development.pull-request.closed',
+  'development.commit.default-branch',
   'delivery.finalized',
   'run.completed',
   'execution.started',
@@ -1125,6 +1146,11 @@ export const automationTriggerSchema = z.enum([
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>
 
 export const automationActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('no-action') }),
+  z.object({
+    type: z.literal('assign-github-actor'),
+    overwrite: z.boolean().optional(),
+  }),
   z.object({
     type: z.literal('set-field'),
     fieldKey: z.string(),
@@ -1168,6 +1194,19 @@ export const automationActionSchema = z.discriminatedUnion('type', [
 ])
 export type AutomationAction = z.infer<typeof automationActionSchema>
 
+export const branchMatcherSchema = z.object({
+  type: z.enum(['exact', 'regex']),
+  value: z.string(),
+})
+export const developmentConditionsSchema = z.object({
+  targetBranch: branchMatcherSchema.optional(),
+  sourceBranch: branchMatcherSchema.optional(),
+  repositoryId: z.string().optional(),
+  draft: z.boolean().optional(),
+})
+export type DevelopmentConditions = z.infer<typeof developmentConditionsSchema>
+export const automationRuleModeSchema = z.enum(['active', 'shadow'])
+
 export const automationRuleSchema = z.object({
   object: z.literal('projects.automation-rule'),
   id: z.string(),
@@ -1178,6 +1217,10 @@ export const automationRuleSchema = z.object({
   conditions: z.array(layoutConditionSchema),
   actions: z.array(automationActionSchema),
   hasWebhookSecret: z.boolean(),
+  mode: automationRuleModeSchema.default('active'),
+  priority: z.number().default(0),
+  teamId: z.string().nullable().default(null),
+  developmentConditions: developmentConditionsSchema.default({}),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -1191,10 +1234,14 @@ export const automationRunSchema = z.object({
   id: z.string(),
   ruleId: z.string(),
   eventId: z.string(),
-  status: z.enum(['succeeded', 'failed', 'skipped']),
+  status: z.enum(['succeeded', 'failed', 'skipped', 'SHADOW_ONLY']),
   errorCode: z.string().nullable(),
   attempt: z.number(),
   responseCode: z.number().nullable(),
+  deliveryId: z.string().nullable().default(null),
+  issueId: z.string().nullable().default(null),
+  selectedReason: z.string().nullable().default(null),
+  skipReason: z.string().nullable().default(null),
   startedAt: z.number(),
   finishedAt: z.number(),
   durationMs: z.number(),
@@ -1216,6 +1263,28 @@ export const automationTestSchema = z.object({
   plannedActions: z.array(z.object({ type: z.string() })),
 })
 export type AutomationTest = z.infer<typeof automationTestSchema>
+
+const ruleSelectionSchema = z.object({
+  selectedRuleId: z.string().nullable(),
+  noAction: z.boolean(),
+  reason: z.string(),
+  candidates: z.array(
+    z.object({
+      ruleId: z.string(),
+      rank: z.number().nullable(),
+      matched: z.boolean(),
+      reason: z.string(),
+    })
+  ),
+})
+/** Result of evaluating a sample event against saved rules; nothing is written. */
+export const automationPreviewSchema = z.object({
+  object: z.literal('projects.automation-preview'),
+  trigger: automationTriggerSchema,
+  active: ruleSelectionSchema,
+  shadow: ruleSelectionSchema,
+})
+export type AutomationPreview = z.infer<typeof automationPreviewSchema>
 
 export const notificationSchema = z.object({
   href: z.string().optional(),

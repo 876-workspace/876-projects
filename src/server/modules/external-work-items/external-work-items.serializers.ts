@@ -46,6 +46,9 @@ export function serializeConfig(
     primaryRepositoryId: string | null
     typeMappings: unknown
     labelMappings: unknown
+    branchFormat?: string
+    linkbacksEnabled?: boolean
+    cancelClosesPullRequests?: boolean
   }
 ) {
   return githubProjectConfigSchema.parse({
@@ -55,5 +58,8 @@ export function serializeConfig(
     primaryRepositoryId: row?.primaryRepositoryId ?? null,
     typeMappings: row?.typeMappings ?? {},
     labelMappings: row?.labelMappings ?? {},
+    branchFormat: row?.branchFormat ?? '{identifier}-{slug}',
+    linkbacksEnabled: row?.linkbacksEnabled ?? false,
+    cancelClosesPullRequests: row?.cancelClosesPullRequests ?? false,
   })
 }

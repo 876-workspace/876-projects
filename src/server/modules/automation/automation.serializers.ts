@@ -3,6 +3,7 @@ import type {
   AutomationAction,
   AutomationTrigger,
 } from './automation.schemas.js'
+import type { DevelopmentConditions } from './automation.development.js'
 
 type Timestamp = bigint | number
 
@@ -16,6 +17,10 @@ export type AutomationRuleRow = {
   conditions: unknown
   actions: unknown
   webhookSecret: unknown
+  mode?: string
+  priority?: number
+  teamId?: string | null
+  developmentConditions?: unknown
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -44,6 +49,10 @@ export type AutomationRunRow = {
   errorCode: string | null
   attempt: number
   responseCode: number | null
+  deliveryId?: string | null
+  issueId?: string | null
+  selectedReason?: string | null
+  skipReason?: string | null
   startedAt: Timestamp
   finishedAt: Timestamp
   durationMs: number
@@ -76,6 +85,10 @@ export type SerializedAutomationRule = {
   }>
   actions: AutomationAction[]
   hasWebhookSecret: boolean
+  mode: 'active' | 'shadow'
+  priority: number
+  teamId: string | null
+  developmentConditions: DevelopmentConditions
   createdAt: number
   updatedAt: number
 }
@@ -85,10 +98,14 @@ export type SerializedAutomationRun = {
   id: string
   ruleId: string
   eventId: string
-  status: 'succeeded' | 'failed' | 'skipped'
+  status: 'succeeded' | 'failed' | 'skipped' | 'SHADOW_ONLY'
   errorCode: string | null
   attempt: number
   responseCode: number | null
+  deliveryId: string | null
+  issueId: string | null
+  selectedReason: string | null
+  skipReason: string | null
   startedAt: number
   finishedAt: number
   durationMs: number
@@ -130,6 +147,10 @@ export function serializeAutomationRule(
     conditions: parseConditions(row.conditions),
     actions: parseActions(row.actions),
     hasWebhookSecret: row.webhookSecret !== null,
+    mode: row.mode === 'shadow' ? 'shadow' : 'active',
+    priority: row.priority ?? 0,
+    teamId: row.teamId ?? null,
+    developmentConditions: (row.developmentConditions ?? {}) as DevelopmentConditions,
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   }
@@ -147,6 +168,10 @@ export function serializeAutomationRun(
     errorCode: row.errorCode,
     attempt: row.attempt,
     responseCode: row.responseCode,
+    deliveryId: row.deliveryId ?? null,
+    issueId: row.issueId ?? null,
+    selectedReason: row.selectedReason ?? null,
+    skipReason: row.skipReason ?? null,
     startedAt: Number(row.startedAt),
     finishedAt: Number(row.finishedAt),
     durationMs: row.durationMs,

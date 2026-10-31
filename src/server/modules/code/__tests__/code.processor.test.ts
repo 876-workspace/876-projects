@@ -50,6 +50,7 @@ vi.mock('../../development-links/index.js', async (original) => ({
   rewriteGitHubLinkUrls: mocks.rewrite,
   attachCodePullRequestToLinks: mocks.attach,
   linkGitHubDevelopmentObject: mocks.link,
+  emitPullRequestTriggers: vi.fn().mockResolvedValue(0),
 }))
 
 import { createGitHubWebhookRouter } from '../code.routes.js'
@@ -118,6 +119,8 @@ beforeEach(() => {
   vi.stubEnv('PROJECTS_GITHUB_WEBHOOK_SECRET', 'webhook-secret')
   vi.stubEnv('CRON_SECRET', 'cron-secret')
   mocks.claim.mockResolvedValue(true)
+  mocks.applyCheck.mockResolvedValue([])
+  mocks.applyReview.mockResolvedValue({ previous: {} })
   mocks.connections.mockResolvedValue([connection])
   mocks.getInstallation.mockResolvedValue({ installationId: '7' })
 })

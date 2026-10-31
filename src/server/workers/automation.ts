@@ -20,6 +20,10 @@ import {
   type AutomationRuleRow,
 } from '../modules/automation/automation.serializers.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
+import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
+import { runProviderSideEffects } from './development-provider.js'
+import { buildDevelopmentDeps } from './development-automation.deps.js'
+import { processDevelopmentEvent } from './development-automation.js'
 import {
   buildSubjectSnapshot,
   type SubjectSnapshot,
@@ -42,6 +46,8 @@ import {
 export const AUTOMATION_MAX_DEPTH = 3
 
 export type AutomationActionContext = {
+  /** Set for integration-driven rules; Issue changes are attributed to this actor. */
+  actor?: { type: 'system'; id: string }
   organizationId: string
   tenantId: string
   ruleId: string
@@ -67,6 +73,7 @@ function ruleActions(row: AutomationRuleRow): AutomationAction[] {
 
 function issueMutationContext(ctx: AutomationActionContext) {
   return {
+    ...(ctx.actor ? { actor: ctx.actor } : {}),
     automationRuleId: ctx.ruleId,
     causationDepth: ctx.causationDepth,
     permissions: [] as string[],
@@ -434,6 +441,11 @@ export async function executeAutomationAction(
       return executeWebhook(action.url, rule, event, subject, ctx)
     case 'create-sub-item':
       return executeCreateSubItem(action, subject, ctx)
+    case 'no-action':
+      return { ok: true }
+    case 'assign-github-actor':
+      // Resolved to a plain assign by the development evaluator before it runs.
+      return { ok: false, errorCode: 'automation/unresolved-actor' }
   }
 }
 
@@ -489,6 +501,31 @@ export async function processAutomationEvent(
 ): Promise<ProcessedEventCounts> {
   const counts: ProcessedEventCounts = { succeeded: 0, failed: 0, skipped: 0 }
   const attempt = event.attempts + 1
+  if (isDevelopmentTrigger(event.type)) {
+    const developmentRules = (await listRules(event.tenantId)).filter(
+      (rule) => rule.trigger === event.type
+    )
+    const result = await processDevelopmentEvent(
+      event,
+      developmentRules,
+      buildDevelopmentDeps(executeAutomationAction, event)
+    )
+    const provider = await runProviderSideEffects(event)
+    counts.succeeded += result.succeeded
+    counts.failed += result.failed + (provider.failed ? 1 : 0)
+    counts.skipped += result.skipped + result.shadow
+    const finishedAt = toDbUnixSeconds(nowUnixSeconds())
+    if (counts.failed > 0 && attempt < MAX_EVENT_ATTEMPTS)
+      await recordEventAttempt(
+        event.id,
+        attempt,
+        finishedAt + BigInt(computeRetryDelaySeconds(attempt))
+      )
+    else await markEventProcessed(event.id, finishedAt)
+    return counts
+  }
+  if (event.type === 'work-item.state-changed')
+    await runProviderSideEffects(event)
   const rules = (await listRules(event.tenantId)).filter(
     (rule) => rule.enabled && rule.trigger === event.type
   )
