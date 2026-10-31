@@ -250,6 +250,12 @@
       "import": "./dist/operator.js",
       "default": "./dist/operator.js"
     },
+    "./branch-name": {
+      "projects-source": "./src/branch-name.ts",
+      "types": "./dist/branch-name.d.ts",
+      "import": "./dist/branch-name.js",
+      "default": "./dist/branch-name.js"
+    },
     "./layout-rules": {
       "projects-source": "./src/layout-rules.ts",
       "types": "./dist/layout-rules.d.ts",

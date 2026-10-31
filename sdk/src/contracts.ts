@@ -695,6 +695,7 @@ export type {
   BriefContext,
   RunHandoff,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
 export * from './coordination.js'

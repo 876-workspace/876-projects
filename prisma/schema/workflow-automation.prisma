@@ -27,6 +27,13 @@ model AutomationRule {
   conditions    Json    @default("[]")
   actions       Json    @default("[]")
   webhookSecret Json?   @map("webhook_secret")
+  /// active | shadow. Shadow rules evaluate and record SHADOW_ONLY runs without changing state.
+  mode          String  @default("active")
+  /// Higher wins within the same precedence rank.
+  priority      Int     @default(0)
+  teamId        String? @map("team_id")
+  /// development.* only: target and source branch (exact or regex), repository, draft.
+  developmentConditions Json @default("{}") @map("development_conditions")
   deletedAt     BigInt? @map("deleted_at")
   createdAt     BigInt  @map("created_at")
   updatedAt     BigInt  @map("updated_at")
@@ -70,6 +77,11 @@ model AutomationRun {
   errorCode    String? @map("error_code")
   attempt      Int     @default(1)
   responseCode Int?    @map("response_code")
+  /// development.* runs: the GitHub delivery, the Issue, why this rule was selected and why it skipped.
+  deliveryId   String? @map("delivery_id")
+  issueId      String? @map("issue_id")
+  selectedReason String? @map("selected_reason")
+  skipReason   String? @map("skip_reason")
   startedAt    BigInt  @map("started_at")
   finishedAt   BigInt  @map("finished_at")
   durationMs   Int     @map("duration_ms")
@@ -80,6 +92,7 @@ model AutomationRun {
   event  AutomationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@unique([ruleId, eventId], map: "projects_aruns_rule_event_uidx")
+  @@unique([ruleId, deliveryId, issueId], map: "projects_aruns_rule_delivery_issue_uidx")
   @@index([tenantId, eventId], map: "projects_aruns_tenant_event_idx")
   @@index([tenantId, ruleId], map: "projects_aruns_tenant_rule_idx")
   @@map("projects_automation_runs")

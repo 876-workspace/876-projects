@@ -1,13 +1,14 @@
-/** A stable branch suggestion that can be reused by other issue surfaces. */
-export function issueBranchName(identifier: string, title: string): string {
-  const prefix = identifier.trim().toLowerCase()
-  const slug = title
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '')
-  return slug ? `${prefix}-${slug}` : prefix
+import { formatBranchName } from '@876/projects/branch-name'
+
+/**
+ * A branch suggestion from the shared formatter. Prefer the `branchName` the
+ * Issue API returns, which honors the project's configured format; this
+ * default-format fallback exists only for views without that field.
+ */
+export function issueBranchName(
+  identifier: string,
+  title: string,
+  template?: string | null
+): string {
+  return formatBranchName({ identifier, title, template })
 }
