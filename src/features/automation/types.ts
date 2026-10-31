@@ -27,6 +27,8 @@ type AutomationTrigger =
   | 'budget.threshold-reached'
 
 type AutomationActionType =
+  | 'no-action'
+  | 'assign-github-actor'
   | 'set-field'
   | 'assign'
   | 'add-label'
@@ -66,7 +68,7 @@ type AutomationRun = {
   id: string
   ruleId: string
   eventId: string
-  status: 'succeeded' | 'failed' | 'skipped'
+  status: 'succeeded' | 'failed' | 'skipped' | 'SHADOW_ONLY'
   errorCode: string | null
   attempt: number
   startedAt: number

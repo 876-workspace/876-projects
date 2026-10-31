@@ -49,6 +49,14 @@ const CONDITION_OPS = [
 const ACTION_TYPES = Object.keys(ACTION_LABELS) as AutomationActionType[]
 
 const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
+  'no-action': [],
+  'assign-github-actor': [
+    {
+      key: 'overwrite',
+      label: 'Overwrite existing assignee',
+      kind: 'checkbox',
+    },
+  ],
   'set-field': [
     { key: 'fieldKey', label: 'Field key', kind: 'text' },
     { key: 'value', label: 'Value', kind: 'text' },
@@ -109,7 +117,8 @@ function actionToDraft(action: AutomationAction): ActionDraft {
 function defaultParams(type: AutomationActionType): ActionDraft['params'] {
   const params: Record<string, string | number | boolean | null> = {}
   for (const spec of ACTION_PARAM_SPECS[type]) {
-    params[spec.key] = spec.kind === 'number' ? 0 : ''
+    params[spec.key] =
+      spec.kind === 'number' ? 0 : spec.kind === 'checkbox' ? false : ''
   }
   return params
 }

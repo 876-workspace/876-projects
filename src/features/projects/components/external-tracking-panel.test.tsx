@@ -39,6 +39,9 @@ const config: GitHubProjectConfig = {
   primaryRepositoryId: 'repo1',
   typeMappings: { feature: 'Feature' },
   labelMappings: {},
+  branchFormat: '{identifier}-{slug}',
+  linkbacksEnabled: true,
+  cancelClosesPullRequests: false,
 }
 const link = externalWorkItemLinkSchema.parse({
   object: 'external-work-item-link',

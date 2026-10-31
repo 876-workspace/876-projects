@@ -74,6 +74,13 @@ export function uiActionToService(
 ): AutomationActionInput {
   const params = action.params
   switch (action.type) {
+    case 'no-action':
+      return { type: 'no-action' }
+    case 'assign-github-actor':
+      return {
+        type: 'assign-github-actor',
+        ...(params['overwrite'] === true ? { overwrite: true } : {}),
+      }
     case 'set-field':
       return {
         type: 'set-field',
@@ -173,6 +180,13 @@ export function serviceActionToUi(
       return { type: 'call-webhook', params: { url: action.url } }
     case 'create-sub-item':
       return { type: 'create-sub-item', params: { title: action.title } }
+    case 'no-action':
+      return { type: 'no-action', params: {} }
+    case 'assign-github-actor':
+      return {
+        type: 'assign-github-actor',
+        params: { overwrite: action.overwrite === true },
+      }
   }
 }
 
