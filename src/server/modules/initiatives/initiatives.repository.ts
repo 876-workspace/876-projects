@@ -247,7 +247,10 @@ export async function applyUpdate(
       initiativeId: id,
       actor: plan.actor,
       createdAt: plan.updatedAt,
-      events: [...diffInitiativeEvents(before, row), ...(plan.extraEvents ?? [])],
+      events: [
+        ...diffInitiativeEvents(before, row),
+        ...(plan.extraEvents ?? []),
+      ],
     })
     return { kind: 'updated', row } as const
   })

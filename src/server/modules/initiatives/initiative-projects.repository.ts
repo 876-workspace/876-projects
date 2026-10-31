@@ -30,7 +30,11 @@ export function listLinks(
   })
 }
 
-export function findLink(tenantId: string, initiativeId: string, projectId: string) {
+export function findLink(
+  tenantId: string,
+  initiativeId: string,
+  projectId: string
+) {
   return prisma.initiativeProject.findFirst({
     where: { tenantId, initiativeId, projectId },
     include: { project: { select: projectSelect } },

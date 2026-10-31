@@ -9,7 +9,11 @@ import { getError } from '../../http/errors.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getProjectProgressMany } from '../projects/project-progress.service.js'
 import { visibleProjectIds } from './initiative-visibility.js'
-import { resolveInitiative, tenantFor, type ServiceResult } from './initiatives.service.js'
+import {
+  resolveInitiative,
+  tenantFor,
+  type ServiceResult,
+} from './initiatives.service.js'
 
 /** Weeks of completed Issues behind `completionRatePerWeek`. */
 export const COMPLETION_WINDOW_WEEKS = 4
@@ -184,7 +188,10 @@ export async function getInitiativeRollup(
   tenantId: string,
   initiativeId: string
 ): Promise<InitiativeRollup | null> {
-  return (await getInitiativeRollups(tenantId, [initiativeId])).get(initiativeId) ?? null
+  return (
+    (await getInitiativeRollups(tenantId, [initiativeId])).get(initiativeId) ??
+    null
+  )
 }
 
 export async function retrieveRollup(

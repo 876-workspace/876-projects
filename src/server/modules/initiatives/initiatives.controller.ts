@@ -109,7 +109,11 @@ export async function listChildren(req: Request, res: Response) {
   const query = listChildrenQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.listChildren(params.organizationId, params.initiativeId, query),
+    await service.listChildren(
+      params.organizationId,
+      params.initiativeId,
+      query
+    ),
     `${base(params.organizationId)}/${params.initiativeId}/children`
   )
 }
@@ -203,20 +207,30 @@ export async function listProjectInitiatives(req: Request, res: Response) {
   const params = projectInitiativesParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
-    await links.listInitiativesOfProject(params.organizationId, params.projectId),
+    await links.listInitiativesOfProject(
+      params.organizationId,
+      params.projectId
+    ),
     `/v1/organizations/${params.organizationId}/projects/${params.projectId}/initiatives`
   )
 }
 
 export async function listLabels(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
-  const result = await service.listLabels(params.organizationId, params.initiativeId)
+  const result = await service.listLabels(
+    params.organizationId,
+    params.initiativeId
+  )
   if (result.error) return sendProjectsResult(res, result)
   const { labels, total } = result.data
   return sendProjectsList(
     res,
     {
-      data: { items: labels, hasMore: total > labels.length, totalCount: total },
+      data: {
+        items: labels,
+        hasMore: total > labels.length,
+        totalCount: total,
+      },
       error: null,
     },
     `${base(params.organizationId)}/${params.initiativeId}/labels`

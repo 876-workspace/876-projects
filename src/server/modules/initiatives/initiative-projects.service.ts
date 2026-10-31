@@ -77,7 +77,13 @@ export async function attachProject(
   const project = await projects.resolveProject(ctx.tenantId, body.projectId)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  return attachResolved(ctx.tenantId, ctx.initiative.id, project.id, body.position, actor)
+  return attachResolved(
+    ctx.tenantId,
+    ctx.initiative.id,
+    project.id,
+    body.position,
+    actor
+  )
 }
 
 async function attachResolved(
@@ -95,7 +101,8 @@ async function attachResolved(
       initiativeId,
       projectId,
       position:
-        position ?? (await linkRepository.nextPosition(tx, tenantId, initiativeId)),
+        position ??
+        (await linkRepository.nextPosition(tx, tenantId, initiativeId)),
       createdAt: timestamp,
     })
     if (!link) return null
@@ -104,7 +111,9 @@ async function attachResolved(
       initiativeId,
       actor,
       createdAt: timestamp,
-      events: [{ type: 'project_attached', to: projectId, metadata: { projectId } }],
+      events: [
+        { type: 'project_attached', to: projectId, metadata: { projectId } },
+      ],
     })
     return link
   })
@@ -123,7 +132,11 @@ export async function detachProject(
   projectRef: string,
   actor: ProjectActor = SYSTEM_ACTOR
 ): Promise<
-  ServiceResult<{ object: 'projects.initiative-project'; id: string; deleted: true }>
+  ServiceResult<{
+    object: 'projects.initiative-project'
+    id: string
+    deleted: true
+  }>
 > {
   const ctx = await context(organizationId, ref)
   if (ctx.error) return { data: null, error: ctx.error }
@@ -288,5 +301,7 @@ export async function isProjectAttached(
   initiativeId: string,
   projectId: string
 ): Promise<boolean> {
-  return (await linkRepository.findLink(tenantId, initiativeId, projectId)) !== null
+  return (
+    (await linkRepository.findLink(tenantId, initiativeId, projectId)) !== null
+  )
 }

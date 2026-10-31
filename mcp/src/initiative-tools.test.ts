@@ -10,7 +10,13 @@ type Handler = (input: Record<string, unknown>) => Promise<{
 
 function setup(config: Record<string, unknown> = {}) {
   const handlers = new Map<string, Handler>()
-  const initiative = { id: 'ini_1', slug: 'a', name: 'A', status: 'proposed', health: 'no-signal' }
+  const initiative = {
+    id: 'ini_1',
+    slug: 'a',
+    name: 'A',
+    status: 'proposed',
+    health: 'no-signal',
+  }
   const ok = (data: unknown) => vi.fn(async () => ({ data, error: null }))
   const client = {
     initiatives: {

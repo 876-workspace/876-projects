@@ -25,11 +25,11 @@ const project = z.string().trim().min(1).describe('Project ID or key.')
 const text = (max: number) => z.string().trim().max(max)
 
 export const initiativesListSchema = z.strictObject({
-  status: z.enum(INITIATIVE_STATUSES).optional(),
-  health: z.enum(INITIATIVE_HEALTHS).optional(),
-  priority: z.enum(INITIATIVE_PRIORITIES).optional(),
-  ownerUserId: z.string().trim().min(1).optional(),
-  leadTeamId: z.string().trim().min(1).optional(),
+  status: z.enum(INITIATIVE_STATUSES).optional().describe('Initiative status.'),
+  health: z.enum(INITIATIVE_HEALTHS).optional().describe('Initiative health.'),
+  priority: z.enum(INITIATIVE_PRIORITIES).optional().describe('Priority.'),
+  ownerUserId: z.string().trim().min(1).optional().describe('Owner user ID.'),
+  leadTeamId: z.string().trim().min(1).optional().describe('Lead Team ID.'),
   projectId: z
     .string()
     .trim()
@@ -43,35 +43,86 @@ export const initiativesListSchema = z.strictObject({
     .optional()
     .describe('A parent Initiative ID, or "none" for root Initiatives.'),
   q: z.string().trim().min(1).optional().describe('Name search.'),
-  includeArchived: z.boolean().optional(),
-  limit: z.number().int().min(1).max(100).optional(),
-  startingAfter: z.string().trim().min(1).optional(),
+  includeArchived: z
+    .boolean()
+    .optional()
+    .describe('Include archived Initiatives.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Maximum Initiatives per page (1 to 100).'),
+  startingAfter: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Initiative ID to page after.'),
 })
 export const initiativeGetSchema = z.strictObject({ initiative })
 export const initiativeCreateSchema = z.strictObject({
-  name: text(120).min(1),
-  summary: text(280).optional(),
-  description: text(20000).optional(),
-  status: z.enum(INITIATIVE_STATUSES).optional(),
-  priority: z.enum(INITIATIVE_PRIORITIES).optional(),
-  ownerUserId: z.string().trim().min(1).optional(),
-  leadTeamId: z.string().trim().min(1).optional(),
-  startDate: z.number().int().optional(),
-  targetDate: z.number().int().optional(),
-  parentInitiativeId: z.string().trim().min(1).optional(),
+  name: text(120).min(1).describe('Initiative name.'),
+  summary: text(280).optional().describe('Short summary (280 characters).'),
+  description: text(20000).optional().describe('Markdown description.'),
+  status: z.enum(INITIATIVE_STATUSES).optional().describe('Initiative status.'),
+  priority: z.enum(INITIATIVE_PRIORITIES).optional().describe('Priority.'),
+  ownerUserId: z.string().trim().min(1).optional().describe('Owner user ID.'),
+  leadTeamId: z.string().trim().min(1).optional().describe('Lead Team ID.'),
+  startDate: z.number().int().optional().describe('Start date, Unix seconds.'),
+  targetDate: z
+    .number()
+    .int()
+    .optional()
+    .describe('Target date, Unix seconds.'),
+  parentInitiativeId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Parent Initiative ID.'),
 })
 export const initiativeUpdateSchema = z.strictObject({
   initiative,
-  name: text(120).min(1).optional(),
-  summary: text(280).nullable().optional(),
-  description: text(20000).nullable().optional(),
-  status: z.enum(INITIATIVE_STATUSES).optional(),
-  priority: z.enum(INITIATIVE_PRIORITIES).optional(),
-  ownerUserId: z.string().trim().min(1).nullable().optional(),
-  leadTeamId: z.string().trim().min(1).nullable().optional(),
-  startDate: z.number().int().nullable().optional(),
-  targetDate: z.number().int().nullable().optional(),
-  archived: z.boolean().optional(),
+  name: text(120).min(1).optional().describe('Initiative name.'),
+  summary: text(280)
+    .nullable()
+    .optional()
+    .describe('Short summary (280 characters).'),
+  description: text(20000)
+    .nullable()
+    .optional()
+    .describe('Markdown description.'),
+  status: z.enum(INITIATIVE_STATUSES).optional().describe('Initiative status.'),
+  priority: z.enum(INITIATIVE_PRIORITIES).optional().describe('Priority.'),
+  ownerUserId: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Owner user ID.'),
+  leadTeamId: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Lead Team ID.'),
+  startDate: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe('Start date, Unix seconds.'),
+  targetDate: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe('Target date, Unix seconds.'),
+  archived: z.boolean().optional().describe('true archives, false restores.'),
   expectedRevision: z
     .number()
     .int()
@@ -90,8 +141,16 @@ export const initiativeUpdateCreateSchema = z.strictObject({
     .describe(
       'Proposed health. A draft never changes Initiative health until a person publishes it; never infer it.'
     ),
-  body: z.string().max(20000).optional(),
-  requestId: z.string().uuid().optional(),
+  body: z
+    .string()
+    .max(20000)
+    .optional()
+    .describe('Markdown assessment: what changed, risks, what is next.'),
+  requestId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('Retry key; replaying it returns the original Update.'),
 })
 
 const readOnly = {
@@ -213,7 +272,10 @@ export function registerInitiativeTools(
     withToolErrorBoundary(async (args) => {
       const denied = writeGate(config)
       if (denied) return denied
-      const result = await client.initiatives.create(config.organizationId, args)
+      const result = await client.initiatives.create(
+        config.organizationId,
+        args
+      )
       if (result.error) return toolError(result.error)
       return toolSuccess(`${result.data.id} ${result.data.slug}`, {
         initiative: result.data,
@@ -263,15 +325,19 @@ export function registerInitiativeTools(
         { projectId: args.project }
       )
       if (result.error) return toolError(result.error)
-      return toolSuccess(`${result.data.initiativeId} <- ${result.data.projectId}`, {
-        link: result.data,
-      })
+      return toolSuccess(
+        `${result.data.initiativeId} <- ${result.data.projectId}`,
+        {
+          link: result.data,
+        }
+      )
     })
   )
   server.registerTool(
     'initiative_project_detach',
     {
-      description: 'Detach a Project from an Initiative. The Project is not changed.',
+      description:
+        'Detach a Project from an Initiative. The Project is not changed.',
       inputSchema: initiativeProjectSchemaInput,
       outputSchema: z.object({ detached: z.boolean() }),
       annotations: writeHint(true, true),
@@ -307,7 +373,9 @@ export function registerInitiativeTools(
         {
           ...input,
           source: 'agent-draft',
-          ...(config.defaultUserId ? { authorUserId: config.defaultUserId } : {}),
+          ...(config.defaultUserId
+            ? { authorUserId: config.defaultUserId }
+            : {}),
         }
       )
       if (result.error) return toolError(result.error)

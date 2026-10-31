@@ -30,10 +30,13 @@ import {
 } from './initiatives.serializers.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
-export type Page<T> = { items: T[]; hasMore: boolean; totalCount: number | null }
+export type Page<T> = {
+  items: T[]
+  hasMore: boolean
+  totalCount: number | null
+}
 
 const now = () => toDbUnixSeconds(nowUnixSeconds())
 
@@ -79,7 +82,9 @@ async function validateOwner(
   try {
     const person = (await loadCoreTeamPeople(organizationId)).find(
       (row) =>
-        row.userId === ownerUserId && row.status === 'active' && row.projectsAccess
+        row.userId === ownerUserId &&
+        row.status === 'active' &&
+        row.projectsAccess
     )
     return person ? null : getError('projects/invalid-initiative-owner')
   } catch (error) {
@@ -118,7 +123,9 @@ export async function checkParent(
     })
   if (movedId && chain.some((entry) => entry.id === movedId))
     return getError('projects/initiative-parent-cycle')
-  const height = movedId ? await repository.subtreeHeight(tx, tenantId, movedId) : 1
+  const height = movedId
+    ? await repository.subtreeHeight(tx, tenantId, movedId)
+    : 1
   const depth = Math.max(...chain.map((entry) => entry.depth))
   if (depth + height > INITIATIVE_MAX_DEPTH)
     return getError('projects/initiative-depth-exceeded', {
@@ -482,12 +489,7 @@ export async function setLabels(
   const row = await resolveInitiative(tenant.tenantId, ref)
   if (!row)
     return { data: null, error: getError('projects/initiative-not-found') }
-  return labels.setEntityLabels(
-    tenant.tenantId,
-    'initiative',
-    row.id,
-    labelIds
-  )
+  return labels.setEntityLabels(tenant.tenantId, 'initiative', row.id, labelIds)
 }
 
 /** Called by coordination when an Update is published. */
