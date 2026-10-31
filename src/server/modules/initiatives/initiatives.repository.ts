@@ -304,3 +304,17 @@ export function listChildren(
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
 }
+
+export function listEvents(
+  tenantId: string,
+  initiativeId: string,
+  page: { limit: number; startingAfter?: string }
+) {
+  return prisma.activityEvent.findMany({
+    where: { tenantId, entityType: 'initiative', entityId: initiativeId },
+    cursor: page.startingAfter ? { id: page.startingAfter } : undefined,
+    skip: page.startingAfter ? 1 : 0,
+    take: page.limit + 1,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+}

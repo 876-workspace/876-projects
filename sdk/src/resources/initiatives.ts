@@ -1,13 +1,17 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  statusUpdateCommentListSchema,
+  statusUpdateCommentSchema,
   statusUpdateListSchema,
   statusUpdateSchema,
   resourcePinListSchema,
+  type CreateStatusUpdateCommentInput,
   type CreateStatusUpdateInput,
   type ListStatusUpdatesQuery,
 } from '../coordination.js'
 import {
+  initiativeEventListSchema,
   initiativeListSchema,
   initiativeProjectListSchema,
   initiativeProjectSchema,
@@ -283,6 +287,24 @@ export function createInitiativesResource(runtime: Runtime) {
         )
       },
     },
+    activity(
+      organizationId: string,
+      initiativeId: string,
+      query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${one(organizationId, initiativeId)}/activity${qs({
+            limit: query.limit,
+            starting_after: query.startingAfter,
+          })}`,
+          signal: query.signal,
+        },
+        initiativeEventListSchema
+      )
+    },
     /** Initiatives a Project belongs to. */
     forProject(
       organizationId: string,
@@ -370,6 +392,40 @@ export function createInitiativesResource(runtime: Runtime) {
             signal: options.signal,
           },
           statusUpdateSchema
+        )
+      },
+      listComments(
+        organizationId: string,
+        initiativeId: string,
+        updateId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${one(organizationId, initiativeId)}/updates/${encodeURIComponent(updateId)}/comments`,
+            signal: options.signal,
+          },
+          statusUpdateCommentListSchema
+        )
+      },
+      createComment(
+        organizationId: string,
+        initiativeId: string,
+        updateId: string,
+        input: CreateStatusUpdateCommentInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${one(organizationId, initiativeId)}/updates/${encodeURIComponent(updateId)}/comments`,
+            body: input,
+            signal: options.signal,
+          },
+          statusUpdateCommentSchema
         )
       },
       publish(

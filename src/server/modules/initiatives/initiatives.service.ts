@@ -519,3 +519,55 @@ export async function recordUpdatePublished(
     events: [{ type: 'update_published', to: health, metadata: { updateId } }],
   })
 }
+
+export type SerializedInitiativeEvent = {
+  object: 'projects.initiative-event'
+  id: string
+  type: string
+  actorType: string
+  actorId: string | null
+  from: string | null
+  to: string | null
+  createdAt: number
+}
+
+/** The Initiative's own activity, newest first. */
+export async function listActivity(
+  organizationId: string,
+  ref: string,
+  query: { limit?: number; starting_after?: string }
+): Promise<ServiceResult<Page<SerializedInitiativeEvent>>> {
+  const tenant = await tenantFor(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const initiative = await resolveInitiative(tenant.tenantId, ref)
+  if (!initiative)
+    return { data: null, error: getError('projects/initiative-not-found') }
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
+  const rows = await repository.listEvents(tenant.tenantId, initiative.id, {
+    limit,
+    startingAfter: query.starting_after,
+  })
+  const hasMore = rows.length > limit
+  return {
+    data: {
+      items: (hasMore ? rows.slice(0, limit) : rows).map((row) => {
+        const metadata = (row.metadata ?? {}) as Record<string, unknown>
+        const text = (value: unknown) =>
+          typeof value === 'string' ? value : null
+        return {
+          object: 'projects.initiative-event' as const,
+          id: row.id,
+          type: row.eventType.replace(/^initiative\./, ''),
+          actorType: row.actorType,
+          actorId: row.actorId,
+          from: text(metadata.from),
+          to: text(metadata.to),
+          createdAt: Number(row.createdAt),
+        }
+      }),
+      hasMore,
+      totalCount: null,
+    },
+    error: null,
+  }
+}

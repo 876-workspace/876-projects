@@ -110,6 +110,20 @@ export const initiativeProjectListSchema = createListSchema(
   initiativeProjectSchema
 )
 
+/** One entry in an Initiative's own activity feed. */
+export const initiativeEventSchema = z.object({
+  object: z.literal('projects.initiative-event'),
+  id: z.string(),
+  type: z.string(),
+  actorType: z.string(),
+  actorId: z.string().nullable(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type InitiativeEvent = z.infer<typeof initiativeEventSchema>
+export const initiativeEventListSchema = createListSchema(initiativeEventSchema)
+
 /** Bumped on any breaking change; Updates snapshot this shape. */
 export const INITIATIVE_ROLLUP_SCHEMA_VERSION = 1 as const
 
