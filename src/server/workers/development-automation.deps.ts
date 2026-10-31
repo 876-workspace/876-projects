@@ -3,8 +3,6 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../platform/timestamps.js'
 import { findDevelopmentRun, recordRun } from '../modules/automation/automation.repository.js'
 import type { AutomationEventRow } from '../modules/automation/automation.serializers.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
-import { resolveUserByGitHubId } from '../modules/code/index.js'
-import { listLinkedPullRequests } from '../modules/development-links/index.js'
 import * as issues from '../modules/issues/index.js'
 import * as workStructure from '../modules/work-structure/index.js'
 import {
@@ -49,8 +47,16 @@ export function buildDevelopmentDeps(
       if (states.error) return null
       return states.data.find((entry) => entry.key === stateKey && !entry.archivedAt)?.category ?? null
     },
-    linkedPullRequests: listLinkedPullRequests,
-    resolveUserByGitHubId,
+    // Loaded on demand: the Code and development-link modules depend on
+    // automation, so importing them statically here would form a cycle.
+    async linkedPullRequests(tenantId, issueId) {
+      const links = await import('../modules/development-links/index.js')
+      return links.listLinkedPullRequests(tenantId, issueId)
+    },
+    async resolveUserByGitHubId(tenantId, githubUserId) {
+      const code = await import('../modules/code/code.user-links.js')
+      return code.resolveUserByGitHubId(tenantId, githubUserId)
+    },
     execute(action, ruleId, issueId, causationDepth, organizationId) {
       return execute(
         action,

@@ -67,7 +67,7 @@ export function validateBranchRegex(pattern: string): RegexValidation {
     else if (char === '{') {
       const close = pattern.indexOf('}', index)
       const body = close === -1 ? '' : pattern.slice(index + 1, close)
-      const range = /^(\d{1,3})(,(\d{0,3}))?$/.exec(body)
+      const range = /^(\d{1,5})(,(\d{0,5}))?$/.exec(body)
       if (!range) {
         lastClosed = null
         continue

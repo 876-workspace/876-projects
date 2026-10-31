@@ -275,15 +275,17 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: Record<string, unknown>
     }
     expect(queued.pull_request).not.toHaveProperty('body')
-    expect(queued.pull_request.mentions).toEqual(['PROJ-34', 'PROJ-12'])
+    expect(queued.pull_request.references).toEqual(
+      expect.arrayContaining([
+        { identifier: 'PROJ-34', tier: 'closing', source: 'body-keyword' },
+        { identifier: 'PROJ-12', tier: 'relation', source: 'body-keyword' },
+      ])
+    )
   })
 
-  it.each([
-    ['opened', 'development.pull-request.opened'],
-    ['synchronize', undefined],
-  ])(
-    'links a queued PR %s and only fires the opened trigger on open',
-    async (action, trigger) => {
+  it.each(['opened', 'synchronize'])(
+    'links a queued PR %s with its delivery id',
+    async (action) => {
       const payload = {
         action,
         installation: { id: 7 },
@@ -315,7 +317,10 @@ describe('GitHub signed inbound issue events', () => {
       expect(response.status).toBe(200)
       expect(mocks.linkDevelopment).toHaveBeenCalledWith(
         connection,
-        expect.objectContaining({ kind: 'pull-request', trigger })
+        expect.objectContaining({
+          kind: 'pull-request',
+          deliveryId: 'scope-879',
+        })
       )
     }
   )

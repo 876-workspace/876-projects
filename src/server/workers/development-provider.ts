@@ -1,9 +1,4 @@
 import { getLogger } from '../platform/logger.js'
-import {
-  auditProviderOutcome,
-  closePullRequestsOnCancel,
-  postLinkback,
-} from '../modules/code/code.provider-actions.js'
 import type { AutomationEventRow } from '../modules/automation/automation.serializers.js'
 import * as workStructure from '../modules/work-structure/index.js'
 
@@ -24,6 +19,9 @@ export async function runProviderSideEffects(
   event: AutomationEventRow
 ): Promise<{ failed: boolean }> {
   try {
+    // Loaded on demand: the Code module depends on automation (import cycle).
+    const { auditProviderOutcome, closePullRequestsOnCancel, postLinkback } =
+      await import('../modules/code/code.provider-actions.js')
     if (event.type === 'development.pull-request.opened') {
       const codePullRequestId = field(event, 'codePullRequestId')
       if (!codePullRequestId) return { failed: false }

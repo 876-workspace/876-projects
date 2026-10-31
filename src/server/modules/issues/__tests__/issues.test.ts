@@ -149,6 +149,7 @@ const {
       count: vi.fn(),
       retrieve: vi.fn(),
       retrieveByIdentifier: vi.fn(),
+      getBranchFormat: vi.fn(async () => '{identifier}-{slug}'),
       retrieveByRef: vi.fn(),
       listEvents: vi.fn(),
       deleteIssueWithActivity: vi.fn(),

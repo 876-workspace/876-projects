@@ -5,7 +5,20 @@ import {
   codePullRequestSchema,
   codeRepositoryListSchema,
 } from '../types/code.js'
+import { z } from 'zod'
 import type { RequestOptions } from '../types.js'
+
+const issueBranchSchema = z.object({
+  object: z.literal('projects.issue-branch'),
+  name: z.string(),
+  base: z.string(),
+  url: z.string(),
+  repositoryId: z.string(),
+})
+const branchCopiedSchema = z.object({
+  object: z.literal('projects.issue-branch-copied'),
+  name: z.string(),
+})
 
 const root = (organizationId: string) =>
   `/v1/organizations/${encodeURIComponent(organizationId)}`
@@ -27,6 +40,43 @@ export function createCodeResource(runtime: Runtime) {
           signal: options.signal,
         },
         codePullRequestListSchema
+      )
+    },
+    /**
+     * Creates the Issue's branch on GitHub from the default branch. Needs
+     * `projects.edit`; blocked while the installation is removed.
+     */
+    createBranch(
+      organizationId: string,
+      issueRef: string,
+      input: { repositoryId?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/issues/${encodeURIComponent(issueRef)}/code/branch`,
+          body: input,
+          signal: options.signal,
+        },
+        issueBranchSchema
+      )
+    },
+    /** Tell the server the branch name was copied, so a start rule can fire. */
+    branchCopied(
+      organizationId: string,
+      issueRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/issues/${encodeURIComponent(issueRef)}/code/branch-copied`,
+          signal: options.signal,
+        },
+        branchCopiedSchema
       )
     },
     listRepositories(organizationId: string, options: RequestOptions = {}) {
