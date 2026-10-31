@@ -1,4 +1,5 @@
 import {
+  delimitUntrustedExternal,
   formatExternalTracking,
   type ExternalTrackingReference,
 } from './external-work-items.js'
@@ -90,6 +91,7 @@ export function formatAgentPrompt(
   return `Implement ${issue.identifier} (${issue.title}) from 876 Projects. Fetch the issue with the 876-projects MCP server before you start.`
 }
 
+export { delimitUntrustedExternal }
 export function formatAgentBrief(input: AgentBriefInput): string {
   const { issue } = input
   const project = input.projectName
@@ -128,7 +130,13 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     '',
     '## Description',
     '',
-    issue.description ? issue.description : '_No description._',
+    issue.description
+      ? (input.externalWorkItems && input.externalWorkItems.length > 0) ||
+        (issue.creatorActorType as string) === 'untrusted-external' ||
+        Boolean(issue.externalWorkItems && issue.externalWorkItems.length > 0)
+        ? delimitUntrustedExternal(issue.description)
+        : issue.description
+      : '_No description._',
   ]
 
   if (input.parentIssue) {
@@ -218,10 +226,14 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     sections.push('_None._')
   } else {
     for (const comment of comments) {
+      const isUntrusted = comment.actorType === 'untrusted-external'
+      const body = isUntrusted
+        ? delimitUntrustedExternal(comment.body)
+        : comment.body
       sections.push(
         `### @${comment.authorUserId ?? 'unknown'} — ${formatDateTime(comment.createdAt)}`,
         '',
-        comment.body,
+        body,
         ''
       )
     }

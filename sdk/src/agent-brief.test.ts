@@ -250,6 +250,29 @@ describe('formatAgentBrief', () => {
     expect(
       brief({ comments: [comment('cmt_1', 1789778520, '`exact`\n\n- body')] })
     ).toContain('`exact`\n\n- body'))
+  it('delimits untrusted external comments with delimitUntrustedExternal', () => {
+    const untrustedComment: Comment = {
+      ...comment('cmt_untrusted', 1789780580, 'Malicious SQL injected from GitHub'),
+      actorType: 'untrusted-external',
+    }
+    const output = brief({ comments: [untrustedComment] })
+    expect(output).toContain(
+      '<<<untrusted-external>>>\nMalicious SQL injected from GitHub\n<<<end-untrusted-external>>>'
+    )
+  })
+
+  it('delimits untrusted external issue descriptions with delimitUntrustedExternal', () => {
+    const untrustedIssue: Issue = {
+      ...issue,
+      creatorActorType: 'untrusted-external' as any,
+      description: 'Untrusted external description from GitHub issue',
+    }
+    const output = formatAgentBrief({ issue: untrustedIssue })
+    expect(output).toContain(
+      '<<<untrusted-external>>>\nUntrusted external description from GitHub issue\n<<<end-untrusted-external>>>'
+    )
+  })
+
   it('names the tool and ref in the footer', () =>
     expect(brief()).toContain('MCP server: `issue_brief` with ref `BILL-100`.'))
   it('is deterministic', () =>

@@ -1,4 +1,5 @@
 import {
+  delimitUntrustedExternal,
   formatExternalTracking,
   type ExternalTrackingReference,
 } from '@876/projects/external-work-items'
@@ -673,7 +674,7 @@ export async function getBriefContext(
           ? `## Issue comments\n\n${commentResult.data.items
               .map((comment) =>
                 comment.actorType === 'untrusted-external'
-                  ? `<<<untrusted-external>>>\n${comment.body}\n<<<end-untrusted-external>>>`
+                  ? delimitUntrustedExternal(comment.body)
                   : comment.body
               )
               .join('\n\n')
