@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { WorkerRow } from './execution-list'
 import type { PresenceExecution } from './types'
@@ -55,7 +55,7 @@ describe('WorkerRow nesting', () => {
     render(
       <WorkerRow execution={worker(1)} depth={1} now={2} onSelect={() => {}} />
     )
-    const button = screen.getByRole('button', { name: /example\.com/ })
+    const button = screen.getByRole('button', { name: /^https:\/\/example\.com/ })
     expect(button).not.toHaveClass('truncate')
     const title = screen.getByTestId('worker-title')
     expect(title).toHaveClass('line-clamp-2')
@@ -97,5 +97,38 @@ describe('WorkerRow nesting', () => {
       '/harnesses/codex-cli.svg'
     )
     expect(avatar.style.getPropertyValue('--agent-accent')).toBe('#3b6cff')
+  })
+})
+
+describe('WorkerRow expansion', () => {
+  const base = (): PresenceExecution => ({
+    ...worker(1),
+    title: 'Fix the card',
+    role: 'general-purpose',
+    currentTask: 'Editing the card',
+    stage: 'verifying',
+    todos: [{ id: 't1', title: 'Write tests', status: 'in-progress' }],
+  })
+
+  it('expands in place to the current task, stage, todos and a session link', () => {
+    const picked: string[] = []
+    render(
+      <WorkerRow execution={base()} depth={1} now={2} onSelect={(id) => picked.push(id)} />
+    )
+    const toggle = screen.getByRole('button', { name: 'Show todos for Fix the card' })
+    expect(toggle).toHaveClass('size-11')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Stage: Verifying')).toBeInTheDocument()
+    expect(screen.getByText('Now: Editing the card')).toBeInTheDocument()
+    expect(screen.getByText('Write tests')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open session' }))
+    expect(picked).toEqual(['w1'])
+  })
+
+  it('does not show a role that every sub-agent shares', () => {
+    render(<WorkerRow execution={base()} depth={1} now={2} />)
+    expect(screen.queryByText(/General purpose/i)).not.toBeInTheDocument()
   })
 })

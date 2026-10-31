@@ -95,6 +95,11 @@ export function ReportMarker({ execution }: { execution: PresenceExecution }) {
   )
 }
 
+// A role that every sub-agent shares says nothing; show only distinguishing ones.
+const GENERIC_ROLE = /^(general[- ]?purpose|subagent|agent|worker|default|implementer)$/i
+export const meaningfulRole = (role: string | null | undefined) =>
+  role && !GENERIC_ROLE.test(role.trim()) ? role : null
+
 function capitalizeRole(role: string): string {
   const words = role.replace(/-/g, ' ')
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
@@ -107,8 +112,8 @@ export function agentMetaParts(execution: PresenceExecution): string[] {
   return [
     execution.modelName,
     execution.harnessName,
-    execution.role && execution.role.toLowerCase() !== 'implementer'
-      ? capitalizeRole(execution.role)
+    meaningfulRole(execution.role)
+      ? capitalizeRole(execution.role!)
       : null,
     execution.reasoning,
   ].filter((part): part is string => Boolean(part))
@@ -229,7 +234,7 @@ export function AgentIdentity({
   const primary = execution.modelName ?? execution.harnessName
   const meta = [
     execution.modelName ? execution.harnessName : null,
-    execution.role ? capitalizeRole(execution.role) : null,
+    meaningfulRole(execution.role) ? capitalizeRole(execution.role!) : null,
   ].filter((part): part is string => Boolean(part))
   return (
     <div

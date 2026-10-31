@@ -198,6 +198,7 @@ export function toPresenceExecution(
       todos.find((todo) => todo.status === 'in-progress')?.title ??
       null,
     todos,
+    stage: state === 'ended' ? null : session.stage,
     taskCounts: {
       total: session.taskCounts.total,
       completed: session.taskCounts.done,

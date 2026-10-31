@@ -53,6 +53,8 @@ export type PresenceExecution = {
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null
+  /** Working stage while the agent is open; null once ended. */
+  stage?: PresenceStage | null
 }
 
 export type PresenceTodoStatus =
