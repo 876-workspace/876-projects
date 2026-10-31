@@ -93,6 +93,8 @@ type PrismaDevelopmentLinkRow = {
   executionId: string | null
   repositoryId: string | null
   codePullRequestId: string | null
+  tier?: string | null
+  referenceSource?: string | null
   metadata: Prisma.JsonValue | null
   createdAt: bigint
   updatedAt: bigint
@@ -238,12 +240,23 @@ export async function upsert(
   return toRow(row as PrismaDevelopmentLinkRow)
 }
 
+export type DevelopmentEventInput = {
+  trigger: string
+  payload: Record<string, unknown>
+}
+
+/**
+ * Creates or updates one automatic link. A manual link keeps its tier and
+ * source: webhooks refresh its state but never reclassify it. Returns whether
+ * this call created the row so first-time events fire once.
+ */
 export async function upsertGitHub(
   params: CreateDevelopmentLinkParams,
   organizationId: string,
-  trigger?:
-    'development.pull-request.opened' | 'development.pull-request.merged'
-): Promise<DevelopmentLinkRow> {
+  options: {
+    onCreate?: (link: DevelopmentLinkRow) => DevelopmentEventInput | undefined
+  } = {}
+): Promise<{ row: DevelopmentLinkRow; created: boolean }> {
   return prisma.$transaction(async (tx) => {
     const key = {
       workItemId: params.workItemId,
@@ -253,6 +266,7 @@ export async function upsertGitHub(
     const existing = await tx.workItemDevelopmentLink.findUnique({
       where: { workItemId_kind_externalId: key },
     })
+    const keepManual = existing?.referenceSource === 'manual'
     const row = await tx.workItemDevelopmentLink.upsert({
       where: { workItemId_kind_externalId: key },
       create: { ...params, metadata: toInputJson(params.metadata) },
@@ -264,25 +278,256 @@ export async function upsertGitHub(
         ...(params.codePullRequestId !== undefined
           ? { codePullRequestId: params.codePullRequestId }
           : {}),
+        ...(keepManual
+          ? {}
+          : { tier: params.tier ?? null, referenceSource: params.referenceSource ?? null }),
         metadata: toInputJson(params.metadata),
         updatedAt: params.updatedAt,
       },
     })
-    if (trigger && existing?.state !== params.state) {
+    const serialized = toRow(row as PrismaDevelopmentLinkRow)
+    const event = existing ? undefined : options.onCreate?.(serialized)
+    if (event)
       await appendOutboxEvent(tx, {
         tenantId: params.tenantId,
-        type: trigger,
+        type: event.trigger as never,
         subjectType: 'work-item',
         subjectId: params.workItemId,
-        payload: {
-          organizationId,
-          developmentLinkId: row.id,
-          repositoryId: params.repositoryId,
-          url: params.url,
-        },
+        payload: { organizationId, ...event.payload },
       })
-    }
-    return toRow(row as PrismaDevelopmentLinkRow)
+    return { row: serialized, created: !existing }
+  })
+}
+
+type IssueMatch = {
+  id: string
+  identifier: string
+  projectId: string | null
+  teamId: string | null
+}
+
+/**
+ * Resolves candidate identifiers in one query. A candidate costs nothing unless
+ * its prefix is a project key (or an alias prefix) in this tenant, so text such
+ * as UTF-8 or SHA-256 never reaches the issue lookup.
+ */
+export async function resolveIssuesByIdentifiers(
+  tenantId: string,
+  identifiers: readonly string[]
+): Promise<Map<string, IssueMatch>> {
+  const result = new Map<string, IssueMatch>()
+  if (identifiers.length === 0) return result
+  const rows = await prisma.$queryRaw<
+    Array<{
+      candidate: string
+      id: string
+      identifier: string
+      project_id: string | null
+      team_id: string | null
+    }>
+  >`
+    WITH cand AS (
+      SELECT DISTINCT c AS candidate, split_part(c, '-', 1) AS prefix
+      FROM unnest(${[...identifiers]}::text[]) AS c
+    ),
+    keyed AS (
+      SELECT candidate FROM cand
+      WHERE EXISTS (
+          SELECT 1 FROM projects_projects p
+          WHERE p.tenant_id = ${tenantId} AND upper(p.key) = cand.prefix)
+        OR EXISTS (
+          SELECT 1 FROM projects_issue_identifier_aliases a
+          WHERE a.tenant_id = ${tenantId} AND starts_with(a.identifier, cand.prefix || '-'))
+    )
+    SELECT k.candidate, i.id, i.identifier, i.project_id, i.team_id
+    FROM keyed k
+    JOIN projects_issues i
+      ON i.tenant_id = ${tenantId} AND i.identifier = k.candidate AND i.deleted_at IS NULL
+    UNION ALL
+    SELECT k.candidate, i.id, i.identifier, i.project_id, i.team_id
+    FROM keyed k
+    JOIN projects_issue_identifier_aliases a
+      ON a.tenant_id = ${tenantId} AND a.identifier = k.candidate
+    JOIN projects_issues i
+      ON i.tenant_id = a.tenant_id AND i.id = a.issue_id AND i.deleted_at IS NULL`
+  for (const row of rows)
+    if (!result.has(row.candidate))
+      result.set(row.candidate, {
+        id: row.id,
+        identifier: row.identifier,
+        projectId: row.project_id,
+        teamId: row.team_id,
+      })
+  return result
+}
+
+export async function listSuppressedWorkItems(
+  tenantId: string,
+  kind: string,
+  externalId: string,
+  workItemIds: readonly string[]
+): Promise<Set<string>> {
+  if (workItemIds.length === 0) return new Set()
+  const rows = await prisma.developmentLinkSuppression.findMany({
+    where: { tenantId, kind, externalId, workItemId: { in: [...workItemIds] } },
+    select: { workItemId: true },
+  })
+  return new Set(rows.map((row) => row.workItemId))
+}
+
+export async function suppress(params: {
+  id: string
+  tenantId: string
+  workItemId: string
+  kind: string
+  externalId: string
+  createdBy: string
+  createdAt: bigint
+}) {
+  await prisma.developmentLinkSuppression.upsert({
+    where: {
+      workItemId_kind_externalId: {
+        workItemId: params.workItemId,
+        kind: params.kind,
+        externalId: params.externalId,
+      },
+    },
+    create: params,
+    update: {},
+  })
+}
+
+/** A manual relink lifts the tombstone. */
+export async function clearSuppression(
+  tenantId: string,
+  workItemId: string,
+  kind: string,
+  externalId: string
+) {
+  await prisma.developmentLinkSuppression.deleteMany({
+    where: { tenantId, workItemId, kind, externalId },
+  })
+}
+
+/** A skip word retracts an automatic link but never a manual one. */
+export async function deleteAutomaticLink(
+  tenantId: string,
+  workItemId: string,
+  kind: string,
+  externalId: string
+) {
+  const removed = await prisma.workItemDevelopmentLink.deleteMany({
+    where: {
+      tenantId,
+      workItemId,
+      kind,
+      externalId,
+      NOT: { referenceSource: 'manual' },
+    },
+  })
+  return removed.count
+}
+
+export type LinkedPullRequestRow = {
+  id: string
+  tier: string | null
+  state: string
+}
+
+/** Pull requests linked to an Issue with their provider state, for the final-PR gate. */
+export async function listLinkedPullRequests(
+  tenantId: string,
+  workItemId: string
+): Promise<LinkedPullRequestRow[]> {
+  const links = await prisma.workItemDevelopmentLink.findMany({
+    where: { tenantId, workItemId, kind: 'pull-request', codePullRequestId: { not: null } },
+    select: {
+      tier: true,
+      codePullRequest: { select: { id: true, state: true } },
+    },
+    take: 200,
+  })
+  return links.flatMap((link) =>
+    link.codePullRequest
+      ? [{ id: link.codePullRequest.id, tier: link.tier, state: link.codePullRequest.state }]
+      : []
+  )
+}
+
+/**
+ * Open pull requests whose only linked Issue is this one, by a closing or
+ * non-closing link. Used when canceling the Issue should close its pull requests.
+ */
+export async function listExclusivelyLinkedOpenPullRequests(
+  tenantId: string,
+  workItemId: string
+) {
+  const links = await prisma.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId,
+      workItemId,
+      kind: 'pull-request',
+      tier: { in: ['closing', 'non-closing'] },
+      codePullRequest: { is: { state: 'open' } },
+    },
+    select: {
+      codePullRequest: {
+        select: {
+          id: true,
+          number: true,
+          repositoryId: true,
+          developmentLinks: { select: { workItemId: true } },
+        },
+      },
+    },
+    take: 50,
+  })
+  return links.flatMap((link) => {
+    const pr = link.codePullRequest
+    if (!pr) return []
+    if (pr.developmentLinks.some((other) => other.workItemId !== workItemId))
+      return []
+    return [{ id: pr.id, number: pr.number, repositoryId: pr.repositoryId }]
+  })
+}
+
+/** Issues linked to a pull request, with the facts event payloads need. */
+export async function listPullRequestIssueLinks(
+  tenantId: string,
+  codePullRequestId: string
+) {
+  const links = await prisma.workItemDevelopmentLink.findMany({
+    where: { tenantId, codePullRequestId, kind: 'pull-request' },
+    select: {
+      id: true,
+      tier: true,
+      referenceSource: true,
+      workItemId: true,
+      workItem: { select: { projectId: true, teamId: true, identifier: true } },
+    },
+    take: 100,
+  })
+  return links
+}
+
+export function appendDevelopmentEvents(
+  tenantId: string,
+  events: ReadonlyArray<{
+    trigger: string
+    workItemId: string
+    payload: Record<string, unknown>
+  }>
+) {
+  if (events.length === 0) return Promise.resolve()
+  return prisma.$transaction(async (tx) => {
+    for (const event of events)
+      await appendOutboxEvent(tx, {
+        tenantId,
+        type: event.trigger as never,
+        subjectType: 'work-item',
+        subjectId: event.workItemId,
+        payload: event.payload,
+      })
   })
 }
 

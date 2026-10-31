@@ -7,6 +7,12 @@ ALTER TABLE "work_item_development_links"
   ADD COLUMN "tier" TEXT,
   ADD COLUMN "reference_source" TEXT;
 
+-- Webhook links predate magic words and fired automations as closing links.
+-- Manual and Run evidence links keep a null tier and never fire automations.
+UPDATE "work_item_development_links"
+  SET "tier" = 'closing', "reference_source" = 'branch'
+  WHERE "metadata"->>'source' = 'github-webhook' OR "metadata"->>'source' = 'github-signed-merge';
+
 -- AlterTable
 ALTER TABLE "projects_github_project_configs"
   ADD COLUMN "branch_format" TEXT NOT NULL DEFAULT '{identifier}-{slug}',
