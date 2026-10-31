@@ -533,7 +533,13 @@ export function ProjectProperties({
   const [status, setStatus] = useState(project.status)
   const [priority, setPriority] = useState(project.priority)
   const [lead, setLead] = useState(project.leadUserId ?? '')
-  const members = Object.entries(memberLabels)
+  // Labels are keyed by user ID and membership ID; list each person once.
+  const seen = new Set<string>()
+  const members = Object.entries(memberLabels).filter(([, name]) => {
+    if (seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
   const leadName = project.leadUserId
     ? (memberLabels[project.leadUserId] ?? 'Unknown member')
     : 'No lead'
