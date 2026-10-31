@@ -749,3 +749,55 @@ export async function applyComment(
     })
   })
 }
+
+/* Development automation helpers. */
+
+export const getProjectGitHubConfig = (tenantId: string, projectId: string) =>
+  prisma.gitHubProjectConfig.findFirst({ where: { tenantId, projectId } })
+
+export const getPullRequestById = (tenantId: string, id: string) =>
+  prisma.codePullRequest.findFirst({ where: { tenantId, id } })
+
+export const findLinkback = (workItemId: string, pullRequestId: string) =>
+  prisma.developmentLinkback.findUnique({
+    where: { workItemId_pullRequestId: { workItemId, pullRequestId } },
+  })
+
+export const saveLinkback = (data: {
+  tenantId: string
+  workItemId: string
+  pullRequestId: string
+  commentId: string
+}) =>
+  prisma.developmentLinkback.upsert({
+    where: {
+      workItemId_pullRequestId: {
+        workItemId: data.workItemId,
+        pullRequestId: data.pullRequestId,
+      },
+    },
+    create: { id: generateId('developmentLinkback'), ...data, createdAt: now() },
+    update: {},
+  })
+
+/** Audit record on the Issue's activity log for provider-side effects. */
+export const recordIssueActivity = (data: {
+  tenantId: string
+  issueId: string
+  actor: { type: 'user' | 'system'; id: string | null }
+  eventType: string
+  metadata: Record<string, string | number | boolean | null>
+}) =>
+  prisma.activityEvent.create({
+    data: {
+      id: generateId('activityEvent'),
+      tenantId: data.tenantId,
+      actorType: data.actor.type,
+      actorId: data.actor.id,
+      entityType: 'issue',
+      entityId: data.issueId,
+      eventType: data.eventType,
+      metadata: data.metadata,
+      createdAt: now(),
+    },
+  })

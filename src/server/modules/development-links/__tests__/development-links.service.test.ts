@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getError } from '../../../http/errors.js'
 
 const mocks = vi.hoisted(() => ({
+  clearSuppression: vi.fn(),
+  suppress: vi.fn(),
+  hardDelete: vi.fn(),
   resolveTenant: vi.fn(),
   retrieveIssue: vi.fn(),
   retrieveRun: vi.fn(),
@@ -24,6 +27,9 @@ vi.mock('../development-links.repository.js', () => ({
   upsert: mocks.upsert,
   update: mocks.update,
   retrieve: mocks.retrieve,
+  clearSuppression: mocks.clearSuppression,
+  suppress: mocks.suppress,
+  hardDelete: mocks.hardDelete,
 }))
 const service = await import('../development-links.service.js')
 const link = {
@@ -202,5 +208,35 @@ describe('development link attribution', () => {
       'projects/internal-error'
     )
     expect(mocks.upsert).not.toHaveBeenCalled()
+  })
+})
+
+describe('unlink tombstones and manual relink', () => {
+  const existing = {
+    id: 'devl_1', workItemId: 'iss_1', kind: 'pull-request', externalId: '8',
+    url: 'https://github.com/876/repo/pull/8',
+  }
+  it('leaves a tombstone when a GitHub link is removed', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+    mocks.retrieve.mockResolvedValue(existing)
+    await service.remove('org_1', 'devl_1', 'usr_1')
+    expect(mocks.hardDelete).toHaveBeenCalled()
+    expect(mocks.suppress).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: 'tenant_1', workItemId: 'iss_1', kind: 'pull-request', externalId: '8', createdBy: 'usr_1',
+    }))
+  })
+  it('does not tombstone a non-GitHub link', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+    mocks.retrieve.mockResolvedValue({ ...existing, url: 'https://ci.example.com/run/8' })
+    await service.remove('org_1', 'devl_1')
+    expect(mocks.suppress).not.toHaveBeenCalled()
+  })
+  it('clears the tombstone on a manual relink using the provider id', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+    mocks.retrieveIssue.mockResolvedValue({ data: { id: 'iss_1' }, error: null })
+    mocks.upsert.mockResolvedValue({ id: 'devl_1', createdAt: 1n, updatedAt: 1n, metadata: null })
+    await service.create('org_1', 'PROJ-1', { kind: 'pull-request', url: 'https://github.com/876/repo/pull/8' } as never)
+    expect(mocks.clearSuppression).toHaveBeenCalledWith('tenant_1', 'iss_1', 'pull-request', '8')
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ externalId: '8', referenceSource: 'manual', tier: 'relation' }))
   })
 })

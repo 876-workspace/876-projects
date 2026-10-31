@@ -26,6 +26,10 @@ export type GitHubDevelopmentObject = {
   triggerOnCreate?:
     'development.branch.created' | 'development.commit.default-branch'
   deliveryId?: string
+  /** Branch created by 876 itself; recorded as the generated-branch source. */
+  generated?: boolean
+  /** The Projects user who caused the event (branch creation), for assignment. */
+  actorUserId?: string
 }
 
 /** References for one object: branches and titles are parsed here, bodies at receipt. */
@@ -33,7 +37,12 @@ export function referencesForObject(object: GitHubDevelopmentObject) {
   const supplied = object.references ?? []
   if (object.kind === 'commit') return combineReferences(supplied)
   if (object.kind === 'branch')
-    return combineReferences(referencesFromBranch(object.branch))
+    return combineReferences(
+      referencesFromBranch(
+        object.branch,
+        object.generated ? 'generated-branch' : 'branch'
+      )
+    )
   return combineReferences([
     ...referencesFromBranch(object.branch),
     ...referencesFromTitle(object.title),
@@ -122,6 +131,7 @@ export async function linkGitHubDevelopmentObject(
                   tier: reference.tier,
                   sourceBranch: object.branch ?? null,
                   deliveryId: object.deliveryId ?? null,
+                  actorUserId: object.actorUserId ?? null,
                 },
               }
             : undefined,
@@ -236,4 +246,37 @@ export async function emitPullRequestTriggers(
   )
   await repository.appendDevelopmentEvents(connection.tenantId, events)
   return events.length
+}
+
+/** The "branch copied" signal: one event per click, so a rule can start the Issue. */
+export async function emitBranchCopied(
+  tenantId: string,
+  issue: {
+    id: string
+    projectId: string | null
+    teamId: string | null
+    branchName: string
+  },
+  actorUserId: string,
+  deliveryId: string
+) {
+  const organizationId = await tenants.resolveOrganizationId(tenantId)
+  if (!organizationId) return
+  await repository.appendDevelopmentEvents(tenantId, [
+    {
+      trigger: 'development.branch.copied',
+      workItemId: issue.id,
+      payload: {
+        organizationId,
+        issueId: issue.id,
+        projectId: issue.projectId,
+        teamId: issue.teamId,
+        // A copied branch is the user's own intent, so it counts as a closing link.
+        tier: 'closing',
+        sourceBranch: issue.branchName,
+        deliveryId,
+        actorUserId,
+      },
+    },
+  ])
 }

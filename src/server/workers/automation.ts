@@ -21,6 +21,7 @@ import {
 } from '../modules/automation/automation.serializers.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
 import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
+import { runProviderSideEffects } from './development-provider.js'
 import { buildDevelopmentDeps } from './development-automation.deps.js'
 import { processDevelopmentEvent } from './development-automation.js'
 import {
@@ -509,11 +510,12 @@ export async function processAutomationEvent(
       developmentRules,
       buildDevelopmentDeps(executeAutomationAction, event)
     )
+    const provider = await runProviderSideEffects(event)
     counts.succeeded += result.succeeded
-    counts.failed += result.failed
+    counts.failed += result.failed + (provider.failed ? 1 : 0)
     counts.skipped += result.skipped + result.shadow
     const finishedAt = toDbUnixSeconds(nowUnixSeconds())
-    if (result.failed > 0 && attempt < MAX_EVENT_ATTEMPTS)
+    if (counts.failed > 0 && attempt < MAX_EVENT_ATTEMPTS)
       await recordEventAttempt(
         event.id,
         attempt,
@@ -522,6 +524,8 @@ export async function processAutomationEvent(
     else await markEventProcessed(event.id, finishedAt)
     return counts
   }
+  if (event.type === 'work-item.state-changed')
+    await runProviderSideEffects(event)
   const rules = (await listRules(event.tenantId)).filter(
     (rule) => rule.enabled && rule.trigger === event.type
   )
