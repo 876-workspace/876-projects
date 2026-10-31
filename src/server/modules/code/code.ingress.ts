@@ -291,8 +291,8 @@ export async function ingestGitHubEvent(
   }
   if (event === 'issue_comment' || event === 'pull_request_review_comment') {
     // Only metadata is kept: comment ids and times for PR counts. Bodies are
-    // never read. Comments on plain issues stay receipt-only; comment sync is
-    // decided with GitHub issue sync.
+    // never read here. Plain issue comments carry ids only; sync fetches the
+    // body later when the repository policy allows it.
     const envelope = envelopeSchema.safeParse(payload)
     if (!envelope.success) return 'invalid'
     const comment = extractCommentEvent(event, payload, nowUnixSeconds())
@@ -303,7 +303,15 @@ export async function ingestGitHubEvent(
         deliveryId,
         ...ids(issue.data),
         String(issue.data.issue.id),
-        undefined,
+        // Ids only: the body is fetched at processing time and only when
+        // the repository has sync enabled.
+        issue.data.comment
+          ? json({
+              action: issue.data.action ?? 'created',
+              commentId: String(issue.data.comment.id),
+              issueNumber: issue.data.issue.number,
+            })
+          : undefined,
         'issue-comment'
       )
       return 'queued'
