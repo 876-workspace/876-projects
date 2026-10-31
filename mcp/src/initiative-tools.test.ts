@@ -18,12 +18,25 @@ function setup(config: Record<string, unknown> = {}) {
     health: 'no-signal',
   }
   const ok = (data: unknown) => vi.fn(async () => ({ data, error: null }))
+  const update = {
+    id: 'stu_1',
+    initiativeId: 'ini_1',
+    health: 'on-track',
+    body: 'Latest progress.',
+    createdAt: 1700000000,
+  }
   const client = {
     initiatives: {
       list: ok({ data: [initiative], has_more: false }),
+      retrieve: ok(initiative),
+      rollup: ok({ initiativeId: 'ini_1', percentage: 75 }),
       rollups: ok({ data: [{ initiativeId: 'ini_1', percentage: null }] }),
+      projects: {
+        list: ok({ data: [{ id: 'prj_1', name: 'Web' }], has_more: false }),
+      },
       create: ok(initiative),
       updates: {
+        list: ok({ data: [update], has_more: false }),
         create: ok({ id: 'stu_1', health: 'at-risk' }),
       },
     },
@@ -62,6 +75,23 @@ describe('initiative tools', () => {
       'org_1',
       'ini_1',
       expect.objectContaining({ source: 'agent-draft' })
+    )
+  })
+
+  it('retrieves an Initiative with rollup, projects, and latest update summary', async () => {
+    const { handlers, client } = setup()
+    const result = await handlers.get('initiative_get')!({ initiative: 'ini_1' })
+    expect(result.structuredContent?.initiative).toMatchObject({ id: 'ini_1' })
+    expect(result.structuredContent?.rollup).toMatchObject({ percentage: 75 })
+    expect(result.structuredContent?.projects).toHaveLength(1)
+    expect(result.structuredContent?.latestUpdate).toMatchObject({
+      id: 'stu_1',
+      health: 'on-track',
+    })
+    expect(client.initiatives.updates.list).toHaveBeenCalledWith(
+      'org_1',
+      'ini_1',
+      { limit: 1 }
     )
   })
 

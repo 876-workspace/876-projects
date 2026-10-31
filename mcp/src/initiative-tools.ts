@@ -229,12 +229,13 @@ export function registerInitiativeTools(
     'initiative_get',
     {
       description:
-        'Retrieve one Initiative by ID or slug with its derived rollup and attached Projects. Read-only.',
+        'Retrieve one Initiative by ID or slug with its derived rollup, attached Projects, and latest Update summary. Read-only.',
       inputSchema: initiativeGetSchema,
       outputSchema: z.object({
         initiative: initiativeSchema,
         rollup: initiativeRollupSchema,
         projects: z.array(initiativeProjectSchema),
+        latestUpdate: statusUpdateSchema.nullable().optional(),
       }),
       annotations: readOnly,
     },
@@ -244,18 +245,28 @@ export function registerInitiativeTools(
         args.initiative
       )
       if (found.error !== null) return toolError(found.error)
-      const [rollup, projects] = await Promise.all([
+      const [rollup, projects, updates] = await Promise.all([
         client.initiatives.rollup(config.organizationId, found.data.id),
         client.initiatives.projects.list(config.organizationId, found.data.id),
+        client.initiatives.updates.list(config.organizationId, found.data.id, {
+          limit: 1,
+        }),
       ])
       if (rollup.error !== null) return toolError(rollup.error)
       if (projects.error !== null) return toolError(projects.error)
+      const latestUpdate =
+        updates.error === null &&
+        updates.data?.data &&
+        updates.data.data.length > 0
+          ? updates.data.data[0]
+          : null
       return toolSuccess(
         `${found.data.id} [${found.data.status}/${found.data.health}] ${found.data.name}`,
         {
           initiative: found.data,
           rollup: rollup.data,
           projects: projects.data.data,
+          latestUpdate,
         }
       )
     })
