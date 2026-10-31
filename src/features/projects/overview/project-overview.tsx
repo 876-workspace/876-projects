@@ -178,7 +178,11 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           />
           <span className="text-small">Lead: {leadName}</span>
           <span className="text-small">
-            Target: {formatPrecisionDate(project.targetDate, project.targetDatePrecision)}
+            Target:{' '}
+            {formatPrecisionDate(
+              project.targetDate,
+              project.targetDatePrecision
+            )}
           </span>
           {canEdit ? (
             <label className="text-caption flex items-center gap-2">

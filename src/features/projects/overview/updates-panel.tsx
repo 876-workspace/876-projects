@@ -1,9 +1,6 @@
 'use client'
 
-import type {
-  StatusUpdate,
-  StatusUpdateComment,
-} from '@876/projects/contracts'
+import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -455,7 +452,9 @@ export function UpdatesPanel({
         shown.map((update, index) => (
           <div key={update.id} className="flex flex-col gap-1">
             {index === 1 ? (
-              <h3 className="text-fg-muted text-caption mt-2">Earlier updates</h3>
+              <h3 className="text-fg-muted text-caption mt-2">
+                Earlier updates
+              </h3>
             ) : null}
             <UpdateCard
               projectId={projectId}

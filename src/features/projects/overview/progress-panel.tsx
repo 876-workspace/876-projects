@@ -78,7 +78,9 @@ export function DrilldownDialog({
     >
       <ProjectsDialogContent className="motion-reduce:animate-none motion-reduce:duration-0 sm:max-w-[560px]">
         <ProjectsDialogHeader>
-          <ProjectsDialogTitle>{target?.title ?? 'Records'}</ProjectsDialogTitle>
+          <ProjectsDialogTitle>
+            {target?.title ?? 'Records'}
+          </ProjectsDialogTitle>
           <ProjectsDialogDescription>
             The records behind this count.
           </ProjectsDialogDescription>
@@ -104,7 +106,10 @@ export function DrilldownDialog({
                     className="flex min-h-11 items-center justify-between gap-3 py-1.5"
                   >
                     {href ? (
-                      <Link href={href} className="text-info text-small underline">
+                      <Link
+                        href={href}
+                        className="text-info text-small underline"
+                      >
                         {item.label}
                       </Link>
                     ) : (
@@ -246,10 +251,26 @@ export function ProgressPanel({
           </div>
         )}
         <div className="flex flex-wrap gap-1">
-          <Count label="Completed" value={work.completed} onOpen={() => open('work', 'completed', 'Completed Work')} />
-          <Count label="In progress" value={work.started} onOpen={() => open('work', 'started', 'Work in progress')} />
-          <Count label="Not started" value={work.notStarted} onOpen={() => open('work', 'notStarted', 'Work not started')} />
-          <Count label="Canceled" value={work.canceled} onOpen={() => open('work', 'canceled', 'Canceled Work')} />
+          <Count
+            label="Completed"
+            value={work.completed}
+            onOpen={() => open('work', 'completed', 'Completed Work')}
+          />
+          <Count
+            label="In progress"
+            value={work.started}
+            onOpen={() => open('work', 'started', 'Work in progress')}
+          />
+          <Count
+            label="Not started"
+            value={work.notStarted}
+            onOpen={() => open('work', 'notStarted', 'Work not started')}
+          />
+          <Count
+            label="Canceled"
+            value={work.canceled}
+            onOpen={() => open('work', 'canceled', 'Canceled Work')}
+          />
         </div>
         <p className="text-fg-muted text-caption">
           Estimate:{' '}
@@ -265,24 +286,60 @@ export function ProgressPanel({
         <div>
           <h3 className="text-small font-medium">Runs</h3>
           <div className="flex flex-wrap gap-1">
-            <Count label="Active" value={runs.active} onOpen={() => open('runs', 'active', 'Active Runs')} />
-            <Count label="Completed" value={runs.completed} onOpen={() => open('runs', 'completed', 'Completed Runs')} />
-            <Count label="Failed" value={runs.failed} onOpen={() => open('runs', 'failed', 'Failed Runs')} />
+            <Count
+              label="Active"
+              value={runs.active}
+              onOpen={() => open('runs', 'active', 'Active Runs')}
+            />
+            <Count
+              label="Completed"
+              value={runs.completed}
+              onOpen={() => open('runs', 'completed', 'Completed Runs')}
+            />
+            <Count
+              label="Failed"
+              value={runs.failed}
+              onOpen={() => open('runs', 'failed', 'Failed Runs')}
+            />
           </div>
         </div>
         <div>
           <h3 className="text-small font-medium">Verification</h3>
           <div className="flex flex-wrap gap-1">
-            <Count label="Verified" value={verification.verified} onOpen={() => open('verification', 'verified', 'Verified')} />
-            <Count label="Pending" value={verification.pending} onOpen={() => open('verification', 'pending', 'Pending verification')} />
-            <Count label="Failed" value={verification.failed} onOpen={() => open('verification', 'failed', 'Failed verification')} />
+            <Count
+              label="Verified"
+              value={verification.verified}
+              onOpen={() => open('verification', 'verified', 'Verified')}
+            />
+            <Count
+              label="Pending"
+              value={verification.pending}
+              onOpen={() =>
+                open('verification', 'pending', 'Pending verification')
+              }
+            />
+            <Count
+              label="Failed"
+              value={verification.failed}
+              onOpen={() =>
+                open('verification', 'failed', 'Failed verification')
+              }
+            />
           </div>
         </div>
         <div>
           <h3 className="text-small font-medium">Docs</h3>
           <div className="flex flex-wrap gap-1">
-            <Count label="Current" value={documentation.current} onOpen={() => open('documentation', 'current', 'Current Docs')} />
-            <Count label="Pending" value={documentation.pending} onOpen={() => open('documentation', 'pending', 'Docs pending')} />
+            <Count
+              label="Current"
+              value={documentation.current}
+              onOpen={() => open('documentation', 'current', 'Current Docs')}
+            />
+            <Count
+              label="Pending"
+              value={documentation.pending}
+              onOpen={() => open('documentation', 'pending', 'Docs pending')}
+            />
           </div>
         </div>
       </div>

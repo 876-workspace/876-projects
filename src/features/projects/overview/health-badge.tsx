@@ -25,10 +25,14 @@ export function HealthBadge({
       {view.ageLabel ? (
         <span
           className={
-            view.stale ? 'text-warn-fg text-caption font-medium' : 'text-fg-muted text-caption'
+            view.stale
+              ? 'text-warn-fg text-caption font-medium'
+              : 'text-fg-muted text-caption'
           }
         >
-          {view.stale ? `Stale: updated ${view.ageLabel}` : `Updated ${view.ageLabel}`}
+          {view.stale
+            ? `Stale: updated ${view.ageLabel}`
+            : `Updated ${view.ageLabel}`}
         </span>
       ) : null}
       <span className="sr-only">{view.description}</span>

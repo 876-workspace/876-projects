@@ -68,7 +68,8 @@ export async function ProjectSettingsData({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {collaboratorsResult.error && !teamsDisabled(collaboratorsResult.error) ? (
+      {collaboratorsResult.error &&
+      !teamsDisabled(collaboratorsResult.error) ? (
         <ProjectsNotice
           title="Project collaborators could not be loaded"
           description={collaboratorsResult.error.message}

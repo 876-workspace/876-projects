@@ -1,6 +1,10 @@
 import type { ProjectOverview } from '@876/projects/contracts'
 
-import { formatAge, activityActorLabel, describeActivity } from './overview-model.js'
+import {
+  formatAge,
+  activityActorLabel,
+  describeActivity,
+} from './overview-model.js'
 
 /** Recent activity as an ordered list; actors are named by kind, not colour. */
 export function ActivityList({

@@ -11,9 +11,7 @@ import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { labelsClient } from '@/lib/client'
-import {
-  formatProjectStatus,
-} from '@/features/projects/status-badges'
+import { formatProjectStatus } from '@/features/projects/status-badges'
 
 import { formatPrecisionDate } from './overview-model.js'
 import { projectOverviewClient, type ProjectPatch } from './project-client.js'
@@ -101,14 +99,19 @@ export function ConflictBanner({
       ),
     }))
   return (
-    <div role="alert" className="border-warn/50 bg-warn/5 rounded-card border p-3">
+    <div
+      role="alert"
+      className="border-warn/50 bg-warn/5 rounded-card border p-3"
+    >
       <p className="text-fg text-small font-medium">
         This project changed while you were editing. Your edit was not saved.
       </p>
       <ul className="text-small mt-2 flex flex-col gap-1">
         {rows.map((row) => (
           <li key={row.key}>
-            <span className="font-medium">{FIELD_LABELS[row.key] ?? row.key}</span>
+            <span className="font-medium">
+              {FIELD_LABELS[row.key] ?? row.key}
+            </span>
             {': your draft '}
             <q>{row.mine}</q>
             {', now '}
@@ -191,7 +194,12 @@ export function ProjectNameEditor({
           className="text-lg font-medium"
         />
         <div className="flex gap-2">
-          <ProjectsButton size="sm" className="max-sm:min-h-11" onClick={() => void commit()} disabled={mutation.pending}>
+          <ProjectsButton
+            size="sm"
+            className="max-sm:min-h-11"
+            onClick={() => void commit()}
+            disabled={mutation.pending}
+          >
             Save name
           </ProjectsButton>
           <ProjectsButton
@@ -630,7 +638,10 @@ export function ProjectProperties({
           </ul>
         )}
         {canEdit ? (
-          <Link className="text-info text-caption underline" href={settingsHref}>
+          <Link
+            className="text-info text-caption underline"
+            href={settingsHref}
+          >
             Manage Teams
           </Link>
         ) : null}
@@ -638,16 +649,29 @@ export function ProjectProperties({
       <Row label="Members">
         {memberCount} {memberCount === 1 ? 'member' : 'members'}{' '}
         {canEdit ? (
-          <Link className="text-info text-caption underline" href={settingsHref}>
+          <Link
+            className="text-info text-caption underline"
+            href={settingsHref}
+          >
             Manage members
           </Link>
         ) : null}
       </Row>
       <Row label="Start">
-        <DateRow kind="start" project={project} canEdit={canEdit} mutation={mutation} />
+        <DateRow
+          kind="start"
+          project={project}
+          canEdit={canEdit}
+          mutation={mutation}
+        />
       </Row>
       <Row label="Target">
-        <DateRow kind="target" project={project} canEdit={canEdit} mutation={mutation} />
+        <DateRow
+          kind="target"
+          project={project}
+          canEdit={canEdit}
+          mutation={mutation}
+        />
       </Row>
       <Row label="Labels">
         <LabelsRow project={project} labels={labels} canEdit={canEdit} />

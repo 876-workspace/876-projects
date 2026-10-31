@@ -98,7 +98,10 @@ export function ResourcesPanel({
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     ) : (
-                      <Link href={href} className="text-info text-small underline">
+                      <Link
+                        href={href}
+                        className="text-info text-small underline"
+                      >
                         {pin.title}
                       </Link>
                     )

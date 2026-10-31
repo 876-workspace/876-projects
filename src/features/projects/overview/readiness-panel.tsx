@@ -56,7 +56,9 @@ export function ReadinessPanel({
             className="flex min-h-11 items-center justify-between gap-2 py-1"
           >
             <span className="text-small">
-              <span aria-hidden="true">{check.remaining === 0 ? '✓ ' : '! '}</span>
+              <span aria-hidden="true">
+                {check.remaining === 0 ? '✓ ' : '! '}
+              </span>
               {check.label}:{' '}
               {check.remaining === 0
                 ? 'none remaining'
@@ -94,7 +96,9 @@ export function ReadinessPanel({
           <ProjectsDialog open={confirm} onOpenChange={setConfirm}>
             <ProjectsDialogContent className="motion-reduce:animate-none motion-reduce:duration-0">
               <ProjectsDialogHeader>
-                <ProjectsDialogTitle>Complete this Project?</ProjectsDialogTitle>
+                <ProjectsDialogTitle>
+                  Complete this Project?
+                </ProjectsDialogTitle>
                 <ProjectsDialogDescription>
                   {remaining.length > 0
                     ? `${remaining.map((check) => `${check.remaining} ${check.label.toLowerCase()}`).join(', ')} will stay as they are.`

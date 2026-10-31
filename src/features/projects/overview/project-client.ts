@@ -124,11 +124,7 @@ export const projectOverviewClient = {
       { method: 'DELETE' }
     )
   },
-  drilldown(
-    projectId: string,
-    dimension: ProgressDimension,
-    bucket?: string
-  ) {
+  drilldown(projectId: string, dimension: ProgressDimension, bucket?: string) {
     const query = bucket ? `?bucket=${encodeURIComponent(bucket)}` : ''
     return request<ProjectProgressDrilldown>(
       `${base(projectId)}/progress/${dimension}${query}`
