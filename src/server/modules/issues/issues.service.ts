@@ -841,7 +841,7 @@ export async function update(
     const issueId = result.data.id
     const tenant = await tenants.resolveTenant(organizationId)
     if (tenant) {
-      void syncIssueOutbound(tenant.id, issueId).catch((error: unknown) =>
+      await syncIssueOutbound(tenant.id, issueId).catch((error: unknown) =>
         getLogger('issues').warn({ error, issueId }, 'GitHub outbound sync failed')
       )
     }
@@ -1707,6 +1707,12 @@ export async function bulkUpdate(
     if (error instanceof BulkIssueAbort)
       return { data: null, error: error.projectsError }
     throw error
+  }
+
+  for (const issueId of body.issueIds) {
+    await syncIssueOutbound(resolved.tenant.id, issueId).catch((error: unknown) =>
+      getLogger('issues').warn({ error, issueId }, 'GitHub outbound sync failed')
+    )
   }
 
   const data: SerializedIssue[] = []
@@ -2597,6 +2603,13 @@ export async function assignIssueStructure(
         }
       }
     })
+
+    for (const id of Object.keys(input)) {
+      await syncIssueOutbound(tenantId, id).catch((error: unknown) =>
+        getLogger('issues').warn({ error, issueId: id }, 'GitHub outbound sync failed')
+      )
+    }
+
     return { error: null }
   } catch (error) {
     if (error instanceof IssueMutationError)

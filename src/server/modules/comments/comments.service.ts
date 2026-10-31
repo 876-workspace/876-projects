@@ -195,7 +195,7 @@ export async function create(
   })
 
   if (actor?.type !== 'agent') {
-    void syncCommentOutbound(tenant.id, created.id).catch((error: unknown) =>
+    await syncCommentOutbound(tenant.id, created.id).catch((error: unknown) =>
       getLogger('comments').warn(
         { error, commentId: created.id },
         'GitHub outbound comment sync failed'
@@ -281,7 +281,7 @@ export async function update(
     })
   }
 
-  void syncCommentOutbound(tenantResolution.tenant.id, updated.id).catch(
+  await syncCommentOutbound(tenantResolution.tenant.id, updated.id).catch(
     (error: unknown) =>
       getLogger('comments').warn(
         { error, commentId: updated.id },

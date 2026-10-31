@@ -35,6 +35,14 @@ export async function runProviderSideEffects(
         if (outcome.status !== 'done' && outcome.status !== 'skipped')
           await auditProviderOutcome(event.tenantId, event.subjectId, 'linkback', outcome)
     }
+    if (event.type === 'work-item.updated' || event.type === 'work-item.state-changed') {
+      const { syncIssueOutbound } = await import(
+        '../modules/external-work-items/index.js'
+      )
+      await syncIssueOutbound(event.tenantId, event.subjectId).catch((error) => {
+        log.warn({ eventId: event.id, error }, 'outbound issue sync from worker failed')
+      })
+    }
     if (event.type === 'work-item.state-changed') {
       const organizationId = field(event, 'organizationId')
       const toStatus = field(event, 'toStatus')
