@@ -146,6 +146,10 @@ export async function createRule(data: {
   conditions: Prisma.InputJsonValue
   actions: Prisma.InputJsonValue
   webhookSecret: Prisma.InputJsonValue | null
+  mode?: string
+  priority?: number
+  teamId?: string | null
+  developmentConditions?: Prisma.InputJsonValue
   createdAt: bigint
   updatedAt: bigint
 }): Promise<AutomationRuleRow> {
@@ -166,6 +170,10 @@ export async function updateRule(
     conditions: Prisma.InputJsonValue
     actions: Prisma.InputJsonValue
     webhookSecret: Prisma.InputJsonValue | null
+    mode: string
+    priority: number
+    teamId: string | null
+    developmentConditions: Prisma.InputJsonValue
     updatedAt: bigint
   }>
 ): Promise<AutomationRuleRow> {
@@ -199,6 +207,18 @@ export async function findRun(
   return (row ?? null) as unknown as AutomationRunRow | null
 }
 
+/** Idempotency lookup: one run per rule, delivery and Issue. */
+export async function findDevelopmentRun(
+  ruleId: string,
+  deliveryId: string,
+  issueId: string
+): Promise<AutomationRunRow | null> {
+  const row = await prisma.automationRun.findUnique({
+    where: { ruleId_deliveryId_issueId: { ruleId, deliveryId, issueId } },
+  })
+  return (row ?? null) as unknown as AutomationRunRow | null
+}
+
 export async function recordRun(data: {
   id: string
   tenantId: string
@@ -208,6 +228,10 @@ export async function recordRun(data: {
   errorCode: string | null
   attempt: number
   responseCode: number | null
+  deliveryId?: string | null
+  issueId?: string | null
+  selectedReason?: string | null
+  skipReason?: string | null
   startedAt: bigint
   finishedAt: bigint
   durationMs: number
@@ -221,6 +245,8 @@ export async function recordRun(data: {
       errorCode: data.errorCode,
       attempt: data.attempt,
       responseCode: data.responseCode,
+      selectedReason: data.selectedReason ?? null,
+      skipReason: data.skipReason ?? null,
       startedAt: data.startedAt,
       finishedAt: data.finishedAt,
       durationMs: data.durationMs,

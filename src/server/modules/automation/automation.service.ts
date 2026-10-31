@@ -30,9 +30,19 @@ import {
 import type {
   AutomationTrigger,
   CreateRuleBody,
+  PreviewRuleBody,
   TestRuleBody,
   UpdateRuleBody,
 } from './automation.schemas.js'
+import {
+  isDevelopmentTrigger,
+  selectDevelopmentRule,
+  validateDevelopmentConditions,
+  isNoAction,
+  type DevelopmentConditions,
+  type DevelopmentRuleInput,
+  type RuleSelection,
+} from './automation.development.js'
 import {
   buildSubjectSnapshot,
   triggerSubjectType,
@@ -88,6 +98,77 @@ export async function appendOutboxEvent(
   })
 }
 
+/** Development fields only make sense on development.* triggers, and are checked at save. */
+function validateDevelopmentRule(input: {
+  trigger: string
+  mode?: string
+  teamId?: string | null
+  priority?: number
+  developmentConditions?: DevelopmentConditions
+  actions: ReadonlyArray<{ type: string }>
+}): ProjectsError | null {
+  const invalid = (param: string, description: string) =>
+    getError('projects/invalid-request', { param, description })
+  const development = isDevelopmentTrigger(input.trigger)
+  const hasBranchFields =
+    input.developmentConditions !== undefined &&
+    Object.keys(input.developmentConditions).length > 0
+  if (!development) {
+    if (input.mode === 'shadow')
+      return invalid('mode', 'Shadow mode applies to development triggers only.')
+    if (hasBranchFields || input.teamId)
+      return invalid(
+        'developmentConditions',
+        'Branch conditions and team scope apply to development triggers only.'
+      )
+    if (input.actions.some((action) => action.type === 'no-action' || action.type === 'assign-github-actor'))
+      return invalid('actions', 'This action applies to development triggers only.')
+    return null
+  }
+  if (
+    input.actions.some((action) => action.type === 'no-action') &&
+    input.actions.length > 1
+  )
+    return invalid('actions', 'A no-action rule cannot have other actions.')
+  if (input.developmentConditions) {
+    const checked = validateDevelopmentConditions(input.developmentConditions)
+    if (!checked.ok)
+      return invalid(
+        `developmentConditions.${checked.field}`,
+        `Invalid branch pattern: ${checked.reason}.`
+      )
+  }
+  return null
+}
+
+export function toDevelopmentRule(row: {
+  id: string
+  projectId: string | null
+  teamId?: string | null
+  enabled: boolean
+  mode?: string
+  priority?: number
+  createdAt: bigint | number
+  trigger: string
+  developmentConditions?: unknown
+  actions: unknown
+}): DevelopmentRuleInput {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    teamId: row.teamId ?? null,
+    enabled: row.enabled,
+    mode: row.mode === 'shadow' ? 'shadow' : 'active',
+    priority: row.priority ?? 0,
+    createdAt: Number(row.createdAt),
+    trigger: row.trigger,
+    developmentConditions: (row.developmentConditions ?? {}) as DevelopmentConditions,
+    actions: Array.isArray(row.actions)
+      ? (row.actions as Array<{ type: string }>)
+      : [],
+  }
+}
+
 function ruleConditions(row: { conditions: unknown }): LayoutCondition[] {
   return Array.isArray(row.conditions)
     ? (row.conditions as LayoutCondition[])
@@ -109,6 +190,9 @@ export async function createRule(
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
+  const invalid = validateDevelopmentRule(body)
+  if (invalid) return { data: null, error: invalid }
+  const development = isDevelopmentTrigger(body.trigger)
   const ruleId = generateId('automationRule')
   let sealed: SealedValue | null = null
   if (body.webhookSecret) {
@@ -131,7 +215,13 @@ export async function createRule(
     tenantId: resolved.tenant.id,
     projectId: body.projectId ?? null,
     name: body.name,
-    enabled: body.enabled ?? !body.trigger.startsWith('development.'),
+    enabled: body.enabled ?? !development,
+    // New development rules observe first: they record SHADOW_ONLY runs and
+    // change nothing until someone switches them to active.
+    mode: body.mode ?? (development ? 'shadow' : 'active'),
+    priority: body.priority ?? 0,
+    teamId: body.teamId ?? null,
+    developmentConditions: toJson(body.developmentConditions ?? {}),
     trigger: body.trigger,
     conditions: toJson(body.conditions ?? []),
     actions: toJson(body.actions),
@@ -170,6 +260,17 @@ export async function updateRule(
       data: null,
       error: getError('projects/automation-rule-not-found'),
     }
+  const merged = {
+    trigger: body.trigger ?? existing.trigger,
+    mode: body.mode ?? existing.mode,
+    teamId: body.teamId !== undefined ? body.teamId : existing.teamId,
+    developmentConditions:
+      body.developmentConditions ??
+      ((existing.developmentConditions ?? {}) as DevelopmentConditions),
+    actions: body.actions ?? (Array.isArray(existing.actions) ? (existing.actions as Array<{ type: string }>) : []),
+  }
+  const invalid = validateDevelopmentRule(merged)
+  if (invalid) return { data: null, error: invalid }
   let sealed: SealedValue | null | undefined
   if (body.webhookSecret !== undefined) {
     if (body.webhookSecret === null) sealed = null
@@ -188,6 +289,12 @@ export async function updateRule(
   const row = await repository.updateRule(existing.id, {
     ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
     ...(body.name !== undefined ? { name: body.name } : {}),
+    ...(body.mode !== undefined ? { mode: body.mode } : {}),
+    ...(body.priority !== undefined ? { priority: body.priority } : {}),
+    ...(body.teamId !== undefined ? { teamId: body.teamId } : {}),
+    ...(body.developmentConditions !== undefined
+      ? { developmentConditions: toJson(body.developmentConditions) }
+      : {}),
     ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
     ...(body.trigger !== undefined ? { trigger: body.trigger } : {}),
     ...(body.conditions !== undefined
@@ -245,6 +352,60 @@ export async function listRuns(
     }
   const rows = await repository.listRunsForRule(resolved.tenant.id, ruleId)
   return { data: rows.map(serializeAutomationRun), error: null }
+}
+
+export type RulePreview = {
+  object: 'projects.automation-preview'
+  trigger: string
+  active: PreviewSelection
+  shadow: PreviewSelection
+}
+type PreviewSelection = {
+  selectedRuleId: string | null
+  noAction: boolean
+  reason: string
+  candidates: RuleSelection<DevelopmentRuleInput>['candidates']
+}
+
+/**
+ * Evaluates a sample event against the saved rules. Read only: it records no
+ * run and runs no action, so it is safe to call while designing rules.
+ */
+export async function previewRuleSelection(
+  organizationId: string,
+  body: PreviewRuleBody
+): Promise<ServiceResult<RulePreview>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const rows = await repository.listRules(resolved.tenant.id)
+  const rules = rows.map(toDevelopmentRule)
+  const facts = {
+    trigger: body.trigger,
+    projectId: body.projectId ?? null,
+    teamId: body.teamId ?? null,
+    repositoryId: body.repositoryId ?? null,
+    targetBranch: body.targetBranch ?? null,
+    sourceBranch: body.sourceBranch ?? null,
+    draft: body.draft ?? null,
+  }
+  const summarize = (mode: 'active' | 'shadow'): PreviewSelection => {
+    const selection = selectDevelopmentRule(rules, facts, mode)
+    return {
+      selectedRuleId: selection.selected?.id ?? null,
+      noAction: selection.selected ? isNoAction(selection.selected) : false,
+      reason: selection.reason,
+      candidates: selection.candidates,
+    }
+  }
+  return {
+    data: {
+      object: 'projects.automation-preview',
+      trigger: body.trigger,
+      active: summarize('active'),
+      shadow: summarize('shadow'),
+    },
+    error: null,
+  }
 }
 
 export type DryRunResult = {
