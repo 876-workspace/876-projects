@@ -11,6 +11,11 @@ export function useTickingNow(now: number, active: boolean): number {
   useEffect(() => {
     setOffset(0)
     if (!active) return
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return
     const started = Date.now()
     const timer = setInterval(
       () => setOffset(Math.floor((Date.now() - started) / 1000)),

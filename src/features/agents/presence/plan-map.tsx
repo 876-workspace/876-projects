@@ -1,8 +1,13 @@
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { STATE_LABELS, WorkerRow } from './execution-list'
-import { PlanStepItem } from './plan-step'
-import type { PresenceExecution, PresenceTodo } from './types'
+import { activityVerb, PlanStepItem } from './plan-step'
+import { formatElapsed, rowStatus } from './row-status'
+import type {
+  PresenceAccessRequest,
+  PresenceExecution,
+  PresenceTodo,
+} from './types'
 import { useNewEvidence } from './use-new-evidence'
 
 export function PlanMap({
@@ -11,12 +16,15 @@ export function PlanMap({
   attempts,
   now,
   onSelect,
+  accessRequests = [],
 }: {
   todos: PresenceTodo[]
   workers: PresenceExecution[]
   attempts: NonNullable<Run['attempts']>
   now: number
   onSelect?: (id: string) => void
+  /** Only genuinely pending requests; they mark a step "Needs you". */
+  accessRequests?: PresenceAccessRequest[]
 }) {
   const handoffs = useNewEvidence(
     workers
@@ -44,11 +52,53 @@ export function PlanMap({
             const key = attempt?.issueId ?? worker.id
             groups.set(key, [...(groups.get(key) ?? []), worker])
           }
+          const liveWorker = attached.find((worker) => worker.live)
+          const active = task.status === 'in-progress'
+          const idle = active && attached.length > 0 && !liveWorker
+          const needsYou = accessRequests.some(
+            (request) =>
+              request.status === 'pending' &&
+              (task.workerIds ?? []).includes(request.executionId)
+          )
+          const durations = attached
+            .filter((worker) => worker.finishedAt != null)
+            .map((worker) => worker.finishedAt! - worker.startedAt)
+          const substeps =
+            active && liveWorker && attached.length <= 1
+              ? liveWorker.todos.length
+                ? liveWorker.todos
+                    .filter((todo) => todo.status !== 'skipped')
+                    .slice(-4)
+                    .map((todo) => ({
+                      id: todo.id,
+                      title: todo.title,
+                      current: todo.status === 'in-progress',
+                    }))
+                : liveWorker.activity
+                  ? [
+                      {
+                        id: 'activity',
+                        title: liveWorker.activity.text,
+                        current: true,
+                      },
+                    ]
+                  : []
+              : []
+          const last = attached[attached.length - 1]
+          const lastStatus = idle && last ? rowStatus(last, now) : null
           return (
             <PlanStepItem
               key={task.id}
               status={task.status}
               last={taskIndex === todos.length - 1}
+              idle={idle}
+              working={Boolean(liveWorker)}
+              needsYou={needsYou}
+              verb={activityVerb(liveWorker?.activity?.kind)}
+              substeps={substeps}
+              duration={
+                durations.length ? formatElapsed(Math.max(...durations)) : null
+              }
             >
               <p
                 className={cn(
@@ -61,6 +111,14 @@ export function PlanMap({
               >
                 {task.title}
               </p>
+              {lastStatus ? (
+                <p
+                  data-testid="step-worker-status"
+                  className="text-fg-muted mt-0.5 text-xs"
+                >
+                  Worker ended: {lastStatus.label}
+                </p>
+              ) : null}
               {attached.length ? (
                 <div className="mt-3 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
                   {[...groups.entries()].map(([key, group]) => (

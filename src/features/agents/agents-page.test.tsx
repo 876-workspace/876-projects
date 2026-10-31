@@ -156,7 +156,7 @@ it('summarizes subagents and expands the execution list and todos', () => {
     />
   )
   expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
-    /2 agents\s*2 live · 0 done/
+    /2 agents running/
   )
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
