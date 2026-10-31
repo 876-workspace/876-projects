@@ -1,0 +1,124 @@
+/// One row per repository and PR number. Work item links reference it, so N linked
+/// issues share one provider state. No review or comment text is stored.
+model CodePullRequest {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  repositoryId String @map("repository_id")
+  number       Int
+  url          String
+  title        String?
+  /// open | closed | merged. Merged is sticky.
+  state        String @default("open")
+  draft        Boolean @default(false)
+  authorLogin  String? @map("author_login")
+  authorIsBot  Boolean @default(false) @map("author_is_bot")
+  baseBranch   String? @map("base_branch")
+  headBranch   String? @map("head_branch")
+  headSha      String? @map("head_sha")
+  mergeCommitSha String? @map("merge_commit_sha")
+  additions    Int?
+  deletions    Int?
+  changedFiles Int? @map("changed_files")
+  /// NONE | PENDING | APPROVED | CHANGES_REQUESTED | MIXED (human reviewers only)
+  reviewState  String @default("NONE") @map("review_state")
+  /// UNKNOWN | PENDING | PASSING | FAILING | CANCELLED for the current head SHA
+  checksState  String @default("UNKNOWN") @map("checks_state")
+  /// pull_request.updated_at of the last applied event (Unix seconds)
+  lastEventAt  BigInt @map("last_event_at")
+  openedAt     BigInt? @map("opened_at")
+  closedAt     BigInt? @map("closed_at")
+  mergedAt     BigInt? @map("merged_at")
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviewers  CodePullRequestReviewer[]
+  checks     CodePullRequestCheck[]
+  previews   CodePullRequestPreview[]
+  developmentLinks WorkItemDevelopmentLink[]
+
+  @@unique([tenantId, repositoryId, number])
+  @@index([tenantId, repositoryId, headSha])
+  @@map("code_pull_requests")
+}
+
+model CodePullRequestReviewer {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  pullRequestId String  @map("pull_request_id")
+  login         String
+  githubUserId  String? @map("github_user_id")
+  bot           Boolean @default(false)
+  /// PENDING (requested) | APPROVED | CHANGES_REQUESTED | COMMENTED | DISMISSED
+  state         String
+  reviewId      String? @map("review_id")
+  /// Unix seconds of the review or request that set state; older events never overwrite it.
+  stateAt       BigInt  @map("state_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, login])
+  @@index([tenantId, pullRequestId])
+  @@map("code_pull_request_reviewers")
+}
+
+model CodePullRequestCheck {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  pullRequestId String @map("pull_request_id")
+  headSha       String @map("head_sha")
+  /// check-run | check-suite | status
+  kind          String
+  externalId    String @map("external_id")
+  name          String
+  /// PENDING | PASSING | FAILING | CANCELLED
+  state         String
+  /// Unix seconds of the provider update; older events never overwrite it.
+  observedAt    BigInt @map("observed_at")
+  updatedAt     BigInt @map("updated_at")
+
+  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, kind, externalId])
+  @@index([pullRequestId, headSha])
+  @@map("code_pull_request_checks")
+}
+
+model CodePullRequestPreview {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  pullRequestId String @map("pull_request_id")
+  headSha       String @map("head_sha")
+  /// vercel | netlify | cloudflare | amplify
+  provider      String
+  environment   String
+  url           String
+  state         String
+  /// Display expires 30 days after the last deployment activity.
+  lastActivityAt BigInt @map("last_activity_at")
+  updatedAt     BigInt @map("updated_at")
+
+  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([pullRequestId, provider, environment])
+  @@map("code_pull_request_previews")
+}
+
+/// Admin-managed mapping from a GitHub account to a Projects user.
+model GitHubUserLink {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  userId       String @map("user_id")
+  githubUserId String @map("github_user_id")
+  githubLogin  String @map("github_login")
+  createdBy    String @map("created_by")
+  createdAt    BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, githubUserId])
+  @@map("projects_github_user_links")
+}

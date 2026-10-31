@@ -1,5 +1,7 @@
 model Tenant {
   teams                  Team[]
+  codePullRequests       CodePullRequest[]
+  githubUserLinks        GitHubUserLink[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
   projectSources      ProjectSource[]
