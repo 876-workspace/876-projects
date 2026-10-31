@@ -26,6 +26,7 @@ import * as repository from './code.repository.js'
 import * as providerActions from './code.provider-actions.js'
 import * as service from './code.service.js'
 import * as userLinks from './code.user-links.js'
+import * as overview from './code.overview.js'
 
 const orgParams = z.object({ organizationId: z.string().min(1) })
 
@@ -277,6 +278,66 @@ export function createCodeRouter() {
       return sendProjectsResult(
         res,
         await userLinks.deleteUserLink(p.organizationId, p.id)
+      )
+    }
+  )
+  const settingsRead = requireInternalKeyOrSession({
+    module: 'integrations',
+    permission: 'projects.view',
+  })
+  const settingsEdit = requireInternalKeyOrSession({
+    module: 'integrations',
+    permission: 'projects.edit',
+  })
+
+  router.get('/code/overview', settingsRead, async (req: Request, res: Response) => {
+    const p = orgParams.parse(req.params)
+    return sendProjectsResult(res, await overview.getGitHubOverview(p.organizationId))
+  })
+
+  router.post(
+    '/code/repositories/:repositoryId/enabled',
+    settingsEdit,
+    async (req: Request, res: Response) => {
+      const p = orgParams.extend({ repositoryId: z.string().min(1) }).parse(req.params)
+      const body = z.strictObject({ enabled: z.boolean() }).parse(req.body)
+      return sendProjectsResult(
+        res,
+        await overview.setRepositoryEnabled(p.organizationId, p.repositoryId, body.enabled)
+      )
+    }
+  )
+
+  router.get(
+    '/code/automation/shadow-results',
+    settingsRead,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      return sendProjectsResult(res, await overview.listShadowResults(p.organizationId))
+    }
+  )
+
+  router.post(
+    '/code/automation/suggested-rules',
+    settingsEdit,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await overview.applySuggestedRules(p.organizationId),
+        201
+      )
+    }
+  )
+
+  router.get(
+    '/projects/:projectId/code/overview',
+    read,
+    async (req: Request, res: Response) => {
+      const p = orgParams.extend({ projectId: z.string().min(1) }).parse(req.params)
+      return sendProjectsResult(
+        res,
+        await overview.getProjectCodeOverview(p.organizationId, p.projectId)
       )
     }
   )

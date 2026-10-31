@@ -4,13 +4,16 @@ import { projects } from '@/lib/clients/projects'
 export async function IssueDevelopmentLinksData({
   orgId,
   issueRef,
+  canEdit = true,
 }: {
   orgId: string
   issueRef: string
+  canEdit?: boolean
 }) {
-  const [result, pullRequests] = await Promise.all([
+  const [result, pullRequests, issue] = await Promise.all([
     projects.developmentLinks.list(orgId, issueRef),
     projects.code.pullRequestsByIssue(orgId, issueRef),
+    projects.issues.retrieve(orgId, issueRef),
   ])
   if (result.error) {
     return (
@@ -24,6 +27,9 @@ export async function IssueDevelopmentLinksData({
   }
   return (
     <IssueDevelopmentLinksPanel
+      issueRef={issueRef}
+      branchName={issue.data?.branchName}
+      canEdit={canEdit}
       links={result.data?.data ?? []}
       pullRequests={pullRequests.data?.data ?? []}
     />

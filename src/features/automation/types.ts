@@ -36,6 +36,8 @@ type AutomationActionType =
   | 'notify'
   | 'call-webhook'
   | 'create-sub-item'
+  | 'no-action'
+  | 'assign-github-actor'
 
 type AutomationAction = {
   type: AutomationActionType
@@ -66,7 +68,7 @@ type AutomationRun = {
   id: string
   ruleId: string
   eventId: string
-  status: 'succeeded' | 'failed' | 'skipped'
+  status: 'succeeded' | 'failed' | 'skipped' | 'SHADOW_ONLY'
   errorCode: string | null
   attempt: number
   startedAt: number

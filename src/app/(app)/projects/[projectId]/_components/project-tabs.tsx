@@ -30,6 +30,7 @@ export function buildProjectTabs(
     { label: 'Gantt', href: `${base}/gantt` },
     { label: 'Time', href: `${base}/time` },
     { label: 'Finance', href: `${base}/finance` },
+    { label: 'Code', href: `${base}/code` },
     ...modules.map((module) => ({
       label: module.pluralName,
       href: `${base}/m/${encodeURIComponent(module.key)}`,

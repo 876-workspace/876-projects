@@ -69,6 +69,13 @@ export const automationActionInputSchema = z.discriminatedUnion('type', [
     typeKey: z.string().trim().min(1).max(100).optional(),
     assigneeUserId: z.string().trim().min(1).nullable().optional(),
   }),
+  z.strictObject({
+    type: z.literal('no-action'),
+  }),
+  z.strictObject({
+    type: z.literal('assign-github-actor'),
+    overwrite: z.boolean().optional(),
+  }),
 ])
 
 export type AutomationActionInput = z.infer<typeof automationActionInputSchema>

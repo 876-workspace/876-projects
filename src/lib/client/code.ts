@@ -3,6 +3,7 @@ import type {
   MergePullRequestResult,
   PullRequestFiles,
   CodePullRequest,
+  GitHubUserLink,
 } from '@876/projects/code'
 import { request } from './request.js'
 
@@ -26,4 +27,52 @@ export const codeClient = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
     }),
+  branchCopied: (issueRef: string) =>
+    request<{ object: 'projects.issue-branch-copied'; name: string }>(
+      `/api/issues/${encodeURIComponent(issueRef)}/code/branch-copied`,
+      { method: 'POST' }
+    ),
+  createBranch: (issueRef: string, repositoryId?: string) =>
+    request<{
+      object: 'projects.issue-branch'
+      name: string
+      base: string
+      url: string
+      repositoryId: string
+    }>(`/api/issues/${encodeURIComponent(issueRef)}/code/branch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ repositoryId }),
+    }),
+  setRepositoryEnabled: (repositoryId: string, enabled: boolean) =>
+    request<{ repositoryId: string; enabled: boolean }>(
+      `/api/code/repositories/${encodeURIComponent(repositoryId)}/enabled`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      }
+    ),
+  applySuggestedRules: () =>
+    request<{ created: number; existing: number }>(
+      `/api/code/automation/suggested-rules`,
+      { method: 'POST' }
+    ),
+  listUserLinks: () =>
+    request<GitHubUserLink[]>(`/api/code/github-user-links`),
+  createUserLink: (input: {
+    userId: string
+    githubUserId: string
+    githubLogin: string
+  }) =>
+    request<GitHubUserLink>(`/api/code/github-user-links`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  deleteUserLink: (id: string) =>
+    request<{ id: string; deleted: true }>(
+      `/api/code/github-user-links/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
 }
