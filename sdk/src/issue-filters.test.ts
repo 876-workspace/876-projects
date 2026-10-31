@@ -292,6 +292,14 @@ describe('serialised filter state', () => {
     expect(parseIssueViewState('{')).toBeNull()
   })
 
+  it('translates releaseId and release legacy params into a release filter condition', () => {
+    const filter = legacyParamsToFilter({ releaseId: 'rel_1' })
+    expect(filter.root.children).toEqual([
+      { kind: 'condition', field: 'release', operator: 'is', value: 'rel_1' },
+    ])
+    expect(issueFilterMentionsField(filter, 'release')).toBe(true)
+  })
+
   it('round-trips display options independently', () => {
     const display = createIssueDisplayState({ properties: ['labels'] })
     expect(decodeIssueDisplayParam(encodeIssueDisplayParam(display))).toEqual(
