@@ -1015,6 +1015,28 @@ export const PROJECTS_ERRORS = {
     message: 'GitHub rejected the requested issue metadata.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/github-integration-removed': {
+    message:
+      'The GitHub installation or repository was removed or suspended. History is retained; reinstall the App to resume provider writes.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-pull-request-not-found': {
+    message: 'The GitHub pull request is unavailable or does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/github-webhook-too-large': {
+    message: 'The webhook payload exceeds the size limit.',
+    httpStatus: 413 as HttpStatusCode,
+  },
+  'projects/github-user-link-conflict': {
+    message:
+      'That Projects user or GitHub account is already linked in this workspace.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-user-link-not-found': {
+    message: 'The GitHub user link could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,

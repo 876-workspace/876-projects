@@ -23,7 +23,7 @@ export function createApp(
   const defaultJson = express.json({ limit: '1mb' })
   const importJson = express.json({ limit: '6mb' })
   const docsJson = express.json({ limit: '4mb' })
-  const githubRaw = express.raw({ type: 'application/json', limit: '1mb' })
+  const githubRaw = express.raw({ type: 'application/json', limit: '4mb' })
   const otlpRaw = express.raw({
     type: 'application/x-protobuf',
     limit: '4mb',

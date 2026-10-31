@@ -58,6 +58,12 @@ model GitHubWorkspaceInstallation {
   accountId      String                       @map("account_id")
   accountLogin   String                       @map("account_login")
   createdAt      BigInt                       @map("created_at")
+  /// active | suspended | removed. Removal retains history and blocks provider writes.
+  state          String                       @default("active")
+  permissions    Json                         @default("{}")
+  events         Json                         @default("[]")
+  suspendedAt    BigInt?                      @map("suspended_at")
+  removedAt      BigInt?                      @map("removed_at")
   tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repositories   GitHubRepositoryConnection[]
 
@@ -72,6 +78,12 @@ model GitHubRepositoryConnection {
   githubRepositoryId String                      @map("github_repository_id")
   installation       GitHubWorkspaceInstallation @relation(fields: [installationId], references: [installationId], onDelete: Restrict)
   fullName           String                      @map("full_name")
+  defaultBranch      String?                     @map("default_branch")
+  isPrivate          Boolean?                    @map("is_private")
+  isArchived         Boolean                     @default(false) @map("is_archived")
+  /// False once the repository was removed from the installation; links and history stay.
+  enabled            Boolean                     @default(true)
+  removedAt          BigInt?                     @map("removed_at")
   createdAt          BigInt                      @map("created_at")
   updatedAt          BigInt                      @map("updated_at")
   tenant             Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)

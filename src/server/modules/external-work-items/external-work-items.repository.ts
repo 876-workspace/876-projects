@@ -26,6 +26,7 @@ export const get = (tenantId: string, workItemId: string, id: string) =>
 export const getConnection = (tenantId: string, repositoryId: string) =>
   prisma.gitHubRepositoryConnection.findFirst({
     where: { tenantId, repositoryId },
+    include: { installation: { select: { state: true } } },
   })
 export const getInstallation = (tenantId: string, installationId: string) =>
   prisma.gitHubWorkspaceInstallation.findFirst({
@@ -88,7 +89,14 @@ export async function saveConnection(
       return getError('projects/github-publication-conflict')
     return tx.gitHubRepositoryConnection.update({
       where: { repositoryId, tenantId },
-      data: { installationId, fullName: name, updatedAt: now() },
+      data: {
+        installationId,
+        fullName: name,
+        // An explicit reconnect through an active installation resumes provider writes.
+        enabled: true,
+        removedAt: null,
+        updatedAt: now(),
+      },
     })
   })
 }
@@ -411,66 +419,3 @@ export const findWebhookLinks = (
       )
       return results.filter((row) => row !== null)
     })
-export async function enqueueWebhook(
-  deliveryId: string,
-  installationId: string,
-  githubRepositoryId: string,
-  externalId: string,
-  mergePayload?: Prisma.InputJsonObject,
-  eventKind:
-    | 'pull-request-merged'
-    | 'pull-request-updated'
-    | 'push-updated' = 'pull-request-merged'
-) {
-  await prisma.gitHubWebhookReceipt.createMany({
-    data: [
-      {
-        deliveryId,
-        installationId,
-        githubRepositoryId,
-        externalId,
-        ...(mergePayload ? { eventKind, payload: mergePayload } : {}),
-        nextAttemptAt: now(),
-        createdAt: now(),
-      },
-    ],
-    skipDuplicates: true,
-  })
-  return prisma.gitHubWebhookReceipt.findUniqueOrThrow({
-    where: { deliveryId },
-  })
-}
-export const webhookConnections = (
-  installationId: string,
-  githubRepositoryId: string
-) =>
-  prisma.gitHubRepositoryConnection.findMany({
-    where: { installationId, githubRepositoryId },
-  })
-export async function claimWebhook(deliveryId: string) {
-  const claimed = await prisma.gitHubWebhookReceipt.updateMany({
-    where: { deliveryId, status: 'pending', nextAttemptAt: { lte: now() } },
-    data: { nextAttemptAt: now() + 300n },
-  })
-  return claimed.count === 1
-}
-export const pendingWebhooks = () =>
-  prisma.gitHubWebhookReceipt.findMany({
-    where: { status: 'pending', nextAttemptAt: { lte: now() } },
-    orderBy: { createdAt: 'asc' },
-    take: 2,
-  })
-export const completeWebhook = (deliveryId: string) =>
-  prisma.gitHubWebhookReceipt.update({
-    where: { deliveryId },
-    data: { status: 'processed' },
-  })
-export const retryWebhook = (deliveryId: string, attempts: number) =>
-  prisma.gitHubWebhookReceipt.update({
-    where: { deliveryId },
-    data: {
-      attempts,
-      nextAttemptAt:
-        now() + BigInt(Math.min(3600, 60 * 2 ** Math.min(attempts, 6))),
-    },
-  })

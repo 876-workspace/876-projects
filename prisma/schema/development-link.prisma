@@ -11,6 +11,8 @@ model WorkItemDevelopmentLink {
   executionId  String? @map("execution_id")
   repositoryId String? @map("repository_id")
   metadata     Json?
+  /// Provider pull request state lives in the Code domain; reconcile and webhooks fill this.
+  codePullRequestId String? @map("code_pull_request_id")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
 
@@ -18,8 +20,10 @@ model WorkItemDevelopmentLink {
   workItem   Issue       @relation(fields: [workItemId], references: [id], onDelete: Cascade)
   repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   execution  Execution?  @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  codePullRequest CodePullRequest? @relation(fields: [codePullRequestId], references: [id], onDelete: SetNull)
 
   @@unique([workItemId, kind, externalId])
   @@index([tenantId, workItemId])
+  @@index([codePullRequestId])
   @@map("work_item_development_links")
 }

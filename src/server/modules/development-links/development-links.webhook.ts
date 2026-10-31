@@ -16,6 +16,8 @@ export type GitHubDevelopmentObject = {
   /** Issue identifiers extracted from the PR body or commit message on receipt; the raw text is never queued. */
   mentions?: readonly string[]
   draft?: boolean
+  /** Code domain PR row this link reads provider state from. */
+  codePullRequestId?: string
   /** Set only when the provider action itself opened or merged a PR, so automations fire once. */
   trigger?:
     'development.pull-request.opened' | 'development.pull-request.merged'
@@ -55,6 +57,9 @@ export async function linkGitHubDevelopmentObject(
         runId: null,
         executionId: null,
         repositoryId: connection.repositoryId,
+        ...(object.codePullRequestId
+          ? { codePullRequestId: object.codePullRequestId }
+          : {}),
         metadata: {
           source: 'github-webhook',
           ...(object.draft !== undefined ? { draft: object.draft } : {}),
@@ -68,4 +73,39 @@ export async function linkGitHubDevelopmentObject(
     linked++
   }
   return linked
+}
+
+/** Link-writer entry points for the Code domain; this module stays the only link writer. */
+export function attachCodePullRequestToLinks(
+  connection: { tenantId: string; repositoryId: string },
+  url: string,
+  codePullRequestId: string
+) {
+  return repository.attachCodePullRequest(
+    connection.tenantId,
+    connection.repositoryId,
+    url,
+    codePullRequestId
+  )
+}
+
+export function rewriteGitHubLinkUrls(
+  connection: { tenantId: string; repositoryId: string },
+  fromFullName: string,
+  toFullName: string
+) {
+  if (fromFullName === toFullName) return Promise.resolve(0)
+  return repository.rewriteRepositoryUrls(
+    connection.tenantId,
+    connection.repositoryId,
+    `https://github.com/${fromFullName}/`,
+    `https://github.com/${toFullName}/`
+  )
+}
+
+export function listIssueCodePullRequestIds(
+  tenantId: string,
+  workItemId: string
+) {
+  return repository.listCodePullRequestIds(tenantId, workItemId)
 }

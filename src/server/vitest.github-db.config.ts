@@ -18,6 +18,7 @@ export default defineConfig({
     ...base.test,
     include: [
       'src/server/modules/external-work-items/__tests__/external-work-items.integration.test.ts',
+      'src/server/modules/code/__tests__/code.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

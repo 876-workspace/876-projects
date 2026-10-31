@@ -1,0 +1,327 @@
+import { isProjectsError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
+import { GitHubProviderError } from '../../providers/github/github-issues.js'
+import {
+  linkGitHubDevelopmentObject,
+  mergedPullRequestSchema,
+  SignedMergeRepositoryMismatchError,
+} from '../development-links/index.js'
+import { extractIssueIdentifiers } from '../development-links/issue-identifiers.js'
+import {
+  invalidateLinkedPullRequestChangeSetsForBranch,
+  pullRequestChangeSchema,
+  refreshLinkedIssuesFromWebhook,
+  refreshLinkedPullRequestChangeSets,
+} from '../external-work-items/index.js'
+import { pushEventSchema } from './code.ingress.js'
+import {
+  pullRequestSnapshotSchema,
+  storedCheckEventSchema,
+  storedCommentSchema,
+  storedDeploymentSchema,
+  storedInstallationRepositoriesSchema,
+  storedInstallationSchema,
+  storedRepositoryEventSchema,
+  storedReviewSchema,
+} from './code.events.js'
+import * as lifecycle from './code.lifecycle.js'
+import { reconcileDocsForSignedMerge } from './code.merge-reconciliation.js'
+import {
+  recordCheck,
+  recordComment,
+  recordDeployment,
+  recordPullRequest,
+  recordReview,
+} from './code.pull-requests.js'
+import * as repository from './code.repository.js'
+
+const log = getLogger('github-webhooks')
+
+type Receipt = Awaited<ReturnType<typeof repository.pendingWebhooks>>[number]
+type Connection = Awaited<
+  ReturnType<typeof repository.webhookConnections>
+>[number]
+
+/** Actions that can change the files a PR touches; the rest never need a scope refresh. */
+const SCOPE_ACTIONS = new Set([
+  'opened',
+  'reopened',
+  'synchronize',
+  'edited',
+  'closed',
+])
+
+function snapshotOf(payload: unknown) {
+  const stored =
+    payload && typeof payload === 'object' && 'codePullRequest' in payload
+      ? (payload as { codePullRequest: unknown }).codePullRequest
+      : undefined
+  const parsed = pullRequestSnapshotSchema.safeParse(stored)
+  return parsed.success ? parsed.data : undefined
+}
+
+function skipMismatch(connection: Connection) {
+  log.warn({
+    msg: 'Skipping signed event for a mismatched repository connection',
+    tenantId: connection.tenantId,
+    repositoryId: connection.repositoryId,
+  })
+}
+
+async function processPullRequestUpdated(receipt: Receipt) {
+  // Receipts queued before development linking may lack the new fields; they
+  // still refresh change sets, just without linking.
+  const changed = pullRequestChangeSchema.safeParse(receipt.payload)
+  const snapshot = snapshotOf(receipt.payload)
+  for (const connection of await repository.webhookConnections(
+    receipt.installationId,
+    receipt.githubRepositoryId
+  )) {
+    if (!changed.success || SCOPE_ACTIONS.has(changed.data.action))
+      await refreshLinkedPullRequestChangeSets(connection, receipt.payload)
+    if (!changed.success) continue
+    const pr = changed.data.pull_request
+    const action = changed.data.action
+    const trigger =
+      action === 'opened' || action === 'reopened'
+        ? ('development.pull-request.opened' as const)
+        : undefined
+    if (snapshot) {
+      try {
+        await recordPullRequest(connection, snapshot, {
+          mentions: pr.mentions,
+          trigger,
+        })
+      } catch (error) {
+        if (!(error instanceof SignedMergeRepositoryMismatchError)) throw error
+        skipMismatch(connection)
+      }
+      continue
+    }
+    await linkGitHubDevelopmentObject(connection, {
+      kind: 'pull-request',
+      url: pr.html_url,
+      externalId: String(pr.number),
+      label: pr.title ?? `PR #${pr.number}`,
+      state: action === 'closed' ? 'closed' : 'open',
+      branch: pr.head?.ref,
+      title: pr.title,
+      mentions: pr.mentions,
+      draft: pr.draft,
+      trigger,
+    })
+  }
+}
+
+async function processPush(receipt: Receipt) {
+  const parsed = pushEventSchema.safeParse(receipt.payload)
+  if (!parsed.success) return
+  const branch = parsed.data.ref.slice('refs/heads/'.length)
+  for (const connection of await repository.webhookConnections(
+    receipt.installationId,
+    receipt.githubRepositoryId
+  )) {
+    await invalidateLinkedPullRequestChangeSetsForBranch(connection, branch)
+    await linkGitHubDevelopmentObject(connection, {
+      kind: 'branch',
+      url: `https://github.com/${connection.fullName}/tree/${encodeURIComponent(branch)}`,
+      externalId: branch,
+      label: branch,
+      state: parsed.data.deleted ? 'closed' : 'open',
+      branch,
+    })
+    for (const commit of parsed.data.commits ?? []) {
+      if (!/^[a-f0-9]{40,64}$/i.test(commit.id)) continue
+      await linkGitHubDevelopmentObject(connection, {
+        kind: 'commit',
+        url: `https://github.com/${connection.fullName}/commit/${commit.id}`,
+        externalId: commit.id,
+        label: commit.title || commit.id,
+        branch,
+        mentions: commit.mentions ?? extractIssueIdentifiers(commit.message),
+      })
+    }
+  }
+}
+
+/** Returns true when generated Docs sections are pending and the receipt must retry. */
+async function processMerged(receipt: Receipt) {
+  let generatedPending = false
+  const snapshot = snapshotOf(receipt.payload)
+  // A signed merge is terminal evidence. It changes link state and reconciles
+  // Docs for explicitly linked Runs, never acceptance or Run completion.
+  for (const connection of await repository.webhookConnections(
+    receipt.installationId,
+    receipt.githubRepositoryId
+  )) {
+    // A stale fullName (repository rename) or a foreign tenant connection must
+    // not block the connections that do own this PR: mismatch skips one
+    // connection, every other throw keeps the receipt retryable.
+    try {
+      const merged = mergedPullRequestSchema.parse(receipt.payload)
+      const pr = merged.pull_request
+      if (snapshot) {
+        await recordPullRequest(connection, snapshot, {
+          mentions: pr.mentions,
+          trigger: 'development.pull-request.merged',
+        })
+      } else {
+        await linkGitHubDevelopmentObject(connection, {
+          kind: 'pull-request',
+          url: pr.html_url,
+          externalId: String(pr.number),
+          label: pr.title ?? `PR #${pr.number}`,
+          state: 'merged',
+          branch: pr.head.ref,
+          title: pr.title,
+          mentions: pr.mentions,
+          draft: pr.draft,
+          trigger: 'development.pull-request.merged',
+        })
+      }
+      const pending = await reconcileDocsForSignedMerge(
+        connection,
+        receipt.payload
+      )
+      generatedPending = pending || generatedPending
+    } catch (error) {
+      if (!(error instanceof SignedMergeRepositoryMismatchError)) throw error
+      skipMismatch(connection)
+    }
+  }
+  return generatedPending
+}
+
+async function forEachConnection(
+  receipt: Receipt,
+  action: (connection: Connection) => Promise<unknown>
+) {
+  for (const connection of await repository.webhookConnections(
+    receipt.installationId,
+    receipt.githubRepositoryId
+  )) {
+    try {
+      await action(connection)
+    } catch (error) {
+      if (!(error instanceof SignedMergeRepositoryMismatchError)) throw error
+      skipMismatch(connection)
+    }
+  }
+}
+
+async function processReceipt(receipt: Receipt) {
+  switch (receipt.eventKind) {
+    case 'pull-request-updated':
+      return processPullRequestUpdated(receipt)
+    case 'push-updated':
+      return processPush(receipt)
+    case 'pull-request-review': {
+      const parsed = storedReviewSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await forEachConnection(receipt, (connection) =>
+          recordReview(connection, parsed.data)
+        )
+      return
+    }
+    case 'check': {
+      const parsed = storedCheckEventSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await forEachConnection(receipt, (connection) =>
+          recordCheck(connection, parsed.data.check)
+        )
+      return
+    }
+    case 'deployment-status': {
+      const parsed = storedDeploymentSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await forEachConnection(receipt, (connection) =>
+          recordDeployment(connection, parsed.data.deployment)
+        )
+      return
+    }
+    case 'installation': {
+      const parsed = storedInstallationSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await lifecycle.applyInstallationEvent(
+          receipt.installationId,
+          parsed.data
+        )
+      return
+    }
+    case 'installation-repositories': {
+      const parsed = storedInstallationRepositoriesSchema.safeParse(
+        receipt.payload
+      )
+      if (parsed.success)
+        await lifecycle.applyInstallationRepositories(
+          receipt.installationId,
+          parsed.data
+        )
+      return
+    }
+    case 'repository': {
+      const parsed = storedRepositoryEventSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await lifecycle.applyRepositoryEvent(
+          receipt.installationId,
+          receipt.githubRepositoryId,
+          parsed.data
+        )
+      return
+    }
+    case 'pull-request-comment': {
+      const parsed = storedCommentSchema.safeParse(receipt.payload)
+      if (parsed.success)
+        await forEachConnection(receipt, (connection) =>
+          recordComment(connection, parsed.data)
+        )
+      return
+    }
+    case 'issue-comment':
+      // Receipt-only: nothing is read or stored from comments in this domain.
+      return
+    default:
+      return refreshLinkedIssuesFromWebhook(
+        receipt.installationId,
+        receipt.githubRepositoryId,
+        receipt.externalId
+      )
+  }
+}
+
+/**
+ * Claims and processes a bounded batch. Provider failures leave the receipt
+ * pending with backoff; any other failure also retries and then surfaces.
+ */
+export async function processPendingWebhooks() {
+  let processed = 0
+  for (const receipt of await repository.pendingWebhooks()) {
+    if (!(await repository.claimWebhook(receipt.deliveryId))) continue
+    try {
+      // Retention clears payloads; there is nothing left to apply.
+      if (receipt.eventKind === 'pull-request-merged' && receipt.payload) {
+        if (await processMerged(receipt)) {
+          await repository.retryWebhook(
+            receipt.deliveryId,
+            receipt.attempts + 1
+          )
+          continue
+        }
+      } else if (
+        receipt.payload !== null ||
+        receipt.eventKind === 'issues' ||
+        receipt.eventKind === 'issue-comment'
+      ) {
+        await processReceipt(receipt)
+      }
+      await repository.completeWebhook(receipt.deliveryId)
+      processed++
+    } catch (error) {
+      await repository.retryWebhook(receipt.deliveryId, receipt.attempts + 1)
+      if (!(error instanceof GitHubProviderError)) throw error
+    }
+  }
+  return processed
+}
+
+export { isProjectsError }

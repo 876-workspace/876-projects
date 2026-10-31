@@ -36,6 +36,10 @@ export const config = api
           schedule: '0 7 * * *',
         },
         {
+          path: '/internal/github/webhooks/retention',
+          schedule: '30 7 * * *',
+        },
+        {
           path: '/internal/agent-artifact-retention',
           schedule: '0 8 * * *',
         },

@@ -8,6 +8,7 @@ import { createProjectTeamsResource } from './resources/project-teams.js'
 import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
 import { createGuidanceResource } from './resources/guidance.js'
+import { createCodeResource } from './resources/code.js'
 import { createExternalWorkItemsResource } from './resources/external-work-items.js'
 import { createSoftwareResource } from './resources/software.js'
 import { createDocsResource } from './resources/docs.js'
@@ -89,6 +90,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     captures: createCapturesResource(runtime),
     developmentLinks: createDevelopmentLinksResource(runtime),
     externalWorkItems: createExternalWorkItemsResource(runtime),
+    code: createCodeResource(runtime),
     delivery: createDeliveryResource(runtime),
     runs: createDeliveryResource(runtime, 'runs'),
     agentSessions: createAgentSessionsResource(runtime),

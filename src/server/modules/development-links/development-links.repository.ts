@@ -92,6 +92,7 @@ type PrismaDevelopmentLinkRow = {
   runId: string | null
   executionId: string | null
   repositoryId: string | null
+  codePullRequestId: string | null
   metadata: Prisma.JsonValue | null
   createdAt: bigint
   updatedAt: bigint
@@ -260,6 +261,9 @@ export async function upsertGitHub(
         label: params.label,
         state: params.state,
         repositoryId: params.repositoryId,
+        ...(params.codePullRequestId !== undefined
+          ? { codePullRequestId: params.codePullRequestId }
+          : {}),
         metadata: toInputJson(params.metadata),
         updatedAt: params.updatedAt,
       },
@@ -304,4 +308,54 @@ export async function update(
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
   await prisma.workItemDevelopmentLink.delete({ where: { id, tenantId } })
+}
+
+/** Point every PR link of one repository at its Code domain state. */
+export async function attachCodePullRequest(
+  tenantId: string,
+  repositoryId: string,
+  url: string,
+  codePullRequestId: string
+) {
+  const updated = await prisma.workItemDevelopmentLink.updateMany({
+    where: {
+      tenantId,
+      repositoryId,
+      kind: 'pull-request',
+      url,
+      NOT: { codePullRequestId },
+    },
+    data: { codePullRequestId },
+  })
+  return updated.count
+}
+
+/** Keep stored GitHub URLs resolvable after a repository rename or transfer. */
+export async function rewriteRepositoryUrls(
+  tenantId: string,
+  repositoryId: string,
+  fromPrefix: string,
+  toPrefix: string
+) {
+  return prisma.$executeRaw`
+    UPDATE work_item_development_links
+    SET url = ${toPrefix} || substr(url, ${fromPrefix.length + 1})
+    WHERE tenant_id = ${tenantId}
+      AND repository_id = ${repositoryId}
+      AND starts_with(url, ${fromPrefix})`
+}
+
+export async function listCodePullRequestIds(
+  tenantId: string,
+  workItemId: string
+) {
+  const rows = await prisma.workItemDevelopmentLink.findMany({
+    where: { tenantId, workItemId, codePullRequestId: { not: null } },
+    select: { codePullRequestId: true },
+    distinct: ['codePullRequestId'],
+    take: 50,
+  })
+  return rows.flatMap((row) =>
+    row.codePullRequestId ? [row.codePullRequestId] : []
+  )
 }

@@ -127,17 +127,33 @@ cross-repository references use owner/repository names. PR development links rem
 
 ## Inbound webhooks
 
-`POST /webhooks/github` verifies HMAC over raw bytes before parsing. Signed issue
-payloads enqueue only installation/repository/issue IDs under the GitHub delivery
-ID; comments are not mirrored. Durable receipts deduplicate deliveries and lease
-processing to one worker. `/internal/github/webhooks/process` accepts platform
-credentials or `CRON_SECRET`; the existing Vercel cron processes small bounded batches.
+The Code module (`src/server/modules/code`) owns GitHub ingress. `POST /webhooks/github`
+verifies HMAC over raw bytes in constant time before parsing, rejects oversized
+(over 1 MiB) and malformed payloads, and acknowledges unknown event kinds with 202
+without a receipt. Accepted events: `issues`, `pull_request`, `push`, `create`,
+`delete`, `installation`, `installation_repositories`, `repository`,
+`pull_request_review`, `pull_request_review_comment`, `check_run`, `check_suite`,
+`deployment_status` and `issue_comment`. Facts are extracted at receipt, so PR bodies,
+commit messages, review text and comment text are never queued or stored; only
+identifiers, states, logins, ids and timestamps are. Issue payloads enqueue only
+installation/repository/issue IDs; comments on plain issues are receipt-only.
 
-Workers resolve workspace-authorized connections and fetch current remote state,
-so out-of-order payloads do not reverse truth. Snapshots reject stale timestamps.
-Transient provider failures retain receipts with bounded exponential backoff.
-Unlinked external issues never automatically create Projects work items. Snapshot
-refreshes generate activity only when metadata changes.
+Durable receipts deduplicate deliveries and lease processing to one worker.
+`/internal/github/webhooks/process` accepts platform credentials or `CRON_SECRET`;
+`/internal/github/webhooks/retention` deletes processed receipts older than 30 days
+and clears older payloads. Pull request state is one `CodePullRequest` per repository
+and number, written by the same functions for webhooks and
+`POST .../code/repositories/:repositoryId/pull-requests/:number/reconcile`. An event
+older than the stored `pull_request.updated_at` is skipped, merged is sticky, and
+check events change the rollup only for the stored head SHA. Installation removal or
+suspension and repository removal retain links and history and block provider writes
+with `projects/github-integration-removed`. Repository renames rewrite stored link URLs.
+
+Workers resolve workspace-authorized connections and, for issue events, fetch current
+remote state, so out-of-order payloads do not reverse truth. Snapshots reject stale
+timestamps. Transient provider failures retain receipts with bounded exponential
+backoff. Unlinked external issues never automatically create Projects work items.
+Snapshot refreshes generate activity only when metadata changes.
 
 ## Verification and rollout
 
