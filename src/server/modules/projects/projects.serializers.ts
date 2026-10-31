@@ -24,8 +24,12 @@ export type ProjectRow = {
   leadMembershipId: string | null
   status: string
   health: string
+  priority: string
   startDate: bigint | number | null
   targetDate: bigint | number | null
+  startDatePrecision: string
+  targetDatePrecision: string
+  revision: number
   nextIssueNumber: number
   customerId: string | null
   defaultWorkItemTypeId: string | null
@@ -59,8 +63,12 @@ export type SerializedProject = {
   leadMembershipId: string | null
   status: string
   health: string
+  priority: string
   startDate: number | null
   targetDate: number | null
+  startDatePrecision: string
+  targetDatePrecision: string
+  revision: number
   nextIssueNumber: number
   customerId: string | null
   defaultWorkItemTypeId: string | null
@@ -121,8 +129,12 @@ export function serializeProject(
     leadMembershipId: row.leadMembershipId,
     status: row.status,
     health: row.health,
+    priority: row.priority,
     startDate: nullableFromDbUnixSeconds(row.startDate),
     targetDate: nullableFromDbUnixSeconds(row.targetDate),
+    startDatePrecision: row.startDatePrecision,
+    targetDatePrecision: row.targetDatePrecision,
+    revision: row.revision,
     nextIssueNumber: row.nextIssueNumber,
     customerId: row.customerId,
     defaultWorkItemTypeId: row.defaultWorkItemTypeId,

@@ -213,7 +213,7 @@ async function materializeIntoProject(params: {
       slug,
       description: settings.description ?? null,
       status: settings.status ?? 'planned',
-      health: settings.health ?? 'on-track',
+      health: settings.health ?? 'no-signal',
       startDate: params.startDate,
       targetDate: planTargetDate(planned.plan),
       defaultWorkItemTypeId: null,

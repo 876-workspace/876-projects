@@ -1,0 +1,161 @@
+import type { ProjectProgress } from '@876/projects/project-progress'
+import { prisma } from '../../db/index.js'
+import { getError } from '../../http/errors.js'
+import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import * as customFields from '../custom-fields/index.js'
+import * as labels from '../labels/index.js'
+import * as tenants from '../tenants/index.js'
+import { getProjectProgress } from './project-progress.service.js'
+import * as repository from './projects.repository.js'
+import {
+  serializeProject,
+  type SerializedProject,
+} from './projects.serializers.js'
+
+/** Every array in the overview is capped; `totals` carries the real counts. */
+export const OVERVIEW_LIMITS = {
+  teams: 20,
+  members: 20,
+  collaborators: 20,
+  labels: 20,
+  recentActivity: 10,
+} as const
+
+export type ProjectOverview = {
+  object: 'projects.project-overview'
+  schemaVersion: 1
+  project: SerializedProject
+  teams: {
+    teamId: string
+    key: string
+    name: string
+    role: 'lead' | 'contributor'
+  }[]
+  members: { userId: string; role: string }[]
+  collaborators: { membershipId: string; role: string }[]
+  labels: labels.SerializedLabel[]
+  progress: ProjectProgress
+  recentActivity: {
+    id: string
+    eventType: string
+    actorType: string
+    actorId: string | null
+    metadata: Record<string, unknown>
+    createdAt: number
+  }[]
+  totals: {
+    teams: number
+    members: number
+    collaborators: number
+    labels: number
+  }
+}
+
+/**
+ * One Project's coordination dashboard in a fixed number of queries, however
+ * many Teams, members, Labels, Issues or Runs exist. Teams that are not open
+ * are counted in `totals` but not named here; the Teams route applies the
+ * per-caller visibility rules the overview cannot.
+ */
+export async function getProjectOverview(
+  organizationId: string,
+  projectId: string
+) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const row = await repository.retrieve(tenant.id, projectId)
+  if (!row) return { data: null, error: getError('projects/project-not-found') }
+  const tenantId = tenant.id
+
+  const [
+    values,
+    teams,
+    teamTotal,
+    members,
+    memberTotal,
+    collaborators,
+    collaboratorTotal,
+    entityLabels,
+    activity,
+    progress,
+  ] = await Promise.all([
+    customFields.listCustomFieldValuesForTenant(tenantId, row.id),
+    prisma.projectTeam.findMany({
+      where: {
+        tenantId,
+        projectId: row.id,
+        team: { is: { accessMode: 'open' } },
+      },
+      select: {
+        teamId: true,
+        role: true,
+        team: { select: { key: true, name: true } },
+      },
+      orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: OVERVIEW_LIMITS.teams,
+    }),
+    prisma.projectTeam.count({ where: { tenantId, projectId: row.id } }),
+    prisma.projectMember.findMany({
+      where: { projectId: row.id },
+      select: { userId: true, role: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: OVERVIEW_LIMITS.members,
+    }),
+    prisma.projectMember.count({ where: { projectId: row.id } }),
+    prisma.projectCollaborator.findMany({
+      where: { tenantId, projectId: row.id },
+      select: { membershipId: true, role: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: OVERVIEW_LIMITS.collaborators,
+    }),
+    prisma.projectCollaborator.count({
+      where: { tenantId, projectId: row.id },
+    }),
+    labels.listEntityLabels(
+      tenantId,
+      'project',
+      row.id,
+      OVERVIEW_LIMITS.labels
+    ),
+    prisma.activityEvent.findMany({
+      where: { tenantId, entityType: 'project', entityId: row.id },
+      orderBy: [{ createdAt: 'desc' }, { ordinal: 'desc' }],
+      take: OVERVIEW_LIMITS.recentActivity,
+    }),
+    getProjectProgress(tenantId, row.id, { verifiedOwned: true }),
+  ])
+
+  return {
+    data: {
+      object: 'projects.project-overview',
+      schemaVersion: 1,
+      project: serializeProject(row, undefined, values),
+      teams: teams.map((entry) => ({
+        teamId: entry.teamId,
+        key: entry.team.key,
+        name: entry.team.name,
+        role: entry.role as 'lead' | 'contributor',
+      })),
+      members,
+      collaborators,
+      labels: entityLabels.labels,
+      progress: progress!,
+      recentActivity: activity.map((event) => ({
+        id: event.id,
+        eventType: event.eventType,
+        actorType: event.actorType,
+        actorId: event.actorId,
+        metadata: event.metadata as Record<string, unknown>,
+        createdAt: fromDbUnixSeconds(event.createdAt),
+      })),
+      totals: {
+        teams: teamTotal,
+        members: memberTotal,
+        collaborators: collaboratorTotal,
+        labels: entityLabels.total,
+      },
+    } satisfies ProjectOverview,
+    error: null,
+  }
+}

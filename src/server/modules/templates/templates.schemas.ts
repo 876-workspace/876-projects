@@ -137,7 +137,9 @@ export const templateProjectSettingsSchema = z
     status: z
       .enum(['planned', 'active', 'paused', 'completed', 'canceled'])
       .optional(),
-    health: z.enum(['on-track', 'at-risk', 'off-track']).optional(),
+    health: z
+      .enum(['no-signal', 'on-track', 'at-risk', 'off-track'])
+      .optional(),
     billingMethod: templateBillingMethodSchema.optional(),
     currency: z.string().trim().min(3).max(3).optional(),
     fixedFeeAmount: z.number().int().min(0).nullable().optional(),

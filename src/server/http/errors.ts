@@ -861,6 +861,19 @@ export const PROJECTS_ERRORS = {
     message: 'The current Project lead must remain a lead collaborator.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/project-revision-conflict': {
+    message: 'This project changed while it was being edited. Reload it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-team-has-open-issues': {
+    message:
+      'This Team still has open Issues in the Project. Move or close them before removing the Team.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/invalid-project-lead': {
+    message: 'The Project lead must be an active workspace member.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/invalid-request': {
     message: 'The request could not be processed.',
     httpStatus: 400 as HttpStatusCode,

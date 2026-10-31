@@ -1,17 +1,43 @@
 import type { Request, Response } from 'express'
 
+import { getError } from '../../http/errors.js'
+
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import { getSessionUserId } from '../../http/session-auth.js'
+import * as labels from '../labels/index.js'
+import * as tenants from '../tenants/index.js'
+import type { ProjectActor } from './project-activity.js'
+import { getProjectOverview } from './project-overview.service.js'
+import {
+  getProjectProgress,
+  getProjectProgressDrilldown,
+  getProjectProgressHistory,
+} from './project-progress.service.js'
 import {
   addMemberBodySchema,
   createProjectBodySchema,
   listProjectsQuerySchema,
   memberParamsSchema,
   organizationParamsSchema,
+  progressDrilldownQuerySchema,
+  progressHistoryQuerySchema,
+  progressParamsSchema,
+  projectLabelsBodySchema,
   projectParamsSchema,
   updateProjectBodySchema,
 } from './projects.schemas.js'
 import * as service from './projects.service.js'
 import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
+
+/** Session Users act as themselves; trusted callers may attest an agent or system actor. */
+function actorOf(req: Request, res: Response): ProjectActor {
+  const userId = getSessionUserId(res)
+  if (userId) return { type: 'user', id: userId }
+  const type = req.header('x-issue-actor-type')
+  if (type === 'agent' || type === 'system')
+    return { type, id: req.header('x-issue-actor-id')?.trim() || null }
+  return { type: 'system', id: null }
+}
 
 export async function backfillIdentities(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
@@ -52,14 +78,19 @@ export async function update(req: Request, res: Response) {
   const result = await service.update(
     params.organizationId,
     params.projectId,
-    body
+    body,
+    actorOf(req, res)
   )
   return sendProjectsResult(res, result)
 }
 
 export async function remove(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const result = await service.remove(params.organizationId, params.projectId)
+  const result = await service.remove(
+    params.organizationId,
+    params.projectId,
+    actorOf(req, res)
+  )
   return sendProjectsResult(res, result)
 }
 
@@ -82,7 +113,8 @@ export async function addMember(req: Request, res: Response) {
   const result = await service.addMember(
     params.organizationId,
     params.projectId,
-    body
+    body,
+    actorOf(req, res)
   )
   return sendProjectsResult(res, result, 201)
 }
@@ -92,7 +124,128 @@ export async function removeMember(req: Request, res: Response) {
   const result = await service.removeMember(
     params.organizationId,
     params.projectId,
-    params.userId
+    params.userId,
+    actorOf(req, res)
   )
   return sendProjectsResult(res, result)
+}
+
+async function ownedProject(organizationId: string, projectId: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { tenantId: null, error: getError('projects/tenant-not-found') }
+  return { tenantId: tenant.id, error: null }
+}
+
+export async function overview(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await getProjectOverview(params.organizationId, params.projectId)
+  )
+}
+
+export async function progress(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  const data = await getProjectProgress(owner.tenantId, params.projectId)
+  return sendProjectsResult(
+    res,
+    data
+      ? { data, error: null }
+      : { data: null, error: getError('projects/project-not-found') }
+  )
+}
+
+export async function progressDrilldown(req: Request, res: Response) {
+  const params = progressParamsSchema.parse(req.params)
+  const query = progressDrilldownQuerySchema.parse(req.query)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  return sendProjectsResult(
+    res,
+    await getProjectProgressDrilldown(
+      owner.tenantId,
+      params.projectId,
+      params.dimension,
+      query.bucket,
+      query.limit
+    )
+  )
+}
+
+export async function progressHistory(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = progressHistoryQuerySchema.parse(req.query)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  return sendProjectsResult(
+    res,
+    await getProjectProgressHistory(
+      owner.tenantId,
+      params.projectId,
+      query.days
+    )
+  )
+}
+
+export async function listLabels(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  if (!(await service.projectExists(owner.tenantId, params.projectId)))
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/project-not-found'),
+    })
+  const { labels: items, total } = await labels.listEntityLabels(
+    owner.tenantId,
+    'project',
+    params.projectId
+  )
+  return sendProjectsList(
+    res,
+    {
+      data: { items, hasMore: total > items.length, totalCount: total },
+      error: null,
+    },
+    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/labels`
+  )
+}
+
+export async function setLabels(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = projectLabelsBodySchema.parse(req.body)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  if (!(await service.projectExists(owner.tenantId, params.projectId)))
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/project-not-found'),
+    })
+  const result = await labels.setEntityLabels(
+    owner.tenantId,
+    'project',
+    params.projectId,
+    body.labelIds
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  return sendProjectsList(
+    res,
+    {
+      data: {
+        items: result.data,
+        hasMore: false,
+        totalCount: result.data.length,
+      },
+      error: null,
+    },
+    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/labels`
+  )
 }

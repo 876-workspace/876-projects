@@ -30,6 +30,8 @@ export const ENTITY_PREFIXES = {
   externalPublication: 'extpub_',
   comment: 'cmt_',
   issueEvent: 'isev_',
+  activityEvent: 'act_',
+  entityLabel: 'elbl_',
   workItemType: 'wit_',
   workflowState: 'wfs_',
   goal: 'ms_',
