@@ -26,6 +26,8 @@ export const ENTITY_PREFIXES = {
   label: 'lbl_',
   capture: 'cap_',
   developmentLink: 'devl_',
+  developmentLinkSuppression: 'dlsp_',
+  developmentLinkback: 'dlbk_',
   externalWorkItem: 'extwi_',
   externalPublication: 'extpub_',
   codePullRequest: 'cpr_',

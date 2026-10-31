@@ -1,9 +1,13 @@
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
-import { extractIssueIdentifiers } from './issue-identifiers.js'
+import {
+  combineReferences,
+  referencesFromBranch,
+  referencesFromTitle,
+  type DevelopmentReference,
+} from './magic-words.js'
 
 export type GitHubDevelopmentObject = {
   kind: 'branch' | 'pull-request' | 'commit'
@@ -13,14 +17,28 @@ export type GitHubDevelopmentObject = {
   state?: 'open' | 'merged' | 'closed'
   branch?: string
   title?: string
-  /** Issue identifiers extracted from the PR body or commit message on receipt; the raw text is never queued. */
-  mentions?: readonly string[]
+  /** Body and commit references parsed at receipt; raw text is never queued. */
+  references?: readonly DevelopmentReference[]
   draft?: boolean
   /** Code domain PR row this link reads provider state from. */
   codePullRequestId?: string
-  /** Set only when the provider action itself opened or merged a PR, so automations fire once. */
-  trigger?:
-    'development.pull-request.opened' | 'development.pull-request.merged'
+  /** Fired once, when this call first creates the link. */
+  triggerOnCreate?:
+    'development.branch.created' | 'development.commit.default-branch'
+  deliveryId?: string
+}
+
+/** References for one object: branches and titles are parsed here, bodies at receipt. */
+export function referencesForObject(object: GitHubDevelopmentObject) {
+  const supplied = object.references ?? []
+  if (object.kind === 'commit') return combineReferences(supplied)
+  if (object.kind === 'branch')
+    return combineReferences(referencesFromBranch(object.branch))
+  return combineReferences([
+    ...referencesFromBranch(object.branch),
+    ...referencesFromTitle(object.title),
+    ...supplied,
+  ])
 }
 
 /** Process only objects from a verified repository connection, never issue-read traffic. */
@@ -30,25 +48,44 @@ export async function linkGitHubDevelopmentObject(
 ): Promise<number> {
   const prefix = `https://github.com/${connection.fullName}/`
   if (!object.url.startsWith(prefix)) return 0
+  const references = referencesForObject(object)
+  if (references.length === 0) return 0
   const organizationId = await tenants.resolveOrganizationId(
     connection.tenantId
   )
   if (!organizationId) return 0
-  const identifiers = extractIssueIdentifiers(
-    object.branch,
-    object.title,
-    ...(object.mentions ?? [])
+  const matches = await repository.resolveIssuesByIdentifiers(
+    connection.tenantId,
+    references.map((reference) => reference.identifier)
+  )
+  const resolved = references.flatMap((reference) => {
+    const issue = matches.get(reference.identifier)
+    return issue ? [{ reference, issue }] : []
+  })
+  const suppressed = await repository.listSuppressedWorkItems(
+    connection.tenantId,
+    object.kind,
+    object.externalId,
+    resolved.map(({ issue }) => issue.id)
   )
   let linked = 0
-  for (const identifier of identifiers) {
-    const issue = await issues.retrieve(organizationId, identifier)
-    if (issue.error !== null) continue
+  for (const { reference, issue } of resolved) {
+    if (reference.tier === 'skip') {
+      await repository.deleteAutomaticLink(
+        connection.tenantId,
+        issue.id,
+        object.kind,
+        object.externalId
+      )
+      continue
+    }
+    if (suppressed.has(issue.id)) continue
     const now = toDbUnixSeconds(nowUnixSeconds())
     await repository.upsertGitHub(
       {
         id: generateId('developmentLink'),
         tenantId: connection.tenantId,
-        workItemId: issue.data.id,
+        workItemId: issue.id,
         kind: object.kind,
         url: object.url,
         externalId: object.externalId,
@@ -60,6 +97,8 @@ export async function linkGitHubDevelopmentObject(
         ...(object.codePullRequestId
           ? { codePullRequestId: object.codePullRequestId }
           : {}),
+        tier: reference.tier,
+        referenceSource: reference.source,
         metadata: {
           source: 'github-webhook',
           ...(object.draft !== undefined ? { draft: object.draft } : {}),
@@ -68,7 +107,25 @@ export async function linkGitHubDevelopmentObject(
         updatedAt: now,
       },
       organizationId,
-      object.trigger
+      {
+        onCreate: (link) =>
+          object.triggerOnCreate
+            ? {
+                trigger: object.triggerOnCreate,
+                payload: {
+                  issueId: issue.id,
+                  projectId: issue.projectId,
+                  teamId: issue.teamId,
+                  repositoryId: connection.repositoryId,
+                  developmentLinkId: link.id,
+                  url: object.url,
+                  tier: reference.tier,
+                  sourceBranch: object.branch ?? null,
+                  deliveryId: object.deliveryId ?? null,
+                },
+              }
+            : undefined,
+      }
     )
     linked++
   }
@@ -108,4 +165,75 @@ export function listIssueCodePullRequestIds(
   workItemId: string
 ) {
   return repository.listCodePullRequestIds(tenantId, workItemId)
+}
+
+export type PullRequestTrigger =
+  | 'development.pull-request.drafted'
+  | 'development.pull-request.opened'
+  | 'development.pull-request.ready'
+  | 'development.pull-request.review-requested'
+  | 'development.pull-request.approved'
+  | 'development.pull-request.changes-requested'
+  | 'development.pull-request.ready-for-merge'
+  | 'development.pull-request.checks-passed'
+  | 'development.pull-request.checks-failed'
+  | 'development.pull-request.merged'
+  | 'development.pull-request.closed'
+
+/**
+ * Appends one outbox event per linked Issue and trigger. The payload carries
+ * only identifiers and branch names, never PR text. Tier gating and the
+ * final-PR gate are decided later, against current state.
+ */
+export async function emitPullRequestTriggers(
+  connection: { tenantId: string; repositoryId: string },
+  pullRequest: {
+    id: string
+    number: number
+    url: string
+    draft: boolean
+    baseBranch: string | null
+    headBranch: string | null
+  },
+  triggers: readonly PullRequestTrigger[],
+  options: {
+    deliveryId?: string
+    actor?: { githubUserId?: string | null; userId?: string | null }
+  } = {}
+) {
+  if (triggers.length === 0) return 0
+  const organizationId = await tenants.resolveOrganizationId(
+    connection.tenantId
+  )
+  if (!organizationId) return 0
+  const links = await repository.listPullRequestIssueLinks(
+    connection.tenantId,
+    pullRequest.id
+  )
+  const events = links.flatMap((link) =>
+    triggers.map((trigger) => ({
+      trigger,
+      workItemId: link.workItemId,
+      payload: {
+        organizationId,
+        issueId: link.workItemId,
+        projectId: link.workItem.projectId,
+        teamId: link.workItem.teamId,
+        repositoryId: connection.repositoryId,
+        developmentLinkId: link.id,
+        codePullRequestId: pullRequest.id,
+        pullRequestNumber: pullRequest.number,
+        url: pullRequest.url,
+        tier: link.tier,
+        targetBranch: pullRequest.baseBranch,
+        sourceBranch: pullRequest.headBranch,
+        draft: pullRequest.draft,
+        deliveryId: options.deliveryId ?? null,
+        actorGithubUserId: options.actor?.githubUserId ?? null,
+        actorUserId: options.actor?.userId ?? null,
+      },
+    }))
+  )
+  await repository.appendDevelopmentEvents(connection.tenantId, events)
+  return events.length
 }

@@ -233,6 +233,9 @@ export async function upsert(
       runId: params.runId,
       executionId: params.executionId,
       repositoryId: params.repositoryId,
+      ...(params.referenceSource
+        ? { tier: params.tier ?? null, referenceSource: params.referenceSource }
+        : {}),
       metadata: toInputJson(params.metadata),
       updatedAt: params.updatedAt,
     },
@@ -541,6 +544,7 @@ export async function update(
     executionId?: string | null
     repositoryId?: string | null
     metadata?: Record<string, unknown> | null
+    tier?: string | null
     updatedAt: bigint
   }
 ): Promise<DevelopmentLinkRow> {
