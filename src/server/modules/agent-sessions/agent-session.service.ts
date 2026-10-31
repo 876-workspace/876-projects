@@ -768,7 +768,9 @@ export async function start(
 export function retrieve(organizationId: string, id: string) {
   return execute(organizationId, async (tx, tenantId) => {
     await repository.reconcile(tx, tenantId, now())
-    return mapped(tx, tenantId, id)
+    const row = await repository.retrieve(tx, tenantId, id)
+    if (!row) return fail('agent-sessions/not-found')
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 
@@ -856,7 +858,7 @@ export function update(
         input.tasks,
         timestamp
       )
-    return mapped(tx, tenantId, id)
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 export function end(
@@ -984,7 +986,7 @@ export function end(
           updatedAt: timestamp,
         },
       })
-    return mapped(tx, tenantId, id)
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 export function list(
