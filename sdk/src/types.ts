@@ -625,6 +625,7 @@ export const developmentLinkSchema = z.object({
   runId: z.string().nullable(),
   executionId: z.string().nullable().default(null),
   repositoryId: z.string().nullable(),
+  codePullRequestId: z.string().nullable().default(null),
   metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),

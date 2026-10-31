@@ -191,6 +191,7 @@ describe('client / runtime', () => {
       'capacity',
       'captures',
       'clientGrants',
+      'code',
       'comments',
       'customFieldValues',
       'customFields',
