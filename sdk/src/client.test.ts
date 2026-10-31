@@ -210,6 +210,7 @@ describe('client / runtime', () => {
       'guidance',
       'homeDashboard',
       'host',
+      'initiatives',
       'issueDependencies',
       'issueRelations',
       'issues',

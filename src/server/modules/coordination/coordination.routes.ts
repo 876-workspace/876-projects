@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './coordination.controller.js'
@@ -12,9 +12,24 @@ const edit = requireInternalKeyOrSession({
   permission: 'projects.edit',
 })
 
-/** Mounted at /projects/:projectId/updates. */
-export function createStatusUpdatesRouter(): Router {
+/**
+ * Marks the subject type for the shared controllers. An Initiative router is
+ * mounted with the same `:projectId` segment name; it then carries the
+ * Initiative id or slug.
+ */
+function subjectType(type: 'project' | 'initiative'): RequestHandler {
+  return (_req, res, next) => {
+    res.locals.coordinationSubjectType = type
+    next()
+  }
+}
+
+/** Mounted at /projects/:projectId/updates or /initiatives/:projectId/updates. */
+export function createStatusUpdatesRouter(
+  type: 'project' | 'initiative' = 'project'
+): Router {
   const router = Router({ mergeParams: true })
+  router.use(subjectType(type))
   router.get('/', view, controller.listUpdates)
   router.post('/', edit, controller.createUpdate)
   router.get('/:updateId', view, controller.retrieveUpdate)
@@ -31,9 +46,12 @@ export function createStatusUpdatesRouter(): Router {
   return router
 }
 
-/** Mounted at /projects/:projectId/resources. */
-export function createResourcePinsRouter(): Router {
+/** Mounted at /projects/:projectId/resources or /initiatives/:projectId/resources. */
+export function createResourcePinsRouter(
+  type: 'project' | 'initiative' = 'project'
+): Router {
   const router = Router({ mergeParams: true })
+  router.use(subjectType(type))
   router.get('/', view, controller.listResources)
   router.post('/', edit, controller.createResource)
   router.patch('/:pinId', edit, controller.updateResource)

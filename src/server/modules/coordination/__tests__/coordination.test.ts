@@ -18,6 +18,15 @@ const { tenantsMod, projectsMod, portalMod, repository } = vi.hoisted(() => ({
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../portal/index.js', () => portalMod)
+vi.mock('../../initiatives/index.js', () => ({
+  resolveInitiative: vi.fn(async (_tenantId: string, ref: string) =>
+    ref === 'ini_1' ? { id: 'ini_1' } : null
+  ),
+  setHealth: vi.fn(),
+  recordUpdatePublished: vi.fn(),
+  getInitiativeRollup: vi.fn(),
+  isProjectAttached: vi.fn(),
+}))
 vi.mock('../../issues/index.js', () => ({ resolveIssue: vi.fn() }))
 vi.mock('../../work-structure/index.js', () => ({ resolveGoalById: vi.fn() }))
 vi.mock('../../discussions/index.js', () => ({
@@ -82,10 +91,15 @@ describe('resolveSubject', () => {
     expect(projectsMod.resolveProject).toHaveBeenCalledWith('ten_a', 'prj_a')
   })
 
-  it('returns a typed not-supported error for initiatives', async () => {
+  it('resolves an Initiative subject without a Project id', async () => {
     const result = await resolveSubject('ten_a', 'initiative', 'ini_1')
-    expect(result.error?.code).toBe('projects/subject-not-supported')
-    expect(result.error?.httpStatus).toBe(422)
+    expect(result.subject).toEqual({
+      type: 'initiative',
+      id: 'ini_1',
+      projectId: null,
+    })
+    const missing = await resolveSubject('ten_a', 'initiative', 'ini_x')
+    expect(missing.error?.code).toBe('projects/initiative-not-found')
   })
 })
 
@@ -128,25 +142,47 @@ describe('saved view validation', () => {
     expect(bad.error?.code).toBe('projects/invalid-request')
   })
 
-  it('does not support initiative views yet', async () => {
-    const bySubject = await views.createView(
-      'org_a',
-      { ...base, subjectType: 'initiative', filters: { v: 1 } },
-      alice
-    )
-    expect(bySubject.error?.code).toBe('projects/subject-not-supported')
-    const byScope = await views.createView(
+  it('accepts initiative views with the extended filters', async () => {
+    const ok = await views.createView(
       'org_a',
       {
-        subjectType: 'project',
-        scopeType: 'initiative',
-        scopeId: 'ini_1',
-        name: 'V',
-        filters: { v: 1 },
+        ...base,
+        subjectType: 'initiative',
+        filters: {
+          v: 1,
+          status: ['active'],
+          priority: ['high'],
+          labelId: ['l'],
+        },
       },
       alice
     )
-    expect(byScope.error?.code).toBe('projects/subject-not-supported')
+    expect(ok.error).toBeNull()
+    const bad = await views.createView(
+      'org_a',
+      { ...base, subjectType: 'initiative', filters: { v: 1, bogus: 1 } },
+      alice
+    )
+    expect(bad.error?.code).toBe('projects/invalid-request')
+  })
+
+  it('scopes a view to an existing Initiative only', async () => {
+    const scoped = (scopeId: string) =>
+      views.createView(
+        'org_a',
+        {
+          subjectType: 'project',
+          scopeType: 'initiative',
+          scopeId,
+          name: 'V',
+          filters: { v: 1 },
+        },
+        alice
+      )
+    expect((await scoped('ini_1')).error).toBeNull()
+    expect((await scoped('ini_x')).error?.code).toBe(
+      'projects/initiative-not-found'
+    )
   })
 
   it('requires projects.edit to create a shared view', async () => {

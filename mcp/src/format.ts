@@ -175,6 +175,7 @@ export function formatProjectOverview(overview: ProjectOverview): string {
     `Documentation: ${documentation.current} current, ${documentation.pending} pending`,
     `Teams: ${overview.teams.map((team) => `${team.key}${team.role === 'lead' ? ' (lead)' : ''}`).join(', ') || 'none'}${totals.teams > overview.teams.length ? ` (+${totals.teams - overview.teams.length} more)` : ''}`,
     `Labels: ${overview.labels.map((label) => label.name).join(', ') || 'none'}`,
+    `Initiatives: ${overview.initiatives.map((entry) => `${entry.name} [${entry.status}/${entry.health}]`).join(', ') || 'none'}${overview.totals.initiatives > overview.initiatives.length ? ` (+${overview.totals.initiatives - overview.initiatives.length} more)` : ''}`,
   ]
   if (overview.recentActivity.length > 0) {
     lines.push('Recent activity:')

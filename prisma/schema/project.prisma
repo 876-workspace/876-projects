@@ -34,6 +34,7 @@ model Project {
   tenant                    Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)
   members                   ProjectMember[]
+  initiativeLinks           InitiativeProject[]
   issues                    Issue[]
   customFieldValues         ProjectCustomFieldValue[]
   goals                Goal[]

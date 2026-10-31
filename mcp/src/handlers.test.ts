@@ -1546,8 +1546,9 @@ describe('handlers', () => {
         },
         documentation: { current: 0, pending: 0 },
       },
+      initiatives: [],
       recentActivity: [],
-      totals: { teams: 0, members: 0, collaborators: 0, labels: 0 },
+      totals: { teams: 0, members: 0, collaborators: 0, labels: 0, initiatives: 0 },
     }
     const overviewSpy = vi
       .spyOn(client.projects, 'overview')

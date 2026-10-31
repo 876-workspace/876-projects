@@ -1,7 +1,6 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import * as discussions from '../discussions/index.js'
 import * as issues from '../issues/index.js'
 import * as portal from '../portal/index.js'
 import * as projects from '../projects/index.js'
@@ -18,8 +17,11 @@ import {
   type SerializedResourcePin,
 } from './coordination.serializers.js'
 import {
+  executionBelongsToSubject,
   resolveSubject,
+  resolveSubjectActor,
   type CoordinationSubject,
+  type CoordinationSubjectType,
 } from './coordination.subject.js'
 import { tenantFor } from './coordination.tenant.js'
 import type { Tombstone } from './status-updates.service.js'
@@ -76,7 +78,10 @@ async function resolveInternalTarget(
         tenantId,
         target.targetId
       )
-      if (!goal || goal.projectId !== subject.projectId)
+      if (
+        !goal ||
+        !(await executionBelongsToSubject(tenantId, subject, goal.projectId))
+      )
         return {
           id: null,
           title: null,
@@ -101,11 +106,12 @@ async function resolveInternalTarget(
 
 export async function listResources(
   organizationId: string,
-  projectRef: string
+  projectRef: string,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedResourcePin[]>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
-  const resolved = await resolveSubject(tenant.tenantId, 'project', projectRef)
+  const resolved = await resolveSubject(tenant.tenantId, type, projectRef)
   if (resolved.error) return { data: null, error: resolved.error }
   const { subject } = resolved
   const pins = await repository.listResourcePins(
@@ -113,10 +119,12 @@ export async function listResources(
     subject.type,
     subject.id
   )
-  const links = await portal.listProjectLevelAttachmentLinks(
-    tenant.tenantId,
-    subject.projectId
-  )
+  const links = subject.projectId
+    ? await portal.listProjectLevelAttachmentLinks(
+        tenant.tenantId,
+        subject.projectId
+      )
+    : []
   const base = pins.length
   return {
     data: [
@@ -131,11 +139,12 @@ export async function createResource(
   organizationId: string,
   projectRef: string,
   body: CreateResourcePinBody,
-  authorUserId: string | null
+  authorUserId: string | null,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedResourcePin>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
-  const resolved = await resolveSubject(tenant.tenantId, 'project', projectRef)
+  const resolved = await resolveSubject(tenant.tenantId, type, projectRef)
   if (resolved.error) return { data: null, error: resolved.error }
   const { subject } = resolved
 
@@ -169,9 +178,10 @@ export async function createResource(
   }
 
   const userId = body.authorUserId ?? authorUserId
-  const actor = await discussions.resolveActor(
+  const actor = await resolveSubjectActor(
     organizationId,
-    subject.projectId,
+    tenant.tenantId,
+    subject,
     {
       ...(userId ? { authorUserId: userId } : {}),
       ...(body.authorExecutionId
@@ -197,11 +207,12 @@ export async function createResource(
 async function findPin(
   organizationId: string,
   projectRef: string,
-  pinId: string
+  pinId: string,
+  type: CoordinationSubjectType
 ) {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { error: tenant.error }
-  const resolved = await resolveSubject(tenant.tenantId, 'project', projectRef)
+  const resolved = await resolveSubject(tenant.tenantId, type, projectRef)
   if (resolved.error) return { error: resolved.error }
   const pin = await repository.retrieveResourcePin(
     tenant.tenantId,
@@ -218,9 +229,10 @@ export async function updateResource(
   organizationId: string,
   projectRef: string,
   pinId: string,
-  body: UpdateResourcePinBody
+  body: UpdateResourcePinBody,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<SerializedResourcePin>> {
-  const found = await findPin(organizationId, projectRef, pinId)
+  const found = await findPin(organizationId, projectRef, pinId, type)
   if (found.error) return { data: null, error: found.error }
   const row = await repository.updateResourcePin(found.pin.id, {
     ...body,
@@ -232,9 +244,10 @@ export async function updateResource(
 export async function removeResource(
   organizationId: string,
   projectRef: string,
-  pinId: string
+  pinId: string,
+  type: CoordinationSubjectType = 'project'
 ): Promise<ServiceResult<Tombstone>> {
-  const found = await findPin(organizationId, projectRef, pinId)
+  const found = await findPin(organizationId, projectRef, pinId, type)
   if (found.error) return { data: null, error: found.error }
   await repository.deleteResourcePin(found.pin.id)
   return {

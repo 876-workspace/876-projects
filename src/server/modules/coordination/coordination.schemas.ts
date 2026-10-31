@@ -10,6 +10,11 @@ import { z } from 'zod'
 
 const id = z.string().trim().min(1)
 
+/**
+ * Project and Initiative routes share these controllers. The router stores
+ * its subject type in `res.locals`; the id arrives as `projectId` or
+ * `initiativeId` and is normalised to `projectId` (the subject reference).
+ */
 export const projectParamsSchema = z.strictObject({
   organizationId: id,
   projectId: id,

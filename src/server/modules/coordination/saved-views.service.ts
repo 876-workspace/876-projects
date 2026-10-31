@@ -92,11 +92,19 @@ async function resolveScope(
           }),
         }
       return { scopeId, error: null }
-    case 'initiative':
-      return {
-        scopeId: null,
-        error: getError('projects/subject-not-supported'),
-      }
+    case 'initiative': {
+      if (!scopeId)
+        return {
+          scopeId: null,
+          error: getError('projects/invalid-request', {
+            param: 'scopeId',
+            description: 'An initiative-scoped view needs a scopeId.',
+          }),
+        }
+      const resolved = await resolveSubject(tenantId, 'initiative', scopeId)
+      if (resolved.error) return { scopeId: null, error: resolved.error }
+      return { scopeId: resolved.subject.id, error: null }
+    }
   }
 }
 
@@ -163,8 +171,6 @@ export async function createView(
       data: null,
       error: forbidden('Sharing a view requires projects.edit.'),
     }
-  if (body.subjectType === 'initiative')
-    return { data: null, error: getError('projects/subject-not-supported') }
   const filters = validateFilters(body.subjectType, body.filters)
   if (filters.error) return { data: null, error: filters.error }
   const scope = await resolveScope(

@@ -19,6 +19,7 @@ export const OVERVIEW_LIMITS = {
   collaborators: 20,
   labels: 20,
   recentActivity: 10,
+  initiatives: 10,
 } as const
 
 export type ProjectOverview = {
@@ -35,6 +36,15 @@ export type ProjectOverview = {
   collaborators: { membershipId: string; role: string }[]
   labels: labels.SerializedLabel[]
   progress: ProjectProgress
+  initiatives: {
+    object: 'projects.initiative-summary'
+    id: string
+    name: string
+    slug: string
+    status: string
+    health: string
+    parentInitiativeId: string | null
+  }[]
   recentActivity: {
     id: string
     eventType: string
@@ -48,6 +58,7 @@ export type ProjectOverview = {
     members: number
     collaborators: number
     labels: number
+    initiatives: number
   }
 }
 
@@ -79,6 +90,7 @@ export async function getProjectOverview(
     entityLabels,
     activity,
     progress,
+    memberOf,
   ] = await Promise.all([
     customFields.listCustomFieldValuesForTenant(tenantId, row.id),
     prisma.projectTeam.findMany({
@@ -124,6 +136,14 @@ export async function getProjectOverview(
       take: OVERVIEW_LIMITS.recentActivity,
     }),
     getProjectProgress(tenantId, row.id, { verifiedOwned: true }),
+    // Dynamic import: initiatives depends on this module.
+    import('../initiatives/index.js').then((initiatives) =>
+      initiatives.initiativesOfProject(
+        tenantId,
+        row.id,
+        OVERVIEW_LIMITS.initiatives
+      )
+    ),
   ])
 
   return {
@@ -141,6 +161,7 @@ export async function getProjectOverview(
       collaborators,
       labels: entityLabels.labels,
       progress: progress!,
+      initiatives: memberOf.items,
       recentActivity: activity.map((event) => ({
         id: event.id,
         eventType: event.eventType,
@@ -154,6 +175,7 @@ export async function getProjectOverview(
         members: memberTotal,
         collaborators: collaboratorTotal,
         labels: entityLabels.total,
+        initiatives: memberOf.total,
       },
     } satisfies ProjectOverview,
     error: null,

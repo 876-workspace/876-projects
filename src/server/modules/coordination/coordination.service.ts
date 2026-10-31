@@ -17,3 +17,15 @@ export async function removeSubjectRows(
 ): Promise<void> {
   await repository.deleteSubjectRows(tenantId, subjectType, subjectId)
 }
+
+/**
+ * Latest published Update health per subject (see the repository function);
+ * a subject with no published Update is absent.
+ */
+export function latestPublishedHealthMany(
+  tenantId: string,
+  subjectType: CoordinationSubjectType,
+  subjectIds: readonly string[]
+): Promise<Map<string, string>> {
+  return repository.latestPublishedHealthMany(tenantId, subjectType, subjectIds)
+}

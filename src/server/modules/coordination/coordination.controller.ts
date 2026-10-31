@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express'
 
+import type { CoordinationSubjectType } from './coordination.subject.js'
+
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import {
@@ -25,12 +27,21 @@ import * as pins from './resource-pins.service.js'
 import * as views from './saved-views.service.js'
 import * as updates from './status-updates.service.js'
 
+function typeOf(res: Response): CoordinationSubjectType {
+  return res.locals.coordinationSubjectType === 'initiative'
+    ? 'initiative'
+    : 'project'
+}
+
 function projectUrl(req: Request, suffix: string) {
   const { organizationId, projectId } = projectParamsSchema.parse({
     organizationId: req.params.organizationId,
     projectId: req.params.projectId,
   })
-  return `/v1/organizations/${organizationId}/projects/${projectId}/${suffix}`
+  const segment = req.baseUrl.includes('/initiatives/')
+    ? 'initiatives'
+    : 'projects'
+  return `/v1/organizations/${organizationId}/${segment}/${projectId}/${suffix}`
 }
 
 /** Session identity wins; the service tier attests the user by header. */
@@ -60,7 +71,8 @@ export async function listUpdates(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       query,
-      viewerFrom(req, res)
+      viewerFrom(req, res),
+      typeOf(res)
     ),
     projectUrl(req, 'updates')
   )
@@ -75,7 +87,8 @@ export async function createUpdate(req: Request, res: Response) {
     await updates.createUpdate(
       params.organizationId,
       params.projectId,
-      userId ? { ...body, authorUserId: userId } : body
+      userId ? { ...body, authorUserId: userId } : body,
+      typeOf(res)
     ),
     201
   )
@@ -88,7 +101,8 @@ export async function retrieveUpdate(req: Request, res: Response) {
     await updates.retrieveUpdate(
       params.organizationId,
       params.projectId,
-      params.updateId
+      params.updateId,
+      typeOf(res)
     )
   )
 }
@@ -101,7 +115,8 @@ export async function publishUpdate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      sessionOrHeaderUserId(req, res)
+      sessionOrHeaderUserId(req, res),
+      typeOf(res)
     )
   )
 }
@@ -115,7 +130,8 @@ export async function editUpdate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      body
+      body,
+      typeOf(res)
     )
   )
 }
@@ -127,7 +143,8 @@ export async function removeUpdate(req: Request, res: Response) {
     await updates.removeUpdate(
       params.organizationId,
       params.projectId,
-      params.updateId
+      params.updateId,
+      typeOf(res)
     )
   )
 }
@@ -141,7 +158,8 @@ export async function listComments(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      query
+      query,
+      typeOf(res)
     ),
     projectUrl(req, `updates/${params.updateId}/comments`)
   )
@@ -157,7 +175,8 @@ export async function createComment(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      userId ? { ...body, authorUserId: userId } : body
+      userId ? { ...body, authorUserId: userId } : body,
+      typeOf(res)
     ),
     201
   )
@@ -171,7 +190,8 @@ export async function removeComment(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      params.commentId
+      params.commentId,
+      typeOf(res)
     )
   )
 }
@@ -180,7 +200,11 @@ export async function listResources(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsList(
     res,
-    await pins.listResources(params.organizationId, params.projectId),
+    await pins.listResources(
+      params.organizationId,
+      params.projectId,
+      typeOf(res)
+    ),
     projectUrl(req, 'resources')
   )
 }
@@ -194,7 +218,8 @@ export async function createResource(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       body,
-      sessionOrHeaderUserId(req, res)
+      sessionOrHeaderUserId(req, res),
+      typeOf(res)
     ),
     201
   )
@@ -209,7 +234,8 @@ export async function updateResource(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.pinId,
-      body
+      body,
+      typeOf(res)
     )
   )
 }
@@ -221,7 +247,8 @@ export async function removeResource(req: Request, res: Response) {
     await pins.removeResource(
       params.organizationId,
       params.projectId,
-      params.pinId
+      params.pinId,
+      typeOf(res)
     )
   )
 }
