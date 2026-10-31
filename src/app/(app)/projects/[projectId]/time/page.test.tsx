@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -76,6 +76,9 @@ describe('ProjectTimePage', () => {
   it('links the project tabs to the time route', async () => {
     render(await renderPage())
 
+    // Time sits in the "More" disclosure.
+    expect(screen.queryByRole('link', { name: 'Time' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(screen.getByRole('link', { name: 'Time' })).toHaveAttribute(
       'href',
       '/projects/prj_1/time'

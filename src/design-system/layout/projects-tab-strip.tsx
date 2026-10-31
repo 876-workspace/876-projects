@@ -65,11 +65,11 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   return (
     <nav
       aria-label="Detail sections"
-      className={`projects-tab-rail${moreTabs.length > 0 ? 'flex items-stretch' : ''}`}
+      className={`projects-tab-rail${moreTabs.length > 0 ? ' flex items-stretch' : ''}`}
     >
       <div
         ref={trackRef}
-        className={`projects-tab-track${moreTabs.length > 0 ? 'min-w-0 flex-1' : ''}`}
+        className={`projects-tab-track${moreTabs.length > 0 ? ' min-w-0 flex-1' : ''}`}
       >
         {mainTabs.map((tab) => {
           const active = isProjectsTabActive(tab, pathname)
