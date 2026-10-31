@@ -32,10 +32,13 @@ export function useInitiativeSave(initiative: Initiative) {
     if (pending) return false
     setPending(true)
     setError(null)
-    const result = await request<Initiative>(`/api/initiatives/${encodeURIComponent(base.id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ ...patch, expectedRevision: base.revision }),
-    })
+    const result = await request<Initiative>(
+      `/api/initiatives/${encodeURIComponent(base.id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ ...patch, expectedRevision: base.revision }),
+      }
+    )
     setPending(false)
     if (result.error || !result.data) {
       if (result.error?.code === REVISION_CONFLICT) {

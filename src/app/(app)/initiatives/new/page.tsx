@@ -4,7 +4,10 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { InitiativeForm } from '@/features/initiatives/initiative-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { requireAppAccess, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
@@ -37,14 +40,23 @@ export default async function NewInitiativePage({ searchParams }: Props) {
         description="Only a name is required. Everything else can be set later."
       />
       {loadError ? (
-        <ProjectsNotice title="Some form options could not be loaded" description={loadError.message} />
+        <ProjectsNotice
+          title="Some form options could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <InitiativeForm
-        owners={(members.memberOptions ?? []).map((m) => ({ value: m.userId, label: m.label }))}
+        owners={(members.memberOptions ?? []).map((m) => ({
+          value: m.userId,
+          label: m.label,
+        }))}
         teams={(teamResult?.data?.data ?? [])
           .filter((team) => team.status === 'active')
           .map((team) => ({ value: team.id, label: team.name }))}
-        parents={(parentResult.data?.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+        parents={(parentResult.data?.data ?? []).map((p) => ({
+          value: p.id,
+          label: p.name,
+        }))}
         defaultParentId={parent ?? ''}
       />
     </div>

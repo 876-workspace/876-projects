@@ -64,7 +64,9 @@ export function InitiativeForm({
     })
     setPending(false)
     if (result.error || !result.data)
-      return setError(result.error?.message ?? 'The Initiative could not be created.')
+      return setError(
+        result.error?.message ?? 'The Initiative could not be created.'
+      )
     router.push(`/initiatives/${result.data.id}`)
   }
 
@@ -98,7 +100,9 @@ export function InitiativeForm({
         if (!pending && name.trim()) void submit(event.currentTarget)
       }}
     >
-      {error ? <ProjectsNotice title="Initiative not created" description={error} /> : null}
+      {error ? (
+        <ProjectsNotice title="Initiative not created" description={error} />
+      ) : null}
       <ProjectsFormRow htmlFor="name" label="Name" required>
         <ProjectsInput
           id="name"
@@ -119,17 +123,29 @@ export function InitiativeForm({
       {select(
         'status',
         'Status',
-        Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+        Object.entries(STATUS_LABEL).map(([value, label]) => ({
+          value,
+          label,
+        })),
         'planned'
       )}
       {select(
         'priority',
         'Priority',
-        Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
+        Object.entries(PRIORITY_LABEL).map(([value, label]) => ({
+          value,
+          label,
+        })),
         'none'
       )}
-      {select('ownerUserId', 'Owner', [{ value: '', label: 'No owner' }, ...owners])}
-      {select('leadTeamId', 'Lead Team', [{ value: '', label: 'No lead Team' }, ...teams])}
+      {select('ownerUserId', 'Owner', [
+        { value: '', label: 'No owner' },
+        ...owners,
+      ])}
+      {select('leadTeamId', 'Lead Team', [
+        { value: '', label: 'No lead Team' },
+        ...teams,
+      ])}
       {select(
         'parentInitiativeId',
         'Parent Initiative',
@@ -139,16 +155,32 @@ export function InitiativeForm({
       <ProjectsFormRow htmlFor="startDate" label="Start date">
         <span className="flex flex-wrap gap-2">
           <ProjectsInput id="startDate" name="startDate" type="date" />
-          <ProjectsNativeSelect aria-label="Start date precision" name="startDatePrecision" defaultValue="day">
-            {precision.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          <ProjectsNativeSelect
+            aria-label="Start date precision"
+            name="startDatePrecision"
+            defaultValue="day"
+          >
+            {precision.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </ProjectsNativeSelect>
         </span>
       </ProjectsFormRow>
       <ProjectsFormRow htmlFor="targetDate" label="Target date">
         <span className="flex flex-wrap gap-2">
           <ProjectsInput id="targetDate" name="targetDate" type="date" />
-          <ProjectsNativeSelect aria-label="Target date precision" name="targetDatePrecision" defaultValue="day">
-            {precision.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          <ProjectsNativeSelect
+            aria-label="Target date precision"
+            name="targetDatePrecision"
+            defaultValue="day"
+          >
+            {precision.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </ProjectsNativeSelect>
         </span>
       </ProjectsFormRow>

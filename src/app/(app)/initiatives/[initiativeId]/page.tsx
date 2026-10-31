@@ -19,14 +19,16 @@ export default async function InitiativeDetailPage({ params }: Props) {
 
   return (
     <div className="projects-page">
-      <Suspense fallback={(
+      <Suspense
+        fallback={
           <ProjectsCard>
             <div
               aria-hidden="true"
               className="bg-fg/[0.06] h-64 animate-pulse rounded-lg"
             />
           </ProjectsCard>
-        )}>
+        }
+      >
         <InitiativeDetailData
           initiativeId={decodeURIComponent(initiativeId)}
           canEdit={canAccess(access, 'projects.edit')}

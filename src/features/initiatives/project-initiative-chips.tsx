@@ -4,10 +4,7 @@ import { Suspense } from 'react'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { projects } from '@/lib/clients/projects'
 
-import {
-  HEALTH_LABEL,
-  initiativeHealthTone,
-} from './initiative-display'
+import { HEALTH_LABEL, initiativeHealthTone } from './initiative-display'
 
 /**
  * The Initiatives a Project belongs to, from the overview payload. A Project
@@ -70,7 +67,9 @@ export function ProjectInitiativeChipList({
           </StatusChip>
         </Link>
       ))}
-      {more > 0 ? <span className="text-fg-muted text-caption">+{more} more</span> : null}
+      {more > 0 ? (
+        <span className="text-fg-muted text-caption">+{more} more</span>
+      ) : null}
     </nav>
   )
 }

@@ -24,13 +24,20 @@ export async function InitiativeDetailData({
   canEdit: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const initiativeResult = await projects.initiatives.retrieve(orgId, initiativeId)
-  if (initiativeResult.error?.code === 'projects/initiative-not-found') notFound()
+  const initiativeResult = await projects.initiatives.retrieve(
+    orgId,
+    initiativeId
+  )
+  if (initiativeResult.error?.code === 'projects/initiative-not-found')
+    notFound()
   if (initiativeResult.error || !initiativeResult.data)
     return (
       <ProjectsNotice
         title="The Initiative could not be loaded"
-        description={initiativeResult.error?.message ?? 'The Initiative could not be loaded.'}
+        description={
+          initiativeResult.error?.message ??
+          'The Initiative could not be loaded.'
+        }
       />
     )
   const initiative = initiativeResult.data
@@ -61,7 +68,10 @@ export async function InitiativeDetailData({
     projects.initiatives.labels.list(orgId, initiative.id),
     projects.initiatives.updates.list(orgId, initiative.id, { limit: 20 }),
     canEdit
-      ? projects.initiatives.updates.list(orgId, initiative.id, { drafts: true, limit: 20 })
+      ? projects.initiatives.updates.list(orgId, initiative.id, {
+          drafts: true,
+          limit: 20,
+        })
       : Promise.resolve(null),
     projects.initiatives.resources.list(orgId, initiative.id),
     projects.initiatives.activity(orgId, initiative.id, { limit: 25 }),
@@ -82,7 +92,10 @@ export async function InitiativeDetailData({
 
   // Descendants breadth-first, capped so a wide tree cannot stall the page.
   const nodes: TreeNode[] = []
-  let frontier = (childrenResult.data?.data ?? []).map((child) => ({ child, depth: 1 }))
+  let frontier = (childrenResult.data?.data ?? []).map((child) => ({
+    child,
+    depth: 1,
+  }))
   while (frontier.length > 0 && nodes.length < MAX_TREE_NODES) {
     const next: typeof frontier = []
     for (const { child, depth } of frontier) {
@@ -96,16 +109,23 @@ export async function InitiativeDetailData({
         depth,
       })
       const grand = await projects.initiatives.children(orgId, child.id)
-      for (const item of grand.data?.data ?? []) next.push({ child: item, depth: depth + 1 })
+      for (const item of grand.data?.data ?? [])
+        next.push({ child: item, depth: depth + 1 })
     }
     frontier = next
   }
 
   const links = linksResult.data?.data ?? []
   const attachedIds = new Set(links.map((link) => link.projectId))
-  const teamRows = (teamResult?.data?.data ?? []).filter((team) => team.status === 'active')
+  const teamRows = (teamResult?.data?.data ?? []).filter(
+    (team) => team.status === 'active'
+  )
   const loadError =
-    rollupResult.error ?? linksResult.error ?? publishedResult.error ?? members.error ?? null
+    rollupResult.error ??
+    linksResult.error ??
+    publishedResult.error ??
+    members.error ??
+    null
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -118,13 +138,22 @@ export async function InitiativeDetailData({
         description={initiative.archivedAt ? 'Archived Initiative' : undefined}
       />
       {loadError ? (
-        <ProjectsNotice title="Some Initiative data could not be loaded" description={loadError.message} />
+        <ProjectsNotice
+          title="Some Initiative data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <InitiativeHeader
         initiative={initiative}
-        owners={(members.memberOptions ?? []).map((m) => ({ value: m.userId, label: m.label }))}
+        owners={(members.memberOptions ?? []).map((m) => ({
+          value: m.userId,
+          label: m.label,
+        }))}
         teams={teamRows.map((team) => ({ value: team.id, label: team.name }))}
-        labels={(labelsResult.data?.data ?? []).map((l) => ({ id: l.id, name: l.name }))}
+        labels={(labelsResult.data?.data ?? []).map((l) => ({
+          id: l.id,
+          name: l.name,
+        }))}
         selectedLabelIds={(selectedLabels.data?.data ?? []).map((l) => l.id)}
         canEdit={canEdit}
       />
@@ -134,7 +163,10 @@ export async function InitiativeDetailData({
         links={links}
         attachable={(projectOptions.data?.data ?? [])
           .filter((project) => !attachedIds.has(project.id))
-          .map((project) => ({ value: project.id, label: `${project.name} (${project.key})` }))}
+          .map((project) => ({
+            value: project.id,
+            label: `${project.name} (${project.key})`,
+          }))}
         canEdit={canEdit}
       />
       <InitiativeTree
@@ -155,7 +187,10 @@ export async function InitiativeDetailData({
         canEdit={canEdit}
       />
       <InitiativeResources pins={resourcesResult.data?.data ?? []} />
-      <InitiativeActivity events={activityResult.data?.data ?? []} people={members.labels} />
+      <InitiativeActivity
+        events={activityResult.data?.data ?? []}
+        people={members.labels}
+      />
     </div>
   )
 }

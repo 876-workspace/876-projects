@@ -44,7 +44,13 @@ export function initiativeRoute<Schema extends z.ZodType>(
       const parsed = schema.safeParse(await request.json().catch(() => null))
       if (!parsed.success)
         return apiJson(
-          { data: null, error: { code: 'projects/invalid-request', message: 'Check the highlighted fields and try again.' } },
+          {
+            data: null,
+            error: {
+              code: 'projects/invalid-request',
+              message: 'Check the highlighted fields and try again.',
+            },
+          },
           { status: 422 }
         )
       body = parsed.data

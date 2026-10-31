@@ -23,7 +23,11 @@ export function SaveViewForm({
 
   if (!open)
     return (
-      <ProjectsButton type="button" variant="secondary" onClick={() => setOpen(true)}>
+      <ProjectsButton
+        type="button"
+        variant="secondary"
+        onClick={() => setOpen(true)}
+      >
         Save view
       </ProjectsButton>
     )
@@ -38,7 +42,12 @@ export function SaveViewForm({
         setError(null)
         const result = await request('/api/initiatives/views', {
           method: 'POST',
-          body: JSON.stringify({ name, filters, display, visibility: 'shared' }),
+          body: JSON.stringify({
+            name,
+            filters,
+            display,
+            visibility: 'shared',
+          }),
         })
         setPending(false)
         if (result.error) return setError(result.error.message)
@@ -60,10 +69,16 @@ export function SaveViewForm({
       <ProjectsButton type="submit" disabled={pending || !name.trim()}>
         Save
       </ProjectsButton>
-      <ProjectsButton type="button" variant="secondary" onClick={() => setOpen(false)}>
+      <ProjectsButton
+        type="button"
+        variant="secondary"
+        onClick={() => setOpen(false)}
+      >
         Cancel
       </ProjectsButton>
-      {error ? <ProjectsNotice title="View not saved" description={error} /> : null}
+      {error ? (
+        <ProjectsNotice title="View not saved" description={error} />
+      ) : null}
     </form>
   )
 }

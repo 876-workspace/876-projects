@@ -24,7 +24,11 @@ export function describeEvent(event: InitiativeEvent): string {
     : text
 }
 
-export function InitiativeResources({ pins }: { pins: readonly ResourcePin[] }) {
+export function InitiativeResources({
+  pins,
+}: {
+  pins: readonly ResourcePin[]
+}) {
   return (
     <section aria-label="Resources" className="flex flex-col gap-2">
       <h2 className="text-fg text-small font-semibold">Resources</h2>
@@ -35,7 +39,12 @@ export function InitiativeResources({ pins }: { pins: readonly ResourcePin[] }) 
           {pins.map((pin) => (
             <li key={pin.id} className="text-small">
               {pin.url ? (
-                <a href={pin.url} rel="noreferrer noopener" target="_blank" className="text-info hover:underline">
+                <a
+                  href={pin.url}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  className="text-info hover:underline"
+                >
                   {pin.title}
                 </a>
               ) : (
@@ -76,7 +85,9 @@ export function InitiativeActivity({
                     : 'The system'}
               </span>{' '}
               {describeEvent(event)}{' '}
-              <span className="text-fg-muted text-caption">{formatDateTime(event.createdAt)}</span>
+              <span className="text-fg-muted text-caption">
+                {formatDateTime(event.createdAt)}
+              </span>
             </li>
           ))}
         </ul>

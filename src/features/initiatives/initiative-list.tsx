@@ -92,7 +92,9 @@ export function InitiativeList({
     )
 
   const ownerOf = (item: Initiative) =>
-    item.ownerUserId ? (owners[item.ownerUserId] ?? 'Former member') : 'No owner'
+    item.ownerUserId
+      ? (owners[item.ownerUserId] ?? 'Former member')
+      : 'No owner'
 
   return (
     <div className="flex flex-col gap-5">
@@ -139,7 +141,9 @@ export function InitiativeList({
                         {item.name}
                       </Link>
                       {item.summary ? (
-                        <span className="projects-cell-meta">{item.summary}</span>
+                        <span className="projects-cell-meta">
+                          {item.summary}
+                        </span>
                       ) : null}
                     </td>
                     <td>
@@ -152,17 +156,24 @@ export function InitiativeList({
                         {HEALTH_LABEL[item.health]}
                       </StatusChip>
                     </td>
-                    <td className="text-fg-body">{PRIORITY_LABEL[item.priority]}</td>
+                    <td className="text-fg-body">
+                      {PRIORITY_LABEL[item.priority]}
+                    </td>
                     <td>
                       <Progress rollup={rollups.get(item.id)} />
                     </td>
                     <td className="text-fg-body">{ownerOf(item)}</td>
                     <td className="text-fg-body">
-                      {item.leadTeamId ? (teams[item.leadTeamId] ?? 'Unknown') : '—'}
+                      {item.leadTeamId
+                        ? (teams[item.leadTeamId] ?? 'Unknown')
+                        : '—'}
                     </td>
                     <td className="projects-numeric text-fg-body">
                       {item.targetDate
-                        ? formatPrecisionDate(item.targetDate, item.targetDatePrecision)
+                        ? formatPrecisionDate(
+                            item.targetDate,
+                            item.targetDatePrecision
+                          )
                         : '—'}
                     </td>
                   </tr>
@@ -171,7 +182,10 @@ export function InitiativeList({
             </table>
           </div>
 
-          <ul className="flex flex-col gap-2 p-2 sm:hidden" aria-label={`${group.label} cards`}>
+          <ul
+            className="flex flex-col gap-2 p-2 sm:hidden"
+            aria-label={`${group.label} cards`}
+          >
             {group.items.map((item) => {
               const rollup = rollups.get(item.id)
               const active = activeProjects(rollup)
@@ -197,7 +211,10 @@ export function InitiativeList({
                         <dd>
                           Target{' '}
                           {item.targetDate
-                            ? formatPrecisionDate(item.targetDate, item.targetDatePrecision)
+                            ? formatPrecisionDate(
+                                item.targetDate,
+                                item.targetDatePrecision
+                              )
                             : 'not set'}
                         </dd>
                       </div>
@@ -211,7 +228,9 @@ export function InitiativeList({
                       </div>
                       <div>
                         <dt className="sr-only">Latest Update</dt>
-                        <dd>{ageText(latestUpdate.get(item.id) ?? null, now)}</dd>
+                        <dd>
+                          {ageText(latestUpdate.get(item.id) ?? null, now)}
+                        </dd>
                       </div>
                     </dl>
                   </Link>

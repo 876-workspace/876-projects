@@ -12,7 +12,11 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { formatDateTime } from '@/features/projects/format-date'
 import { request } from '@/lib/client/request'
 
-import { HEALTH_LABEL, initiativeHealthTone, progressText } from './initiative-display'
+import {
+  HEALTH_LABEL,
+  initiativeHealthTone,
+  progressText,
+} from './initiative-display'
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 const HEALTHS: Health[] = ['on-track', 'at-risk', 'off-track']
@@ -21,11 +25,16 @@ const HEALTHS: Health[] = ['on-track', 'at-risk', 'off-track']
 export function provenanceText(
   update: Pick<
     StatusUpdate,
-    'source' | 'authorUserId' | 'authorExecutionId' | 'publishedByUserId' | 'publishedAt'
+    | 'source'
+    | 'authorUserId'
+    | 'authorExecutionId'
+    | 'publishedByUserId'
+    | 'publishedAt'
   >,
   people: Readonly<Record<string, string>>
 ): string {
-  const name = (id: string | null) => (id ? (people[id] ?? 'Former member') : null)
+  const name = (id: string | null) =>
+    id ? (people[id] ?? 'Former member') : null
   const author = name(update.authorUserId)
   const publisher = name(update.publishedByUserId)
   if (update.source === 'agent-draft') {
@@ -46,7 +55,12 @@ function snapshotPercentage(update: StatusUpdate): string | null {
   return progressText({ percentage: progress.percentage ?? null })
 }
 
-function Comments({ initiativeId, updateId, canEdit, people }: {
+function Comments({
+  initiativeId,
+  updateId,
+  canEdit,
+  people,
+}: {
   initiativeId: string
   updateId: string
   canEdit: boolean
@@ -59,7 +73,9 @@ function Comments({ initiativeId, updateId, canEdit, people }: {
   const url = `/api/initiatives/${encodeURIComponent(initiativeId)}/updates/${encodeURIComponent(updateId)}/comments`
 
   async function load() {
-    const result = await request<{ data: StatusUpdateComment[] }>(url, { method: 'GET' })
+    const result = await request<{ data: StatusUpdateComment[] }>(url, {
+      method: 'GET',
+    })
     if (result.error) return setError(result.error.message)
     setComments(result.data?.data ?? [])
   }
@@ -67,28 +83,45 @@ function Comments({ initiativeId, updateId, canEdit, people }: {
   if (comments === null)
     return (
       <div className="flex flex-col gap-1">
-        <ProjectsButton type="button" variant="secondary" className="min-h-11 self-start" onClick={() => void load()}>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          className="min-h-11 self-start"
+          onClick={() => void load()}
+        >
           Show comments
         </ProjectsButton>
-        {error ? <ProjectsNotice title="Comments not loaded" description={error} /> : null}
+        {error ? (
+          <ProjectsNotice title="Comments not loaded" description={error} />
+        ) : null}
       </div>
     )
 
   return (
     <div className="flex flex-col gap-2" aria-label="Comments">
-      {comments.length === 0 ? <p className="text-fg-muted text-caption">No comments yet.</p> : null}
+      {comments.length === 0 ? (
+        <p className="text-fg-muted text-caption">No comments yet.</p>
+      ) : null}
       <ul className="flex flex-col gap-2">
         {comments.map((comment) => (
           <li key={comment.id} className="text-small">
             <span className="text-fg font-medium">
-              {comment.authorUserId ? (people[comment.authorUserId] ?? 'Former member') : 'Agent'}
+              {comment.authorUserId
+                ? (people[comment.authorUserId] ?? 'Former member')
+                : 'Agent'}
             </span>{' '}
-            <span className="text-fg-muted text-caption">{formatDateTime(comment.createdAt)}</span>
-            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{comment.body}</p>
+            <span className="text-fg-muted text-caption">
+              {formatDateTime(comment.createdAt)}
+            </span>
+            <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+              {comment.body}
+            </p>
           </li>
         ))}
       </ul>
-      {error ? <ProjectsNotice title="Comment not posted" description={error} /> : null}
+      {error ? (
+        <ProjectsNotice title="Comment not posted" description={error} />
+      ) : null}
       {canEdit ? (
         <form
           className="flex flex-col gap-2"
@@ -102,16 +135,25 @@ function Comments({ initiativeId, updateId, canEdit, people }: {
               body: JSON.stringify({ body }),
             })
             setPending(false)
-            if (result.error || !result.data) return setError(result.error?.message ?? 'Not posted.')
+            if (result.error || !result.data)
+              return setError(result.error?.message ?? 'Not posted.')
             setComments((current) => [...(current ?? []), result.data!])
             setBody('')
           }}
         >
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Add a comment</span>
-            <ProjectsTextarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} />
+            <ProjectsTextarea
+              rows={2}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </label>
-          <ProjectsButton type="submit" disabled={pending || !body.trim()} className="min-h-11 self-start">
+          <ProjectsButton
+            type="submit"
+            disabled={pending || !body.trim()}
+            className="min-h-11 self-start"
+          >
             Comment
           </ProjectsButton>
         </form>
@@ -164,17 +206,25 @@ export function InitiativeUpdates({
   const entry = (update: StatusUpdate, isDraft: boolean) => (
     <li key={update.id} className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusChip tone={initiativeHealthTone(update.health)}>{HEALTH_LABEL[update.health]}</StatusChip>
+        <StatusChip tone={initiativeHealthTone(update.health)}>
+          {HEALTH_LABEL[update.health]}
+        </StatusChip>
         <span className="text-fg-muted text-caption">
           {isDraft ? 'Draft' : formatDateTime(update.publishedAt)}
         </span>
         {snapshotPercentage(update) ? (
-          <span className="text-fg-muted text-caption">Progress then: {snapshotPercentage(update)}</span>
+          <span className="text-fg-muted text-caption">
+            Progress then: {snapshotPercentage(update)}
+          </span>
         ) : null}
       </div>
-      <p className="text-fg-muted text-caption">{provenanceText(update, people)}</p>
+      <p className="text-fg-muted text-caption">
+        {provenanceText(update, people)}
+      </p>
       {update.body ? (
-        <p className="text-fg text-small whitespace-pre-wrap [overflow-wrap:anywhere]">{update.body}</p>
+        <p className="text-fg text-small [overflow-wrap:anywhere] whitespace-pre-wrap">
+          {update.body}
+        </p>
       ) : null}
       {isDraft ? (
         canEdit ? (
@@ -182,13 +232,20 @@ export function InitiativeUpdates({
             type="button"
             className="min-h-11 self-start"
             disabled={pending}
-            onClick={() => void run(`${base}/${encodeURIComponent(update.id)}/publish`)}
+            onClick={() =>
+              void run(`${base}/${encodeURIComponent(update.id)}/publish`)
+            }
           >
             Publish
           </ProjectsButton>
         ) : null
       ) : (
-        <Comments initiativeId={initiativeId} updateId={update.id} canEdit={canEdit} people={people} />
+        <Comments
+          initiativeId={initiativeId}
+          updateId={update.id}
+          canEdit={canEdit}
+          people={people}
+        />
       )}
     </li>
   )
@@ -196,18 +253,24 @@ export function InitiativeUpdates({
   return (
     <section aria-label="Updates" className="flex flex-col gap-3">
       <h2 className="text-fg text-small font-semibold">Updates</h2>
-      {error ? <ProjectsNotice title="Update not saved" description={error} /> : null}
+      {error ? (
+        <ProjectsNotice title="Update not saved" description={error} />
+      ) : null}
       {canEdit ? (
         <form
           className="flex flex-col gap-2"
           onSubmit={async (event) => {
             event.preventDefault()
-            if (await run(base, { health, body: body.trim() || undefined })) setBody('')
+            if (await run(base, { health, body: body.trim() || undefined }))
+              setBody('')
           }}
         >
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Health</span>
-            <ProjectsNativeSelect value={health} onChange={(e) => setHealth(e.target.value as Health)}>
+            <ProjectsNativeSelect
+              value={health}
+              onChange={(e) => setHealth(e.target.value as Health)}
+            >
               {HEALTHS.map((value) => (
                 <option key={value} value={value}>
                   {HEALTH_LABEL[value]}
@@ -217,9 +280,17 @@ export function InitiativeUpdates({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">What changed?</span>
-            <ProjectsTextarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+            <ProjectsTextarea
+              rows={3}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </label>
-          <ProjectsButton type="submit" disabled={pending} className="min-h-11 self-start">
+          <ProjectsButton
+            type="submit"
+            disabled={pending}
+            className="min-h-11 self-start"
+          >
             Post update
           </ProjectsButton>
         </form>
@@ -227,13 +298,19 @@ export function InitiativeUpdates({
       {canEdit && drafts.length > 0 ? (
         <div>
           <h3 className="text-fg-muted text-caption">Drafts awaiting review</h3>
-          <ul className="divide-line divide-y">{drafts.map((u) => entry(u, true))}</ul>
+          <ul className="divide-line divide-y">
+            {drafts.map((u) => entry(u, true))}
+          </ul>
         </div>
       ) : null}
       {published.length === 0 ? (
-        <p className="text-fg-muted text-small">No Updates have been published.</p>
+        <p className="text-fg-muted text-small">
+          No Updates have been published.
+        </p>
       ) : (
-        <ul className="divide-line divide-y">{published.map((u) => entry(u, false))}</ul>
+        <ul className="divide-line divide-y">
+          {published.map((u) => entry(u, false))}
+        </ul>
       )}
     </section>
   )

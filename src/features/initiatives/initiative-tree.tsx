@@ -50,16 +50,21 @@ export function InitiativeTree({
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [target, setTarget] = useState<{ id: string; parent: string } | null>(null)
+  const [target, setTarget] = useState<{ id: string; parent: string } | null>(
+    null
+  )
 
   async function reparent(id: string, parent: string) {
     if (pending) return
     setPending(true)
     setError(null)
-    const result = await request(`/api/initiatives/${encodeURIComponent(id)}/parent`, {
-      method: 'POST',
-      body: JSON.stringify({ parentInitiativeId: parent || null }),
-    })
+    const result = await request(
+      `/api/initiatives/${encodeURIComponent(id)}/parent`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ parentInitiativeId: parent || null }),
+      }
+    )
     setPending(false)
     if (result.error) return setError(result.error.message)
     setTarget(null)
@@ -97,14 +102,20 @@ export function InitiativeTree({
 
   return (
     <section aria-label="Sub-initiatives" className="flex flex-col gap-3">
-      <nav aria-label="Initiative path" className="text-caption flex flex-wrap items-center gap-1">
+      <nav
+        aria-label="Initiative path"
+        className="text-caption flex flex-wrap items-center gap-1"
+      >
         <Link href="/initiatives" className="text-fg-muted hover:underline">
           Initiatives
         </Link>
         {ancestors.map((ancestor) => (
           <span key={ancestor.id} className="flex items-center gap-1">
             <span aria-hidden="true">/</span>
-            <Link href={`/initiatives/${ancestor.id}`} className="text-fg-muted hover:underline">
+            <Link
+              href={`/initiatives/${ancestor.id}`}
+              className="text-fg-muted hover:underline"
+            >
               {ancestor.name}
             </Link>
           </span>
@@ -126,9 +137,13 @@ export function InitiativeTree({
           </ProjectsButton>
         ) : null}
       </div>
-      {error ? <ProjectsNotice title="Initiative not moved" description={error} /> : null}
+      {error ? (
+        <ProjectsNotice title="Initiative not moved" description={error} />
+      ) : null}
       {descendants.length === 0 ? (
-        <p className="text-fg-muted text-small">This Initiative has no sub-initiatives.</p>
+        <p className="text-fg-muted text-small">
+          This Initiative has no sub-initiatives.
+        </p>
       ) : (
         <ul className="divide-line divide-y">
           {descendants.map((node) => (
@@ -137,11 +152,18 @@ export function InitiativeTree({
               className="flex flex-wrap items-center gap-3 py-2"
               style={{ paddingLeft: `${(node.depth - 1) * 16}px` }}
             >
-              <Link href={`/initiatives/${node.id}`} className="text-fg text-small font-medium hover:underline">
+              <Link
+                href={`/initiatives/${node.id}`}
+                className="text-fg text-small font-medium hover:underline"
+              >
                 {node.name}
               </Link>
-              <StatusChip tone={initiativeStatusTone(node.status)}>{STATUS_LABEL[node.status]}</StatusChip>
-              <StatusChip tone={initiativeHealthTone(node.health)}>{HEALTH_LABEL[node.health]}</StatusChip>
+              <StatusChip tone={initiativeStatusTone(node.status)}>
+                {STATUS_LABEL[node.status]}
+              </StatusChip>
+              <StatusChip tone={initiativeHealthTone(node.health)}>
+                {HEALTH_LABEL[node.health]}
+              </StatusChip>
               {mover(node.id, node.name, node.parentInitiativeId)}
             </li>
           ))}
@@ -149,7 +171,9 @@ export function InitiativeTree({
       )}
       {canEdit ? (
         <div className="flex flex-col gap-1">
-          <span className="text-fg-muted text-caption">Parent of this Initiative</span>
+          <span className="text-fg-muted text-caption">
+            Parent of this Initiative
+          </span>
           {mover(current.id, current.name, current.parentInitiativeId)}
         </div>
       ) : null}

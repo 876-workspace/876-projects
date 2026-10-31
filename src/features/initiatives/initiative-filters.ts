@@ -63,12 +63,42 @@ export type InitiativeView = {
 }
 
 export const DEFAULT_VIEWS: readonly InitiativeView[] = [
-  { id: 'active', label: 'Active', filters: { status: ['active'] }, saved: false },
-  { id: 'at-risk', label: 'At risk', filters: { health: ['at-risk'] }, saved: false },
-  { id: 'off-track', label: 'Off track', filters: { health: ['off-track'] }, saved: false },
-  { id: 'planned', label: 'Planned', filters: { status: ['planned'] }, saved: false },
-  { id: 'completed', label: 'Completed', filters: { status: ['completed'] }, saved: false },
-  { id: 'mine', label: 'Owned by me', filters: { owner: ['me'] }, saved: false },
+  {
+    id: 'active',
+    label: 'Active',
+    filters: { status: ['active'] },
+    saved: false,
+  },
+  {
+    id: 'at-risk',
+    label: 'At risk',
+    filters: { health: ['at-risk'] },
+    saved: false,
+  },
+  {
+    id: 'off-track',
+    label: 'Off track',
+    filters: { health: ['off-track'] },
+    saved: false,
+  },
+  {
+    id: 'planned',
+    label: 'Planned',
+    filters: { status: ['planned'] },
+    saved: false,
+  },
+  {
+    id: 'completed',
+    label: 'Completed',
+    filters: { status: ['completed'] },
+    saved: false,
+  },
+  {
+    id: 'mine',
+    label: 'Owned by me',
+    filters: { owner: ['me'] },
+    saved: false,
+  },
 ]
 
 export const EMPTY_FILTERS: InitiativeFilters = {
@@ -142,7 +172,8 @@ export function resolveList(
   views: readonly InitiativeView[],
   userId: string
 ): ResolvedList {
-  const view = views.find((item) => item.id === one(params, 'view')) ?? views[0]!
+  const view =
+    views.find((item) => item.id === one(params, 'view')) ?? views[0]!
   const base: InitiativeFilters = { ...EMPTY_FILTERS, ...view.filters }
   const multi = (key: keyof InitiativeFilters, param: string) => {
     const value = one(params, param)
@@ -229,8 +260,7 @@ export function sortInitiatives(
   rollups: ReadonlyMap<string, InitiativeRollup>
 ): Initiative[] {
   const target = (item: Initiative) => item.targetDate ?? Infinity
-  const progress = (item: Initiative) =>
-    rollups.get(item.id)?.percentage ?? -1
+  const progress = (item: Initiative) => rollups.get(item.id)?.percentage ?? -1
   const compare = (a: Initiative, b: Initiative) => {
     switch (sort) {
       case 'priority':
@@ -246,7 +276,8 @@ export function sortInitiatives(
     }
   }
   return [...items].sort(
-    (a, b) => compare(a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
+    (a, b) =>
+      compare(a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
   )
 }
 
@@ -270,7 +301,8 @@ export function groupInitiatives(
     teams: Readonly<Record<string, string>>
   }
 ): InitiativeGroupBucket[] {
-  if (group === 'none') return [{ key: 'all', label: 'Initiatives', items: [...items] }]
+  if (group === 'none')
+    return [{ key: 'all', label: 'Initiatives', items: [...items] }]
   const keyOf = (item: Initiative): string =>
     group === 'owner'
       ? (item.ownerUserId ?? 'none')
@@ -280,7 +312,8 @@ export function groupInitiatives(
   const labelOf = (key: string): string => {
     if (group === 'status') return STATUS_LABEL[key as Initiative['status']]
     if (group === 'health') return HEALTH_LABEL[key as Initiative['health']]
-    if (group === 'priority') return PRIORITY_LABEL[key as Initiative['priority']]
+    if (group === 'priority')
+      return PRIORITY_LABEL[key as Initiative['priority']]
     if (key === 'none') return group === 'owner' ? 'No owner' : 'No lead Team'
     return (group === 'owner' ? labels.owners : labels.teams)[key] ?? 'Unknown'
   }

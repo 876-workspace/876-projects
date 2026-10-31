@@ -31,9 +31,16 @@ export function InitiativeFilterBar({
     />
   )
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters and display">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label="Filters and display"
+    >
       {filters.map(render)}
-      <span className="bg-line mx-1 hidden h-5 w-px sm:inline-block" aria-hidden="true" />
+      <span
+        className="bg-line mx-1 hidden h-5 w-px sm:inline-block"
+        aria-hidden="true"
+      />
       {display.map(render)}
     </div>
   )

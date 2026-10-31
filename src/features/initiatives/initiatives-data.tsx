@@ -56,17 +56,23 @@ export async function InitiativesData({
   const { orgId, userId } = await requireProjectsContext()
   const membershipId = await resolveTeamActorMembershipId(orgId, userId)
 
-  const [viewsResult, members, teamsResult, labelsResult, projectsResult, parentsResult] =
-    await Promise.all([
-      projects.savedViews.list(orgId, { subjectType: 'initiative' }),
-      loadMemberLabels(orgId),
-      membershipId
-        ? projects.teams.list(orgId, {}, { actorMembershipId: membershipId })
-        : Promise.resolve(null),
-      projects.labels.list(orgId),
-      projects.projects.list(orgId, { limit: 100 }),
-      projects.initiatives.list(orgId, { limit: 100 }),
-    ])
+  const [
+    viewsResult,
+    members,
+    teamsResult,
+    labelsResult,
+    projectsResult,
+    parentsResult,
+  ] = await Promise.all([
+    projects.savedViews.list(orgId, { subjectType: 'initiative' }),
+    loadMemberLabels(orgId),
+    membershipId
+      ? projects.teams.list(orgId, {}, { actorMembershipId: membershipId })
+      : Promise.resolve(null),
+    projects.labels.list(orgId),
+    projects.projects.list(orgId, { limit: 100 }),
+    projects.initiatives.list(orgId, { limit: 100 }),
+  ])
 
   const views = [
     ...DEFAULT_VIEWS,
@@ -89,19 +95,28 @@ export async function InitiativesData({
     ids.length ? projects.initiatives.rollups(orgId, ids) : null,
     Promise.all(
       ids.map(async (id) => {
-        const result = await projects.initiatives.updates.list(orgId, id, { limit: 1 })
+        const result = await projects.initiatives.updates.list(orgId, id, {
+          limit: 1,
+        })
         return [id, result.data?.data[0]?.publishedAt ?? null] as const
       })
     ),
   ])
   const rollups = new Map<string, InitiativeRollup>(
-    (rollupResult?.data?.data ?? []).map((rollup) => [rollup.initiativeId, rollup])
+    (rollupResult?.data?.data ?? []).map((rollup) => [
+      rollup.initiativeId,
+      rollup,
+    ])
   )
   const latestUpdate = new Map(
-    latest.filter((entry): entry is readonly [string, number] => entry[1] !== null)
+    latest.filter(
+      (entry): entry is readonly [string, number] => entry[1] !== null
+    )
   )
 
-  const teamRows = (teamsResult?.data?.data ?? []).filter((team) => team.status === 'active')
+  const teamRows = (teamsResult?.data?.data ?? []).filter(
+    (team) => team.status === 'active'
+  )
   const teams = Object.fromEntries(teamRows.map((team) => [team.id, team.name]))
   const sorted = sortInitiatives(items, resolved.sort, rollups)
   const groups = groupInitiatives(sorted, resolved.group, {
@@ -112,9 +127,24 @@ export async function InitiativesData({
   const f = resolved.filters
   const first = (values: string[]) => (values.length === 1 ? values[0]! : 'all')
   const specs: FilterSpec[] = [
-    { param: 'status', label: 'Status', value: first(f.status), options: options(STATUS_LABEL) },
-    { param: 'health', label: 'Health', value: first(f.health), options: options(HEALTH_LABEL).filter((o) => o.value !== 'no-signal') },
-    { param: 'priority', label: 'Priority', value: first(f.priority), options: options(PRIORITY_LABEL) },
+    {
+      param: 'status',
+      label: 'Status',
+      value: first(f.status),
+      options: options(STATUS_LABEL),
+    },
+    {
+      param: 'health',
+      label: 'Health',
+      value: first(f.health),
+      options: options(HEALTH_LABEL).filter((o) => o.value !== 'no-signal'),
+    },
+    {
+      param: 'priority',
+      label: 'Priority',
+      value: first(f.priority),
+      options: options(PRIORITY_LABEL),
+    },
     {
       param: 'owner',
       label: 'Owner',
@@ -122,26 +152,44 @@ export async function InitiativesData({
       options: [
         ANY,
         { value: 'me', label: 'Me' },
-        ...(members.memberOptions ?? []).map((m) => ({ value: m.userId, label: m.label })),
+        ...(members.memberOptions ?? []).map((m) => ({
+          value: m.userId,
+          label: m.label,
+        })),
       ],
     },
     {
       param: 'team',
       label: 'Lead Team',
       value: first(f.team),
-      options: [ANY, ...teamRows.map((team) => ({ value: team.id, label: team.name }))],
+      options: [
+        ANY,
+        ...teamRows.map((team) => ({ value: team.id, label: team.name })),
+      ],
     },
     {
       param: 'label',
       label: 'Label',
       value: f.label ?? 'all',
-      options: [ANY, ...(labelsResult.data?.data ?? []).map((l) => ({ value: l.id, label: l.name }))],
+      options: [
+        ANY,
+        ...(labelsResult.data?.data ?? []).map((l) => ({
+          value: l.id,
+          label: l.name,
+        })),
+      ],
     },
     {
       param: 'project',
       label: 'Project',
       value: f.project ?? 'all',
-      options: [ANY, ...(projectsResult.data?.data ?? []).map((p) => ({ value: p.id, label: p.name }))],
+      options: [
+        ANY,
+        ...(projectsResult.data?.data ?? []).map((p) => ({
+          value: p.id,
+          label: p.name,
+        })),
+      ],
     },
     {
       param: 'parent',
@@ -150,18 +198,40 @@ export async function InitiativesData({
       options: [
         ANY,
         { value: 'none', label: 'Top level only' },
-        ...(parentsResult.data?.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+        ...(parentsResult.data?.data ?? []).map((p) => ({
+          value: p.id,
+          label: p.name,
+        })),
       ],
     },
-    { param: 'target', label: 'Target date', value: f.target, options: TARGET_OPTIONS.map((o) => ({ ...o })) },
+    {
+      param: 'target',
+      label: 'Target date',
+      value: f.target,
+      options: TARGET_OPTIONS.map((o) => ({ ...o })),
+    },
   ]
   const display: FilterSpec[] = [
-    { param: 'group', label: 'Group by', value: resolved.group, options: GROUP_OPTIONS.map((o) => ({ ...o })) },
-    { param: 'sort', label: 'Sort by', value: resolved.sort, options: SORT_OPTIONS.map((o) => ({ ...o })) },
+    {
+      param: 'group',
+      label: 'Group by',
+      value: resolved.group,
+      options: GROUP_OPTIONS.map((o) => ({ ...o })),
+    },
+    {
+      param: 'sort',
+      label: 'Sort by',
+      value: resolved.sort,
+      options: SORT_OPTIONS.map((o) => ({ ...o })),
+    },
   ]
 
   const error =
-    viewsResult.error ?? listResult.error ?? rollupResult?.error ?? members.error ?? null
+    viewsResult.error ??
+    listResult.error ??
+    rollupResult?.error ??
+    members.error ??
+    null
   const savedFilters: Record<string, unknown> = { v: 1 }
   if (f.status.length) savedFilters.status = f.status
   if (f.health.length) savedFilters.health = f.health
@@ -192,7 +262,11 @@ export async function InitiativesData({
       {canEdit ? (
         <SaveViewForm
           filters={savedFilters}
-          display={{ layout: 'list', groupBy: resolved.group, orderBy: resolved.sort }}
+          display={{
+            layout: 'list',
+            groupBy: resolved.group,
+            orderBy: resolved.sort,
+          }}
         />
       ) : null}
       <div
@@ -217,7 +291,8 @@ export async function InitiativesData({
         />
         {listResult.data?.has_more ? (
           <p className="text-fg-muted text-caption mt-3">
-            Showing the first {PAGE_SIZE} Initiatives. Narrow the view to find another.
+            Showing the first {PAGE_SIZE} Initiatives. Narrow the view to find
+            another.
           </p>
         ) : null}
       </div>

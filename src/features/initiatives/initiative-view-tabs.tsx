@@ -62,9 +62,7 @@ export function InitiativeViewTabs({
             tabIndex={selected ? 0 : -1}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={`focus-visible:outline-info text-small inline-flex min-h-11 shrink-0 items-center rounded-full px-4 font-medium focus-visible:outline-2 ${
-              selected
-                ? 'bg-fg/[0.08] text-fg'
-                : 'text-fg-muted hover:text-fg'
+              selected ? 'bg-fg/[0.08] text-fg' : 'text-fg-muted hover:text-fg'
             }`}
           >
             {tab.label}

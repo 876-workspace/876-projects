@@ -40,16 +40,24 @@ export function InitiativeProgress({
             aria-valuenow={Math.round(percentage)}
             className="bg-fg/[0.08] h-2 w-48 max-w-full overflow-hidden rounded-full"
           >
-            <span className="bg-good block h-full rounded-full" style={{ width: `${percentage}%` }} />
+            <span
+              className="bg-good block h-full rounded-full"
+              style={{ width: `${percentage}%` }}
+            />
           </span>
         )}
       </div>
       <p className="text-fg-muted text-caption">
-        {progressCounts(rollup)}. Completed Projects: {rollup.completedProjects}.
-        Reaching 100% never completes an Initiative.
+        {progressCounts(rollup)}. Completed Projects: {rollup.completedProjects}
+        . Reaching 100% never completes an Initiative.
       </p>
-      <div className="flex flex-wrap items-center gap-2" aria-label="Active Projects health">
-        <span className="text-fg-muted text-caption">Active Projects health</span>
+      <div
+        className="flex flex-wrap items-center gap-2"
+        aria-label="Active Projects health"
+      >
+        <span className="text-fg-muted text-caption">
+          Active Projects health
+        </span>
         <StatusChip tone={health.tone}>{health.label}</StatusChip>
         <span className="text-fg text-small">{health.words}</span>
       </div>

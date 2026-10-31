@@ -1,7 +1,4 @@
-import type {
-  Initiative,
-  InitiativeRollup,
-} from '@876/projects/contracts'
+import type { Initiative, InitiativeRollup } from '@876/projects/contracts'
 
 import type { StatusTone } from '@/design-system/data/status-dot'
 import { formatDate } from '@/features/projects/format-date'
