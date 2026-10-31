@@ -243,9 +243,16 @@ export type ReadinessCheck = {
 export function readinessChecks(progress: ProjectProgress): ReadinessCheck[] {
   return [
     {
-      id: 'work',
-      label: 'Open Work',
-      remaining: progress.work.started + progress.work.notStarted,
+      id: 'work-started',
+      label: 'Work in progress',
+      remaining: progress.work.started,
+      dimension: 'work',
+      bucket: 'started',
+    },
+    {
+      id: 'work-not-started',
+      label: 'Work not started',
+      remaining: progress.work.notStarted,
       dimension: 'work',
       bucket: 'notStarted',
     },
@@ -279,6 +286,3 @@ export function readinessChecks(progress: ProjectProgress): ReadinessCheck[] {
     },
   ]
 }
-
-export const UPDATE_DRAFT_KEY = (projectId: string) =>
-  `project-update-draft:${projectId}`
