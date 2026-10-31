@@ -538,20 +538,28 @@ export function createLaunchProjectsClient(
     },
     apiVersion: () => apiVersion(config.baseUrl, fetchImpl),
     async finalReport(id) {
-      const response = await projects.delivery.executions.reports.list(
-        org,
-        id,
-        { limit: 1 }
-      )
-      const page = result(response, (list) => list)
-      if (page.error !== null) return page
-      const report = page.data.data[0]
-      return report?.status === 'final' && report.result
-        ? {
+      // Scan report history newest-first until a final report with a result
+      // appears: a newer interim or superseded report must not hide the
+      // worker's final one.
+      let startingAfter: string | undefined
+      for (;;) {
+        const response = await projects.delivery.executions.reports.list(
+          org,
+          id,
+          { limit: 100, startingAfter }
+        )
+        const page = result(response, (list) => list)
+        if (page.error !== null) return page
+        const report = page.data.data.find((item) => item.status === 'final')
+        if (report?.result)
+          return {
             data: { result: report.result, summary: report.summary },
             error: null,
           }
-        : { data: null, error: null }
+        const cursor = page.data.data.at(-1)?.id
+        if (!page.data.has_more || !cursor) return { data: null, error: null }
+        startingAfter = cursor
+      }
     },
     async createExecution(runId, input) {
       const role = executionRoleSchema.safeParse(input.role)

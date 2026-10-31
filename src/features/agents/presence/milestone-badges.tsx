@@ -1,4 +1,5 @@
 import type { RunMilestone } from '@876/projects/contracts'
+import { CheckIcon } from '@/components/ui/icons'
 import { useNewEvidence } from './use-new-evidence'
 
 const labels: Record<RunMilestone['kind'], string> = {
@@ -47,8 +48,9 @@ export function MilestoneBadges({
                     ? `/runs/${encodeURIComponent(runId)}?section=tasks#task-${encodeURIComponent(milestone.source.id)}`
                     : milestone.source.url
             }
-            className="bg-surface-2 text-fg rounded-full px-2 py-1 text-xs underline-offset-2 hover:underline"
+            className="bg-surface-2 text-fg-muted hover:text-fg inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs underline-offset-2 hover:underline"
           >
+            <CheckIcon aria-hidden className="text-good size-3 stroke-[3]" />
             {labels[milestone.kind]}
           </a>
         </li>

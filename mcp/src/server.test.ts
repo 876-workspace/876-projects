@@ -534,7 +534,7 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    expect(buildServerInstructions()).toContain('Keep using your harness')
+    expect(buildServerInstructions()).toContain('optional guidance')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)

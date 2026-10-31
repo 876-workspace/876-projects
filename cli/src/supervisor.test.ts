@@ -196,6 +196,84 @@ describe('detached supervisor', () => {
       })
     )
   })
+  it('reports early death when the worker exits before connecting', async () => {
+    mocks.launch.mockResolvedValue({
+      executionId: 'child',
+      exitCode: 1,
+      error: 'command exited with code 1',
+    })
+    const notify = vi.fn()
+    await runSupervisor(
+      {
+        request: {
+          harnessId: 'codex',
+          command: ['codex'],
+          tracked: {
+            runId: 'run',
+            parentExecutionId: 'parent',
+            prepared: { executionId: 'child', claim: 'claim' },
+          },
+        },
+        startupTimeoutMs: 30000,
+      },
+      notify
+    )
+    expect(notify).toHaveBeenCalledWith({
+      ok: false,
+      executionId: 'child',
+      status: 'failed',
+      error: 'command exited with code 1',
+    })
+    expect(mocks.heartbeat).not.toHaveBeenCalled()
+    expect(mocks.finish).not.toHaveBeenCalled()
+  })
+
+  it('reports early death when the worker session ended before connecting', async () => {
+    let release: (() => void) | undefined
+    mocks.activity.mockResolvedValue({
+      data: {
+        lastActivityAt: null,
+        state: 'ended',
+        outcome: 'failed',
+        summary: 'Worker hit a blocker',
+      },
+      error: null,
+    })
+    mocks.launch.mockImplementation(async (_host, _request, deps) => {
+      deps.onSpawn(123, 'child')
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { executionId: 'child', exitCode: 0, error: null }
+    })
+    const notify = vi.fn()
+    const work = runSupervisor(
+      {
+        request: {
+          harnessId: 'codex',
+          command: ['codex'],
+          tracked: {
+            runId: 'run',
+            parentExecutionId: 'parent',
+            prepared: { executionId: 'child', claim: 'claim' },
+          },
+        },
+        startupTimeoutMs: 30000,
+      },
+      notify
+    )
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenCalledWith({
+        ok: false,
+        executionId: 'child',
+        status: 'failed',
+        error: 'Worker hit a blocker',
+      })
+    )
+    release?.()
+    await work
+  })
+
   it('records the worktree revisions around a queued worker', async () => {
     mocks.launch.mockImplementation(async (_host, _request, deps) => {
       deps.onSpawn(123, 'child')

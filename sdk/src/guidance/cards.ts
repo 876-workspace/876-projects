@@ -106,8 +106,8 @@ export function delegationCard(): GuidanceCard {
     text: [
       'Parent presence, credentials and todo state are never inherited as proof.',
       'Plans hold delivery; RunSteps phases; Briefs worker scope.',
-      'Use active host delegation; otherwise launch eight76 agent run with Run, parent, issue and Brief. Read brief_context; retry with successor Briefs.',
-      'Never report delegation done while a child is not completed; continue or escalate effort.',
+      'Launch and continuation details: guidance_get("projects/workflows"). Workers read brief_context.',
+      'The orchestrator owns git and reviews delegated diffs; workers report findings, and comment only on questions for people.',
       'On access denial, request access and continue independent work.',
       'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Reports attach to Executions and Runs.',
     ].join('\n'),

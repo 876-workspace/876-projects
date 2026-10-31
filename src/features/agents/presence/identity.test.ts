@@ -82,8 +82,14 @@ describe('resolvePresenceIdentity', () => {
     expect(id.harnessName).toBe('Unknown harness')
   })
   it('keeps a pre-release provider namespace and uses a generic model mark', () => {
-    expect(resolvePresenceIdentity({ harness: 'codex', model: 'secret-labs/stealth-v7-preview' })).toMatchObject({
-      modelName: 'Secret Labs/stealth V7 Preview', modelIconKey: null,
+    expect(
+      resolvePresenceIdentity({
+        harness: 'codex',
+        model: 'secret-labs/stealth-v7-preview',
+      })
+    ).toMatchObject({
+      modelName: 'Secret Labs/stealth V7 Preview',
+      modelIconKey: null,
     })
   })
 })

@@ -903,11 +903,12 @@ describe('agent surface budgets', () => {
       expect(WORKER_INSTRUCTIONS).toMatch(/investigation alone is not a result/)
       expect(WORKER_INSTRUCTIONS).toMatch(/named blocker/)
       expect(WORKER_INSTRUCTIONS).toMatch(
-        /user's own instructions and brief win\.$/
+        /^876 Projects is optional guidance\. The user's own instructions and your brief win/
       )
+      expect(WORKER_INSTRUCTIONS).toContain('Do not run git write operations')
       for (const [instructions, budget] of [
         [AGENT_INSTRUCTIONS, 300],
-        [WORKER_INSTRUCTIONS, 120],
+        [WORKER_INSTRUCTIONS, 160],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(

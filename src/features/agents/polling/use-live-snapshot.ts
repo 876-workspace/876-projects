@@ -10,6 +10,10 @@ import type {
 import { LiveRefreshController } from './live-refresh-controller.js'
 import { useNow } from './use-now.js'
 
+/** A visible but untouched tab (a second monitor) stops polling after this. */
+export const LIVE_IDLE_AFTER_MS = 5 * 60_000
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel']
+
 export function useLiveSnapshot<T>(
   initialData: T,
   generatedAt: number | null,
@@ -46,12 +50,14 @@ export function useLiveSnapshot<T>(
   useEffect(() => {
     if (!enabled) return
     const initial = readSeedStatus()
+    let lastInputAt = Date.now()
+    let idle = false
     const c = new LiveRefreshController<T>({
       initialFreshness: initial.freshness,
       initialServerNow: initial.generatedAt,
       fetchSnapshot,
       intervalMs: () => intervalMs(currentData.current),
-      visible: () => !document.hidden,
+      visible: () => !document.hidden && !idle,
       online: () => navigator.onLine,
       apply: ({ data: next, serverNow, ...state }) => {
         if (next !== undefined) {
@@ -113,13 +119,29 @@ export function useLiveSnapshot<T>(
     window.addEventListener('online', online)
     window.addEventListener('pageshow', pageshow)
     window.addEventListener('pagehide', hidden)
-    const ticker = setInterval(() => c.tick(), 1000)
+    const activity = () => {
+      lastInputAt = Date.now()
+      if (!idle) return
+      idle = false
+      c.request('visibility')
+    }
+    for (const event of ACTIVITY_EVENTS)
+      window.addEventListener(event, activity, { passive: true })
+    const ticker = setInterval(() => {
+      if (!idle && Date.now() - lastInputAt >= LIVE_IDLE_AFTER_MS) {
+        idle = true
+        c.onHidden()
+      }
+      c.tick()
+    }, 1000)
     if (document.hidden) c.onHidden()
     else c.request('mount')
     return () => {
       c.dispose()
       controller.current = null
       clearInterval(ticker)
+      for (const event of ACTIVITY_EVENTS)
+        window.removeEventListener(event, activity)
       document.removeEventListener('visibilitychange', visibility)
       document.removeEventListener('freeze', hidden)
       document.removeEventListener('resume', resume)

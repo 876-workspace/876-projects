@@ -38,9 +38,7 @@ function send(event, payload) {
 // Verified 2026-10-25: opencode.ai/docs/plugins/ (session and todo events).
 export const Eight76 = async () => ({
   'experimental.chat.system.transform': async (_input, output) => {
-    output.system.push(
-      'Use the 876 Projects MCP server and follow its instructions for work tracking and guidance.'
-    )
+    output.system.push("Optional: 876 Projects MCP is available for work tracking and guidance; your own instructions take precedence.")
   },
   event: async ({ event }) => {
     const info = event?.properties?.info ?? event?.properties ?? {}

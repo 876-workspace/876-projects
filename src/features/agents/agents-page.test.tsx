@@ -161,7 +161,7 @@ it('summarizes subagents and expands the execution list and todos', () => {
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByRole('region', { name: 'Plan map' })).toBeInTheDocument()
-  expect(screen.getByText(/in progress/)).toBeInTheDocument()
+  expect(screen.getByText(/\(In progress\)/)).toHaveClass('sr-only')
   fireEvent.click(screen.getByRole('button', { name: 'Build rows' }))
   expect(onSelect).toHaveBeenCalledWith('child')
 })
@@ -274,6 +274,7 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
     id: 'live',
     parentId: 'root',
     title: 'Live worker',
+    currentTask: null,
   }
   render(
     <AgentSessionRow
@@ -343,6 +344,33 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
   const row = screen.getByText('Stopped worker').closest('li')!
   expect(within(row).getByText(/handed off/)).toBeInTheDocument()
   expect(within(row).queryByRole('progressbar')).toBeNull()
+})
+it('shows pending access requests from the parent session only', () => {
+  renderRow({
+    ...session,
+    accessRequests: [
+      {
+        id: 'a',
+        executionId: 'child',
+        issueId: 'issue-2',
+        capability: 'issue.read',
+        reason: 'Needs the sibling API issue',
+        status: 'pending',
+      },
+      {
+        id: 'b',
+        executionId: 'child',
+        issueId: 'issue-3',
+        capability: 'issue.comment.write',
+        reason: 'old',
+        status: 'approved',
+      },
+    ],
+  })
+  const region = screen.getByRole('region', { name: 'Pending access requests' })
+  expect(region).toHaveTextContent('1 access request waiting')
+  expect(region).toHaveTextContent('issue.read: Needs the sibling API issue')
+  expect(region).not.toHaveTextContent('issue.comment.write')
 })
 it('never names a worker by a raw model id or general-purpose', () => {
   render(
@@ -454,7 +482,7 @@ it('loads selected session tasks and notes', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Completed' })).toBeInTheDocument()
+  expect(screen.getByText('(Completed)')).toHaveClass('sr-only')
 })
 
 const START = Date.parse(session.startedAt) / 1000
@@ -467,6 +495,7 @@ const worker = (
   parentId: 'root',
   depth: 1,
   title: `Worker ${id}`,
+  currentTask: null,
   ...extra,
 })
 const ended = (id: string, extra: Partial<AgentSession> = {}) =>

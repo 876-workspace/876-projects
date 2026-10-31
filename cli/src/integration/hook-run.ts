@@ -1,5 +1,6 @@
 import { readConnectAccessToken, readCredentials } from './credentials.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import { GUIDANCE_NUDGE } from './hook-config.js'
 import { readHookIdentity, transcriptModel } from './hook-identity.js'
 import {
   createConnectServiceCredential,
@@ -40,7 +41,7 @@ export function delegationDenial(payload: unknown): string | null {
   )
     return null
   return launchesDelegate(input.tool_input.command)
-    ? 'Launch delegated workers with eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id> -- <harness command>.'
+    ? 'Launch delegated workers with eight76 agent run <harness> ... -- <harness command>; details: guidance_get("projects/workflows").'
     : null
 }
 
@@ -68,7 +69,8 @@ function launchesDelegate(source: string, depth = 0): boolean {
   const { commands, substitutions } = splitShell(source)
   if (substitutions.some((inner) => launchesDelegate(inner, depth + 1)))
     return true
-  return commands.some((words) => {
+  return commands.some((rawWords) => {
+    const words = withoutRedirections(rawWords)
     let i = 0
     const skipOptions = () => {
       while (
@@ -95,16 +97,32 @@ function launchesDelegate(source: string, depth = 0): boolean {
       entry.binaries.includes(name)
     )
     if (!profile) return false
-    return ![
-      profile.probes.help,
-      profile.probes.version,
-      ...profile.probes.readOnly,
-    ].some(
-      (probe) =>
-        probe.length === args.length &&
-        probe.every((arg, index) => arg === args[index])
+    const { help, version, readOnly } = profile.probes
+    const sameArgs = (probe: readonly string[]) =>
+      probe.length === args.length &&
+      probe.every((arg, index) => arg === args[index])
+    // Read-only subcommands (`models`, `mcp list`) accept further arguments;
+    // flag probes such as --help or -v must match exactly.
+    const subcommandProbe = (probe: readonly string[]) =>
+      !probe[0]!.startsWith('-') &&
+      probe.every((arg, index) => arg === args[index])
+    return ![help, version, ...readOnly].some(
+      (probe) => sameArgs(probe) || subcommandProbe(probe)
     )
   })
+}
+
+const REDIRECTION = /^(?:\d*|&)(?:>>?&?|<&?|<>)(.*)$/
+
+// Redirections (`2>&1`, `>/dev/null`, `</dev/null`, `> file`) are not arguments.
+function withoutRedirections(words: string[]): string[] {
+  const kept: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    const match = REDIRECTION.exec(words[i]!)
+    if (!match) kept.push(words[i]!)
+    else if (!match[1] && !/&$/.test(words[i]!)) i++
+  }
+  return kept
 }
 
 function basename(word: string): string {
@@ -235,6 +253,13 @@ function splitShell(source: string): {
           }
         }
       } else endWord()
+    } else if (
+      c === '&' &&
+      (source[i - 1] === '>' || source[i - 1] === '<' || source[i + 1] === '>')
+    ) {
+      // Part of a redirection (2>&1, &>file), not a command separator.
+      word += c
+      inWord = true
     } else if (';&|()'.includes(c)) endCommand()
     else {
       word += c
@@ -248,8 +273,7 @@ function splitShell(source: string): {
 export const ACTIVE_LINE = (id: string) =>
   `876 session ${id} is active; your todo updates sync automatically. End with session_end.`
 
-export const GUIDANCE_NUDGE =
-  'Use the 876 Projects MCP server and follow its instructions for work tracking and guidance.'
+export { GUIDANCE_NUDGE }
 
 export interface HookDeps {
   homeDir: string
@@ -419,14 +443,9 @@ async function handle(
     }
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
-      if (!state.sessionId || !api)
-        return contextOutput(harness, event.kind, GUIDANCE_NUDGE)
-      await api.update(state.sessionId, {})
-      return contextOutput(
-        harness,
-        event.kind,
-        `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId)}`
-      )
+      // Guidance is injected at session start only; prompts just count as activity.
+      if (state.sessionId && api) await api.update(state.sessionId, {})
+      return ''
     }
     case 'identity': {
       if (event.agentId) {

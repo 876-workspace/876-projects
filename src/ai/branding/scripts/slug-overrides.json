@@ -9,6 +9,7 @@
     "simple-icons": "CC0-1.0"
   },
   "overrides": {
+    "harnesses/codex-cli": { "lobe": "codex-color" },
     "harnesses/command-code": { "lobe": "commandcode" },
     "harnesses/cody": { "lobe": null, "simpleIcons": "sourcegraph" },
     "harnesses/gemini-cli": { "lobe": "geminicli" },

@@ -868,6 +868,38 @@ describe('automatic harness lifecycle', () => {
     }
   )
 
+  it('injects guidance at session start only and keeps prompts as silent activity', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p' }, api }
+    const start = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'p' }),
+      deps
+    )
+    expect(JSON.parse(start).hookSpecificOutput.additionalContext).toBe(
+      `${GUIDANCE_NUDGE} ${ACTIVE_LINE('ses_p')}`
+    )
+    calls.length = 0
+    const prompt = await runHook(
+      'claude-code',
+      'UserPromptSubmit',
+      JSON.stringify({ session_id: 'p', prompt: 'next task' }),
+      deps
+    )
+    expect(prompt).toBe('')
+    expect(calls).toEqual([['update', 'ses_p', {}]])
+    expect(
+      await runHook(
+        'claude-code',
+        'UserPromptSubmit',
+        JSON.stringify({ session_id: 'unbound', prompt: 'hi' }),
+        { homeDir: h, env: {}, api: null }
+      )
+    ).toBe('')
+  })
+
   it('binds agy to the launcher execution and observes model switches without ending on Stop', async () => {
     const h = home()
     const { api, calls } = mockApi()

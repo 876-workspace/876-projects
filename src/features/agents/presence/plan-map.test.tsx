@@ -135,4 +135,29 @@ describe('PlanMap', () => {
       screen.getByText('one').closest('.live-delivery-handoff')
     ).toBeInTheDocument()
   })
+  it('shows plan state as a glyph with screen-reader text, never as a visible label', () => {
+    const { container } = render(
+      <PlanMap
+        now={10}
+        todos={[
+          { id: 'a', title: 'Done step', status: 'completed' },
+          { id: 'b', title: 'Active step', status: 'in-progress' },
+          { id: 'c', title: 'Later step', status: 'pending' },
+        ]}
+        workers={[]}
+        attempts={[]}
+      />
+    )
+    const items = container.querySelectorAll('li')
+    expect(items).toHaveLength(3)
+    expect(items[1].querySelector('.sr-only')).toHaveTextContent('In progress')
+    expect(items[2].querySelector('.sr-only')).toHaveTextContent('Not started')
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+    const seen: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (!node.parentElement?.closest('.sr-only'))
+        seen.push(node.textContent ?? '')
+    const visible = seen.join(' ')
+    expect(visible).not.toMatch(/pending|in progress|in-progress/i)
+  })
 })

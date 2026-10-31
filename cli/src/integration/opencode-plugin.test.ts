@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { expect, it } from 'vitest'
-import { opencodePluginSource } from './hook-config.js'
+import { GUIDANCE_NUDGE, opencodePluginSource } from './hook-config.js'
 
 it('forwards ordered OpenCode root, prompt, model/effort, todos and native child lifecycle', async () => {
   const calls: { event: string; payload: Record<string, unknown> }[] = []
@@ -21,9 +21,7 @@ it('forwards ordered OpenCode root, prompt, model/effort, todos and native child
   const plugin = await create()
   const system = { system: [] as string[] }
   await plugin['experimental.chat.system.transform']({}, system)
-  expect(system.system).toEqual([
-    'Use the 876 Projects MCP server and follow its instructions for work tracking and guidance.',
-  ])
+  expect(system.system).toEqual([GUIDANCE_NUDGE])
   const event = (type: string, properties: object) =>
     plugin.event({ event: { type, properties } })
   await event('session.created', { info: { id: 'root' } })

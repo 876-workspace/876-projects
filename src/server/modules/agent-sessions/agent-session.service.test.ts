@@ -101,12 +101,14 @@ it('maps a child assignment to its own issue while retaining its Run', () => {
       title: 'Child task',
       goalId: null,
     },
+    parentExecutionId: 'root',
     sessionTitle: 'Parent title',
   })
-  expect(mapSession(child, 'root')).toMatchObject({
+  const parent = row('root', { sessionTitle: 'Parent title' })
+  expect(mapSession(child, 'root', Date.now(), null, [parent])).toMatchObject({
     issueId: 'issue-child',
     issueKey: 'PRJ-2',
-    title: 'PRJ-2: Child task',
+    title: 'Child task',
     runId: 'run',
   })
 })

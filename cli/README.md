@@ -76,6 +76,12 @@ tracked `agent run` without a task or Brief uses legacy execution preparation.
 preflight only. Degraded foreground launches exit with the child's exit code.
 `--task` links the child to a task assigned to the parent orchestrator.
 
+A delegated worker is named after its work, not its harness or the Run: the
+Projects API resolves the name from the worker's session title, then the linked
+Brief title, Task title, assigned Issue title and plan tasks. So `--brief` and
+`--task` (set from `agent delegate` and the dispatch queue) are what name a
+launch; there is no separate `--name`. Give Briefs and Tasks descriptive titles.
+
 The Run queue is configured and populated through the Projects SDK or MCP
 `dispatch_config` and `dispatch_enqueue` tools. Start its detached supervisor
 with `eight76 agent dispatch --run <runId> --parent-execution <execId>`.
