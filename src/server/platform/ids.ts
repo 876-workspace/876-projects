@@ -153,6 +153,10 @@ export const ENTITY_PREFIXES = {
   executionTurn: 'exturn_',
   executionItem: 'exitem_',
   taskRuntimeRollup: 'taskrr_',
+  statusUpdate: 'stu_',
+  statusUpdateComment: 'stuc_',
+  resourcePin: 'rpin_',
+  savedView: 'view_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES
