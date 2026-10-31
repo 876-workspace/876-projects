@@ -152,6 +152,7 @@ export type CreateResourcePinInput =
       title?: string
       position?: number
       authorUserId?: string
+      authorExecutionId?: string
     }
   | {
       kind: 'internal'
@@ -160,6 +161,7 @@ export type CreateResourcePinInput =
       title?: string
       position?: number
       authorUserId?: string
+      authorExecutionId?: string
     }
 export interface UpdateResourcePinInput {
   title?: string

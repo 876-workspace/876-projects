@@ -1,5 +1,6 @@
 -- CreateTable
 CREATE TABLE "projects_status_updates" (
+    "ordinal" BIGSERIAL NOT NULL,
     "id" TEXT NOT NULL,
     "tenant_id" TEXT NOT NULL,
     "subject_type" TEXT NOT NULL,
@@ -84,10 +85,13 @@ CREATE TABLE "projects_saved_views" (
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX "projects_status_updates_ordinal_key" ON "projects_status_updates"("ordinal");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "projects_status_updates_request_key_key" ON "projects_status_updates"("request_key");
 
 -- CreateIndex
-CREATE INDEX "projects_status_updates_feed_idx" ON "projects_status_updates"("tenant_id", "subject_type", "subject_id", "created_at" DESC, "id" DESC);
+CREATE INDEX "projects_status_updates_feed_idx" ON "projects_status_updates"("tenant_id", "subject_type", "subject_id", "ordinal" DESC);
 
 -- CreateIndex
 CREATE UNIQUE INDEX "projects_status_update_comments_request_key_key" ON "projects_status_update_comments"("request_key");
