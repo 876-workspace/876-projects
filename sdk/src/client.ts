@@ -56,6 +56,7 @@ import { createClientGrantsResource } from './resources/client-grants.js'
 import { createDiscussionsResource } from './resources/discussions.js'
 import { createResourcePinsResource } from './resources/resource-pins.js'
 import { createSavedViewsResource } from './resources/saved-views.js'
+import { createInitiativesResource } from './resources/initiatives.js'
 import { createStatusUpdatesResource } from './resources/status-updates.js'
 import { createFollowersResource } from './resources/followers.js'
 import { createNotificationsResource } from './resources/notifications.js'
@@ -106,6 +107,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     followers: createFollowersResource(runtime),
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
+    initiatives: createInitiativesResource(runtime),
     statusUpdates: createStatusUpdatesResource(runtime),
     resourcePins: createResourcePinsResource(runtime),
     savedViews: createSavedViewsResource(runtime),
