@@ -122,17 +122,20 @@ describe('tracked delegation', () => {
     expect(JSON.parse(output).hookSpecificOutput.permissionDecision).toBe(
       'deny'
     )
+    const entry = (matcher: string) => ({
+      matcher,
+      hooks: [
+        {
+          type: 'command',
+          command: 'eight76 hook claude-code PreToolUse',
+          timeout: 10,
+        },
+      ],
+    })
+    // Bash is the guard; Agent|Task only records the sub-agent launch.
     expect(mergeHooks('claude-code', {}, ['eight76']).PreToolUse).toEqual([
-      {
-        matcher: 'Bash',
-        hooks: [
-          {
-            type: 'command',
-            command: 'eight76 hook claude-code PreToolUse',
-            timeout: 10,
-          },
-        ],
-      },
+      entry('Bash'),
+      entry('Agent|Task'),
     ])
   })
   it('points workers to server instructions and the assigned issue', () => {
