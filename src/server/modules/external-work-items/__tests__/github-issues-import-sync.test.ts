@@ -74,7 +74,7 @@ vi.mock('../../../db/index.js', () => {
     },
     issueEvent: {
       create: vi.fn(),
-      findMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn(),
     },
     issueLabel: {
@@ -595,6 +595,128 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
           where: { id: 'link_conflict', tenantId: 'tenant_1' },
           data: expect.objectContaining({
             conflictAt: expect.any(BigInt),
+          }),
+        })
+      )
+    })
+
+    it('resolves edits per-field and does not record conflict when values match', async () => {
+      // 1) Matching values: both sides updated after lastSyncedAt but values match -> conflictAt must be null
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_match',
+          number: 16,
+          title: 'Matching Title',
+          body: 'Matching Description',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/16',
+          updatedAt: 300,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        { installationId: 'inst_1', githubRepositoryId: 'gh_repo_1', repositoryId: 'repo_1', tenantId: 'tenant_1' } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_match',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_match',
+        repositoryId: 'repo_1',
+        externalNumber: 16,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_match',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Matching Title',
+        description: 'Matching Description',
+        status: 'todo',
+        updatedAt: 250n,
+        workflowStateId: 'ws_todo',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_match')
+
+      expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'link_match', tenantId: 'tenant_1' },
+          data: expect.objectContaining({
+            conflictAt: null,
+          }),
+        })
+      )
+
+      // 2) Per-field last-writer-wins:
+      // Remote only edited title at t=300 (body is unchanged from original 'Original Description')
+      // Internal edited description at t=350 (recorded in issueEvent), but internal title is still 'Original Title'
+      mockProvider.getIssue.mockResolvedValueOnce({
+        provider: 'github',
+        externalId: 'ext_per_field',
+        number: 17,
+        title: 'New Remote Title',
+        body: 'Original Description',
+        state: 'open',
+        url: 'https://github.com/org/repo/issues/17',
+        updatedAt: 300,
+        labels: [],
+      })
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValueOnce({
+        id: 'link_per_field',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_per_field',
+        repositoryId: 'repo_1',
+        externalNumber: 17,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValueOnce({
+        id: 'iss_per_field',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Original Title',
+        description: 'New Internal Description',
+        status: 'todo',
+        updatedAt: 350n,
+        workflowStateId: 'ws_todo',
+      } as any)
+      vi.mocked(prisma.issueEvent.findMany).mockResolvedValueOnce([
+        {
+          id: 'ev_1',
+          issueId: 'iss_per_field',
+          type: 'description-changed',
+          fromValue: 'Original Description',
+          toValue: 'New Internal Description',
+          createdAt: 350n,
+        } as any,
+      ])
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_per_field')
+
+      // Per-field result: Remote's new title is applied, AND Internal's new description is preserved!
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'iss_per_field' },
+          data: expect.objectContaining({
+            title: 'New Remote Title',
+            description: 'New Internal Description',
+          }),
+        })
+      )
+      // Since neither field had conflicting concurrent edits, no conflict is recorded!
+      expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'link_per_field', tenantId: 'tenant_1' },
+          data: expect.objectContaining({
+            conflictAt: null,
           }),
         })
       )

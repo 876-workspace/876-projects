@@ -217,22 +217,109 @@ export async function syncIssueInbound(
     const internalUpdatedAt = Number(internalIssue.updatedAt)
     const lastSyncedAt = Number(link.lastSyncedAt)
 
-    // Conflict detection: both sides modified since last sync with conflicting values
-    let isConflict = false
-    if (
-      lastSyncedAt > 0 &&
-      remoteUpdatedAt > lastSyncedAt &&
-      internalUpdatedAt > lastSyncedAt
-    ) {
-      if (
-        remote.title !== internalIssue.title ||
-        (remote.body && remote.body !== (internalIssue.description ?? ''))
-      ) {
-        isConflict = true
-      }
+    // Query recent internal issue events since last sync to determine which fields
+    // were modified internally.
+    const recentEvents =
+      (lastSyncedAt > 0
+        ? await prisma.issueEvent.findMany({
+            where: {
+              tenantId: link.tenantId,
+              issueId: internalIssue.id,
+              createdAt: { gt: BigInt(lastSyncedAt) },
+            },
+            orderBy: { createdAt: 'desc' },
+          })
+        : []) ?? []
+
+    // Limitation note for Finding 5:
+    // The GitHub REST and webhook APIs only provide a single issue-level updated_at timestamp (remote.updatedAt).
+    // They do not provide per-field mutation timestamps. All remote fields therefore share remote.updatedAt
+    // for last-writer-wins comparison. Internal mutations track per-field timestamps via projects_issue_events.
+
+    const remoteModifiedSinceSync =
+      lastSyncedAt > 0 && remoteUpdatedAt > lastSyncedAt
+
+    // --- Per-field Title Resolution ---
+    const titleMatch = remote.title === internalIssue.title
+    const internalTitleEvent = recentEvents.find(
+      (e) => e.type === 'title-changed' || e.type === 'title'
+    )
+    const internalTitleModified =
+      recentEvents.length > 0
+        ? Boolean(internalTitleEvent)
+        : internalUpdatedAt > lastSyncedAt
+    const internalTitleTime = internalTitleEvent
+      ? Number(internalTitleEvent.createdAt)
+      : internalUpdatedAt
+
+    // Did remote edit title?
+    const remoteTitleUnchanged =
+      Boolean(link.titleSnapshot && remote.title === link.titleSnapshot) ||
+      Boolean(
+        internalTitleEvent?.fromValue &&
+          remote.title === internalTitleEvent.fromValue
+      )
+
+    let titleConflict = false
+    let titleToApply = internalIssue.title
+
+    if (titleMatch) {
+      titleToApply = internalIssue.title
+    } else if (!internalTitleModified) {
+      // Internal did not edit title; remote wins
+      titleToApply = remote.title
+    } else if (!remoteModifiedSinceSync || remoteTitleUnchanged) {
+      // Remote did not edit title; internal wins
+      titleToApply = internalIssue.title
+    } else {
+      // Both sides modified title with differing values -> conflict
+      titleConflict = true
+      titleToApply =
+        remoteUpdatedAt >= internalTitleTime ? remote.title : internalIssue.title
     }
 
+    // --- Per-field Description Resolution ---
+    const internalDescription = internalIssue.description ?? ''
+    const descMatch = cleanBody === internalDescription
+    const internalDescEvent = recentEvents.find(
+      (e) => e.type === 'description-changed' || e.type === 'description'
+    )
+    const internalDescModified =
+      recentEvents.length > 0
+        ? Boolean(internalDescEvent)
+        : internalUpdatedAt > lastSyncedAt
+    const internalDescTime = internalDescEvent
+      ? Number(internalDescEvent.createdAt)
+      : internalUpdatedAt
+
+    // Did remote edit description?
+    const remoteDescUnchanged =
+      internalDescEvent?.fromValue !== undefined &&
+      internalDescEvent?.fromValue !== null &&
+      cleanBody === internalDescEvent.fromValue
+
+    let descConflict = false
+    let descriptionToApply = internalDescription
+
+    if (descMatch) {
+      descriptionToApply = internalDescription
+    } else if (!internalDescModified) {
+      // Internal did not edit description; remote wins
+      descriptionToApply = cleanBody
+    } else if (!remoteModifiedSinceSync || remoteDescUnchanged) {
+      // Remote did not edit description; internal wins
+      descriptionToApply = internalDescription
+    } else {
+      // Both sides modified description with differing values -> conflict
+      descConflict = true
+      descriptionToApply =
+        remoteUpdatedAt >= internalDescTime ? cleanBody : internalDescription
+    }
+
+    // Do not record a conflict when values match; record conflict only when values differ and both sides edited
+    const isConflict = titleConflict || descConflict
     const conflictAt = isConflict ? nowDb : null
+
     if (isConflict) {
       log.warn(
         { linkId: link.id, workItemId: link.workItemId },
@@ -259,13 +346,6 @@ export async function syncIssueInbound(
         }
       }
     }
-
-    // Per-field last-writer-wins by provider timestamp
-    const remoteWins = remoteUpdatedAt >= internalUpdatedAt
-    const titleToApply = remoteWins ? remote.title : internalIssue.title
-    const descriptionToApply = remoteWins
-      ? cleanBody
-      : internalIssue.description ?? ''
 
     // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
     let nextStatus = internalIssue.status
