@@ -87,7 +87,10 @@ const row = (over: Record<string, unknown> = {}) => ({
   previews: [],
   ...over,
 })
-const input = { actorUserId: 'u1', expectedHeadSha: HEAD }
+const input: { actorUserId: string | null; expectedHeadSha: string } = {
+  actorUserId: 'u1',
+  expectedHeadSha: HEAD,
+}
 const run = (over: Partial<typeof input> = {}) =>
   mergePullRequest('org', 'repo1', 9, { ...input, ...over })
 

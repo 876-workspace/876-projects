@@ -76,6 +76,7 @@ const summary = {
     blockers: [{ code: 'checks-failing', message: 'Checks failing: build.' }],
     warnings: [],
   },
+  merge: { enabled: false, available: false },
   stale: false,
   syncedAt: 11,
 }

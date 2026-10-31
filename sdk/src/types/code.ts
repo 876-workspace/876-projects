@@ -113,6 +113,7 @@ export const pullRequestSummarySchema = codePullRequestSchema.extend({
   }),
   verification: z.object({ state: verificationStateSchema }),
   readiness: mergeReadinessSchema,
+  merge: z.object({ enabled: z.boolean(), available: z.boolean() }),
   stale: z.boolean(),
   syncedAt: z.number().nullable(),
 })
@@ -139,6 +140,8 @@ export const pullRequestFilesSchema = z.object({
 export const mergePullRequestInputSchema = z.strictObject({
   expectedHeadSha: z.string().regex(/^[a-f0-9]{40,64}$/),
   method: z.enum(['merge', 'squash', 'rebase']).optional(),
+  /** Set by the Next.js adapter on behalf of the signed-in user. */
+  actorUserId: z.string().min(1).optional(),
 })
 export const mergePullRequestResultSchema = z.object({
   merged: z.literal(true),

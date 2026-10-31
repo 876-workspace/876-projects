@@ -56,9 +56,18 @@ export function listIssuePullRequestSummaries(
       (await loadVerificationStates(tenant.id, [issue.data.id])).get(
         issue.data.id
       ) ?? 'not_required'
+    const mergeEnabled = await repository.listMergeEnabledRepositoryIds(
+      tenant.id,
+      [...new Set(rows.map((row) => row.repositoryId))]
+    )
     const now = Math.floor(Date.now() / 1000)
     return rows.map((row) => {
-      const summary = summarizePullRequest(row, verification, now)
+      const summary = summarizePullRequest(
+        row,
+        verification,
+        now,
+        mergeEnabled.has(row.repositoryId)
+      )
       if (summary.stale)
         scheduleReconcile(
           `${tenant.id}:${row.repositoryId}:${row.number}`,
@@ -184,7 +193,7 @@ export function mergePullRequest(
       return {
         merged: true as const,
         alreadyMerged: true,
-        pullRequest: summarizePullRequest(row, 'not_required'),
+        pullRequest: summarizePullRequest(row, 'not_required', undefined, true),
       }
 
     const linked = await listLinkedIssueIds(tenant.id, row.id)
@@ -234,7 +243,7 @@ export function mergePullRequest(
     return {
       merged: true as const,
       alreadyMerged: false,
-      pullRequest: summarizePullRequest(after, verification),
+      pullRequest: summarizePullRequest(after, verification, undefined, true),
     }
   })
 }

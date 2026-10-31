@@ -773,3 +773,20 @@ export const recordMergeAudit = (params: {
       createdAt: now(),
     },
   })
+/** One query for the repositories (among `repositoryIds`) that allow merging. */
+export const listMergeEnabledRepositoryIds = async (
+  tenantId: string,
+  repositoryIds: string[]
+) =>
+  new Set(
+    (
+      await prisma.gitHubProjectConfig.findMany({
+        where: {
+          tenantId,
+          allowMergeFromProjects: true,
+          primaryRepositoryId: { in: repositoryIds },
+        },
+        select: { primaryRepositoryId: true },
+      })
+    ).flatMap((c) => (c.primaryRepositoryId ? [c.primaryRepositoryId] : []))
+  )

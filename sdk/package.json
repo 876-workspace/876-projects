@@ -310,6 +310,12 @@
       "import": "./dist/formal-issue.js",
       "default": "./dist/formal-issue.js"
     },
+    "./code": {
+      "projects-source": "./src/code.ts",
+      "types": "./dist/code.d.ts",
+      "import": "./dist/code.js",
+      "default": "./dist/code.js"
+    },
     "./external-work-items": {
       "projects-source": "./src/external-work-items.ts",
       "types": "./dist/external-work-items.d.ts",

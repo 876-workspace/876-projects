@@ -42,9 +42,11 @@ export function readinessOf(
 export function summarizePullRequest(
   row: PullRequestDetail,
   verification: VerificationState,
-  now = Math.floor(Date.now() / 1000)
+  now = Math.floor(Date.now() / 1000),
+  mergeEnabled = false
 ) {
   const pr = serializeCodePullRequest(row, now)
+  const readiness = readinessOf(pr, verification)
   const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\//.exec(pr.url)
   return {
     ...pr,
@@ -55,7 +57,13 @@ export function summarizePullRequest(
       name: match?.[2] ?? null,
     },
     verification: { state: verification },
-    readiness: readinessOf(pr, verification),
+    readiness,
+    /** Whether the Merge action is offered. The server re-checks everything on merge. */
+    merge: {
+      enabled: mergeEnabled,
+      available:
+        mergeEnabled && pr.state === 'open' && readiness.state === 'ready',
+    },
     stale: isPullRequestStale(row, now),
     syncedAt: pr.lastSyncedAt,
   }

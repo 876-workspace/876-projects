@@ -1,3 +1,4 @@
+import { codeClient } from './code.js'
 import { externalWorkItemsClient } from './external-work-items.js'
 import { softwareClient } from './software.js'
 import { docsClient } from './docs.js'
@@ -49,6 +50,7 @@ import { taskListsClient } from './task-lists.js'
 import { templatesClient } from './templates.js'
 
 export const client = {
+  code: codeClient,
   externalWorkItems: externalWorkItemsClient,
   appMemberships,
   onboarding,

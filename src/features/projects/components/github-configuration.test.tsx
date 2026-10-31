@@ -72,6 +72,8 @@ describe('project GitHub configuration', () => {
         primaryRepositoryId: 'repo1',
         typeMappings: { story: 'Feature' },
         labelMappings: { projects: 'area:projects' },
+        allowMergeFromProjects: false,
+        requireVerificationForMerge: false,
       })
     )
   })

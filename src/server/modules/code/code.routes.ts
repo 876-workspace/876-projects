@@ -88,6 +88,8 @@ const reconcileParams = orgParams.extend({
 const mergeBodySchema = z.strictObject({
   expectedHeadSha: z.string().regex(/^[a-f0-9]{40,64}$/),
   method: z.enum(['merge', 'squash', 'rebase']).optional(),
+  // Trusted only from the internal key; a session principal always wins.
+  actorUserId: z.string().min(1).optional(),
 })
 const linkParams = orgParams.extend({ id: z.string().min(1) })
 const actor = (res: Response, supplied?: string) =>
@@ -170,14 +172,14 @@ export function createCodeRouter() {
     }),
     async (req: Request, res: Response) => {
       const p = reconcileParams.parse(req.params)
-      const body = mergeBodySchema.parse(req.body)
+      const { actorUserId, ...body } = mergeBodySchema.parse(req.body)
       return sendProjectsResult(
         res,
         await delivery.mergePullRequest(
           p.organizationId,
           p.repositoryId,
           p.number,
-          { actorUserId: getSessionUserId(res), ...body }
+          { actorUserId: getSessionUserId(res) ?? actorUserId ?? null, ...body }
         )
       )
     }
