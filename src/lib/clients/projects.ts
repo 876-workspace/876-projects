@@ -115,6 +115,12 @@ export const projects = {
   get labels() {
     return getServiceClient().labels
   },
+  get initiatives() {
+    return getServiceClient().initiatives
+  },
+  get savedViews() {
+    return getServiceClient().savedViews
+  },
   get captures() {
     return getServiceClient().captures
   },

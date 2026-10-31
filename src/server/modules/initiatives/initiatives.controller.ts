@@ -259,3 +259,17 @@ export async function setLabels(req: Request, res: Response) {
     `${base(params.organizationId)}/${params.initiativeId}/labels`
   )
 }
+
+export async function listActivity(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const query = listChildrenQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listActivity(
+      params.organizationId,
+      params.initiativeId,
+      query
+    ),
+    `${base(params.organizationId)}/${params.initiativeId}/activity`
+  )
+}

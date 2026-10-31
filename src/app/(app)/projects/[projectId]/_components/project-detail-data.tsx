@@ -13,6 +13,7 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
 import { ProjectTabsData } from './project-tabs.js'
 import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
 
@@ -104,6 +105,8 @@ export async function ProjectDetailData({
         orgId={orgId}
         roleKeys={roleKeys}
       />
+
+      <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
 
       <ProjectOverview
         project={project}

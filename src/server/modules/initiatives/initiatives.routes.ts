@@ -23,6 +23,7 @@ export function createInitiativesRouter(): Router {
   router.delete('/:initiativeId', edit, controller.remove)
   router.get('/:initiativeId/rollup', view, controller.retrieveRollup)
   router.get('/:initiativeId/children', view, controller.listChildren)
+  router.get('/:initiativeId/activity', view, controller.listActivity)
   router.post('/:initiativeId/parent', edit, controller.reparent)
   router.get('/:initiativeId/projects', view, controller.listProjects)
   router.post('/:initiativeId/projects', edit, controller.attachProject)

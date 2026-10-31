@@ -86,6 +86,35 @@ describe('initiatives resource', () => {
   })
 })
 
+describe('activity and update comments', () => {
+  beforeEach(() => requestMock.mockReset())
+
+  it('maps activity paging and comment routes', async () => {
+    const initiatives = createInitiativesResource(runtime)
+    await initiatives.activity('org_1', 'ini_1', {
+      limit: 10,
+      startingAfter: 'evt_1',
+    })
+    expect(requestMock.mock.calls[0]![1]).toMatchObject({
+      method: 'GET',
+      path: `${base}/ini_1/activity?limit=10&starting_after=evt_1`,
+    })
+    await initiatives.updates.listComments('org_1', 'ini_1', 'upd_1')
+    expect(requestMock.mock.calls[1]![1]).toMatchObject({
+      method: 'GET',
+      path: `${base}/ini_1/updates/upd_1/comments`,
+    })
+    await initiatives.updates.createComment('org_1', 'ini_1', 'upd_1', {
+      body: 'Looks right',
+    })
+    expect(requestMock.mock.calls[2]![1]).toMatchObject({
+      method: 'POST',
+      path: `${base}/ini_1/updates/upd_1/comments`,
+      body: { body: 'Looks right' },
+    })
+  })
+})
+
 describe('rollup contract', () => {
   it('accepts a null percentage and rejects an out-of-range one', () => {
     const rollup = {
