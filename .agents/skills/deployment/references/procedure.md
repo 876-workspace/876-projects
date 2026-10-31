@@ -5,7 +5,9 @@ interpreting deployment checks. This procedure does not authorize deployment.
 
 ## Current ownership and readiness
 
-Vercel is the deployment target; Cloudflare is only for development Tunnels.
+Netlify is the current deployment target while Vercel is paused; see
+[docs/deployment/netlify.md](../../../../docs/deployment/netlify.md). Cloudflare
+is for DNS and development Tunnels.
 Retired Workers/OpenNext checks are not deployment signals.
 [FREEZE.md](../../../../docs/history/FREEZE.md) records that existing hosted revisions may
 remain online, automation was disabled at extraction, and live infrastructure
