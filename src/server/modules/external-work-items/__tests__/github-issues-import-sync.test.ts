@@ -62,8 +62,30 @@ vi.mock('../../../db/index.js', () => {
     },
     comment: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    notification: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    issueEvent: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    issueLabel: {
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+    label: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
     },
     goal: {
       findFirst: vi.fn(),
@@ -234,13 +256,16 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
   // 2. LOOP PREVENTION
   describe('Loop prevention via hash and hidden marker', () => {
     it('ignores inbound issue write when outbound echo hash or marker matches', async () => {
+      const title = 'Outbound updated title'
+      const cleanDesc = 'Outbound description'
+      const realHash = computeBodyHash(`${title}\n${cleanDesc}`)
       const mockProvider = {
         getIssue: vi.fn().mockResolvedValue({
           provider: 'github',
           externalId: 'ext_1',
           number: 10,
-          title: 'Outbound updated title',
-          body: `Outbound description\n\n${SYNC_HIDDEN_MARKER_PREFIX} hash_abc123 -->`,
+          title,
+          body: `${cleanDesc}\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${realHash} -->`,
           state: 'open',
           url: 'https://github.com/org/repo/issues/10',
           updatedAt: 200,
@@ -264,7 +289,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         workItemId: 'iss_1',
         repositoryId: 'repo_1',
         externalNumber: 10,
-        lastOutboundHash: 'hash_abc123',
+        lastOutboundHash: realHash,
         lastSyncedAt: 100n,
         availability: 'available',
       } as any)
@@ -299,6 +324,198 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
           }),
         })
       )
+    })
+
+    it('does not drop real GitHub edits when hidden marker is preserved by human editor', async () => {
+      // Human edited title on GitHub, but kept the old hidden marker in the body
+      const markerHash = 'hash_old_outbound'
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_human_edit',
+          number: 10,
+          title: 'Human Edited Title On GitHub',
+          body: `Human edited body\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${markerHash} -->`,
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/10',
+          updatedAt: 300,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_human',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_human',
+        repositoryId: 'repo_1',
+        externalNumber: 10,
+        lastOutboundHash: markerHash,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_human',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Original Title',
+        description: 'Original Description',
+        status: 'todo',
+        updatedAt: 150n,
+        workflowStateId: 'ws_todo',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_human_edit')
+
+      // Because the current title/body does NOT match the marker hash, this is NOT an echo!
+      // The edit should be applied.
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            title: 'Human Edited Title On GitHub',
+          }),
+        })
+      )
+    })
+
+    it('strips hidden markers on inbound before storing and never sends multiple markers outbound', async () => {
+      // 1) Inbound: strip marker before saving
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_strip',
+          number: 22,
+          title: 'Title With Marker',
+          body: `Real description text\n\n${SYNC_HIDDEN_MARKER_PREFIX} hash_123 -->`,
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/22',
+          updatedAt: 300,
+          labels: [],
+        }),
+        updateIssue: vi.fn().mockResolvedValue({}),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_strip',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_strip',
+        repositoryId: 'repo_1',
+        externalNumber: 22,
+        lastOutboundHash: null,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_strip',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Title',
+        description: 'Old Description',
+        status: 'todo',
+        updatedAt: 150n,
+        workflowStateId: 'ws_todo',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_strip')
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            description: 'Real description text', // Marker stripped!
+          }),
+        })
+      )
+
+      // 2) Outbound: when description already contains a marker, only one marker is sent
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_strip',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Title',
+        description: `Description with old marker\n\n${SYNC_HIDDEN_MARKER_PREFIX} old_hash -->`,
+        status: 'todo',
+        deletedAt: null,
+      } as any)
+
+      await syncIssueOutbound('tenant_1', 'iss_strip')
+      const call = mockProvider.updateIssue.mock.calls[0]
+      const sentBody = call[1].body
+      const markerCount = (sentBody.match(/<!-- 876-sync:/g) || []).length
+      expect(markerCount).toBe(1)
+    })
+
+    it('ignores comment echo if marker matches body even when comment link does not exist yet', async () => {
+      const cleanCommentBody = 'Racing outbound comment body'
+      const expectedHash = computeBodyHash(cleanCommentBody)
+      const mockProvider = {
+        getIssueComment: vi.fn().mockResolvedValue({
+          id: 'gh_comm_race',
+          body: `${cleanCommentBody}\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${expectedHash} -->`,
+          createdAt: 200,
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_1',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_1',
+        repositoryId: 'repo_1',
+        externalNumber: 10,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_1',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+      // Comment link does not exist yet (race condition where inbound webhook arrives before createCommentLink)
+      vi.mocked(prisma.externalCommentLink.findFirst).mockResolvedValue(null)
+
+      await syncCommentInbound('inst_1', 'gh_repo_1', 'ext_1', {
+        action: 'created',
+        commentId: 'gh_comm_race',
+      })
+
+      // Must not create duplicate comment because valid marker matches body hash!
+      expect(prisma.comment.create).not.toHaveBeenCalled()
     })
   })
 

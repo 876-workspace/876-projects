@@ -25,6 +25,14 @@ export function computeBodyHash(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex')
 }
 
+export function stripSyncMarker(body: string | null | undefined): string {
+  if (!body) return ''
+  return body
+    .replace(/(?:\r?\n\r?\n)?<!--\s*876-sync:[\s\S]*?-->/g, '')
+    .replace(/<!--\s*876-sync:[\s\S]*?-->/g, '')
+    .trimEnd()
+}
+
 export function extractSyncMarker(body: string | null | undefined): string | null {
   if (!body) return null
   const idx = body.indexOf(SYNC_HIDDEN_MARKER_PREFIX)
@@ -35,7 +43,10 @@ export function extractSyncMarker(body: string | null | undefined): string | nul
 }
 
 export function appendSyncMarker(body: string, hash: string): string {
-  return `${body}\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${hash} -->`
+  const stripped = stripSyncMarker(body)
+  return stripped.length > 0
+    ? `${stripped}\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${hash} -->`
+    : `${SYNC_HIDDEN_MARKER_PREFIX} ${hash} -->`
 }
 
 export function delimitUntrustedExternal(text: string): string {
@@ -107,19 +118,6 @@ export async function syncIssueInbound(
   externalId: string,
   _action?: string
 ) {
-  let canReadSyncConfig = false
-  try {
-    canReadSyncConfig = typeof repository.getConfig === 'function'
-  } catch {
-    canReadSyncConfig = false
-  }
-  if (!canReadSyncConfig) {
-    return refreshLinkedIssuesFromWebhook(
-      installationId,
-      githubRepositoryId,
-      externalId
-    )
-  }
   const links = await repository.findWebhookLinks(
     installationId,
     githubRepositoryId,
@@ -165,7 +163,9 @@ export async function syncIssueInbound(
           err.code === 'projects/github-issue-not-found'
         ) {
           await repository.markUnavailable(link.tenantId, link.id)
+          continue
         }
+        throw err
       }
       continue
     }
@@ -188,13 +188,19 @@ export async function syncIssueInbound(
     }
 
     // Loop prevention: check body hash and hidden marker
-    const inboundHash = computeBodyHash(`${remote.title}\n${remote.body}`)
+    const cleanBody = stripSyncMarker(remote.body)
+    const inboundHash = computeBodyHash(`${remote.title}\n${cleanBody}`)
     const marker = extractSyncMarker(remote.body)
 
-    if (
+    const isEcho = Boolean(
       link.lastOutboundHash &&
-      (link.lastOutboundHash === inboundHash || link.lastOutboundHash === marker)
-    ) {
+        (link.lastOutboundHash === inboundHash ||
+          (marker !== null &&
+            marker === inboundHash &&
+            link.lastOutboundHash === marker))
+    )
+
+    if (isEcho) {
       log.info(
         { linkId: link.id, externalNumber: remote.number },
         'Echo of outbound write detected; skipping inbound apply.'
@@ -235,9 +241,9 @@ export async function syncIssueInbound(
       )
       const notifyUser =
         internalIssue.assigneeUserId ?? internalIssue.creatorUserId
-      if (notifyUser && (prisma as any).notification?.create) {
+      if (notifyUser) {
         try {
-          await (prisma as any).notification.create({
+          await prisma.notification.create({
             data: {
               id: generateId('notification'),
               tenantId: link.tenantId,
@@ -259,7 +265,7 @@ export async function syncIssueInbound(
     const remoteWins = remoteUpdatedAt >= internalUpdatedAt
     const titleToApply = remoteWins ? remote.title : internalIssue.title
     const descriptionToApply = remoteWins
-      ? remote.body
+      ? cleanBody
       : internalIssue.description ?? ''
 
     // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
@@ -382,7 +388,6 @@ export async function syncCommentInbound(
     issueNumber?: number
   }
 ) {
-  if (typeof repository.getConfig !== 'function') return
   const links = await repository.findWebhookLinks(
     installationId,
     githubRepositoryId,
@@ -455,24 +460,30 @@ export async function syncCommentInbound(
       throw err
     }
 
-    const bodyHash = computeBodyHash(remoteComment.body)
+    const cleanCommentBody = stripSyncMarker(remoteComment.body)
+    const bodyHash = computeBodyHash(cleanCommentBody)
     const marker = extractSyncMarker(remoteComment.body)
 
-    // Check for loop echo
+    // Check for loop echo:
+    // Finding 1 & Finding 10: Echo detection compares marker against hash of clean body.
+    // If webhook arrives before createCommentLink, a body carrying a valid marker whose
+    // hash matches its body is recognized as an echo even with no link yet.
     const existingCommentLink = await repository.findCommentLinkByGithubId(
       link.tenantId,
       remoteComment.id
     )
 
-    if (existingCommentLink && existingCommentLink.bodyHash === bodyHash) {
-      log.info({ commentId: remoteComment.id }, 'Comment echo ignored by hash.')
-      continue
-    }
-    if (marker && existingCommentLink?.bodyHash === marker) {
-      log.info(
-        { commentId: remoteComment.id },
-        'Comment echo ignored by marker.'
-      )
+    const isCommentEcho = Boolean(
+      (existingCommentLink &&
+        (existingCommentLink.bodyHash === bodyHash ||
+          (marker !== null &&
+            marker === bodyHash &&
+            existingCommentLink.bodyHash === marker))) ||
+      (!existingCommentLink && marker !== null && marker === bodyHash)
+    )
+
+    if (isCommentEcho) {
+      log.info({ commentId: remoteComment.id }, 'Comment echo ignored.')
       continue
     }
 
@@ -492,7 +503,7 @@ export async function syncCommentInbound(
       await prisma.comment.update({
         where: { id: existingCommentLink.commentId },
         data: {
-          body: remoteComment.body,
+          body: cleanCommentBody,
           updatedAt: nowDb,
         },
       })
@@ -513,7 +524,7 @@ export async function syncCommentInbound(
           issueId: internalIssue.id,
           authorUserId,
           actorType: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
-          body: remoteComment.body,
+          body: cleanCommentBody,
           contentFormat: 'markdown',
           createdAt: toDbUnixSeconds(remoteComment.createdAt),
           updatedAt: nowDb,
@@ -610,8 +621,9 @@ export async function syncCommentOutbound(
 
   const provider = await createGitHubIssueProvider(connection)
 
-  const hash = computeBodyHash(comment.body)
-  const bodyWithMarker = appendSyncMarker(comment.body, hash)
+  const cleanBody = stripSyncMarker(comment.body)
+  const hash = computeBodyHash(cleanBody)
+  const bodyWithMarker = appendSyncMarker(cleanBody, hash)
 
   const existingCommentLink = await repository.findCommentLinkByCommentId(
     tenantId,
@@ -714,8 +726,9 @@ export async function syncIssueOutbound(
     }
   }
 
-  const hash = computeBodyHash(`${issue.title}\n${rawBody}`)
-  const bodyWithMarker = appendSyncMarker(rawBody, hash)
+  const cleanBody = stripSyncMarker(rawBody)
+  const hash = computeBodyHash(`${issue.title}\n${cleanBody}`)
+  const bodyWithMarker = appendSyncMarker(cleanBody, hash)
 
   const state: 'open' | 'closed' =
     syncConfig.statusMappingEnabled &&
