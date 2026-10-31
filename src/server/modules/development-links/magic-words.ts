@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 /**
  * Magic-word grammar for linking GitHub work to Issues. Parsing runs at webhook
  * receipt so only `{identifier, tier, source}` is ever stored, never raw text.
@@ -246,3 +248,13 @@ const reference = (
     (value as DevelopmentReference).source
   )
 export const isDevelopmentReference = reference
+
+/** Stored shape of a parsed reference in queued receipts. */
+export const developmentReferenceSchema = z.object({
+  identifier: z.string().min(3).max(40),
+  tier: z.enum(REFERENCE_TIERS),
+  source: z.enum(REFERENCE_SOURCES),
+})
+export const referencesSchema = z
+  .array(developmentReferenceSchema)
+  .max(MAX_REFERENCES_PER_OBJECT * 2)

@@ -73,17 +73,25 @@ export const githubPullRequestSchema = z
       .optional(),
     mergeable: z.boolean().nullable().optional(),
     mergeable_state: z.string().max(40).nullable().optional(),
+    labels: z.array(z.object({ name: z.string().max(100) })).max(100).optional(),
   })
   .transform(({ body, ...pr }) => ({
     snapshot: {
       number: pr.number,
       url: pr.html_url,
       title: pr.title?.slice(0, 300),
+      // A PR closed with the `externally-merged` label was merged elsewhere.
       state:
-        pr.merged === true || pr.merged_at ? ('merged' as const) : pr.state,
+        pr.merged === true ||
+        pr.merged_at ||
+        (pr.state === 'closed' &&
+          (pr.labels ?? []).some((label) => label.name === 'externally-merged'))
+          ? ('merged' as const)
+          : pr.state,
       draft: pr.draft ?? false,
       authorLogin: pr.user?.login ?? null,
       authorIsBot: pr.user?.bot ?? false,
+      authorGithubUserId: pr.user?.githubUserId ?? null,
       baseBranch: pr.base.ref,
       headBranch: pr.head.ref,
       headSha: pr.head.sha,

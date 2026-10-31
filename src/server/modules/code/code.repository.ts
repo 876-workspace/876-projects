@@ -188,11 +188,26 @@ async function lockPullRequest(tx: Tx, id: string) {
  * Rollups are derived from reviewers and from checks of the current head SHA
  * only, so a new head with no checks reads UNKNOWN and old green checks never count.
  */
+const factsOf = (row: {
+  state: string
+  draft: boolean
+  reviewState: string
+  checksState: string
+  mergeableState: string | null
+}) => ({
+  state: row.state,
+  draft: row.draft,
+  reviewState: row.reviewState,
+  checksState: row.checksState,
+  mergeableState: row.mergeableState,
+})
+
+/** Returns the updated row and `previous`: the facts before this recompute. */
 async function recomputeRollup(tx: Tx, pullRequestId: string) {
   const pullRequest = await tx.codePullRequest.findUniqueOrThrow({
     where: { id: pullRequestId },
-    select: { headSha: true },
   })
+  const previous = factsOf(pullRequest)
   const [reviewers, checks] = await Promise.all([
     tx.codePullRequestReviewer.findMany({
       where: { pullRequestId },
@@ -210,7 +225,7 @@ async function recomputeRollup(tx: Tx, pullRequestId: string) {
   const unresolved = checks.filter(
     (check) => check.state === 'FAILING' || check.state === 'PENDING'
   )
-  return tx.codePullRequest.update({
+  const updated = await tx.codePullRequest.update({
     where: { id: pullRequestId },
     data: {
       reviewState: computeReviewRollup(
@@ -232,6 +247,7 @@ async function recomputeRollup(tx: Tx, pullRequestId: string) {
       updatedAt: now(),
     },
   })
+  return Object.assign(updated, { previous })
 }
 
 /** A request overrides an older state only; a review at the same second wins. */
@@ -345,6 +361,7 @@ export async function upsertPullRequest(
     })
     const at = BigInt(snapshot.updatedAt)
     let applied = created.count === 1
+    const before = applied ? null : factsOf(locked)
     if (!applied && locked.lastEventAt <= at) {
       applied = true
       const sticky = locked.state === 'merged'
@@ -392,7 +409,7 @@ export async function upsertPullRequest(
         at
       )
     const row = await recomputeRollup(tx, locked.id)
-    return { row, applied }
+    return { row, applied, before }
   })
 }
 

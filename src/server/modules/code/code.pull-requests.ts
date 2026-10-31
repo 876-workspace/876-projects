@@ -1,7 +1,9 @@
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   attachCodePullRequestToLinks,
+  emitPullRequestTriggers,
   linkGitHubDevelopmentObject,
+  type DevelopmentReference,
   SignedMergeRepositoryMismatchError,
   type GitHubDevelopmentObject,
 } from '../development-links/index.js'
@@ -13,6 +15,7 @@ import type {
   StoredReviewEvent,
 } from './code.events.js'
 import { applyRepositoryName } from './code.lifecycle.js'
+import { derivePullRequestTriggers } from './code.triggers.js'
 import * as repository from './code.repository.js'
 
 export type PullRequestConnection = {
@@ -22,9 +25,10 @@ export type PullRequestConnection = {
 }
 
 type LinkOptions = {
-  /** Identifiers extracted from the PR body at receipt or reconcile; never the body. */
-  mentions?: readonly string[]
-  trigger?: GitHubDevelopmentObject['trigger']
+  /** References parsed from the PR body at receipt or reconcile; never the body. */
+  references?: readonly DevelopmentReference[]
+  /** The GitHub delivery, so event handling is idempotent per delivery. */
+  deliveryId?: string
   /** Review and check observations only ensure the row; they do not write links. */
   link?: boolean
 }
@@ -52,7 +56,7 @@ export async function recordPullRequest(
     fullName = await applyRepositoryName(connection, observed)
     if (fullName !== observed) throw new SignedMergeRepositoryMismatchError()
   }
-  const { row, applied } = await repository.upsertPullRequest(
+  const { row, applied, before } = await repository.upsertPullRequest(
     connection.tenantId,
     connection.repositoryId,
     snapshot
@@ -68,17 +72,27 @@ export async function recordPullRequest(
       state: row.state as 'open' | 'closed' | 'merged',
       branch: row.headBranch ?? undefined,
       title: row.title ?? undefined,
-      mentions: options.mentions,
+      references: options.references,
       draft: row.draft,
       codePullRequestId: row.id,
-      trigger: options.trigger,
     })
+  if (applied && options.link !== false)
+    await emitPullRequestTriggers(
+      linkable,
+      row,
+      derivePullRequestTriggers(before, row),
+      {
+        deliveryId: options.deliveryId,
+        actor: { githubUserId: snapshot.authorGithubUserId ?? null },
+      }
+    )
   return { row, applied }
 }
 
 export async function recordReview(
   connection: PullRequestConnection,
-  event: StoredReviewEvent
+  event: StoredReviewEvent,
+  options: { deliveryId?: string } = {}
 ) {
   const pullRequest = event.codePullRequest
     ? (
@@ -92,7 +106,7 @@ export async function recordReview(
         event.pullRequestNumber
       )
   if (!pullRequest) return null
-  return repository.applyReview(connection.tenantId, pullRequest.id, {
+  const row = await repository.applyReview(connection.tenantId, pullRequest.id, {
     login: event.review.login,
     githubUserId: event.review.githubUserId,
     bot: event.review.bot,
@@ -100,13 +114,21 @@ export async function recordReview(
     reviewId: event.review.id,
     at: event.review.submittedAt ?? nowUnixSeconds(),
   })
+  await emitPullRequestTriggers(
+    connection,
+    row,
+    derivePullRequestTriggers(row.previous, row),
+    { deliveryId: options.deliveryId }
+  )
+  return row
 }
 
-export function recordCheck(
+export async function recordCheck(
   connection: PullRequestConnection,
-  check: StoredCheck
+  check: StoredCheck,
+  options: { deliveryId?: string } = {}
 ) {
-  return repository.applyCheck(
+  const rows = await repository.applyCheck(
     connection.tenantId,
     connection.repositoryId,
     check.pullRequestNumbers,
@@ -120,6 +142,14 @@ export function recordCheck(
       observedAt: check.observedAt ?? nowUnixSeconds(),
     }
   )
+  for (const row of rows)
+    await emitPullRequestTriggers(
+      connection,
+      row,
+      derivePullRequestTriggers(row.previous, row),
+      { deliveryId: options.deliveryId }
+    )
+  return rows
 }
 
 export function recordDeployment(

@@ -38,6 +38,7 @@ export const pullRequestSnapshotSchema = z.object({
   draft: z.boolean(),
   authorLogin: z.string().nullable(),
   authorIsBot: z.boolean(),
+  authorGithubUserId: z.string().nullable().optional(),
   baseBranch: z.string(),
   headBranch: z.string(),
   headSha: z.string(),
