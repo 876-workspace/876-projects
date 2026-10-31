@@ -229,7 +229,7 @@ export function registerInitiativeTools(
     'initiative_get',
     {
       description:
-        'Retrieve one Initiative by ID or slug with its derived rollup, attached Projects and latest published Update summary. Read-only.',
+        'Retrieve one Initiative by ID or slug with its derived rollup and attached Projects. Read-only.',
       inputSchema: initiativeGetSchema,
       outputSchema: z.object({
         initiative: initiativeSchema,
