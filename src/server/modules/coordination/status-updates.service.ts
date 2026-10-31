@@ -169,7 +169,7 @@ export async function createUpdate(
   if (actor.error) return { data: null, error: actor.error }
   // Agent drafts stay unpublished: no snapshot, no health change.
   const publishes = (body.source ?? 'manual') !== 'agent-draft'
-  const progress = publishes ? await captureProgressSnapshot(subject) : null
+  const progress = publishes ? await captureProgressSnapshot(tenantId, subject) : null
   const timestamp = now()
 
   try {
@@ -289,7 +289,7 @@ export async function publishUpdate(
   if (found.publishedAt !== null)
     return { data: serializeStatusUpdate(found), error: null }
   // The snapshot describes the subject when it is published, not when drafted.
-  const progress = await captureProgressSnapshot(subject)
+  const progress = await captureProgressSnapshot(tenantId, subject)
 
   const row = await repository.transaction(async (tx) => {
     await repository.lockSubject(tx, tenantId, subject.type, subject.id)

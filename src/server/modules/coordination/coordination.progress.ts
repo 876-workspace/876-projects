@@ -1,15 +1,16 @@
 import type { StatusUpdateProgress } from '@876/projects/contracts'
 
+import * as projects from '../projects/index.js'
 import type { CoordinationSubject } from './coordination.subject.js'
 
-/**
- * Single seam for the immutable progress snapshot stored on an Update. It
- * returns null until the Project progress service is wired in at merge.
- */
-export async function captureProgressSnapshot(
-  _subject: CoordinationSubject
-): Promise<StatusProgressSnapshot | null> {
-  return null
-}
-
 export type StatusProgressSnapshot = StatusUpdateProgress
+
+/** The immutable progress snapshot stored on an Update when it is published. */
+export async function captureProgressSnapshot(
+  tenantId: string,
+  subject: CoordinationSubject
+): Promise<StatusProgressSnapshot | null> {
+  return projects.getProjectProgress(tenantId, subject.projectId, {
+    verifiedOwned: true,
+  })
+}
