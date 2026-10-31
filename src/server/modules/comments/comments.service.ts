@@ -1,7 +1,9 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
+import { syncCommentOutbound } from '../external-work-items/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './comments.repository.js'
@@ -192,6 +194,15 @@ export async function create(
     title: `You were mentioned in ${issue.identifier}`,
   })
 
+  if (actor?.type !== 'agent') {
+    void syncCommentOutbound(tenant.id, created.id).catch((error: unknown) =>
+      getLogger('comments').warn(
+        { error, commentId: created.id },
+        'GitHub outbound comment sync failed'
+      )
+    )
+  }
+
   return { data: serializeComment(created), error: null }
 }
 
@@ -269,6 +280,14 @@ export async function update(
       title: `You were mentioned in ${issueResolution.issue.identifier}`,
     })
   }
+
+  void syncCommentOutbound(tenantResolution.tenant.id, updated.id).catch(
+    (error: unknown) =>
+      getLogger('comments').warn(
+        { error, commentId: updated.id },
+        'GitHub outbound comment sync failed'
+      )
+  )
 
   return { data: serializeComment(updated), error: null }
 }

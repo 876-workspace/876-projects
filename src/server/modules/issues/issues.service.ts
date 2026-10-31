@@ -16,6 +16,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
 import * as collaboration from '../collaboration/index.js'
+import { syncIssueOutbound } from '../external-work-items/index.js'
 import * as labels from '../labels/index.js'
 import * as layouts from '../layouts/index.js'
 import * as projects from '../projects/index.js'
@@ -815,7 +816,40 @@ export async function retrieve(
   }
 }
 
+/**
+ * Applies an Issue update and, for repositories whose sync policy is two-way,
+ * pushes the change to GitHub after commit. Outbound failures never fail the
+ * Issue update; the provider echo is suppressed by hash and hidden marker.
+ */
 export async function update(
+  organizationId: string,
+  issueRef: string,
+  body: UpdateIssueBody,
+  context?: IssueMutationContext,
+  transaction?: repository.TransactionRepo,
+  retry = 0
+): Promise<ServiceResult<SerializedIssue>> {
+  const result = await updateWithoutOutbound(
+    organizationId,
+    issueRef,
+    body,
+    context,
+    transaction,
+    retry
+  )
+  if (result.data && !transaction) {
+    const issueId = result.data.id
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (tenant) {
+      void syncIssueOutbound(tenant.id, issueId).catch((error: unknown) =>
+        getLogger('issues').warn({ error, issueId }, 'GitHub outbound sync failed')
+      )
+    }
+  }
+  return result
+}
+
+async function updateWithoutOutbound(
   organizationId: string,
   issueRef: string,
   body: UpdateIssueBody,
