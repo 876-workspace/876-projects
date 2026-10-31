@@ -670,6 +670,189 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         })
       )
     })
+
+    it('does not enable status mapping just because statusMappings is non-empty without explicit statusMappingEnabled: true', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_no_optin',
+          number: 23,
+          title: 'Remote issue',
+          body: 'Remote body',
+          state: 'closed',
+          url: 'https://github.com/org/repo/issues/23',
+          updatedAt: 200,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        { installationId: 'inst_1', githubRepositoryId: 'gh_repo_1', repositoryId: 'repo_1', tenantId: 'tenant_1' } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_no_optin',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_no_optin',
+        repositoryId: 'repo_1',
+        externalNumber: 23,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_no_optin',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Title',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 150n,
+        workflowStateId: 'ws_todo',
+      } as any)
+
+      // Config has statusMappings populated, but statusMappingEnabled is NOT explicitly true
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: { policy: 'two-way' } },
+        statusMappings: { closed: 'done_state' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_no_optin')
+
+      // Status must remain 'todo' because statusMappingEnabled was not explicitly set to true
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'todo',
+            workflowStateId: 'ws_todo',
+          }),
+        })
+      )
+    })
+
+    it('derives status using workflow state key instead of category and leaves status unchanged if mapped state is missing', async () => {
+      // Case 1: remote is open -> mapped to 'in_progress' state whose key is 'in_progress' and category is 'started'
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_valid_status',
+          number: 24,
+          title: 'Remote issue',
+          body: 'Remote body',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/24',
+          updatedAt: 200,
+          labels: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        { installationId: 'inst_1', githubRepositoryId: 'gh_repo_1', repositoryId: 'repo_1', tenantId: 'tenant_1' } as any,
+      ])
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_valid_status',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_valid_status',
+        repositoryId: 'repo_1',
+        externalNumber: 24,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_valid_status',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Title',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 150n,
+        workflowStateId: 'ws_todo',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: {
+          repo_1: {
+            policy: 'two-way',
+            statusMappingEnabled: true,
+            statusMappings: { open: 'in_progress' },
+          },
+        },
+      } as any)
+      vi.mocked(prisma.workflowState.findFirst).mockResolvedValueOnce({
+        id: 'ws_started',
+        key: 'in_progress',
+        category: 'started',
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_valid_status')
+
+      // Expect nextStatus = 'in_progress' (state.key), NOT 'started' (state.category)!
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'in_progress',
+            workflowStateId: 'ws_started',
+          }),
+        })
+      )
+
+      // Case 2: mapped workflow state does not exist -> leave status unchanged, do NOT fall back to 'done' or 'todo'
+      mockProvider.getIssue.mockResolvedValueOnce({
+        provider: 'github',
+        externalId: 'ext_missing_state',
+        number: 25,
+        title: 'Remote issue',
+        body: 'Remote body',
+        state: 'closed',
+        url: 'https://github.com/org/repo/issues/25',
+        updatedAt: 250,
+        labels: [],
+      })
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValueOnce({
+        id: 'link_missing',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_missing',
+        repositoryId: 'repo_1',
+        externalNumber: 25,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+      vi.mocked(prisma.issue.findUnique).mockResolvedValueOnce({
+        id: 'iss_missing',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Title',
+        description: 'Desc',
+        status: 'custom_state',
+        updatedAt: 150n,
+        workflowStateId: 'ws_custom',
+      } as any)
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValueOnce({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: {
+          repo_1: {
+            policy: 'two-way',
+            statusMappingEnabled: true,
+            statusMappings: { closed: 'nonexistent_key' },
+          },
+        },
+      } as any)
+      vi.mocked(prisma.workflowState.findFirst).mockResolvedValueOnce(null)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_missing_state')
+
+      // Status must remain 'custom_state' (unchanged!), NOT 'done'
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'custom_state',
+            workflowStateId: 'ws_custom',
+          }),
+        })
+      )
+    })
   })
 
   // 5. DELETION HANDLING

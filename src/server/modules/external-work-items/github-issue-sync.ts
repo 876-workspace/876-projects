@@ -92,17 +92,16 @@ export async function getRepositorySyncConfig(
     ) {
       policy = e.policy as 'off' | 'inbound' | 'two-way'
     }
-    if (Boolean(e.statusMappingEnabled)) {
+    if (e.statusMappingEnabled === true) {
       statusMappingEnabled = true
     }
     if (e.statusMappings && typeof e.statusMappings === 'object') {
       statusMappings = { ...statusMappings, ...(e.statusMappings as Record<string, string>) }
-      statusMappingEnabled = true
     }
   }
 
-  // Also check top-level statusMappings
-  if (Object.keys(statusMappings).length > 0) {
+  // Finding 4: Only an explicit statusMappingEnabled: true may enable it.
+  if ((config as any).statusMappingEnabled === true) {
     statusMappingEnabled = true
   }
 
@@ -273,27 +272,14 @@ export async function syncIssueInbound(
     let nextWorkflowStateId = internalIssue.workflowStateId
 
     if (syncConfig.statusMappingEnabled) {
-      if (remote.state === 'closed') {
-        const mapped = syncConfig.statusMappings['closed'] ?? 'done'
+      const mapped = syncConfig.statusMappings[remote.state]
+      if (mapped) {
         const state = await prisma.workflowState.findFirst({
-          where: { tenantId: link.tenantId, key: mapped },
+          where: { tenantId: link.tenantId, key: mapped, archivedAt: null },
         })
         if (state) {
-          nextStatus = state.category === 'completed' ? 'done' : state.category
+          nextStatus = state.key
           nextWorkflowStateId = state.id
-        } else {
-          nextStatus = 'done'
-        }
-      } else if (remote.state === 'open') {
-        const mapped = syncConfig.statusMappings['open'] ?? 'todo'
-        const state = await prisma.workflowState.findFirst({
-          where: { tenantId: link.tenantId, key: mapped },
-        })
-        if (state) {
-          nextStatus = state.category
-          nextWorkflowStateId = state.id
-        } else {
-          nextStatus = 'todo'
         }
       }
     }
