@@ -7,7 +7,7 @@ function link(id: string, kind: DevelopmentLink['kind'], updatedAt: number, stat
   return {
     object: 'development-link', id, tenantId: 'tenant_1', workItemId: 'iss_1',
     kind, url: `https://github.com/876/repo/${id}`, label: id, externalId: id,
-    state, runId: null, executionId: null, repositoryId: null, metadata: null,
+    state, runId: null, executionId: null, repositoryId: null, codePullRequestId: null, tier: null, referenceSource: null, metadata: null,
     createdAt: updatedAt, updatedAt,
   }
 }
