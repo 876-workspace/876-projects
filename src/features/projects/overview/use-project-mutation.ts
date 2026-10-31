@@ -30,6 +30,8 @@ export function useProjectMutation(project: Pick<Project, 'id' | 'revision'>) {
   const [pending, setPending] = useState(false)
   const [conflict, setConflict] = useState<ProjectConflict | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Bumped on discard so uncontrolled-looking pickers resync to the server.
+  const [generation, setGeneration] = useState(0)
   if (project.revision > latest.current) latest.current = project.revision
 
   async function save(patch: ProjectPatch): Promise<boolean> {
@@ -69,6 +71,10 @@ export function useProjectMutation(project: Pick<Project, 'id' | 'revision'>) {
     pending,
     error,
     conflict,
-    dismissConflict: () => setConflict(null),
+    generation,
+    dismissConflict: () => {
+      setConflict(null)
+      setGeneration((value) => value + 1)
+    },
   }
 }
