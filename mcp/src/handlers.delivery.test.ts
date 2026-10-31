@@ -1033,6 +1033,7 @@ describe('issue_development_link', () => {
           runId: null,
           executionId: null,
           repositoryId: null,
+          codePullRequestId: null,
           metadata: null,
           createdAt: 1,
           updatedAt: 1,
