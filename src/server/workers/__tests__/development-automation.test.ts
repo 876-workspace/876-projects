@@ -52,6 +52,7 @@ const {
       })),
       listCustomFields: vi.fn(async () => []),
       listCustomFieldValues: vi.fn(async () => []),
+      listCustomFieldValuesForTenant: vi.fn(async () => []),
     },
     layoutsMock: {
       enforceLayoutRules: vi.fn(async () => ({ error: null })),
@@ -60,6 +61,7 @@ const {
       checkTransition: vi.fn(async () => ({ error: null })),
     },
     collaborationMock: {
+      ensureFollows: vi.fn(async () => undefined),
       ensureFollowsForTenant: vi.fn(async () => undefined),
       notifyMentionedUsers: vi.fn(async () => undefined),
       mentionedUserIds: vi.fn(() => []),
@@ -70,7 +72,7 @@ const {
       appendOutboxEvent: vi.fn(async () => undefined),
     },
     devLinksMock: {
-      listLinkedPullRequests: vi.fn(async () => []),
+      listLinkedPullRequests: vi.fn(async () => [] as any[]),
     },
     txMock: tx,
   }

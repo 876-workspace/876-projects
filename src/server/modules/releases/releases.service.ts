@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import type { ServiceResult } from '../../http/result.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
@@ -26,7 +27,7 @@ export async function create(
   projectId: string,
   input: CreateReleaseInput,
   actor: ProjectActor
-): Promise<{ data: SerializedRelease | null; error: ProjectsError | null }> {
+): Promise<ServiceResult<SerializedRelease>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -59,7 +60,7 @@ export async function retrieve(
   organizationId: string,
   projectId: string,
   releaseId: string
-): Promise<{ data: SerializedRelease | null; error: ProjectsError | null }> {
+): Promise<ServiceResult<SerializedRelease>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -79,10 +80,13 @@ export async function list(
   organizationId: string,
   projectId: string,
   query: ListReleasesQuery
-): Promise<{
-  data: { items: SerializedRelease[]; totalCount: number; hasMore: boolean } | null
-  error: ProjectsError | null
-}> {
+): Promise<
+  ServiceResult<{
+    items: SerializedRelease[]
+    totalCount: number
+    hasMore: boolean
+  }>
+> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -108,7 +112,7 @@ export async function update(
   releaseId: string,
   input: UpdateReleaseInput,
   actor: ProjectActor
-): Promise<{ data: SerializedRelease | null; error: ProjectsError | null }> {
+): Promise<ServiceResult<SerializedRelease>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }

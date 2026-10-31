@@ -8,7 +8,7 @@ function stripCodeAndQuotes(text: string): string {
     .replace(/^>.*$/gm, ' ')
 }
 
-const TEAM_NEW_PATTERN = /\b([A-Za-z0-9_-]+)-NEW\b/g
+const TEAM_NEW_PATTERN = /\b([A-Za-z0-9_-]+)-NEW\b/gi
 
 /**
  * Extracts unique Team keys from {TEAM}-NEW patterns in untrusted PR body text.

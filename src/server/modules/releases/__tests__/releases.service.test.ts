@@ -17,7 +17,7 @@ const { prismaMock, tenantsMock, projectsMock } = vi.hoisted(() => ({
     workItemDevelopmentLink: {
       findMany: vi.fn(),
     },
-    projectActivityEvent: {
+    activityEvent: {
       createMany: vi.fn(),
     },
     $transaction: vi.fn(),
@@ -97,7 +97,7 @@ describe('releases.service', () => {
       startDate: 1700000000,
       releaseDate: 1700086400,
     })
-    expect(prismaMock.projectActivityEvent.createMany).toHaveBeenCalledTimes(1)
+    expect(prismaMock.activityEvent.createMany).toHaveBeenCalledTimes(1)
   })
 
   it('rejects duplicate release name within the same project', async () => {

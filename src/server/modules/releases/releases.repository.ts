@@ -59,21 +59,19 @@ export async function listReleases(
     ...(query.status ? { status: query.status } : {}),
   }
 
-  const cursorClause = query.starting_after
-    ? {
-        cursor: { id: query.starting_after },
-        skip: 1,
-      }
-    : {}
+  const findManyArgs: Prisma.ReleaseFindManyArgs = {
+    where,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+  }
+  if (query.starting_after) {
+    findManyArgs.cursor = { id: query.starting_after }
+    findManyArgs.skip = 1
+  }
 
   const [totalCount, rows] = await Promise.all([
     prisma.release.count({ where }),
-    prisma.release.findMany({
-      where,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      ...cursorClause,
-    }),
+    prisma.release.findMany(findManyArgs),
   ])
 
   const hasMore = rows.length > limit

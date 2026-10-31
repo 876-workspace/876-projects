@@ -1,4 +1,7 @@
-import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  fromDbUnixSeconds,
+  nullableFromDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import type { ReleaseStatus } from './releases.schemas.js'
 
 export type ReleaseRow = {
@@ -39,9 +42,9 @@ export function serializeRelease(row: ReleaseRow): SerializedRelease {
     name: row.name,
     description: row.description,
     status: row.status as ReleaseStatus,
-    startDate: fromDbUnixSeconds(row.startDate),
-    releaseDate: fromDbUnixSeconds(row.releaseDate),
-    releasedAt: fromDbUnixSeconds(row.releasedAt),
+    startDate: nullableFromDbUnixSeconds(row.startDate),
+    releaseDate: nullableFromDbUnixSeconds(row.releaseDate),
+    releasedAt: nullableFromDbUnixSeconds(row.releasedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
