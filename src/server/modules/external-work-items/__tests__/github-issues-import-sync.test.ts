@@ -581,7 +581,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       // Remote wins (300 >= 250)
       expect(prisma.issue.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'iss_conflict' },
+          where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_conflict' } },
           data: expect.objectContaining({
             title: 'Remote Edited Title',
             description: 'Remote Edited Description',
@@ -704,7 +704,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       // Per-field result: Remote's new title is applied, AND Internal's new description is preserved!
       expect(prisma.issue.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'iss_per_field' },
+          where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_per_field' } },
           data: expect.objectContaining({
             title: 'New Remote Title',
             description: 'New Internal Description',
@@ -784,7 +784,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       // Internal issue status remains 'todo', NEVER completed!
       expect(prisma.issue.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'iss_status' },
+          where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_status' } },
           data: expect.objectContaining({
             status: 'todo',
             workflowStateId: 'ws_todo',
@@ -1326,16 +1326,17 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
     })
   })
 
-  // 12. SUB-ISSUE SYNC
+  // 12. SUB-ISSUE SYNC & WRITES TENANT SCOPING / REVISION / ACTIVITY
   describe('Sub-issue and parent sync', () => {
-    it('resolves parent issue from remote Parent marker and updates parentIssueId', async () => {
+    it('ignores untrusted Parent: #N in body and only reparents with structured parent in same tenant and project', async () => {
+      // 1. Untrusted body Parent: #100 must NOT reparent
       const mockProvider = {
         getIssue: vi.fn().mockResolvedValue({
           provider: 'github',
           externalId: 'ext_child',
           number: 202,
           title: 'Sub-issue task',
-          body: 'Parent: #100\n\nChild task description',
+          body: 'Parent: #100\n\nChild task description with untrusted parent tag',
           state: 'open',
           url: 'https://github.com/org/repo/issues/202',
           updatedAt: 400,
@@ -1353,8 +1354,72 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         } as any,
       ])
 
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_child',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_child',
+        repositoryId: 'repo_1',
+        externalNumber: 202,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_child',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Sub-issue task',
+        description: 'Old desc',
+        status: 'todo',
+        updatedAt: 100n,
+        parentIssueId: null,
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_child')
+
+      // Must NOT update parentIssueId from body
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            parentIssueId: null,
+          }),
+        })
+      )
+    })
+
+    it('rejects structured parent if parent issue belongs to a different project', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_child',
+          number: 202,
+          title: 'Sub-issue task',
+          body: 'Child task description',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/202',
+          updatedAt: 400,
+          labels: [],
+          parent: { number: 100 },
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
       vi.mocked(prisma.externalWorkItemLink.findFirst)
-        // 1st call for child link
         .mockResolvedValueOnce({
           id: 'link_child',
           tenantId: 'tenant_1',
@@ -1364,11 +1429,90 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
           lastSyncedAt: 100n,
           availability: 'available',
         } as any)
-        // 2nd call for parent link lookup (#100)
         .mockResolvedValueOnce({
           id: 'link_parent',
           tenantId: 'tenant_1',
-          workItemId: 'iss_parent_root',
+          workItemId: 'iss_parent_other_proj',
+          repositoryId: 'repo_1',
+          externalNumber: 100,
+        } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_child',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Sub-issue task',
+        description: 'Child task description',
+        status: 'todo',
+        updatedAt: 100n,
+        parentIssueId: null,
+      } as any)
+
+      // Parent issue is in proj_2, while child is in proj_1
+      vi.mocked(prisma.issue.findFirst).mockResolvedValueOnce({
+        id: 'iss_parent_other_proj',
+        tenantId: 'tenant_1',
+        projectId: 'proj_2',
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_child')
+
+      // Must NOT reparent across projects
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            parentIssueId: null,
+          }),
+        })
+      )
+    })
+
+    it('reparents when structured parent is in same project and tenant, bumps revision, scopes by tenantId, and emits activity events with integration actor', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_child',
+          number: 202,
+          title: 'New child title from GitHub',
+          body: 'New child description',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/202',
+          updatedAt: 400,
+          labels: [],
+          parent: { number: 100 },
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst)
+        .mockResolvedValueOnce({
+          id: 'link_child',
+          tenantId: 'tenant_1',
+          workItemId: 'iss_child',
+          repositoryId: 'repo_1',
+          externalNumber: 202,
+          lastSyncedAt: 100n,
+          availability: 'available',
+        } as any)
+        .mockResolvedValueOnce({
+          id: 'link_parent',
+          tenantId: 'tenant_1',
+          workItemId: 'iss_parent_same_proj',
           repositoryId: 'repo_1',
           externalNumber: 100,
         } as any)
@@ -1384,6 +1528,12 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         parentIssueId: null,
       } as any)
 
+      vi.mocked(prisma.issue.findFirst).mockResolvedValueOnce({
+        id: 'iss_parent_same_proj',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+      } as any)
+
       vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
         projectId: 'proj_1',
         tenantId: 'tenant_1',
@@ -1392,12 +1542,41 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
 
       await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_child')
 
-      // Child issue updated with parentIssueId = 'iss_parent_root'
+      // Must scope where clause by tenantId (tenantId_id or id + tenantId)
       expect(prisma.issue.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'iss_child' },
+          where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_child' } },
           data: expect.objectContaining({
-            parentIssueId: 'iss_parent_root',
+            parentIssueId: 'iss_parent_same_proj',
+            title: 'New child title from GitHub',
+            revision: { increment: 1 },
+          }),
+        })
+      )
+
+      // Must emit activity events with integration actor and provenance metadata
+      expect(prisma.issueEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: 'tenant_1',
+            issueId: 'iss_child',
+            actorType: 'integration',
+            actorId: 'github',
+            type: 'title-changed',
+            metadata: expect.objectContaining({ provenance: 'untrusted-external' }),
+          }),
+        })
+      )
+      expect(prisma.issueEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: 'tenant_1',
+            issueId: 'iss_child',
+            actorType: 'integration',
+            actorId: 'github',
+            type: 'parent-changed',
+            toValue: 'iss_parent_same_proj',
+            metadata: expect.objectContaining({ provenance: 'untrusted-external' }),
           }),
         })
       )

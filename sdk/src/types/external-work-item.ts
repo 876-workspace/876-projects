@@ -222,6 +222,10 @@ export const externalIssueSchema = z.object({
     .object({ id: z.string(), number: z.number().int(), title: z.string() })
     .nullable()
     .optional(),
+  parent: z
+    .object({ id: z.string().optional(), number: z.number().int() })
+    .nullable()
+    .optional(),
 })
 export type ExternalIssue = z.infer<typeof externalIssueSchema>
 export const githubCapabilitiesSchema = z.object({

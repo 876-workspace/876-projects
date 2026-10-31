@@ -54,6 +54,13 @@ const issueSchema = z.object({
     })
     .nullable()
     .optional(),
+  parent: z
+    .object({
+      id: z.number().int().optional(),
+      number: z.number().int(),
+    })
+    .nullable()
+    .optional(),
 })
 const rawCommentSchema = z.object({
   id: z.number().int().positive(),
@@ -230,6 +237,12 @@ function normalizeIssue(
           id: String(issue.milestone.id),
           number: issue.milestone.number,
           title: issue.milestone.title,
+        }
+      : null,
+    parent: issue.parent
+      ? {
+          id: issue.parent.id !== undefined ? String(issue.parent.id) : undefined,
+          number: issue.parent.number,
         }
       : null,
   }

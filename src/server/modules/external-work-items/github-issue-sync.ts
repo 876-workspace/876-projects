@@ -133,7 +133,12 @@ export async function syncIssueInbound(
     if (!connection) continue
 
     const internalIssue = await prisma.issue.findUnique({
-      where: { id: link.workItemId },
+      where: {
+        tenantId_id: {
+          tenantId: link.tenantId,
+          id: link.workItemId,
+        },
+      },
       include: { workflowState: true },
     })
     if (!internalIssue) continue
@@ -388,14 +393,10 @@ export async function syncIssueInbound(
       }
     }
 
-    // Sub-issue mapping: check if remote issue has parent or body references parent
+    // Finding 8: Sub-issue mapping: only use structured provider parent data,
+    // and require the parent issue to be in the same tenant and Project.
     let nextParentIssueId = internalIssue.parentIssueId
-    const remoteParentNumber =
-      (remote as any).parent?.number ??
-      (() => {
-        const m = remote.body?.match(/Parent:\s*#(\d+)/i)
-        return m ? parseInt(m[1], 10) : null
-      })()
+    const remoteParentNumber = remote.parent?.number ?? null
 
     if (remoteParentNumber && link.repositoryId) {
       const parentLink = await prisma.externalWorkItemLink.findFirst({
@@ -407,13 +408,27 @@ export async function syncIssueInbound(
         },
       })
       if (parentLink) {
-        nextParentIssueId = parentLink.workItemId
+        const parentIssue = await prisma.issue.findFirst({
+          where: {
+            id: parentLink.workItemId,
+            tenantId: link.tenantId,
+          },
+          select: { id: true, projectId: true },
+        })
+        if (parentIssue && parentIssue.projectId === internalIssue.projectId) {
+          nextParentIssueId = parentIssue.id
+        }
       }
     }
 
-    // Apply updates to internal Issue
+    // Apply updates to internal Issue (scoped with tenantId, bump revision)
     await prisma.issue.update({
-      where: { id: internalIssue.id },
+      where: {
+        tenantId_id: {
+          tenantId: link.tenantId,
+          id: internalIssue.id,
+        },
+      },
       data: {
         title: titleToApply,
         description: descriptionToApply,
@@ -422,9 +437,113 @@ export async function syncIssueInbound(
         assigneeUserId: nextAssigneeUserId,
         priority: nextPriority,
         parentIssueId: nextParentIssueId,
+        revision: { increment: 1 },
         updatedAt: nowDb,
       },
     })
+
+    // Finding 9: Emit activity events for changes with integration actor and provenance metadata
+    if (titleToApply !== internalIssue.title) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: 'title-changed',
+          fromValue: internalIssue.title,
+          toValue: titleToApply,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
+
+    if (descriptionToApply !== internalIssue.description) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: 'description-changed',
+          fromValue: null,
+          toValue: null,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
+
+    if (nextStatus !== internalIssue.status) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: 'status-changed',
+          fromValue: internalIssue.status,
+          toValue: nextStatus,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
+
+    if (nextPriority !== internalIssue.priority) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: 'priority-changed',
+          fromValue: internalIssue.priority,
+          toValue: nextPriority,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
+
+    if (nextAssigneeUserId !== internalIssue.assigneeUserId) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: nextAssigneeUserId ? 'assigned' : 'unassigned',
+          fromValue: internalIssue.assigneeUserId ?? null,
+          toValue: nextAssigneeUserId ?? null,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
+
+    if (nextParentIssueId !== internalIssue.parentIssueId) {
+      await prisma.issueEvent.create({
+        data: {
+          id: generateId('issueEvent'),
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          actorType: 'integration',
+          actorId: 'github',
+          type: 'parent-changed',
+          fromValue: internalIssue.parentIssueId ?? null,
+          toValue: nextParentIssueId ?? null,
+          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+          createdAt: nowDb,
+        },
+      })
+    }
 
     // Update ExternalWorkItemLink
     await repository.updateSnapshot(
@@ -470,7 +589,12 @@ export async function syncCommentInbound(
     if (!connection) continue
 
     const internalIssue = await prisma.issue.findUnique({
-      where: { id: link.workItemId },
+      where: {
+        tenantId_id: {
+          tenantId: link.tenantId,
+          id: link.workItemId,
+        },
+      },
     })
     if (!internalIssue) continue
 
@@ -498,8 +622,8 @@ export async function syncCommentInbound(
         commentPayload.commentId
       )
       if (commentLink) {
-        await prisma.comment.update({
-          where: { id: commentLink.commentId },
+        await prisma.comment.updateMany({
+          where: { id: commentLink.commentId, tenantId: link.tenantId },
           data: {
             deletedAt: toDbUnixSeconds(nowUnixSeconds()),
             updatedAt: toDbUnixSeconds(nowUnixSeconds()),
@@ -566,15 +690,15 @@ export async function syncCommentInbound(
 
     if (existingCommentLink) {
       // Edit existing comment
-      await prisma.comment.update({
-        where: { id: existingCommentLink.commentId },
+      await prisma.comment.updateMany({
+        where: { id: existingCommentLink.commentId, tenantId: link.tenantId },
         data: {
           body: cleanCommentBody,
           updatedAt: nowDb,
         },
       })
-      await prisma.externalCommentLink.update({
-        where: { id: existingCommentLink.id },
+      await prisma.externalCommentLink.updateMany({
+        where: { id: existingCommentLink.id, tenantId: link.tenantId },
         data: {
           bodyHash,
           updatedAt: nowDb,
@@ -778,21 +902,7 @@ export async function syncIssueOutbound(
 
   const provider = await createGitHubIssueProvider(connection)
 
-  let rawBody = issue.description ?? ''
-  if (issue.parentIssueId && !rawBody.match(/Parent:\s*#/i)) {
-    const parentLink = await prisma.externalWorkItemLink.findFirst({
-      where: {
-        tenantId,
-        workItemId: issue.parentIssueId,
-        provider: 'github',
-      },
-    })
-    if (parentLink?.externalNumber) {
-      rawBody = `Parent: #${parentLink.externalNumber}\n\n${rawBody}`
-    }
-  }
-
-  const cleanBody = stripSyncMarker(rawBody)
+  const cleanBody = stripSyncMarker(issue.description ?? '')
   const hash = computeBodyHash(`${issue.title}\n${cleanBody}`)
   const bodyWithMarker = appendSyncMarker(cleanBody, hash)
 
