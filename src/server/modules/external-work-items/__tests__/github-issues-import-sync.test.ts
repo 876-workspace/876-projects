@@ -85,6 +85,7 @@ vi.mock('../../../db/index.js', () => {
     },
     label: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       create: vi.fn(),
     },
     goal: {
@@ -1578,6 +1579,307 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
             toValue: 'iss_parent_same_proj',
             metadata: expect.objectContaining({ provenance: 'untrusted-external' }),
           }),
+        })
+      )
+    })
+  })
+
+  // 13. LABELS AND ASSIGNEE INBOUND & OUTBOUND
+  describe('Labels and Assignee inbound and outbound sync', () => {
+    it('inbound sync clears removed assignee when remote has no assignee', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_assignee_clear',
+          number: 301,
+          title: 'Assignee clear task',
+          body: 'Desc',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/301',
+          updatedAt: 400,
+          labels: [],
+          assignee: null,
+          assignees: [],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_assignee',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_assignee',
+        repositoryId: 'repo_1',
+        externalNumber: 301,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+
+      // Internal issue currently assigned to usr_assigned
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_assignee',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Assignee clear task',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 100n,
+        assigneeUserId: 'usr_assigned',
+        priority: 'none',
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_assignee_clear')
+
+      // Must set assigneeUserId to null
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_assignee' } },
+          data: expect.objectContaining({
+            assigneeUserId: null,
+          }),
+        })
+      )
+
+      // Must emit unassigned event
+      expect(prisma.issueEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: 'tenant_1',
+            issueId: 'iss_assignee',
+            type: 'unassigned',
+            fromValue: 'usr_assigned',
+            toValue: null,
+          }),
+        })
+      )
+    })
+
+    it('inbound sync reconciles non-priority labels and emits labeled/unlabeled events', async () => {
+      const mockProvider = {
+        getIssue: vi.fn().mockResolvedValue({
+          provider: 'github',
+          externalId: 'ext_labels',
+          number: 302,
+          title: 'Label task',
+          body: 'Desc',
+          state: 'open',
+          url: 'https://github.com/org/repo/issues/302',
+          updatedAt: 400,
+          labels: ['bug', 'frontend', 'priority:urgent'],
+        }),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findMany).mockResolvedValue([
+        {
+          installationId: 'inst_1',
+          githubRepositoryId: 'gh_repo_1',
+          repositoryId: 'repo_1',
+          tenantId: 'tenant_1',
+        } as any,
+      ])
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_labels',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_labels',
+        repositoryId: 'repo_1',
+        externalNumber: 302,
+        lastSyncedAt: 100n,
+        availability: 'available',
+      } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_labels',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Label task',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 100n,
+        assigneeUserId: null,
+        priority: 'none',
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      // Existing label: 'backend' (lbl_backend)
+      vi.mocked(prisma.issueLabel.findMany).mockResolvedValueOnce([
+        {
+          issueId: 'iss_labels',
+          labelId: 'lbl_backend',
+          label: { id: 'lbl_backend', name: 'backend' },
+        } as any,
+      ])
+
+      // Mock finding or creating 'bug' and 'frontend'
+      vi.mocked(prisma.label.findUnique)
+        .mockResolvedValueOnce({ id: 'lbl_bug', name: 'bug', tenantId: 'tenant_1' } as any)
+        .mockResolvedValueOnce({ id: 'lbl_frontend', name: 'frontend', tenantId: 'tenant_1' } as any)
+
+      await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_labels')
+
+      // Old label 'backend' was removed
+      expect(prisma.issueLabel.deleteMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            issueId: 'iss_labels',
+            labelId: 'lbl_backend',
+          }),
+        })
+      )
+
+      // New labels 'bug' and 'frontend' attached
+      expect(prisma.issueLabel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            issueId: 'iss_labels',
+            labelId: 'lbl_bug',
+          }),
+        })
+      )
+      expect(prisma.issueLabel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            issueId: 'iss_labels',
+            labelId: 'lbl_frontend',
+          }),
+        })
+      )
+    })
+
+    it('outbound sync sends issue labels, priority label, and mapped assignee login to GitHub provider', async () => {
+      const mockProvider = {
+        updateIssue: vi.fn().mockResolvedValue({} as any),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_outbound_full',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_outbound_full',
+        externalNumber: 501,
+        repositoryId: 'repo_1',
+        availability: 'available',
+        syncDirection: 'two-way',
+      } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_outbound_full',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Outbound labels issue',
+        description: 'Clean outbound body',
+        status: 'in_progress',
+        priority: 'high',
+        assigneeUserId: 'usr_octocat',
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+        statusMappingEnabled: true,
+      } as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findFirst).mockResolvedValue({
+        tenantId: 'tenant_1',
+        repositoryId: 'repo_1',
+        installationId: 'inst_1',
+        installation: { state: 'installed' },
+      } as any)
+
+      // Issue labels: 'feature' and 'frontend'
+      vi.mocked(prisma.issueLabel.findMany).mockResolvedValue([
+        { issueId: 'iss_outbound_full', label: { id: 'lbl_1', name: 'feature' } } as any,
+        { issueId: 'iss_outbound_full', label: { id: 'lbl_2', name: 'frontend' } } as any,
+      ])
+
+      // Assignee mapped to GitHub login 'octocat'
+      vi.mocked(prisma.gitHubUserLink.findFirst).mockResolvedValue({
+        tenantId: 'tenant_1',
+        userId: 'usr_octocat',
+        githubLogin: 'octocat',
+      } as any)
+
+      await syncIssueOutbound('tenant_1', 'iss_outbound_full')
+
+      expect(mockProvider.updateIssue).toHaveBeenCalledWith(
+        501,
+        expect.objectContaining({
+          title: 'Outbound labels issue',
+          labels: expect.arrayContaining(['feature', 'frontend', 'priority:high']),
+          assignees: ['octocat'],
+        })
+      )
+    })
+
+    it('outbound sync sends empty assignees array when internal issue is unassigned', async () => {
+      const mockProvider = {
+        updateIssue: vi.fn().mockResolvedValue({} as any),
+      }
+      vi.mocked(createGitHubIssueProvider).mockResolvedValue(mockProvider as any)
+
+      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue({
+        id: 'link_outbound_unassigned',
+        tenantId: 'tenant_1',
+        workItemId: 'iss_outbound_unassigned',
+        externalNumber: 502,
+        repositoryId: 'repo_1',
+        availability: 'available',
+        syncDirection: 'two-way',
+      } as any)
+
+      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+        id: 'iss_outbound_unassigned',
+        tenantId: 'tenant_1',
+        projectId: 'proj_1',
+        title: 'Unassigned issue',
+        description: 'Clean body',
+        status: 'todo',
+        priority: 'none',
+        assigneeUserId: null,
+      } as any)
+
+      vi.mocked(prisma.gitHubProjectConfig.findFirst).mockResolvedValue({
+        projectId: 'proj_1',
+        tenantId: 'tenant_1',
+        syncPolicies: { repo_1: 'two-way' },
+      } as any)
+
+      vi.mocked(prisma.gitHubRepositoryConnection.findFirst).mockResolvedValue({
+        tenantId: 'tenant_1',
+        repositoryId: 'repo_1',
+        installationId: 'inst_1',
+        installation: { state: 'installed' },
+      } as any)
+
+      vi.mocked(prisma.issueLabel.findMany).mockResolvedValue([])
+
+      await syncIssueOutbound('tenant_1', 'iss_outbound_unassigned')
+
+      expect(mockProvider.updateIssue).toHaveBeenCalledWith(
+        502,
+        expect.objectContaining({
+          assignees: [],
         })
       )
     })

@@ -13,6 +13,7 @@ import type {
   ExternalIssueProvider,
 } from '../../types/external-issue-provider.js'
 import { resolveUserByGitHubId } from '../code/index.js'
+import * as labels from '../labels/index.js'
 import * as repository from './external-work-items.repository.js'
 import { refreshLinkedIssuesFromWebhook } from './github-issue-webhook.js'
 
@@ -369,20 +370,28 @@ export async function syncIssueInbound(
       }
     }
 
-    // Assignee mapping
-    let nextAssigneeUserId = internalIssue.assigneeUserId
-    if (remote.assignee) {
+    // Finding 7: Assignee mapping - if remote has no assignee or unmapped, clear internal assignee
+    let nextAssigneeUserId: string | null = null
+    const remoteAssignee =
+      remote.assignee ??
+      (remote.assignees && remote.assignees.length > 0
+        ? remote.assignees[0]
+        : null)
+
+    if (remoteAssignee) {
       const resolved = await resolveUserByGitHubId(
         link.tenantId,
-        remote.assignee.id
+        remoteAssignee.id
       )
       if (resolved) {
         nextAssigneeUserId = resolved
       }
     }
 
-    // Priority label mapping
+    // Finding 7: Priority and non-priority label mapping
     let nextPriority = internalIssue.priority
+    const nonPriorityLabels: string[] = []
+
     for (const label of remote.labels) {
       const lower = label.toLowerCase()
       if (lower.startsWith('priority:')) {
@@ -390,6 +399,75 @@ export async function syncIssueInbound(
         if (['urgent', 'high', 'medium', 'low'].includes(p)) {
           nextPriority = p
         }
+      } else {
+        nonPriorityLabels.push(label)
+      }
+    }
+
+    // Reconcile non-priority labels on internal Issue
+    const existingIssueLabels =
+      (await prisma.issueLabel.findMany({
+        where: { issueId: internalIssue.id },
+        include: { label: true },
+      })) ?? []
+
+    const existingLabelMap = new Map(
+      existingIssueLabels.map((il) => [il.label.name.toLowerCase(), il.label])
+    )
+    const remoteLabelSet = new Set(
+      nonPriorityLabels.map((l) => l.toLowerCase())
+    )
+
+    // Remove existing labels that are no longer on remote
+    for (const [name, label] of existingLabelMap) {
+      if (!remoteLabelSet.has(name)) {
+        await prisma.issueLabel.deleteMany({
+          where: { issueId: internalIssue.id, labelId: label.id },
+        })
+        await prisma.issueEvent.create({
+          data: {
+            id: generateId('issueEvent'),
+            tenantId: link.tenantId,
+            issueId: internalIssue.id,
+            actorType: 'integration',
+            actorId: 'github',
+            type: 'unlabeled',
+            fromValue: label.id,
+            toValue: null,
+            metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+            createdAt: nowDb,
+          },
+        })
+      }
+    }
+
+    // Add new labels from remote
+    for (const remoteLabelName of nonPriorityLabels) {
+      if (!existingLabelMap.has(remoteLabelName.toLowerCase())) {
+        const resolvedLabel = await labels.resolveLabel(
+          link.tenantId,
+          remoteLabelName
+        )
+        await prisma.issueLabel.create({
+          data: {
+            issueId: internalIssue.id,
+            labelId: resolvedLabel.id,
+          },
+        })
+        await prisma.issueEvent.create({
+          data: {
+            id: generateId('issueEvent'),
+            tenantId: link.tenantId,
+            issueId: internalIssue.id,
+            actorType: 'integration',
+            actorId: 'github',
+            type: 'labeled',
+            fromValue: null,
+            toValue: resolvedLabel.id,
+            metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
+            createdAt: nowDb,
+          },
+        })
       }
     }
 
@@ -868,9 +946,9 @@ export async function syncIssueOutbound(
   issueId: string
 ): Promise<{ synced: boolean; reason?: string }> {
   const issue = await prisma.issue.findUnique({
-    where: { id: issueId, tenantId },
+    where: { tenantId_id: { tenantId, id: issueId } },
   })
-  if (!issue || issue.deletedAt !== null) {
+  if (!issue || Boolean(issue.deletedAt)) {
     return { synced: false, reason: 'Issue not found or deleted' }
   }
 
@@ -912,10 +990,34 @@ export async function syncIssueOutbound(
       ? 'closed'
       : 'open'
 
+  // Fetch issue labels and priority
+  const issueLabels =
+    (await prisma.issueLabel.findMany({
+      where: { issueId: issue.id },
+      include: { label: true },
+    })) ?? []
+  const outboundLabels = issueLabels.map((l) => l.label.name)
+  if (issue.priority && issue.priority !== 'none') {
+    outboundLabels.push(`priority:${issue.priority}`)
+  }
+
+  // Resolve assignee to GitHub login
+  let assignees: string[] = []
+  if (issue.assigneeUserId) {
+    const userLink = await prisma.gitHubUserLink.findFirst({
+      where: { tenantId, userId: issue.assigneeUserId },
+    })
+    if (userLink?.githubLogin) {
+      assignees = [userLink.githubLogin]
+    }
+  }
+
   await provider.updateIssue(link.externalNumber, {
     title: issue.title,
     body: bodyWithMarker,
     state,
+    labels: outboundLabels,
+    assignees,
   })
 
   await repository.updateSyncState(link.id, tenantId, {

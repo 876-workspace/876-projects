@@ -44,6 +44,7 @@ export interface ExternalIssueProvider {
       body?: string
       type?: string
       labels?: string[]
+      assignees?: string[]
       state?: 'open' | 'closed'
     }
   ): Promise<ExternalIssue>
