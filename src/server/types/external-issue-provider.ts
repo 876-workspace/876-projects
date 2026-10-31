@@ -3,6 +3,8 @@ import type {
   GitHubCapabilities,
 } from '@876/projects/external-work-items'
 
+export type { ExternalIssue, GitHubCapabilities }
+
 export type AuthorizedExternalRepository = {
   id: string
   name: string
@@ -15,6 +17,14 @@ export type PullRequestChangedFile = {
   oldPath?: string
   status: 'added' | 'modified' | 'deleted' | 'renamed' | 'renamed-edited'
 }
+export type ExternalIssueComment = {
+  id: string
+  body: string
+  authorLogin?: string
+  authorGithubUserId?: string
+  createdAt: number
+}
+
 export interface ExternalIssueProvider {
   repository: AuthorizedExternalRepository
   getIssue(number: number): Promise<ExternalIssue>
@@ -37,4 +47,24 @@ export interface ExternalIssueProvider {
       state?: 'open' | 'closed'
     }
   ): Promise<ExternalIssue>
+  listIssues?(options?: {
+    state?: 'open' | 'closed' | 'all'
+    page?: number
+    perPage?: number
+    since?: number
+  }): Promise<{ issues: ExternalIssue[]; hasMore: boolean; nextPage?: number }>
+  getIssueComment?(commentId: number | string): Promise<ExternalIssueComment>
+  listIssueComments?(
+    issueNumber: number,
+    options?: { page?: number; perPage?: number }
+  ): Promise<ExternalIssueComment[]>
+  createIssueComment?(
+    issueNumber: number,
+    body: string
+  ): Promise<ExternalIssueComment>
+  updateIssueComment?(
+    commentId: number | string,
+    body: string
+  ): Promise<ExternalIssueComment>
+  deleteIssueComment?(commentId: number | string): Promise<void>
 }

@@ -419,3 +419,68 @@ export const findWebhookLinks = (
       )
       return results.filter((row) => row !== null)
     })
+
+export const findLinkByExternalId = (
+  tenantId: string,
+  externalId: string,
+  provider = 'github'
+) =>
+  prisma.externalWorkItemLink.findFirst({
+    where: { tenantId, externalId, provider },
+  })
+
+export const updateSyncState = (
+  id: string,
+  tenantId: string,
+  data: {
+    lastInboundHash?: string | null
+    lastOutboundHash?: string | null
+    conflictAt?: bigint | null
+    syncDirection?: string
+    availability?: string
+    lastSyncedAt?: bigint
+  }
+) =>
+  prisma.externalWorkItemLink.update({
+    where: { id, tenantId },
+    data: {
+      ...data,
+      updatedAt: now(),
+    },
+  })
+
+export const createCommentLink = (data: {
+  id: string
+  tenantId: string
+  commentId: string
+  githubCommentId: string
+  bodyHash: string
+}) =>
+  prisma.externalCommentLink.create({
+    data: {
+      ...data,
+      createdAt: now(),
+      updatedAt: now(),
+    },
+  })
+
+export const findCommentLinkByGithubId = (
+  tenantId: string,
+  githubCommentId: string
+) =>
+  prisma.externalCommentLink.findFirst({
+    where: { tenantId, githubCommentId },
+  })
+
+export const findCommentLinkByCommentId = (
+  tenantId: string,
+  commentId: string
+) =>
+  prisma.externalCommentLink.findFirst({
+    where: { tenantId, commentId },
+  })
+
+export const deleteCommentLink = (tenantId: string, commentId: string) =>
+  prisma.externalCommentLink.deleteMany({
+    where: { tenantId, commentId },
+  })

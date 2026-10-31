@@ -39,6 +39,30 @@ const issueSchema = z.object({
   labels: z.array(z.object({ name: z.string() })),
   type: typeSchema.nullable().optional(),
   pull_request: z.unknown().optional(),
+  assignee: z
+    .object({ id: z.number().int().positive(), login: z.string() })
+    .nullable()
+    .optional(),
+  assignees: z
+    .array(z.object({ id: z.number().int().positive(), login: z.string() }))
+    .optional(),
+  milestone: z
+    .object({
+      id: z.number().int(),
+      number: z.number().int(),
+      title: z.string(),
+    })
+    .nullable()
+    .optional(),
+})
+const rawCommentSchema = z.object({
+  id: z.number().int().positive(),
+  body: z.string().nullable().optional(),
+  user: z
+    .object({ id: z.number().int().positive(), login: z.string() })
+    .nullable()
+    .optional(),
+  created_at: z.string(),
 })
 const tokenSchema = z.object({
   token: z.string(),
@@ -194,6 +218,20 @@ function normalizeIssue(
     url: issue.html_url,
     updatedAt: Math.floor(Date.parse(issue.updated_at) / 1000),
     labels: issue.labels.map((label) => label.name),
+    assignee: issue.assignee
+      ? { id: String(issue.assignee.id), login: issue.assignee.login }
+      : null,
+    assignees: issue.assignees?.map((a) => ({
+      id: String(a.id),
+      login: a.login,
+    })),
+    milestone: issue.milestone
+      ? {
+          id: String(issue.milestone.id),
+          number: issue.milestone.number,
+          title: issue.milestone.title,
+        }
+      : null,
   }
 }
 
@@ -500,6 +538,119 @@ export async function createGitHubIssueProvider(connection: {
           input
         ),
         repository
+      )
+    },
+    async listIssues(options) {
+      const page = options?.page ?? 1
+      const perPage = options?.perPage ?? 30
+      const state = options?.state ?? 'all'
+      const sinceParam = options?.since
+        ? `&since=${encodeURIComponent(new Date(options.since * 1000).toISOString())}`
+        : ''
+      const raw = await request(
+        `${root}/issues?state=${state}&page=${page}&per_page=${perPage}${sinceParam}`,
+        credential.token
+      )
+      const parsed = z.array(issueSchema).safeParse(raw)
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      const issues = parsed.data
+        .filter((item) => item.pull_request === undefined)
+        .map((item) => normalizeIssue(item, repository))
+      const hasMore = parsed.data.length >= perPage
+      return {
+        issues,
+        hasMore,
+        nextPage: hasMore ? page + 1 : undefined,
+      }
+    },
+    async getIssueComment(commentId) {
+      const raw = await request(
+        `${root}/issues/comments/${commentId}`,
+        credential.token
+      )
+      const parsed = rawCommentSchema.safeParse(raw)
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      return {
+        id: String(parsed.data.id),
+        body: parsed.data.body ?? '',
+        authorLogin: parsed.data.user?.login,
+        authorGithubUserId: parsed.data.user
+          ? String(parsed.data.user.id)
+          : undefined,
+        createdAt: Math.floor(Date.parse(parsed.data.created_at) / 1000),
+      }
+    },
+    async listIssueComments(issueNumber, options) {
+      const page = options?.page ?? 1
+      const perPage = options?.perPage ?? 100
+      const raw = await request(
+        `${root}/issues/${issueNumber}/comments?page=${page}&per_page=${perPage}`,
+        credential.token
+      )
+      const parsed = z.array(rawCommentSchema).safeParse(raw)
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      return parsed.data.map((c) => ({
+        id: String(c.id),
+        body: c.body ?? '',
+        authorLogin: c.user?.login,
+        authorGithubUserId: c.user ? String(c.user.id) : undefined,
+        createdAt: Math.floor(Date.parse(c.created_at) / 1000),
+      }))
+    },
+    async createIssueComment(issueNumber, body) {
+      if (!repository.capabilities.issues.write)
+        throw new GitHubProviderError('projects/github-permission-required')
+      const raw = await request(
+        `${root}/issues/${issueNumber}/comments`,
+        credential.token,
+        'POST',
+        { body }
+      )
+      const parsed = rawCommentSchema.safeParse(raw)
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response', true)
+      return {
+        id: String(parsed.data.id),
+        body: parsed.data.body ?? '',
+        authorLogin: parsed.data.user?.login,
+        authorGithubUserId: parsed.data.user
+          ? String(parsed.data.user.id)
+          : undefined,
+        createdAt: Math.floor(Date.parse(parsed.data.created_at) / 1000),
+      }
+    },
+    async updateIssueComment(commentId, body) {
+      if (!repository.capabilities.issues.write)
+        throw new GitHubProviderError('projects/github-permission-required')
+      const raw = await request(
+        `${root}/issues/comments/${commentId}`,
+        credential.token,
+        'PATCH',
+        { body }
+      )
+      const parsed = rawCommentSchema.safeParse(raw)
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response', true)
+      return {
+        id: String(parsed.data.id),
+        body: parsed.data.body ?? '',
+        authorLogin: parsed.data.user?.login,
+        authorGithubUserId: parsed.data.user
+          ? String(parsed.data.user.id)
+          : undefined,
+        createdAt: Math.floor(Date.parse(parsed.data.created_at) / 1000),
+      }
+    },
+    async deleteIssueComment(commentId) {
+      if (!repository.capabilities.issues.write)
+        throw new GitHubProviderError('projects/github-permission-required')
+      await request(
+        `${root}/issues/comments/${commentId}`,
+        credential.token,
+        'DELETE'
       )
     },
   }

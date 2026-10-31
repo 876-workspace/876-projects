@@ -142,6 +142,7 @@ model Tenant {
 
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
+  externalCommentLinks ExternalCommentLink[]
   githubInstallations  GitHubWorkspaceInstallation[]
   githubConnections    GitHubRepositoryConnection[]
   githubProjectConfigs GitHubProjectConfig[]

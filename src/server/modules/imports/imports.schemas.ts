@@ -7,6 +7,7 @@ export const importSourceSchema = z.enum(IMPORT_SOURCES)
 export const createImportJobBodySchema = z.strictObject({
   source: importSourceSchema,
   projectId: z.string().trim().min(1).nullable().optional(),
+  repositoryId: z.string().trim().min(1).nullable().optional(),
   filename: z.string().trim().max(255).nullable().optional(),
   content: z.string().min(1),
 })

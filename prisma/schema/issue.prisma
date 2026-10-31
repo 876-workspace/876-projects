@@ -110,6 +110,7 @@ model Comment {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  externalCommentLinks ExternalCommentLink[]
 
   @@index([issueId, createdAt])
   @@map("projects_comments")

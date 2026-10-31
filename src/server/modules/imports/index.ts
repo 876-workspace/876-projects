@@ -11,3 +11,5 @@ export {
   MAX_IMPORT_BYTES,
   retrieveJob,
 } from './imports.service.js'
+export { mapGitHubIssues } from './mappers/github-issues.js'
+export * from './github-import-provider.js'

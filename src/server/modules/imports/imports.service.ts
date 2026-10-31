@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
@@ -7,6 +8,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as time from '../time/index.js'
+import { resolveUserByGitHubId } from '../code/index.js'
 import * as repository from './imports.repository.js'
 import type {
   CreateImportJobBody,
@@ -31,6 +33,7 @@ import { mapJiraCsv } from './mappers/jira-csv.js'
 import { mapJiraJson } from './mappers/jira-json.js'
 import { mapTrelloJson } from './mappers/trello-json.js'
 import { mapZohoCsv } from './mappers/zoho-csv.js'
+import { mapGitHubIssues } from './mappers/github-issues.js'
 import { isKnownStatus } from './mappers/normalize.js'
 
 export type ServiceResult<T> =
@@ -48,6 +51,7 @@ const MAPPERS: Record<ImportSource, (text: string) => MapperResult> = {
   'trello-json': mapTrelloJson,
   'asana-csv': mapAsanaCsv,
   'zoho-csv': mapZohoCsv,
+  'github-issues': mapGitHubIssues,
 }
 
 type TenantResolution =
@@ -131,7 +135,21 @@ export async function createJob(
   const mapper = MAPPERS[body.source]
   let mapped: MapperResult
   try {
-    mapped = mapper(body.content)
+    if (body.source === 'github-issues') {
+      const userLinks = await prisma.gitHubUserLink.findMany({
+        where: { tenantId: resolved.tenant.id },
+      })
+      const userMapping: Record<string, string> = {}
+      for (const link of userLinks) {
+        userMapping[link.githubUserId] = link.userId
+      }
+      mapped = mapGitHubIssues(body.content, {
+        repositoryId: body.repositoryId ?? null,
+        userMapping,
+      })
+    } else {
+      mapped = mapper(body.content)
+    }
   } catch {
     return { data: null, error: getError('projects/import-parse-failed') }
   }
@@ -329,6 +347,39 @@ export async function commitJob(
   return { data: serializeImportJob(updated), error: null }
 }
 
+async function resolveOrCreateGoalForMilestone(
+  tenantId: string,
+  projectId: string,
+  milestoneTitle: string
+): Promise<string | null> {
+  const existing = await prisma.goal.findFirst({
+    where: { tenantId, projectId, name: milestoneTitle, deletedAt: null },
+  })
+  if (existing) return existing.id
+  const cleanKey =
+    milestoneTitle.toUpperCase().replace(/[^A-Z0-9]/g, '-').slice(0, 12) ||
+    'MILESTONE'
+  const id = generateId('goal')
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const created = await prisma.goal.create({
+      data: {
+        id,
+        tenantId,
+        projectId,
+        key: `${cleanKey}-${id.slice(-4).toUpperCase()}`,
+        name: milestoneTitle,
+        status: 'open',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+    })
+    return created.id
+  } catch {
+    return null
+  }
+}
+
 async function commitRow(
   organizationId: string,
   tenantId: string,
@@ -339,8 +390,72 @@ async function commitRow(
 > {
   if (input.kind === 'work-item') {
     const item = input.workItem
+
+    // Idempotent re-import: check if this external issue ID was already imported
+    if (item.githubIssueId) {
+      const existingLink = await prisma.externalWorkItemLink.findFirst({
+        where: { tenantId, externalId: item.githubIssueId, provider: 'github' },
+      })
+      if (existingLink) {
+        const existingIssue = await prisma.issue.findUnique({
+          where: { id: existingLink.workItemId },
+        })
+        if (existingIssue) {
+          await prisma.issue.update({
+            where: { id: existingIssue.id },
+            data: {
+              title: item.title,
+              ...(item.description !== null && item.description !== undefined
+                ? { description: item.description }
+                : {}),
+              updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+            },
+          })
+          await prisma.externalWorkItemLink.update({
+            where: { id: existingLink.id },
+            data: {
+              titleSnapshot: item.title,
+              externalState:
+                item.status === 'done' || item.status === 'closed'
+                  ? 'closed'
+                  : 'open',
+              lastSyncedAt: toDbUnixSeconds(nowUnixSeconds()),
+              updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+            },
+          })
+          return { createdId: existingIssue.id, error: null }
+        }
+      }
+    }
+
+    const targetProjectId =
+      item.projectId ?? item.projectKey ?? jobProjectId ?? undefined
+    let goalId = item.goalId
+    if (!goalId && item.milestoneTitle && targetProjectId) {
+      goalId = await resolveOrCreateGoalForMilestone(
+        tenantId,
+        targetProjectId,
+        item.milestoneTitle
+      )
+    }
+
+    let assigneeUserId = item.assigneeUserId
+    if (
+      !assigneeUserId &&
+      item.unmappedAssignees &&
+      item.unmappedAssignees.length > 0
+    ) {
+      for (const candidate of item.unmappedAssignees) {
+        const resolved = await resolveUserByGitHubId(tenantId, candidate)
+        if (resolved) {
+          assigneeUserId = resolved
+          break
+        }
+      }
+    }
+
     const result = await issues.create(organizationId, {
-      projectId: item.projectId ?? item.projectKey ?? jobProjectId ?? undefined,
+      projectId: targetProjectId,
       title: item.title,
       ...(item.description !== null && item.description !== undefined
         ? { description: item.description }
@@ -348,8 +463,8 @@ async function commitRow(
       ...(item.status ? { status: item.status } : {}),
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.typeKey ? { typeKey: item.typeKey } : {}),
-      ...(item.assigneeUserId ? { assigneeUserId: item.assigneeUserId } : {}),
-      ...(item.goalId ? { goalId: item.goalId } : {}),
+      ...(assigneeUserId ? { assigneeUserId } : {}),
+      ...(goalId ? { goalId } : {}),
       ...(item.estimate !== null && item.estimate !== undefined
         ? { estimate: item.estimate }
         : {}),
@@ -361,6 +476,75 @@ async function commitRow(
         : {}),
     })
     if (result.error) return { createdId: null, error: result.error }
+
+    if (item.githubIssueId) {
+      const timestamp = toDbUnixSeconds(nowUnixSeconds())
+      await prisma.externalWorkItemLink.create({
+        data: {
+          id: generateId('externalWorkItem'),
+          tenantId,
+          workItemId: result.data.id,
+          provider: 'github',
+          kind: 'issue',
+          repositoryId: item.repositoryId ?? null,
+          externalId: item.githubIssueId,
+          externalNumber: item.githubIssueNumber ?? null,
+          url: item.githubIssueUrl ?? 'https://github.com',
+          titleSnapshot: item.title,
+          externalState:
+            item.status === 'done' || item.status === 'closed'
+              ? 'closed'
+              : 'open',
+          origin: 'import',
+          availability: 'available',
+          syncDirection: 'off',
+          externalUpdatedAt: timestamp,
+          lastSyncedAt: timestamp,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+    }
+
+    if (item.comments && item.comments.length > 0) {
+      for (const comment of item.comments) {
+        let commentAuthorUserId = comment.authorGithubUserId
+          ? await resolveUserByGitHubId(tenantId, comment.authorGithubUserId)
+          : null
+        const commentId = generateId('comment')
+        const commentTime = comment.createdAt
+          ? toDbUnixSeconds(comment.createdAt)
+          : toDbUnixSeconds(nowUnixSeconds())
+        await prisma.comment.create({
+          data: {
+            id: commentId,
+            tenantId,
+            issueId: result.data.id,
+            authorUserId: commentAuthorUserId,
+            actorType: commentAuthorUserId ? 'user' : 'untrusted-external',
+            body: comment.body,
+            contentFormat: 'markdown',
+            createdAt: commentTime,
+            updatedAt: commentTime,
+          },
+        })
+        const hash = createHash('sha256')
+          .update(comment.body, 'utf8')
+          .digest('hex')
+        await prisma.externalCommentLink.create({
+          data: {
+            id: generateId('externalComment'),
+            tenantId,
+            commentId,
+            githubCommentId: comment.githubCommentId,
+            bodyHash: hash,
+            createdAt: commentTime,
+            updatedAt: commentTime,
+          },
+        })
+      }
+    }
+
     return { createdId: result.data.id, error: null }
   }
   const entry = input.timeEntry

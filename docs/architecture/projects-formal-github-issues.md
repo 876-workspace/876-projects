@@ -3,7 +3,7 @@
 876 Projects is the authoritative, exhaustive work tracker. GitHub Issues are a
 selected repository-facing publication layer. External work items, development
 links, and Delivery execution records have separate persistence and UI boundaries.
-GitHub closure never completes a Projects issue or implementation run.
+GitHub closure never completes a Projects issue or implementation run unless status mapping is explicitly enabled for the repository.
 
 ## Formal content
 
@@ -171,5 +171,7 @@ The migration contains additive tables/constraints only and no historical public
 Deploy the service/UI and configure the App intentionally; source implementation
 alone does not activate a GitHub installation.
 
-Advanced issue fields, sub-issues, blocking relationships, discovery/import, automatic
-publication, Jira/Linear and body merge workflows remain separate later work.
+Historical import through ImportJob, opt-in per-repository sync (inbound and two-way),
+loop prevention via hidden markers, per-field conflict resolution, and status mapping are
+supported in slice G4. Advanced organization fields, automatic publication without review,
+and Jira/Linear body merge workflows remain separate later work.

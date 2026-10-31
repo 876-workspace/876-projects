@@ -32,6 +32,10 @@ export const externalWorkItemLinkSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   origin: z.string(),
   availability: z.string(),
+  syncDirection: z.enum(['off', 'inbound', 'two-way']).default('off'),
+  lastInboundHash: z.string().nullable().optional(),
+  lastOutboundHash: z.string().nullable().optional(),
+  conflictAt: z.number().nullable().optional(),
   externalUpdatedAt: z.number(),
   lastSyncedAt: z.number(),
   createdAt: z.number(),
@@ -41,6 +45,16 @@ export type ExternalWorkItemLink = z.infer<typeof externalWorkItemLinkSchema>
 export const externalWorkItemListSchema = createListSchema(
   externalWorkItemLinkSchema
 )
+export const githubRepositorySyncPolicySchema = z.object({
+  policy: z.enum(['off', 'inbound', 'two-way']).default('off'),
+  acknowledgedPublicTwoWay: z.boolean().default(false),
+  statusMappingEnabled: z.boolean().default(false),
+  statusMappings: z.record(z.string(), z.string()).optional(),
+})
+export type GitHubRepositorySyncPolicy = z.infer<
+  typeof githubRepositorySyncPolicySchema
+>
+
 export const githubProjectConfigSchema = z.object({
   object: z.literal('github-project-config'),
   projectId: z.string(),
@@ -58,6 +72,18 @@ export const githubProjectConfigSchema = z.object({
   linkbacksEnabled: z.boolean(),
   /** Canceling an Issue closes pull requests linked only to it. */
   cancelClosesPullRequests: z.boolean(),
+  /** Per-repository sync policies: off (default), inbound, two-way. */
+  syncPolicies: z
+    .record(
+      z.string(),
+      z.union([
+        z.enum(['off', 'inbound', 'two-way']),
+        githubRepositorySyncPolicySchema,
+      ])
+    )
+    .default({}),
+  /** Workflow status mapping rules for issue sync. */
+  statusMappings: z.record(z.string(), z.string()).default({}),
 })
 export type GitHubProjectConfig = z.infer<typeof githubProjectConfigSchema>
 export const githubConfigInputSchema = githubProjectConfigSchema
@@ -66,9 +92,23 @@ export const githubConfigInputSchema = githubProjectConfigSchema
     branchFormat: true,
     linkbacksEnabled: true,
     cancelClosesPullRequests: true,
+    syncPolicies: true,
+    statusMappings: true,
   })
   .strict()
-export type GitHubConfigInput = z.infer<typeof githubConfigInputSchema>
+export type GitHubConfigInput = z.input<typeof githubConfigInputSchema>
+
+export const externalCommentLinkSchema = z.object({
+  object: z.literal('external-comment-link'),
+  id: z.string(),
+  tenantId: z.string(),
+  commentId: z.string(),
+  githubCommentId: z.string(),
+  bodyHash: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ExternalCommentLink = z.infer<typeof externalCommentLinkSchema>
 export const githubPublicationInputSchema = z.strictObject({
   suitability: publicationSuitabilitySchema
     .optional()
@@ -171,6 +211,17 @@ export const externalIssueSchema = z.object({
   url: z.url(),
   updatedAt: z.number(),
   labels: z.array(z.string()),
+  assignee: z
+    .object({ id: z.string(), login: z.string() })
+    .nullable()
+    .optional(),
+  assignees: z
+    .array(z.object({ id: z.string(), login: z.string() }))
+    .optional(),
+  milestone: z
+    .object({ id: z.string(), number: z.number().int(), title: z.string() })
+    .nullable()
+    .optional(),
 })
 export type ExternalIssue = z.infer<typeof externalIssueSchema>
 export const githubCapabilitiesSchema = z.object({

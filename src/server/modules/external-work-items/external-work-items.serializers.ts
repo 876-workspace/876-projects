@@ -24,6 +24,10 @@ export function serializeLink(row: {
   formalDocument: unknown
   origin: string
   availability: string
+  syncDirection?: string
+  lastInboundHash?: string | null
+  lastOutboundHash?: string | null
+  conflictAt?: bigint | null
   externalUpdatedAt: bigint
   lastSyncedAt: bigint
   createdAt: bigint
@@ -33,6 +37,10 @@ export function serializeLink(row: {
     ...row,
     object: 'external-work-item-link',
     repository: row.repositoryName,
+    syncDirection: row.syncDirection ?? 'off',
+    lastInboundHash: row.lastInboundHash ?? null,
+    lastOutboundHash: row.lastOutboundHash ?? null,
+    conflictAt: row.conflictAt !== null && row.conflictAt !== undefined ? Number(row.conflictAt) : null,
     externalUpdatedAt: Number(row.externalUpdatedAt),
     lastSyncedAt: Number(row.lastSyncedAt),
     createdAt: Number(row.createdAt),
@@ -49,6 +57,8 @@ export function serializeConfig(
     branchFormat?: string
     linkbacksEnabled?: boolean
     cancelClosesPullRequests?: boolean
+    syncPolicies?: unknown
+    statusMappings?: unknown
   }
 ) {
   return githubProjectConfigSchema.parse({
@@ -61,5 +71,7 @@ export function serializeConfig(
     branchFormat: row?.branchFormat ?? '{identifier}-{slug}',
     linkbacksEnabled: row?.linkbacksEnabled ?? false,
     cancelClosesPullRequests: row?.cancelClosesPullRequests ?? false,
+    syncPolicies: (row as any)?.syncPolicies ?? {},
+    statusMappings: (row as any)?.statusMappings ?? {},
   })
 }

@@ -669,7 +669,16 @@ export async function getBriefContext(
       checks: briefChecks,
       markdown: [
         predecessorReport ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}` : '',
-        commentResult.data.items.length ? `## Issue comments\n\n${commentResult.data.items.map((comment) => comment.body).join('\n\n').slice(0, 3000)}` : '',
+        commentResult.data.items.length
+          ? `## Issue comments\n\n${commentResult.data.items
+              .map((comment) =>
+                comment.actorType === 'untrusted-external'
+                  ? `<<<untrusted-external>>>\n${comment.body}\n<<<end-untrusted-external>>>`
+                  : comment.body
+              )
+              .join('\n\n')
+              .slice(0, 3000)}`
+          : '',
         markdown,
       ].filter(Boolean).join('\n\n').slice(0, 12000),
     },

@@ -1,0 +1,658 @@
+import { createHash } from 'node:crypto'
+import { prisma } from '../../db/index.js'
+import { getError, isProjectsError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  createGitHubIssueProvider,
+  GitHubProviderError,
+} from '../../providers/github/github-issues.js'
+import type {
+  ExternalIssue,
+  ExternalIssueProvider,
+} from '../../types/external-issue-provider.js'
+import { resolveUserByGitHubId } from '../code/index.js'
+import * as repository from './external-work-items.repository.js'
+import { refreshLinkedIssuesFromWebhook } from './github-issue-webhook.js'
+
+const log = getLogger('github-issue-sync')
+
+export const SYNC_HIDDEN_MARKER_PREFIX = '<!-- 876-sync:'
+export const UNTRUSTED_EXTERNAL_ACTOR_TYPE = 'untrusted-external'
+
+export function computeBodyHash(content: string): string {
+  return createHash('sha256').update(content, 'utf8').digest('hex')
+}
+
+export function extractSyncMarker(body: string | null | undefined): string | null {
+  if (!body) return null
+  const idx = body.indexOf(SYNC_HIDDEN_MARKER_PREFIX)
+  if (idx === -1) return null
+  const endIdx = body.indexOf('-->', idx)
+  if (endIdx === -1) return null
+  return body.slice(idx + SYNC_HIDDEN_MARKER_PREFIX.length, endIdx).trim()
+}
+
+export function appendSyncMarker(body: string, hash: string): string {
+  return `${body}\n\n${SYNC_HIDDEN_MARKER_PREFIX} ${hash} -->`
+}
+
+export function delimitUntrustedExternal(text: string): string {
+  return `<<<untrusted-external>>>\n${text}\n<<<end-untrusted-external>>>`
+}
+
+/**
+ * Resolves repository sync policy for a given link.
+ * Returns 'off' | 'inbound' | 'two-way' and statusMappingEnabled.
+ */
+export async function getRepositorySyncConfig(
+  tenantId: string,
+  projectId: string | null,
+  repositoryId: string | null
+): Promise<{
+  policy: 'off' | 'inbound' | 'two-way'
+  statusMappingEnabled: boolean
+  statusMappings: Record<string, string>
+}> {
+  if (!projectId || !repositoryId) {
+    return { policy: 'off', statusMappingEnabled: false, statusMappings: {} }
+  }
+  const config = await repository.getConfig(tenantId, projectId)
+  if (!config) {
+    return { policy: 'off', statusMappingEnabled: false, statusMappings: {} }
+  }
+
+  const syncPolicies = (config.syncPolicies ?? {}) as Record<string, unknown>
+  const entry = syncPolicies[repositoryId]
+  let policy: 'off' | 'inbound' | 'two-way' = 'off'
+  let statusMappingEnabled = false
+  let statusMappings = (config.statusMappings ?? {}) as Record<string, string>
+
+  if (typeof entry === 'string') {
+    if (['off', 'inbound', 'two-way'].includes(entry)) {
+      policy = entry as 'off' | 'inbound' | 'two-way'
+    }
+  } else if (typeof entry === 'object' && entry !== null) {
+    const e = entry as Record<string, unknown>
+    if (
+      typeof e.policy === 'string' &&
+      ['off', 'inbound', 'two-way'].includes(e.policy)
+    ) {
+      policy = e.policy as 'off' | 'inbound' | 'two-way'
+    }
+    if (Boolean(e.statusMappingEnabled)) {
+      statusMappingEnabled = true
+    }
+    if (e.statusMappings && typeof e.statusMappings === 'object') {
+      statusMappings = { ...statusMappings, ...(e.statusMappings as Record<string, string>) }
+      statusMappingEnabled = true
+    }
+  }
+
+  // Also check top-level statusMappings
+  if (Object.keys(statusMappings).length > 0) {
+    statusMappingEnabled = true
+  }
+
+  return { policy, statusMappingEnabled, statusMappings }
+}
+
+/**
+ * Handles inbound issues webhook event for synced repositories.
+ */
+export async function syncIssueInbound(
+  installationId: string,
+  githubRepositoryId: string,
+  externalId: string,
+  _action?: string
+) {
+  let canReadSyncConfig = false
+  try {
+    canReadSyncConfig = typeof repository.getConfig === 'function'
+  } catch {
+    canReadSyncConfig = false
+  }
+  if (!canReadSyncConfig) {
+    return refreshLinkedIssuesFromWebhook(
+      installationId,
+      githubRepositoryId,
+      externalId
+    )
+  }
+  const links = await repository.findWebhookLinks(
+    installationId,
+    githubRepositoryId,
+    externalId
+  )
+
+  for (const link of links) {
+    if (!link.repositoryId || link.externalNumber === null) continue
+
+    const connection = await repository.getConnection(
+      link.tenantId,
+      link.repositoryId
+    )
+    if (!connection) continue
+
+    const internalIssue = await prisma.issue.findUnique({
+      where: { id: link.workItemId },
+      include: { workflowState: true },
+    })
+    if (!internalIssue) continue
+
+    const syncConfig = await getRepositorySyncConfig(
+      link.tenantId,
+      internalIssue.projectId,
+      link.repositoryId
+    )
+
+    // Only repositories with sync on (inbound or two-way) fetch body and sync fields
+    if (syncConfig.policy === 'off') {
+      // Fallback: metadata snapshot only, without importing body or discussions
+      try {
+        const provider = await createGitHubIssueProvider(connection)
+        const remote = await provider.getIssue(link.externalNumber)
+        await repository.updateSnapshot(
+          link.tenantId,
+          link.workItemId,
+          link.id,
+          remote
+        )
+      } catch (err) {
+        if (
+          err instanceof GitHubProviderError &&
+          err.code === 'projects/github-issue-not-found'
+        ) {
+          await repository.markUnavailable(link.tenantId, link.id)
+        }
+      }
+      continue
+    }
+
+    let remote: ExternalIssue
+    let provider: ExternalIssueProvider
+    try {
+      provider = await createGitHubIssueProvider(connection)
+      remote = await provider.getIssue(link.externalNumber)
+    } catch (err) {
+      if (
+        err instanceof GitHubProviderError &&
+        err.code === 'projects/github-issue-not-found'
+      ) {
+        // Provider deletion never hard-deletes; mark availability
+        await repository.markUnavailable(link.tenantId, link.id)
+        continue
+      }
+      throw err
+    }
+
+    // Loop prevention: check body hash and hidden marker
+    const inboundHash = computeBodyHash(`${remote.title}\n${remote.body}`)
+    const marker = extractSyncMarker(remote.body)
+
+    if (
+      link.lastOutboundHash &&
+      (link.lastOutboundHash === inboundHash || link.lastOutboundHash === marker)
+    ) {
+      log.info(
+        { linkId: link.id, externalNumber: remote.number },
+        'Echo of outbound write detected; skipping inbound apply.'
+      )
+      await repository.updateSyncState(link.id, link.tenantId, {
+        lastInboundHash: inboundHash,
+        lastSyncedAt: toDbUnixSeconds(nowUnixSeconds()),
+      })
+      continue
+    }
+
+    const now = nowUnixSeconds()
+    const nowDb = toDbUnixSeconds(now)
+    const remoteUpdatedAt = remote.updatedAt
+    const internalUpdatedAt = Number(internalIssue.updatedAt)
+    const lastSyncedAt = Number(link.lastSyncedAt)
+
+    // Conflict detection: both sides modified since last sync with conflicting values
+    let isConflict = false
+    if (
+      lastSyncedAt > 0 &&
+      remoteUpdatedAt > lastSyncedAt &&
+      internalUpdatedAt > lastSyncedAt
+    ) {
+      if (
+        remote.title !== internalIssue.title ||
+        (remote.body && remote.body !== (internalIssue.description ?? ''))
+      ) {
+        isConflict = true
+      }
+    }
+
+    const conflictAt = isConflict ? nowDb : null
+    if (isConflict) {
+      log.warn(
+        { linkId: link.id, workItemId: link.workItemId },
+        'Sync conflict detected; recording conflictAt.'
+      )
+    }
+
+    // Per-field last-writer-wins by provider timestamp
+    const remoteWins = remoteUpdatedAt >= internalUpdatedAt
+    const titleToApply = remoteWins ? remote.title : internalIssue.title
+    const descriptionToApply = remoteWins
+      ? remote.body
+      : internalIssue.description ?? ''
+
+    // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
+    let nextStatus = internalIssue.status
+    let nextWorkflowStateId = internalIssue.workflowStateId
+
+    if (syncConfig.statusMappingEnabled) {
+      if (remote.state === 'closed') {
+        const mapped = syncConfig.statusMappings['closed'] ?? 'done'
+        const state = await prisma.workflowState.findFirst({
+          where: { tenantId: link.tenantId, key: mapped },
+        })
+        if (state) {
+          nextStatus = state.category === 'completed' ? 'done' : state.category
+          nextWorkflowStateId = state.id
+        } else {
+          nextStatus = 'done'
+        }
+      } else if (remote.state === 'open') {
+        const mapped = syncConfig.statusMappings['open'] ?? 'todo'
+        const state = await prisma.workflowState.findFirst({
+          where: { tenantId: link.tenantId, key: mapped },
+        })
+        if (state) {
+          nextStatus = state.category
+          nextWorkflowStateId = state.id
+        } else {
+          nextStatus = 'todo'
+        }
+      }
+    }
+
+    // Assignee mapping
+    let nextAssigneeUserId = internalIssue.assigneeUserId
+    if (remote.assignee) {
+      const resolved = await resolveUserByGitHubId(
+        link.tenantId,
+        remote.assignee.id
+      )
+      if (resolved) {
+        nextAssigneeUserId = resolved
+      }
+    }
+
+    // Priority label mapping
+    let nextPriority = internalIssue.priority
+    for (const label of remote.labels) {
+      const lower = label.toLowerCase()
+      if (lower.startsWith('priority:')) {
+        const p = lower.slice('priority:'.length).trim()
+        if (['urgent', 'high', 'medium', 'low'].includes(p)) {
+          nextPriority = p
+        }
+      }
+    }
+
+    // Apply updates to internal Issue
+    await prisma.issue.update({
+      where: { id: internalIssue.id },
+      data: {
+        title: titleToApply,
+        description: descriptionToApply,
+        status: nextStatus,
+        workflowStateId: nextWorkflowStateId,
+        assigneeUserId: nextAssigneeUserId,
+        priority: nextPriority,
+        updatedAt: nowDb,
+      },
+    })
+
+    // Update ExternalWorkItemLink
+    await repository.updateSnapshot(
+      link.tenantId,
+      link.workItemId,
+      link.id,
+      remote
+    )
+    await repository.updateSyncState(link.id, link.tenantId, {
+      lastInboundHash: inboundHash,
+      conflictAt,
+      lastSyncedAt: nowDb,
+    })
+  }
+}
+
+/**
+ * Handles inbound issue_comment webhook event for synced repositories.
+ */
+export async function syncCommentInbound(
+  installationId: string,
+  githubRepositoryId: string,
+  externalIssueId: string,
+  commentPayload: {
+    action: string
+    commentId?: string
+    issueNumber?: number
+  }
+) {
+  if (typeof repository.getConfig !== 'function') return
+  const links = await repository.findWebhookLinks(
+    installationId,
+    githubRepositoryId,
+    externalIssueId
+  )
+
+  for (const link of links) {
+    if (!link.repositoryId || link.externalNumber === null) continue
+
+    const connection = await repository.getConnection(
+      link.tenantId,
+      link.repositoryId
+    )
+    if (!connection) continue
+
+    const internalIssue = await prisma.issue.findUnique({
+      where: { id: link.workItemId },
+    })
+    if (!internalIssue) continue
+
+    const syncConfig = await getRepositorySyncConfig(
+      link.tenantId,
+      internalIssue.projectId,
+      link.repositoryId
+    )
+
+    // Comments are only synced if sync is on (inbound or two-way)
+    if (syncConfig.policy === 'off') {
+      log.info(
+        { repoId: link.repositoryId },
+        'Issue comment ignored because sync is off.'
+      )
+      continue
+    }
+
+    if (!commentPayload.commentId) continue
+
+    // Handle provider deletion: never hard-delete, mark deletedAt
+    if (commentPayload.action === 'deleted') {
+      const commentLink = await repository.findCommentLinkByGithubId(
+        link.tenantId,
+        commentPayload.commentId
+      )
+      if (commentLink) {
+        await prisma.comment.update({
+          where: { id: commentLink.commentId },
+          data: {
+            deletedAt: toDbUnixSeconds(nowUnixSeconds()),
+            updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+          },
+        })
+      }
+      continue
+    }
+
+    // Fetch comment body from provider at processing time
+    const provider = await createGitHubIssueProvider(connection)
+    if (!provider.getIssueComment) continue
+
+    let remoteComment
+    try {
+      remoteComment = await provider.getIssueComment(commentPayload.commentId)
+    } catch (err) {
+      if (
+        err instanceof GitHubProviderError &&
+        err.code === 'projects/github-issue-not-found'
+      ) {
+        continue
+      }
+      throw err
+    }
+
+    const bodyHash = computeBodyHash(remoteComment.body)
+    const marker = extractSyncMarker(remoteComment.body)
+
+    // Check for loop echo
+    const existingCommentLink = await repository.findCommentLinkByGithubId(
+      link.tenantId,
+      remoteComment.id
+    )
+
+    if (existingCommentLink && existingCommentLink.bodyHash === bodyHash) {
+      log.info({ commentId: remoteComment.id }, 'Comment echo ignored by hash.')
+      continue
+    }
+    if (marker && existingCommentLink?.bodyHash === marker) {
+      log.info(
+        { commentId: remoteComment.id },
+        'Comment echo ignored by marker.'
+      )
+      continue
+    }
+
+    // Map author
+    let authorUserId: string | null = null
+    if (remoteComment.authorGithubUserId) {
+      authorUserId = await resolveUserByGitHubId(
+        link.tenantId,
+        remoteComment.authorGithubUserId
+      )
+    }
+
+    const nowDb = toDbUnixSeconds(nowUnixSeconds())
+
+    if (existingCommentLink) {
+      // Edit existing comment
+      await prisma.comment.update({
+        where: { id: existingCommentLink.commentId },
+        data: {
+          body: remoteComment.body,
+          updatedAt: nowDb,
+        },
+      })
+      await prisma.externalCommentLink.update({
+        where: { id: existingCommentLink.id },
+        data: {
+          bodyHash,
+          updatedAt: nowDb,
+        },
+      })
+    } else {
+      // Create new comment with untrusted-external provenance
+      const commentId = generateId('comment')
+      await prisma.comment.create({
+        data: {
+          id: commentId,
+          tenantId: link.tenantId,
+          issueId: internalIssue.id,
+          authorUserId,
+          actorType: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
+          body: remoteComment.body,
+          contentFormat: 'markdown',
+          createdAt: toDbUnixSeconds(remoteComment.createdAt),
+          updatedAt: nowDb,
+        },
+      })
+      await repository.createCommentLink({
+        id: generateId('externalComment'),
+        tenantId: link.tenantId,
+        commentId,
+        githubCommentId: remoteComment.id,
+        bodyHash,
+      })
+    }
+  }
+}
+
+/**
+ * Handles outbound comment creation to GitHub.
+ * Rules:
+ * - Sync policy must be two-way
+ * - Agent and internal comments never go out by default
+ * - Human comments require a GitHubUserLink
+ */
+export async function syncCommentOutbound(
+  tenantId: string,
+  commentId: string
+): Promise<{ published: boolean; reason?: string }> {
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId, tenantId },
+    include: { issue: true },
+  })
+  if (!comment || comment.deletedAt !== null) {
+    return { published: false, reason: 'Comment not found or deleted' }
+  }
+
+  // Agent and internal comments never go out by default
+  if (
+    comment.actorType === 'agent' ||
+    comment.actorType === UNTRUSTED_EXTERNAL_ACTOR_TYPE ||
+    !comment.clientVisible
+  ) {
+    return {
+      published: false,
+      reason: 'Agent or internal comment excluded from outbound sync',
+    }
+  }
+
+  // Human comment needs a authorUserId
+  if (!comment.authorUserId) {
+    return {
+      published: false,
+      reason: 'Anonymous comment excluded from outbound sync',
+    }
+  }
+
+  // Human comment needs a GitHubUserLink
+  const userLink = await prisma.gitHubUserLink.findFirst({
+    where: { tenantId, userId: comment.authorUserId },
+  })
+  if (!userLink) {
+    return {
+      published: false,
+      reason: 'Author has no GitHubUserLink',
+    }
+  }
+
+  // Find linked external issue
+  const link = await prisma.externalWorkItemLink.findFirst({
+    where: {
+      tenantId,
+      workItemId: comment.issueId,
+      provider: 'github',
+      availability: 'available',
+    },
+  })
+  if (!link || !link.repositoryId || link.externalNumber === null) {
+    return { published: false, reason: 'No active GitHub issue link' }
+  }
+
+  // Check repo sync policy: must be two-way
+  const syncConfig = await getRepositorySyncConfig(
+    tenantId,
+    comment.issue.projectId,
+    link.repositoryId
+  )
+  if (syncConfig.policy !== 'two-way') {
+    return { published: false, reason: 'Repository sync policy is not two-way' }
+  }
+
+  const connection = await repository.getConnection(tenantId, link.repositoryId)
+  if (!connection) {
+    return { published: false, reason: 'Connection not found' }
+  }
+
+  const provider = await createGitHubIssueProvider(connection)
+  if (!provider.createIssueComment) {
+    return { published: false, reason: 'Provider comment creation unavailable' }
+  }
+
+  const hash = computeBodyHash(comment.body)
+  const bodyWithMarker = appendSyncMarker(comment.body, hash)
+
+  const remote = await provider.createIssueComment(
+    link.externalNumber,
+    bodyWithMarker
+  )
+
+  await repository.createCommentLink({
+    id: generateId('externalComment'),
+    tenantId,
+    commentId,
+    githubCommentId: remote.id,
+    bodyHash: hash,
+  })
+
+  return { published: true }
+}
+
+/**
+ * Handles outbound issue update to GitHub.
+ * Rules:
+ * - Sync policy must be two-way
+ * - Loops prevented by hash and hidden marker
+ */
+export async function syncIssueOutbound(
+  tenantId: string,
+  issueId: string
+): Promise<{ synced: boolean; reason?: string }> {
+  const issue = await prisma.issue.findUnique({
+    where: { id: issueId, tenantId },
+  })
+  if (!issue || issue.deletedAt !== null) {
+    return { synced: false, reason: 'Issue not found or deleted' }
+  }
+
+  const link = await prisma.externalWorkItemLink.findFirst({
+    where: {
+      tenantId,
+      workItemId: issueId,
+      provider: 'github',
+      availability: 'available',
+    },
+  })
+  if (!link || !link.repositoryId || link.externalNumber === null) {
+    return { synced: false, reason: 'No active GitHub issue link' }
+  }
+
+  const syncConfig = await getRepositorySyncConfig(
+    tenantId,
+    issue.projectId,
+    link.repositoryId
+  )
+  if (syncConfig.policy !== 'two-way') {
+    return { synced: false, reason: 'Repository sync policy is not two-way' }
+  }
+
+  const connection = await repository.getConnection(tenantId, link.repositoryId)
+  if (!connection) {
+    return { synced: false, reason: 'Connection not found' }
+  }
+
+  const provider = await createGitHubIssueProvider(connection)
+
+  const rawBody = issue.description ?? ''
+  const hash = computeBodyHash(`${issue.title}\n${rawBody}`)
+  const bodyWithMarker = appendSyncMarker(rawBody, hash)
+
+  const state: 'open' | 'closed' =
+    syncConfig.statusMappingEnabled &&
+    (issue.status === 'done' || issue.status === 'canceled')
+      ? 'closed'
+      : 'open'
+
+  await provider.updateIssue(link.externalNumber, {
+    title: issue.title,
+    body: bodyWithMarker,
+    state,
+  })
+
+  await repository.updateSyncState(link.id, tenantId, {
+    lastOutboundHash: hash,
+    lastSyncedAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+
+  return { synced: true }
+}

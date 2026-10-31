@@ -12,6 +12,18 @@ export type ImportWorkItem = {
   dueDate?: number | null
   labels?: string[] | null
   externalRef?: string | null
+  githubIssueId?: string | null
+  githubIssueNumber?: number | null
+  githubIssueUrl?: string | null
+  repositoryId?: string | null
+  milestoneTitle?: string | null
+  comments?: Array<{
+    githubCommentId: string
+    body: string
+    authorGithubUserId?: string | null
+    createdAt?: number | null
+  }> | null
+  unmappedAssignees?: string[] | null
 }
 
 export type ImportTimeEntry = {
@@ -54,6 +66,7 @@ export const IMPORT_SOURCES = [
   'trello-json',
   'asana-csv',
   'zoho-csv',
+  'github-issues',
 ] as const
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]

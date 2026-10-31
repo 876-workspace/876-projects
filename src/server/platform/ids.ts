@@ -30,6 +30,8 @@ export const ENTITY_PREFIXES = {
   developmentLinkback: 'dlbk_',
   externalWorkItem: 'extwi_',
   externalPublication: 'extpub_',
+  externalComment: 'extcmt_',
+  externalCommentLink: 'extcl_',
   codePullRequest: 'cpr_',
   codePullRequestReviewer: 'cprr_',
   codePullRequestCheck: 'cprc_',
