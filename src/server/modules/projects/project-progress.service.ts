@@ -10,6 +10,10 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import {
+  countActiveUnitsByStatus,
+  listActiveUnits,
+} from '../docs/docs.progress.js'
 
 /**
  * Derived Project progress. Nothing here is stored or editable: every number is
@@ -153,16 +157,7 @@ async function progressChunk(
         where: { tenantId, projectId: { in: projectIds } },
         _count: { _all: true },
       }),
-      prisma.docsPage.groupBy({
-        by: ['projectId', 'unitStatus'],
-        where: {
-          tenantId,
-          projectId: { in: projectIds },
-          lifecycle: 'active',
-          unitKind: { not: null },
-        },
-        _count: { _all: true },
-      }),
+      countActiveUnitsByStatus(tenantId, projectIds),
     ])
 
   const category = new Map(states.map((state) => [state.id, state.category]))
@@ -470,14 +465,7 @@ export async function getProjectProgressDrilldown(
       projectId,
       status: { in: obligationStatuses },
     }
-    const pageWhere: Prisma.DocsPageWhereInput = {
-      tenantId,
-      projectId,
-      lifecycle: 'active',
-      unitKind: { not: null },
-      OR: pageUnit,
-    }
-    const [obligations, obligationTotal, pages, pageTotal] = await Promise.all([
+    const [obligations, obligationTotal, units] = await Promise.all([
       prisma.reconciliationObligation.findMany({
         where: obligationWhere,
         select: { id: true, sourceRef: true, status: true, runId: true },
@@ -485,15 +473,10 @@ export async function getProjectProgressDrilldown(
         take,
       }),
       prisma.reconciliationObligation.count({ where: obligationWhere }),
-      prisma.docsPage.findMany({
-        where: pageWhere,
-        select: { id: true, title: true, unitStatus: true },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-        take,
-      }),
-      prisma.docsPage.count({ where: pageWhere }),
+      listActiveUnits(tenantId, projectId, pageUnit, take),
     ])
-    count = obligationTotal + pageTotal
+    const pages = units.rows
+    count = obligationTotal + units.total
     items = [
       ...obligations.map((row): ProgressDrilldownItem => ({
         kind: 'reconciliation-obligation',
