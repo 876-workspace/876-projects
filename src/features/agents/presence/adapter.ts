@@ -137,11 +137,24 @@ export function isLiveSession(session: AgentSession, now: number): boolean {
   )
 }
 
+const AUTO_ENDED =
+  /^(auto-ended after\b|ended without server activity\b|ended because the issue is closed)/i
+
 export function toPresenceExecution(
   session: AgentSession,
   now: number,
-  depth: number = session.depth
+  depth: number = session.depth,
+  attempts: AgentSession['attempts'] = []
 ): PresenceExecution {
+  const mine = attempts?.find((item) => item.executionId === session.id)
+  const supersededBy =
+    mine && attempts
+      ? (attempts
+          .filter(
+            (item) => item.issueId === mine.issueId && item.number > mine.number
+          )
+          .sort((a, b) => a.number - b.number)[0]?.executionId ?? null)
+      : null
   // Age the stored activity timestamp client-side; the server recomputes the
   // same value on each read, so the card never goes stale between polls.
   const aged = agentSessionState(session, now * 1000)
@@ -190,6 +203,11 @@ export function toPresenceExecution(
     ),
     role: session.identity.role,
     outcome: session.outcome,
+    endReason: session.endReason ?? null,
+    autoEnded: AUTO_ENDED.test(session.summary?.trim() ?? ''),
+    changedPathCount: session.changedPaths?.length ?? 0,
+    supersededBy,
+    issueId: mine?.issueId ?? null,
     assignment: session.assignment,
     runtime: session.runtime,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
@@ -244,7 +262,12 @@ export function toPresenceCard(
   const all = flatten(session)
   const levels = depths(session)
   const executions = all.map((entry) =>
-    toPresenceExecution(entry, now, levels.get(entry.id) ?? entry.depth)
+    toPresenceExecution(
+      entry,
+      now,
+      levels.get(entry.id) ?? entry.depth,
+      session.attempts
+    )
   )
   const own = executions[0]!
   const terminal = own.state === 'ended'

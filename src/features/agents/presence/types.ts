@@ -1,3 +1,4 @@
+import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import type { Run, RunMilestone, RunStep } from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
@@ -41,6 +42,15 @@ export type PresenceExecution = {
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
   outcome?: string | null
+  /** Why it ended, when the supervisor or worker recorded it. */
+  endReason?: { reason: AgentEndReason; detail: string | null } | null
+  /** The server auto-ended or closed this row; nobody finished it. */
+  autoEnded?: boolean
+  changedPathCount?: number
+  /** Execution id of a newer attempt on the same Issue, if any. */
+  supersededBy?: string | null
+  /** Issue this worker serves, for grouping attempts. */
+  issueId?: string | null
   assignment?: {
     task: { id: string; title: string } | null
     brief: { id: string; title: string } | null
