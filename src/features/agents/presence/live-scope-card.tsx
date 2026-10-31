@@ -243,7 +243,6 @@ export function LiveScopeCard({
         <StageTrack
           history={model.stageHistory ?? []}
           terminal={terminal}
-          live={Boolean(lead?.live)}
         />
         <MilestoneBadges
           milestones={model.milestones ?? []}
@@ -300,7 +299,6 @@ export function LiveScopeCard({
             now={now}
           />
         ) : (
-          <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
         )}
 
         {!model.terminal && model.taskCounts.total > 0 ? (
