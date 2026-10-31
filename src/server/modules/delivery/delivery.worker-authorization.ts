@@ -9,7 +9,7 @@ import {
 import {
   retrieveExecution,
   retrieveCheck,
-  listExecutions,
+  listRunAssignedIssueIds,
 } from './delivery.execution-service.js'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
@@ -44,16 +44,9 @@ async function canReadIssue(
   if (grant.readIssueIds?.includes(target.data.id)) return true
   let issueIds = grant.issueIds
   if ((grant.scopeVersion ?? 1) >= 2) {
-    const executions = await listExecutions(organizationId, grant.runId)
-    if (executions.error) return false
-    issueIds = [
-      ...new Set([
-        ...issueIds,
-        ...executions.data.flatMap((execution) =>
-          execution.assignedIssueId ? [execution.assignedIssueId] : []
-        ),
-      ]),
-    ]
+    const assigned = await listRunAssignedIssueIds(organizationId, grant.runId)
+    if (assigned.error) return false
+    issueIds = [...new Set([...issueIds, ...assigned.data])]
     const seen = new Set<string>()
     let current = target.data
     while (current.parentIssueId && !seen.has(current.id)) {

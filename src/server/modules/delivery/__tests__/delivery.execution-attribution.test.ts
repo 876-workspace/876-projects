@@ -183,3 +183,25 @@ describe('execution read attribution', () => {
     ])
   })
 })
+
+describe('listRunAssignedIssueIds (PROJ-132)', () => {
+  it('returns assigned issue ids even when a row fails response serialization', async () => {
+    const malformed = executionRow({
+      id: 'agex_bad',
+      assignedIssueId: 'iss_bad',
+      reasoningEffort: 'not-a-known-effort',
+    })
+    mocks.listExecutionsByRun.mockResolvedValue([
+      executionRow({ assignedIssueId: 'iss_ok' }),
+      malformed,
+      executionRow({ id: 'agex_none', assignedIssueId: null }),
+    ])
+
+    // Full serialization rejects the run: this ZodError is what the HTTP
+    // error handler turns into projects/invalid-request.
+    await expect(service.listExecutions('org_1', 'imprun_1')).rejects.toThrow()
+
+    const result = await service.listRunAssignedIssueIds('org_1', 'imprun_1')
+    expect(result).toEqual({ data: ['iss_ok', 'iss_bad'], error: null })
+  })
+})

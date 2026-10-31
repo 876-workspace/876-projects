@@ -30,7 +30,7 @@ import {
   buildDelegatedLaunchRequest,
   type DelegationSpec,
 } from './delegation.js'
-import { runLaunchPreflight } from './launch.js'
+import { DEFAULT_STARTUP_TIMEOUT_MS, runLaunchPreflight } from './launch.js'
 import {
   runSupervisor,
   startDetachedSupervisor,
@@ -454,7 +454,7 @@ export async function commandAgentDelegate(
     : undefined
   const startupTimeoutMs = flagValue(args, '--startup-timeout')
     ? Number(flagValue(args, '--startup-timeout'))
-    : 30_000
+    : DEFAULT_STARTUP_TIMEOUT_MS
   if (
     (timeoutMs !== undefined &&
       (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) ||
@@ -812,7 +812,7 @@ async function commandAgentRun(
       return 1
     }
     const startupTimeoutMs = Number(
-      flagValue(flags, '--startup-timeout') ?? 30_000
+      flagValue(flags, '--startup-timeout') ?? DEFAULT_STARTUP_TIMEOUT_MS
     )
     if (!Number.isFinite(startupTimeoutMs) || startupTimeoutMs <= 0) {
       out.log('--startup-timeout must be a positive number of milliseconds')
