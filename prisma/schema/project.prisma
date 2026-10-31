@@ -18,6 +18,7 @@ model Project {
   status                 String                 @default("planned") // planned|active|paused|completed|canceled
   health                 String                 @default("no-signal") // no-signal|on-track|at-risk|off-track
   priority               String                 @default("none") // none|low|medium|high|urgent
+  updateCadence          String                 @default("off") @map("update_cadence") // off|weekly|biweekly|monthly
   startDate              BigInt?                @map("start_date")
   targetDate             BigInt?                @map("target_date")
   startDatePrecision     String                 @default("day") @map("start_date_precision") // year|half|quarter|month|day
@@ -71,6 +72,8 @@ model Project {
   runTasks                  RunTask[]
   harnessSessions           HarnessSession[]
   developmentTrackingPolicy ProjectDevelopmentPolicy?
+  dependencies              ProjectDependency[]            @relation("ProjectDependencies")
+  blockedBy                 ProjectDependency[]            @relation("ProjectBlockedBy")
 
   githubConfig        GitHubProjectConfig?
   docsBaselines       DocsBaseline[]

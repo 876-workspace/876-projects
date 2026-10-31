@@ -240,6 +240,7 @@ export async function create(
           description: body.description ?? null,
           status: body.status ?? 'proposed',
           priority: body.priority ?? 'none',
+          updateCadence: body.updateCadence ?? 'off',
           ownerUserId: body.ownerUserId ?? null,
           leadTeamId: body.leadTeamId ?? null,
           startDate: nullableToDbUnixSeconds(body.startDate),
@@ -323,6 +324,7 @@ export async function update(
   if (body.description !== undefined) data.description = body.description
   if (body.status !== undefined) data.status = body.status
   if (body.priority !== undefined) data.priority = body.priority
+  if (body.updateCadence !== undefined) data.updateCadence = body.updateCadence
   if (body.ownerUserId !== undefined) data.ownerUserId = body.ownerUserId
   if (body.leadTeamId !== undefined) data.leadTeamId = body.leadTeamId
   if (body.startDate !== undefined)

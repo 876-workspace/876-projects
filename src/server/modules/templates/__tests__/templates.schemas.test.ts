@@ -106,6 +106,38 @@ describe('templateDefinitionSchema', () => {
       }).success
     ).toBe(true)
   })
+
+  it('accepts updateCadence, labels, pinnedResources, and defaultSavedViews while preserving v1 compatibility', () => {
+    const parsed = templateDefinitionSchema.safeParse({
+      schemaVersion: 1,
+      project: {
+        updateCadence: 'biweekly',
+        labels: ['platform', 'q4'],
+        pinnedResources: [
+          {
+            kind: 'external-link',
+            url: 'https://docs.example.com/runbook',
+            title: 'Runbook',
+          },
+        ],
+        defaultSavedViews: [
+          {
+            name: 'Active blockers',
+            description: 'Blocked issues',
+            subjectType: 'issue',
+            display: { layout: 'board' },
+          },
+        ],
+      },
+    })
+    expect(parsed.success).toBe(true)
+    expect(
+      templateDefinitionSchema.safeParse({
+        schemaVersion: 1,
+        project: { updateCadence: 'hourly' },
+      }).success
+    ).toBe(false)
+  })
 })
 
 describe('template request schemas', () => {

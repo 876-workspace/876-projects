@@ -336,6 +336,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'Initiative named by args.initiative'
   ),
   project_update_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_draft_context: read('projects.read', [
+    'agent',
+    'orchestrator',
+  ]),
   project_resources_list: read('projects.read', ['agent', 'orchestrator']),
   project_update_create: orchestratorWrite(
     'goal.manage',

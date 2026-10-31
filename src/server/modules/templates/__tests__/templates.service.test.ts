@@ -305,6 +305,55 @@ describe('instantiateTemplate validation', () => {
     expect(capturedTransaction?.plan.workItems).toHaveLength(0)
     expect(capturedTransaction?.plan.goals).toHaveLength(1)
   })
+
+  it('materializes updateCadence, project labels, pinnedResources, and defaultSavedViews on instantiation', async () => {
+    const definition = definitionFixture()
+    definition.project = {
+      ...definition.project,
+      updateCadence: 'weekly',
+      labels: ['frontend'],
+      pinnedResources: [
+        {
+          url: 'https://docs.example.com/spec',
+          title: 'Project spec',
+        },
+      ],
+      defaultSavedViews: [
+        {
+          name: 'Board View',
+          subjectType: 'issue',
+          display: { layout: 'board' },
+        },
+      ],
+    }
+    templatesRepo.retrieveTemplate.mockResolvedValue(
+      templateRowFixture(definition)
+    )
+    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
+      name: 'New',
+      startDate: START,
+    })
+    expect(result.error).toBeNull()
+    expect(capturedTransaction?.project.updateCadence).toBe('weekly')
+    expect(capturedTransaction?.plan.projectLabelIds).toEqual(['lbl_front'])
+    expect(capturedTransaction?.plan.pinnedResources).toEqual([
+      {
+        url: 'https://docs.example.com/spec',
+        title: 'Project spec',
+        position: 0,
+      },
+    ])
+    expect(capturedTransaction?.plan.defaultSavedViews).toEqual([
+      {
+        name: 'Board View',
+        description: null,
+        subjectType: 'issue',
+        filters: { v: 1, root: { kind: 'group', op: 'and', children: [] } },
+        display: { layout: 'board' },
+        position: 0,
+      },
+    ])
+  })
 })
 
 describe('previewTemplate', () => {

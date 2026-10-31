@@ -6,6 +6,7 @@ import {
   STATUS_UPDATE_HEALTHS,
   resourcePinSchema,
   statusUpdateSchema,
+  updateDraftContextSchema,
 } from '@876/projects/contracts'
 
 import { requireWriteCapability } from './authorization.js'
@@ -33,6 +34,17 @@ export const projectUpdateListSchema = z.strictObject({
     .min(1)
     .optional()
     .describe('Update ID to page after.'),
+})
+export const projectUpdateDraftContextSchema = z.strictObject({
+  project,
+  since: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      'Unix seconds window start. Omit to default to the last published Update or 0.'
+    ),
 })
 export const projectUpdateCreateSchema = z.strictObject({
   project,
@@ -130,6 +142,29 @@ export function registerCoordinationTools(
               )
               .join('\n'),
         { updates, hasMore: result.data.has_more }
+      )
+    })
+  )
+  server.registerTool(
+    'project_update_draft_context',
+    {
+      description:
+        'Gather evidence-backed context since a Project’s last published Update (or a custom Unix timestamp): status changes, date moves, health changes, completed/failed Runs, Verification results, merged pull requests, documentation obligations, and progress delta, each with record ID and link. Read-only.',
+      inputSchema: projectUpdateDraftContextSchema,
+      outputSchema: z.object({ draftContext: updateDraftContextSchema }),
+      annotations: readOnly,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.statusUpdates.draftContext(
+        config.organizationId,
+        args.project,
+        args.since !== undefined ? { since: args.since } : {}
+      )
+      if (result.error !== null) return toolError(result.error)
+      const ctx = result.data
+      return toolSuccess(
+        `Draft context for ${ctx.subjectId} since ${ctx.since}: ${ctx.statusChanges.length} status changes, ${ctx.dateMoves.length} date moves, ${ctx.runs.length} runs, ${ctx.verifications.length} verifications, ${ctx.mergedPullRequests.length} merged PRs, ${ctx.docsObligations.length} docs obligations.`,
+        { draftContext: ctx }
       )
     })
   )

@@ -20,6 +20,7 @@ export const OVERVIEW_LIMITS = {
   labels: 20,
   recentActivity: 10,
   initiatives: 10,
+  blockers: 20,
 } as const
 
 export type ProjectOverview = {
@@ -45,6 +46,20 @@ export type ProjectOverview = {
     health: string
     parentInitiativeId: string | null
   }[]
+  blockers: {
+    id: string
+    projectId: string
+    blockedByProjectId: string
+    createdAt: number
+    blockedBy: {
+      id: string
+      key: string
+      name: string
+      slug: string
+      status: string
+      health: string
+    }
+  }[]
   recentActivity: {
     id: string
     eventType: string
@@ -59,6 +74,7 @@ export type ProjectOverview = {
     collaborators: number
     labels: number
     initiatives: number
+    blockers: number
   }
 }
 
@@ -91,6 +107,8 @@ export async function getProjectOverview(
     activity,
     progress,
     memberOf,
+    blockers,
+    blockerTotal,
   ] = await Promise.all([
     customFields.listCustomFieldValuesForTenant(tenantId, row.id),
     prisma.projectTeam.findMany({
@@ -144,6 +162,26 @@ export async function getProjectOverview(
         OVERVIEW_LIMITS.initiatives
       )
     ),
+    prisma.projectDependency.findMany({
+      where: { tenantId, projectId: row.id },
+      include: {
+        blockedByProject: {
+          select: {
+            id: true,
+            key: true,
+            name: true,
+            slug: true,
+            status: true,
+            health: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: OVERVIEW_LIMITS.blockers,
+    }),
+    prisma.projectDependency.count({
+      where: { tenantId, projectId: row.id },
+    }),
   ])
 
   return {
@@ -162,6 +200,13 @@ export async function getProjectOverview(
       labels: entityLabels.labels,
       progress: progress!,
       initiatives: memberOf.items,
+      blockers: blockers.map((entry) => ({
+        id: entry.id,
+        projectId: entry.projectId,
+        blockedByProjectId: entry.blockedByProjectId,
+        createdAt: fromDbUnixSeconds(entry.createdAt),
+        blockedBy: entry.blockedByProject,
+      })),
       recentActivity: activity.map((event) => ({
         id: event.id,
         eventType: event.eventType,
@@ -176,6 +221,7 @@ export async function getProjectOverview(
         collaborators: collaboratorTotal,
         labels: entityLabels.total,
         initiatives: memberOf.total,
+        blockers: blockerTotal,
       },
     } satisfies ProjectOverview,
     error: null,

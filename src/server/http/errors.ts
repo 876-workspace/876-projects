@@ -833,6 +833,22 @@ export const PROJECTS_ERRORS = {
     message: 'This dependency would create a scheduling cycle.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/project-dependency-not-found': {
+    message: 'The project dependency could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/project-dependency-exists': {
+    message: 'This project dependency already exists.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-dependency-cycle': {
+    message: 'This dependency would create a dependency cycle.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-dependency-self-link': {
+    message: 'A project cannot depend on itself.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/issue-self-link': {
     message: 'An issue cannot be linked to itself.',
     httpStatus: 400 as HttpStatusCode,

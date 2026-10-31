@@ -5,4 +5,7 @@ export {
   removeSubjectRows,
   latestPublishedHealthMany,
 } from './coordination.service.js'
+export { getDraftContext } from './draft-context.service.js'
+export { createResource } from './resource-pins.service.js'
+export { createView } from './saved-views.service.js'
 export { resolveSubject, NO_SIGNAL_HEALTH } from './coordination.subject.js'

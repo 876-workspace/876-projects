@@ -110,6 +110,151 @@ export interface ListStatusUpdatesQuery {
   startingAfter?: string
 }
 
+export interface GetUpdateDraftContextQuery {
+  /** Unix seconds window start; defaults to the last published Update's `publishedAt` or `0`. */
+  since?: number
+}
+
+export const draftContextStatusChangeSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  recordType: z.enum(['project', 'initiative', 'issue', 'goal']),
+  identifier: z.string().nullable(),
+  title: z.string().nullable(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextStatusChange = z.infer<
+  typeof draftContextStatusChangeSchema
+>
+
+export const draftContextDateMoveSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  recordType: z.enum(['project', 'initiative', 'issue', 'goal']),
+  identifier: z.string().nullable(),
+  title: z.string().nullable(),
+  field: z.string().nullable(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextDateMove = z.infer<typeof draftContextDateMoveSchema>
+
+export const draftContextHealthChangeSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  recordType: z.enum(['project', 'initiative']),
+  title: z.string().nullable(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextHealthChange = z.infer<
+  typeof draftContextHealthChangeSchema
+>
+
+export const draftContextRunSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  projectId: z.string(),
+  issueId: z.string(),
+  number: z.number().int(),
+  title: z.string(),
+  status: z.enum(['completed', 'failed']),
+  result: z.string().nullable(),
+  summary: z.string().nullable(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextRun = z.infer<typeof draftContextRunSchema>
+
+export const draftContextVerificationSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  kind: z.enum(['check', 'acceptance-criterion']),
+  projectId: z.string(),
+  issueId: z.string(),
+  runId: z.string().nullable(),
+  name: z.string(),
+  status: z.string(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextVerification = z.infer<
+  typeof draftContextVerificationSchema
+>
+
+export const draftContextMergedPullRequestSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  repositoryId: z.string(),
+  number: z.number().int(),
+  title: z.string().nullable(),
+  url: z.string(),
+  mergedAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextMergedPullRequest = z.infer<
+  typeof draftContextMergedPullRequestSchema
+>
+
+export const draftContextDocsObligationSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  projectId: z.string(),
+  runId: z.string(),
+  sourceRef: z.string(),
+  status: z.string(),
+  occurredAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextDocsObligation = z.infer<
+  typeof draftContextDocsObligationSchema
+>
+
+export const draftContextProgressDeltaSchema = z.object({
+  recordId: z.string(),
+  link: z.string(),
+  previous: statusUpdateProgressSchema.nullable(),
+  current: statusUpdateProgressSchema.nullable(),
+  workCompletedDelta: z.number().nullable(),
+  workTotalDelta: z.number().nullable(),
+  countRatioDelta: z.number().nullable(),
+  percentageDelta: z.number().nullable(),
+  runsCompletedDelta: z.number().nullable(),
+  runsFailedDelta: z.number().nullable(),
+  verificationVerifiedDelta: z.number().nullable(),
+  documentationCurrentDelta: z.number().nullable(),
+  documentationPendingDelta: z.number().nullable(),
+})
+export type DraftContextProgressDelta = z.infer<
+  typeof draftContextProgressDeltaSchema
+>
+
+export const updateDraftContextSchema = z.object({
+  object: z.literal('projects.update-draft-context'),
+  subjectType: coordinationSubjectTypeSchema,
+  subjectId: z.string(),
+  since: z.number().int().nonnegative(),
+  until: z.number().int().nonnegative(),
+  lastUpdateId: z.string().nullable(),
+  lastUpdatePublishedAt: z.number().nullable(),
+  statusChanges: z.array(draftContextStatusChangeSchema),
+  dateMoves: z.array(draftContextDateMoveSchema),
+  healthChanges: z.array(draftContextHealthChangeSchema),
+  runs: z.array(draftContextRunSchema),
+  verifications: z.array(draftContextVerificationSchema),
+  mergedPullRequests: z.array(draftContextMergedPullRequestSchema),
+  docsObligations: z.array(draftContextDocsObligationSchema),
+  progressDelta: draftContextProgressDeltaSchema,
+})
+export type UpdateDraftContext = z.infer<typeof updateDraftContextSchema>
+
 export const RESOURCE_PIN_KINDS = [
   'internal',
   'external-link',

@@ -94,6 +94,7 @@ model Notification {
   subjectType String? @map("subject_type")
   subjectId   String? @map("subject_id")
   readAt      BigInt? @map("read_at")
+  dedupeKey   String? @unique @map("dedupe_key")
   createdAt   BigInt  @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)

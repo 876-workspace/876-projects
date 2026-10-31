@@ -51,6 +51,7 @@ export const IMPORT_SOURCES = [
   'csv',
   'jira-csv',
   'jira-json',
+  'linear-csv',
   'trello-json',
   'asana-csv',
   'zoho-csv',

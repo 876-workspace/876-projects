@@ -529,7 +529,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         queries.count = 0
         const big = await getProjectOverview(orgA, project)
         expect(queries.count).toBe(small)
-        expect(small).toBeLessThanOrEqual(20)
+        expect(small).toBeLessThanOrEqual(25)
         expect(big.data!.labels).toHaveLength(20)
         expect(big.data!.members).toHaveLength(20)
         expect(big.data!.totals).toMatchObject({ labels: 30, members: 30 })

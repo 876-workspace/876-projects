@@ -9,6 +9,7 @@ import {
   createSavedViewBodySchema,
   createStatusUpdateBodySchema,
   createStatusUpdateCommentBodySchema,
+  getDraftContextQuerySchema,
   listPageQuerySchema,
   listUpdatesQuerySchema,
   listSavedViewsQuerySchema,
@@ -23,6 +24,7 @@ import {
   viewParamsSchema,
 } from './coordination.schemas.js'
 import type { CoordinationViewer } from './coordination.viewer.js'
+import * as draftContext from './draft-context.service.js'
 import * as pins from './resource-pins.service.js'
 import * as views from './saved-views.service.js'
 import * as updates from './status-updates.service.js'
@@ -75,6 +77,20 @@ export async function listUpdates(req: Request, res: Response) {
       typeOf(res)
     ),
     projectUrl(req, 'updates')
+  )
+}
+
+export async function getDraftContext(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = getDraftContextQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await draftContext.getDraftContext(
+      params.organizationId,
+      params.projectId,
+      query,
+      typeOf(res)
+    )
   )
 }
 

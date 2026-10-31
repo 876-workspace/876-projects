@@ -720,4 +720,66 @@ describe('planMaterialization include flags', () => {
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.budgets).toHaveLength(0)
   })
+
+  it('materializes project labels, pinned resources, and default saved views', () => {
+    const definition = baseDefinition()
+    definition.project = {
+      ...definition.project,
+      updateCadence: 'weekly',
+      labels: ['frontend', 'backend'],
+      pinnedResources: [
+        {
+          url: 'https://docs.example.com/spec',
+          title: 'Project spec',
+        },
+      ],
+      defaultSavedViews: [
+        {
+          name: 'Open Sprint Items',
+          description: 'Active sprint board',
+          subjectType: 'issue',
+          display: { layout: 'board' },
+        },
+      ],
+    }
+    const plan = planOf(definition)
+    expect(plan.projectLabelIds).toEqual(['lbl_front', 'lbl_back'])
+    expect(plan.pinnedResources).toEqual([
+      {
+        url: 'https://docs.example.com/spec',
+        title: 'Project spec',
+        position: 0,
+      },
+    ])
+    expect(plan.defaultSavedViews).toEqual([
+      {
+        name: 'Open Sprint Items',
+        description: 'Active sprint board',
+        subjectType: 'issue',
+        filters: { v: 1, root: { kind: 'group', op: 'and', children: [] } },
+        display: { layout: 'board' },
+        position: 0,
+      },
+    ])
+  })
+
+  it('reports missing project labels alongside work item missing references', () => {
+    const definition = baseDefinition()
+    definition.project = {
+      ...definition.project,
+      labels: ['missing-project-label'],
+    }
+    const result = planMaterialization(
+      definition,
+      {
+        startDate: START,
+        includeWorkItems: true,
+        includeDependencies: true,
+        includeBudgets: true,
+      },
+      catalogs
+    )
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.missing.labels).toContain('missing-project-label')
+  })
 })

@@ -12,10 +12,45 @@ function setup(config: Record<string, unknown> = {}) {
   const handlers = new Map<string, Handler>()
   const update = { id: 'stu_1', health: 'at-risk', body: 'Slipping' }
   const pin = { id: 'rpin_1', kind: 'external-link', title: 'Spec', url: null }
+  const draftContext = {
+    object: 'projects.update-draft-context',
+    subjectType: 'project',
+    subjectId: 'prj_1',
+    since: 100,
+    until: 200,
+    lastUpdateId: 'stu_1',
+    lastUpdatePublishedAt: 100,
+    statusChanges: [],
+    dateMoves: [],
+    healthChanges: [],
+    runs: [],
+    verifications: [],
+    mergedPullRequests: [],
+    docsObligations: [],
+    progressDelta: {
+      recordId: 'prj_1',
+      link: '/v1/organizations/org_1/projects/prj_1/progress',
+      previous: null,
+      current: null,
+      workCompletedDelta: null,
+      workTotalDelta: null,
+      countRatioDelta: null,
+      percentageDelta: null,
+      runsCompletedDelta: null,
+      runsFailedDelta: null,
+      verificationVerifiedDelta: null,
+      documentationCurrentDelta: null,
+      documentationPendingDelta: null,
+    },
+  }
   const client = {
     statusUpdates: {
       list: vi.fn(async () => ({
         data: { data: [update], has_more: false },
+        error: null,
+      })),
+      draftContext: vi.fn(async () => ({
+        data: draftContext,
         error: null,
       })),
       create: vi.fn(async () => ({ data: update, error: null })),
@@ -49,6 +84,19 @@ describe('coordination tools', () => {
       project: 'CON',
     })
     expect(resources.structuredContent?.resources).toHaveLength(1)
+    const draft = await handlers.get('project_update_draft_context')!({
+      project: 'CON',
+      since: 100,
+    })
+    expect(draft.structuredContent?.draftContext).toMatchObject({
+      subjectId: 'prj_1',
+      since: 100,
+    })
+    expect(client.statusUpdates.draftContext).toHaveBeenCalledWith(
+      'org_1',
+      'CON',
+      { since: 100 }
+    )
   })
 
   it('publishes an update as an agent draft', async () => {
@@ -101,7 +149,11 @@ describe('coordination tools', () => {
   })
 
   it('declares policy entries', () => {
-    for (const name of ['project_update_list', 'project_resources_list'])
+    for (const name of [
+      'project_update_list',
+      'project_update_draft_context',
+      'project_resources_list',
+    ])
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'read',
         capability: 'projects.read',

@@ -561,6 +561,11 @@ export const projectSchema = z.object({
   status: projectStatusSchema,
   health: projectHealthSchema,
   priority: projectPrioritySchema,
+  updateCadence: z
+    .enum(['off', 'weekly', 'biweekly', 'monthly'])
+    .default('off'),
+  updateStale: z.boolean().default(false),
+  nextUpdateDue: z.number().nullable().default(null),
   startDate: z.number().nullable(),
   targetDate: z.number().nullable(),
   startDatePrecision: datePrecisionSchema,
@@ -597,6 +602,24 @@ export const projectOverviewSchema = z.object({
   labels: z.array(labelSchema),
   progress: projectProgressSchema,
   initiatives: z.array(initiativeSummarySchema).default([]),
+  blockers: z
+    .array(
+      z.object({
+        id: z.string(),
+        projectId: z.string(),
+        blockedByProjectId: z.string(),
+        createdAt: z.number(),
+        blockedBy: z.object({
+          id: z.string(),
+          key: z.string(),
+          name: z.string(),
+          slug: z.string().optional(),
+          status: z.string(),
+          health: z.string(),
+        }),
+      })
+    )
+    .default([]),
   recentActivity: z.array(
     z.object({
       id: z.string(),
@@ -614,6 +637,7 @@ export const projectOverviewSchema = z.object({
     collaborators: z.number(),
     labels: z.number(),
     initiatives: z.number().default(0),
+    blockers: z.number().default(0),
   }),
 })
 export type ProjectOverview = z.infer<typeof projectOverviewSchema>
@@ -795,6 +819,47 @@ export const issueDependencyViewSchema = z.object({
   successors: z.array(issueDependencySchema),
 })
 export type IssueDependencyView = z.infer<typeof issueDependencyViewSchema>
+
+export const projectDependencySummarySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  slug: z.string().optional(),
+  status: z.string(),
+  health: z.string(),
+})
+export type ProjectDependencySummary = z.infer<
+  typeof projectDependencySummarySchema
+>
+
+export const projectDependencySchema = z.object({
+  object: z.literal('projects.project-dependency'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  blockedByProjectId: z.string(),
+  createdByUserId: z.string().nullable().optional(),
+  createdAt: z.number(),
+  blockedByProject: projectDependencySummarySchema.optional(),
+  project: projectDependencySummarySchema.optional(),
+})
+export type ProjectDependency = z.infer<typeof projectDependencySchema>
+
+export const projectDependencyListSchema = z.object({
+  object: z.literal('projects.project-dependency-list'),
+  items: z.array(projectDependencySchema),
+  blockers: z.array(projectDependencySchema).optional(),
+  blocking: z.array(projectDependencySchema).optional(),
+  total: z.number(),
+})
+export type ProjectDependencyList = z.infer<typeof projectDependencyListSchema>
+
+export const addProjectDependencyInputSchema = z.object({
+  blockedByProjectId: z.string(),
+})
+export type AddProjectDependencyInput = z.infer<
+  typeof addProjectDependencyInputSchema
+>
 
 export const scheduleConstraintSchema = z.object({
   issueId: z.string(),
@@ -2625,6 +2690,26 @@ export interface UpdateCapacityInput {
   effectiveTo?: number | null
 }
 
+export const templatePinnedResourceSchema = z.object({
+  kind: z.literal('external-link').optional(),
+  url: z.string(),
+  title: z.string().optional(),
+  position: z.number().optional(),
+})
+export type TemplatePinnedResource = z.infer<
+  typeof templatePinnedResourceSchema
+>
+
+export const templateSavedViewSchema = z.object({
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  subjectType: z.enum(['issue', 'project', 'initiative']).optional(),
+  filters: z.unknown().optional(),
+  display: z.record(z.string(), z.unknown()).optional(),
+  position: z.number().optional(),
+})
+export type TemplateSavedView = z.infer<typeof templateSavedViewSchema>
+
 export const templateDefinitionSchema = z.object({
   schemaVersion: z.literal(1),
   project: z
@@ -2632,6 +2717,10 @@ export const templateDefinitionSchema = z.object({
       description: z.string().nullable().optional(),
       status: projectStatusSchema.optional(),
       health: projectHealthSchema.optional(),
+      updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
+      labels: z.array(z.string()).optional(),
+      pinnedResources: z.array(templatePinnedResourceSchema).optional(),
+      defaultSavedViews: z.array(templateSavedViewSchema).optional(),
       billingMethod: z.string().optional(),
       currency: z.string().optional(),
       fixedFeeAmount: z.number().nullable().optional(),
@@ -2721,6 +2810,8 @@ export const templateDefinitionSchema = z.object({
       })
     )
     .optional(),
+  pinnedResources: z.array(templatePinnedResourceSchema).optional(),
+  defaultSavedViews: z.array(templateSavedViewSchema).optional(),
 })
 export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>
 

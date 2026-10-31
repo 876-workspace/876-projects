@@ -214,6 +214,7 @@ async function materializeIntoProject(params: {
       description: settings.description ?? null,
       status: settings.status ?? 'planned',
       health: settings.health ?? 'no-signal',
+      updateCadence: settings.updateCadence ?? 'off',
       startDate: params.startDate,
       targetDate: planTargetDate(planned.plan),
       defaultWorkItemTypeId: null,

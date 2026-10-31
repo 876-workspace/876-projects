@@ -6,7 +6,10 @@ import {
 
 export type { InitiativeRow }
 
-export function serializeInitiative(row: InitiativeRow) {
+export function serializeInitiative(
+  row: InitiativeRow,
+  cadenceState?: { updateStale: boolean; nextUpdateDue: number | null }
+) {
   return {
     object: 'projects.initiative' as const,
     id: row.id,
@@ -18,6 +21,9 @@ export function serializeInitiative(row: InitiativeRow) {
     status: row.status,
     health: row.health,
     priority: row.priority,
+    updateCadence: (row as any).updateCadence ?? 'off',
+    updateStale: cadenceState?.updateStale ?? false,
+    nextUpdateDue: cadenceState?.nextUpdateDue ?? null,
     ownerUserId: row.ownerUserId,
     leadTeamId: row.leadTeamId,
     startDate: nullableFromDbUnixSeconds(row.startDate),

@@ -29,6 +29,7 @@ import { mapGenericCsv } from './mappers/csv-mapper.js'
 import { mapAsanaCsv } from './mappers/asana-csv.js'
 import { mapJiraCsv } from './mappers/jira-csv.js'
 import { mapJiraJson } from './mappers/jira-json.js'
+import { mapLinearCsv } from './mappers/linear-csv.js'
 import { mapTrelloJson } from './mappers/trello-json.js'
 import { mapZohoCsv } from './mappers/zoho-csv.js'
 import { isKnownStatus } from './mappers/normalize.js'
@@ -45,6 +46,7 @@ const MAPPERS: Record<ImportSource, (text: string) => MapperResult> = {
   csv: mapGenericCsv,
   'jira-csv': mapJiraCsv,
   'jira-json': mapJiraJson,
+  'linear-csv': mapLinearCsv,
   'trello-json': mapTrelloJson,
   'asana-csv': mapAsanaCsv,
   'zoho-csv': mapZohoCsv,
