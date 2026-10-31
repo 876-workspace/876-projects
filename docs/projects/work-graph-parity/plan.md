@@ -49,7 +49,7 @@ overrides them where they differ.
 | D16 | Text from outside contributors flows into agent context | Synced content carries `untrusted-external` provenance and is delimited in agent-facing output |
 | D17 | Webhook accepts only `issues`, `pull_request`, `push`, so uninstall and suspend events are dropped today | Extend ingress. This also needs GitHub App event and permission changes that only the owner can make (section 5) |
 | D18 | "Completed work over time" has no history source | Derive from `createdAt`, `completedAt`, `canceledAt` and label it Work progress |
-| D19 | Full diff viewing listed as a non-goal, yet the request names diffs | Persist stats. Fetch the file list live on demand, never persist patches, deep-link for review |
+| D19 | Full diff viewing listed as a non-goal, yet the request names diffs | Persist stats. Fetch the changed-file list live on demand. No diff renderer in v1, no persisted patches, deep-link for review (G5) |
 | D20 | Linkback copying title and description contradicts the formal-issues privacy rule | Linkback posts identifier and link only. Off by default per repo |
 
 ## 2. Binding decisions
@@ -147,14 +147,37 @@ canceled Issue closes PRs linked only to it; linkbacks (D20).
 
 ### G3 GitHub surfaces and notifications
 Settings → Integrations → GitHub: connection, repositories, mappings, user links,
-rules with shadow results, health. Issue Development panel with PR cards (reviewers,
-checks, target branch, stats, previews, diff drawer per D19), copy and create branch,
-link, unlink, reconcile. Project Code tab. Run provenance. Inbox: review requested,
+rules with shadow results, health. Issue Development panel hosts the G5 PR card, plus
+target branch, stats, previews, changed files, copy and create branch, link, unlink,
+reconcile. Project Code tab. Run provenance. Inbox: review requested,
 changes requested, required checks failed, merged, integration disconnected, sync
 conflict, with `dedupeKey` (D10) and preference categories. Checks become
 `Verification` evidence with `external` provenance, never replacing it. MCP:
 `code_pull_request_get`, `code_branch_name_get`, `code_branch_create`,
 `code_reconcile`, `github_repositories_list`.
+
+### G5 Pull request delivery status and merge readiness
+Implements `docs/implementation/github-pull-request-review-surface.md`, phases 1 to 4,
+with these corrections from review:
+
+| # | Defect in that plan | Fix |
+|---|---|---|
+| R1 | Proposes a new verification state on the Issue or PR | Derive from existing `Verification` (through Runs) and `IssueAcceptanceCriterion`. Add one flag, `requireVerificationForMerge`, to project policy, default off, which yields `not_required` |
+| R2 | Readiness from GitHub-reported mergeability, but webhooks commonly carry `mergeable_state: unknown` | `unknown` is never ready. Issue view triggers a bounded reconcile when state is unknown or stale, and shows "GitHub is still computing" |
+| R3 | Treats every failing check as a blocker while also saying not to infer requirements | `mergeable_state` is authoritative: `dirty`, `blocked`, `behind`, `draft` block; `unstable` (non-required check failing) is a warning. Readiness returns `blockers` and `warnings` |
+| R4 | Merge via GitHub with "permission checks" | An installation token would let anyone with `projects.edit` merge without repo write access. Require a `GitHubUserLink` for the actor, and GitHub write permission for that login checked at merge time. Off by default per repository |
+| R5 | Re-fetch before merge still races | Pass the reconciled head SHA as GitHub's expected `sha`. A moved head fails with a clear reason |
+| R6 | GitHub check evidence could read as verification | External check evidence is displayed as evidence and never satisfies the 876 verification gate |
+| R7 | Agents not addressed for merge | No MCP merge tool in this slice. Agents read readiness only |
+
+Reads: `GET .../issues/:issue/pull-requests` returns `PullRequestSummary[]` with
+`syncedAt`. Readiness is a pure tested function over the read model, covering the
+whole matrix in the source plan, computed server-side and never trusted from a client.
+UI: compact Issue PR card (state, checks, reviewers, verification, readiness,
+Open in GitHub), expanded blockers, failing check names, reviewer states, comment
+count and latest activity. Comment bodies are never stored. Stale-state indicator.
+Merge action server-side, with audit through `ActivityEvent`. Phase 5 (global
+Reviews inbox) and native diffs remain deferred by that plan's frozen decisions.
 
 ### G4 GitHub Issues import and sync
 Importer as an `imports` mapper through `ImportJob`, with preview, idempotency and
@@ -220,7 +243,8 @@ pinned resources, default views and labels. Linear CSV import mapper.
 | Final-PR gate, regex target-branch rules, no-action rules | Linear | G2 |
 | Ready-for-merge trigger, copy-branch start, assign on start | Linear | G2 |
 | `externally-merged`, cancel closes PR, linkbacks | Linear | G2 |
-| Preview links, diff drawer | Linear | G1, G3 |
+| Preview links, changed-file list | Linear | G1, G5 |
+| PR delivery card, merge readiness, merge from Issue | Linear Reviews | G5 |
 | Sub-issue and priority sync | Linear | G4 |
 | `{TEAM}-NEW` | Linear | E1 |
 | Development panel with builds and deployments | Jira | G3, E1 |
@@ -238,6 +262,7 @@ pinned resources, default views and labels. Linear CSV import mapper.
 | Project-level permission schemes, issue security levels | Requires Core's access catalog. Not a change to make from this repo alone |
 | Project status configuration per lead Team | No lead Team on Projects by decision |
 | Merge queue, GitHub Enterprise Server | Separate provider work |
+| Reviews inbox, native diff renderer, inline review | Deferred by the frozen decisions in the review surface plan until Issue-level use proves the need |
 | AI title and description for `{TEAM}-NEW` | The server has no LLM path. Agents can enrich afterward |
 
 ## 5. Owner-only actions after merge
@@ -245,8 +270,8 @@ pinned resources, default views and labels. Linear CSV import mapper.
 These cannot be done from the repository:
 
 1. GitHub App: subscribe to the events in G1, and grant `contents: write` (create
-   branch), `checks: read`, `issues: write`, `pull_requests: write` (linkback,
-   cancel close).
+   branch, merge), `checks: read`, `issues: write`, `pull_requests: write` (linkback,
+   cancel close, merge).
 2. Apply migrations during deployment.
 3. Map GitHub users in Settings before enabling assignment rules.
 4. Review shadow-mode results before setting any automation rule to active.
@@ -260,3 +285,5 @@ These cannot be done from the repository:
 - Every server slice has tests for tenant isolation, authorization and idempotency.
 - Stored provider text stays minimal. No secrets in logs.
 - Follow `.agents/rules` indexes matching the task.
+- Everything lives in `876-workspace/876-projects`. Add no runtime or implementation
+  dependency on the 876 monorepo.
