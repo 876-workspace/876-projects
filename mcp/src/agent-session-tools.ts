@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { unfinishedChildren } from '@876/projects/contracts'
+import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
@@ -107,6 +108,8 @@ export const sessionSchemas = {
     session: text.optional(),
     outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
     summary: text.max(2000),
+    endReason: z.enum(AGENT_END_REASONS).optional(),
+    endDetail: text.max(500).optional(),
     changedPaths: z.array(text.max(500)).max(500).optional(),
     acknowledgements: z
       .array(z.object({ childId: text, reason: text.max(2000) }))
@@ -152,6 +155,8 @@ export function registerAgentSessionTools(
     tasks: 'Complete plan with current statuses.',
     outcome: 'Final outcome.',
     summary: 'Result summary.',
+    endReason: 'Why the work ended, when it did not complete.',
+    endDetail: 'One short sentence; no logs.',
     changedPaths: 'Changed repository paths.',
     acknowledgements: 'Explicit reasons for unfinished child work.',
     root: 'Subtree session id.',
@@ -477,6 +482,8 @@ export function registerAgentSessionTools(
                 client.agentSessions.end(org, id, {
                   outcome: a.outcome,
                   summary: a.summary,
+                  ...(a.endReason ? { endReason: a.endReason } : {}),
+                  ...(a.endDetail ? { endDetail: a.endDetail } : {}),
                   ...(a.changedPaths ? { changedPaths: a.changedPaths } : {}),
                   ...(a.acknowledgements
                     ? { acknowledgements: a.acknowledgements }

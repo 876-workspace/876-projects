@@ -10,6 +10,12 @@ import {
   injectWorkerPrompt,
 } from './harnesses/command.js'
 
+import type { AgentSessionOutcome } from '@876/projects/contracts'
+import {
+  classifyWorkerEnd,
+  terminationText,
+  type WorkerEnd,
+} from './end-reason.js'
 import { PROJECTS_MCP_SERVER_NAME } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
@@ -327,6 +333,8 @@ export type SpawnResult = {
   exitCode: number | null
   signal: string | null
   timedOut: boolean
+  /** Bounded tail of stdout and stderr, only when `captureOutput` was set. */
+  outputTail?: string
 }
 
 export type SpawnFn = (
@@ -336,6 +344,8 @@ export type SpawnFn = (
     env: Record<string, string>
     timeoutMs?: number
     ignoreStdin?: boolean
+    /** Keep a bounded tail of output for end classification; never stored raw. */
+    captureOutput?: boolean
     /** Fired synchronously after fork with the child pid (or null). */
     onSpawn?: (pid: number | null) => void
   }
@@ -363,6 +373,7 @@ export function defaultSpawn(
     env: Record<string, string>
     timeoutMs?: number
     ignoreStdin?: boolean
+    captureOutput?: boolean
     onSpawn?: (pid: number | null) => void
   }
 ): Promise<SpawnResult> {
@@ -371,8 +382,18 @@ export function defaultSpawn(
     const child = nodeSpawn(file, args, {
       cwd: options.cwd,
       env: options.env,
-      stdio: [options.ignoreStdin ? 'ignore' : 'inherit', 'inherit', 'inherit'],
+      stdio: [
+        options.ignoreStdin ? 'ignore' : 'inherit',
+        options.captureOutput ? 'pipe' : 'inherit',
+        options.captureOutput ? 'pipe' : 'inherit',
+      ],
     })
+    let outputTail = ''
+    for (const stream of [child.stdout, child.stderr]) {
+      stream?.on('data', (chunk: Buffer) => {
+        outputTail = (outputTail + chunk.toString('utf8')).slice(-16_000)
+      })
+    }
     try {
       options.onSpawn?.(child.pid ?? null)
     } catch {
@@ -402,11 +423,22 @@ export function defaultSpawn(
     }
     child.on('error', () => {
       cleanup()
-      resolve({ exitCode: null, signal: null, timedOut })
+      resolve({
+        exitCode: null,
+        signal: null,
+        timedOut,
+        ...(options.captureOutput ? { outputTail } : {}),
+      })
     })
-    child.on('exit', (exitCode, signal) => {
+    // Captured output is complete only at 'close'; otherwise resolve on exit.
+    child.on(options.captureOutput ? 'close' : 'exit', (exitCode, signal) => {
       cleanup()
-      resolve({ exitCode, signal, timedOut })
+      resolve({
+        exitCode,
+        signal,
+        timedOut,
+        ...(options.captureOutput ? { outputTail } : {}),
+      })
     })
   })
 }
@@ -484,7 +516,8 @@ async function finalizeLaunch(
   terminationReason: string | null,
   warnings: string[],
   status: 'completed' | 'failed',
-  partial: boolean
+  partial: boolean,
+  outcome?: AgentSessionOutcome
 ): Promise<void> {
   const attempt = async (
     label: string,
@@ -505,6 +538,7 @@ async function finalizeLaunch(
         status,
         exitCode: result.exitCode,
         terminationReason,
+        ...(outcome ? { outcome } : {}),
         finishedAt: nowSeconds(),
       })
       if (!response.error) return response
@@ -529,6 +563,8 @@ export async function launchAgent(
     spawn?: SpawnFn
     probeVersion?: ProbeVersionFn
     onSpawn?: (pid: number | null, executionId: string | null) => void
+    /** Supervised workers capture output and record why they ended. */
+    supervised?: { startupTimedOut: () => boolean }
   } = {}
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
@@ -837,6 +873,7 @@ export async function launchAgent(
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
+      captureOutput: Boolean(deps.supervised),
       ignoreStdin:
         request.harnessId === 'codex' &&
         launchCommand.includes('exec') &&
@@ -853,6 +890,7 @@ export async function launchAgent(
   let status: 'completed' | 'failed' =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
   let reportFailure: string | null = null
+  let endOutcome: AgentSessionOutcome | undefined
   if (projects && executionId) {
     let partial = false
     try {
@@ -870,7 +908,27 @@ export async function launchAgent(
       status = 'failed'
       reportFailure = error instanceof Error ? error.message : String(error)
     }
+    let supervisedEnd: WorkerEnd | null = null
+    if (deps.supervised) {
+      let reportResult: string | null = null
+      try {
+        reportResult = (await projects.finalReport(executionId)).data?.result ?? null
+      } catch {
+        reportResult = null
+      }
+      supervisedEnd = classifyWorkerEnd({
+        exitCode: spawnError ? null : result.exitCode,
+        signal: result.signal,
+        timedOut: result.timedOut,
+        startupTimedOut: deps.supervised.startupTimedOut(),
+        reportResult,
+        outputTail: result.outputTail ?? '',
+      })
+      if (supervisedEnd.outcome !== 'completed') status = 'failed'
+      endOutcome = supervisedEnd.outcome
+    }
     const terminationReason =
+      (supervisedEnd && terminationText(supervisedEnd)) ??
       spawnError ??
       reportFailure ??
       (result.timedOut
@@ -889,7 +947,8 @@ export async function launchAgent(
       terminationReason,
       base.warnings,
       status,
-      partial
+      partial,
+      endOutcome
     )
   }
 

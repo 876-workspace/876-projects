@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AGENT_END_REASONS } from '../agent-end-reason.js'
 import { request } from '../request.js'
 import { runMilestoneSchema } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
@@ -66,6 +67,13 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       .enum(['reported', 'no_progress', 'telemetry_lost', 'unknown'])
       .optional(),
     outcome: z.enum(AGENT_SESSION_OUTCOMES).nullable(),
+    endReason: z
+      .object({
+        reason: z.enum(AGENT_END_REASONS),
+        detail: z.string().nullable(),
+      })
+      .nullable()
+      .optional(),
     summary: z.string().nullable(),
     note: z.string().nullable(),
     identity: z.object({

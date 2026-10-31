@@ -12,6 +12,7 @@ import {
   sanitizeActivityText,
   unfinishedChildren,
 } from '@876/projects/contracts'
+import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
   getError,
@@ -918,6 +919,14 @@ export function end(
         finishedAt: timestamp,
         sessionOutcome: outcome,
         reportSummary: input.summary,
+        ...(input.endReason
+          ? {
+              terminationReason: formatEndReason(
+                input.endReason,
+                input.endDetail
+              ),
+            }
+          : {}),
         ...(input.changedPaths !== undefined ||
         input.acknowledgements !== undefined
           ? {

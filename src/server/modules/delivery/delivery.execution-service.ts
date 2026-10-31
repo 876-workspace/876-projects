@@ -730,6 +730,7 @@ export async function updateExecution(
       ...(body.terminationReason !== undefined
         ? { terminationReason: body.terminationReason }
         : {}),
+      ...(body.outcome !== undefined ? { sessionOutcome: body.outcome } : {}),
       updatedAt: timestamp,
     },
     [
