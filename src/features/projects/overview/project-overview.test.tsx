@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   drilldown: vi.fn(),
   listComments: vi.fn(),
   refresh: vi.fn(),
+  setLabels: vi.fn(),
+  labelsList: vi.fn(),
 }))
 
 vi.mock('./project-client.js', () => ({
@@ -29,7 +31,7 @@ vi.mock('./project-client.js', () => ({
     deleteUpdate: mocks.deleteUpdate,
     drilldown: mocks.drilldown,
     listComments: mocks.listComments,
-    setLabels: vi.fn(),
+    setLabels: mocks.setLabels,
     movePin: vi.fn(),
     removePin: vi.fn(),
     pinLink: vi.fn(),
@@ -42,7 +44,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
-vi.mock('@/lib/client', () => ({ labelsClient: { list: vi.fn() } }))
+vi.mock('@/lib/client', () => ({ labelsClient: { list: mocks.labelsList } }))
 vi.mock('@/components/ui/components/markdown', () => ({
   Markdown: ({ content }: { content: string }) => <div>{content}</div>,
 }))
@@ -400,6 +402,69 @@ describe('mobile details sheet', () => {
     const dialog = await screen.findByRole('dialog')
     expect(
       within(dialog).getByRole('combobox', { name: 'Priority' })
+    ).toBeInTheDocument()
+  })
+})
+
+describe('teams, members and label revisions', () => {
+  it('renders inline Teams and members in project properties', () => {
+    renderOverview({
+      teams: [
+        { teamId: 't1', key: 'ENG', name: 'Engineering', role: 'lead' },
+        { teamId: 't2', key: 'DES', name: 'Design', role: 'contributor' },
+      ],
+      members: [
+        { userId: 'u1', role: 'owner' },
+        { userId: 'u2', role: 'contributor' },
+      ],
+      memberLabels: { u1: 'Ada Lovelace', u2: 'Grace Hopper' },
+    })
+
+    expect(screen.getByText(/Engineering \(ENG\)/)).toBeInTheDocument()
+    expect(screen.getByText('Lead Team')).toBeInTheDocument()
+    expect(screen.getByText(/Design \(DES\)/)).toBeInTheDocument()
+    expect(screen.getByText('Contributor')).toBeInTheDocument()
+
+    expect(screen.getAllByText(/Ada Lovelace/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/\(owner\)/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Grace Hopper/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/\(contributor\)/)).toBeInTheDocument()
+  })
+
+  it('sends expectedRevision when saving project labels and displays conflict error', async () => {
+    mocks.labelsList.mockResolvedValue({
+      data: {
+        data: [
+          { id: 'lbl_1', name: 'Frontend', color: 'blue' },
+          { id: 'lbl_2', name: 'Backend', color: 'green' },
+        ],
+      },
+      error: null,
+    })
+    mocks.setLabels.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/project-revision-conflict',
+        message: 'Expected revision 3 but the current revision is 4.',
+      },
+    })
+
+    renderOverview()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit labels' }))
+    const checkbox = await screen.findByRole('checkbox', { name: 'Frontend' })
+    fireEvent.click(checkbox)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save labels' }))
+
+    await waitFor(() => {
+      expect(mocks.setLabels).toHaveBeenCalledWith('prj_1', ['lbl_1'], 3)
+    })
+
+    expect(
+      await screen.findByText(
+        'Expected revision 3 but the current revision is 4.'
+      )
     ).toBeInTheDocument()
   })
 })

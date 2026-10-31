@@ -47,6 +47,7 @@ export type ProjectOverviewProps = {
   canEdit: boolean
   memberLabels: Readonly<Record<string, string>>
   teams: ProjectOverviewPayload['teams']
+  members?: ProjectOverviewPayload['members']
   labels: readonly Label[]
   updates: readonly StatusUpdate[]
   drafts: readonly StatusUpdate[]
@@ -139,6 +140,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
     canEdit,
     memberLabels,
     teams: props.teams,
+    members: props.members,
     labels: props.labels,
     memberCount: project.memberCount,
     settingsHref,
