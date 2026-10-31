@@ -34,6 +34,7 @@ import {
 import { personLabel } from '@/lib/people/display'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
 import { ProjectTabsData } from './project-tabs.js'
 import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
 import { ProjectTeamsManager } from '@/features/projects/components/project-teams-manager'
@@ -175,6 +176,8 @@ export async function ProjectDetailData({
         orgId={orgId}
         roleKeys={roleKeys}
       />
+
+      <ProjectInitiativeChips orgId={orgId} projectId={project.id} />
 
       {collaboratorsResult?.error &&
       !teamsDisabled(collaboratorsResult.error) ? (
