@@ -48,14 +48,14 @@ export function ProjectVerificationView({
         ? data.byBucket.waived
         : data.byBucket[activeTab]
 
-  function getTone(status: VerificationTraceRow['friendlyStatus']): 'positive' | 'info' | 'danger' | 'neutral' {
+  function getTone(status: VerificationTraceRow['friendlyStatus']): 'positive' | 'info' | 'negative' | 'neutral' {
     switch (status) {
       case 'Verified':
         return 'positive'
       case 'Pending':
         return 'info'
       case 'Failed':
-        return 'danger'
+        return 'negative'
       case 'Waived':
       case 'Not applicable':
       default:
@@ -113,8 +113,14 @@ export function ProjectVerificationView({
               description="Verification criteria and test runs will appear here as work progresses."
             />
           ) : (
-            displayedRows.map((row) => (
-              <ProjectsTableRow key={row.id}>
+            displayedRows.map((row) => {
+              const rowHref = row.issue
+                ? `/issues/${encodeURIComponent(row.issue.id)}`
+                : row.run
+                  ? `/delivery/runs/${encodeURIComponent(row.run.id)}`
+                  : `/projects/${encodeURIComponent(projectId)}/verification`
+              return (
+                <ProjectsTableRow key={row.id} href={rowHref}>
                 {/* Evidence & Criterion */}
                 <td className="max-w-xs">
                   <div className="flex flex-col gap-1">
@@ -172,7 +178,7 @@ export function ProjectVerificationView({
                               id: row.check.id,
                               kind: 'verification' as const,
                               label: row.check.name,
-                              meta: row.check.status,
+                              meta: row.friendlyStatus,
                             },
                           ]
                         : []),
@@ -194,8 +200,8 @@ export function ProjectVerificationView({
                   })}
                 </td>
               </ProjectsTableRow>
-            ))
-          )}
+            )
+          }))}
         </ProjectsTable>
       </ProjectsTableCard>
     </div>

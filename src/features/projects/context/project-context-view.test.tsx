@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProjectContextView } from './project-context-view.js'
-import type { SerializedEntity } from '@876/projects/types/software'
+import type { SerializedEntity } from '@876/projects'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -12,7 +12,6 @@ vi.mock('next/navigation', () => ({
 const MOCK_ENTITY: SerializedEntity = {
   object: 'projects.software-entity',
   id: 'swent_1',
-  tenantId: 'tnt_1',
   projectId: 'prj_1',
   key: 'auth-service',
   name: 'Auth Service',
@@ -32,8 +31,6 @@ const MOCK_ENTITY: SerializedEntity = {
   attributes: null,
   clientVisible: false,
   revision: 1,
-  createdByUserId: 'usr_1',
-  createdByExecutionId: null,
   archivedAt: null,
   createdAt: 1700000000,
   updatedAt: 1700000000,
@@ -70,15 +67,9 @@ describe('ProjectContextView', () => {
               links: [
                 {
                   id: 'lnk_1',
-                  tenantId: 'tnt_1',
-                  entityId: 'swent_1',
                   subjectType: 'issue',
                   subjectId: 'ISS-123',
                   relation: 'implements',
-                  docsStatus: null,
-                  docsReason: null,
-                  createdByUserId: 'usr_1',
-                  createdByExecutionId: null,
                   createdAt: 1700000000,
                 },
               ],

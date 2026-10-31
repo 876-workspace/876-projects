@@ -88,8 +88,7 @@ export default async function PlansPage({
   const issuePlans = detailedPlans.filter(
     (p) =>
       p.id !== primary?.id &&
-      (p.kind === 'issue-plan' ||
-        p.associations.some((a) => a.targetType === 'issue'))
+      p.associations.some((a) => a.targetType === 'issue')
   )
 
   const supportingPlans = detailedPlans.filter(

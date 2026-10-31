@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { SerializedEntity, SoftwareEntityDetail } from '@876/projects/types/software'
+import type { SerializedEntity, SoftwareEntityDetail } from '@876/projects'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
@@ -388,10 +388,10 @@ function EntityCard({
                 </span>
                 <span
                   className={`text-[10px] ml-2 shrink-0 ${
-                    b.verificationState === 'confirmed' ? 'text-success' : 'text-warning'
+                    b.verifiedAt !== null ? 'text-success' : 'text-warning'
                   }`}
                 >
-                  {b.verificationState === 'confirmed' ? 'Confirmed' : 'Inferred'}
+                  {b.verifiedAt !== null ? 'Confirmed' : 'Inferred'}
                 </span>
               </div>
             ))}

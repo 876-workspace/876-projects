@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import type { SavedView, ProjectViewFilter } from '@876/projects/contracts'
+import type { SavedView, ProjectViewFilter, Project } from '@876/projects/contracts'
 import type { PortfolioProjectItem } from '@/server/modules/projects/project-portfolio.service'
 import { formatDate } from '@/features/projects/format-date'
 import {
@@ -134,10 +134,10 @@ export function groupPortfolioItems(
     const p = item.project
     switch (groupBy) {
       case 'status':
-        add(p.status, formatProjectStatus(p.status), item)
+        add(p.status, formatProjectStatus(p.status as Project['status']), item)
         break
       case 'health':
-        add(p.health, formatProjectHealth(p.health), item)
+        add(p.health, formatProjectHealth(p.health as Project['health']), item)
         break
       case 'lead': {
         const leadKey = p.leadUserId ?? 'unassigned'
@@ -1087,7 +1087,7 @@ function PortfolioTableRow({
             {project.name}
           </Link>
           {blockedIssueCount > 0 && (
-            <StatusChip tone="danger">
+            <StatusChip tone="negative">
               {blockedIssueCount} blocked
             </StatusChip>
           )}
@@ -1101,16 +1101,16 @@ function PortfolioTableRow({
 
       {visibleColumns.includes('health') && (
         <td>
-          <StatusChip tone={projectHealthTone(project.health)}>
-            {formatProjectHealth(project.health)}
+          <StatusChip tone={projectHealthTone(project.health as Project['health'])}>
+            {formatProjectHealth(project.health as Project['health'])}
           </StatusChip>
         </td>
       )}
 
       {visibleColumns.includes('status') && (
         <td>
-          <StatusChip tone={projectStatusTone(project.status)}>
-            {formatProjectStatus(project.status)}
+          <StatusChip tone={projectStatusTone(project.status as Project['status'])}>
+            {formatProjectStatus(project.status as Project['status'])}
           </StatusChip>
         </td>
       )}
@@ -1165,7 +1165,7 @@ function PortfolioTableRow({
               {progress.runs.active} active
             </span>
             {progress.runs.failed > 0 && (
-              <StatusChip tone="danger">
+              <StatusChip tone="negative">
                 {progress.runs.failed} failed
               </StatusChip>
             )}
@@ -1176,7 +1176,7 @@ function PortfolioTableRow({
       {visibleColumns.includes('verification') && (
         <td className="text-xs">
           {progress.verification.failed > 0 ? (
-            <StatusChip tone="danger">
+            <StatusChip tone="negative">
               {progress.verification.failed} failed
             </StatusChip>
           ) : verPending > 0 ? (
@@ -1240,17 +1240,17 @@ function PortfolioBoardCard({
           </Link>
           <span className="text-fg-subtle font-mono text-xs">{project.key}</span>
         </div>
-        <StatusChip tone={projectHealthTone(project.health)}>
-          {formatProjectHealth(project.health)}
+        <StatusChip tone={projectHealthTone(project.health as Project['health'])}>
+          {formatProjectHealth(project.health as Project['health'])}
         </StatusChip>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <StatusChip tone={projectStatusTone(project.status)}>
-          {formatProjectStatus(project.status)}
+        <StatusChip tone={projectStatusTone(project.status as Project['status'])}>
+          {formatProjectStatus(project.status as Project['status'])}
         </StatusChip>
         {blockedIssueCount > 0 && (
-          <StatusChip tone="danger">{blockedIssueCount} blocked</StatusChip>
+          <StatusChip tone="negative">{blockedIssueCount} blocked</StatusChip>
         )}
         {teams.map((t) => (
           <span

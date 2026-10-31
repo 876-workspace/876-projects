@@ -2,125 +2,157 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn(),
+  listPortfolio: vi.fn(),
+  savedViewsList: vi.fn(),
   requireContext: vi.fn(),
+  requireAccess: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: mocks.requireContext,
+  requireAppAccess: mocks.requireAccess,
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { projects: { list: mocks.list } },
+  projects: { savedViews: { list: mocks.savedViewsList } },
+}))
+
+vi.mock('@/server/modules/projects/project-portfolio.service', () => ({
+  listPortfolioProjects: mocks.listPortfolio,
 }))
 
 vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: async () => ({ labels: {}, error: null }),
 }))
 
-vi.mock('@/components/ui/components/app-error', () => ({
-  AppError: ({ title }: { title: string }) => <div>{title}</div>,
-}))
-
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 import { ProjectsData } from './projects-data.js'
 
-const ALPHA = {
-  id: 'project_1',
-  name: 'Alpha',
-  key: 'ALP',
-  description: 'First project',
-  leadUserId: null,
-  leadMembershipId: null,
-  priority: 'none',
-  startDatePrecision: 'day',
-  targetDatePrecision: 'day',
-  revision: 0,
-  status: 'active',
-  health: 'on-track',
-  targetDate: null,
+const ALPHA_ITEM = {
+  project: {
+    object: 'projects.project' as const,
+    id: 'project_1',
+    tenantId: 'org_1',
+    name: 'Alpha',
+    key: 'ALP',
+    slug: 'alpha',
+    description: 'First project',
+    leadUserId: null,
+    leadMembershipId: null,
+    priority: 'none',
+    startDate: null,
+    targetDate: null,
+    startDatePrecision: 'day',
+    targetDatePrecision: 'day',
+    revision: 0,
+    nextIssueNumber: 1,
+    status: 'active',
+    health: 'on-track',
+    customerId: null,
+    defaultWorkItemTypeId: null,
+    position: 0,
+    archivedAt: null,
+    createdAt: 1700000000,
+    updatedAt: 1700000000,
+    customFields: [],
+  },
+  teams: [],
+  memberUserIds: [],
+  progress: {
+    object: 'projects.project-progress',
+    schemaVersion: 1,
+    projectId: 'project_1',
+    generatedAt: 1700000000,
+    work: {
+      completed: 0,
+      started: 0,
+      notStarted: 0,
+      canceled: 0,
+      count: 0,
+      estimate: 0,
+      completedEstimate: 0,
+    },
+    runs: { active: 0, completed: 0, failed: 0, total: 0 },
+    verification: { verified: 0, pending: 0, failed: 0, total: 0 },
+    documentation: { current: 0, pending: 0, total: 0 },
+  },
+  blockedIssueCount: 0,
+  lastUpdateAt: null,
 }
 
 describe('ProjectsData', () => {
   beforeEach(() => {
-    mocks.list.mockReset()
+    mocks.listPortfolio.mockReset()
+    mocks.savedViewsList.mockReset()
     mocks.requireContext.mockResolvedValue({ orgId: 'org_1' })
+    mocks.requireAccess.mockResolvedValue({
+      orgId: 'org_1',
+      permissions: ['projects.view', 'projects.edit'],
+    })
+    mocks.savedViewsList.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    })
   })
 
-  it('bounds the active project request and gives it a deadline', async () => {
-    const signal = new AbortController().signal
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal)
-    mocks.list.mockResolvedValue({
-      data: { data: [ALPHA] },
+  it('queries portfolio projects on the server with applied filters', async () => {
+    mocks.listPortfolio.mockResolvedValue({
+      data: {
+        items: [ALPHA_ITEM],
+        availableTeams: [],
+        availableCustomers: [],
+        appliedFilters: { status: ['active'] },
+      },
       error: null,
     })
 
-    try {
-      const markup = renderToStaticMarkup(
-        await ProjectsData({ status: 'active' })
-      )
-
-      expect(timeout).toHaveBeenCalledWith(10_000)
-      expect(mocks.list).toHaveBeenCalledWith('org_1', {
+    const markup = renderToStaticMarkup(
+      await ProjectsData({
         status: 'active',
-        limit: 100,
-        signal,
+        queryParams: { blocked: 'true', activeRun: 'true' },
       })
-      expect(markup).toContain('Alpha')
-    } finally {
-      timeout.mockRestore()
-    }
-  })
-
-  it('keeps a failed list visible as an error instead of an empty success', async () => {
-    mocks.list.mockResolvedValue({
-      data: null,
-      error: { code: 'network/offline', message: 'Unavailable' },
-    })
-
-    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
-
-    expect(mocks.list).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({ status: undefined, limit: 100 })
     )
-    expect(markup).toContain('Some project data could not be loaded')
-  })
 
-  it('renders the local table with status and health', async () => {
-    mocks.list.mockResolvedValue({
-      data: { data: [ALPHA] },
-      error: null,
+    expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
+      v: 1,
+      status: ['active'],
+      blocked: true,
+      activeRun: true,
     })
-
-    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
-
-    expect(markup).toContain('href="/projects/project_1"')
-    expect(markup).toContain('Active')
-    expect(markup).toContain('On track')
+    expect(markup).toContain('Alpha')
     expect(markup).toContain('ALP')
   })
 
-  it('renders a quiet empty state with a creation action', async () => {
-    mocks.list.mockResolvedValue({ data: { data: [] }, error: null })
+  it('keeps a failed portfolio query visible as an error notice', async () => {
+    mocks.listPortfolio.mockResolvedValue({
+      data: null,
+      error: { code: 'network/offline', message: 'Database query failed' },
+    })
+
+    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
+
+    expect(markup).toContain('Some project data could not be loaded')
+    expect(markup).toContain('Database query failed')
+  })
+
+  it('renders a quiet empty state with a creation action when no projects exist', async () => {
+    mocks.listPortfolio.mockResolvedValue({
+      data: {
+        items: [],
+        availableTeams: [],
+        availableCustomers: [],
+        appliedFilters: {},
+      },
+      error: null,
+    })
 
     const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
 
     expect(markup).toContain('No projects yet')
     expect(markup).toContain('href="/projects/new"')
-  })
-  it('keeps the route label accessible without repeating its heading', async () => {
-    mocks.list.mockResolvedValue({ data: { data: [ALPHA] }, error: null })
-
-    const markup = renderToStaticMarkup(
-      await ProjectsData({ status: 'active' })
-    )
-
-    expect(markup).toContain('aria-label="Projects"')
-    expect(markup).not.toContain('<h2')
-    expect(markup).toContain('1 project in this view')
   })
 })

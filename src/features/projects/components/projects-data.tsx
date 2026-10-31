@@ -4,9 +4,10 @@ import type {
 } from '@876/projects/contracts'
 import { SAVED_VIEW_FILTER_VERSION } from '@876/projects/contracts'
 import type { ProjectFilterStatus } from '@/features/projects/status-options'
+import { canAccess } from '@/lib/auth/access-context'
 import {
+  requireAppAccess,
   requireProjectsContext,
-  hasProjectsPermission,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -56,9 +57,12 @@ export async function ProjectsData({
   status?: ProjectFilterStatus
   queryParams?: PortfolioQueryParams
 }) {
-  const ctx = await requireProjectsContext()
-  const { orgId } = ctx
-  const canEdit = hasProjectsPermission(ctx, 'projects.edit')
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  const { orgId } = await requireProjectsContext()
+  const canEdit = canAccess(access, 'projects.edit')
 
   const [savedViewsRes, members] = await Promise.all([
     projects.savedViews.list(orgId, {

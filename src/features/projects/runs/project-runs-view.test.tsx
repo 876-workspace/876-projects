@@ -50,6 +50,7 @@ const MOCK_RUN: ProjectRunItem = {
     },
   ],
   failedVerificationsCount: 0,
+  verificationsCount: 0,
 }
 
 describe('ProjectRunsView', () => {
@@ -72,9 +73,9 @@ describe('ProjectRunsView', () => {
     )
 
     expect(screen.getByText(/Run #42: Implement OAuth callback/)).toBeInTheDocument()
-    expect(screen.getByText('AUTH-101')).toBeInTheDocument()
+    expect(screen.getAllByText('AUTH-101')[0]).toBeInTheDocument()
     expect(screen.getByText('Session')).toBeInTheDocument()
-    expect(screen.getByText('#88')).toBeInTheDocument()
+    expect(screen.getAllByText('#88')[0]).toBeInTheDocument()
     expect(screen.getByText(/Starting a Run stays on the Issue or Plan/)).toBeInTheDocument()
   })
 

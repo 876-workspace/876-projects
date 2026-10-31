@@ -34,14 +34,14 @@ type ReadinessTabKey =
 
 function readinessTone(
   label: DocReadinessFriendlyLabel
-): 'positive' | 'warning' | 'danger' | 'info' {
+): 'positive' | 'warning' | 'negative' | 'info' {
   switch (label) {
     case 'Current':
       return 'positive'
     case 'Needs update':
       return 'warning'
     case 'Missing':
-      return 'danger'
+      return 'negative'
     case 'Under review':
       return 'info'
   }
@@ -188,8 +188,14 @@ export function ProjectDocsReadiness({
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
+              const rowHref = row.pageKey
+                ? docsPageHref(base, row.pageKey)
+                : `${base}/docs`
               return (
-                <ProjectsTableRow key={`${row.kind}:${row.id}`}>
+                <ProjectsTableRow
+                  key={`${row.kind}:${row.id}`}
+                  href={rowHref}
+                >
                   <td className="max-w-xs">
                     <div className="flex flex-col gap-0.5">
                       {row.pageKey ? (

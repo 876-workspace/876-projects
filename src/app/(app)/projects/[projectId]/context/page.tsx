@@ -56,8 +56,8 @@ export default async function ProjectContextPage({
 
   const pinnedTargetIds = new Set(
     (pinsResult.data?.data ?? [])
-      .filter((p) => p.kind === 'internal' && p.targetType === 'software-entity')
-      .map((p) => p.targetId)
+      .filter((p) => p.kind === 'internal' && (p.target?.type as string) === 'software-entity')
+      .map((p) => p.target!.id)
   )
 
   const entityList = entitiesResult.data?.data ?? []
@@ -72,11 +72,11 @@ export default async function ProjectContextPage({
     })
   )
 
-  const sources = (sourcesResult.data?.data ?? []).map((src) => ({
-    id: src.id,
-    key: src.key,
-    name: src.name,
-    repositoryUrl: src.repositoryUrl,
+  const sources = (sourcesResult.data ?? []).map((entry) => ({
+    id: entry.source.key,
+    key: entry.source.key,
+    name: entry.source.rootPath ?? entry.source.key,
+    repositoryUrl: entry.source.vcs?.remoteUrl ?? undefined,
   }))
 
   return (

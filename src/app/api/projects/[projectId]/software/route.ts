@@ -3,7 +3,7 @@ import { apiJson } from '@876/projects/shared/core/api'
 import { projectsFailure } from '@/app/api/_lib/projects-failure'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
-import type { SoftwareEntityInput } from '@876/projects/types/software'
+import type { SoftwareEntityInput } from '@876/projects'
 
 type Context = { params: Promise<{ projectId: string }> }
 

@@ -79,19 +79,21 @@ export default async function ProjectIssuesPage({
   if (currentView === 'mine') {
     query.assignee = userId
   } else if (currentView === 'blocked') {
-    query.filter = JSON.stringify({
-      version: 1,
+    query.filter = {
+      v: 1,
       root: {
+        kind: 'group',
         op: 'and',
         children: [
           { kind: 'condition', field: 'blocked', operator: 'is', value: true },
         ],
       },
-    })
+    }
   } else if (currentView === 'agent-active') {
-    query.filter = JSON.stringify({
-      version: 1,
+    query.filter = {
+      v: 1,
       root: {
+        kind: 'group',
         op: 'and',
         children: [
           {
@@ -102,11 +104,12 @@ export default async function ProjectIssuesPage({
           },
         ],
       },
-    })
+    }
   } else if (currentView === 'needs-verification') {
-    query.filter = JSON.stringify({
-      version: 1,
+    query.filter = {
+      v: 1,
       root: {
+        kind: 'group',
         op: 'and',
         children: [
           {
@@ -117,11 +120,11 @@ export default async function ProjectIssuesPage({
           },
         ],
       },
-    })
+    }
   } else if (currentView !== 'all') {
     const saved = savedViews.find((v) => v.id === currentView)
     if (saved && saved.filters) {
-      query.filter = JSON.stringify(saved.filters)
+      query.filter = saved.filters as any
     }
   }
 
@@ -157,7 +160,7 @@ export default async function ProjectIssuesPage({
           savedViews={savedViews}
           participatingTeams={participatingTeams}
           selectedTeamId={selectedTeamId}
-          currentFilters={query.filter ? JSON.parse(query.filter) : undefined}
+          currentFilters={query.filter as Record<string, unknown> | undefined}
           canEdit={canAccess(access, 'issues.create')}
         />
 

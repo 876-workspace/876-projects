@@ -243,7 +243,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 run.status === 'completed'
                   ? 'positive'
                   : isFailed
-                    ? 'danger'
+                    ? 'negative'
                     : 'info'
               }
             >

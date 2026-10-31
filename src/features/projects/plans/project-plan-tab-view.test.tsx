@@ -25,7 +25,10 @@ const MOCK_PLAN: Plan = {
   updatedAt: 1700000000,
   currentRevision: 2,
   page: {
+    object: 'projects.plan-page',
     id: 'page_1',
+    tenantId: 'org_1',
+    projectId: 'prj_1',
     slug: 'blueprint',
     title: 'Architecture Blueprint',
     currentRevisionId: 'rev_2',
@@ -37,6 +40,12 @@ const MOCK_PLAN: Plan = {
     revisionCount: 2,
     createdAt: 1700000000,
     updatedAt: 1700000000,
+    issueId: null,
+    runId: null,
+    kind: 'plan',
+    planStatus: 'active' as const,
+    planSourceRef: null,
+    planSummary: 'Core architecture',
   },
   associations: [
     {
@@ -63,9 +72,13 @@ describe('ProjectPlanTabView', () => {
       ...MOCK_PLAN,
       id: 'pln_2',
       title: 'Database Schema Plan',
-      status: 'draft',
+      status: 'draft' as const,
       associations: [
-        { targetType: 'project', targetId: 'prj_1', relation: 'supporting' },
+        {
+          targetType: 'project' as const,
+          targetId: 'prj_1',
+          relation: 'reference' as const,
+        },
       ],
     }
 
