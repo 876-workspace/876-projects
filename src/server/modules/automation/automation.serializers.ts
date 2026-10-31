@@ -117,6 +117,7 @@ export type SerializedNotification = {
   id: string
   userId: string
   kind: string
+  category: NotificationCategory
   title: string
   subjectType: string | null
   subjectId: string | null
@@ -178,6 +179,13 @@ export function serializeAutomationRun(
   }
 }
 
+export type NotificationCategory = 'code' | 'activity'
+
+/** Preference category of an Inbox item; `code` covers GitHub pull request events. */
+export function notificationCategory(kind: string): NotificationCategory {
+  return kind.startsWith('code.') ? 'code' : 'activity'
+}
+
 export function serializeNotification(
   row: NotificationRow
 ): SerializedNotification {
@@ -186,6 +194,7 @@ export function serializeNotification(
     id: row.id,
     userId: row.userId,
     kind: row.kind,
+    category: notificationCategory(row.kind),
     title: row.title,
     subjectType: row.subjectType,
     subjectId: row.subjectId,

@@ -108,6 +108,8 @@ model Notification {
   subjectId   String? @map("subject_id")
   readAt      BigInt? @map("read_at")
   createdAt   BigInt  @map("created_at")
+  /// Delivery-independent key so replays and retries never duplicate an Inbox item.
+  dedupeKey   String? @unique @map("dedupe_key")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

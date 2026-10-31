@@ -15,6 +15,13 @@ const mocks = vi.hoisted(() => ({
   findLink: vi.fn(),
   rewrite: vi.fn(),
 }))
+vi.mock('../code.notifications.js', () => ({
+  notifyPullRequestEvents: vi.fn(),
+  notifyIntegrationDisconnected: vi.fn(),
+}))
+vi.mock('../code.check-evidence.js', () => ({
+  recordCheckEvidence: vi.fn(),
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
 }))

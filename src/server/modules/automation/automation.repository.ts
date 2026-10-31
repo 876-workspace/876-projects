@@ -276,7 +276,17 @@ export async function createNotification(data: {
   subjectType: string | null
   subjectId: string | null
   createdAt: bigint
+  dedupeKey?: string | null
 }): Promise<NotificationRow> {
+  if (data.dedupeKey) {
+    // Replays resolve to the existing item and never create a second one.
+    const row = await prisma.notification.upsert({
+      where: { dedupeKey: data.dedupeKey },
+      create: data,
+      update: {},
+    })
+    return row as unknown as NotificationRow
+  }
   const row = await prisma.notification.create({ data })
   return row as unknown as NotificationRow
 }

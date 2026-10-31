@@ -475,6 +475,7 @@ export async function createNotificationRecord(
     title: string
     subjectType?: string | null
     subjectId?: string | null
+    dedupeKey?: string | null
   }
 ): Promise<NotificationRow> {
   return repository.createNotification({
@@ -485,6 +486,7 @@ export async function createNotificationRecord(
     title: input.title,
     subjectType: input.subjectType ?? null,
     subjectId: input.subjectId ?? null,
+    dedupeKey: input.dedupeKey ?? null,
     createdAt: now(),
   })
 }

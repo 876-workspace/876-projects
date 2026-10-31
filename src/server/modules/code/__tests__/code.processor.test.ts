@@ -25,6 +25,13 @@ const mocks = vi.hoisted(() => ({
   attach: vi.fn(),
   link: vi.fn(),
 }))
+vi.mock('../code.notifications.js', () => ({
+  notifyPullRequestEvents: vi.fn(),
+  notifyIntegrationDisconnected: vi.fn(),
+}))
+vi.mock('../code.check-evidence.js', () => ({
+  recordCheckEvidence: vi.fn(),
+}))
 vi.mock('../code.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
   pendingWebhooks: mocks.pending,
