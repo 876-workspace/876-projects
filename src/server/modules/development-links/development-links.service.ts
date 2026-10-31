@@ -245,3 +245,16 @@ export async function remove(
     error: null,
   }
 }
+
+/** Internal reader for the final-PR gate. */
+export function listLinkedPullRequests(tenantId: string, workItemId: string) {
+  return repository.listLinkedPullRequests(tenantId, workItemId)
+}
+
+/** Internal reader for cancel-closes-PR. */
+export function listExclusivelyLinkedOpenPullRequests(
+  tenantId: string,
+  workItemId: string
+) {
+  return repository.listExclusivelyLinkedOpenPullRequests(tenantId, workItemId)
+}
