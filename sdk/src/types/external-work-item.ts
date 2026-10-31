@@ -62,6 +62,10 @@ export const githubProjectConfigSchema = z.object({
   allowMergeFromProjects: z.boolean().optional(),
   /** Off by default: merge readiness also needs 876 verification. */
   requireVerificationForMerge: z.boolean().optional(),
+  /** Off by default: execute smart commit commands on default-branch pushes. */
+  smartCommitsEnabled: z.boolean().optional(),
+  /** Off by default: create Issues from {TEAM}-NEW tokens in pull request bodies. */
+  teamNewEnabled: z.boolean().optional(),
 })
 export type GitHubProjectConfig = z.infer<typeof githubProjectConfigSchema>
 export const githubConfigInputSchema = githubProjectConfigSchema
@@ -70,6 +74,9 @@ export const githubConfigInputSchema = githubProjectConfigSchema
     branchFormat: true,
     linkbacksEnabled: true,
     cancelClosesPullRequests: true,
+  })
+  .extend({
+    actorUserId: z.string().min(1).optional(),
   })
   .strict()
 export type GitHubConfigInput = z.infer<typeof githubConfigInputSchema>

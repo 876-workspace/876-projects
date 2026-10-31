@@ -27,6 +27,7 @@ export function buildProjectTabs(
     { label: 'Plan', href: `${base}/plans` },
     { label: 'Docs', href: `${base}/docs` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },
+    { label: 'Releases', href: `${base}/releases`, overflow: true },
     { label: 'Posts', href: `${base}/posts`, overflow: true },
     { label: 'Activity', href: `${base}/activity`, overflow: true },
     { label: 'Gantt', href: `${base}/gantt`, overflow: true },

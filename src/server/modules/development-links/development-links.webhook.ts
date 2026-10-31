@@ -1,6 +1,10 @@
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as comments from '../comments/index.js'
+import * as issues from '../issues/index.js'
+import { authorizeIssueMutation } from '../issues/issue-authorization.js'
 import * as tenants from '../tenants/index.js'
+import * as time from '../time/index.js'
 import * as repository from './development-links.repository.js'
 import {
   combineReferences,
@@ -8,6 +12,7 @@ import {
   referencesFromTitle,
   type DevelopmentReference,
 } from './magic-words.js'
+import type { SmartCommitCommand } from './smart-commits.js'
 
 export type GitHubDevelopmentObject = {
   kind: 'branch' | 'pull-request' | 'commit'
@@ -279,4 +284,263 @@ export async function emitBranchCopied(
       },
     },
   ])
+}
+
+/**
+ * Links or updates a `kind: 'deployment'` development link on Issues linked to
+ * pull requests whose head SHA (or merge commit SHA) matches the deployment SHA.
+ * Replay and order safe via `observedAt` comparison.
+ */
+export async function linkDeploymentToPullRequestIssues(
+  connection: { tenantId: string; repositoryId: string; fullName: string },
+  deployment: {
+    deploymentId: string
+    sha: string
+    environment: string
+    state: string
+    provider: string | null
+    url: string | null
+    updatedAt: number | null
+  }
+): Promise<number> {
+  const nowSec = nowUnixSeconds()
+  return repository.upsertDeploymentLinksForSha({
+    idFactory: () => generateId('developmentLink'),
+    tenantId: connection.tenantId,
+    repositoryId: connection.repositoryId,
+    fullName: connection.fullName,
+    deploymentId: deployment.deploymentId,
+    sha: deployment.sha,
+    environment: deployment.environment,
+    state: deployment.state,
+    provider: deployment.provider,
+    url: deployment.url,
+    observedAt: deployment.updatedAt ?? nowSec,
+    now: toDbUnixSeconds(nowSec),
+  })
+}
+
+/**
+ * Executes smart commit commands (`#comment`, `#time`, `#done`) on default-branch pushes.
+ * - Opt-in per Project (`GitHubProjectConfig.smartCommitsEnabled`).
+ * - Resolves author via `GitHubUserLink`; ignores unlinked authors.
+ * - Verifies workspace/issue permission in `connection.tenantId`.
+ * - Deduplicates per `(tenantId, commitSha, issueId, command)`.
+ */
+export async function executeSmartCommitsForPush(
+  connection: { tenantId: string; repositoryId: string; fullName: string },
+  commit: {
+    id: string
+    authorGithubUserId?: string | null
+    smartCommands?: readonly SmartCommitCommand[]
+  }
+): Promise<number> {
+  const commands = commit.smartCommands ?? []
+  if (commands.length === 0) return 0
+  if (!commit.authorGithubUserId) return 0
+
+  const userId = await repository.findAuthorUserIdByGitHubId(
+    connection.tenantId,
+    commit.authorGithubUserId
+  )
+  if (!userId) return 0
+
+  const organizationId = await tenants.resolveOrganizationId(
+    connection.tenantId
+  )
+  if (!organizationId) return 0
+
+  const authError = await authorizeIssueMutation({
+    organizationId,
+    actor: { type: 'user', id: userId },
+    action: 'edit',
+  })
+  if (authError) return 0
+
+  const identifiers = [...new Set(commands.map((c) => c.issueIdentifier))]
+  const matchedIssues = await repository.resolveIssuesByIdentifiers(
+    connection.tenantId,
+    identifiers
+  )
+
+  let executed = 0
+  for (const cmd of commands) {
+    const issue = matchedIssues.get(cmd.issueIdentifier)
+    if (!issue || !issue.projectId) continue
+
+    const config = await repository.getProjectGitHubConfig(
+      connection.tenantId,
+      issue.projectId
+    )
+    if (!config?.smartCommitsEnabled) continue
+
+    const claimed = await repository.claimSmartCommitExecution({
+      id: generateId('smartCommitExecution'),
+      tenantId: connection.tenantId,
+      commitSha: commit.id,
+      issueId: issue.id,
+      command: cmd.action,
+      createdAt: toDbUnixSeconds(nowUnixSeconds()),
+    })
+    if (!claimed) continue
+
+    if (cmd.action === 'comment') {
+      await comments.create(
+        organizationId,
+        issue.id,
+        { authorUserId: userId, body: cmd.text },
+        { type: 'user', id: userId }
+      )
+      executed++
+    } else if (cmd.action === 'time') {
+      const endedAt = nowUnixSeconds()
+      const startedAt = Math.max(0, endedAt - cmd.minutes * 60)
+      await time.createTimeEntry(organizationId, {
+        projectId: issue.projectId,
+        issueId: issue.id,
+        userId,
+        startedAt,
+        endedAt,
+        durationMinutes: cmd.minutes,
+        note: `Logged via commit ${commit.id.slice(0, 7)}`,
+      })
+      executed++
+    } else if (cmd.action === 'done') {
+      await issues.update(
+        organizationId,
+        issue.id,
+        {
+          status: 'done',
+          actorUserId: userId,
+          actor: { type: 'user', id: userId },
+        },
+        {
+          organizationId,
+          actor: { type: 'user', id: userId },
+        }
+      )
+      executed++
+    }
+  }
+
+  return executed
+}
+
+export function sanitizePullRequestTitleForIssue(
+  title: string | null | undefined,
+  prNumber: number
+): string {
+  const cleaned = (title ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\b[A-Za-z0-9_-]+-NEW\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
+  return cleaned || `PR #${prNumber}`
+}
+
+/**
+ * Handles `{TEAM}-NEW` tokens in PR body: when enabled on the Project's GitHub
+ * config (`teamNewEnabled`), creates an Issue from the sanitized PR title and
+ * links the PR as `closing` (`referenceSource: 'team-new'`). Idempotent per PR.
+ */
+export async function processTeamNewForPullRequest(
+  connection: { tenantId: string; repositoryId: string; fullName: string },
+  pullRequest: {
+    number: number
+    url: string
+    title?: string | null
+    state?: 'open' | 'closed' | 'merged'
+    draft?: boolean
+    codePullRequestId?: string
+    teamNewKeys?: readonly string[]
+  }
+): Promise<number> {
+  const keys = pullRequest.teamNewKeys ?? []
+  if (keys.length === 0) return 0
+  const prefix = `https://github.com/${connection.fullName}/`
+  if (!pullRequest.url.startsWith(prefix)) return 0
+
+  const organizationId = await tenants.resolveOrganizationId(
+    connection.tenantId
+  )
+  if (!organizationId) return 0
+
+  const externalId = String(pullRequest.number)
+  let createdCount = 0
+
+  for (const rawKey of keys) {
+    const scope = await repository.resolveTeamNewScope(
+      connection.tenantId,
+      rawKey
+    )
+    if (!scope) continue
+
+    const config = await repository.getProjectGitHubConfig(
+      connection.tenantId,
+      scope.projectId
+    )
+    if (!config?.teamNewEnabled) continue
+
+    const alreadyLinked = await repository.hasTeamNewPullRequestLink({
+      tenantId: connection.tenantId,
+      repositoryId: connection.repositoryId,
+      externalId,
+      projectId: scope.projectId,
+      teamId: scope.teamId,
+    })
+    if (alreadyLinked) continue
+
+    const issueTitle = sanitizePullRequestTitleForIssue(
+      pullRequest.title,
+      pullRequest.number
+    )
+    const created = await issues.create(
+      organizationId,
+      {
+        title: issueTitle,
+        projectId: scope.projectId,
+        ...(scope.teamId ? { teamId: scope.teamId } : {}),
+      },
+      {
+        organizationId,
+        actor: { type: 'system', id: 'integration:github' },
+      }
+    )
+    if (!created.data) continue
+
+    const now = toDbUnixSeconds(nowUnixSeconds())
+    await repository.upsertGitHub(
+      {
+        id: generateId('developmentLink'),
+        tenantId: connection.tenantId,
+        workItemId: created.data.id,
+        kind: 'pull-request',
+        url: pullRequest.url,
+        externalId,
+        label: pullRequest.title ?? `PR #${pullRequest.number}`,
+        state: pullRequest.state ?? 'open',
+        runId: null,
+        executionId: null,
+        repositoryId: connection.repositoryId,
+        ...(pullRequest.codePullRequestId
+          ? { codePullRequestId: pullRequest.codePullRequestId }
+          : {}),
+        tier: 'closing',
+        referenceSource: 'team-new',
+        metadata: {
+          source: 'github-webhook',
+          ...(pullRequest.draft !== undefined
+            ? { draft: pullRequest.draft }
+            : {}),
+        },
+        createdAt: now,
+        updatedAt: now,
+      },
+      organizationId
+    )
+    createdCount++
+  }
+
+  return createdCount
 }

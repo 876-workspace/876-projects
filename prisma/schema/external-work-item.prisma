@@ -110,6 +110,10 @@ model GitHubProjectConfig {
   allowMergeFromProjects       Boolean @default(false) @map("allow_merge_from_projects")
   /// Off by default. When on, merge readiness also needs 876 verification (never GitHub evidence).
   requireVerificationForMerge Boolean @default(false) @map("require_verification_for_merge")
+  /// Off by default. Smart commits parse structured commands (#comment, #time, #done) from commit messages on default branch.
+  smartCommitsEnabled Boolean @default(false) @map("smart_commits_enabled")
+  /// Off by default. {TEAM}-NEW in PR body creates a linked Issue in that Team's Project.
+  teamNewEnabled Boolean @default(false) @map("team_new_enabled")
   updatedAt           BigInt  @map("updated_at")
   tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

@@ -11,6 +11,7 @@ describe('buildProjectTabs', () => {
     )
     expect(tabs.filter((tab) => tab.overflow).map((tab) => tab.label)).toEqual([
       'Updates',
+      'Releases',
       'Posts',
       'Activity',
       'Gantt',

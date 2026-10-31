@@ -19,7 +19,11 @@ export function groupDevelopmentLinks(links: readonly DevelopmentLink[]) {
   return GROUPS.map((group) => ({
     ...group,
     links: links
-      .filter((link) => link.kind === group.kind)
+      .filter((link) =>
+        group.kind === 'deploy'
+          ? link.kind === 'deploy' || link.kind === 'deployment'
+          : link.kind === group.kind
+      )
       .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt),
   })).filter((group) => group.links.length > 0)
 }

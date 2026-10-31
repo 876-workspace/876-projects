@@ -608,3 +608,247 @@ export async function listCodePullRequestIds(
     row.codePullRequestId ? [row.codePullRequestId] : []
   )
 }
+
+const TERMINAL_DEPLOYMENT_STATES = new Set([
+  'success',
+  'succeeded',
+  'failure',
+  'failed',
+  'error',
+  'inactive',
+])
+
+const PENDING_DEPLOYMENT_STATES = new Set([
+  'pending',
+  'queued',
+  'in_progress',
+  'waiting',
+])
+
+export async function upsertDeploymentLinksForSha(params: {
+  idFactory: () => string
+  tenantId: string
+  repositoryId: string
+  fullName: string
+  deploymentId: string
+  sha: string
+  environment: string
+  state: string
+  provider: string | null
+  url: string | null
+  observedAt: number
+  now: bigint
+}): Promise<number> {
+  const prs = await prisma.codePullRequest.findMany({
+    where: {
+      tenantId: params.tenantId,
+      repositoryId: params.repositoryId,
+      OR: [{ headSha: params.sha }, { mergeCommitSha: params.sha }],
+    },
+    select: { id: true },
+    take: 20,
+  })
+  if (prs.length === 0) return 0
+
+  const prIds = prs.map((pr) => pr.id)
+  const prLinks = await prisma.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId: params.tenantId,
+      kind: 'pull-request',
+      codePullRequestId: { in: prIds },
+    },
+    select: { workItemId: true, codePullRequestId: true },
+    take: 100,
+  })
+  if (prLinks.length === 0) return 0
+
+  // Deduplicate by workItemId
+  const byWorkItem = new Map<string, string | null>()
+  for (const link of prLinks) {
+    if (!byWorkItem.has(link.workItemId)) {
+      byWorkItem.set(link.workItemId, link.codePullRequestId)
+    }
+  }
+
+  const externalId = `${params.repositoryId}:${params.environment}`
+  const fallbackUrl = `https://github.com/${params.fullName}/commit/${params.sha}`
+  let upserted = 0
+
+  for (const [workItemId, codePullRequestId] of byWorkItem.entries()) {
+    await prisma.$transaction(async (tx) => {
+      const key = {
+        workItemId,
+        kind: 'deployment',
+        externalId,
+      }
+      const existing = await tx.workItemDevelopmentLink.findUnique({
+        where: { workItemId_kind_externalId: key },
+      })
+      const existingMeta = toMetadataRecord(existing?.metadata ?? null)
+      const existingObservedAt =
+        typeof existingMeta?.observedAt === 'number'
+          ? existingMeta.observedAt
+          : null
+
+      if (existingObservedAt !== null) {
+        if (existingObservedAt > params.observedAt) return
+        if (
+          existingObservedAt === params.observedAt &&
+          PENDING_DEPLOYMENT_STATES.has(params.state) &&
+          existing?.state &&
+          TERMINAL_DEPLOYMENT_STATES.has(existing.state)
+        ) {
+          return
+        }
+      }
+
+      const resolvedUrl =
+        params.url ??
+        (typeof existingMeta?.url === 'string' ? existingMeta.url : null) ??
+        existing?.url ??
+        fallbackUrl
+
+      const metadata = {
+        environment: params.environment,
+        status: params.state,
+        url: params.url ?? (typeof existingMeta?.url === 'string' ? existingMeta.url : null),
+        sha: params.sha,
+        deploymentId: params.deploymentId,
+        provider: params.provider,
+        observedAt: params.observedAt,
+      }
+
+      await tx.workItemDevelopmentLink.upsert({
+        where: { workItemId_kind_externalId: key },
+        create: {
+          id: params.idFactory(),
+          tenantId: params.tenantId,
+          workItemId,
+          kind: 'deployment',
+          url: resolvedUrl,
+          label: params.environment,
+          externalId,
+          state: params.state,
+          runId: null,
+          executionId: null,
+          repositoryId: params.repositoryId,
+          codePullRequestId,
+          tier: null,
+          referenceSource: 'github-deployment',
+          metadata: toInputJson(metadata),
+          createdAt: params.now,
+          updatedAt: params.now,
+        },
+        update: {
+          url: resolvedUrl,
+          label: params.environment,
+          state: params.state,
+          repositoryId: params.repositoryId,
+          ...(codePullRequestId ? { codePullRequestId } : {}),
+          metadata: toInputJson(metadata),
+          updatedAt: params.now,
+        },
+      })
+      upserted++
+    })
+  }
+
+  return upserted
+}
+
+export async function getProjectGitHubConfig(
+  tenantId: string,
+  projectId: string
+) {
+  return prisma.gitHubProjectConfig.findFirst({
+    where: { tenantId, projectId },
+  })
+}
+
+export async function claimSmartCommitExecution(params: {
+  id: string
+  tenantId: string
+  commitSha: string
+  issueId: string
+  command: string
+  createdAt: bigint
+}): Promise<boolean> {
+  const result = await prisma.gitHubSmartCommitExecution.createMany({
+    data: [params],
+    skipDuplicates: true,
+  })
+  return result.count === 1
+}
+
+export async function findAuthorUserIdByGitHubId(
+  tenantId: string,
+  githubUserId: string
+): Promise<string | null> {
+  const link = await prisma.gitHubUserLink.findUnique({
+    where: { tenantId_githubUserId: { tenantId, githubUserId } },
+    select: { userId: true },
+  })
+  return link?.userId ?? null
+}
+
+export async function resolveTeamNewScope(
+  tenantId: string,
+  key: string
+): Promise<{ projectId: string; teamId: string | null } | null> {
+  const normalizedKey = key.trim().toUpperCase()
+  const team = await prisma.team.findFirst({
+    where: {
+      tenantId,
+      key: { equals: normalizedKey, mode: 'insensitive' },
+      status: 'active',
+    },
+    select: {
+      id: true,
+      projectTeams: {
+        select: { projectId: true },
+        orderBy: { createdAt: 'asc' },
+        take: 1,
+      },
+    },
+  })
+  if (team && team.projectTeams[0]?.projectId) {
+    return { projectId: team.projectTeams[0].projectId, teamId: team.id }
+  }
+
+  const project = await prisma.project.findFirst({
+    where: {
+      tenantId,
+      key: { equals: normalizedKey, mode: 'insensitive' },
+      archivedAt: null,
+    },
+    select: { id: true },
+  })
+  if (project) {
+    return { projectId: project.id, teamId: team?.id ?? null }
+  }
+
+  return null
+}
+
+export async function hasTeamNewPullRequestLink(params: {
+  tenantId: string
+  repositoryId: string
+  externalId: string
+  projectId: string
+  teamId: string | null
+}): Promise<boolean> {
+  const existing = await prisma.workItemDevelopmentLink.findFirst({
+    where: {
+      tenantId: params.tenantId,
+      repositoryId: params.repositoryId,
+      kind: 'pull-request',
+      externalId: params.externalId,
+      referenceSource: 'team-new',
+      workItem: params.teamId
+        ? { teamId: params.teamId }
+        : { projectId: params.projectId },
+    },
+    select: { id: true },
+  })
+  return Boolean(existing)
+}

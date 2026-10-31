@@ -30,6 +30,8 @@ function toQueryString(params?: ListIssuesQuery): string {
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)
   if (params.goalId) search.set('goalId', params.goalId)
+  if (params.cycleId) search.set('cycleId', params.cycleId)
+  if (params.releaseId) search.set('releaseId', params.releaseId)
   if (params.workKind) {
     const val = Array.isArray(params.workKind)
       ? params.workKind.join(',')

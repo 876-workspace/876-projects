@@ -12,6 +12,8 @@ export type ListIssuesOptions = {
   project?: string
   team?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
   typeKey?: string
   workKind?: string[]
   statusIds?: string[]
@@ -38,6 +40,8 @@ export type CountIssuesOptions = {
   project?: string
   team?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
   typeKey?: string
   workKind?: string[]
   statusIds?: string[]
@@ -72,6 +76,7 @@ export type CreateIssueParams = {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -120,6 +125,7 @@ export type UpdateIssueParams = {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -219,6 +225,8 @@ export function buildWhereClause(
     project?: string
     team?: string
     goalId?: string
+  cycleId?: string
+  releaseId?: string
     typeKey?: string
     workKind?: string[]
     statusIds?: string[]
@@ -272,6 +280,8 @@ export function buildWhereClause(
   if (options.status && options.status.length > 0)
     where.status = { in: options.status }
   if (options.goalId) where.goalId = options.goalId
+  if (options.cycleId) where.cycleId = options.cycleId
+  if (options.releaseId) where.releaseId = options.releaseId
   if (options.typeKey) where.typeKey = options.typeKey
   if (options.workKind && options.workKind.length > 0)
     where.workKind = { in: options.workKind }

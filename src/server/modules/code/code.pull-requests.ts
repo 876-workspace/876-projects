@@ -2,6 +2,7 @@ import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   attachCodePullRequestToLinks,
   emitPullRequestTriggers,
+  linkDeploymentToPullRequestIssues,
   linkGitHubDevelopmentObject,
   type DevelopmentReference,
   SignedMergeRepositoryMismatchError,
@@ -152,18 +153,24 @@ export async function recordCheck(
   return rows
 }
 
-export function recordDeployment(
+export async function recordDeployment(
   connection: PullRequestConnection,
   deployment: StoredDeployment
 ) {
-  return repository.applyPreview(connection.tenantId, connection.repositoryId, {
-    headSha: deployment.sha,
-    provider: deployment.provider,
-    environment: deployment.environment,
-    url: deployment.url,
-    state: deployment.state,
-    at: deployment.updatedAt ?? nowUnixSeconds(),
-  })
+  const updated = await repository.applyPreview(
+    connection.tenantId,
+    connection.repositoryId,
+    {
+      headSha: deployment.sha,
+      provider: deployment.provider,
+      environment: deployment.environment,
+      url: deployment.url,
+      state: deployment.state,
+      at: deployment.updatedAt ?? nowUnixSeconds(),
+    }
+  )
+  await linkDeploymentToPullRequestIssues(connection, deployment)
+  return updated
 }
 
 export function recordComment(

@@ -27,6 +27,7 @@ export * from './doc-generator-contracts.js'
 export * from './delivery-provenance-types.js'
 export * from './issue-delivery-projection.js'
 export * from './runtime-contracts.js'
+export * from './resources/releases.js'
 export {
   deletedSchema,
   ISSUE_STATUSES,
@@ -500,6 +501,12 @@ export type {
   CycleList,
   CycleProgress,
   CycleThroughput,
+  Release,
+  ReleaseList,
+  CreateReleaseInput,
+  UpdateReleaseInput,
+  ListReleasesQuery,
+  ReleaseStatus,
   WorkBreakdown,
   WorkBreakdownIssue,
   WorkBreakdownTaskList,

@@ -51,6 +51,8 @@ export function serializeConfig(
     cancelClosesPullRequests?: boolean
     allowMergeFromProjects: boolean
     requireVerificationForMerge: boolean
+    smartCommitsEnabled?: boolean
+    teamNewEnabled?: boolean
   }
 ) {
   return githubProjectConfigSchema.parse({
@@ -65,5 +67,7 @@ export function serializeConfig(
     cancelClosesPullRequests: row?.cancelClosesPullRequests ?? false,
     allowMergeFromProjects: row?.allowMergeFromProjects ?? false,
     requireVerificationForMerge: row?.requireVerificationForMerge ?? false,
+    smartCommitsEnabled: row?.smartCommitsEnabled ?? false,
+    teamNewEnabled: row?.teamNewEnabled ?? false,
   })
 }

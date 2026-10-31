@@ -470,6 +470,9 @@ function conditionToWhere(
       return selectWhere('goalId', operator, value, true)
     case 'cycle':
       return selectWhere('cycleId', operator, value, true)
+    case 'release':
+    case 'releaseId':
+      return selectWhere('releaseId', operator, value, true)
     case 'type':
       return typeWhere(operator, value)
     case 'label':

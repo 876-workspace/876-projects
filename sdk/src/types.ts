@@ -646,6 +646,7 @@ export const issueSchema = z.object({
   goal: goalSchema.nullable(),
   taskListId: z.string().nullable(),
   cycleId: z.string().nullable(),
+  releaseId: z.string().nullable().optional(),
   customFields: z.array(customFieldValueSchema),
   priority: issuePrioritySchema,
   assigneeUserId: z.string().nullable(),
@@ -680,6 +681,7 @@ export const DEVELOPMENT_LINK_KINDS = [
   'pull-request',
   'commit',
   'deploy',
+  'deployment',
 ] as const
 export const developmentLinkKindSchema = z.enum(DEVELOPMENT_LINK_KINDS)
 export const DEVELOPMENT_LINK_STATES = [
@@ -1373,6 +1375,8 @@ export interface ListIssuesQuery {
   project?: string
   teamId?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
   workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
@@ -1400,9 +1404,12 @@ export interface CreateIssueInput {
   status?: WorkflowStateKey
   typeKey?: string
   workKind?: WorkKind | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1427,9 +1434,12 @@ export interface UpdateIssueInput {
   status?: WorkflowStateKey
   typeKey?: string
   workKind?: WorkKind | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1680,7 +1690,9 @@ export interface TaskListListParams {
 export interface CreateTaskListInput {
   name: string
   description?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   ownerUserId?: string | null
   startDate?: number | null
   targetDate?: number | null
@@ -1691,7 +1703,9 @@ export interface CreateTaskListInput {
 export interface UpdateTaskListInput {
   name?: string
   description?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   ownerUserId?: string | null
   startDate?: number | null
   targetDate?: number | null
@@ -2058,7 +2072,9 @@ export interface ListEventsQuery {
 
 export interface CreateEventInput {
   projectId: string
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   issueId?: string | null
   kind?: EventKind
   title: string
@@ -2073,7 +2089,9 @@ export interface CreateEventInput {
 }
 
 export interface UpdateEventInput {
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   issueId?: string | null
   kind?: EventKind
   title?: string
@@ -2097,7 +2115,9 @@ export interface RespondEventAttendeeInput {
 
 export interface CreateReminderInput {
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   eventId?: string | null
   remindAt?: number | null
   offsetMinutesBeforeDue?: number | null
@@ -2109,7 +2129,9 @@ export interface CreateReminderInput {
 
 export interface UpdateReminderInput {
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   eventId?: string | null
   remindAt?: number | null
   offsetMinutesBeforeDue?: number | null
@@ -2265,7 +2287,9 @@ export interface CreateTimeEntryInput {
   userId: string
   projectId: string
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   taskListId?: string | null
   startedAt: number
   endedAt: number
@@ -2278,7 +2302,9 @@ export interface CreateTimeEntryInput {
 export interface UpdateTimeEntryInput {
   projectId?: string
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   taskListId?: string | null
   startedAt?: number
   endedAt?: number | null
@@ -2291,7 +2317,9 @@ export interface StartTimerInput {
   userId: string
   projectId: string
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   taskListId?: string | null
   note?: string | null
   billable?: boolean
@@ -2472,7 +2500,9 @@ export interface PutProjectBillingInput {
 
 export interface CreateBudgetInput {
   scope: BudgetScope
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   userId?: string | null
   amountMinor?: number | null
   hours?: number | null
@@ -2487,7 +2517,9 @@ export interface UpdateBudgetInput {
   thresholdPercent?: number
   periodStart?: number | null
   periodEnd?: number | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   userId?: string | null
 }
 
@@ -3131,7 +3163,9 @@ export interface CreateAttachmentLinkInput {
   url: string
   name?: string
   issueId?: string | null
-  goalId?: string | null
+  goalId?: string
+  cycleId?: string
+  releaseId?: string | null
   createdBy?: string
 }
 

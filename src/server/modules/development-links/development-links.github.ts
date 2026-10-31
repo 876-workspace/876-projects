@@ -19,6 +19,7 @@ export const mergedPullRequestSchema = z.object({
     title: z.string().optional(),
     body: z.string().nullable().optional(),
     references: referencesSchema.optional(),
+    teamNewKeys: z.array(z.string()).max(20).optional(),
     draft: z.boolean().optional(),
     merge_commit_sha: shaSchema,
     head: z.object({ sha: shaSchema, ref: z.string().optional() }),

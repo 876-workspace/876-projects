@@ -50,16 +50,58 @@ export async function registerInstallation(
 }
 export const getConfig = (tenantId: string, projectId: string) =>
   prisma.gitHubProjectConfig.findFirst({ where: { tenantId, projectId } })
-export const saveConfig = (
+export async function saveConfig(
   tenantId: string,
   projectId: string,
-  input: GitHubConfigInput
-) =>
-  prisma.gitHubProjectConfig.upsert({
-    where: { projectId },
-    create: { tenantId, projectId, ...input, updatedAt: now() },
-    update: { ...input, updatedAt: now() },
+  input: GitHubConfigInput,
+  actorUserId?: string
+) {
+  const { actorUserId: inputActorUserId, ...configFields } = input
+  const resolvedActor = actorUserId ?? inputActorUserId
+  return prisma.$transaction(async (tx) => {
+    const previous = await tx.gitHubProjectConfig.findFirst({
+      where: { tenantId, projectId },
+    })
+    const row = await tx.gitHubProjectConfig.upsert({
+      where: { projectId },
+      create: { tenantId, projectId, ...configFields, updatedAt: now() },
+      update: { ...configFields, updatedAt: now() },
+    })
+    const prevAllowMerge = previous?.allowMergeFromProjects ?? false
+    const prevRequireVerification =
+      previous?.requireVerificationForMerge ?? false
+    const nextAllowMerge = row.allowMergeFromProjects ?? false
+    const nextRequireVerification = row.requireVerificationForMerge ?? false
+    const mergeSettingsChanged =
+      prevAllowMerge !== nextAllowMerge ||
+      prevRequireVerification !== nextRequireVerification
+
+    if (mergeSettingsChanged || resolvedActor) {
+      await tx.activityEvent.create({
+        data: {
+          id: generateId('activityEvent'),
+          tenantId,
+          actorType: resolvedActor ? 'user' : 'system',
+          actorId: resolvedActor ?? null,
+          entityType: 'project',
+          entityId: projectId,
+          eventType: mergeSettingsChanged
+            ? 'project.github_merge_settings_changed'
+            : 'project.github_config_changed',
+          metadata: {
+            projectId,
+            allowMergeFromProjects: nextAllowMerge,
+            previousAllowMergeFromProjects: prevAllowMerge,
+            requireVerificationForMerge: nextRequireVerification,
+            previousRequireVerificationForMerge: prevRequireVerification,
+          },
+          createdAt: now(),
+        },
+      })
+    }
+    return row
   })
+}
 export async function saveConnection(
   tenantId: string,
   repositoryId: string,

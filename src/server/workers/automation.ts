@@ -76,7 +76,6 @@ function issueMutationContext(ctx: AutomationActionContext) {
     ...(ctx.actor ? { actor: ctx.actor } : {}),
     automationRuleId: ctx.ruleId,
     causationDepth: ctx.causationDepth,
-    permissions: [] as string[],
   }
 }
 

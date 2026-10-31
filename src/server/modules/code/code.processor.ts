@@ -2,8 +2,10 @@ import { isProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { GitHubProviderError } from '../../providers/github/github-issues.js'
 import {
+  executeSmartCommitsForPush,
   linkGitHubDevelopmentObject,
   mergedPullRequestSchema,
+  processTeamNewForPullRequest,
   SignedMergeRepositoryMismatchError,
 } from '../development-links/index.js'
 import {
@@ -83,10 +85,21 @@ async function processPullRequestUpdated(receipt: Receipt) {
     const action = changed.data.action
     if (snapshot) {
       try {
-        await recordPullRequest(connection, snapshot, {
+        const { row } = await recordPullRequest(connection, snapshot, {
           references: pr.references,
           deliveryId: receipt.deliveryId,
         })
+        if (pr.teamNewKeys?.length) {
+          await processTeamNewForPullRequest(connection, {
+            number: pr.number,
+            url: row.url,
+            title: row.title ?? pr.title,
+            state: row.state as 'open' | 'closed' | 'merged',
+            draft: row.draft,
+            codePullRequestId: row.id,
+            teamNewKeys: pr.teamNewKeys,
+          })
+        }
       } catch (error) {
         if (!(error instanceof SignedMergeRepositoryMismatchError)) throw error
         skipMismatch(connection)
@@ -105,6 +118,16 @@ async function processPullRequestUpdated(receipt: Receipt) {
       draft: pr.draft,
       deliveryId: receipt.deliveryId,
     })
+    if (pr.teamNewKeys?.length) {
+      await processTeamNewForPullRequest(connection, {
+        number: pr.number,
+        url: pr.html_url,
+        title: pr.title,
+        state: action === 'closed' ? 'closed' : 'open',
+        draft: pr.draft,
+        teamNewKeys: pr.teamNewKeys,
+      })
+    }
   }
 }
 
@@ -129,6 +152,10 @@ async function processPush(receipt: Receipt) {
         ? {}
         : { triggerOnCreate: 'development.branch.created' as const }),
     })
+    const isDefaultBranchPush =
+      !parsed.data.deleted &&
+      Boolean(connection.defaultBranch) &&
+      branch === connection.defaultBranch
     for (const commit of parsed.data.commits ?? []) {
       if (!/^[a-f0-9]{40,64}$/i.test(commit.id)) continue
       await linkGitHubDevelopmentObject(connection, {
@@ -141,10 +168,17 @@ async function processPush(receipt: Receipt) {
         deliveryId: receipt.deliveryId,
         // Only a commit that reaches the default branch can complete work, and
         // only through a closing word; the rule engine checks the tier.
-        ...(!parsed.data.deleted && branch === connection.defaultBranch
+        ...(isDefaultBranchPush
           ? { triggerOnCreate: 'development.commit.default-branch' as const }
           : {}),
       })
+      if (isDefaultBranchPush && commit.smartCommands?.length) {
+        await executeSmartCommitsForPush(connection, {
+          id: commit.id,
+          authorGithubUserId: commit.authorGithubUserId,
+          smartCommands: commit.smartCommands,
+        })
+      }
     }
   }
 }

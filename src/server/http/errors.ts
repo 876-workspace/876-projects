@@ -249,6 +249,18 @@ export const PROJECTS_ERRORS = {
     message: 'Another project already uses that name.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/release-not-found': {
+    message: 'The release could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/release-name-taken': {
+    message: 'Another release in this project already uses that name.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-project-mismatch': {
+    message: 'The release does not belong to the issue project.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/invalid-project-key': {
     message: 'A project key must be 2 to 10 uppercase letters or digits.',
     httpStatus: 400 as HttpStatusCode,

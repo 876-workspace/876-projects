@@ -169,6 +169,8 @@ export const ENTITY_PREFIXES = {
   savedView: 'view_',
   initiative: 'ini_',
   initiativeProject: 'inip_',
+  release: 'rel_',
+  smartCommitExecution: 'ghsce_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

@@ -6,6 +6,11 @@ import {
   referencesFromCommit,
   referencesSchema,
 } from '../development-links/magic-words.js'
+import {
+  parseSmartCommitCommands,
+  smartCommitCommandsSchema,
+} from '../development-links/smart-commits.js'
+import { extractTeamNewKeys } from '../development-links/team-new.js'
 import { pullRequestChangeSchema } from '../external-work-items/index.js'
 import {
   envelopeSchema,
@@ -48,11 +53,14 @@ function withoutRawText<T extends { pull_request: { body?: string | null } }>(
   const { body, ...pullRequest } = event.pull_request
   // The body is parsed once, here, and only {identifier, tier, source} survives.
   const references = referencesFromBody(body)
+  const teamNewKeys = extractTeamNewKeys(body)
   return {
     ...event,
-    pull_request: references.length
-      ? { ...pullRequest, references }
-      : pullRequest,
+    pull_request: {
+      ...pullRequest,
+      ...(references.length ? { references } : {}),
+      ...(teamNewKeys.length ? { teamNewKeys } : {}),
+    },
   }
 }
 
@@ -65,6 +73,11 @@ const pushEventSchema = envelopeSchema.extend({
   ref: z.string().regex(/^refs\/heads\/.{1,255}$/),
   deleted: z.boolean(),
   created: z.boolean().optional(),
+  sender: z
+    .object({
+      id: z.number().int().positive().refine(Number.isSafeInteger).optional(),
+    })
+    .optional(),
   commits: z
     .array(
       z.object({
@@ -75,6 +88,18 @@ const pushEventSchema = envelopeSchema.extend({
         message: z.string().optional(),
         title: z.string().max(200).optional(),
         references: referencesSchema.optional(),
+        smartCommands: smartCommitCommandsSchema.optional(),
+        authorGithubUserId: z.string().nullable().optional(),
+        author: z
+          .object({
+            id: z
+              .number()
+              .int()
+              .positive()
+              .refine(Number.isSafeInteger)
+              .optional(),
+          })
+          .optional(),
       })
     )
     .max(100)
@@ -124,18 +149,30 @@ export async function ingestGitHubEvent(
   if (event === 'push') {
     const parsed = pushEventSchema.safeParse(payload)
     if (!parsed.success) return 'invalid'
+    const senderGithubUserId = parsed.data.sender?.id
+      ? String(parsed.data.sender.id)
+      : null
+    const { sender: _sender, ...restPush } = parsed.data
     await repository.enqueueWebhook(
       deliveryId,
       ...ids(parsed.data),
       parsed.data.ref.slice('refs/heads/'.length),
       json({
-        ...parsed.data,
-        commits: parsed.data.commits?.map((commit) => ({
-          id: commit.id,
-          url: commit.url,
-          title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
-          references: referencesFromCommit(commit.message),
-        })),
+        ...restPush,
+        commits: parsed.data.commits?.map((commit) => {
+          const smartCommands = parseSmartCommitCommands(commit.message ?? '')
+          const authorGithubUserId =
+            commit.authorGithubUserId ??
+            (commit.author?.id ? String(commit.author.id) : senderGithubUserId)
+          return {
+            id: commit.id,
+            url: commit.url,
+            title: (commit.message ?? '').split('\n', 1)[0]?.slice(0, 200),
+            references: referencesFromCommit(commit.message),
+            ...(smartCommands.length > 0 ? { smartCommands } : {}),
+            ...(authorGithubUserId ? { authorGithubUserId } : {}),
+          }
+        }),
       }),
       'push-updated'
     )

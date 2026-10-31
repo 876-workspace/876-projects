@@ -223,7 +223,8 @@ export function extractDeployment(
   const preview = status.environment_url
     ? classifyPreviewUrl(status.environment_url)
     : null
-  if (!preview && status.state !== 'inactive') return undefined
+  if (status.environment_url && !preview && status.state !== 'inactive')
+    return undefined
   return {
     deploymentId: String(deployment.id),
     sha: deployment.sha,
