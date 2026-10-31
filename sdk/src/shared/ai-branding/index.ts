@@ -30,3 +30,5 @@ export type {
   HarnessEntry,
   ModelFamily,
 } from './types.js'
+export { parseModelId } from './model-id.js'
+export type { ParsedModelId } from './model-id.js'
