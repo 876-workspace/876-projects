@@ -21,6 +21,7 @@ import {
   verifyGitHubWebhook,
 } from './code.ingress.js'
 import { processPendingWebhooks } from './code.processor.js'
+import * as delivery from './code.delivery.js'
 import * as repository from './code.repository.js'
 import * as service from './code.service.js'
 import * as userLinks from './code.user-links.js'
@@ -84,6 +85,10 @@ const reconcileParams = orgParams.extend({
   repositoryId: z.string().min(1),
   number: z.coerce.number().int().positive(),
 })
+const mergeBodySchema = z.strictObject({
+  expectedHeadSha: z.string().regex(/^[a-f0-9]{40,64}$/),
+  method: z.enum(['merge', 'squash', 'rebase']).optional(),
+})
 const linkParams = orgParams.extend({ id: z.string().min(1) })
 const actor = (res: Response, supplied?: string) =>
   getSessionUserId(res) ?? supplied ?? 'system'
@@ -107,7 +112,10 @@ export function createCodeRouter() {
       const p = issueParams.parse(req.params)
       return sendProjectsList(
         res,
-        await service.listIssuePullRequests(p.organizationId, p.issueRef),
+        await delivery.listIssuePullRequestSummaries(
+          p.organizationId,
+          p.issueRef
+        ),
         req.originalUrl
       )
     }
@@ -135,6 +143,41 @@ export function createCodeRouter() {
           p.organizationId,
           p.repositoryId,
           p.number
+        )
+      )
+    }
+  )
+  router.get(
+    '/code/repositories/:repositoryId/pull-requests/:number/files',
+    read,
+    async (req: Request, res: Response) => {
+      const p = reconcileParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await delivery.listPullRequestFiles(
+          p.organizationId,
+          p.repositoryId,
+          p.number
+        )
+      )
+    }
+  )
+  router.post(
+    '/code/repositories/:repositoryId/pull-requests/:number/merge',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.edit',
+    }),
+    async (req: Request, res: Response) => {
+      const p = reconcileParams.parse(req.params)
+      const body = mergeBodySchema.parse(req.body)
+      return sendProjectsResult(
+        res,
+        await delivery.mergePullRequest(
+          p.organizationId,
+          p.repositoryId,
+          p.number,
+          { actorUserId: getSessionUserId(res), ...body }
         )
       )
     }

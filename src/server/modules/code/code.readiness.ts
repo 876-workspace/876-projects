@@ -39,19 +39,14 @@ export type ReadinessInput = {
   verification: { state: VerificationState }
 }
 
-type NamedCheck = { name: string; state?: string }
+type NamedCheck = { name: string; status?: string }
 
-function namedChecks(unresolved: unknown, state: 'PENDING' | 'FAILING') {
+/** `checksDetail` rows carry `status: 'failing' | 'pending'`. */
+function namedChecks(unresolved: unknown, status: 'pending' | 'failing') {
   if (!Array.isArray(unresolved)) return []
   return (unresolved as NamedCheck[])
-    .filter(
-      (check) =>
-        typeof check?.name === 'string' &&
-        (check.state === undefined ||
-          check.state === state ||
-          (state === 'FAILING' && check.state === 'CANCELLED'))
-    )
-    .map((check) => check.name)
+    .filter((c) => typeof c?.name === 'string' && c.status === status)
+    .map((c) => c.name)
 }
 
 const list = (names: string[], max = 3) =>
@@ -100,7 +95,7 @@ export function computeMergeReadiness(input: ReadinessInput): MergeReadiness {
       'Check results belong to an earlier commit. Wait for checks on the latest commit.'
     )
   else if (input.checksState === 'PENDING' || input.checks.pending > 0) {
-    const names = namedChecks(input.checks.unresolved, 'PENDING')
+    const names = namedChecks(input.checks.unresolved, 'pending')
     block(
       'checks-pending',
       names.length
@@ -108,7 +103,7 @@ export function computeMergeReadiness(input: ReadinessInput): MergeReadiness {
         : `${input.checks.pending || 'Some'} check${input.checks.pending === 1 ? ' is' : 's are'} still running.`
     )
   } else if (input.checksState === 'FAILING' || input.checks.failed > 0) {
-    const names = namedChecks(input.checks.unresolved, 'FAILING')
+    const names = namedChecks(input.checks.unresolved, 'failing')
     const message = names.length
       ? `${names.length === 1 ? 'Check' : 'Checks'} failing: ${list(names)}.`
       : `${input.checks.failed || 'Some'} check${input.checks.failed === 1 ? ' is' : 's are'} failing.`

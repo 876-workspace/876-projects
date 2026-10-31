@@ -31,7 +31,11 @@ describe('computeMergeReadiness', () => {
     ['dirty', { mergeableState: 'dirty' }, ['conflicts']],
     ['behind', { mergeableState: 'behind' }, ['behind']],
     ['unknown', { mergeableState: 'unknown' }, ['mergeability-unknown']],
-    ['null mergeable state', { mergeableState: null }, ['mergeability-unknown']],
+    [
+      'null mergeable state',
+      { mergeableState: null },
+      ['mergeability-unknown'],
+    ],
     [
       'checks pending',
       {
@@ -41,7 +45,7 @@ describe('computeMergeReadiness', () => {
           pending: 1,
           failed: 0,
           headSha: HEAD,
-          unresolved: [{ name: 'build', state: 'PENDING' }],
+          unresolved: [{ name: 'build', status: 'pending' }],
         },
       },
       ['checks-pending'],
@@ -56,7 +60,7 @@ describe('computeMergeReadiness', () => {
           pending: 0,
           failed: 1,
           headSha: HEAD,
-          unresolved: [{ name: 'lint', state: 'FAILING' }],
+          unresolved: [{ name: 'lint', status: 'failing' }],
         },
       },
       ['checks-failing'],
@@ -101,8 +105,16 @@ describe('computeMergeReadiness', () => {
       { mergeableState: 'blocked' },
       ['branch-protection'],
     ],
-    ['verification pending', { verification: { state: 'pending' } }, ['verification-pending']],
-    ['verification failed', { verification: { state: 'failed' } }, ['verification-failed']],
+    [
+      'verification pending',
+      { verification: { state: 'pending' } },
+      ['verification-pending'],
+    ],
+    [
+      'verification failed',
+      { verification: { state: 'failed' } },
+      ['verification-failed'],
+    ],
   ]
   it.each(table)('%s', (_name, over, expected) => {
     const result = computeMergeReadiness(base(over))
@@ -135,12 +147,29 @@ describe('computeMergeReadiness', () => {
           pending: 0,
           failed: 1,
           headSha: HEAD,
-          unresolved: [{ name: 'optional-e2e', state: 'FAILING' }],
+          unresolved: [{ name: 'optional-e2e', status: 'failing' }],
         },
       })
     )
     expect(result.state).toBe('ready')
     expect(result.warnings[0]?.message).toContain('optional-e2e')
+  })
+
+  it('names the failing check in the message', () => {
+    const r = computeMergeReadiness(
+      base({
+        mergeableState: 'blocked',
+        checksState: 'FAILING',
+        checks: {
+          total: 1,
+          pending: 0,
+          failed: 1,
+          headSha: HEAD,
+          unresolved: [{ name: 'lint', status: 'failing' }],
+        },
+      })
+    )
+    expect(r.blockers[0]?.message).toContain('lint')
   })
 
   it('names the reviewer and check', () => {
@@ -166,7 +195,12 @@ describe('computeMergeReadiness', () => {
       codes(
         base({
           reviewers: [
-            { login: 'bot[bot]', kind: 'user', bot: true, state: 'CHANGES_REQUESTED' },
+            {
+              login: 'bot[bot]',
+              kind: 'user',
+              bot: true,
+              state: 'CHANGES_REQUESTED',
+            },
           ],
         })
       )
