@@ -79,6 +79,7 @@ describe('GitHub Overview logic', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+    mocks.automationRuleFindMany.mockResolvedValue([])
   })
 
   it('computes missing app permissions and events accurately', () => {
@@ -166,6 +167,7 @@ describe('GitHub Overview logic', () => {
       lastReconcileAt: 100,
       pendingWebhooks: 0,
     })
+    expect(res.data?.automationRules).toBeDefined()
   })
 
   it('setRepositoryEnabled updates repository enabled state with tenant isolation', async () => {

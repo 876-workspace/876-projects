@@ -73,7 +73,7 @@ export async function getGitHubOverview(
 ): Promise<ServiceResult<Record<string, unknown>>> {
   const tid = await tenantId(organizationId)
   if (!tid) return { data: null, error: getError('projects/tenant-not-found') }
-  const [installations, connections, links, configs, lastSynced] =
+  const [installations, connections, links, configs, lastSynced, autoRules] =
     await Promise.all([
       prisma.gitHubWorkspaceInstallation.findMany({
         where: { tenantId: tid },
@@ -106,6 +106,15 @@ export async function getGitHubOverview(
       prisma.codePullRequest.aggregate({
         where: { tenantId: tid },
         _max: { lastSyncedAt: true },
+      }),
+      prisma.automationRule.findMany({
+        where: {
+          tenantId: tid,
+          deletedAt: null,
+          trigger: { startsWith: 'development.' },
+        },
+        orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
+        take: 50,
       }),
     ])
   const installationIds = installations.map((i) => i.installationId)
@@ -153,6 +162,7 @@ export async function getGitHubOverview(
     ...new Set([
       ...links.map((l) => l.project.id),
       ...configs.map((c) => c.projectId),
+      ...autoRules.flatMap((r) => (r.projectId ? [r.projectId] : [])),
     ]),
   ]
   const projects = projectIds.length
@@ -162,7 +172,77 @@ export async function getGitHubOverview(
         take: 200,
       })
     : []
+  const projectMap = new Map(projects.map((p) => [p.id, p]))
   const configByProject = new Map(configs.map((c) => [c.projectId, c]))
+
+  const precedenceLabels: Record<number, string> = {
+    1: 'Project + exact branch',
+    2: 'Project + regex branch',
+    3: 'Team + branch',
+    4: 'Project-wide',
+    5: 'Team-wide',
+    6: 'Workspace (Tenant)',
+  }
+
+  const automationRules = autoRules.map((rule) => {
+    const devCond = (
+      rule.developmentConditions && typeof rule.developmentConditions === 'object'
+        ? rule.developmentConditions
+        : {}
+    ) as {
+      targetBranch?: { type?: string; value?: string }
+    }
+    const targetBranchExact =
+      devCond.targetBranch?.type === 'exact'
+        ? devCond.targetBranch.value ?? null
+        : null
+    const targetBranchRegex =
+      devCond.targetBranch?.type === 'regex'
+        ? devCond.targetBranch.value ?? null
+        : null
+    const hasBranch = Boolean(targetBranchExact || targetBranchRegex)
+
+    let rank = 6
+    if (rule.projectId) {
+      rank = targetBranchRegex ? 2 : targetBranchExact ? 1 : 4
+    } else if (rule.teamId) {
+      rank = hasBranch ? 3 : 5
+    }
+
+    const actionList: string[] = Array.isArray(rule.actions)
+      ? (rule.actions as any[]).map((a) => {
+          if (a.type === 'no-action') return 'No action'
+          if (a.type === 'assign-github-actor') return 'Assign GitHub actor'
+          if (a.type === 'set-field')
+            return `Set ${a.fieldKey ?? 'field'} to ${a.value ?? ''}`
+          return a.type ?? 'Custom action'
+        })
+      : []
+
+    const proj = rule.projectId ? projectMap.get(rule.projectId) : null
+
+    return {
+      id: rule.id,
+      name: rule.name,
+      trigger: rule.trigger,
+      mode: rule.mode,
+      priority: rule.priority,
+      enabled: rule.enabled,
+      scope: (rule.projectId
+        ? 'project'
+        : rule.teamId
+          ? 'team'
+          : 'workspace') as 'project' | 'team' | 'workspace',
+      projectId: rule.projectId,
+      projectName: proj?.name ?? null,
+      teamId: rule.teamId,
+      targetBranch: targetBranchExact,
+      targetBranchRegex,
+      actions: actionList.length ? actionList : ['No action'],
+      precedenceRank: rank,
+      precedenceLabel: precedenceLabels[rank] ?? `Rank ${rank}`,
+    }
+  })
   return {
     data: {
       object: 'github-overview',
@@ -228,6 +308,7 @@ export async function getGitHubOverview(
           requireVerificationForMerge: c?.requireVerificationForMerge ?? false,
         }
       }),
+      automationRules,
     },
     error: null,
   }

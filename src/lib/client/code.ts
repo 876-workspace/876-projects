@@ -58,6 +58,35 @@ export const codeClient = {
       `/api/code/automation/suggested-rules`,
       { method: 'POST' }
     ),
+  previewAutomation: (input: {
+    trigger: string
+    targetBranch?: string | null
+    sourceBranch?: string | null
+    projectId?: string | null
+    teamId?: string | null
+    repositoryId?: string | null
+    draft?: boolean | null
+  }) =>
+    request<{
+      object: 'projects.automation-preview'
+      trigger: string
+      active: {
+        selectedRuleId: string | null
+        noAction: boolean
+        reason: string
+        candidates: unknown[]
+      }
+      shadow: {
+        selectedRuleId: string | null
+        noAction: boolean
+        reason: string
+        candidates: unknown[]
+      }
+    }>('/api/automation-rules/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
   listUserLinks: () =>
     request<GitHubUserLink[]>(`/api/code/github-user-links`),
   createUserLink: (input: {

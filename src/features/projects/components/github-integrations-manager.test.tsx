@@ -66,6 +66,25 @@ const mockOverview: GitHubOverview = {
       requireVerificationForMerge: true,
     },
   ],
+  automationRules: [
+    {
+      id: 'arl_1',
+      name: 'PR Opened In-Progress',
+      trigger: 'development.pull-request.opened',
+      mode: 'shadow',
+      priority: 10,
+      enabled: true,
+      scope: 'project',
+      projectId: 'prj_1',
+      projectName: 'Alpha Project',
+      teamId: null,
+      targetBranch: 'main',
+      targetBranchRegex: null,
+      actions: ['Set status to in-progress'],
+      precedenceRank: 1,
+      precedenceLabel: 'Project + exact branch',
+    },
+  ],
 }
 
 const mockShadowResults = [
@@ -116,6 +135,25 @@ const mocks = vi.hoisted(() => ({
     data: { created: 3, existing: 0 },
     error: null,
   }),
+  previewAutomation: vi.fn().mockResolvedValue({
+    data: {
+      object: 'projects.automation-preview',
+      trigger: 'development.pull-request.opened',
+      active: {
+        selectedRuleId: null,
+        noAction: false,
+        reason: 'No active rule matched',
+        candidates: [],
+      },
+      shadow: {
+        selectedRuleId: 'arl_1',
+        noAction: false,
+        reason: 'Selected Project + exact branch',
+        candidates: [],
+      },
+    },
+    error: null,
+  }),
 }))
 
 vi.mock('@/lib/client', () => ({
@@ -125,6 +163,7 @@ vi.mock('@/lib/client', () => ({
       createUserLink: mocks.createUserLink,
       deleteUserLink: mocks.deleteUserLink,
       applySuggestedRules: mocks.applySuggestedRules,
+      previewAutomation: mocks.previewAutomation,
     },
   },
 }))
@@ -168,6 +207,8 @@ describe('GitHubIntegrationsManager', () => {
     // 4. Automation rules
     expect(screen.getByRole('region', { name: 'Automation rules' })).toBeInTheDocument()
     expect(screen.getByText('Rule Precedence Order')).toBeInTheDocument()
+    expect(screen.getByText('PR Opened In-Progress')).toBeInTheDocument()
+    expect(screen.getByText('Project + exact branch')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Add suggested shadow rules' })
     ).toBeInTheDocument()
@@ -212,6 +253,30 @@ describe('GitHubIntegrationsManager', () => {
       screen.getByRole('button', { name: 'Add suggested shadow rules' })
     )
     await waitFor(() => expect(mocks.applySuggestedRules).toHaveBeenCalled())
+  })
+
+  it('triggers automation preview against sample event', async () => {
+    render(
+      <GitHubIntegrationsManager
+        overview={mockOverview}
+        shadowResults={mockShadowResults}
+        userLinks={mockUserLinks}
+        canEdit={true}
+      />
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Preview event evaluation' })
+    )
+    await waitFor(() =>
+      expect(mocks.previewAutomation).toHaveBeenCalledWith({
+        trigger: 'development.pull-request.opened',
+        targetBranch: 'main',
+      })
+    )
+    expect(
+      await screen.findByText(/Selected Project \+ exact branch/)
+    ).toBeInTheDocument()
   })
 
   it('never outputs token or secret keywords in rendered DOM', () => {

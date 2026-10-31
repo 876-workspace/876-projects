@@ -230,12 +230,31 @@ export const githubOverviewProjectOptionSchema = z.object({
   requireVerificationForMerge: z.boolean(),
 })
 
+export const githubOverviewAutomationRuleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  trigger: z.string(),
+  mode: z.string(),
+  priority: z.number(),
+  enabled: z.boolean(),
+  scope: z.enum(['workspace', 'project', 'team']),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  teamId: z.string().nullable(),
+  targetBranch: z.string().nullable(),
+  targetBranchRegex: z.string().nullable(),
+  actions: z.array(z.string()),
+  precedenceRank: z.number(),
+  precedenceLabel: z.string(),
+})
+
 export const githubOverviewSchema = z.object({
   object: z.literal('github-overview'),
   connection: githubOverviewConnectionSchema,
   repositories: z.array(githubOverviewRepositorySchema),
   health: githubOverviewHealthSchema,
   projectOptions: z.array(githubOverviewProjectOptionSchema),
+  automationRules: z.array(githubOverviewAutomationRuleSchema).optional().default([]),
 })
 
 export const shadowResultSchema = z.object({
@@ -302,5 +321,8 @@ export const githubUserLinkListSchema = createListSchema(githubUserLinkSchema)
 export type GitHubUserLink = z.infer<typeof githubUserLinkSchema>
 
 export type GitHubOverview = z.infer<typeof githubOverviewSchema>
+export type GitHubOverviewAutomationRule = z.infer<
+  typeof githubOverviewAutomationRuleSchema
+>
 export type ShadowResult = z.infer<typeof shadowResultSchema>
 export type ProjectCodeOverview = z.infer<typeof projectCodeOverviewSchema>

@@ -53,9 +53,12 @@ export function GitHubIntegrationsManager({
   const [previewBranch, setPreviewBranch] = useState('main')
   const [previewResult, setPreviewResult] = useState<{
     matched: boolean
-    ruleName?: string
-    wouldChange?: boolean
-    reason?: string
+    activeSelected?: string | null
+    activeReason?: string
+    activeNoAction?: boolean
+    shadowSelected?: string | null
+    shadowReason?: string
+    shadowNoAction?: boolean
   } | null>(null)
 
   async function handleToggleRepository(repositoryId: string, current: boolean) {
@@ -152,21 +155,23 @@ export function GitHubIntegrationsManager({
     setMessage(null)
     setPreviewResult(null)
     try {
-      // Find matching rule from shadow results or simulate
-      const matching = shadowResults.find((r) => r.trigger === previewEvent)
-      if (matching) {
-        setPreviewResult({
-          matched: true,
-          ruleName: matching.ruleName,
-          wouldChange: matching.wouldChange,
-          reason: matching.reason,
-        })
+      const res = await client.code.previewAutomation({
+        trigger: previewEvent,
+        targetBranch: previewBranch.trim() || undefined,
+      })
+      if (res.error) {
+        setMessage(res.error.message)
       } else {
+        const active = res.data.active
+        const shadow = res.data.shadow
         setPreviewResult({
-          matched: true,
-          ruleName: `Sample for ${previewEvent}`,
-          wouldChange: true,
-          reason: `Branch ${previewBranch} matches trigger ${previewEvent}`,
+          matched: Boolean(active.selectedRuleId || shadow.selectedRuleId),
+          activeSelected: active.selectedRuleId,
+          activeReason: active.reason,
+          activeNoAction: active.noAction,
+          shadowSelected: shadow.selectedRuleId,
+          shadowReason: shadow.reason,
+          shadowNoAction: shadow.noAction,
         })
       }
     } catch {
@@ -460,6 +465,99 @@ export function GitHubIntegrationsManager({
               </ol>
             </div>
 
+            {/* Configured Automation Rules */}
+            <div className="flex flex-col gap-2">
+              <span className="text-fg text-small font-medium">
+                Configured Development Rules
+              </span>
+              {overview.automationRules && overview.automationRules.length > 0 ? (
+                <div className="divide-line border-line flex flex-col divide-y rounded-md border text-xs">
+                  {overview.automationRules.map((rule) => (
+                    <div
+                      key={rule.id}
+                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-3 p-3"
+                    >
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-fg font-medium truncate">
+                            {rule.name}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-tiny font-medium ${
+                              rule.mode === 'active'
+                                ? 'bg-success/15 text-success'
+                                : 'bg-warning/15 text-warning'
+                            }`}
+                          >
+                            {rule.mode.toUpperCase()}
+                          </span>
+                          <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-tiny">
+                            Priority: {rule.priority}
+                          </span>
+                        </div>
+                        <div className="text-fg-muted text-tiny flex flex-wrap items-center gap-2">
+                          <span>
+                            Scope:{' '}
+                            <strong className="text-fg font-medium">
+                              {rule.scope === 'project'
+                                ? `Project (${rule.projectName ?? rule.projectId})`
+                                : rule.scope === 'team'
+                                  ? `Team (${rule.teamId})`
+                                  : 'Workspace'}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Precedence:{' '}
+                            <strong className="text-fg font-medium">
+                              {rule.precedenceLabel}
+                            </strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Trigger:{' '}
+                            <code className="text-fg">{rule.trigger}</code>
+                          </span>
+                          {rule.targetBranch ? (
+                            <>
+                              <span>·</span>
+                              <span>
+                                Target branch:{' '}
+                                <code className="text-fg font-mono">
+                                  {rule.targetBranch} (exact)
+                                </code>
+                              </span>
+                            </>
+                          ) : rule.targetBranchRegex ? (
+                            <>
+                              <span>·</span>
+                              <span>
+                                Target branch:{' '}
+                                <code className="text-fg font-mono">
+                                  {rule.targetBranchRegex} (regex)
+                                </code>
+                              </span>
+                            </>
+                          ) : null}
+                          <span>·</span>
+                          <span>
+                            Actions:{' '}
+                            <strong className="text-fg font-medium">
+                              {rule.actions.join(', ')}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-fg-muted text-tiny">
+                  No development automation rules configured yet.
+                </p>
+              )}
+            </div>
+
             {/* Suggested defaults button */}
             {canEdit ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
@@ -538,13 +636,36 @@ export function GitHubIntegrationsManager({
               </div>
 
               {previewResult ? (
-                <div className="border-line bg-surface-muted/30 mt-2 rounded border p-2 text-tiny">
-                  <p className="text-fg font-medium">
-                    Matched Rule: {previewResult.ruleName}
-                  </p>
-                  <p className="text-fg-muted">
-                    Would change state: {previewResult.wouldChange ? 'Yes' : 'No (Skipped)'} · {previewResult.reason}
-                  </p>
+                <div className="border-line bg-surface-muted/30 mt-2 flex flex-col gap-1.5 rounded border p-3 text-tiny">
+                  <p className="text-fg font-medium">Evaluation Results:</p>
+                  <div className="text-fg-muted">
+                    <span className="text-fg font-medium">Active mode: </span>
+                    {previewResult.activeSelected ? (
+                      <span>
+                        Selected rule <code className="text-fg font-medium">{previewResult.activeSelected}</code>
+                        {previewResult.activeNoAction
+                          ? ' (No Action)'
+                          : ' (Would change state)'}
+                        {' · '}{previewResult.activeReason}
+                      </span>
+                    ) : (
+                      <span>No active rule matched ({previewResult.activeReason})</span>
+                    )}
+                  </div>
+                  <div className="text-fg-muted">
+                    <span className="text-fg font-medium">Shadow mode: </span>
+                    {previewResult.shadowSelected ? (
+                      <span>
+                        Selected rule <code className="text-fg font-medium">{previewResult.shadowSelected}</code>
+                        {previewResult.shadowNoAction
+                          ? ' (No Action)'
+                          : ' (Would record shadow run)'}
+                        {' · '}{previewResult.shadowReason}
+                      </span>
+                    ) : (
+                      <span>No shadow rule matched ({previewResult.shadowReason})</span>
+                    )}
+                  </div>
                 </div>
               ) : null}
             </div>

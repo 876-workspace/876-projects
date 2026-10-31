@@ -219,4 +219,15 @@ describe('MCP Code tools', () => {
     const json = JSON.stringify(res)
     expect(json).not.toMatch(/token|secret|password|bearer/i)
   })
+
+  it('declares correct MCP_TOOL_POLICY entries according to spec', async () => {
+    const { MCP_TOOL_POLICY } = await import('./tool-policy.js')
+    expect(MCP_TOOL_POLICY.code_pull_request_get?.profiles).toContain('agent')
+    expect(MCP_TOOL_POLICY.code_branch_name_get?.profiles).toContain('agent')
+    expect(MCP_TOOL_POLICY.github_repositories_list?.profiles).toContain('agent')
+    expect(MCP_TOOL_POLICY.code_branch_create?.profiles).toEqual(['orchestrator'])
+    expect(MCP_TOOL_POLICY.code_reconcile?.profiles).toEqual(['orchestrator'])
+    expect(MCP_TOOL_POLICY.code_merge).toBeUndefined()
+    expect(MCP_TOOL_POLICY.pull_request_merge).toBeUndefined()
+  })
 })
