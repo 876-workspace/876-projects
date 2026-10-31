@@ -24,6 +24,7 @@ function toQueryString(params: ListStatusUpdatesQuery): string {
   const search = new URLSearchParams()
   if (typeof params.limit === 'number')
     search.set('limit', String(params.limit))
+  if (params.drafts) search.set('drafts', 'true')
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   const query = search.toString()
   return query ? `?${query}` : ''
@@ -112,6 +113,22 @@ export function createStatusUpdatesResource(runtime: Runtime) {
           signal: options.signal,
         },
         deletedSchema
+      )
+    },
+    publish(
+      organizationId: string,
+      projectId: string,
+      updateId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${one(organizationId, projectId, updateId)}/publish`,
+          signal: options.signal,
+        },
+        statusUpdateSchema
       )
     },
     listComments(

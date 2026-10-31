@@ -49,6 +49,8 @@ export const statusUpdateSchema = z.object({
   authorUserId: z.string().nullable(),
   authorExecutionId: z.string().nullable(),
   progress: statusUpdateProgressSchema.nullable(),
+  publishedAt: z.number().nullable(),
+  publishedByUserId: z.string().nullable(),
   revision: z.number().int(),
   editedAt: z.number().nullable(),
   createdAt: z.number(),
@@ -102,6 +104,8 @@ export interface CreateStatusUpdateCommentInput {
   authorExecutionId?: string
 }
 export interface ListStatusUpdatesQuery {
+  /** List unpublished drafts instead of published Updates; needs projects.edit. */
+  drafts?: boolean
   limit?: number
   startingAfter?: string
 }

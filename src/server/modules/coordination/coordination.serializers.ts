@@ -28,6 +28,9 @@ export function serializeStatusUpdate(row: StatusUpdate) {
     authorUserId: row.authorUserId,
     authorExecutionId: row.authorExecutionId,
     progress: row.progress as { schemaVersion: number } | null,
+    publishedAt:
+      row.publishedAt === null ? null : fromDbUnixSeconds(row.publishedAt),
+    publishedByUserId: row.publishedByUserId,
     revision: row.revision,
     editedAt: row.editedAt === null ? null : fromDbUnixSeconds(row.editedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),

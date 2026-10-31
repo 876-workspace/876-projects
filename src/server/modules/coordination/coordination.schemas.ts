@@ -37,6 +37,10 @@ export const listPageQuerySchema = z.strictObject({
   starting_after: id.optional(),
 })
 
+export const listUpdatesQuerySchema = listPageQuerySchema.extend({
+  drafts: z.enum(['true', 'false']).optional(),
+})
+
 export const createStatusUpdateBodySchema = z.strictObject({
   health: z.enum(STATUS_UPDATE_HEALTHS),
   ...richContent,
@@ -124,6 +128,7 @@ export const updateSavedViewBodySchema = z
   })
 
 export type ListPageQuery = z.infer<typeof listPageQuerySchema>
+export type ListUpdatesQuery = z.infer<typeof listUpdatesQuerySchema>
 export type CreateStatusUpdateBody = z.infer<
   typeof createStatusUpdateBodySchema
 >
