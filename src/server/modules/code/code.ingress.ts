@@ -20,8 +20,8 @@ import * as repository from './code.repository.js'
 import { z } from 'zod'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 
-/** GitHub caps deliveries at 25 MB; a 1 MiB bound covers every event this domain reads. */
-export const MAX_WEBHOOK_BYTES = 1024 * 1024
+/** Matches the raw body parser and the serverless request limit. GitHub can send up to 25 MB, so larger deliveries still need reconcile. */
+export const MAX_WEBHOOK_BYTES = 4 * 1024 * 1024
 
 /** Constant-time HMAC check over the exact raw bytes. */
 export function verifyGitHubWebhook(

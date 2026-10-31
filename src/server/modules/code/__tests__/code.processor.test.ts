@@ -131,7 +131,7 @@ describe('ingress contract', () => {
   })
 
   it('rejects oversized payloads and malformed JSON of known events', async () => {
-    const huge = JSON.stringify({ ...base, pad: 'x'.repeat(1024 * 1024) })
+    const huge = JSON.stringify({ ...base, pad: 'x'.repeat(4 * 1024 * 1024) })
     expect(await send('issues', huge)).toBe(413)
     expect(await send('check_run', '{"check_run":')).toBe(400)
     expect(await send('check_run', base)).toBe(400)
