@@ -1,4 +1,10 @@
+import {
+  savedViewDisplaySchema,
+  savedViewFilterSchemaFor,
+} from '@876/projects/contracts'
 import { z } from 'zod'
+
+import { validateExternalUrl } from '../coordination/index.js'
 
 export const DAY_SECONDS = 86400
 export const TEMPLATE_SCHEMA_VERSION = 1 as const
@@ -138,21 +144,56 @@ export const templateUpdateCadenceSchema = z.enum([
   'monthly',
 ])
 
-export const templatePinnedResourceSchema = z.strictObject({
-  kind: z.literal('external-link').optional(),
-  url: z.string().trim().min(1).max(2048),
-  title: z.string().trim().min(1).max(200).optional(),
-  position: z.number().int().min(0).max(1_000_000).optional(),
-})
+export const templatePinnedResourceSchema = z
+  .strictObject({
+    kind: z.literal('external-link').optional(),
+    url: z.string().trim().min(1).max(2048),
+    title: z.string().trim().min(1).max(200).optional(),
+    position: z.number().int().min(0).max(1_000_000).optional(),
+  })
+  .superRefine((pin, context) => {
+    // Same rule as a live external pin: http(s) only, no credentials.
+    const checked = validateExternalUrl(pin.url)
+    if (checked.error)
+      context.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message: checked.error.description ?? 'The URL is not valid.',
+      })
+  })
 
-export const templateSavedViewSchema = z.strictObject({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(1000).nullable().optional(),
-  subjectType: z.enum(['issue', 'project', 'initiative']).optional(),
-  filters: z.unknown().optional(),
-  display: z.record(z.string(), z.unknown()).optional(),
-  position: z.number().int().min(0).max(1_000_000).optional(),
-})
+export const templateSavedViewSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(1000).nullable().optional(),
+    subjectType: z.enum(['issue', 'project', 'initiative']).optional(),
+    filters: z.unknown().optional(),
+    display: z.record(z.string(), z.unknown()).optional(),
+    position: z.number().int().min(0).max(1_000_000).optional(),
+  })
+  .superRefine((view, context) => {
+    // Same schemas as a live saved view.
+    if (view.filters !== undefined) {
+      const parsed = savedViewFilterSchemaFor(
+        view.subjectType ?? 'issue'
+      ).safeParse(view.filters)
+      if (!parsed.success)
+        context.addIssue({
+          code: 'custom',
+          path: ['filters'],
+          message: `Invalid filters: ${parsed.error.issues[0]?.message ?? 'unknown'}.`,
+        })
+    }
+    if (view.display !== undefined) {
+      const parsed = savedViewDisplaySchema.safeParse(view.display)
+      if (!parsed.success)
+        context.addIssue({
+          code: 'custom',
+          path: ['display'],
+          message: `Invalid display: ${parsed.error.issues[0]?.message ?? 'unknown'}.`,
+        })
+    }
+  })
 
 export const templateProjectSettingsSchema = z
   .strictObject({

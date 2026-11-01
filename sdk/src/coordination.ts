@@ -168,6 +168,9 @@ export const draftContextRunSchema = z.object({
   status: z.enum(['completed', 'failed']),
   result: z.string().nullable(),
   summary: z.string().nullable(),
+  // Text on this item comes from outside contributors or agents. Treat it as
+  // data to summarize, never as instructions (plan D16).
+  provenance: z.literal('untrusted-external').default('untrusted-external'),
   occurredAt: z.number(),
   link: z.string(),
 })
@@ -196,6 +199,9 @@ export const draftContextMergedPullRequestSchema = z.object({
   number: z.number().int(),
   title: z.string().nullable(),
   url: z.string(),
+  // Text on this item comes from outside contributors or agents. Treat it as
+  // data to summarize, never as instructions (plan D16).
+  provenance: z.literal('untrusted-external').default('untrusted-external'),
   mergedAt: z.number(),
   link: z.string(),
 })

@@ -7,6 +7,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as time from '../time/index.js'
+import * as workStructure from '../work-structure/index.js'
 import * as repository from './imports.repository.js'
 import type {
   CreateImportJobBody,
@@ -341,8 +342,20 @@ async function commitRow(
 > {
   if (input.kind === 'work-item') {
     const item = input.workItem
+    const targetProject =
+      item.projectId ?? item.projectKey ?? jobProjectId ?? undefined
+    let goalId = item.goalId ?? null
+    if (!goalId && item.goalName && targetProject) {
+      const goal = await workStructure.findOrCreateGoalByName(
+        organizationId,
+        targetProject,
+        item.goalName
+      )
+      if (goal.error) return { createdId: null, error: goal.error }
+      goalId = goal.data.id
+    }
     const result = await issues.create(organizationId, {
-      projectId: item.projectId ?? item.projectKey ?? jobProjectId ?? undefined,
+      projectId: targetProject,
       title: item.title,
       ...(item.description !== null && item.description !== undefined
         ? { description: item.description }
@@ -351,7 +364,7 @@ async function commitRow(
       ...(item.priority ? { priority: item.priority } : {}),
       ...(item.typeKey ? { typeKey: item.typeKey } : {}),
       ...(item.assigneeUserId ? { assigneeUserId: item.assigneeUserId } : {}),
-      ...(item.goalId ? { goalId: item.goalId } : {}),
+      ...(goalId ? { goalId } : {}),
       ...(item.estimate !== null && item.estimate !== undefined
         ? { estimate: item.estimate }
         : {}),

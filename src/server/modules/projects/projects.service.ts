@@ -259,6 +259,19 @@ export async function projectExists(
   return (await repository.retrieve(tenantId, projectId)) !== null
 }
 
+async function cadenceStatesFor(
+  tenantId: string,
+  rows: readonly {
+    id: string
+    updateCadence?: string | null
+    createdAt: bigint | number
+  }[]
+) {
+  // Dynamic import: coordination depends on this module.
+  const coordination = await import('../coordination/index.js')
+  return coordination.getSubjectCadenceStatesMany(tenantId, 'project', rows)
+}
+
 export async function list(
   organizationId: string,
   query: ListProjectsQuery
@@ -291,10 +304,16 @@ export async function list(
   })
 
   const valuesByProject = await attachCustomFields(tenant.id, pagedRows)
+  const cadence = await cadenceStatesFor(tenant.id, pagedRows)
   return {
     data: {
       items: pagedRows.map((row) =>
-        serializeProject(row, undefined, valuesByProject.get(row.id) ?? [])
+        serializeProject(
+          row,
+          undefined,
+          valuesByProject.get(row.id) ?? [],
+          cadence.get(row.id)
+        )
       ),
       hasMore,
       totalCount,
@@ -463,7 +482,11 @@ export async function retrieve(
     resolved.tenant.id,
     row.id
   )
-  return { data: serializeProject(row, undefined, values), error: null }
+  const cadence = await cadenceStatesFor(resolved.tenant.id, [row])
+  return {
+    data: serializeProject(row, undefined, values, cadence.get(row.id)),
+    error: null,
+  }
 }
 
 export async function update(
@@ -634,7 +657,16 @@ export async function update(
     tenant.id,
     outcome.row.id
   )
-  return { data: serializeProject(outcome.row, undefined, values), error: null }
+  const cadence = await cadenceStatesFor(tenant.id, [outcome.row])
+  return {
+    data: serializeProject(
+      outcome.row,
+      undefined,
+      values,
+      cadence.get(outcome.row.id)
+    ),
+    error: null,
+  }
 }
 
 /**

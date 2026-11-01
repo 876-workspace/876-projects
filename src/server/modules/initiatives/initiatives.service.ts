@@ -183,10 +183,12 @@ export async function list(
     startingAfter: query.starting_after,
   })
   const hasMore = rows.length > limit
+  const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const cadence = await cadenceStatesFor(tenantId, pagedRows)
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map((row) =>
-        serializeInitiative(row)
+      items: pagedRows.map((row) =>
+        serializeInitiative(row, cadence.get(row.id))
       ),
       hasMore,
       totalCount: await repository.count(tenantId, filters),
@@ -273,6 +275,19 @@ export async function create(
   throw new Error('Could not allocate a unique Initiative slug.')
 }
 
+async function cadenceStatesFor(
+  tenantId: string,
+  rows: readonly {
+    id: string
+    updateCadence?: string | null
+    createdAt: bigint | number
+  }[]
+) {
+  // Dynamic import: coordination depends on this module.
+  const coordination = await import('../coordination/index.js')
+  return coordination.getSubjectCadenceStatesMany(tenantId, 'initiative', rows)
+}
+
 export async function retrieve(
   organizationId: string,
   ref: string
@@ -282,7 +297,8 @@ export async function retrieve(
   const row = await resolveInitiative(tenant.tenantId, ref)
   if (!row)
     return { data: null, error: getError('projects/initiative-not-found') }
-  return { data: serializeInitiative(row), error: null }
+  const cadence = await cadenceStatesFor(tenant.tenantId, [row])
+  return { data: serializeInitiative(row, cadence.get(row.id)), error: null }
 }
 
 function revisionConflict(

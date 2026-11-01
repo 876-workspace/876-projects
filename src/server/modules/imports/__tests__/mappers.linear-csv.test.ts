@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mapLinearCsv } from '../mappers/linear-csv.js'
 
 describe('mapLinearCsv', () => {
-  it('maps Linear CSV rows including milestones to Goals (goalId)', () => {
+  it('maps Linear CSV rows including milestones to Goal names', () => {
     const csv = [
       'ID,Team,Title,Description,Status,Estimate,Priority,Project ID,Project,Project Milestone ID,Project Milestone,Labels,Due Date,Custom Column',
       'ENG-101,ENG,Ship dependency graph,Add DAG validation,In Progress,5,High,prj_alpha,Alpha,ms_phase_1,Phase 1,"backend, graph",2026-11-15,extra',
@@ -15,7 +15,7 @@ describe('mapLinearCsv', () => {
     expect(result.rowErrors).toEqual([])
     expect(result.unmappedFields).toEqual(['Custom Column'])
     expect(result.notes).toContain(
-      'Linear project milestones map to 876 Goals (goalId).'
+      'Linear project milestones map to 876 Goals, found or created by name in the target Project (goalName).'
     )
     expect(result.bundle.rows).toHaveLength(2)
 
@@ -26,9 +26,8 @@ describe('mapLinearCsv', () => {
         description: 'Add DAG validation',
         status: 'in-progress',
         priority: 'high',
-        projectId: 'prj_alpha',
         projectKey: 'ENG',
-        goalId: 'ms_phase_1',
+        goalName: 'Phase 1',
         dueDate: Math.floor(Date.parse('2026-11-15') / 1000),
         estimate: 5,
         labels: ['backend', 'graph'],
@@ -43,9 +42,8 @@ describe('mapLinearCsv', () => {
         description: null,
         status: 'todo',
         priority: 'none',
-        projectId: 'prj_alpha',
         projectKey: 'ENG',
-        goalId: 'Phase 2',
+        goalName: 'Phase 2',
         dueDate: null,
         estimate: 2,
         labels: ['frontend'],

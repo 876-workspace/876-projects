@@ -277,7 +277,7 @@ export async function instantiateInTransaction(
           url: pin.url,
           title: pin.title,
           position: pin.position,
-          actor: { type: 'system', id: 'project-template' } as never,
+          actor: { type: 'system', id: 'project-template' },
           createdByUserId: null,
           createdAt: input.now,
           updatedAt: input.now,

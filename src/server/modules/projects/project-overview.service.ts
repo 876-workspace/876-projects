@@ -184,11 +184,19 @@ export async function getProjectOverview(
     }),
   ])
 
+  // Dynamic import: coordination depends on this module.
+  const coordination = await import('../coordination/index.js')
+  const cadence = await coordination.getSubjectCadenceStatesMany(
+    tenantId,
+    'project',
+    [row]
+  )
+
   return {
     data: {
       object: 'projects.project-overview',
       schemaVersion: 1,
-      project: serializeProject(row, undefined, values),
+      project: serializeProject(row, undefined, values, cadence.get(row.id)),
       teams: teams.map((entry) => ({
         teamId: entry.teamId,
         key: entry.team.key,

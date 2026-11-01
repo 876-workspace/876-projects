@@ -18,13 +18,19 @@ export function isUniqueViolation(error: unknown): boolean {
  * Serializes all dependency writes for a single tenant.
  * READ COMMITTED would allow A->B and B->A to commit concurrently without this advisory lock.
  */
-export async function lockDependencies(tx: Tx, tenantId: string): Promise<void> {
+export async function lockDependencies(
+  tx: Tx,
+  tenantId: string
+): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`project-dependencies:${tenantId}`}))`
 }
 
 /**
  * Checks whether adding an edge (projectId blocked by blockedByProjectId) would create a cycle.
  * A cycle occurs if blockedByProjectId already transitively depends on projectId.
+ * UNION (not UNION ALL) drops visited nodes, so the walk visits each Project
+ * once and terminates on any graph, however deep or diamond-shaped, with no
+ * depth cap to pass silently.
  */
 export async function wouldCreateCycle(
   tx: Tx,
@@ -34,14 +40,14 @@ export async function wouldCreateCycle(
 ): Promise<boolean> {
   const rows = await tx.$queryRaw<{ found: number }[]>`
     WITH RECURSIVE reach AS (
-      SELECT blocked_by_project_id AS id, 1 AS depth
+      SELECT blocked_by_project_id AS id
       FROM projects_project_dependencies
       WHERE tenant_id = ${tenantId} AND project_id = ${blockedByProjectId}
-      UNION ALL
-      SELECT d.blocked_by_project_id AS id, reach.depth + 1
+      UNION
+      SELECT d.blocked_by_project_id AS id
       FROM projects_project_dependencies d
       JOIN reach ON d.project_id = reach.id
-      WHERE d.tenant_id = ${tenantId} AND reach.depth < 100
+      WHERE d.tenant_id = ${tenantId}
     )
     SELECT 1 AS found FROM reach WHERE id = ${projectId} LIMIT 1
   `
@@ -210,11 +216,7 @@ export async function insertDependency(
   })
 }
 
-export async function deleteDependency(
-  tx: Tx,
-  tenantId: string,
-  id: string
-) {
+export async function deleteDependency(tx: Tx, tenantId: string, id: string) {
   return tx.projectDependency.deleteMany({
     where: {
       tenantId,

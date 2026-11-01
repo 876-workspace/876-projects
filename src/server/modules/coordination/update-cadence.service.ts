@@ -99,6 +99,42 @@ export async function getSubjectCadenceState(
   )
 }
 
+/**
+ * Derived cadence state for many subjects with one grouped query. Subjects
+ * whose cadence is off need no lookup.
+ */
+export async function getSubjectCadenceStatesMany(
+  tenantId: string,
+  subjectType: 'project' | 'initiative',
+  rows: readonly {
+    id: string
+    updateCadence?: string | null
+    createdAt: bigint | number
+  }[],
+  nowSec: number = nowUnixSeconds()
+): Promise<Map<string, CadenceDerivedState>> {
+  const active = rows.filter((row) => (row.updateCadence ?? 'off') !== 'off')
+  const latest =
+    active.length > 0
+      ? await repository.latestPublishedAtMany(
+          tenantId,
+          subjectType,
+          active.map((row) => row.id)
+        )
+      : new Map<string, number>()
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      computeCadenceState(
+        row.updateCadence,
+        Number(row.createdAt),
+        latest.get(row.id) ?? null,
+        nowSec
+      ),
+    ])
+  )
+}
+
 export type ReminderRunResult = {
   scanned: number
   remindersSent: number

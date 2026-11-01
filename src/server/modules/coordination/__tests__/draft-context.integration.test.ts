@@ -371,6 +371,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           issueId,
           number: 1,
           status: 'completed',
+          provenance: 'untrusted-external',
           link: `/v1/organizations/${orgId}/runs/${runId}`,
         }),
       ])
@@ -398,6 +399,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           recordId: prId,
           repositoryId: repoId,
           number: 42,
+          provenance: 'untrusted-external',
           url: 'https://github.com/876/projects/pull/42',
           link: 'https://github.com/876/projects/pull/42',
         }),

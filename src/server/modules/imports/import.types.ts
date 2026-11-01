@@ -8,6 +8,8 @@ export type ImportWorkItem = {
   projectId?: string | null
   projectKey?: string | null
   goalId?: string | null
+  /** Find-or-create a Goal by name in the target Project at commit. */
+  goalName?: string | null
   estimate?: number | null
   dueDate?: number | null
   labels?: string[] | null

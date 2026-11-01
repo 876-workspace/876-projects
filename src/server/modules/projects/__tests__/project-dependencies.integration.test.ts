@@ -173,6 +173,59 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
       expect(ca.error?.code).toBe('projects/project-dependency-cycle')
     })
 
+    async function link(tenantId: string, edges: [string, string][]) {
+      await prisma.projectDependency.createMany({
+        data: edges.map(([projectId, blockedByProjectId]) => ({
+          id: generateId('projectDependency'),
+          tenantId,
+          projectId,
+          blockedByProjectId,
+          createdAt: BigInt(now),
+        })),
+      })
+    }
+
+    it('detects a cycle through a chain deeper than 100 Projects', async () => {
+      const chain: string[] = []
+      for (let i = 0; i < 150; i++)
+        chain.push(await newProject(tenantA, `Chain ${i}`))
+      await link(
+        tenantA,
+        chain.slice(0, -1).map((id, i): [string, string] => [id, chain[i + 1]!])
+      )
+      // chain[149] blocked by chain[0] would close a 150-node loop.
+      const closing = await dependenciesService.addDependency(
+        orgA,
+        chain[149]!,
+        { blockedByProjectId: chain[0]! },
+        { type: 'user', id: 'usr_1' }
+      )
+      expect(closing.error?.code).toBe('projects/project-dependency-cycle')
+    }, 120_000)
+
+    it('terminates on a diamond ladder and still detects its cycle', async () => {
+      const layers = 28
+      const grid: [string, string][] = []
+      for (let i = 0; i < layers; i++)
+        grid.push([
+          await newProject(tenantA, `Diamond ${i}a`),
+          await newProject(tenantA, `Diamond ${i}b`),
+        ])
+      const edges: [string, string][] = []
+      for (let i = 0; i < layers - 1; i++)
+        for (const from of grid[i]!)
+          for (const to of grid[i + 1]!) edges.push([from, to])
+      await link(tenantA, edges)
+      // 2^27 distinct paths from the top layer to the bottom one.
+      const closing = await dependenciesService.addDependency(
+        orgA,
+        grid[layers - 1]![0]!,
+        { blockedByProjectId: grid[0]![0]! },
+        { type: 'user', id: 'usr_1' }
+      )
+      expect(closing.error?.code).toBe('projects/project-dependency-cycle')
+    }, 30_000)
+
     it('lets exactly one of two concurrent racing A->B and B->A additions commit', async () => {
       for (let round = 0; round < 5; round++) {
         const a = await newProject(tenantA, `Race A ${round}`)
@@ -197,8 +250,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         expect(outcomes.filter((entry) => entry.error === null)).toHaveLength(1)
         expect(
           outcomes.filter(
-            (entry) =>
-              entry.error?.code === 'projects/project-dependency-cycle'
+            (entry) => entry.error?.code === 'projects/project-dependency-cycle'
           )
         ).toHaveLength(1)
 

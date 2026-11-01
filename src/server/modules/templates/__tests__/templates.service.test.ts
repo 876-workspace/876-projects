@@ -212,6 +212,23 @@ describe('instantiateTemplate validation', () => {
     expect(result.error?.description).toContain('ghost-label')
   })
 
+  it('refuses a stored template with a javascript: pin and writes nothing', async () => {
+    const definition = definitionFixture()
+    definition.project = {
+      ...definition.project,
+      pinnedResources: [{ url: 'javascript:alert(1)' }],
+    }
+    templatesRepo.retrieveTemplate.mockResolvedValue(
+      templateRowFixture(definition)
+    )
+    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
+      name: 'New',
+      startDate: START,
+    })
+    expect(result.error?.code).toBe('projects/invalid-template-definition')
+    expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()
+  })
+
   it('writes nothing when references are missing', async () => {
     const definition = definitionFixture()
     definition.workItems = [

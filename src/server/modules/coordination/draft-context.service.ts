@@ -437,7 +437,11 @@ export async function getDraftContext(
             mergedAt: true,
             updatedAt: true,
           },
-          orderBy: [{ mergedAt: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }],
+          orderBy: [
+            { mergedAt: 'desc' },
+            { updatedAt: 'desc' },
+            { id: 'desc' },
+          ],
           take: MAX_EVIDENCE_ITEMS,
         })
       : Promise.resolve([]),
@@ -622,39 +626,36 @@ export async function getDraftContext(
     status: row.status === 'failed' ? 'failed' : 'completed',
     result: row.result,
     summary: row.completionSummary ?? row.summary,
+    provenance: 'untrusted-external',
     occurredAt: Number(row.completedAt ?? row.updatedAt),
     link: `/v1/organizations/${organizationId}/runs/${row.id}`,
   }))
 
   const verifications: UpdateDraftContext['verifications'] = [
-    ...checks.map(
-      (row): UpdateDraftContext['verifications'][number] => ({
-        id: row.id,
-        recordId: row.id,
-        kind: 'check',
-        projectId: row.run.projectId,
-        issueId: row.run.issueId,
-        runId: row.runId,
-        name: row.name,
-        status: row.status,
-        occurredAt: Number(row.verifiedAt ?? row.updatedAt),
-        link: `/v1/organizations/${organizationId}/runs/${row.runId}/verifications/${row.id}`,
-      })
-    ),
-    ...criteria.map(
-      (row): UpdateDraftContext['verifications'][number] => ({
-        id: row.id,
-        recordId: row.id,
-        kind: 'acceptance-criterion',
-        projectId: row.issue.projectId ?? '',
-        issueId: row.issueId,
-        runId: null,
-        name: row.description.slice(0, 200),
-        status: row.status,
-        occurredAt: Number(row.verifiedAt ?? row.updatedAt),
-        link: `/v1/organizations/${organizationId}/issues/${row.issueId}/acceptance-criteria/${row.id}`,
-      })
-    ),
+    ...checks.map((row): UpdateDraftContext['verifications'][number] => ({
+      id: row.id,
+      recordId: row.id,
+      kind: 'check',
+      projectId: row.run.projectId,
+      issueId: row.run.issueId,
+      runId: row.runId,
+      name: row.name,
+      status: row.status,
+      occurredAt: Number(row.verifiedAt ?? row.updatedAt),
+      link: `/v1/organizations/${organizationId}/runs/${row.runId}/verifications/${row.id}`,
+    })),
+    ...criteria.map((row): UpdateDraftContext['verifications'][number] => ({
+      id: row.id,
+      recordId: row.id,
+      kind: 'acceptance-criterion',
+      projectId: row.issue.projectId ?? '',
+      issueId: row.issueId,
+      runId: null,
+      name: row.description.slice(0, 200),
+      status: row.status,
+      occurredAt: Number(row.verifiedAt ?? row.updatedAt),
+      link: `/v1/organizations/${organizationId}/issues/${row.issueId}/acceptance-criteria/${row.id}`,
+    })),
   ]
     .sort((a, b) => b.occurredAt - a.occurredAt || b.id.localeCompare(a.id))
     .slice(0, MAX_EVIDENCE_ITEMS)
@@ -667,6 +668,7 @@ export async function getDraftContext(
       number: row.number,
       title: row.title,
       url: row.url,
+      provenance: 'untrusted-external',
       mergedAt: Number(row.mergedAt ?? row.updatedAt),
       link:
         row.url ||

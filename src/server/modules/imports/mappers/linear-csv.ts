@@ -102,7 +102,7 @@ export function mapLinearCsv(text: string): MapperResult {
   const rowErrors: ImportRowError[] = []
   const notes: string[] = [
     'Linear issue IDs are preserved as externalRef; the importer does not reuse Linear identifiers.',
-    'Linear project milestones map to 876 Goals (goalId).',
+    'Linear project milestones map to 876 Goals, found or created by name in the target Project (goalName).',
   ]
   table.rows.forEach((sourceRow, rowIndex) => {
     const raw = rowToRecord(table.headers, sourceRow)
@@ -122,12 +122,11 @@ export function mapLinearCsv(text: string): MapperResult {
         `Row ${rowIndex}: Linear priority '${rawPriority}' is not recognized and was dropped.`
       )
     const estimateRaw = record.estimate ?? ''
-    const goalRef =
-      record.projectmilestoneid ||
-      record.milestoneid ||
-      record.projectmilestone ||
-      record.milestone ||
-      ''
+    const goalName = (record.projectmilestone || record.milestone || '').trim()
+    if (goalName === '' && (record.projectmilestoneid || record.milestoneid))
+      notes.push(
+        `Row ${rowIndex}: Linear milestone has an ID but no name, so no Goal was set.`
+      )
     rows.push({
       kind: 'work-item',
       workItem: {
@@ -135,9 +134,8 @@ export function mapLinearCsv(text: string): MapperResult {
         description: record.description || null,
         status: record.status ? normalizeStatus(record.status) : null,
         priority,
-        projectId: record.projectid || null,
         projectKey: record.team || null,
-        goalId: goalRef !== '' ? goalRef : null,
+        goalName: goalName !== '' ? goalName : null,
         dueDate: record.duedate ? parseUnixDate(record.duedate) : null,
         estimate: estimateRaw !== '' ? parseInteger(estimateRaw) : null,
         labels: record.labels ? splitList(record.labels) : null,
