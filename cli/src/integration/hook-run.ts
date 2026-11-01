@@ -1,7 +1,13 @@
 import { readConnectAccessToken, readCredentials } from './credentials.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import { GUIDANCE_NUDGE } from './hook-config.js'
-import { readHookIdentity, transcriptModel } from './hook-identity.js'
+import type { AgentActivityKind } from '@876/projects/agent-activity'
+import { deriveToolActivity, planActivity } from './hook-activity.js'
+import {
+  readHookIdentity,
+  subagentMeta,
+  transcriptModel,
+} from './hook-identity.js'
 import {
   createConnectServiceCredential,
   createHookClient,
@@ -12,6 +18,7 @@ import {
   extractSessionId,
   isSessionStartTool,
   applyTaskTool,
+  isAgentTool,
   mapNativeTodos,
   normalizeHookPayload,
   type HookEvent,
@@ -20,7 +27,7 @@ import {
 import {
   readState,
   removeState,
-  writeState,
+  updateState,
   withSessionStateLock,
   type SessionState,
 } from '@876/projects/agent-session-state'
@@ -352,6 +359,55 @@ export function contextOutput(
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
+const TOUCH_INTERVAL_MS = 5000
+/** A kind change is sent at once, but never faster than this. */
+const KIND_CHANGE_FLOOR_MS = 1000
+const LAUNCH_TTL_MS = 10 * 60_000
+const SCALAR_KEYS = [
+  'organizationId',
+  'sessionId',
+  'harness',
+  'model',
+  'effort',
+  'version',
+  'titled',
+  'role',
+  'parentNativeId',
+] as const satisfies readonly (keyof SessionState)[]
+
+function parseObject(value: unknown): Record<string, unknown> {
+  let parsed = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      return {}
+    }
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {}
+}
+
+/**
+ * The launch a SubagentStart belongs to. An exact tool-use id (from the
+ * sub-agent's meta file) always wins; otherwise the oldest pending launch of
+ * the same agent type, which is the order the tool calls were made in.
+ */
+export function pickLaunch(
+  launches: NonNullable<SessionState['launches']>,
+  toolUseId: string | undefined,
+  agentType: string | undefined
+) {
+  const live = launches.filter((entry) => Date.now() - entry.at < LAUNCH_TTL_MS)
+  if (toolUseId) return live.find((entry) => entry.toolUseId === toolUseId)
+  return live
+    .filter(
+      (entry) =>
+        !entry.subagentType || !agentType || entry.subagentType === agentType
+    )
+    .sort((a, b) => a.at - b.at)[0]
+}
 
 async function handle(
   harness: HookHarness,
@@ -381,7 +437,48 @@ async function handle(
   if (organizationId) state.organizationId = organizationId
   if (deps.env.PROJECTS_EXECUTION_ID && !state.parentNativeId)
     state.sessionId = deps.env.PROJECTS_EXECUTION_ID
-  const save = () => writeState(homeDir, event.nativeId, state)
+  // Hooks of one native session run in parallel processes (sub-agents start
+  // together), so every write re-reads the file under its lock. `save` copies
+  // this handler's scalar changes; collections change only through `commit`.
+  const commit = async (change: (latest: SessionState) => void) => {
+    Object.assign(
+      state,
+      await updateState(homeDir, event.nativeId, state, change)
+    )
+  }
+  const save = () =>
+    commit((latest) => {
+      for (const key of SCALAR_KEYS)
+        if (state[key] !== undefined)
+          (latest as unknown as Record<string, unknown>)[key] = state[key]
+    })
+  const subKey = (agentId: string) => agentId.replace(/^agent-/, '')
+  const childOf = (agentId: string) => state.children?.[subKey(agentId)]
+  // At most one send per agent each 5s. The server throttles activity too;
+  // this keeps tool hooks from queueing a request per tool call.
+  type Live = {
+    text: string
+    kind: AgentActivityKind
+    source: 'plan' | 'tool' | 'harness'
+    title?: string
+  }
+  const touch = async (target: string, activity?: Live, force = false) => {
+    if (!api) return
+    const elapsed = Date.now() - (state.sent?.[target] ?? 0)
+    const kindChanged = activity && state.kinds?.[target] !== activity.kind
+    if (
+      !force &&
+      elapsed < (kindChanged ? KIND_CHANGE_FLOOR_MS : TOUCH_INTERVAL_MS)
+    )
+      return
+    await api.update(target, activity ? { activity } : {})
+    await commit((latest) => {
+      latest.sent = { ...latest.sent, [target]: Date.now() }
+      if (activity) latest.kinds = { ...latest.kinds, [target]: activity.kind }
+      for (const map of [latest.sent, latest.kinds])
+        for (const key of Object.keys(map ?? {}).slice(0, -50)) delete map![key]
+    })
+  }
   const ensureSession = async (
     title: string,
     parentSessionId?: string,
@@ -395,18 +492,165 @@ async function handle(
       deps.env.PROJECTS_PROJECT_KEY?.trim() ||
       (!projectId ? (await readCredentials(homeDir))?.projectKey : undefined)
     if (!parentSessionId && !projectId && !projectKey) return
-    const started = await api.start({
-      title: title.slice(0, 200),
-      ...(plan ? { plan, stage: 'planning' as const } : {}),
-      ...(parentSessionId
-        ? { parentSessionId }
-        : projectId
-          ? { projectId }
-          : { projectKey }),
-      identity: identityOf(harness, state),
+    await withSessionStateLock(
+      homeDir,
+      `${event.nativeId}.spawn`,
+      async () => {
+        // A parallel hook may have created the session while this one waited.
+        const latest = await readState(homeDir, event.nativeId)
+        if (latest?.sessionId) {
+          state.sessionId = latest.sessionId
+          return
+        }
+        const started = await api.start({
+          title: title.slice(0, 200),
+          ...(plan ? { plan, stage: 'planning' as const } : {}),
+          ...(parentSessionId
+            ? { parentSessionId }
+            : projectId
+              ? { projectId }
+              : { projectKey }),
+          identity: identityOf(harness, state),
+        })
+        state.sessionId = started.id
+        await save()
+      },
+      HOOK_TIMEOUT_MS
+    )
+  }
+
+  const endChild = async (key: string, childId: string) => {
+    if (api && (await api.isOpen(childId)))
+      await api.end(childId, { outcome: 'completed', summary: 'Session ended' })
+    await commit((latest) => {
+      if (latest.children) delete latest.children[key]
+      if (latest.agentTasks) delete latest.agentTasks[key]
     })
-    state.sessionId = started.id
-    await save()
+  }
+  // Creates (or adopts) the 876 Execution for a harness sub-agent. Siblings
+  // start together, so the whole decision runs under a per-session spawn lock:
+  // a sibling's just-created child is always bound before the next one lists
+  // reusable workers, and the hook never adopts a child it created itself.
+  const bindChild = async (
+    key: string,
+    info: {
+      agentType?: string
+      model?: string
+      effort?: string
+      transcriptPath?: string
+    }
+  ): Promise<string | null> => {
+    if (!api) return null
+    return withSessionStateLock(
+      homeDir,
+      `${event.nativeId}.spawn`,
+      async () => {
+        const fresh = await readState(homeDir, event.nativeId)
+        if (fresh) Object.assign(state, fresh)
+        const known = state.children?.[key]
+        if (known) return known
+        if (!state.sessionId) return null
+        const meta = await subagentMeta(info.transcriptPath, key)
+        const launch = pickLaunch(
+          state.launches ?? [],
+          meta?.toolUseId,
+          info.agentType
+        )
+        const description = meta?.description ?? launch?.description
+        const model = info.model ?? meta?.model ?? launch?.model
+        const bound = new Set(Object.values(state.children ?? {}))
+        const mine = new Set(state.created ?? [])
+        // Reuse an orchestrator-precreated worker (<=5 min old, not yet bound) instead of duplicating it.
+        const reusable = (
+          await api.listWorkers(state.sessionId).catch(() => [])
+        )
+          .filter(
+            (w) =>
+              !bound.has(w.id) &&
+              !mine.has(w.id) &&
+              Date.now() - w.startedAt <= PRECREATED_WORKER_WINDOW_MS
+          )
+          .sort(
+            (a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)
+          )[0]
+        const identity = {
+          harness,
+          ...(model ? { model } : {}),
+          ...(info.effort ? { reasoningEffort: info.effort } : {}),
+          source: 'observed' as const,
+        }
+        let id: string
+        if (reusable) {
+          id = reusable.id
+          await api.update(id, { identity })
+        } else {
+          id = (
+            await api.start({
+              title: (description ?? info.agentType ?? 'subagent').slice(
+                0,
+                200
+              ),
+              parentSessionId: state.sessionId,
+              identity: {
+                ...identityOf(harness, { harness, version: state.version }),
+                ...(model ? { model } : {}),
+                ...(info.effort ? { reasoningEffort: info.effort } : {}),
+                ...(info.agentType ? { role: info.agentType } : {}),
+              },
+            })
+          ).id
+        }
+        await commit((latest) => {
+          latest.children = { ...latest.children, [key]: id }
+          if (!reusable)
+            latest.created = [...(latest.created ?? []), id].slice(-200)
+          if (launch)
+            latest.launches = (latest.launches ?? []).filter(
+              (entry) => entry.toolUseId !== launch.toolUseId
+            )
+        })
+        return id
+      },
+      HOOK_TIMEOUT_MS
+    )
+  }
+  // The Agent tool's result names the sub-agent exactly (tool_use_id from the
+  // PreToolUse, agentId here): correct a guessed title and end finished work.
+  const onAgentToolResult = async (
+    result: Extract<HookEvent, { kind: 'tool' }>
+  ) => {
+    const response = parseObject(result.toolResponse)
+    const agentId =
+      typeof response.agentId === 'string' ? subKey(response.agentId) : null
+    if (result.toolUseId)
+      await commit((latest) => {
+        latest.launches = (latest.launches ?? []).filter(
+          (entry) => entry.toolUseId !== result.toolUseId
+        )
+      })
+    const childId = agentId ? childOf(agentId) : undefined
+    if (!api || !agentId || !childId) return
+    const input = parseObject(result.toolInput)
+    const description =
+      typeof input.description === 'string' ? input.description.trim() : ''
+    const resolved =
+      typeof response.resolvedModel === 'string'
+        ? response.resolvedModel
+        : undefined
+    if (description || resolved)
+      await api.update(childId, {
+        ...(description ? { title: description.slice(0, 200) } : {}),
+        ...(resolved
+          ? {
+              identity: {
+                harness,
+                model: resolved,
+                source: 'observed' as const,
+              },
+            }
+          : {}),
+      })
+    if (response.status === 'completed') await endChild(agentId, childId)
   }
 
   switch (event.kind) {
@@ -444,12 +688,21 @@ async function handle(
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
       // Guidance is injected at session start only; prompts just count as activity.
-      if (state.sessionId && api) await api.update(state.sessionId, {})
+      if (state.sessionId && api)
+        await touch(
+          state.sessionId,
+          {
+            text: 'Working on a new prompt',
+            kind: 'thinking',
+            source: 'harness',
+          },
+          true
+        )
       return ''
     }
     case 'identity': {
       if (event.agentId) {
-        const childId = state.children?.[event.agentId]
+        const childId = childOf(event.agentId)
         if (api && childId)
           await api.update(childId, {
             identity: {
@@ -471,7 +724,15 @@ async function handle(
       if (!changed) {
         // A turn ended: that is activity, even when nothing about the agent changed.
         if (api && state.sessionId && !event.agentId)
-          await api.update(state.sessionId, {})
+          await touch(
+            state.sessionId,
+            {
+              text: 'Waiting for the next prompt',
+              kind: 'waiting',
+              source: 'harness',
+            },
+            true
+          )
         return ''
       }
       if (model) state.model = model
@@ -490,6 +751,27 @@ async function handle(
       return state.sessionId
         ? contextOutput(harness, event.kind, ACTIVE_LINE(state.sessionId))
         : ''
+    case 'agent-launch': {
+      await commit((latest) => {
+        const fresh = (latest.launches ?? []).filter(
+          (launch) =>
+            Date.now() - launch.at < LAUNCH_TTL_MS &&
+            launch.toolUseId !== event.toolUseId
+        )
+        latest.launches = [
+          ...fresh,
+          {
+            toolUseId: event.toolUseId,
+            at: Date.now(),
+            ...(event.description ? { description: event.description } : {}),
+            ...(event.subagentType ? { subagentType: event.subagentType } : {}),
+            ...(event.model ? { model: event.model } : {}),
+            ...(event.effort ? { effort: event.effort } : {}),
+          },
+        ].slice(-20)
+      })
+      return ''
+    }
     case 'tool': {
       if (!event.agentId && event.model) state.model = event.model
       if (!event.agentId && event.effort) state.effort = event.effort
@@ -506,10 +788,17 @@ async function handle(
         if (input.parent || input.parentSessionId) return ''
         const id = extractSessionId(event.toolResponse)
         if (id) {
-          if (event.agentId)
-            state.children = { ...state.children, [event.agentId]: id }
-          else state.sessionId = id
-          await save()
+          if (event.agentId) {
+            await commit((latest) => {
+              latest.children = {
+                ...latest.children,
+                [subKey(event.agentId!)]: id,
+              }
+            })
+          } else {
+            state.sessionId = id
+            await save()
+          }
           if (api)
             await api.update(id, {
               identity: {
@@ -521,31 +810,73 @@ async function handle(
         }
         return ''
       }
-      // Incremental task tools never send the whole plan; rebuild it here.
-      const rebuilt = event.agentId
-        ? null
-        : applyTaskTool(
-            event.toolName,
-            event.toolInput,
-            event.toolResponse,
-            state.tasks
-          )
-      if (rebuilt) {
-        state.tasks = rebuilt
-        await save()
+      if (isAgentTool(event.toolName)) {
+        await onAgentToolResult(event)
+        return ''
       }
-      const todos =
-        rebuilt?.map(({ title, status }) => ({ title, status })) ??
-        mapNativeTodos(event.toolName, event.toolInput)
-      if (!todos || !api) return ''
-      // Never attach an unbound subagent's plan to the parent.
-      if (event.agentId && !state.children?.[event.agentId]) return ''
-      const target =
-        (event.agentId ? state.children?.[event.agentId] : undefined) ??
-        state.sessionId
+      const owner = event.agentId ? subKey(event.agentId) : null
+      // A sub-agent that started before its record existed (lost race, missed
+      // SubagentStart) gets its Execution on its first tool call.
+      if (owner && !childOf(owner) && state.sessionId)
+        await bindChild(owner, {
+          agentType: event.agentType,
+          model: event.model,
+          effort: event.effort,
+          transcriptPath: event.transcriptPath,
+        })
+      // Incremental task tools never send the whole plan; rebuild it here,
+      // per agent: a sub-agent's plan belongs to its own Execution.
+      const rebuilt = applyTaskTool(
+        event.toolName,
+        event.toolInput,
+        event.toolResponse,
+        owner ? state.agentTasks?.[owner] : state.tasks
+      )
+      if (rebuilt) {
+        await commit((latest) => {
+          if (owner)
+            latest.agentTasks = { ...latest.agentTasks, [owner]: rebuilt }
+          else latest.tasks = rebuilt
+        })
+      }
+      const mapped = rebuilt ?? mapNativeTodos(event.toolName, event.toolInput)
+      const todos = mapped?.map(({ title, status }) => ({ title, status }))
+      const formKey = owner ?? '_root'
+      if (mapped) {
+        // The in-progress item's own present-tense text is the best live line.
+        const form = mapped.find(
+          (item) => item.status === 'in_progress'
+        )?.activeForm
+        await commit((latest) => {
+          const forms = { ...latest.forms }
+          if (form) forms[formKey] = form
+          else delete forms[formKey]
+          latest.forms = forms
+        })
+      }
+      const form = state.forms?.[formKey]
+      const derived = deriveToolActivity(event.toolName, event.toolInput)
+      const plan = form ? planActivity(form) : null
+      const activity: Live | undefined =
+        plan || derived
+          ? {
+              text: plan?.text ?? derived!.text,
+              kind: derived?.kind ?? plan!.kind,
+              source: plan ? 'plan' : 'tool',
+              ...(plan ? { title: plan.text.slice(0, 80) } : {}),
+            }
+          : undefined
+      const target = (owner ? childOf(owner) : undefined) ?? state.sessionId
+      // Never attach an unbound subagent's plan or activity to the parent.
+      if (owner && !childOf(owner)) return ''
+      if (!todos || !api) {
+        if (target) await touch(target, activity)
+        return ''
+      }
       if (target) {
         await api.update(target, {
           tasks: todos,
+          ...(plan && activity ? { activity } : {}),
           ...(event.model || event.effort
             ? {
                 identity: {
@@ -574,69 +905,32 @@ async function handle(
     }
     case 'subagent-start': {
       if (!api || !state.sessionId) return ''
-      if (state.children?.[event.agentId])
-        return contextOutput(
-          harness,
-          event.kind,
-          ACTIVE_LINE(state.children[event.agentId]!)
-        )
-      // Reuse an orchestrator-precreated worker (<=5 min old, not yet bound) instead of duplicating it.
-      const bound = new Set(Object.values(state.children ?? {}))
-      const reusable = (await api.listWorkers(state.sessionId).catch(() => []))
-        .filter(
-          (w) =>
-            !bound.has(w.id) &&
-            Date.now() - w.startedAt <= PRECREATED_WORKER_WINDOW_MS
-        )
-        .sort(
-          (a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)
-        )[0]
-      if (reusable) {
-        state.children = { ...state.children, [event.agentId]: reusable.id }
-        await save()
-        await api.update(reusable.id, {
-          identity: {
-            harness,
-            ...(event.model ? { model: event.model } : {}),
-            ...(event.effort ? { reasoningEffort: event.effort } : {}),
-            source: 'observed',
-          },
-        })
-        return contextOutput(harness, event.kind, ACTIVE_LINE(reusable.id))
-      }
-      const child = await api.start({
-        title: (event.agentType ?? 'subagent').slice(0, 200),
-        parentSessionId: state.sessionId,
-        identity: {
-          ...identityOf(harness, { harness, version: state.version }),
-          ...(event.model ? { model: event.model } : {}),
-          ...(event.effort ? { reasoningEffort: event.effort } : {}),
-          ...(event.agentType ? { role: event.agentType } : {}),
-        },
+      const childId = await bindChild(subKey(event.agentId), {
+        agentType: event.agentType,
+        model: event.model,
+        effort: event.effort,
+        transcriptPath: event.transcriptPath,
       })
-      state.children = { ...state.children, [event.agentId]: child.id }
-      await save()
-      return contextOutput(harness, event.kind, ACTIVE_LINE(child.id))
+      return childId
+        ? contextOutput(harness, event.kind, ACTIVE_LINE(childId))
+        : ''
     }
     case 'subagent-stop': {
-      const childId = state.children?.[event.agentId]
+      const key = subKey(event.agentId)
+      const childId = childOf(key)
       if (!api || !childId) return ''
-      if (event.model || event.effort)
+      const model =
+        event.model ?? (await transcriptModel(event.agentTranscriptPath))
+      if (model || event.effort)
         await api.update(childId, {
           identity: {
             harness,
-            ...(event.model ? { model: event.model } : {}),
+            ...(model ? { model } : {}),
             ...(event.effort ? { reasoningEffort: event.effort } : {}),
             source: 'observed',
           },
         })
-      if (await api.isOpen(childId))
-        await api.end(childId, {
-          outcome: 'completed',
-          summary: 'Session ended',
-        })
-      delete state.children![event.agentId]
-      await save()
+      await endChild(key, childId)
       return ''
     }
     case 'session-end': {
@@ -692,23 +986,21 @@ export async function runHook(
     }
     if (harness === 'claude-code' && eventName === 'PreToolUse') {
       const reason = delegationDenial(payload)
-      return reason
-        ? JSON.stringify({
-            hookSpecificOutput: {
-              hookEventName: 'PreToolUse',
-              permissionDecision: 'deny',
-              permissionDecisionReason: reason,
-            },
-          })
-        : ''
+      if (reason)
+        return JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: 'deny',
+            permissionDecisionReason: reason,
+          },
+        })
     }
     const event = normalizeHookPayload(harness, eventName, payload)
     if (event.kind === 'ignore') return ''
     const work = (async () => {
-      const api = await resolveApi(deps)
-      return withSessionStateLock(deps.homeDir, event.nativeId, () =>
-        handle(harness, event, deps, api)
-      )
+      // Launch bookkeeping is local only; it never waits for credentials.
+      const api = event.kind === 'agent-launch' ? null : await resolveApi(deps)
+      return handle(harness, event, deps, api)
     })()
     work.catch(() => undefined)
     const timeout = new Promise<string>((resolve) => {

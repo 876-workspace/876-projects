@@ -9,6 +9,7 @@ import type {
 import {
   AGENT_SESSION_STAGES,
   normalizeExecutionRole,
+  sanitizeActivityText,
   unfinishedChildren,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
@@ -128,6 +129,31 @@ async function lockedSession(
   const row = (await repository.retrieve(tx, tenantId, id))!
   if (row.finishedAt || row.sessionOutcome) fail('agent-sessions/ended')
   return row
+}
+/**
+ * The single current activity, overwritten in place. Text is sanitized here
+ * even though the CLI already did: the server never trusts a client to have
+ * removed secrets. Unusable text clears nothing and stores nothing.
+ */
+export function activityColumns(
+  input: NonNullable<UpdateAgentSessionInput['activity']>,
+  timestamp: bigint
+): Prisma.ExecutionUpdateInput {
+  const text = sanitizeActivityText(input.text)
+  if (!text) return {}
+  const observed =
+    input.at !== undefined &&
+    BigInt(input.at) <= timestamp &&
+    timestamp - BigInt(input.at) < 86_400n
+      ? BigInt(input.at)
+      : timestamp
+  return {
+    sessionActivityText: text,
+    sessionActivityKind: input.kind,
+    sessionActivitySource: input.source,
+    sessionActivityTitle: sanitizeActivityText(input.title, 80),
+    sessionActivityAt: observed,
+  }
 }
 function identityPatch(
   identity: StartAgentSessionInput['identity'],
@@ -796,12 +822,16 @@ export function update(
     const timestamp = now()
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
+    const activity = input.activity
+      ? activityColumns(input.activity, timestamp)
+      : {}
     await tx.execution.update({
       where: { id },
       data: {
         sessionStage: input.stage,
         sessionTitle: input.title,
         sessionNote: input.note,
+        ...activity,
         lastServerActivityAt: timestamp,
         lastSessionUpdateAt: timestamp,
         updatedAt: timestamp,

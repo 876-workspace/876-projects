@@ -37,16 +37,34 @@ interface Spec {
   /** Event name passed to `eight76 hook`. */
   arg: string
   matcher?: string
+  /**
+   * Run in the background (code.claude.com/docs/en/hooks#run-hooks-in-the-background,
+   * verified 2026-10-31): the harness does not wait, and the hook cannot
+   * block or fail it. Only for signals whose order does not matter.
+   */
+  async?: boolean
 }
 
-const MATCHERS: Partial<Record<HookHarness, Record<string, string>>> = {
+/** Tools whose use shows what a (sub-)agent is doing; plan tools stay synchronous. */
+const ACTIVITY_MATCHER_CLAUDE =
+  'Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task'
+
+type MatcherEntry = { matcher?: string; async?: boolean }
+const MATCHERS: Partial<
+  Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
+> = {
   'claude-code': {
-    PreToolUse: 'Bash',
-    SessionStart: 'startup|resume|clear|compact',
-    PostToolUse: TODO_MATCHER_CLAUDE,
+    // Bash is the delegation guard (must answer before the call); Agent|Task
+    // records the launch description that SubagentStart does not carry.
+    PreToolUse: [{ matcher: 'Bash' }, { matcher: 'Agent|Task' }],
+    SessionStart: { matcher: 'startup|resume|clear|compact' },
+    PostToolUse: [
+      { matcher: TODO_MATCHER_CLAUDE },
+      { matcher: ACTIVITY_MATCHER_CLAUDE, async: true },
+    ],
   },
-  codex: { PostToolUse: TODO_MATCHER_CODEX },
-  cursor: { postToolUse: 'TodoWrite|MCP:.*session_start' },
+  codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
+  cursor: { postToolUse: { matcher: 'TodoWrite|MCP:.*session_start' } },
 }
 type Hooks = Record<string, unknown[]>
 
@@ -64,6 +82,7 @@ function nestedEntry(
         type: 'command',
         command: hookCommand(cli, harness, spec.arg),
         timeout,
+        ...(spec.async ? { async: true } : {}),
       },
     ],
   }
@@ -108,11 +127,13 @@ export function mergeHooks(
   const specs: Spec[] =
     !profile || profile.format === 'plugin'
       ? []
-      : profile.events.map((event) => ({
-          event,
-          arg: event,
-          matcher: MATCHERS[harness]?.[event],
-        }))
+      : profile.events.flatMap((event) =>
+          [MATCHERS[harness]?.[event] ?? {}].flat().map((entry) => ({
+            event,
+            arg: event,
+            ...entry,
+          }))
+        )
   for (const key of Object.keys(hooks)) {
     hooks[key] = hooks[key]!.filter((entry) =>
       flat
@@ -167,6 +188,7 @@ const CLI = ${JSON.stringify(cli)}
 const args = new Map()
 const models = new Map()
 const parents = new Map()
+const lastActivity = new Map()
 let queue = Promise.resolve()
 
 function send(event, payload) {
@@ -254,13 +276,32 @@ export const Eight76 = async () => ({
       await send('UserPromptSubmit', { session_id: input.sessionID, prompt })
   },
   'tool.execute.before': async (input, output) => {
-    if (input?.callID && /todowrite|session_start/.test(input.tool))
-      args.set(input.callID, output?.args)
+    if (input?.callID) args.set(input.callID, output?.args)
   },
   'tool.execute.after': async (input, output) => {
     const tool = input?.tool
     if (!tool || !input.sessionID) return
-    if (!/todowrite|session_start/.test(tool)) return
+    if (!/todowrite|session_start/.test(tool)) {
+      // Activity only: at most one event per session each 5s, and only the
+      // file path or the command's first word leaves the plugin.
+      const now = Date.now()
+      const a = input.args ?? args.get(input.callID) ?? {}
+      args.delete(input.callID)
+      if (now - (lastActivity.get(input.sessionID) ?? 0) < 5000) return
+      lastActivity.set(input.sessionID, now)
+      await send('PostToolUse', {
+        session_id: input.sessionID,
+        tool_name: tool,
+        tool_input: {
+          filePath: a.filePath ?? a.path,
+          command:
+            typeof a.command === 'string'
+              ? a.command.trim().split(/\s+/)[0]
+              : undefined,
+        },
+      })
+      return
+    }
     await send('PostToolUse', {
       session_id: input.sessionID,
       tool_name: tool,

@@ -390,6 +390,12 @@ model Execution {
   sessionTitle          String? @map("session_title")
   sessionStage          String? @map("session_stage")
   sessionNote           String? @map("session_note")
+  // One current "doing now" signal, overwritten in place (never a row per event).
+  sessionActivityText   String? @map("session_activity_text")
+  sessionActivityKind   String? @map("session_activity_kind")
+  sessionActivitySource String? @map("session_activity_source")
+  sessionActivityTitle  String? @map("session_activity_title")
+  sessionActivityAt     BigInt? @map("session_activity_at")
   sessionOutcome        String? @map("session_outcome")
   identitySources       Json?   @map("identity_sources")
   id                    String  @id

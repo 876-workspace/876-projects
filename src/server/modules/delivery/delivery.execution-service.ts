@@ -275,6 +275,32 @@ export async function listExecutions(
   return { data: executions, error: null }
 }
 
+/**
+ * Issue ids assigned to executions of a Run, read straight from rows.
+ * Worker authorization only needs ids; it must not depend on every
+ * execution row passing full response serialization, because one row that
+ * fails `executionSchema` would otherwise reject every delegated read in the
+ * Run as `projects/invalid-request` (ZodError reaching the error handler).
+ */
+export async function listRunAssignedIssueIds(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<string[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const rows = await repository.listExecutionsByRun(tenantId, run.data.id)
+  return {
+    data: rows.flatMap((row) =>
+      row.assignedIssueId ? [row.assignedIssueId] : []
+    ),
+    error: null,
+  }
+}
+
 export async function createExecution(
   organizationId: string,
   runId: string,

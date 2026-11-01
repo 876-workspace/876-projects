@@ -10,7 +10,11 @@ import {
   injectWorkerPrompt,
 } from './harnesses/command.js'
 
-import { PROJECTS_MCP_SERVER_NAME } from './canonical.js'
+import {
+  PROJECTS_MCP_SERVER_NAME,
+  resolveMcpLaunch,
+  type McpLaunch,
+} from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import type { DelegationSpec } from './delegation.js'
@@ -18,6 +22,23 @@ import { discoverHarnesses } from './harnesses/index.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { syncHarness } from './sync.js'
 import { buildOtlpEnv, describeHarnessTelemetry } from './telemetry.js'
+
+/**
+ * Default time a launched worker has to show activity (`connected`) to the
+ * Projects server. 30s was too short for real launches (cold harness start,
+ * MCP server spawn via npx, hosted API round trips); 240s is the value that
+ * was observed to get past it. Used by both `agent run` and `agent delegate`.
+ */
+export const DEFAULT_STARTUP_TIMEOUT_MS = 240_000
+
+/**
+ * Upper bound for the preflight check that the Projects MCP server starts. The
+ * launcher script may wait on a rebuild first, so a short bound fails healthy servers.
+ */
+export const MCP_START_PROBE_TIMEOUT_MS = 90_000
+
+/** Max characters of worker output kept for failure messages. */
+export const OUTPUT_TAIL_CHARS = 1500
 
 export type PreflightStep = {
   name: string
@@ -47,6 +68,8 @@ export const HARNESS_VERSION_COMMANDS = Object.fromEntries(
     [profile.binaries[0]!, ...profile.probes.version],
   ])
 ) as Record<HarnessId, string[]>
+
+export type ProbeMcpFn = (host: HostEnvironment) => Promise<string | null>
 
 export type ProbeVersionFn = (
   harnessId: HarnessId,
@@ -109,10 +132,136 @@ export async function probeHarnessVersion(
   }
 }
 
+/** Remove secret-looking material from text before it is shown or stored. */
+export function redactSecrets(
+  text: string,
+  secretValues: Iterable<string> = []
+): string {
+  let out = text
+  for (const value of secretValues) {
+    if (value && value.length >= 6) out = out.split(value).join('[redacted]')
+  }
+  return out
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[redacted]')
+    .replace(
+      /((?:token|secret|password|credential|api[_-]?key)[A-Za-z0-9_]*["']?\s*[:=]\s*["']?)[^\s"',;]{6,}/gi,
+      '$1[redacted]'
+    )
+}
+
+/**
+ * Start the configured Projects MCP server and complete an MCP `initialize`
+ * handshake within a short bound. Returns null on success or a message naming
+ * the failure. The server and its process group are always terminated.
+ */
+export async function probeProjectsMcp(
+  host: HostEnvironment,
+  options: { timeoutMs?: number; launch?: McpLaunch } = {}
+): Promise<string | null> {
+  if (process.env.EIGHT76_SKIP_MCP_START_PROBE === '1') return null
+  const timeoutMs = options.timeoutMs ?? MCP_START_PROBE_TIMEOUT_MS
+  const launch = options.launch ?? resolveMcpLaunch()
+  const path = [
+    ...host.pathDirs,
+    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+  ]
+    .filter(Boolean)
+    .join(host.pathSeparator)
+  let child: ReturnType<typeof nodeSpawn>
+  try {
+    child = nodeSpawn(launch.command, launch.args, {
+      env: { ...process.env, PATH: path },
+      stdio: ['pipe', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+    })
+  } catch (error) {
+    return `Projects MCP failed to start: ${error instanceof Error ? error.message : String(error)}`
+  }
+  return await new Promise<string | null>((resolvePromise) => {
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const stop = () => {
+      const pid = child.pid
+      for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
+        try {
+          if (pid && process.platform !== 'win32') process.kill(-pid, signal)
+          else child.kill(signal)
+        } catch {
+          // already gone
+        }
+      }
+    }
+    const done = (value: string | null) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      stop()
+      resolvePromise(value)
+    }
+    const detail = () => {
+      const tail = redactSecrets(stderr.trim()).slice(-500)
+      return tail ? `: ${tail}` : ''
+    }
+    const command = [launch.command, ...launch.args].join(' ')
+    const timer = setTimeout(
+      () =>
+        done(
+          `Projects MCP (${command}) did not answer the initialize handshake within ${timeoutMs}ms${detail()}`
+        ),
+      timeoutMs
+    )
+    timer.unref?.()
+    child.stderr?.on('data', (chunk) => {
+      stderr = (stderr + String(chunk)).slice(-4000)
+    })
+    child.stdout?.on('data', (chunk) => {
+      stdout += String(chunk)
+      for (const line of stdout.split('\n')) {
+        try {
+          const message = JSON.parse(line) as { id?: unknown; result?: unknown }
+          if (message.id === 1 && message.result) return done(null)
+          if (message.id === 1)
+            return done(
+              `Projects MCP (${command}) rejected initialize${detail()}`
+            )
+        } catch {
+          // partial or non-JSON line
+        }
+      }
+    })
+    child.stdin?.on('error', () => {})
+    child.on('error', (error) =>
+      done(`Projects MCP (${command}) failed to start: ${error.message}`)
+    )
+    child.on('exit', (code, signal) =>
+      done(
+        `Projects MCP (${command}) exited before answering (${signal ? `signal ${signal}` : `code ${code}`})${detail()}`
+      )
+    )
+    child.stdin?.write(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: { name: '876-preflight', version: '0' },
+        },
+      }) + '\n'
+    )
+  })
+}
+
 export async function runLaunchPreflight(
   host: HostEnvironment,
   harnessId: HarnessId,
-  options: { ensure?: boolean; probeVersion?: ProbeVersionFn } = {}
+  options: {
+    ensure?: boolean
+    probeVersion?: ProbeVersionFn
+    probeMcp?: ProbeMcpFn
+  } = {}
 ): Promise<PreflightResult> {
   const steps: PreflightStep[] = []
   const detections = await discoverHarnesses(host)
@@ -187,7 +336,12 @@ export async function runLaunchPreflight(
     }
   }
   if (mcp === 'registered') {
-    steps.push({ name: 'projects-mcp', ok: true })
+    const startError = await (options.probeMcp ?? probeProjectsMcp)(host)
+    steps.push(
+      startError
+        ? { name: 'projects-mcp', ok: false, detail: startError }
+        : { name: 'projects-mcp', ok: true }
+    )
   } else {
     steps.push({
       name: 'projects-mcp',
@@ -327,6 +481,8 @@ export type SpawnResult = {
   exitCode: number | null
   signal: string | null
   timedOut: boolean
+  /** Last bytes of stdout/stderr, only when `captureOutput` was requested. */
+  outputTail?: string
 }
 
 export type SpawnFn = (
@@ -336,6 +492,8 @@ export type SpawnFn = (
     env: Record<string, string>
     timeoutMs?: number
     ignoreStdin?: boolean
+    /** Tee stdout/stderr and return a bounded tail in the result. */
+    captureOutput?: boolean
     /** Fired synchronously after fork with the child pid (or null). */
     onSpawn?: (pid: number | null) => void
   }
@@ -363,6 +521,7 @@ export function defaultSpawn(
     env: Record<string, string>
     timeoutMs?: number
     ignoreStdin?: boolean
+    captureOutput?: boolean
     onSpawn?: (pid: number | null) => void
   }
 ): Promise<SpawnResult> {
@@ -371,8 +530,25 @@ export function defaultSpawn(
     const child = nodeSpawn(file, args, {
       cwd: options.cwd,
       env: options.env,
-      stdio: [options.ignoreStdin ? 'ignore' : 'inherit', 'inherit', 'inherit'],
+      stdio: [
+        options.ignoreStdin ? 'ignore' : 'inherit',
+        options.captureOutput ? 'pipe' : 'inherit',
+        options.captureOutput ? 'pipe' : 'inherit',
+      ],
     })
+    let tail = ''
+    const tee = (
+      source: NodeJS.ReadableStream | null,
+      sink: NodeJS.WriteStream
+    ) =>
+      source?.on('data', (chunk: Buffer | string) => {
+        sink.write(chunk)
+        tail = (tail + String(chunk)).slice(-OUTPUT_TAIL_CHARS * 4)
+      })
+    if (options.captureOutput) {
+      tee(child.stdout, process.stdout)
+      tee(child.stderr, process.stderr)
+    }
     try {
       options.onSpawn?.(child.pid ?? null)
     } catch {
@@ -402,13 +578,42 @@ export function defaultSpawn(
     }
     child.on('error', () => {
       cleanup()
-      resolve({ exitCode: null, signal: null, timedOut })
+      resolve({
+        exitCode: null,
+        signal: null,
+        timedOut,
+        ...(options.captureOutput ? { outputTail: tail } : {}),
+      })
     })
     child.on('exit', (exitCode, signal) => {
       cleanup()
-      resolve({ exitCode, signal, timedOut })
+      resolve({
+        exitCode,
+        signal,
+        timedOut,
+        ...(options.captureOutput ? { outputTail: tail } : {}),
+      })
     })
   })
+}
+
+/** Short, redacted description of how a worker ended, with a bounded output tail. */
+export function exitCause(
+  result: SpawnResult,
+  timeoutMs: number | undefined,
+  secretValues: Iterable<string> = []
+): string {
+  const cause = result.timedOut
+    ? `timed out after ${timeoutMs}ms`
+    : result.signal
+      ? `terminated by ${result.signal}`
+      : result.exitCode === null
+        ? 'process failed to start'
+        : `exit code ${result.exitCode}`
+  const tail = redactSecrets(result.outputTail ?? '', secretValues)
+    .trim()
+    .slice(-OUTPUT_TAIL_CHARS)
+  return ` (${cause})${tail ? `; output tail:\n${tail}` : ''}`
 }
 
 function nowSeconds(): number {
@@ -528,6 +733,7 @@ export async function launchAgent(
     projects?: LaunchProjectsClient
     spawn?: SpawnFn
     probeVersion?: ProbeVersionFn
+    probeMcp?: ProbeMcpFn
     onSpawn?: (pid: number | null, executionId: string | null) => void
   } = {}
 ): Promise<LaunchOutcome> {
@@ -574,6 +780,7 @@ export async function launchAgent(
   const preflight = await runLaunchPreflight(host, request.harnessId, {
     ensure: request.ensure ?? request.tracked !== null,
     probeVersion: deps.probeVersion,
+    probeMcp: deps.probeMcp,
   })
   const base = {
     executionId: null as string | null,
@@ -837,6 +1044,10 @@ export async function launchAgent(
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
+      captureOutput:
+        request.tracked !== null &&
+        !process.stdout.isTTY &&
+        !process.stderr.isTTY,
       ignoreStdin:
         request.harnessId === 'codex' &&
         launchCommand.includes('exec') &&
@@ -850,6 +1061,9 @@ export async function launchAgent(
     await stopRefresh()
   }
 
+  const secretValues = Object.entries({ ...childEnv.env, ...injection })
+    .filter(([key]) => /TOKEN|SECRET|CREDENTIAL|PASSWORD|API_?KEY/i.test(key))
+    .map(([, value]) => value)
   let status: 'completed' | 'failed' =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
   let reportFailure: string | null = null
@@ -864,7 +1078,7 @@ export async function launchAgent(
           report.error ??
           (report.data
             ? `final report result: ${report.data.result}${report.data.summary ? `: ${report.data.summary}` : ''}`
-            : 'worker exited without a final report')
+            : `worker exited without a final report${exitCause(result, request.timeoutMs, secretValues)}`)
       }
     } catch (error) {
       status = 'failed'
