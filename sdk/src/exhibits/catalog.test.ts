@@ -54,6 +54,20 @@ describe('exhibit catalog', () => {
     ],
     ['diagram.flow', { nodes: [{ id: 'a', label: '<A>' }], edges: [] }],
     ['code.file-tree', { entries: [{ path: '<A>', kind: 'file' }] }],
+    [
+      'chart.line',
+      {
+        xAxis: { type: 'category' },
+        yAxis: {},
+        series: [{ id: 's', name: '<A>', points: [{ x: 'one', y: 1 }] }],
+      },
+    ],
+    ['metric.row', { metrics: [{ label: '<A>', value: 1 }] }],
+    [
+      'diagram.states',
+      { states: [{ id: 'a', label: '<A>' }], transitions: [] },
+    ],
+    ['code.diff', { file: '<A>', before: 'old', after: 'new' }],
   ])('renders %s as escaped static content', (id, data) => {
     const b = block()
     b.data.exhibit = id

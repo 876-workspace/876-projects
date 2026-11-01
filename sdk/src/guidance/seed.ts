@@ -44,6 +44,10 @@ Choose the simplest representation that proves each claim:
 | Prose is sufficient | Prose |
 | Exact values across items | table or comparison |
 | Magnitude or ranking | chart.bar |
+| Change across ordered points | chart.line |
+| Related headline values | metric.row |
+| States and transitions | diagram.states |
+| Proposed code changes | code.diff |
 | Share of a whole | chart.pie |
 | Steps, routing or dependencies | diagram.flow |
 | Implementation surface | code.file-tree |

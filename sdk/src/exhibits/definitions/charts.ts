@@ -1,5 +1,11 @@
 import { defineExhibit } from '../contracts.js'
-import { barChartSchema, groupPieSegments, pieChartSchema } from '../schemas.js'
+import {
+  barChartSchema,
+  groupPieSegments,
+  pieChartSchema,
+  lineChartSchema,
+  metricRowSchema,
+} from '../schemas.js'
 import { escapeHtml, escapeMarkdownInline } from '../../richdoc/escape.js'
 
 function table(rows: string[][]): string {
@@ -84,5 +90,82 @@ export const pieChart = defineExhibit({
     table([
       ['Segment', 'Value'],
       ...groupPieSegments(d.segments).map((s) => [s.label, String(s.value)]),
+    ]),
+})
+
+export const lineChart = defineExhibit({
+  ...common,
+  id: 'chart.line',
+  summary: 'Show values across an axis.',
+  whenToUse: 'Show how values change over time or across ordered points.',
+  schema: lineChartSchema,
+  examples: [
+    {
+      xAxis: { type: 'number' },
+      yAxis: {},
+      series: [
+        {
+          id: 's',
+          name: 'Count',
+          points: [
+            { x: 1, y: 2 },
+            { x: 2, y: 3 },
+          ],
+        },
+      ],
+    },
+  ],
+  toText: (d) =>
+    d.series
+      .flatMap((s) => s.points.map((p) => `${s.name}: ${p.x}, ${p.y}`))
+      .join('\n'),
+  toMarkdown: (d) =>
+    markdown([
+      ['Series', 'X', 'Y'],
+      ...d.series.flatMap((s) =>
+        s.points.map((p) => [s.name, String(p.x), String(p.y)])
+      ),
+    ]),
+  toStaticHtml: (d) =>
+    table([
+      ['Series', 'X', 'Y'],
+      ...d.series.flatMap((s) =>
+        s.points.map((p) => [s.name, String(p.x), String(p.y)])
+      ),
+    ]),
+})
+
+export const metricRow = defineExhibit({
+  ...common,
+  id: 'metric.row',
+  category: 'metric',
+  summary: 'Show a small set of metrics.',
+  whenToUse: 'Highlight related values and their changes.',
+  schema: metricRowSchema,
+  examples: [{ metrics: [{ label: 'Requests', value: 42, delta: 3 }] }],
+  toText: (d) =>
+    d.metrics
+      .map(
+        (m) =>
+          `${m.label}: ${m.value}${m.unit ? ` ${m.unit}` : ''}${m.delta !== undefined ? ` (${m.delta >= 0 ? '+' : ''}${m.delta})` : ''}`
+      )
+      .join('\n'),
+  toMarkdown: (d) =>
+    markdown([
+      ['Metric', 'Value', 'Delta'],
+      ...d.metrics.map((m) => [
+        m.label,
+        `${m.value}${m.unit ? ` ${m.unit}` : ''}`,
+        m.delta === undefined ? '' : `${m.delta >= 0 ? '+' : ''}${m.delta}`,
+      ]),
+    ]),
+  toStaticHtml: (d) =>
+    table([
+      ['Metric', 'Value', 'Delta'],
+      ...d.metrics.map((m) => [
+        m.label,
+        `${m.value}${m.unit ? ` ${m.unit}` : ''}`,
+        m.delta === undefined ? '' : `${m.delta >= 0 ? '+' : ''}${m.delta}`,
+      ]),
     ]),
 })

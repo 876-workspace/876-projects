@@ -1,9 +1,14 @@
 import * as schema from '../richdoc/schema.js'
 import type { RichDoc, RichDocExhibitBlock } from '../richdoc/schema.js'
 import type { BlockDefinition, ExhibitDefinition } from './contracts.js'
-import { barChart, pieChart } from './definitions/charts.js'
-import { flowDiagram } from './definitions/diagrams.js'
-import { fileTree } from './definitions/code.js'
+import {
+  barChart,
+  pieChart,
+  lineChart,
+  metricRow,
+} from './definitions/charts.js'
+import { flowDiagram, statesDiagram } from './definitions/diagrams.js'
+import { fileTree, codeDiff } from './definitions/code.js'
 import { createVisualPlanFixture } from '../richdoc/visual-plan-fixture.js'
 
 const blockSchemas = {
@@ -117,10 +122,17 @@ const blocks: BlockDefinition[] = Object.entries(blockSchemas).map(
 export const exhibitCatalog: Readonly<
   Record<string, ExhibitDefinition | BlockDefinition>
 > = Object.fromEntries(
-  [...blocks, barChart, pieChart, flowDiagram, fileTree].map((entry) => [
-    entry.id,
-    entry,
-  ])
+  [
+    ...blocks,
+    barChart,
+    pieChart,
+    lineChart,
+    metricRow,
+    flowDiagram,
+    statesDiagram,
+    fileTree,
+    codeDiff,
+  ].map((entry) => [entry.id, entry])
 )
 
 export function resolveExhibit(

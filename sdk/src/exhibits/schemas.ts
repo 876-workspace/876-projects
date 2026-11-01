@@ -4,6 +4,129 @@ const label = z.string().trim().min(1).max(200)
 const id = z.string().trim().min(1).max(64)
 const valueFormat = z.enum(['number', 'percent', 'currency']).optional()
 
+export const lineChartSchema = z
+  .strictObject({
+    xAxis: z.strictObject({
+      label: label.optional(),
+      type: z.enum(['number', 'time', 'category']),
+    }),
+    yAxis: z.strictObject({ label: label.optional(), valueFormat }),
+    series: z
+      .array(
+        z.strictObject({
+          id,
+          name: label,
+          points: z
+            .array(
+              z.strictObject({
+                x: z.union([z.string(), z.number().finite()]),
+                y: z.number().finite(),
+              })
+            )
+            .min(1)
+            .max(500),
+        })
+      )
+      .min(1)
+      .max(6),
+  })
+  .superRefine((data, ctx) => {
+    if (data.series.reduce((n, s) => n + s.points.length, 0) > 500)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['series'],
+        message: 'At most 500 points are allowed.',
+      })
+    data.series.forEach((s, i) =>
+      s.points.forEach((p, j) => {
+        const valid =
+          data.xAxis.type === 'number'
+            ? typeof p.x === 'number'
+            : typeof p.x === 'string' &&
+              (data.xAxis.type !== 'time' ||
+                Number.isFinite(Date.parse(p.x))) &&
+              p.x.trim().length > 0
+        if (!valid)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['series', i, 'points', j, 'x'],
+            message: 'Point must match the x axis type.',
+          })
+      })
+    )
+  })
+
+export const metricRowSchema = z.strictObject({
+  metrics: z
+    .array(
+      z.strictObject({
+        label,
+        value: z.union([z.string().max(200), z.number().finite()]),
+        unit: label.optional(),
+        delta: z.number().finite().optional(),
+      })
+    )
+    .min(1)
+    .max(6),
+})
+
+export const statesDiagramSchema = z
+  .strictObject({
+    states: z
+      .array(
+        z.strictObject({
+          id,
+          label,
+          description: z.string().max(2000).optional(),
+          terminal: z.boolean().optional(),
+        })
+      )
+      .min(1)
+      .max(30),
+    transitions: z
+      .array(
+        z.strictObject({
+          from: id,
+          to: id,
+          event: label,
+          condition: label.optional(),
+        })
+      )
+      .max(80),
+    initial: id.optional(),
+  })
+  .superRefine((data, ctx) => {
+    const ids = new Set(data.states.map((s) => s.id))
+    if (ids.size !== data.states.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['states'],
+        message: 'State IDs must be unique.',
+      })
+    if (data.initial && !ids.has(data.initial))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['initial'],
+        message: 'Initial state must exist.',
+      })
+    data.transitions.forEach((t, i) => {
+      for (const key of ['from', 'to'] as const)
+        if (!ids.has(t[key]))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['transitions', i, key],
+            message: 'Transition references an unknown state.',
+          })
+    })
+  })
+
+export const codeDiffSchema = z.strictObject({
+  file: label,
+  language: label.optional(),
+  before: z.string().max(20000),
+  after: z.string().max(20000),
+})
+
 export const barChartSchema = z
   .strictObject({
     categories: z.array(label).min(1).max(30),
