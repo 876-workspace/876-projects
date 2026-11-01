@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  createRichDocFullDoc,
   createRichDocSpikeDoc,
   createSequentialId,
   parseRichDoc,
@@ -398,6 +399,27 @@ describe('richdoc static html', () => {
     expect(html).not.toContain('<svg')
     expect(html).not.toContain('<script')
     expect(html).not.toContain('<iframe')
+  })
+
+  it('adds heading anchors only when asked', () => {
+    const doc = parseRichDoc(
+      createRichDocSpikeDoc(createSequentialId('blk_spike'))
+    )
+    expect(richDocToStaticHtml(doc)).not.toContain('rd-anchor')
+    const html = richDocToStaticHtml(doc, { headingAnchors: true })
+    expect(html).toContain('<a class="rd-anchor" href="#rd-blk_spike_1"')
+  })
+
+  it('makes scrollable regions focusable only when asked', () => {
+    const doc = parseRichDoc(
+      createRichDocFullDoc(createSequentialId('blk_full'))
+    )
+    expect(richDocToStaticHtml(doc)).not.toContain('tabindex')
+    const html = richDocToStaticHtml(doc, { focusableScrollers: true })
+    expect(html).toContain('<pre class="rd-code" tabindex="0">')
+    expect(html).toMatch(
+      /class="rd-block rd-table rd-table-scroll"[^>]* tabindex="0"/
+    )
   })
 
   it('renders deterministically', () => {

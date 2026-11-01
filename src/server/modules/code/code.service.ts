@@ -9,7 +9,6 @@ import { isConnectionActive } from '../../providers/github/connection-state.js'
 import { createGitHubCodeProvider } from '../../providers/github/github-pull-requests.js'
 import { listIssueCodePullRequestIds } from '../development-links/index.js'
 import { referencesFromBody } from '../development-links/index.js'
-import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import { isReviewState } from '../../providers/github/github-pull-requests.js'
 import { syncRepositoryFacts } from './code.lifecycle.js'
@@ -91,6 +90,31 @@ export function getStoredPullRequest(
       number
     )
     if (!detail) return getError('projects/github-pull-request-not-found')
+    return serializeCodePullRequest(detail)
+  })
+}
+
+export function getProjectPullRequest(
+  organizationId: string,
+  projectId: string,
+  pullRequestId: string
+) {
+  return guarded(async () => {
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (!tenant) return getError('projects/tenant-not-found')
+    const project = await repository.getProject(tenant.id, projectId)
+    if (!project) return getError('projects/project-not-found')
+    const detail = await repository.getPullRequestDetailById(
+      tenant.id,
+      pullRequestId
+    )
+    if (!detail) return getError('projects/github-pull-request-not-found')
+    const allowed = await repository.isPullRequestInProject(
+      tenant.id,
+      projectId,
+      detail
+    )
+    if (!allowed) return getError('projects/github-pull-request-not-found')
     return serializeCodePullRequest(detail)
   })
 }

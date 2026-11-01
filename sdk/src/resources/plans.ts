@@ -1,4 +1,5 @@
 import { request } from '../request.js'
+import { z } from 'zod'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
 import { createListSchema } from '../list-schema.js'
@@ -12,6 +13,14 @@ import {
   planPageSummaryListSchema,
   planRevisionListSchema,
   planSchema,
+  planDryRunSchema,
+  planFeedbackSchema,
+  planFeedbackListSchema,
+  type PlanFeedbackCreateInput,
+  type PlanFeedbackResolveInput,
+  type PlanFeedbackQuery,
+  type PlanDryRun,
+  type Plan,
   type CreatePlanInput,
   type UpdatePlanInput,
   type DocumentLink,
@@ -29,6 +38,37 @@ export function createPlansResource(runtime: Runtime) {
     return `${root(org, project)}/${encodeURIComponent(planId)}`
   }
   return {
+    describeExhibits(
+      org: string,
+      project: string,
+      ids: string[],
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org, project)}/-/exhibits/describe`,
+          body: { ids },
+          signal: options.signal,
+        },
+        z.object({
+          exhibits: z.array(
+            z.object({
+              id: z.string(),
+              version: z.number(),
+              carrier: z.enum(['block', 'exhibit']),
+              summary: z.string(),
+              whenToUse: z.string(),
+              whenNotToUse: z.string(),
+              jsonSchema: z.unknown(),
+              examples: z.array(z.unknown()),
+            })
+          ),
+          missing: z.array(z.string()),
+        })
+      )
+    },
     supersede(
       org: string,
       project: string,
@@ -123,10 +163,10 @@ export function createPlansResource(runtime: Runtime) {
         planSchema
       )
     },
-    create(
+    create<T extends CreatePlanInput>(
       org: string,
       project: string,
-      input: CreatePlanInput,
+      input: T,
       options: RequestOptions = {}
     ) {
       return request(
@@ -137,14 +177,16 @@ export function createPlansResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        planSchema
+        (input.dryRun ? planDryRunSchema : planSchema) as unknown as z.ZodType<
+          T extends { dryRun: true } ? PlanDryRun : Plan
+        >
       )
     },
-    update(
+    update<T extends UpdatePlanInput>(
       org: string,
       project: string,
       planId: string,
-      input: UpdatePlanInput,
+      input: T,
       options: RequestOptions = {}
     ) {
       return request(
@@ -155,7 +197,9 @@ export function createPlansResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        planSchema
+        (input.dryRun ? planDryRunSchema : planSchema) as unknown as z.ZodType<
+          T extends { dryRun: true } ? PlanDryRun : Plan
+        >
       )
     },
     linksUpdate(
@@ -240,6 +284,118 @@ export function createPlansResource(runtime: Runtime) {
         },
         planPageSummaryListSchema
       )
+    },
+    createFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      input: PlanFeedbackCreateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, planId)}/feedback`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    listFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      query: PlanFeedbackQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.revisionId) search.set('revisionId', query.revisionId)
+      const suffix = search.size > 0 ? `?${search}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, planId)}/feedback${suffix}`,
+          signal: query.signal,
+        },
+        planFeedbackListSchema
+      )
+    },
+    resolveFeedback(
+      org: string,
+      project: string,
+      feedbackId: string,
+      input: PlanFeedbackResolveInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    feedback: {
+      create(
+        org: string,
+        project: string,
+        planId: string,
+        input: PlanFeedbackCreateInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${item(org, project, planId)}/feedback`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
+      list(
+        org: string,
+        project: string,
+        planId: string,
+        query: PlanFeedbackQuery & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.revisionId) search.set('revisionId', query.revisionId)
+        const suffix = search.size > 0 ? `?${search}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${item(org, project, planId)}/feedback${suffix}`,
+            signal: query.signal,
+          },
+          planFeedbackListSchema
+        )
+      },
+      resolve(
+        org: string,
+        project: string,
+        feedbackId: string,
+        input: PlanFeedbackResolveInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
     },
   }
 }

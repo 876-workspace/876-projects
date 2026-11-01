@@ -8,6 +8,8 @@ import {
   type AuthorizationRecord,
 } from '../work-structure.js'
 import { z } from 'zod'
+import { planDryRunSchema, type PlanDryRun } from '../plans.js'
+import type { IssuePlan } from '../types.js'
 import {
   aiRuntimeOptionsResolutionSchema,
   aiModelObservationSchema,
@@ -2326,10 +2328,10 @@ export function createDeliveryResource(
           issuePlanSchema
         )
       },
-      upsert(
+      upsert<T extends CreateIssuePlanInput>(
         organizationId: string,
         issueRef: string,
-        input: CreateIssuePlanInput,
+        input: T,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2340,7 +2342,11 @@ export function createDeliveryResource(
             body: input,
             signal: options.signal,
           },
-          issuePlanSchema
+          (input.dryRun
+            ? planDryRunSchema
+            : issuePlanSchema) as unknown as z.ZodType<
+            T extends { dryRun: true } ? PlanDryRun : IssuePlan
+          >
         )
       },
       history(
@@ -2378,10 +2384,10 @@ export function createDeliveryResource(
           issuePlanSchema
         )
       },
-      upsertForRun(
+      upsertForRun<T extends Omit<CreateIssuePlanInput, 'runId'>>(
         organizationId: string,
         runId: string,
-        input: Omit<CreateIssuePlanInput, 'runId'>,
+        input: T,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2392,7 +2398,11 @@ export function createDeliveryResource(
             body: input,
             signal: options.signal,
           },
-          issuePlanSchema
+          (input.dryRun
+            ? planDryRunSchema
+            : issuePlanSchema) as unknown as z.ZodType<
+            T extends { dryRun: true } ? PlanDryRun : IssuePlan
+          >
         )
       },
       historyForRun(

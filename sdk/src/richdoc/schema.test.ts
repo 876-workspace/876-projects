@@ -272,6 +272,14 @@ describe('richdoc block variants', () => {
         previewUrl: 'https://example.com/preview.png',
       }),
     ],
+    [
+      'exhibit',
+      () => ({
+        exhibit: 'chart.pie',
+        version: 1,
+        data: { segments: [{ label: 'A', value: 1 }] },
+      }),
+    ],
   ]
 
   it.each(validVariants)('accepts a valid %s block', (type, makeData) => {
@@ -280,7 +288,7 @@ describe('richdoc block variants', () => {
   })
 
   it('covers every advertised block type exactly once', () => {
-    expect(RICHDOC_BLOCK_TYPES).toHaveLength(32)
+    expect(RICHDOC_BLOCK_TYPES).toHaveLength(33)
     expect(validVariants.map(([type]) => type).sort()).toEqual(
       [...RICHDOC_BLOCK_TYPES].sort()
     )

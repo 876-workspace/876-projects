@@ -22,7 +22,9 @@ import {
 } from '@/features/projects/traces/traces-to-section'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@/features/projects/format-date'
+import { PlanSectionNav } from './plan-section-nav.js'
 import { RichDocView } from './richdoc-view.js'
+import { PlanFeedbackPanel } from './plan-feedback-panel.js'
 import { mapMentionMembers, planKindLabel } from '../mappers.js'
 
 const linkClass =
@@ -266,17 +268,15 @@ export async function PlanData({
       }
       return []
     }),
-    ...plan.pinnedRuns.map(
-      (run): TraceLinkItem => ({
-        id: run.id,
-        kind: 'run',
-        label: `Run ${run.id.slice(0, 8)}`,
-        href: `/runs/${encodeURIComponent(run.id)}`,
-      })
-    ),
+    ...plan.pinnedRuns.map((run): TraceLinkItem => ({
+      id: run.id,
+      kind: 'run',
+      label: `Run ${run.id.slice(0, 8)}`,
+      href: `/runs/${encodeURIComponent(run.id)}`,
+    })),
   ]
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
         <p className="text-fg-muted text-tiny mb-2 tracking-wide uppercase">
           {planKindLabel(plan.kind)}
@@ -301,11 +301,22 @@ export async function PlanData({
           </div>
         ) : null}
         {richdoc ? (
-          <RichDocView
-            value={richdoc}
-            headingOffset={1}
-            projectId={projectId}
-          />
+          <>
+            <PlanSectionNav doc={richdoc} placement="inline" />
+            <RichDocView
+              value={richdoc}
+              headingOffset={1}
+              headingAnchors
+              projectId={projectId}
+              planContext={{
+                planId: plan.id,
+                title: plan.title,
+                revision: plan.page.revisionCount,
+                revisionId: plan.page.currentRevisionId ?? undefined,
+              }}
+              currentUserId={userId}
+            />
+          </>
         ) : (
           <Markdown content={normalizeDocumentNewlines(plan.page.body)} />
         )}
@@ -314,6 +325,19 @@ export async function PlanData({
         className="border-line text-small flex flex-col gap-6 border-t pt-6 lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pl-6"
         aria-label="Plan context"
       >
+        {richdoc ? <PlanSectionNav doc={richdoc} placement="aside" /> : null}
+        {richdoc && plan.page.currentRevisionId ? (
+          <PlanFeedbackPanel
+            projectId={projectId}
+            planId={plan.id}
+            revisionId={plan.page.currentRevisionId}
+            doc={richdoc}
+            canEdit={canEdit}
+            planTitle={plan.title}
+            revisionNumber={plan.page.revisionCount}
+            currentUserId={userId}
+          />
+        ) : null}
         <div>
           <h2 className="text-fg mb-2 font-medium">Plan context</h2>
           <p className="text-fg-muted capitalize">

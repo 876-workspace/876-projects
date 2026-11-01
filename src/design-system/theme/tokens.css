@@ -48,6 +48,17 @@
   --projects-warning-soft: #feecd4;
   --projects-warning-fg: #b45f12;
 
+  /* exhibit categories: categorical series for charts and diagrams, 3:1 or
+     better against frame, card and surface (exhibit-palette.test.ts). No
+     green (status only), no pink (negative) and no accent hue, so they never
+     read as status or as the customer-themed interactive accent. */
+  --projects-exhibit-1: #4f5fd0;
+  --projects-exhibit-2: #c2570c;
+  --projects-exhibit-3: #9b3fb5;
+  --projects-exhibit-4: #0b7a85;
+  --projects-exhibit-5: #8f6a00;
+  --projects-exhibit-6: #5d6b7a;
+
   /* shape */
   --projects-radius-card: 20px;
   --projects-radius-panel: 16px;
@@ -137,6 +148,12 @@
   --projects-warning: #f29a45;
   --projects-warning-soft: #3a2410;
   --projects-warning-fg: #f6b578;
+  --projects-exhibit-1: #8b9bf5;
+  --projects-exhibit-2: #f0894a;
+  --projects-exhibit-3: #c58be0;
+  --projects-exhibit-4: #3cc0cc;
+  --projects-exhibit-5: #d9aa2e;
+  --projects-exhibit-6: #97a5b5;
   --projects-shadow-raised:
     0 1px 3px rgb(0 0 0 / 0.4), 0 0 0 1px var(--projects-border);
   --projects-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);

@@ -3,6 +3,8 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { associationRows } from './plan-associations.repository.js'
 import { optionalJson } from './plans.repository.js'
+import type { ProjectsError } from '../../http/errors.js'
+import type { ResolvedPlanContent } from './plans.content.js'
 
 // The run lock precedes the issue lock, matching completion. The issue lock
 // serializes first creation as well as later revisions and current-plan choice.
@@ -16,6 +18,8 @@ export type WriteIssuePlanResult =
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'run-closed' }
   | { status: 'primary-plan'; planId: string }
+  | { status: 'invalid'; error: ProjectsError }
+  | { status: 'dry-run'; content: ResolvedPlanContent }
 
 export async function writeIssuePlan(params: {
   tenantId: string
@@ -34,6 +38,13 @@ export async function writeIssuePlan(params: {
   createdByUserId?: string | null
   createdByExecutionId?: string | null
   timestamp: bigint
+  dryRun?: boolean
+  prepareContent?: (
+    previous: { contentFormat: string; contentJson: unknown } | null
+  ) => Promise<
+    | { data: ResolvedPlanContent; error: null }
+    | { data: null; error: ProjectsError }
+  >
 }): Promise<WriteIssuePlanResult> {
   return prisma.$transaction(async (tx) => {
     if (params.runId) {
@@ -97,10 +108,13 @@ export async function writeIssuePlan(params: {
       plans.find((plan) => plan.status === 'active') ??
       plans.find((plan) => plan.status === 'completed') ??
       plans[0]
-    if (current && params.expectedRevisionId !== current.currentRevisionId) {
+    if (
+      (current && params.expectedRevisionId !== current.currentRevisionId) ||
+      (!current && params.expectedRevisionId)
+    ) {
       return {
         status: 'conflict',
-        currentRevisionId: current.currentRevisionId,
+        currentRevisionId: current?.currentRevisionId ?? null,
       } as const
     }
     const previous = current?.currentRevisionId
@@ -111,6 +125,20 @@ export async function writeIssuePlan(params: {
           },
         })
       : null
+    if (params.prepareContent) {
+      const prepared = await params.prepareContent(previous)
+      if (prepared.error)
+        return { status: 'invalid', error: prepared.error } as const
+      if (params.dryRun)
+        return { status: 'dry-run', content: prepared.data } as const
+      params = {
+        ...params,
+        bodyMarkdown: prepared.data.body,
+        contentFormat: prepared.data.format,
+        contentJson:
+          prepared.data.format === 'richdoc' ? prepared.data.doc : undefined,
+      }
+    }
     const title = params.title ?? current?.title ?? 'Plan'
     const summary =
       params.summary !== undefined ? params.summary : (current?.summary ?? null)

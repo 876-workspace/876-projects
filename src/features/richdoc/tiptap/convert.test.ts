@@ -21,6 +21,30 @@ function stripIds(value: unknown): unknown {
 }
 
 describe('richdoc tiptap conversion', () => {
+  it('preserves exhibit data byte for byte when editing around it', () => {
+    const data = {
+      exhibit: 'chart.bar',
+      version: 1,
+      data: {
+        series: [{ id: 'x', name: 'X', values: [4] }],
+        categories: ['A'],
+      },
+      caption: 'Example',
+    }
+    const doc = {
+      schema: '876.richdoc' as const,
+      version: 1 as const,
+      blocks: [{ id: 'blk_exhibit', type: 'exhibit' as const, data }],
+    }
+    const native = richDocToTiptap(doc)
+    native.content?.push({
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'Edited' }],
+    })
+    expect(JSON.stringify(tiptapToRichDoc(native).blocks[0].data)).toBe(
+      JSON.stringify(data)
+    )
+  })
   it('rejects unsupported nested lists in quotes rather than discarding them', () => {
     expect(() =>
       tiptapToRichDoc({

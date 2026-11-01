@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import type { RichDoc } from '@876/projects/richdoc'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/client/references', () => ({
@@ -37,6 +37,43 @@ const mockResolve = vi.mocked(planArtifactsClient.resolve)
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+it('copies locally selected decision options as plain text', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  })
+  const doc: RichDoc = {
+    schema: '876.richdoc',
+    version: 1,
+    blocks: [
+      {
+        id: 'choice',
+        type: 'decision',
+        data: {
+          title: [{ type: 'text', text: 'Choose <queue>' }],
+          content: [{ type: 'text', text: 'Context' }],
+          status: 'proposed',
+          options: [{ id: 'a', label: 'Use queue' }],
+        },
+      },
+    ],
+  }
+  render(
+    <RichDocView
+      value={doc}
+      planContext={{ planId: 'plan_1', title: 'Plan', revision: 2 }}
+    />
+  )
+  fireEvent.click(await screen.findByRole('radio', { name: 'Use queue' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Copy as prompt' }))
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      'Plan: Plan (plan_1)\nRevision: 2\nChoose <queue>: Use queue'
+    )
+  )
 })
 
 describe('RichDocView artifact embeds', () => {

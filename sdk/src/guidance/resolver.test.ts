@@ -42,6 +42,7 @@ describe('published guidance resolution', () => {
       'projects/cards/finish',
       'projects/cards/planning',
       'projects/cards/where-work-goes',
+      'projects/planning-exhibits',
       'projects/progressive-docs',
       'projects/workflows',
     ])

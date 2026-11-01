@@ -244,6 +244,12 @@
       "import": "./dist/work-item-icons.js",
       "default": "./dist/work-item-icons.js"
     },
+    "./exhibits": {
+      "projects-source": "./src/exhibits/index.ts",
+      "types": "./dist/exhibits/index.d.ts",
+      "import": "./dist/exhibits/index.js",
+      "default": "./dist/exhibits/index.js"
+    },
     "./richdoc": {
       "projects-source": "./src/richdoc/index.ts",
       "types": "./dist/richdoc/index.d.ts",

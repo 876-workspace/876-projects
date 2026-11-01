@@ -2,8 +2,10 @@ import {
   planStatusSchema,
   planSchema,
   planSummarySchema,
+  planFeedbackSchema,
   planWebUrl,
   type DocumentLink,
+  type PlanFeedback,
 } from '@876/projects/contracts'
 import type {
   Plan,
@@ -201,5 +203,34 @@ export function serializePlanDetail(params: {
     page: serializePlanRecord(plan, ownership, latest, revisionCount),
     associations: params.associations,
     pinnedRuns: params.pinnedRuns,
+  })
+}
+
+export function serializePlanFeedback(row: {
+  id: string
+  tenantId?: string
+  projectId?: string
+  planId: string
+  revisionId: string
+  blockId: string
+  kind: string
+  payload: unknown
+  authorUserId: string
+  resolvedByRevisionId: string | null
+  createdAt: bigint | number
+}): PlanFeedback {
+  return planFeedbackSchema.parse({
+    object: 'projects.plan-feedback',
+    id: row.id,
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    planId: row.planId,
+    revisionId: row.revisionId,
+    blockId: row.blockId,
+    kind: row.kind,
+    payload: row.payload,
+    authorUserId: row.authorUserId,
+    resolvedByRevisionId: row.resolvedByRevisionId,
+    createdAt: Number(row.createdAt),
   })
 }

@@ -116,6 +116,23 @@ export function createCodeResource(runtime: Runtime) {
         codePullRequestSchema
       )
     },
+    /** Stored pull request within project scope. */
+    projectPullRequest(
+      organizationId: string,
+      projectId: string,
+      pullRequestId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/projects/${encodeURIComponent(projectId)}/code/pull-requests/${encodeURIComponent(pullRequestId)}`,
+          signal: options.signal,
+        },
+        codePullRequestSchema
+      )
+    },
     /** Fetch current provider state and write it through the webhook writers. */
     reconcilePullRequest(
       organizationId: string,

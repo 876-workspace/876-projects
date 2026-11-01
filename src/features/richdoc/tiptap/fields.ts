@@ -65,7 +65,20 @@ export const RICHDOC_BLOCK_CARDS: Record<string, RichdocBlockCard> = {
       { path: ['decidedBy'], label: 'Decided by', kind: 'text' },
       { path: ['decidedAt'], label: 'Decided at', kind: 'datetime' },
     ],
-    rows: [],
+    rows: [
+      {
+        path: ['options'],
+        label: 'Options',
+        addLabel: 'Add option',
+        minRows: 0,
+        maxRows: 6,
+        fields: [
+          { path: ['id'], label: 'ID', kind: 'text', required: true },
+          { path: ['label'], label: 'Label', kind: 'text', required: true },
+          { path: ['description'], label: 'Description', kind: 'text' },
+        ],
+      },
+    ],
     preview: ['title', 'content'],
   },
   risk: {

@@ -599,6 +599,18 @@ export function createRichDocFullDoc(
         description: 'Sprint burndown visualization.',
       },
     },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'chart.bar',
+        version: 1,
+        data: {
+          categories: ['A', 'B'],
+          series: [{ id: 'count', name: 'Count', values: [1, 2] }],
+        },
+      },
+    },
   ]
   return {
     schema: '876.richdoc',

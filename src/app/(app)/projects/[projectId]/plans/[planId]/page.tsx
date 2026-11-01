@@ -27,7 +27,7 @@ export default async function PlanPage({
     module: 'delivery',
     permission: 'projects.view',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId, planId } = await params
   return (
     <div className="projects-page">
@@ -48,6 +48,7 @@ export default async function PlanPage({
       >
         <PlanData
           orgId={orgId}
+          userId={userId}
           projectId={projectId}
           planId={planId}
           canEdit={canAccess(access, 'projects.edit')}

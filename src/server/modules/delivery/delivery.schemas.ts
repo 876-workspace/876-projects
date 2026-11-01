@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AGENT_SESSION_OUTCOMES } from '@876/projects/contracts'
+import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
@@ -655,6 +656,9 @@ export const upsertPlanBodySchema = z.strictObject({
   bodyMarkdown: z.string().min(1).max(100000).optional(),
   contentFormat: z.enum(['markdown', 'richdoc']).optional(),
   content: z.unknown().optional(),
+  source: z.string().min(1).max(100000).optional(),
+  dryRun: z.boolean().optional(),
+  contentPatch: planContentPatchSchema.optional(),
   expectedRevisionId: z.string().trim().min(1).optional(),
   status: z.enum(['draft', 'active', 'superseded', 'completed']).optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),

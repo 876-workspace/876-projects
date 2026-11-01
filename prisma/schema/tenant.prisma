@@ -84,6 +84,7 @@ model Tenant {
   planRevisions                   PlanRevision[]
   planAssociations                PlanAssociation[]
   planArtifacts                   PlanArtifact[]
+  planFeedbacks                   PlanFeedback[]
   clientGrants                    ClientGrant[]
   attachmentLinks                 AttachmentLink[]
   customModules                   CustomModule[]

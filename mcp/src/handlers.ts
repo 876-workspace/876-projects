@@ -16,6 +16,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
+import { delimitUntrusted } from './coordination-tools.js'
 import { withSessionActivity } from './agent-session-tools.js'
 import { discoverProjectIdentity } from './project-identity-discovery.js'
 import { z } from 'zod'
@@ -2608,7 +2609,7 @@ export async function handleIssuePlansGet(
   if (result.error !== null) return toolError(result.error)
   const plan = result.data
   return toolSuccess(
-    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
+    `${delimitUntrusted(plan.title)} [${plan.status}] revision ${plan.revisionCount}; ${delimitUntrusted(plan.summary ?? 'no summary')}${plan.bodyMarkdown ? `\n${delimitUntrusted(plan.bodyMarkdown)}` : ''}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
     { plan }
   )
 }
@@ -2631,6 +2632,8 @@ export async function handleIssuePlansUpsert(
       : { ...input, title: normalizePlanTitle(input.title) }
   )
   if (result.error !== null) return toolError(result.error)
+  if ('valid' in result.data)
+    return toolSuccess(JSON.stringify(result.data), { dryRun: result.data })
   return toolSuccess(
     `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.${result.data.webUrl ? `\nPlan: ${result.data.webUrl}` : ''}`,
     { plan: result.data }

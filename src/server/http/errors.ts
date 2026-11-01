@@ -1324,6 +1324,10 @@ export const PROJECTS_ERRORS = {
     message: 'The plan revision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/plan-feedback-not-found': {
+    message: 'The plan feedback could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/plan-revision-conflict': {
     message:
       'The plan changed since it was read. Re-read the plan and retry with the current revision.',

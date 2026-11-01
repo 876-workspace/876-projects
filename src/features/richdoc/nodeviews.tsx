@@ -668,6 +668,27 @@ export function StructuredBlockView({ node, updateAttributes }: NodeViewProps) {
     typeof node.attrs.data === 'object' && node.attrs.data !== null
       ? (node.attrs.data as Record<string, unknown>)
       : {}
+  if (blockType === 'exhibit') {
+    const block = {
+      id: 'blk_preview',
+      type: 'exhibit',
+      data,
+    } as RichDoc['blocks'][number]
+    const html = richDocToStaticHtml({
+      schema: '876.richdoc',
+      version: 1,
+      blocks: [block],
+    })
+    return (
+      <NodeViewWrapper className="rd-node">
+        <div
+          contentEditable={false}
+          className="rd-reader rounded-lg border p-3"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </NodeViewWrapper>
+    )
+  }
   if (!card) {
     return (
       <NodeViewWrapper className="rd-node">

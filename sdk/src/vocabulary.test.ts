@@ -26,6 +26,9 @@ describe('vocabulary manifest coverage', () => {
         'executionReport',
         'verification',
         'session',
+        'exhibit',
+        'visualPlan',
+        'planFeedback',
       ])
     )
   })
@@ -60,6 +63,17 @@ describe('vocabulary manifest coverage', () => {
     expect(vocabulary.brief.agentDefinition).toContain('(use objective)')
     expect(vocabulary.brief.agentDefinition).toContain('avoid "goal"')
     expect(vocabulary.brief.agentDefinition).not.toContain('instruction/scope')
+  })
+})
+
+describe('visual plan terms', () => {
+  it('separates Exhibits (data) from Artifacts (code)', () => {
+    expect(vocabulary.exhibit.agentDefinition).toContain(
+      'Exhibits are data rendered by 876. Artifacts are generated sandboxed code.'
+    )
+    expect(termLabel('visualPlan')).toBe('Visual Plan')
+    expect(termLabel('planFeedback', { plural: true })).toBe('Plan feedback')
+    expect(vocabulary.plan.label.singular).toBe('Plan')
   })
 })
 

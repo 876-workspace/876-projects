@@ -2843,7 +2843,9 @@ export const templateDefinitionSchema = z.object({
       description: z.string().nullable().optional(),
       status: projectStatusSchema.optional(),
       health: projectHealthSchema.optional(),
-      updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
+      updateCadence: z
+        .enum(['off', 'weekly', 'biweekly', 'monthly'])
+        .optional(),
       labels: z.array(z.string()).optional(),
       pinnedResources: z.array(templatePinnedResourceSchema).optional(),
       defaultSavedViews: z.array(templateSavedViewSchema).optional(),
@@ -4244,6 +4246,9 @@ export type CreateIssuePlanInput = {
   bodyMarkdown?: string
   contentFormat?: 'markdown' | 'richdoc'
   content?: unknown
+  source?: string
+  dryRun?: boolean
+  contentPatch?: import('./plans.js').UpdatePlanInput['contentPatch']
   expectedRevisionId?: string
   status?: 'draft' | 'active' | 'superseded' | 'completed'
   sourceRef?: string | null

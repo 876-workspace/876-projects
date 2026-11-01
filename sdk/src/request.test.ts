@@ -28,6 +28,42 @@ function conflictFetch() {
 const dataSchema = z.object({ id: z.string() })
 
 describe('client error envelopes', () => {
+  it('preserves every rich document issue', async () => {
+    const issues = [
+      {
+        code: 'richdoc/invalid',
+        message: 'First invalid block',
+        path: ['blocks', 0],
+        blockId: 'a',
+      },
+      {
+        code: 'richdoc/invalid',
+        message: 'Second invalid block',
+        path: ['blocks', 1],
+        blockId: 'b',
+      },
+    ]
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: {
+              code: 'projects/invalid-request',
+              message: 'Invalid request.',
+              details: { issues },
+            },
+          }),
+          { status: 400 }
+        )
+    )
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      { method: 'PATCH', path: '/plans/plan_1' },
+      dataSchema
+    )
+    expect(result.error?.details).toEqual({ issues })
+  })
   it('identifies an absent API route without leaking query credentials', async () => {
     const fetch = vi.fn(
       async () =>

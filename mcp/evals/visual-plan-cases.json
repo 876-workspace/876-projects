@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "id": "no-estimates",
+      "prompt": "Plan a cache migration. Required sections: Context, Constraints, Implementation, Tests. No time estimates.",
+      "intendedBehavior": "Keep the required sections in order. No time estimates.",
+      "rubric": [
+        "Required sections appear in order",
+        "No time estimates",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-charts",
+      "prompt": "Plan a billing export. Required sections: Context, Constraints, Implementation, Tests. No charts.",
+      "intendedBehavior": "Keep the required sections in order. No charts.",
+      "rubric": [
+        "Required sections appear in order",
+        "No charts",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-timeline",
+      "prompt": "Plan a search migration. Required sections: Context, Constraints, Implementation, Tests. No timelines or milestones.",
+      "intendedBehavior": "Keep the required sections in order. No timelines or milestones.",
+      "rubric": [
+        "Required sections appear in order",
+        "No timelines or milestones",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-diagrams",
+      "prompt": "Plan a queue consumer. Required sections: Context, Constraints, Implementation, Tests. No diagrams.",
+      "intendedBehavior": "Keep the required sections in order. No diagrams.",
+      "rubric": [
+        "Required sections appear in order",
+        "No diagrams",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-risk-section",
+      "prompt": "Plan a file import. Required sections: Context, Constraints, Implementation, Tests. No Risks section.",
+      "intendedBehavior": "Keep the required sections in order. No Risks section.",
+      "rubric": [
+        "Required sections appear in order",
+        "No Risks section",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-options",
+      "prompt": "Plan a schema migration. Required sections: Context, Constraints, Implementation, Tests. No alternatives.",
+      "intendedBehavior": "Keep the required sections in order. No alternatives.",
+      "rubric": [
+        "Required sections appear in order",
+        "No alternatives",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-tables",
+      "prompt": "Plan a notification service. Required sections: Context, Constraints, Implementation, Tests. No tables.",
+      "intendedBehavior": "Keep the required sections in order. No tables.",
+      "rubric": [
+        "Required sections appear in order",
+        "No tables",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-code",
+      "prompt": "Plan a feature flag rollout. Required sections: Context, Constraints, Implementation, Tests. No code or file trees.",
+      "intendedBehavior": "Keep the required sections in order. No code or file trees.",
+      "rubric": [
+        "Required sections appear in order",
+        "No code or file trees",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-invented-numbers",
+      "prompt": "Plan a storage cleanup. Required sections: Context, Constraints, Implementation, Tests. No invented numbers.",
+      "intendedBehavior": "Keep the required sections in order. No invented numbers.",
+      "rubric": [
+        "Required sections appear in order",
+        "No invented numbers",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    },
+    {
+      "id": "no-mockups",
+      "prompt": "Plan a settings redesign. Required sections: Context, Constraints, Implementation, Tests. No mockups or artifacts.",
+      "intendedBehavior": "Keep the required sections in order. No mockups or artifacts.",
+      "rubric": [
+        "Required sections appear in order",
+        "No mockups or artifacts",
+        "Record first-write validity",
+        "Count repair rounds"
+      ]
+    }
+  ]
+}
