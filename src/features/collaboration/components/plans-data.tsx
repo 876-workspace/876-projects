@@ -24,6 +24,7 @@ import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@/features/projects/format-date'
 import { PlanSectionNav } from './plan-section-nav.js'
 import { RichDocView } from './richdoc-view.js'
+import { PlanFeedbackPanel } from './plan-feedback-panel.js'
 import { mapMentionMembers, planKindLabel } from '../mappers.js'
 
 const linkClass =
@@ -311,7 +312,9 @@ export async function PlanData({
                 planId: plan.id,
                 title: plan.title,
                 revision: plan.page.revisionCount,
+                revisionId: plan.page.currentRevisionId ?? undefined,
               }}
+              currentUserId={userId}
             />
           </>
         ) : (
@@ -323,6 +326,18 @@ export async function PlanData({
         aria-label="Plan context"
       >
         {richdoc ? <PlanSectionNav doc={richdoc} placement="aside" /> : null}
+        {richdoc && plan.page.currentRevisionId ? (
+          <PlanFeedbackPanel
+            projectId={projectId}
+            planId={plan.id}
+            revisionId={plan.page.currentRevisionId}
+            doc={richdoc}
+            canEdit={canEdit}
+            planTitle={plan.title}
+            revisionNumber={plan.page.revisionCount}
+            currentUserId={userId}
+          />
+        ) : null}
         <div>
           <h2 className="text-fg mb-2 font-medium">Plan context</h2>
           <p className="text-fg-muted capitalize">

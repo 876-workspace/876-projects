@@ -14,6 +14,11 @@ import {
 
 import { useReaderEnhancements } from '../richdoc/use-reader-enhancements.js'
 import { BLOCK_VIEWS, UPGRADEABLE_TYPES, isUpgradeable } from './registry.js'
+import {
+  ExhibitPlanProvider,
+  useExhibitPlan,
+  type ExhibitPlanContextValue,
+} from './plan-context.js'
 
 const HOST_SELECTOR = UPGRADEABLE_TYPES.map(
   (type) => `.rd-doc > [data-block="${type}"][id]`
@@ -60,11 +65,15 @@ function Ready({ host, children }: { host: HTMLElement; children: ReactNode }) {
 export function BlockEnhancer({
   value,
   children,
+  planContext: explicitPlanContext,
 }: {
   value: RichDoc
   children: React.ReactNode
+  planContext?: ExhibitPlanContextValue | null
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const ambientPlanContext = useExhibitPlan()
+  const activePlanContext = explicitPlanContext ?? ambientPlanContext
   const blocks = useMemo(
     () => new Map(value.blocks.map((block) => [`rd-${block.id}`, block])),
     [value]
@@ -102,19 +111,22 @@ export function BlockEnhancer({
         >
           <Suspense fallback={null}>
             <Ready host={host}>
-              <View
-                data={
-                  block.type === 'exhibit' && resolved
-                    ? { ...block.data, data: resolved.data }
-                    : block.data
-                }
-              />
+              <ExhibitPlanProvider value={activePlanContext}>
+                <View
+                  data={
+                    block.type === 'exhibit' && resolved
+                      ? { ...block.data, data: resolved.data }
+                      : block.data
+                  }
+                  blockId={block.id}
+                />
+              </ExhibitPlanProvider>
             </Ready>
           </Suspense>
         </UpgradeBoundary>
       )
     },
-    [blocks]
+    [blocks, activePlanContext]
   )
   useReaderEnhancements(rootRef, MOUNT_SELECTOR, render)
 

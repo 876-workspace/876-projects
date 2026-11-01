@@ -28,12 +28,19 @@ export function RichDocView({
   headingAnchors,
   projectId,
   planContext,
+  currentUserId,
 }: {
   value: RichDoc
   headingOffset?: 0 | 1 | 2
   headingAnchors?: boolean
   projectId?: string
-  planContext?: { planId: string; title: string; revision: number }
+  planContext?: {
+    planId: string
+    title: string
+    revision: number
+    revisionId?: string
+  }
+  currentUserId?: string
 }) {
   const container = useRef<HTMLDivElement>(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -100,9 +107,21 @@ export function RichDocView({
       artifactContentUrl(projectId ?? '', artifactId, version),
     [projectId]
   )
+  const exhibitContextValue = useMemo(
+    () =>
+      planContext?.revisionId
+        ? {
+            projectId,
+            planId: planContext.planId,
+            revisionId: planContext.revisionId,
+            currentUserId,
+          }
+        : null,
+    [projectId, planContext, currentUserId]
+  )
   const reader = (
     <ReferenceEnhancer value={value} resolve={resolve}>
-      <BlockEnhancer value={value}>
+      <BlockEnhancer value={value} planContext={exhibitContextValue}>
         <RichDocReader
           value={value}
           headingOffset={headingOffset}
@@ -114,7 +133,7 @@ export function RichDocView({
   const content = (
     <div ref={container}>
       {reader}
-      {planContext && decisions.length > 0 && (
+      {planContext && !planContext.revisionId && decisions.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <ProjectsButton
             type="button"

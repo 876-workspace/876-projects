@@ -3,7 +3,7 @@ import type {
   RichDocDecisionData,
   RichDocRiskData,
 } from '@876/projects/richdoc'
-import { useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { formatPointInTime } from '../time.js'
 import {
@@ -13,10 +13,139 @@ import {
   StatusTag,
   label,
 } from '../rich-text.js'
+import { useExhibitPlan } from '../plan-context.js'
+import { planFeedbackClient } from '@/lib/client/plan-feedback'
 
-export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
+export function DecisionBlock({
+  data,
+  blockId,
+}: {
+  data: RichDocDecisionData
+  blockId?: string
+}) {
   const name = useId()
-  const [selected, setSelected] = useState('')
+  const planContext = useExhibitPlan()
+  const hasPersistence = Boolean(
+    planContext?.projectId && planContext?.planId && planContext?.revisionId
+  )
+  const targetBlockId = blockId ?? 'decision'
+  const feedback = planContext?.feedback
+  const currentUserId = planContext?.currentUserId
+
+  const [overrideSelected, setOverrideSelected] = useState<string | null>(null)
+  const [fetchedSelected, setFetchedSelected] = useState('')
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'failed'
+  >('idle')
+
+  const ambientSelected = useMemo(() => {
+    if (!hasPersistence || !feedback) return ''
+    const userDecisions = feedback.filter(
+      (item) =>
+        item.kind === 'decision' &&
+        item.blockId === targetBlockId &&
+        (!currentUserId || item.authorUserId === currentUserId)
+    )
+    const latest = userDecisions.at(-1)
+    if (
+      latest &&
+      typeof latest.payload === 'object' &&
+      latest.payload !== null &&
+      'optionId' in latest.payload
+    ) {
+      return String((latest.payload as { optionId: string }).optionId)
+    }
+    return ''
+  }, [hasPersistence, feedback, currentUserId, targetBlockId])
+
+  // Fetch existing selection if not already in context
+  useEffect(() => {
+    if (
+      !hasPersistence ||
+      !planContext?.projectId ||
+      !planContext?.planId ||
+      !planContext?.revisionId ||
+      planContext.feedback !== undefined
+    ) {
+      return
+    }
+    const {
+      projectId,
+      planId,
+      revisionId,
+      currentUserId: activeUserId,
+    } = planContext
+    const controller = new AbortController()
+    let cancelled = false
+
+    planFeedbackClient
+      .list(projectId, planId, { revisionId }, controller.signal)
+      .then((res) => {
+        if (cancelled || !res.data) return
+        const userDecisions = res.data.data.filter(
+          (item) =>
+            item.kind === 'decision' &&
+            item.blockId === targetBlockId &&
+            (!activeUserId || item.authorUserId === activeUserId)
+        )
+        const latest = userDecisions.at(-1)
+        if (
+          latest &&
+          typeof latest.payload === 'object' &&
+          latest.payload !== null &&
+          'optionId' in latest.payload
+        ) {
+          setFetchedSelected(
+            String((latest.payload as { optionId: string }).optionId)
+          )
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [hasPersistence, planContext, targetBlockId])
+
+  const selected = overrideSelected ?? (ambientSelected || fetchedSelected)
+
+  const handleSelect = async (optionId: string) => {
+    setOverrideSelected(optionId)
+    if (
+      !hasPersistence ||
+      !planContext?.projectId ||
+      !planContext?.planId ||
+      !planContext?.revisionId
+    ) {
+      return
+    }
+
+    setSaveStatus('saving')
+    const result = await planFeedbackClient.create(
+      planContext.projectId,
+      planContext.planId,
+      {
+        revisionId: planContext.revisionId,
+        blockId: targetBlockId,
+        kind: 'decision',
+        payload: { optionId },
+      }
+    )
+
+    if (result.error || !result.data) {
+      setSaveStatus('failed')
+    } else {
+      setSaveStatus('saved')
+      planContext.onFeedbackSaved?.(result.data)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('plan-feedback:created', { detail: result.data })
+        )
+      }
+    }
+  }
+
   const when =
     data.decidedAt === undefined ? null : formatPointInTime(data.decidedAt)
   return (
@@ -49,7 +178,19 @@ export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
       </p>
       {data.options && (
         <fieldset className="exhibit-options">
-          <legend>Options</legend>
+          <legend className="flex items-center">
+            <span>Options</span>
+            {hasPersistence && saveStatus === 'saving' && (
+              <span role="status" className="text-fg-muted text-small ml-2">
+                Saving…
+              </span>
+            )}
+            {hasPersistence && saveStatus === 'failed' && (
+              <span role="alert" className="text-bad text-small ml-2">
+                Failed to save
+              </span>
+            )}
+          </legend>
           {data.options.map((option) => (
             <label key={option.id} className="exhibit-option">
               <input
@@ -57,7 +198,10 @@ export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
                 name={name}
                 value={option.id}
                 checked={selected === option.id}
-                onChange={() => setSelected(option.id)}
+                onChange={() => void handleSelect(option.id)}
+                onClick={() => {
+                  if (saveStatus === 'failed') void handleSelect(option.id)
+                }}
                 data-decision-option-label={option.label}
               />
               <span>

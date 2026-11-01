@@ -20,7 +20,7 @@ type DataOf<T extends UpgradeableType> = Extract<
   RichDocBlock,
   { type: T }
 >['data']
-type View = ComponentType<{ data: unknown }>
+type View = ComponentType<{ data: unknown; blockId?: string }>
 
 /**
  * One lazy chunk entry per block type. The cast lives here only: each
@@ -28,14 +28,18 @@ type View = ComponentType<{ data: unknown }>
  */
 function view<T extends UpgradeableType>(
   _type: T,
-  load: () => Promise<{ default: ComponentType<{ data: DataOf<T> }> }>
+  load: () => Promise<{
+    default: ComponentType<{ data: DataOf<T>; blockId?: string }>
+  }>
 ): LazyExoticComponent<View> {
   return lazy(load) as unknown as LazyExoticComponent<View>
 }
 
 function named<T extends UpgradeableType, K extends string>(
   type: T,
-  load: () => Promise<Record<K, ComponentType<{ data: DataOf<T> }>>>,
+  load: () => Promise<
+    Record<K, ComponentType<{ data: DataOf<T>; blockId?: string }>>
+  >,
   key: K
 ) {
   return view(type, async () => ({ default: (await load())[key] }))
