@@ -227,3 +227,4 @@ export {
   createRichDocSpikeDoc,
   createSequentialId,
 } from './fixtures.js'
+export { createVisualPlanFixture } from './visual-plan-fixture.js'
