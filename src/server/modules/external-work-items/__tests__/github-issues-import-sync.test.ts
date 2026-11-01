@@ -74,6 +74,9 @@ vi.mock('../../../db/index.js', () => {
       findMany: vi.fn(),
       findFirst: vi.fn(),
     },
+    activityEvent: {
+      create: vi.fn(),
+    },
     issueEvent: {
       create: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
@@ -147,7 +150,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       repositoryId: 'repo_1',
       installationId: 'inst_1',
       isPrivate: true,
-      installation: { state: 'installed' },
+      installation: { state: 'active' },
     } as any)
   })
 
@@ -2006,7 +2009,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         repositoryId: 'repo_1',
         installationId: 'inst_1',
         isPrivate: true,
-        installation: { state: 'installed' },
+        installation: { state: 'active' },
       } as any)
 
       // Issue labels: 'feature' and 'frontend'
@@ -2092,7 +2095,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         repositoryId: 'repo_1',
         installationId: 'inst_1',
         isPrivate: true,
-        installation: { state: 'installed' },
+        installation: { state: 'active' },
       } as any)
 
       vi.mocked(prisma.issueLabel.findMany).mockResolvedValue([])
@@ -2149,6 +2152,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
         tenantId: 'tenant_1',
         workItemId: 'iss_rf',
         repositoryId: 'repo_1',
+        externalId: 'ext_rf',
         externalNumber: 900,
         titleSnapshot: 'Title',
         lastSyncedAt: 100n,
@@ -2408,6 +2412,155 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
           where: { tenantId_id: { tenantId: 'tenant_1', id: 'iss_rf' } },
         })
       )
+    })
+
+    describe('release review findings', () => {
+      it('an echo skips only the text it covers: labels still reconcile and the snapshot refreshes', async () => {
+        const hash = computeBodyHash('Title\nBody')
+        arrange({
+          remote: { labels: ['bug'], updatedAt: 500 },
+          link: { lastOutboundHash: hash, lastInboundHash: 'older' },
+        })
+        vi.mocked(prisma.label.findUnique).mockResolvedValue({
+          id: 'lbl_bug',
+          name: 'bug',
+          tenantId: 'tenant_1',
+        } as any)
+        await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_rf')
+        expect(prisma.issueLabel.create).toHaveBeenCalledOnce()
+        expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ lastInboundHash: hash }),
+          })
+        )
+      })
+
+      it('applies a remote revert to the pushed text after inbound text was applied', async () => {
+        const pushed = computeBodyHash('Pushed\nPushed body')
+        const applied = computeBodyHash('Remote edit\nRemote body')
+        arrange({
+          remote: { title: 'Pushed', body: 'Pushed body', updatedAt: 500 },
+          issue: { title: 'Remote edit', description: 'Remote body' },
+          link: { lastOutboundHash: pushed, lastInboundHash: applied },
+        })
+        await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_rf')
+        expect(prisma.issue.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              title: 'Pushed',
+              description: 'Pushed body',
+            }),
+          })
+        )
+      })
+
+      it.each([
+        ['disabled', { enabled: false }],
+        ['removed', { removedAt: 5n }],
+        ['suspended', { installation: { state: 'suspended' } }],
+      ])('writes nothing to GitHub for a %s connection', async (_n, patch) => {
+        const provider = arrange({ issue: { title: 'New title' } })
+        vi.mocked(
+          prisma.gitHubRepositoryConnection.findFirst
+        ).mockResolvedValue({
+          tenantId: 'tenant_1',
+          repositoryId: 'repo_1',
+          isPrivate: true,
+          enabled: true,
+          removedAt: null,
+          installation: { state: 'active' },
+          ...patch,
+        } as any)
+        const issueResult = await syncIssueOutbound('tenant_1', 'iss_rf')
+        expect(issueResult.synced).toBe(false)
+        expect(provider.updateIssue).not.toHaveBeenCalled()
+
+        const commentProvider = {
+          createIssueComment: vi.fn(),
+          updateIssueComment: vi.fn(),
+        }
+        vi.mocked(createGitHubIssueProvider).mockResolvedValue(
+          commentProvider as any
+        )
+        vi.mocked(prisma.comment.findUnique).mockResolvedValue({
+          id: 'comm_x',
+          tenantId: 'tenant_1',
+          issueId: 'iss_rf',
+          actorType: 'user',
+          deletedAt: null,
+          body: 'Note',
+          authorUserId: 'usr_1',
+          issue: { projectId: 'proj_1' },
+        } as any)
+        vi.mocked(prisma.gitHubUserLink.findFirst).mockResolvedValue({
+          githubLogin: 'octo',
+        } as any)
+        const commentResult = await syncCommentOutbound('tenant_1', 'comm_x')
+        expect(commentResult.published).toBe(false)
+        expect(commentProvider.createIssueComment).not.toHaveBeenCalled()
+        expect(commentProvider.updateIssueComment).not.toHaveBeenCalled()
+      })
+
+      it('treats an inbound-edited comment as untrusted external content', async () => {
+        arrange({})
+        vi.mocked(prisma.comment.updateMany).mockResolvedValue({ count: 1 })
+        vi.mocked(createGitHubIssueProvider).mockResolvedValue({
+          getIssueComment: vi.fn().mockResolvedValue({
+            id: 'gh_c_1',
+            body: 'Edited on GitHub',
+            createdAt: 200,
+          }),
+        } as any)
+        vi.mocked(prisma.externalCommentLink.findFirst).mockResolvedValue({
+          id: 'ecl_1',
+          commentId: 'comm_member',
+          githubCommentId: 'gh_c_1',
+          bodyHash: 'old',
+        } as any)
+        await syncCommentInbound('inst_1', 'gh_repo_1', 'ext_rf', {
+          action: 'edited',
+          commentId: 'gh_c_1',
+        })
+        expect(prisma.comment.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              body: 'Edited on GitHub',
+              actorType: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
+            }),
+          })
+        )
+        const data = vi.mocked(prisma.comment.updateMany).mock.calls[0]![0]
+          .data as Record<string, unknown>
+        expect(data).not.toHaveProperty('authorUserId')
+      })
+
+      it('applies nothing and marks the link unavailable when the remote is a different issue', async () => {
+        arrange({
+          remote: {
+            externalId: 'someone_elses',
+            title: 'Foreign',
+            updatedAt: 500,
+          },
+        })
+        await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_rf')
+        expect(prisma.issue.update).not.toHaveBeenCalled()
+        expect(prisma.issueLabel.create).not.toHaveBeenCalled()
+        expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ availability: 'unavailable' }),
+          })
+        )
+      })
+
+      it('does not ignore a snapshot identity conflict', async () => {
+        arrange({ link: { externalId: 'other_issue' } })
+        await syncIssueInbound('inst_1', 'gh_repo_1', 'ext_rf')
+        expect(prisma.externalWorkItemLink.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ availability: 'unavailable' }),
+          })
+        )
+      })
     })
   })
 })

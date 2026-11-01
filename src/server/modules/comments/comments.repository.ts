@@ -153,16 +153,21 @@ export async function setCommentVisibility(
   return row as CommentRow
 }
 
-/** Tenant-scoped body update for integrations that mirror external comments. */
+/**
+ * Tenant-scoped body update for integrations that mirror external comments.
+ * The new text came from outside, so the actor type is replaced with the
+ * integration's provenance; authorUserId stays as the record of the original author.
+ */
 export async function updateBodyForTenant(
   tenantId: string,
   id: string,
   body: string,
-  updatedAt: bigint
+  updatedAt: bigint,
+  actorType: string
 ): Promise<number> {
   const result = await prisma.comment.updateMany({
     where: { id, tenantId },
-    data: { body, updatedAt },
+    data: { body, updatedAt, actorType },
   })
   return result.count
 }

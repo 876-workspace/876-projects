@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import { getError, isProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
+import { isConnectionActive } from '../../providers/github/connection-state.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   createGitHubIssueProvider,
@@ -17,7 +18,6 @@ import * as comments from '../comments/index.js'
 import * as issuesApi from '../issues/index.js'
 import * as labels from '../labels/index.js'
 import * as repository from './external-work-items.repository.js'
-import { refreshLinkedIssuesFromWebhook } from './github-issue-webhook.js'
 
 const log = getLogger('github-issue-sync')
 
@@ -151,6 +151,41 @@ export async function getRepositorySyncConfig(
 }
 
 /**
+ * The remote must still be the issue the link was created for. A repointed
+ * connection can return a different GitHub issue under the same number. The
+ * webhook's external id is what selected the links, so it is the identity to match.
+ */
+function isLinkedRemote(
+  linkedExternalId: string,
+  remote: { externalId: string }
+) {
+  return remote.externalId === linkedExternalId
+}
+
+/**
+ * Stores a verified remote snapshot. An identity conflict marks the link
+ * unavailable; any other error is surfaced so the receipt retries.
+ */
+async function storeSnapshot(
+  link: { id: string; tenantId: string; workItemId: string },
+  remote: ExternalIssue
+): Promise<boolean> {
+  const snapshot = await repository.updateSnapshot(
+    link.tenantId,
+    link.workItemId,
+    link.id,
+    remote
+  )
+  if (!isProjectsError(snapshot)) return true
+  if (snapshot.code === 'projects/external-work-item-not-found') return false
+  if (snapshot.code === 'projects/github-publication-conflict') {
+    await repository.markUnavailable(link.tenantId, link.id)
+    return false
+  }
+  throw new Error(`Unexpected Projects snapshot error: ${snapshot.code}`)
+}
+
+/**
  * Handles inbound issues webhook event for synced repositories.
  */
 export async function syncIssueInbound(
@@ -197,12 +232,11 @@ export async function syncIssueInbound(
       try {
         const provider = await createGitHubIssueProvider(connection)
         const remote = await provider.getIssue(link.externalNumber)
-        await repository.updateSnapshot(
-          link.tenantId,
-          link.workItemId,
-          link.id,
-          remote
-        )
+        if (!isLinkedRemote(externalId, remote)) {
+          await repository.markUnavailable(link.tenantId, link.id)
+          continue
+        }
+        await storeSnapshot(link, remote)
       } catch (err) {
         if (
           err instanceof GitHubProviderError &&
@@ -233,6 +267,16 @@ export async function syncIssueInbound(
       throw err
     }
 
+    // Verify identity before anything is applied.
+    if (!isLinkedRemote(externalId, remote)) {
+      log.warn(
+        { linkId: link.id },
+        'Remote issue identity does not match the link; marking unavailable.'
+      )
+      await repository.markUnavailable(link.tenantId, link.id)
+      continue
+    }
+
     // Loop prevention: check body hash and hidden marker
     const cleanBody = stripSyncMarker(remote.body)
     const inboundHash = computeBodyHash(`${remote.title}\n${cleanBody}`)
@@ -246,16 +290,19 @@ export async function syncIssueInbound(
           link.lastOutboundHash === marker))
     )
 
-    if (isEcho) {
+    // An echo covers only the title and body it carries. Other fields still
+    // reconcile and the snapshot still refreshes. If inbound text was applied
+    // after the push (internal text equals the last inbound text), a remote
+    // return to the pushed text is a real edit, not an echo.
+    const internalTextHash = computeBodyHash(
+      `${internalIssue.title}\n${internalIssue.description ?? ''}`
+    )
+    const textEcho = isEcho && internalTextHash !== link.lastInboundHash
+    if (textEcho) {
       log.info(
         { linkId: link.id, externalNumber: remote.number },
-        'Echo of outbound write detected; skipping inbound apply.'
+        'Echo of outbound write detected; skipping inbound text apply.'
       )
-      await repository.updateSyncState(link.id, link.tenantId, {
-        lastInboundHash: inboundHash,
-        lastSyncedAt: toDbUnixSeconds(nowUnixSeconds()),
-      })
-      continue
     }
 
     const now = nowUnixSeconds()
@@ -313,7 +360,7 @@ export async function syncIssueInbound(
     let titleConflict = false
     let titleToApply = internalIssue.title
 
-    if (titleMatch) {
+    if (titleMatch || textEcho) {
       titleToApply = internalIssue.title
     } else if (!internalTitleModified) {
       // Internal did not edit title; remote wins
@@ -347,7 +394,7 @@ export async function syncIssueInbound(
     let descConflict = false
     let descriptionToApply = internalDescription
 
-    if (descMatch) {
+    if (descMatch || textEcho) {
       descriptionToApply = internalDescription
     } else if (!internalDescModified) {
       // Internal did not edit description; remote wins
@@ -693,12 +740,7 @@ export async function syncIssueInbound(
     }
 
     // Update ExternalWorkItemLink
-    await repository.updateSnapshot(
-      link.tenantId,
-      link.workItemId,
-      link.id,
-      remote
-    )
+    await storeSnapshot(link, remote)
     await repository.updateSyncState(link.id, link.tenantId, {
       lastInboundHash: inboundHash,
       conflictAt,
@@ -847,7 +889,8 @@ export async function syncCommentInbound(
         link.tenantId,
         existingCommentLink.commentId,
         cleanCommentBody,
-        nowDb
+        nowDb,
+        UNTRUSTED_EXTERNAL_ACTOR_TYPE
       )
       await repository.updateCommentLinkHash(
         link.tenantId,
@@ -955,6 +998,9 @@ export async function syncCommentOutbound(
   if (!connection) {
     return { published: false, reason: 'Connection not found' }
   }
+  if (!isConnectionActive(connection)) {
+    return { published: false, reason: 'Connection is not active' }
+  }
 
   const provider = await createGitHubIssueProvider(connection)
 
@@ -1043,6 +1089,9 @@ export async function syncIssueOutbound(
   const connection = await repository.getConnection(tenantId, link.repositoryId)
   if (!connection) {
     return { synced: false, reason: 'Connection not found' }
+  }
+  if (!isConnectionActive(connection)) {
+    return { synced: false, reason: 'Connection is not active' }
   }
 
   const provider = await createGitHubIssueProvider(connection)
