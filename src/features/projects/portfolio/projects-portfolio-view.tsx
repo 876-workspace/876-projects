@@ -3,8 +3,12 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import type { SavedView, ProjectViewFilter, Project } from '@876/projects/contracts'
-import type { PortfolioProjectItem } from '@/server/modules/projects/project-portfolio.service'
+import type {
+  SavedView,
+  ProjectViewFilter,
+  Project,
+} from '@876/projects/contracts'
+import type { PortfolioProjectItem } from '@876/projects/project-reads'
 import { formatDate } from '@/features/projects/format-date'
 import {
   formatProjectHealth,
@@ -55,12 +59,7 @@ export type PortfolioColumnKey =
   | 'lastUpdate'
 
 export type PortfolioGroupBy =
-  | 'none'
-  | 'status'
-  | 'health'
-  | 'lead'
-  | 'team'
-  | 'targetDate'
+  'none' | 'status' | 'health' | 'lead' | 'team' | 'targetDate'
 
 export type PortfolioLayout = 'list' | 'board'
 
@@ -623,7 +622,9 @@ export function ProjectsPortfolioView({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   updateSearchParam({
-                    q: (e.currentTarget as HTMLInputElement).value.trim() || null,
+                    q:
+                      (e.currentTarget as HTMLInputElement).value.trim() ||
+                      null,
                   })
                 }
               }}
@@ -885,9 +886,7 @@ export function ProjectsPortfolioView({
               <select
                 id="portfolio-group-by"
                 value={groupBy}
-                onChange={(e) =>
-                  setGroupBy(e.target.value as PortfolioGroupBy)
-                }
+                onChange={(e) => setGroupBy(e.target.value as PortfolioGroupBy)}
                 className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2 text-xs"
               >
                 <option value="none">None</option>
@@ -1087,9 +1086,7 @@ function PortfolioTableRow({
             {project.name}
           </Link>
           {blockedIssueCount > 0 && (
-            <StatusChip tone="negative">
-              {blockedIssueCount} blocked
-            </StatusChip>
+            <StatusChip tone="negative">{blockedIssueCount} blocked</StatusChip>
           )}
         </div>
         <span className="projects-cell-meta">
@@ -1101,7 +1098,9 @@ function PortfolioTableRow({
 
       {visibleColumns.includes('health') && (
         <td>
-          <StatusChip tone={projectHealthTone(project.health as Project['health'])}>
+          <StatusChip
+            tone={projectHealthTone(project.health as Project['health'])}
+          >
             {formatProjectHealth(project.health as Project['health'])}
           </StatusChip>
         </td>
@@ -1109,7 +1108,9 @@ function PortfolioTableRow({
 
       {visibleColumns.includes('status') && (
         <td>
-          <StatusChip tone={projectStatusTone(project.status as Project['status'])}>
+          <StatusChip
+            tone={projectStatusTone(project.status as Project['status'])}
+          >
             {formatProjectStatus(project.status as Project['status'])}
           </StatusChip>
         </td>
@@ -1161,9 +1162,7 @@ function PortfolioTableRow({
       {visibleColumns.includes('activeFailedRuns') && (
         <td className="text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-fg-body">
-              {progress.runs.active} active
-            </span>
+            <span className="text-fg-body">{progress.runs.active} active</span>
             {progress.runs.failed > 0 && (
               <StatusChip tone="negative">
                 {progress.runs.failed} failed
@@ -1238,15 +1237,21 @@ function PortfolioBoardCard({
           >
             {project.name}
           </Link>
-          <span className="text-fg-subtle font-mono text-xs">{project.key}</span>
+          <span className="text-fg-subtle font-mono text-xs">
+            {project.key}
+          </span>
         </div>
-        <StatusChip tone={projectHealthTone(project.health as Project['health'])}>
+        <StatusChip
+          tone={projectHealthTone(project.health as Project['health'])}
+        >
           {formatProjectHealth(project.health as Project['health'])}
         </StatusChip>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <StatusChip tone={projectStatusTone(project.status as Project['status'])}>
+        <StatusChip
+          tone={projectStatusTone(project.status as Project['status'])}
+        >
           {formatProjectStatus(project.status as Project['status'])}
         </StatusChip>
         {blockedIssueCount > 0 && (

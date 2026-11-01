@@ -6,7 +6,7 @@ import type {
   DocReadinessFriendlyLabel,
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
-} from '@/server/modules/projects/project-docs.service'
+} from '@876/projects/project-reads'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import {
@@ -26,11 +26,7 @@ export type ProjectDocsReadinessProps = {
 }
 
 type ReadinessTabKey =
-  | 'all'
-  | 'current'
-  | 'needs-update'
-  | 'missing'
-  | 'under-review'
+  'all' | 'current' | 'needs-update' | 'missing' | 'under-review'
 
 function readinessTone(
   label: DocReadinessFriendlyLabel
@@ -175,7 +171,10 @@ export function ProjectDocsReadiness({
           columns={[
             { key: 'unit', header: 'Doc unit / Obligation' },
             { key: 'readiness', header: 'Readiness' },
-            { key: 'provenance', header: 'Provenance (Plan · Issue · Run · Report)' },
+            {
+              key: 'provenance',
+              header: 'Provenance (Plan · Issue · Run · Report)',
+            },
             { key: 'updated', header: 'Updated' },
           ]}
         >
@@ -192,10 +191,7 @@ export function ProjectDocsReadiness({
                 ? docsPageHref(base, row.pageKey)
                 : `${base}/docs`
               return (
-                <ProjectsTableRow
-                  key={`${row.kind}:${row.id}`}
-                  href={rowHref}
-                >
+                <ProjectsTableRow key={`${row.kind}:${row.id}`} href={rowHref}>
                   <td className="max-w-xs">
                     <div className="flex flex-col gap-0.5">
                       {row.pageKey ? (

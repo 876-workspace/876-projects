@@ -106,6 +106,12 @@
       "import": "./dist/project-execution.js",
       "default": "./dist/project-execution.js"
     },
+    "./project-reads": {
+      "projects-source": "./src/project-reads.ts",
+      "types": "./dist/project-reads.d.ts",
+      "import": "./dist/project-reads.js",
+      "default": "./dist/project-reads.js"
+    },
     "./project-progress": {
       "projects-source": "./src/project-progress.ts",
       "types": "./dist/project-progress.d.ts",

@@ -225,11 +225,13 @@ describe('client / runtime', () => {
       'projectBilling',
       'projectCollaborators',
       'projectCustomFields',
+      'projectDependencies',
       'projectTeams',
       'projectTemplates',
       'projects',
       'rates',
       'recordAttachments',
+      'releases',
       'reminders',
       'reports',
       'resourcePins',
@@ -262,6 +264,7 @@ describe('client / runtime', () => {
       'create',
       'list',
       'listRuns',
+      'preview',
       'remove',
       'retrieve',
       'test',
@@ -271,6 +274,14 @@ describe('client / runtime', () => {
       'list',
       'markRead',
     ])
+    for (const method of [
+      'portfolio',
+      'activityUnion',
+      'docsReadiness',
+      'docsPageProvenance',
+    ])
+      expect(Object.keys(client.projects)).toContain(method)
+    expect(Object.keys(client.issues)).toContain('traces')
   })
 
   it('the runtime falls back to PROJECTS_API_URL when baseUrl is absent', () => {

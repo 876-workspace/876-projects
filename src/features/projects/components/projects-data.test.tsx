@@ -14,11 +14,10 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { savedViews: { list: mocks.savedViewsList } },
-}))
-
-vi.mock('@/server/modules/projects/project-portfolio.service', () => ({
-  listPortfolioProjects: mocks.listPortfolio,
+  projects: {
+    savedViews: { list: mocks.savedViewsList },
+    projects: { portfolio: mocks.listPortfolio },
+  },
 }))
 
 vi.mock('@/features/projects/member-labels', () => ({
@@ -99,7 +98,7 @@ describe('ProjectsData', () => {
     })
   })
 
-  it('queries portfolio projects on the server with applied filters', async () => {
+  it('queries portfolio projects through the Projects API with applied filters', async () => {
     mocks.listPortfolio.mockResolvedValue({
       data: {
         items: [ALPHA_ITEM],
@@ -117,11 +116,9 @@ describe('ProjectsData', () => {
       })
     )
 
-    expect(mocks.listPortfolio).toHaveBeenCalledWith(
-      'org_1',
-      { v: 1, status: ['active'], blocked: true, activeRun: true },
-      { cursor: undefined }
-    )
+    expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
+      filters: { v: 1, status: ['active'], blocked: true, activeRun: true },
+    })
     expect(markup).toContain('Alpha')
     expect(markup).toContain('ALP')
   })

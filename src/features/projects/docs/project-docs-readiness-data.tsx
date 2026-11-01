@@ -1,15 +1,17 @@
-import * as tenants from '@/server/modules/tenants/index'
-import * as projectsModule from '@/server/modules/projects/index'
-import {
-  getDocsPageProvenance,
-  getProjectDocsReadiness,
-} from '@/server/modules/projects/project-docs.service'
+import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectDocsReadiness } from './project-docs-readiness.js'
 import {
   TracesToSection,
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
+
+function isScopeMissing(code: string | undefined) {
+  return (
+    code === 'projects/tenant-not-found' ||
+    code === 'projects/project-not-found'
+  )
+}
 
 export async function ProjectDocsReadinessData({
   orgId,
@@ -18,12 +20,8 @@ export async function ProjectDocsReadinessData({
   orgId: string
   projectId: string
 }) {
-  const tenant = await tenants.resolveTenant(orgId)
-  if (!tenant) return null
-  const project = await projectsModule.resolveProject(tenant.id, projectId)
-  if (!project) return null
-
-  const result = await getProjectDocsReadiness(tenant.id, project.id)
+  const result = await projects.projects.docsReadiness(orgId, projectId)
+  if (isScopeMissing(result.error?.code)) return null
   if (result.error || !result.data) {
     return (
       <ProjectsNotice
@@ -33,7 +31,12 @@ export async function ProjectDocsReadinessData({
     )
   }
 
-  return <ProjectDocsReadiness projectId={project.id} data={result.data} />
+  return (
+    <ProjectDocsReadiness
+      projectId={result.data.projectId}
+      data={result.data}
+    />
+  )
 }
 
 export async function DocsPageProvenanceData({
@@ -45,12 +48,22 @@ export async function DocsPageProvenanceData({
   projectId: string
   pageId: string
 }) {
-  const tenant = await tenants.resolveTenant(orgId)
-  if (!tenant) return null
-  const project = await projectsModule.resolveProject(tenant.id, projectId)
-  if (!project) return null
-
-  const provenance = await getDocsPageProvenance(tenant.id, project.id, pageId)
+  const result = await projects.projects.docsPageProvenance(
+    orgId,
+    projectId,
+    pageId
+  )
+  if (isScopeMissing(result.error?.code)) return null
+  if (result.error || !result.data) {
+    return (
+      <ProjectsNotice
+        title="Traces could not be loaded"
+        description={result.error?.message ?? 'Please try again.'}
+      />
+    )
+  }
+  const provenance = result.data
+  const resolvedProjectId = provenance.projectId
   const items: TraceLinkItem[] = []
 
   if (provenance.entity) {
@@ -58,7 +71,7 @@ export async function DocsPageProvenanceData({
       id: provenance.entity.id,
       kind: 'context',
       label: provenance.entity.name,
-      href: `/projects/${encodeURIComponent(project.id)}/context`,
+      href: `/projects/${encodeURIComponent(resolvedProjectId)}/context`,
     })
   }
   if (provenance.plan) {
@@ -66,7 +79,7 @@ export async function DocsPageProvenanceData({
       id: provenance.plan.id,
       kind: 'plan',
       label: provenance.plan.title,
-      href: `/projects/${encodeURIComponent(project.id)}/plans/${encodeURIComponent(provenance.plan.id)}`,
+      href: `/projects/${encodeURIComponent(resolvedProjectId)}/plans/${encodeURIComponent(provenance.plan.id)}`,
     })
   }
   if (provenance.issue) {

@@ -11,7 +11,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { listPortfolioProjects } from '@/server/modules/projects/project-portfolio.service'
 import {
   DEFAULT_PORTFOLIO_COLUMNS,
   ProjectsPortfolioView,
@@ -150,8 +149,9 @@ export async function ProjectsData({
     }
   }
 
-  const portfolioResult = await listPortfolioProjects(orgId, rawFilters, {
-    cursor: queryParams.cursor,
+  const portfolioResult = await projects.projects.portfolio(orgId, {
+    filters: rawFilters,
+    ...(queryParams.cursor ? { cursor: queryParams.cursor } : {}),
   })
   if (portfolioResult.error || !portfolioResult.data) {
     return (

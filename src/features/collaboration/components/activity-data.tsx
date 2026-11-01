@@ -1,8 +1,5 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import * as tenants from '@/server/modules/tenants/index'
-import * as projectsModule from '@/server/modules/projects/index'
-import { listProjectActivityUnion } from '@/server/modules/projects/project-activity'
 import { ProjectActivityUnionView } from '@/features/projects/activity/project-activity-union-view'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -21,32 +18,27 @@ export async function ProjectActivityData({
   projectId: string
   cursor?: string
 }) {
-  const tenant = await tenants.resolveTenant(orgId)
-  if (!tenant) {
+  const [unionResult, membersResult] = await Promise.all([
+    projects.projects.activityUnion(orgId, projectId, {
+      limit: PAGE_LIMIT,
+      ...(cursor ? { cursor } : {}),
+    }),
+    loadMemberLabels(orgId),
+  ])
+  if (unionResult.error?.code === 'projects/tenant-not-found')
     return (
       <ProjectsNotice
         title="Activity could not be loaded"
         description="Tenant could not be resolved."
       />
     )
-  }
-  const project = await projectsModule.resolveProject(tenant.id, projectId)
-  if (!project) {
+  if (unionResult.error?.code === 'projects/project-not-found')
     return (
       <ProjectsNotice
         title="Activity could not be loaded"
         description="Project not found."
       />
     )
-  }
-
-  const [unionResult, membersResult] = await Promise.all([
-    listProjectActivityUnion(tenant.id, project.id, {
-      limit: PAGE_LIMIT,
-      ...(cursor ? { cursor } : {}),
-    }),
-    loadMemberLabels(orgId),
-  ])
   if (unionResult.error || !unionResult.data)
     return (
       <ProjectsNotice
@@ -59,7 +51,7 @@ export async function ProjectActivityData({
 
   return (
     <ProjectActivityUnionView
-      projectId={project.id}
+      projectId={unionResult.data.projectId}
       items={unionResult.data.items}
       nextCursor={unionResult.data.nextCursor}
       hasMore={unionResult.data.hasMore}

@@ -1,10 +1,7 @@
-import { prisma } from '@/server/db/index'
-import * as tenants from '@/server/modules/tenants/index'
+import { projects } from '@/lib/clients/projects'
 import { docsPageHref } from '@/features/docs/docs-tree'
-import {
-  TracesToSection,
-  type TraceLinkItem,
-} from './traces-to-section.js'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { TracesToSection, type TraceLinkItem } from './traces-to-section.js'
 
 export async function IssueTracesToData({
   orgId,
@@ -16,43 +13,21 @@ export async function IssueTracesToData({
   projectId: string | null
 }) {
   if (!projectId) return null
-  const tenant = await tenants.resolveTenant(orgId)
-  if (!tenant) return null
-  const tenantId = tenant.id
-
-  const [entityLinks, planLinks, runs, criteriaCount, docLinks] =
-    await Promise.all([
-      prisma.softwareEntityLink.findMany({
-        where: { tenantId, subjectType: 'issue', subjectId: issueId },
-        include: { entity: { select: { id: true, key: true, name: true } } },
-        take: 10,
-      }),
-      prisma.planAssociation.findMany({
-        where: { tenantId, projectId, targetType: 'issue', targetId: issueId },
-        include: { plan: { select: { id: true, title: true } } },
-        take: 10,
-      }),
-      prisma.run.findMany({
-        where: { tenantId, projectId, issueId, status: { not: 'canceled' } },
-        select: {
-          id: true,
-          number: true,
-          title: true,
-          status: true,
-          _count: { select: { verifications: true } },
-        },
-        orderBy: { updatedAt: 'desc' },
-        take: 5,
-      }),
-      prisma.issueAcceptanceCriterion.count({
-        where: { tenantId, issueId },
-      }),
-      prisma.docsPageLink.findMany({
-        where: { tenantId, projectId, targetType: 'issue', targetId: issueId },
-        include: { page: { select: { id: true, key: true, title: true } } },
-        take: 10,
-      }),
-    ])
+  const result = await projects.issues.traces(orgId, issueId)
+  if (
+    result.error?.code === 'projects/tenant-not-found' ||
+    result.error?.code === 'projects/issue-not-found'
+  )
+    return null
+  if (result.error || !result.data) {
+    return (
+      <ProjectsNotice
+        title="Traces could not be loaded"
+        description={result.error?.message ?? 'Please try again.'}
+      />
+    )
+  }
+  const { entityLinks, planLinks, runs, criteriaCount, docLinks } = result.data
 
   const items: TraceLinkItem[] = []
 
@@ -85,8 +60,7 @@ export async function IssueTracesToData({
   }
 
   const totalChecks =
-    criteriaCount +
-    runs.reduce((sum, r) => sum + r._count.verifications, 0)
+    criteriaCount + runs.reduce((sum, r) => sum + r._count.verifications, 0)
   if (totalChecks > 0) {
     items.push({
       id: `ver:${issueId}`,

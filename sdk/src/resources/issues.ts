@@ -1,4 +1,5 @@
 import { request } from '../request.js'
+import { issueTracesSchema } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
   bulkIssueListSchema,
@@ -174,6 +175,21 @@ export function createIssuesResource(runtime: Runtime) {
           signal: options.signal,
         },
         issueSchema
+      )
+    },
+    traces(
+      organizationId: string,
+      issueRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/traces`,
+          signal: options.signal,
+        },
+        issueTracesSchema
       )
     },
     update(

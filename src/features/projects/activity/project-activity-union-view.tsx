@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type {
   ProjectActivityActorKind,
   ProjectActivityUnionItem,
-} from '@/server/modules/projects/project-activity'
+} from '@876/projects/project-reads'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusChip } from '@/design-system/data/status-dot'

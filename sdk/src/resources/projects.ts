@@ -14,6 +14,14 @@ import {
   projectVerificationRollupSchema,
   type ProjectRunsRollupQuery,
 } from '../project-execution.js'
+import {
+  docsPageProvenanceSchema,
+  projectActivityUnionSchema,
+  projectDocsReadinessSchema,
+  projectPortfolioSchema,
+  type ProjectActivityUnionQuery,
+  type ProjectPortfolioQuery,
+} from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
   deletedSchema,
@@ -198,6 +206,75 @@ export function createProjectsResource(runtime: Runtime) {
           signal: options.signal,
         },
         projectOverviewSchema
+      )
+    },
+    portfolio(
+      organizationId: string,
+      query: ProjectPortfolioQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.filters) search.set('filters', JSON.stringify(query.filters))
+      if (query.cursor) search.set('cursor', query.cursor)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/portfolio${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectPortfolioSchema
+      )
+    },
+    activityUnion(
+      organizationId: string,
+      projectId: string,
+      query: ProjectActivityUnionQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (typeof query.limit === 'number')
+        search.set('limit', String(query.limit))
+      if (query.cursor) search.set('cursor', query.cursor)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/activity-union${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectActivityUnionSchema
+      )
+    },
+    docsReadiness(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/docs-readiness`,
+          signal: options.signal,
+        },
+        projectDocsReadinessSchema
+      )
+    },
+    docsPageProvenance(
+      organizationId: string,
+      projectId: string,
+      pageId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/docs-provenance/${encodeURIComponent(pageId)}`,
+          signal: options.signal,
+        },
+        docsPageProvenanceSchema
       )
     },
     runs(

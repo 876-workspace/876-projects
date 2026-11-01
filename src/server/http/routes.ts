@@ -8,9 +8,7 @@ import {
 } from '../modules/host-services/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
-import {
-  createExternalWorkItemsRouter,
-} from '../modules/external-work-items/index.js'
+import { createExternalWorkItemsRouter } from '../modules/external-work-items/index.js'
 
 import {
   createCodeRouter,
@@ -20,6 +18,7 @@ import { createCalendarRouter } from '../modules/calendar/calendar.routes.js'
 import { createFinanceRouter } from '../modules/finance/finance.routes.js'
 import { createReportsRouter } from '../modules/reports/reports.routes.js'
 import { createTimeRouter } from '../modules/time/time.routes.js'
+import { createIssueTracesRouter } from '../modules/issues/issue-traces.routes.js'
 import { createIssuesRouter } from '../modules/issues/issues.routes.js'
 import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
@@ -39,6 +38,7 @@ import { createRunTaskRouter } from '../modules/run-tasks/index.js'
 import { createAutomationRouter } from '../modules/automation/automation.routes.js'
 import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
+import { createProjectReadsRouter } from '../modules/projects/project-reads.routes.js'
 import { createProjectsRouter } from '../modules/projects/projects.routes.js'
 import { createTenantsRouter } from '../modules/tenants/tenants.routes.js'
 import { createRuntimeRouter } from '../modules/runtime/index.js'
@@ -139,9 +139,18 @@ export function buildRoutes(
   router.use(createGitHubWebhookRouter())
   router.use('/v1/organizations/:organizationId', createCodeRouter())
   router.use('/v1/tenants', createTenantsRouter())
+  // Mounted first so `/portfolio` is not captured by `/:projectId`.
+  router.use(
+    '/v1/organizations/:organizationId/projects',
+    createProjectReadsRouter()
+  )
   router.use(
     '/v1/organizations/:organizationId/projects',
     createProjectsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/issues',
+    createIssueTracesRouter()
   )
   router.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
   router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
