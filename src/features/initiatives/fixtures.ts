@@ -1,5 +1,6 @@
 import type {
   Initiative,
+  InitiativeProject,
   InitiativeRollup,
   StatusUpdate,
 } from '@876/projects/contracts'
@@ -79,6 +80,31 @@ export function makeUpdate(
     editedAt: null,
     createdAt: 1_700_000_000,
     updatedAt: 1_700_000_000,
+    ...overrides,
+  }
+}
+
+export function makeInitiativeProject(
+  overrides: Partial<InitiativeProject> = {}
+): InitiativeProject {
+  return {
+    object: 'projects.initiative-project',
+    id: 'link_1',
+    initiativeId: 'ini_1',
+    projectId: 'proj_1',
+    position: 0,
+    createdAt: 1_700_000_000,
+    project: {
+      id: 'proj_1',
+      name: 'Core API',
+      key: 'CORE',
+      slug: 'core-api',
+      status: 'active',
+      health: 'on-track',
+      priority: 'high',
+      targetDate: 1_750_000_000,
+      archivedAt: null,
+    },
     ...overrides,
   }
 }
