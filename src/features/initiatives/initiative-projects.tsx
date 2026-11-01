@@ -163,11 +163,16 @@ export function InitiativeProjects({
                 setAttachId('')
             }}
           >
-            <label className="flex flex-col gap-1">
+            <label
+              htmlFor="attach-project-select"
+              className="flex flex-col gap-1"
+            >
               <span className="text-fg-muted text-caption">
                 Attach a Project
               </span>
               <ProjectsNativeSelect
+                id="attach-project-select"
+                aria-label="Attach a Project"
                 value={attachId}
                 onChange={(e) => setAttachId(e.target.value)}
               >
@@ -198,11 +203,13 @@ export function InitiativeProjects({
                 setNewName('')
             }}
           >
-            <label className="flex flex-col gap-1">
+            <label htmlFor="new-project-name" className="flex flex-col gap-1">
               <span className="text-fg-muted text-caption">
                 New Project name
               </span>
               <ProjectsInput
+                id="new-project-name"
+                aria-label="New Project name"
                 value={newName}
                 maxLength={200}
                 onChange={(e) => setNewName(e.target.value)}
