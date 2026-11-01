@@ -88,6 +88,10 @@ import {
   metricRowSchema,
   statesDiagramSchema,
   codeDiffSchema,
+  workIssuesSchema,
+  workDependenciesSchema,
+  prStatusSchema,
+  runProgressSchema,
 } from './schemas.js'
 
 describe('additional exhibit contracts', () => {
@@ -153,5 +157,89 @@ describe('additional exhibit contracts', () => {
         after: '',
       }).success
     ).toBe(false)
+  })
+
+  it('enforces work.issues limits and schema constraints', () => {
+    expect(
+      workIssuesSchema.safeParse({
+        issues: [{ id: 'iss_1', label: 'First' }],
+      }).success
+    ).toBe(true)
+    expect(workIssuesSchema.safeParse({ issues: [] }).success).toBe(false)
+    expect(
+      workIssuesSchema.safeParse({
+        issues: Array.from({ length: 51 }, (_, i) => ({
+          id: `iss_${i}`,
+          label: `Issue ${i}`,
+        })),
+      }).success
+    ).toBe(false)
+  })
+
+  it('enforces work.dependencies limits, unique IDs, and edge constraints', () => {
+    const valid = {
+      issues: [
+        { id: 'iss_1', label: 'Issue 1' },
+        { id: 'iss_2', label: 'Issue 2' },
+      ],
+      edges: [{ from: 'iss_1', to: 'iss_2' }],
+    }
+    expect(workDependenciesSchema.safeParse(valid).success).toBe(true)
+
+    // Also accepts nodes alias
+    expect(
+      workDependenciesSchema.safeParse({
+        nodes: valid.issues,
+        edges: valid.edges,
+      }).success
+    ).toBe(true)
+
+    // Rejects duplicate issue IDs
+    expect(
+      workDependenciesSchema.safeParse({
+        issues: [
+          { id: 'iss_1', label: 'First' },
+          { id: 'iss_1', label: 'Duplicate' },
+        ],
+        edges: [],
+      }).success
+    ).toBe(false)
+
+    // Rejects unknown edge endpoints
+    expect(
+      workDependenciesSchema.safeParse({
+        issues: [{ id: 'iss_1', label: 'Single' }],
+        edges: [{ from: 'iss_1', to: 'iss_missing' }],
+      }).success
+    ).toBe(false)
+
+    // Enforces max 40 issues
+    expect(
+      workDependenciesSchema.safeParse({
+        issues: Array.from({ length: 41 }, (_, i) => ({
+          id: `iss_${i}`,
+          label: `Issue ${i}`,
+        })),
+        edges: [],
+      }).success
+    ).toBe(false)
+  })
+
+  it('validates pr.status and run.progress schemas', () => {
+    expect(
+      prStatusSchema.safeParse({ id: 'pr_101', label: 'PR #101' }).success
+    ).toBe(true)
+    expect(prStatusSchema.safeParse({ id: '', label: 'PR' }).success).toBe(
+      false
+    )
+    expect(prStatusSchema.safeParse({ id: 'pr_1' }).success).toBe(false)
+
+    expect(
+      runProgressSchema.safeParse({ id: 'run_5', label: 'Run #5' }).success
+    ).toBe(true)
+    expect(runProgressSchema.safeParse({ id: '', label: 'Run' }).success).toBe(
+      false
+    )
+    expect(runProgressSchema.safeParse({ id: 'run_5' }).success).toBe(false)
   })
 })

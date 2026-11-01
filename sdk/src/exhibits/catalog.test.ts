@@ -68,6 +68,13 @@ describe('exhibit catalog', () => {
       { states: [{ id: 'a', label: '<A>' }], transitions: [] },
     ],
     ['code.diff', { file: '<A>', before: 'old', after: 'new' }],
+    ['work.issues', { issues: [{ id: 'iss_1', label: '<A>' }] }],
+    [
+      'work.dependencies',
+      { issues: [{ id: 'iss_1', label: '<A>' }], edges: [] },
+    ],
+    ['pr.status', { id: 'pr_1', label: '<A>' }],
+    ['run.progress', { id: 'run_1', label: '<A>' }],
   ])('renders %s as escaped static content', (id, data) => {
     const b = block()
     b.data.exhibit = id
@@ -173,5 +180,51 @@ describe('exhibit catalog', () => {
       success: false,
       issues: [{ code: 'richdoc/exhibit-limit-exceeded' }],
     })
+  })
+
+  it('escapes hostile labels in all projections and contains no resolved data', () => {
+    const hostileLabel =
+      '<script>alert("xss")</script> & [link](https://evil.com)'
+    const exhibits = [
+      {
+        id: 'work.issues',
+        data: { issues: [{ id: 'iss_sec', label: hostileLabel }] },
+      },
+      {
+        id: 'work.dependencies',
+        data: {
+          issues: [{ id: 'iss_sec', label: hostileLabel }],
+          edges: [],
+        },
+      },
+      {
+        id: 'pr.status',
+        data: { id: 'pr_sec', label: hostileLabel },
+      },
+      {
+        id: 'run.progress',
+        data: { id: 'run_sec', label: hostileLabel },
+      },
+    ]
+
+    for (const { id, data } of exhibits) {
+      const def = exhibitCatalog[id] as ExhibitDefinition
+      expect(def).toBeDefined()
+
+      const text = def.toText(data)
+      const markdown = def.toMarkdown(data)
+      const html = def.toStaticHtml(data)
+
+      // Hostile content is escaped in markdown and HTML
+      expect(html).not.toContain('<script>')
+      expect(html).toContain('&lt;script&gt;')
+      expect(markdown).toContain('\\[link\\]')
+
+      // Projections contain only author-supplied id and label, never resolved records/status/titles
+      expect(text).not.toContain('Resolved')
+      expect(text).not.toContain('Completed')
+      expect(markdown).not.toContain('Resolved')
+      expect(html).not.toContain('Resolved')
+    }
   })
 })

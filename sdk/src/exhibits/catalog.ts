@@ -9,6 +9,12 @@ import {
 } from './definitions/charts.js'
 import { flowDiagram, statesDiagram } from './definitions/diagrams.js'
 import { fileTree, codeDiff } from './definitions/code.js'
+import {
+  workIssues,
+  workDependencies,
+  prStatus,
+  runProgress,
+} from './definitions/work.js'
 import { createVisualPlanFixture } from '../richdoc/visual-plan-fixture.js'
 
 const blockSchemas = {
@@ -132,6 +138,10 @@ export const exhibitCatalog: Readonly<
     statesDiagram,
     fileTree,
     codeDiff,
+    workIssues,
+    workDependencies,
+    prStatus,
+    runProgress,
   ].map((entry) => [entry.id, entry])
 )
 

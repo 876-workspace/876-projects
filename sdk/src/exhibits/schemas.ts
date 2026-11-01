@@ -269,3 +269,80 @@ export const fileTreeSchema = z.strictObject({
     .min(1)
     .max(300),
 })
+
+export const workIssuesSchema = z.strictObject({
+  issues: z
+    .array(
+      z.strictObject({
+        id,
+        label,
+        kind: z.literal('issue').optional(),
+      })
+    )
+    .min(1)
+    .max(50),
+})
+export type WorkIssuesData = z.infer<typeof workIssuesSchema>
+
+const workDependencyNodeSchema = z.strictObject({
+  id,
+  label,
+  kind: z.literal('issue').optional(),
+})
+
+const workDependencyEdgeSchema = z.strictObject({
+  from: id,
+  to: id,
+  label: label.optional(),
+})
+
+export const workDependenciesSchema = z
+  .union([
+    z.strictObject({
+      issues: z.array(workDependencyNodeSchema).min(1).max(40),
+      edges: z.array(workDependencyEdgeSchema).max(80),
+      direction: z.enum(['horizontal', 'vertical']).optional(),
+    }),
+    z.strictObject({
+      nodes: z.array(workDependencyNodeSchema).min(1).max(40),
+      edges: z.array(workDependencyEdgeSchema).max(80),
+      direction: z.enum(['horizontal', 'vertical']).optional(),
+    }),
+  ])
+  .superRefine((data, ctx) => {
+    const items = 'issues' in data ? data.issues : data.nodes
+    const ids = new Set(items.map((i) => i.id))
+    if (ids.size !== items.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['issues' in data ? 'issues' : 'nodes'],
+        message: 'Issue IDs must be unique.',
+      })
+    }
+    data.edges.forEach((edge, index) => {
+      for (const endpoint of ['from', 'to'] as const) {
+        if (!ids.has(edge[endpoint])) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['edges', index, endpoint],
+            message: 'Edge references an unknown issue.',
+          })
+        }
+      }
+    })
+  })
+export type WorkDependenciesData = z.infer<typeof workDependenciesSchema>
+
+export const prStatusSchema = z.strictObject({
+  id,
+  label,
+  kind: z.literal('pull-request').optional(),
+})
+export type PrStatusData = z.infer<typeof prStatusSchema>
+
+export const runProgressSchema = z.strictObject({
+  id,
+  label,
+  kind: z.literal('run').optional(),
+})
+export type RunProgressData = z.infer<typeof runProgressSchema>

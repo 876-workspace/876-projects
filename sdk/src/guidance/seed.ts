@@ -51,6 +51,10 @@ Choose the simplest representation that proves each claim:
 | Share of a whole | chart.pie |
 | Steps, routing or dependencies | diagram.flow |
 | Implementation surface | code.file-tree |
+| Work items or issue status | work.issues |
+| Work item dependencies or blocker relationships | work.dependencies |
+| Pull request status, review and checks | pr.status |
+| Delivery run progress, tasks and execution | run.progress |
 | A choice | decision |
 | Milestones | timeline |
 | Components and relationships | architecture |

@@ -513,6 +513,92 @@ export function createVisualPlanFixture(
     h(2, 'Delivery'),
     {
       id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'work.issues',
+        version: 1,
+        caption: 'Tracked implementation issues',
+        data: {
+          issues: [
+            { id: 'iss_exports_1', label: 'Export queue and status endpoint' },
+            { id: 'iss_exports_2', label: 'Streaming CSV and PDF writer' },
+            { id: 'iss_exports_3', label: 'Download button polling and retry' },
+          ],
+        },
+        projection: {
+          title: 'Tracked implementation issues',
+          text: 'iss_exports_1: Export queue and status endpoint\niss_exports_2: Streaming CSV and PDF writer\niss_exports_3: Download button polling and retry',
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'work.dependencies',
+        version: 1,
+        caption: 'Delivery dependency order',
+        data: {
+          issues: [
+            { id: 'iss_exports_1', label: 'Export queue' },
+            { id: 'iss_exports_2', label: 'Streaming writer' },
+            { id: 'iss_exports_3', label: 'Web download button' },
+          ],
+          edges: [
+            {
+              from: 'iss_exports_1',
+              to: 'iss_exports_2',
+              label: 'prerequisite',
+            },
+            {
+              from: 'iss_exports_2',
+              to: 'iss_exports_3',
+              label: 'prerequisite',
+            },
+          ],
+        },
+        projection: {
+          title: 'Delivery dependency order',
+          text: 'iss_exports_1: Export queue\niss_exports_2: Streaming writer\niss_exports_3: Web download button\niss_exports_1 → iss_exports_2: prerequisite\niss_exports_2 → iss_exports_3: prerequisite',
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'pr.status',
+        version: 1,
+        caption: 'Active pull request',
+        data: {
+          id: 'pr_exports_queue',
+          label: 'PR #104: Background export queue and worker pipeline',
+        },
+        projection: {
+          title: 'Active pull request',
+          text: 'pr_exports_queue: PR #104: Background export queue and worker pipeline',
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'run.progress',
+        version: 1,
+        caption: 'Active delivery run',
+        data: {
+          id: 'run_exports_pipeline',
+          label: 'Run #42: Worker pipeline verification',
+        },
+        projection: {
+          title: 'Active delivery run',
+          text: 'run_exports_pipeline: Run #42: Worker pipeline verification',
+        },
+      },
+    },
+    {
+      id: createId(),
       type: 'implementation-sequence',
       data: {
         title: rich('Build order'),
