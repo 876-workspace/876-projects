@@ -71,6 +71,12 @@ model ImportJob {
   bundle         Json    @default("{}")
   preview        Json    @default("{}")
   unmappedFields Json    @default("[]") @map("unmapped_fields")
+  /// Provider fetch state for jobs that pull from an external API: fetching, paused, complete or failed. Null for uploaded files.
+  fetchStatus    String? @map("fetch_status")
+  /// Resume position for a provider fetch (page, repository, options).
+  fetchCursor    Json?   @map("fetch_cursor")
+  /// Unix seconds when a rate-limited fetch may resume.
+  pausedUntil    BigInt? @map("paused_until")
   createdAt      BigInt  @map("created_at")
   updatedAt      BigInt  @map("updated_at")
 

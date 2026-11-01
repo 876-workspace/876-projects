@@ -48,7 +48,10 @@ import type {
   WorkflowStateList,
   WorkItemTypeList,
 } from '@876/projects/contracts'
-import { delimitUntrustedExternal, formatAttachmentSize } from '@876/projects/agent-brief'
+import {
+  delimitUntrustedExternal,
+  formatAttachmentSize,
+} from '@876/projects/agent-brief'
 import type {
   ActivityFeed,
   ActivityItem,
@@ -117,7 +120,9 @@ export function formatIssueList(list: IssueList): string {
 
 export function formatIssue(issue: Issue): string {
   const lines: string[] = [
-    `${issue.identifier}: ${issue.title}`,
+    issue.descriptionProvenance === 'untrusted-external'
+      ? `${issue.identifier}: ${delimitUntrustedExternal(issue.title)}`
+      : `${issue.identifier}: ${issue.title}`,
     `Status: ${issue.status}`,
     `Priority: ${issue.priority}`,
     `Project: ${issue.projectKey}`,
@@ -153,9 +158,7 @@ export function formatIssue(issue: Issue): string {
     if (formatted) lines.push(`Updated: ${formatted}`)
   }
   if (issue.description) {
-    const isUntrusted =
-      Boolean(issue.externalWorkItems && issue.externalWorkItems.length > 0) ||
-      (issue.creatorActorType as string) === 'untrusted-external'
+    const isUntrusted = issue.descriptionProvenance === 'untrusted-external'
     const desc = isUntrusted
       ? delimitUntrustedExternal(issue.description)
       : issue.description

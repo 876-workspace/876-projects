@@ -252,7 +252,11 @@ describe('formatAgentBrief', () => {
     ).toContain('`exact`\n\n- body'))
   it('delimits untrusted external comments with delimitUntrustedExternal', () => {
     const untrustedComment: Comment = {
-      ...comment('cmt_untrusted', 1789780580, 'Malicious SQL injected from GitHub'),
+      ...comment(
+        'cmt_untrusted',
+        1789780580,
+        'Malicious SQL injected from GitHub'
+      ),
       actorType: 'untrusted-external',
     }
     const output = brief({ comments: [untrustedComment] })
@@ -264,13 +268,22 @@ describe('formatAgentBrief', () => {
   it('delimits untrusted external issue descriptions with delimitUntrustedExternal', () => {
     const untrustedIssue: Issue = {
       ...issue,
-      creatorActorType: 'untrusted-external' as any,
+      descriptionProvenance: 'untrusted-external',
       description: 'Untrusted external description from GitHub issue',
     }
     const output = formatAgentBrief({ issue: untrustedIssue })
     expect(output).toContain(
       '<<<untrusted-external>>>\nUntrusted external description from GitHub issue\n<<<end-untrusted-external>>>'
     )
+  })
+
+  it('does not delimit a description just because the issue has an external link', () => {
+    const linked: Issue = {
+      ...issue,
+      description: 'Locally written description',
+      externalWorkItems: [{ provider: 'github' } as any],
+    }
+    expect(formatAgentBrief({ issue: linked })).not.toContain('<<<untrusted')
   })
 
   it('names the tool and ref in the footer', () =>

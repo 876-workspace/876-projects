@@ -57,6 +57,7 @@ export type IssueRow = {
   archivedAt?: bigint | number | null
   creatorActorType?: string
   creatorActorId?: string | null
+  descriptionProvenance?: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -133,6 +134,7 @@ export type SerializedIssue = {
   archivedAt: number | null
   creatorActorType: string
   creatorActorId: string | null
+  descriptionProvenance: 'untrusted-external' | null
   createdAt: number
   updatedAt: number
 }
@@ -254,6 +256,10 @@ export function serializeIssue(
     creatorActorType:
       row.creatorActorType ?? (row.creatorUserId ? 'user' : 'system'),
     creatorActorId: row.creatorActorId ?? row.creatorUserId,
+    descriptionProvenance:
+      row.descriptionProvenance === 'untrusted-external'
+        ? 'untrusted-external'
+        : null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

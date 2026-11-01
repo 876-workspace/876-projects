@@ -24,3 +24,13 @@ export const listImportJobsQuerySchema = z.strictObject({
 })
 
 export type ListImportJobsQuery = z.infer<typeof listImportJobsQuerySchema>
+
+export const startGitHubImportBodySchema = z.strictObject({
+  repositoryId: z.string().trim().min(1),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  includeComments: z.boolean().optional(),
+  perPage: z.number().int().min(1).max(100).optional(),
+  since: z.number().int().nonnegative().optional(),
+})
+
+export type StartGitHubImportBody = z.infer<typeof startGitHubImportBodySchema>

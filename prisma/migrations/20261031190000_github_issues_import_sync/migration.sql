@@ -35,3 +35,11 @@ ALTER TABLE "projects_external_comment_links" ADD CONSTRAINT "projects_external_
 
 -- AddForeignKey
 ALTER TABLE "projects_external_comment_links" ADD CONSTRAINT "projects_external_comment_links_comment_id_fkey" FOREIGN KEY ("comment_id") REFERENCES "projects_comments"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AlterTable
+ALTER TABLE "projects_import_jobs" ADD COLUMN "fetch_status" TEXT;
+ALTER TABLE "projects_import_jobs" ADD COLUMN "fetch_cursor" JSONB;
+ALTER TABLE "projects_import_jobs" ADD COLUMN "paused_until" BIGINT;
+
+-- AlterTable
+ALTER TABLE "projects_issues" ADD COLUMN "description_provenance" TEXT;

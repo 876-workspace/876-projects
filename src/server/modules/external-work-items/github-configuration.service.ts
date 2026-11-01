@@ -53,7 +53,7 @@ export function saveConfig(
             : false
         if (policy === 'two-way') {
           const connection = await repository.getConnection(tenant.id, repoId)
-          if (connection && connection.isPrivate === false && !acknowledged) {
+          if (connection?.isPrivate !== true && !acknowledged) {
             return getError(
               'projects/github-public-repo-acknowledgement-required'
             )

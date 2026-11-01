@@ -53,7 +53,10 @@ describe('mapGitHubIssues', () => {
     const row1 = result.bundle.rows[1]
     if (row1?.kind === 'work-item') {
       expect(row1.workItem.title).toBe('Resolved task')
-      expect(row1.workItem.status).toBe('done')
+      expect(row1.workItem.status).toBe('todo')
+      expect(row1.workItem.warnings).toEqual([
+        expect.stringContaining('no status mapping'),
+      ])
       expect(row1.workItem.priority).toBe('low')
     }
   })
@@ -113,7 +116,9 @@ describe('mapGitHubIssues', () => {
     const row1 = result.bundle.rows[1]
     if (row1?.kind === 'work-item') {
       expect(row1.workItem.assigneeUserId).toBeNull()
-      expect(row1.workItem.unmappedAssignees).toEqual(['stranger'])
+      expect(row1.workItem.unmappedAssignees).toEqual([
+        { githubUserId: '9999', login: 'stranger' },
+      ])
     }
 
     expect(result.notes).toContain('Unmapped GitHub assignees: stranger.')
@@ -152,9 +157,7 @@ describe('mapGitHubIssues', () => {
         githubCommentId: '901',
         body: 'First comment on external issue',
         authorGithubUserId: '777',
-        createdAt: Math.floor(
-          Date.parse('2026-10-15T12:00:00Z') / 1000
-        ),
+        createdAt: Math.floor(Date.parse('2026-10-15T12:00:00Z') / 1000),
       })
     }
 

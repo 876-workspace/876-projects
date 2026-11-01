@@ -80,7 +80,8 @@ export function mapGitHubIssues(
         rowErrors: [
           {
             rowIndex: 0,
-            message: 'Expected a JSON array of GitHub issues or an object with an issues array.',
+            message:
+              'Expected a JSON array of GitHub issues or an object with an issues array.',
           },
         ],
         unmappedFields: [],
@@ -139,7 +140,8 @@ export function mapGitHubIssues(
       continue
     }
 
-    const rawId = raw.id !== undefined && raw.id !== null ? String(raw.id) : null
+    const rawId =
+      raw.id !== undefined && raw.id !== null ? String(raw.id) : null
     const number =
       typeof raw.number === 'number' && Number.isInteger(raw.number)
         ? raw.number
@@ -156,13 +158,16 @@ export function mapGitHubIssues(
 
     // State mapping
     const rawState = asString(raw.state).toLowerCase()
+    // Closing on GitHub never completes an Issue unless a state mapping is
+    // configured; otherwise the default state is kept and the row is flagged.
     let status = 'todo'
+    const stateWarnings: string[] = []
     if (options?.workflowStateMapping?.[rawState]) {
       status = options.workflowStateMapping[rawState]
     } else if (rawState === 'closed') {
-      status = 'done'
-    } else if (rawState === 'open') {
-      status = 'todo'
+      stateWarnings.push(
+        'Closed on GitHub; no status mapping is configured, so it was imported in the default state.'
+      )
     }
 
     // Labels & Priority extraction
@@ -202,18 +207,19 @@ export function mapGitHubIssues(
 
     // Assignees mapping through resolveUserByGitHubId or userMapping
     let assigneeUserId: string | null = null
-    const unmappedThisRow: string[] = []
+    const unmappedThisRow: NonNullable<ImportWorkItem['unmappedAssignees']> = []
 
     const processAssignee = (a: unknown) => {
       const rec = asRecord(a)
       if (!rec) return
-      const githubId = rec.id !== undefined && rec.id !== null ? String(rec.id) : null
+      const githubId =
+        rec.id !== undefined && rec.id !== null ? String(rec.id) : null
       const login = asString(rec.login)
       if (githubId && options?.userMapping?.[githubId]) {
         if (!assigneeUserId) assigneeUserId = options.userMapping[githubId]
       } else {
         const identifier = login || githubId || 'unknown'
-        unmappedThisRow.push(identifier)
+        unmappedThisRow.push({ githubUserId: githubId, login: login || null })
         unmappedAssigneesSet.add(identifier)
       }
     }
@@ -237,7 +243,8 @@ export function mapGitHubIssues(
       for (const c of rawComments) {
         const rec = asRecord(c)
         if (!rec) continue
-        const cId = rec.id !== undefined && rec.id !== null ? String(rec.id) : null
+        const cId =
+          rec.id !== undefined && rec.id !== null ? String(rec.id) : null
         const cBody = asString(rec.body)
         if (!cId || !cBody) continue
         const uRec = asRecord(rec.user)
@@ -272,6 +279,7 @@ export function mapGitHubIssues(
       milestoneTitle,
       comments: comments.length ? comments : null,
       unmappedAssignees: unmappedThisRow.length ? unmappedThisRow : null,
+      warnings: stateWarnings.length ? stateWarnings : null,
     }
 
     rows.push({

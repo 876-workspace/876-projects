@@ -40,7 +40,10 @@ export function serializeLink(row: {
     syncDirection: row.syncDirection ?? 'off',
     lastInboundHash: row.lastInboundHash ?? null,
     lastOutboundHash: row.lastOutboundHash ?? null,
-    conflictAt: row.conflictAt !== null && row.conflictAt !== undefined ? Number(row.conflictAt) : null,
+    conflictAt:
+      row.conflictAt !== null && row.conflictAt !== undefined
+        ? Number(row.conflictAt)
+        : null,
     externalUpdatedAt: Number(row.externalUpdatedAt),
     lastSyncedAt: Number(row.lastSyncedAt),
     createdAt: Number(row.createdAt),
@@ -71,7 +74,7 @@ export function serializeConfig(
     branchFormat: row?.branchFormat ?? '{identifier}-{slug}',
     linkbacksEnabled: row?.linkbacksEnabled ?? false,
     cancelClosesPullRequests: row?.cancelClosesPullRequests ?? false,
-    syncPolicies: (row as any)?.syncPolicies ?? {},
-    statusMappings: (row as any)?.statusMappings ?? {},
+    syncPolicies: row?.syncPolicies ?? {},
+    statusMappings: row?.statusMappings ?? {},
   })
 }

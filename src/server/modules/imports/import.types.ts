@@ -23,7 +23,13 @@ export type ImportWorkItem = {
     authorGithubUserId?: string | null
     createdAt?: number | null
   }> | null
-  unmappedAssignees?: string[] | null
+  /** GitHub account id and login are carried separately: only the id resolves a user. */
+  /** Non-blocking per-row report entries. */
+  warnings?: string[] | null
+  unmappedAssignees?: Array<{
+    githubUserId: string | null
+    login: string | null
+  }> | null
 }
 
 export type ImportTimeEntry = {

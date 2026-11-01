@@ -13,10 +13,13 @@ function jsonResponse(data: unknown, status = 200) {
 }
 
 function errorResponse(code: string, message: string, status = 404) {
-  return new Response(JSON.stringify({ data: null, error: { code, message } }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
+  return new Response(
+    JSON.stringify({ data: null, error: { code, message } }),
+    {
+      status,
+      headers: { 'content-type': 'application/json' },
+    }
+  )
 }
 
 function listEnvelope(data: unknown[], url: string) {
@@ -154,7 +157,9 @@ describe('integration client', () => {
     )
     const result = await client.integrationClients.revoke('intc_1', 'org_1')
     expect(result.data?.revokedAt).toBe(1700000001)
-    expect(lastCall().url).toContain('/internal/integration-clients/intc_1/revoke')
+    expect(lastCall().url).toContain(
+      '/internal/integration-clients/intc_1/revoke'
+    )
   })
 
   it('creates webhook endpoints with the bearer token', async () => {
@@ -173,7 +178,9 @@ describe('integration client', () => {
 
   it('lists webhook endpoints as a list envelope', async () => {
     fetch.mockResolvedValueOnce(
-      jsonResponse(listEnvelope([sampleEndpoint], '/v1/integration/webhook-endpoints'))
+      jsonResponse(
+        listEnvelope([sampleEndpoint], '/v1/integration/webhook-endpoints')
+      )
     )
     const result = await client.webhookEndpoints.list()
     expect(result.data?.data).toHaveLength(1)
@@ -263,10 +270,36 @@ describe('integration client', () => {
     )
   })
 
-  it('lists import jobs as an envelope', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse(listEnvelope([sampleJob], '/x'))
+  it('starts a GitHub import and resumes the same paused job', async () => {
+    const paused = {
+      ...sampleJob,
+      source: 'github-issues',
+      fetchStatus: 'paused',
+      pausedUntil: 1700000600,
+    }
+    fetch.mockResolvedValueOnce(jsonResponse(paused, 201))
+    const started = await client.importJobs.startGitHub('org_1', {
+      repositoryId: 'repo_1',
+      includeComments: true,
+    })
+    expect(started.data?.fetchStatus).toBe('paused')
+    expect(started.data?.pausedUntil).toBe(1700000600)
+    expect(lastCall().url).toBe(
+      'http://projects.test/v1/organizations/org_1/import-jobs/github'
     )
+    expect(lastCall().init.method).toBe('POST')
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ ...paused, fetchStatus: 'complete', pausedUntil: null })
+    )
+    const resumed = await client.importJobs.resumeGitHub('org_1', 'impj_1')
+    expect(resumed.data?.id).toBe(started.data?.id)
+    expect(resumed.data?.fetchStatus).toBe('complete')
+    expect(lastCall().url).toContain('/impj_1/resume')
+  })
+
+  it('lists import jobs as an envelope', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse(listEnvelope([sampleJob], '/x')))
     const result = await client.importJobs.list('org_1')
     expect(result.data?.data).toHaveLength(1)
   })
@@ -338,9 +371,7 @@ describe('integration client', () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleSummary))
     const result = await client.metrics.summary()
     expect(result.data?.windowDays).toBe(7)
-    expect(lastCall().url).toBe(
-      'http://projects.test/internal/metrics/summary'
-    )
+    expect(lastCall().url).toBe('http://projects.test/internal/metrics/summary')
   })
 
   it('surfaces api errors as values', async () => {

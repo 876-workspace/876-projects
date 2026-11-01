@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   findLink: vi.fn(),
   rewrite: vi.fn(),
 }))
+// The real development-links module reaches back into Code through the GitHub
+// sync (external-work-items -> code). Loaded while its own mock factory runs,
+// that cycle hands Code the unmocked module, so the cycle is cut here.
+vi.mock('../../external-work-items/index.js', () => ({}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
 }))

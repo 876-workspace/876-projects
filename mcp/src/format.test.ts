@@ -226,7 +226,7 @@ describe('format', () => {
   it('delimits untrusted external issue descriptions with delimitUntrustedExternal', () => {
     const untrustedIssue: Issue = {
       ...sampleIssue,
-      creatorActorType: 'untrusted-external' as any,
+      descriptionProvenance: 'untrusted-external',
       description: 'External GitHub issue description',
     }
     const output = formatIssue(untrustedIssue)

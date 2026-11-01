@@ -435,6 +435,7 @@ export const updateSyncState = (
   data: {
     lastInboundHash?: string | null
     lastOutboundHash?: string | null
+    titleSnapshot?: string
     conflictAt?: bigint | null
     syncDirection?: string
     availability?: string
@@ -462,6 +463,16 @@ export const createCommentLink = (data: {
       createdAt: now(),
       updatedAt: now(),
     },
+  })
+
+export const updateCommentLinkHash = (
+  tenantId: string,
+  id: string,
+  bodyHash: string
+) =>
+  prisma.externalCommentLink.updateMany({
+    where: { id, tenantId },
+    data: { bodyHash, updatedAt: now() },
   })
 
 export const findCommentLinkByGithubId = (

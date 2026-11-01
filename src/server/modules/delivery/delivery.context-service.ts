@@ -90,7 +90,12 @@ export type CompactRunContextPayload = CompactRunContext
 
 export type BriefContextPayload = {
   comments: comments.SerializedComment[]
-  predecessorReport: { id: string; kind: string; summary: string; result: string | null } | null
+  predecessorReport: {
+    id: string
+    kind: string
+    summary: string
+    result: string | null
+  } | null
   reportContract: ReturnType<typeof reportContract>
   object: 'projects.brief-context'
   issue: SerializedIssue
@@ -459,6 +464,7 @@ export async function getRunContext(
       identifier: issue.identifier,
       title: issue.title,
       description: issue.description,
+      descriptionProvenance: issue.descriptionProvenance,
     },
     run: {
       number: run.number,
@@ -580,14 +586,26 @@ export async function getBriefContext(
     ])
 
   const serializedBrief = serializeBrief(briefRow)
-  const commentResult = await comments.list(organizationId, issue.id, { limit: 100 })
-  if (commentResult.error !== null) return { data: null, error: commentResult.error }
+  const commentResult = await comments.list(organizationId, issue.id, {
+    limit: 100,
+  })
+  if (commentResult.error !== null)
+    return { data: null, error: commentResult.error }
   const predecessor = briefRow.predecessorBriefId
-    ? await reports.latestFinalReportForBrief(tenant.id, run.data.id, briefRow.predecessorBriefId)
+    ? await reports.latestFinalReportForBrief(
+        tenant.id,
+        run.data.id,
+        briefRow.predecessorBriefId
+      )
     : null
-  const predecessorReport = predecessor ? {
-    id: predecessor.id, kind: predecessor.kind, summary: predecessor.summary || predecessor.bodyMarkdown.slice(0, 5000), result: predecessor.result,
-  } : null
+  const predecessorReport = predecessor
+    ? {
+        id: predecessor.id,
+        kind: predecessor.kind,
+        summary: predecessor.summary || predecessor.bodyMarkdown.slice(0, 5000),
+        result: predecessor.result,
+      }
+    : null
   const serializedSteps = steps.map(serializeRunStep)
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
@@ -669,7 +687,9 @@ export async function getBriefContext(
       criteria: serializedCriteria,
       checks: briefChecks,
       markdown: [
-        predecessorReport ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}` : '',
+        predecessorReport
+          ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}`
+          : '',
         commentResult.data.items.length
           ? `## Issue comments\n\n${commentResult.data.items
               .map((comment) =>
@@ -681,7 +701,10 @@ export async function getBriefContext(
               .slice(0, 3000)}`
           : '',
         markdown,
-      ].filter(Boolean).join('\n\n').slice(0, 12000),
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+        .slice(0, 12000),
     },
     error: null,
   }

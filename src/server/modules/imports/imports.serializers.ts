@@ -13,6 +13,9 @@ export type ImportJobRow = {
   bundle: unknown
   preview: unknown
   unmappedFields: unknown
+  fetchStatus?: string | null
+  fetchCursor?: unknown
+  pausedUntil?: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
 }
@@ -23,6 +26,8 @@ export type PreviewRow = {
   title: string
   valid: boolean
   errors: string[]
+  /** Non-blocking report entries, e.g. unmapped assignees. */
+  warnings?: string[]
 }
 
 export type SerializedImportJob = {
@@ -39,6 +44,10 @@ export type SerializedImportJob = {
   unmappedFields: string[]
   preview: PreviewRow[]
   notes: string[]
+  /** Provider fetch state: fetching, paused, complete or failed; null for file uploads. */
+  fetchStatus: string | null
+  /** Unix seconds when a rate-limited fetch may resume. */
+  pausedUntil: number | null
   createdAt: number
   updatedAt: number
 }
@@ -74,6 +83,11 @@ export function serializeImportJob(row: ImportJobRow): SerializedImportJob {
     unmappedFields: asStringArray(row.unmappedFields),
     preview: preview.rows,
     notes: preview.notes,
+    fetchStatus: row.fetchStatus ?? null,
+    pausedUntil:
+      row.pausedUntil === null || row.pausedUntil === undefined
+        ? null
+        : fromDbUnixSeconds(row.pausedUntil),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

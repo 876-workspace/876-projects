@@ -79,6 +79,7 @@ export const importJobPreviewRowSchema = z.object({
   title: z.string(),
   valid: z.boolean(),
   errors: z.array(z.string()),
+  warnings: z.array(z.string()).optional(),
 })
 export type ImportJobPreviewRow = z.infer<typeof importJobPreviewRowSchema>
 
@@ -96,6 +97,8 @@ export const importJobSchema = z.object({
   unmappedFields: z.array(z.string()),
   preview: z.array(importJobPreviewRowSchema),
   notes: z.array(z.string()),
+  fetchStatus: z.string().nullable().optional(),
+  pausedUntil: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -195,6 +198,14 @@ export interface CreateImportJobInput {
   projectId?: string | null
   filename?: string | null
   content: string
+}
+
+export interface StartGitHubImportInput {
+  repositoryId: string
+  projectId?: string | null
+  includeComments?: boolean
+  perPage?: number
+  since?: number
 }
 
 export interface ReplayWebhookDeliveryInput {

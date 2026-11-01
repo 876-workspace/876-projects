@@ -16,7 +16,6 @@ import {
 } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
 import * as collaboration from '../collaboration/index.js'
-import { syncIssueOutbound } from '../external-work-items/index.js'
 import * as labels from '../labels/index.js'
 import * as layouts from '../layouts/index.js'
 import * as projects from '../projects/index.js'
@@ -72,6 +71,17 @@ export type IssueMutationContext = {
   automationRuleId?: string
   causationDepth?: number
   authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
+  /**
+   * Runs inside the create transaction after the Issue exists, so a caller can
+   * persist related rows (e.g. an external link) atomically with the Issue.
+   * A throw rolls the Issue back.
+   */
+  /** Set when the description text originates from an external system. */
+  descriptionProvenance?: 'untrusted-external'
+  inCreateTransaction?: (
+    tx: repository.TransactionRepo,
+    issue: { id: string }
+  ) => Promise<void>
 }
 
 function mutationActor(
@@ -634,6 +644,7 @@ export async function create(
         title: body.title.trim(),
         summary: body.summary?.trim() || null,
         description: body.description ?? null,
+        descriptionProvenance: context?.descriptionProvenance ?? null,
         status,
         workflowStateId: state.id,
         typeKey,
@@ -727,6 +738,8 @@ export async function create(
         })),
       ])
 
+      await context?.inCreateTransaction?.(tx, issue)
+
       return issue
     })
   } catch (error) {
@@ -817,9 +830,10 @@ export async function retrieve(
 }
 
 /**
- * Applies an Issue update and, for repositories whose sync policy is two-way,
- * pushes the change to GitHub after commit. Outbound failures never fail the
- * Issue update; the provider echo is suppressed by hash and hidden marker.
+ * Applies an Issue update. GitHub outbound sync for two-way repositories runs
+ * from the work-item.updated outbox event, never in the request path, so
+ * outbound failures cannot fail the update and every path (including a passed
+ * transaction) is covered.
  */
 export async function update(
   organizationId: string,
@@ -837,15 +851,8 @@ export async function update(
     transaction,
     retry
   )
-  if (result.data && !transaction) {
-    const issueId = result.data.id
-    const tenant = await tenants.resolveTenant(organizationId)
-    if (tenant) {
-      await syncIssueOutbound(tenant.id, issueId).catch((error: unknown) =>
-        getLogger('issues').warn({ error, issueId }, 'GitHub outbound sync failed')
-      )
-    }
-  }
+  // GitHub outbound sync is owned by the development-provider worker, which
+  // consumes the work-item.updated outbox event written in the same transaction.
   return result
 }
 
@@ -1332,8 +1339,11 @@ async function updateWithoutOutbound(
   if (body.title !== undefined) updateParams.title = body.title.trim()
   if (body.summary !== undefined)
     updateParams.summary = body.summary?.trim() || null
-  if (body.description !== undefined)
+  if (body.description !== undefined) {
     updateParams.description = body.description
+    // A local description edit makes the text local again.
+    updateParams.descriptionProvenance = null
+  }
   if (body.status !== undefined) updateParams.status = body.status
   if (targetStatus) updateParams.workflowStateId = targetStatus.id
   if (body.typeKey !== undefined) {
@@ -1707,12 +1717,6 @@ export async function bulkUpdate(
     if (error instanceof BulkIssueAbort)
       return { data: null, error: error.projectsError }
     throw error
-  }
-
-  for (const issueId of body.issueIds) {
-    await syncIssueOutbound(resolved.tenant.id, issueId).catch((error: unknown) =>
-      getLogger('issues').warn({ error, issueId }, 'GitHub outbound sync failed')
-    )
   }
 
   const data: SerializedIssue[] = []
@@ -2603,12 +2607,6 @@ export async function assignIssueStructure(
         }
       }
     })
-
-    for (const id of issueIds) {
-      await syncIssueOutbound(tenantId, id).catch((error: unknown) =>
-        getLogger('issues').warn({ error, issueId: id }, 'GitHub outbound sync failed')
-      )
-    }
 
     return { error: null }
   } catch (error) {

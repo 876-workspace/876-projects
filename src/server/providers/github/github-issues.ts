@@ -11,7 +11,9 @@ import type {
 export class GitHubProviderError extends Error {
   constructor(
     readonly code: ProjectsErrorCode,
-    readonly resultUnknown = false
+    readonly resultUnknown = false,
+    /** Unix seconds when a rate limit lifts, when GitHub said so. */
+    readonly resetAt: number | null = null
   ) {
     super(code)
   }
@@ -106,6 +108,14 @@ export async function request(
     )
   }
   if (!response.ok) {
+    const retryAfter = Number(response.headers.get('retry-after'))
+    const rateReset = Number(response.headers.get('x-ratelimit-reset'))
+    const resetAt =
+      Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.floor(Date.now() / 1000) + retryAfter
+        : Number.isFinite(rateReset) && rateReset > 0
+          ? rateReset
+          : null
     if (response.status === 403) {
       const detail = z
         .object({ message: z.string() })
@@ -114,14 +124,22 @@ export async function request(
         detail.success &&
         /secondary rate limit|rate limit exceeded/i.test(detail.data.message)
       )
-        throw new GitHubProviderError('projects/github-rate-limited')
+        throw new GitHubProviderError(
+          'projects/github-rate-limited',
+          false,
+          resetAt
+        )
     }
     if (
       response.status === 429 ||
       response.headers.get('x-ratelimit-remaining') === '0' ||
       (response.status === 403 && response.headers.has('retry-after'))
     )
-      throw new GitHubProviderError('projects/github-rate-limited')
+      throw new GitHubProviderError(
+        'projects/github-rate-limited',
+        false,
+        resetAt
+      )
     if (response.status === 401 || response.status === 403)
       throw new GitHubProviderError('projects/github-permission-required')
     if (response.status === 404)
@@ -184,7 +202,10 @@ export async function inspectGitHubInstallation(installationId: string) {
   }
 }
 
-export async function installationToken(installationId: string, repositoryId: string) {
+export async function installationToken(
+  installationId: string,
+  repositoryId: string
+) {
   const jwt = await appToken()
   const raw = await request(
     `/app/installations/${encodeURIComponent(installationId)}/access_tokens`,
@@ -241,7 +262,8 @@ function normalizeIssue(
       : null,
     parent: issue.parent
       ? {
-          id: issue.parent.id !== undefined ? String(issue.parent.id) : undefined,
+          id:
+            issue.parent.id !== undefined ? String(issue.parent.id) : undefined,
           number: issue.parent.number,
         }
       : null,

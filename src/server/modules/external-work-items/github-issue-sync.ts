@@ -13,6 +13,8 @@ import type {
   ExternalIssueProvider,
 } from '../../types/external-issue-provider.js'
 import { resolveUserByGitHubId } from '../code/index.js'
+import * as comments from '../comments/index.js'
+import * as issuesApi from '../issues/index.js'
 import * as labels from '../labels/index.js'
 import * as repository from './external-work-items.repository.js'
 import { refreshLinkedIssuesFromWebhook } from './github-issue-webhook.js'
@@ -34,7 +36,9 @@ export function stripSyncMarker(body: string | null | undefined): string {
     .trimEnd()
 }
 
-export function extractSyncMarker(body: string | null | undefined): string | null {
+export function extractSyncMarker(
+  body: string | null | undefined
+): string | null {
   if (!body) return null
   const idx = body.indexOf(SYNC_HIDDEN_MARKER_PREFIX)
   if (idx === -1) return null
@@ -52,6 +56,29 @@ export function appendSyncMarker(body: string, hash: string): string {
 
 export function delimitUntrustedExternal(text: string): string {
   return `<<<untrusted-external>>>\n${text}\n<<<end-untrusted-external>>>`
+}
+
+/**
+ * Per-field last-writer-wins. Equal values never conflict; a side that did not
+ * edit yields to the side that did; when both edited, the later writer wins and
+ * the caller records a conflict.
+ */
+export function resolveFieldLastWriter<T>(args: {
+  internal: T
+  remote: T
+  internalModified: boolean
+  remoteModified: boolean
+  internalTime: number
+  remoteTime: number
+}): { value: T; conflict: boolean } {
+  if (args.internal === args.remote)
+    return { value: args.internal, conflict: false }
+  if (!args.internalModified) return { value: args.remote, conflict: false }
+  if (!args.remoteModified) return { value: args.internal, conflict: false }
+  return {
+    value: args.remoteTime >= args.internalTime ? args.remote : args.internal,
+    conflict: true,
+  }
 }
 
 /**
@@ -79,6 +106,7 @@ export async function getRepositorySyncConfig(
   const entry = syncPolicies[repositoryId]
   let policy: 'off' | 'inbound' | 'two-way' = 'off'
   let statusMappingEnabled = false
+  let acknowledgedPublicTwoWay = false
   let statusMappings = (config.statusMappings ?? {}) as Record<string, string>
 
   if (typeof entry === 'string') {
@@ -96,14 +124,27 @@ export async function getRepositorySyncConfig(
     if (e.statusMappingEnabled === true) {
       statusMappingEnabled = true
     }
+    acknowledgedPublicTwoWay = e.acknowledgedPublicTwoWay === true
     if (e.statusMappings && typeof e.statusMappings === 'object') {
-      statusMappings = { ...statusMappings, ...(e.statusMappings as Record<string, string>) }
+      statusMappings = {
+        ...statusMappings,
+        ...(e.statusMappings as Record<string, string>),
+      }
     }
   }
 
-  // Finding 4: Only an explicit statusMappingEnabled: true may enable it.
-  if ((config as any).statusMappingEnabled === true) {
-    statusMappingEnabled = true
+  // Two-way on a repository that is not known to be private needs an explicit
+  // acknowledgement. Checked on every resolve, not only when the config is saved,
+  // so a missing connection or a later visibility change cannot widen sync.
+  if (policy === 'two-way' && !acknowledgedPublicTwoWay) {
+    const connection = await repository.getConnection(tenantId, repositoryId)
+    if (connection?.isPrivate !== true) {
+      log.warn(
+        { repositoryId },
+        'Two-way sync downgraded to inbound: repository is not known private and public two-way is unacknowledged.'
+      )
+      policy = 'inbound'
+    }
   }
 
   return { policy, statusMappingEnabled, statusMappings }
@@ -199,10 +240,10 @@ export async function syncIssueInbound(
 
     const isEcho = Boolean(
       link.lastOutboundHash &&
-        (link.lastOutboundHash === inboundHash ||
-          (marker !== null &&
-            marker === inboundHash &&
-            link.lastOutboundHash === marker))
+      (link.lastOutboundHash === inboundHash ||
+        (marker !== null &&
+          marker === inboundHash &&
+          link.lastOutboundHash === marker))
     )
 
     if (isEcho) {
@@ -223,47 +264,50 @@ export async function syncIssueInbound(
     const internalUpdatedAt = Number(internalIssue.updatedAt)
     const lastSyncedAt = Number(link.lastSyncedAt)
 
-    // Query recent internal issue events since last sync to determine which fields
-    // were modified internally.
+    // Internal edits since the last sync. The query is inclusive of lastSyncedAt
+    // (an edit in the same second as a sync is still unsynced) and excludes
+    // integration-authored events (those are inbound applies, not internal edits).
     const recentEvents =
       (lastSyncedAt > 0
-        ? await prisma.issueEvent.findMany({
-            where: {
-              tenantId: link.tenantId,
-              issueId: internalIssue.id,
-              createdAt: { gt: BigInt(lastSyncedAt) },
-            },
-            orderBy: { createdAt: 'desc' },
-          })
+        ? await issuesApi.listInternalIssueEventsSince(
+            link.tenantId,
+            internalIssue.id,
+            BigInt(lastSyncedAt)
+          )
         : []) ?? []
 
-    // Limitation note for Finding 5:
-    // The GitHub REST and webhook APIs only provide a single issue-level updated_at timestamp (remote.updatedAt).
-    // They do not provide per-field mutation timestamps. All remote fields therefore share remote.updatedAt
-    // for last-writer-wins comparison. Internal mutations track per-field timestamps via projects_issue_events.
-
+    // The GitHub REST and webhook APIs only provide a single issue-level updated_at
+    // timestamp (remote.updatedAt), not per-field mutation timestamps. Every remote
+    // field therefore shares remote.updatedAt for last-writer-wins comparison.
+    // Internal mutations track per-field timestamps via projects_issue_events.
     const remoteModifiedSinceSync =
       lastSyncedAt > 0 && remoteUpdatedAt > lastSyncedAt
 
+    const internalEdit = (types: string[]) => {
+      const event = recentEvents.find((e) => types.includes(e.type))
+      return {
+        event,
+        modified:
+          recentEvents.length > 0
+            ? Boolean(event)
+            : internalUpdatedAt > lastSyncedAt,
+        time: event ? Number(event.createdAt) : internalUpdatedAt,
+      }
+    }
+
     // --- Per-field Title Resolution ---
     const titleMatch = remote.title === internalIssue.title
-    const internalTitleEvent = recentEvents.find(
-      (e) => e.type === 'title-changed' || e.type === 'title'
-    )
-    const internalTitleModified =
-      recentEvents.length > 0
-        ? Boolean(internalTitleEvent)
-        : internalUpdatedAt > lastSyncedAt
-    const internalTitleTime = internalTitleEvent
-      ? Number(internalTitleEvent.createdAt)
-      : internalUpdatedAt
+    const titleEdit = internalEdit(['title-changed', 'title'])
+    const internalTitleEvent = titleEdit.event
+    const internalTitleModified = titleEdit.modified
+    const internalTitleTime = titleEdit.time
 
     // Did remote edit title?
     const remoteTitleUnchanged =
       Boolean(link.titleSnapshot && remote.title === link.titleSnapshot) ||
       Boolean(
         internalTitleEvent?.fromValue &&
-          remote.title === internalTitleEvent.fromValue
+        remote.title === internalTitleEvent.fromValue
       )
 
     let titleConflict = false
@@ -281,22 +325,18 @@ export async function syncIssueInbound(
       // Both sides modified title with differing values -> conflict
       titleConflict = true
       titleToApply =
-        remoteUpdatedAt >= internalTitleTime ? remote.title : internalIssue.title
+        remoteUpdatedAt >= internalTitleTime
+          ? remote.title
+          : internalIssue.title
     }
 
     // --- Per-field Description Resolution ---
     const internalDescription = internalIssue.description ?? ''
     const descMatch = cleanBody === internalDescription
-    const internalDescEvent = recentEvents.find(
-      (e) => e.type === 'description-changed' || e.type === 'description'
-    )
-    const internalDescModified =
-      recentEvents.length > 0
-        ? Boolean(internalDescEvent)
-        : internalUpdatedAt > lastSyncedAt
-    const internalDescTime = internalDescEvent
-      ? Number(internalDescEvent.createdAt)
-      : internalUpdatedAt
+    const descEdit = internalEdit(['description-changed', 'description'])
+    const internalDescEvent = descEdit.event
+    const internalDescModified = descEdit.modified
+    const internalDescTime = descEdit.time
 
     // Did remote edit description?
     const remoteDescUnchanged =
@@ -322,8 +362,219 @@ export async function syncIssueInbound(
         remoteUpdatedAt >= internalDescTime ? cleanBody : internalDescription
     }
 
+    // Remaining fields share the same per-field rule as title and description.
+    const lastWriter = <T>(
+      internal: T,
+      remoteValue: T,
+      types: string[]
+    ): { value: T; conflict: boolean } => {
+      const edit = internalEdit(types)
+      return resolveFieldLastWriter({
+        internal,
+        remote: remoteValue,
+        internalModified: edit.modified,
+        remoteModified: remoteModifiedSinceSync,
+        internalTime: edit.time,
+        remoteTime: remoteUpdatedAt,
+      })
+    }
+
+    // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
+    let nextStatus = internalIssue.status
+    let nextWorkflowStateId = internalIssue.workflowStateId
+    let statusConflict = false
+
+    if (syncConfig.statusMappingEnabled) {
+      const mapped = syncConfig.statusMappings[remote.state]
+      if (mapped) {
+        const state = await prisma.workflowState.findFirst({
+          where: { tenantId: link.tenantId, key: mapped, archivedAt: null },
+        })
+        if (state && state.key !== internalIssue.status) {
+          const decision = lastWriter(internalIssue.status, state.key, [
+            'status-changed',
+            'closed',
+            'reopened',
+          ])
+          statusConflict = decision.conflict
+          if (decision.value === state.key) {
+            nextStatus = state.key
+            nextWorkflowStateId = state.id
+          }
+        }
+      }
+    }
+
+    // Assignee: an unmapped remote assignee never clears a mapped internal one.
+    // Only an explicit "no assignee" on GitHub, or a mapped assignee, is a remote value.
+    let nextAssigneeUserId: string | null = internalIssue.assigneeUserId ?? null
+    let assigneeConflict = false
+    const remoteAssignee =
+      remote.assignee ??
+      (remote.assignees && remote.assignees.length > 0
+        ? remote.assignees[0]
+        : null)
+
+    let remoteAssigneeCandidate: string | null | undefined
+    if (!remoteAssignee) {
+      // An internal assignee without a GitHub identity could never have been
+      // pushed, so an empty remote assignee says nothing about it.
+      const internalAssigneeLink = nextAssigneeUserId
+        ? await prisma.gitHubUserLink.findFirst({
+            where: { tenantId: link.tenantId, userId: nextAssigneeUserId },
+          })
+        : null
+      remoteAssigneeCandidate =
+        nextAssigneeUserId && !internalAssigneeLink ? undefined : null
+    } else {
+      const resolved = await resolveUserByGitHubId(
+        link.tenantId,
+        remoteAssignee.id
+      )
+      remoteAssigneeCandidate = resolved ?? undefined
+    }
+    if (
+      remoteAssigneeCandidate !== undefined &&
+      remoteAssigneeCandidate !== nextAssigneeUserId
+    ) {
+      const decision = lastWriter<string | null>(
+        nextAssigneeUserId,
+        remoteAssigneeCandidate,
+        ['assigned', 'unassigned']
+      )
+      assigneeConflict = decision.conflict
+      nextAssigneeUserId = decision.value
+    }
+
+    // Priority label mapping; non-priority labels are reconciled below.
+    let remotePriority: string | null = null
+    const nonPriorityLabels: string[] = []
+
+    for (const label of remote.labels) {
+      const lower = label.toLowerCase()
+      if (lower.startsWith('priority:')) {
+        const p = lower.slice('priority:'.length).trim()
+        if (['urgent', 'high', 'medium', 'low'].includes(p)) {
+          remotePriority = p
+        }
+      } else {
+        nonPriorityLabels.push(label)
+      }
+    }
+    let nextPriority = internalIssue.priority
+    let priorityConflict = false
+    if (remotePriority && remotePriority !== internalIssue.priority) {
+      const decision = lastWriter(internalIssue.priority, remotePriority, [
+        'priority-changed',
+      ])
+      priorityConflict = decision.conflict
+      nextPriority = decision.value
+    }
+
+    // Labels. Where only the remote changed, mirror it (add and remove). Where
+    // the internal side changed too, merge additively: internal labels that have
+    // not been pushed yet are never deleted by an inbound apply.
+    const existingIssueLabels =
+      (await issuesApi.listIssueLabelsForIntegration(
+        link.tenantId,
+        internalIssue.id
+      )) ?? []
+
+    const existingLabelMap = new Map(
+      existingIssueLabels.map((il) => [il.label.name.toLowerCase(), il.label])
+    )
+    const remoteLabelSet = new Set(
+      nonPriorityLabels.map((l) => l.toLowerCase())
+    )
+    const labelEdit = internalEdit(['labeled', 'unlabeled'])
+    const mayRemoveLabels = !labelEdit.modified
+    const labelEvents: Array<{
+      type: 'labeled' | 'unlabeled'
+      fromValue: string | null
+      toValue: string | null
+    }> = []
+
+    for (const [name, label] of existingLabelMap) {
+      if (!remoteLabelSet.has(name) && mayRemoveLabels) {
+        await issuesApi.detachIssueLabelForIntegration(
+          link.tenantId,
+          internalIssue.id,
+          label.id
+        )
+        labelEvents.push({
+          type: 'unlabeled',
+          fromValue: label.id,
+          toValue: null,
+        })
+      }
+    }
+
+    for (const remoteLabelName of nonPriorityLabels) {
+      if (!existingLabelMap.has(remoteLabelName.toLowerCase())) {
+        const resolvedLabel = await labels.resolveLabel(
+          link.tenantId,
+          remoteLabelName
+        )
+        await issuesApi.attachIssueLabelForIntegration(
+          link.tenantId,
+          internalIssue.id,
+          resolvedLabel.id
+        )
+        labelEvents.push({
+          type: 'labeled',
+          fromValue: null,
+          toValue: resolvedLabel.id,
+        })
+      }
+    }
+
+    // Sub-issue mapping: only use structured provider parent data, and require
+    // the parent issue to be in the same tenant and Project.
+    let nextParentIssueId = internalIssue.parentIssueId
+    let parentConflict = false
+    const remoteParentNumber = remote.parent?.number ?? null
+
+    if (remoteParentNumber && link.repositoryId) {
+      const parentLink = await prisma.externalWorkItemLink.findFirst({
+        where: {
+          tenantId: link.tenantId,
+          repositoryId: link.repositoryId,
+          externalNumber: remoteParentNumber,
+          provider: 'github',
+        },
+      })
+      if (parentLink) {
+        const parentIssue = await prisma.issue.findFirst({
+          where: {
+            id: parentLink.workItemId,
+            tenantId: link.tenantId,
+          },
+          select: { id: true, projectId: true },
+        })
+        if (
+          parentIssue &&
+          parentIssue.projectId === internalIssue.projectId &&
+          parentIssue.id !== internalIssue.parentIssueId
+        ) {
+          const decision = lastWriter<string | null>(
+            internalIssue.parentIssueId ?? null,
+            parentIssue.id,
+            ['parent-changed', 'parent']
+          )
+          parentConflict = decision.conflict
+          nextParentIssueId = decision.value
+        }
+      }
+    }
+
     // Do not record a conflict when values match; record conflict only when values differ and both sides edited
-    const isConflict = titleConflict || descConflict
+    const isConflict =
+      titleConflict ||
+      descConflict ||
+      statusConflict ||
+      assigneeConflict ||
+      priorityConflict ||
+      parentConflict
     const conflictAt = isConflict ? nowDb : null
 
     if (isConflict) {
@@ -353,273 +604,91 @@ export async function syncIssueInbound(
       }
     }
 
-    // Status mapping: closure never completes an Issue unless status mapping is explicitly enabled
-    let nextStatus = internalIssue.status
-    let nextWorkflowStateId = internalIssue.workflowStateId
-
-    if (syncConfig.statusMappingEnabled) {
-      const mapped = syncConfig.statusMappings[remote.state]
-      if (mapped) {
-        const state = await prisma.workflowState.findFirst({
-          where: { tenantId: link.tenantId, key: mapped, archivedAt: null },
-        })
-        if (state) {
-          nextStatus = state.key
-          nextWorkflowStateId = state.id
-        }
-      }
-    }
-
-    // Finding 7: Assignee mapping - if remote has no assignee or unmapped, clear internal assignee
-    let nextAssigneeUserId: string | null = null
-    const remoteAssignee =
-      remote.assignee ??
-      (remote.assignees && remote.assignees.length > 0
-        ? remote.assignees[0]
-        : null)
-
-    if (remoteAssignee) {
-      const resolved = await resolveUserByGitHubId(
+    // Apply updates to internal Issue (tenant-scoped, bumps revision, no outbox
+    // event: an inbound apply must not trigger outbound sync).
+    const fieldsChanged =
+      titleToApply !== internalIssue.title ||
+      descriptionToApply !== internalDescription ||
+      nextStatus !== internalIssue.status ||
+      nextAssigneeUserId !== (internalIssue.assigneeUserId ?? null) ||
+      nextPriority !== internalIssue.priority ||
+      nextParentIssueId !== internalIssue.parentIssueId
+    if (fieldsChanged) {
+      await issuesApi.updateIssueForIntegration(
         link.tenantId,
-        remoteAssignee.id
+        internalIssue.id,
+        {
+          title: titleToApply,
+          description: descriptionToApply,
+          ...(titleToApply !== internalIssue.title ||
+          descriptionToApply !== internalDescription
+            ? { descriptionProvenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE }
+            : {}),
+          status: nextStatus,
+          workflowStateId: nextWorkflowStateId,
+          assigneeUserId: nextAssigneeUserId,
+          priority: nextPriority,
+          parentIssueId: nextParentIssueId,
+          updatedAt: nowDb,
+        }
       )
-      if (resolved) {
-        nextAssigneeUserId = resolved
-      }
     }
 
-    // Finding 7: Priority and non-priority label mapping
-    let nextPriority = internalIssue.priority
-    const nonPriorityLabels: string[] = []
-
-    for (const label of remote.labels) {
-      const lower = label.toLowerCase()
-      if (lower.startsWith('priority:')) {
-        const p = lower.slice('priority:'.length).trim()
-        if (['urgent', 'high', 'medium', 'low'].includes(p)) {
-          nextPriority = p
-        }
-      } else {
-        nonPriorityLabels.push(label)
-      }
-    }
-
-    // Reconcile non-priority labels on internal Issue
-    const existingIssueLabels =
-      (await prisma.issueLabel.findMany({
-        where: { issueId: internalIssue.id },
-        include: { label: true },
-      })) ?? []
-
-    const existingLabelMap = new Map(
-      existingIssueLabels.map((il) => [il.label.name.toLowerCase(), il.label])
-    )
-    const remoteLabelSet = new Set(
-      nonPriorityLabels.map((l) => l.toLowerCase())
-    )
-
-    // Remove existing labels that are no longer on remote
-    for (const [name, label] of existingLabelMap) {
-      if (!remoteLabelSet.has(name)) {
-        await prisma.issueLabel.deleteMany({
-          where: { issueId: internalIssue.id, labelId: label.id },
-        })
-        await prisma.issueEvent.create({
-          data: {
-            id: generateId('issueEvent'),
-            tenantId: link.tenantId,
-            issueId: internalIssue.id,
-            actorType: 'integration',
-            actorId: 'github',
-            type: 'unlabeled',
-            fromValue: label.id,
-            toValue: null,
-            metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-            createdAt: nowDb,
-          },
-        })
-      }
-    }
-
-    // Add new labels from remote
-    for (const remoteLabelName of nonPriorityLabels) {
-      if (!existingLabelMap.has(remoteLabelName.toLowerCase())) {
-        const resolvedLabel = await labels.resolveLabel(
-          link.tenantId,
-          remoteLabelName
-        )
-        await prisma.issueLabel.create({
-          data: {
-            issueId: internalIssue.id,
-            labelId: resolvedLabel.id,
-          },
-        })
-        await prisma.issueEvent.create({
-          data: {
-            id: generateId('issueEvent'),
-            tenantId: link.tenantId,
-            issueId: internalIssue.id,
-            actorType: 'integration',
-            actorId: 'github',
-            type: 'labeled',
-            fromValue: null,
-            toValue: resolvedLabel.id,
-            metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-            createdAt: nowDb,
-          },
-        })
-      }
-    }
-
-    // Finding 8: Sub-issue mapping: only use structured provider parent data,
-    // and require the parent issue to be in the same tenant and Project.
-    let nextParentIssueId = internalIssue.parentIssueId
-    const remoteParentNumber = remote.parent?.number ?? null
-
-    if (remoteParentNumber && link.repositoryId) {
-      const parentLink = await prisma.externalWorkItemLink.findFirst({
-        where: {
-          tenantId: link.tenantId,
-          repositoryId: link.repositoryId,
-          externalNumber: remoteParentNumber,
-          provider: 'github',
-        },
+    const recordEvent = (event: {
+      type: string
+      fromValue: string | null
+      toValue: string | null
+    }) =>
+      issuesApi.recordIntegrationIssueEvent({
+        tenantId: link.tenantId,
+        issueId: internalIssue.id,
+        provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
+        createdAt: nowDb,
+        ...event,
       })
-      if (parentLink) {
-        const parentIssue = await prisma.issue.findFirst({
-          where: {
-            id: parentLink.workItemId,
-            tenantId: link.tenantId,
-          },
-          select: { id: true, projectId: true },
-        })
-        if (parentIssue && parentIssue.projectId === internalIssue.projectId) {
-          nextParentIssueId = parentIssue.id
-        }
-      }
-    }
 
-    // Apply updates to internal Issue (scoped with tenantId, bump revision)
-    await prisma.issue.update({
-      where: {
-        tenantId_id: {
-          tenantId: link.tenantId,
-          id: internalIssue.id,
-        },
-      },
-      data: {
-        title: titleToApply,
-        description: descriptionToApply,
-        status: nextStatus,
-        workflowStateId: nextWorkflowStateId,
-        assigneeUserId: nextAssigneeUserId,
-        priority: nextPriority,
-        parentIssueId: nextParentIssueId,
-        revision: { increment: 1 },
-        updatedAt: nowDb,
-      },
-    })
+    for (const event of labelEvents) await recordEvent(event)
 
-    // Finding 9: Emit activity events for changes with integration actor and provenance metadata
     if (titleToApply !== internalIssue.title) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: 'title-changed',
-          fromValue: internalIssue.title,
-          toValue: titleToApply,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+      await recordEvent({
+        type: 'title-changed',
+        fromValue: internalIssue.title,
+        toValue: titleToApply,
       })
     }
-
-    if (descriptionToApply !== internalIssue.description) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: 'description-changed',
-          fromValue: null,
-          toValue: null,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+    if (descriptionToApply !== internalDescription) {
+      await recordEvent({
+        type: 'description-changed',
+        fromValue: internalIssue.description ?? null,
+        toValue: descriptionToApply,
       })
     }
-
     if (nextStatus !== internalIssue.status) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: 'status-changed',
-          fromValue: internalIssue.status,
-          toValue: nextStatus,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+      await recordEvent({
+        type: 'status-changed',
+        fromValue: internalIssue.status,
+        toValue: nextStatus,
       })
     }
-
     if (nextPriority !== internalIssue.priority) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: 'priority-changed',
-          fromValue: internalIssue.priority,
-          toValue: nextPriority,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+      await recordEvent({
+        type: 'priority-changed',
+        fromValue: internalIssue.priority,
+        toValue: nextPriority,
       })
     }
-
-    if (nextAssigneeUserId !== internalIssue.assigneeUserId) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: nextAssigneeUserId ? 'assigned' : 'unassigned',
-          fromValue: internalIssue.assigneeUserId ?? null,
-          toValue: nextAssigneeUserId ?? null,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+    if (nextAssigneeUserId !== (internalIssue.assigneeUserId ?? null)) {
+      await recordEvent({
+        type: nextAssigneeUserId ? 'assigned' : 'unassigned',
+        fromValue: internalIssue.assigneeUserId ?? null,
+        toValue: nextAssigneeUserId ?? null,
       })
     }
-
     if (nextParentIssueId !== internalIssue.parentIssueId) {
-      await prisma.issueEvent.create({
-        data: {
-          id: generateId('issueEvent'),
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          actorType: 'integration',
-          actorId: 'github',
-          type: 'parent-changed',
-          fromValue: internalIssue.parentIssueId ?? null,
-          toValue: nextParentIssueId ?? null,
-          metadata: { provenance: UNTRUSTED_EXTERNAL_ACTOR_TYPE },
-          createdAt: nowDb,
-        },
+      await recordEvent({
+        type: 'parent-changed',
+        fromValue: internalIssue.parentIssueId ?? null,
+        toValue: nextParentIssueId ?? null,
       })
     }
 
@@ -700,13 +769,11 @@ export async function syncCommentInbound(
         commentPayload.commentId
       )
       if (commentLink) {
-        await prisma.comment.updateMany({
-          where: { id: commentLink.commentId, tenantId: link.tenantId },
-          data: {
-            deletedAt: toDbUnixSeconds(nowUnixSeconds()),
-            updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-          },
-        })
+        await comments.markIntegrationCommentDeleted(
+          link.tenantId,
+          commentLink.commentId,
+          toDbUnixSeconds(nowUnixSeconds())
+        )
       }
       continue
     }
@@ -732,23 +799,31 @@ export async function syncCommentInbound(
     const bodyHash = computeBodyHash(cleanCommentBody)
     const marker = extractSyncMarker(remoteComment.body)
 
-    // Check for loop echo:
-    // Finding 1 & Finding 10: Echo detection compares marker against hash of clean body.
-    // If webhook arrives before createCommentLink, a body carrying a valid marker whose
-    // hash matches its body is recognized as an echo even with no link yet.
+    // Loop echo detection. A marker is text any GitHub author can type, so a
+    // marker whose hash matches its own body proves nothing by itself. It is an
+    // echo only when a link records it, or (the outbound race: the webhook
+    // arrives before the link is written) an internal comment with this exact
+    // body is still waiting to be linked.
     const existingCommentLink = await repository.findCommentLinkByGithubId(
       link.tenantId,
       remoteComment.id
     )
+    const markerMatchesBody = marker !== null && marker === bodyHash
 
-    const isCommentEcho = Boolean(
-      (existingCommentLink &&
-        (existingCommentLink.bodyHash === bodyHash ||
-          (marker !== null &&
-            marker === bodyHash &&
-            existingCommentLink.bodyHash === marker))) ||
-      (!existingCommentLink && marker !== null && marker === bodyHash)
-    )
+    let isCommentEcho = false
+    if (existingCommentLink) {
+      isCommentEcho =
+        existingCommentLink.bodyHash === bodyHash ||
+        (markerMatchesBody && existingCommentLink.bodyHash === marker)
+    } else if (markerMatchesBody) {
+      isCommentEcho = Boolean(
+        await comments.findUnlinkedOutboundSource(
+          link.tenantId,
+          internalIssue.id,
+          cleanCommentBody
+        )
+      )
+    }
 
     if (isCommentEcho) {
       log.info({ commentId: remoteComment.id }, 'Comment echo ignored.')
@@ -768,35 +843,30 @@ export async function syncCommentInbound(
 
     if (existingCommentLink) {
       // Edit existing comment
-      await prisma.comment.updateMany({
-        where: { id: existingCommentLink.commentId, tenantId: link.tenantId },
-        data: {
-          body: cleanCommentBody,
-          updatedAt: nowDb,
-        },
-      })
-      await prisma.externalCommentLink.updateMany({
-        where: { id: existingCommentLink.id, tenantId: link.tenantId },
-        data: {
-          bodyHash,
-          updatedAt: nowDb,
-        },
-      })
+      await comments.updateIntegrationCommentBody(
+        link.tenantId,
+        existingCommentLink.commentId,
+        cleanCommentBody,
+        nowDb
+      )
+      await repository.updateCommentLinkHash(
+        link.tenantId,
+        existingCommentLink.id,
+        bodyHash
+      )
     } else {
       // Create new comment with untrusted-external provenance
       const commentId = generateId('comment')
-      await prisma.comment.create({
-        data: {
-          id: commentId,
-          tenantId: link.tenantId,
-          issueId: internalIssue.id,
-          authorUserId,
-          actorType: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
-          body: cleanCommentBody,
-          contentFormat: 'markdown',
-          createdAt: toDbUnixSeconds(remoteComment.createdAt),
-          updatedAt: nowDb,
-        },
+      await comments.createIntegrationComment({
+        id: commentId,
+        tenantId: link.tenantId,
+        issueId: internalIssue.id,
+        authorUserId,
+        actorType: UNTRUSTED_EXTERNAL_ACTOR_TYPE,
+        body: cleanCommentBody,
+        contentFormat: 'markdown',
+        createdAt: toDbUnixSeconds(remoteComment.createdAt),
+        updatedAt: nowDb,
       })
       await repository.createCommentLink({
         id: generateId('externalComment'),
@@ -828,12 +898,11 @@ export async function syncCommentOutbound(
     return { published: false, reason: 'Comment not found or deleted' }
   }
 
-  // Agent and internal comments never go out by default
-  if (
-    comment.actorType === 'agent' ||
-    comment.actorType === UNTRUSTED_EXTERNAL_ACTOR_TYPE ||
-    !comment.clientVisible
-  ) {
+  // Only human comments go out. The Comment model has no internal-note marker
+  // (clientVisible is the client-portal flag, not a publish permission), so the
+  // rule is by author: agent, system, integration and untrusted-external
+  // comments never publish; a human comment still needs a GitHubUserLink below.
+  if (comment.actorType && comment.actorType !== 'user') {
     return {
       published: false,
       reason: 'Agent or internal comment excluded from outbound sync',
@@ -903,13 +972,11 @@ export async function syncCommentOutbound(
         existingCommentLink.githubCommentId,
         bodyWithMarker
       )
-      await prisma.externalCommentLink.update({
-        where: { id: existingCommentLink.id },
-        data: {
-          bodyHash: hash,
-          updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-        },
-      })
+      await repository.updateCommentLinkHash(
+        tenantId,
+        existingCommentLink.id,
+        hash
+      )
       return { published: true }
     }
     return { published: false, reason: 'Provider comment update unavailable' }
@@ -981,47 +1048,105 @@ export async function syncIssueOutbound(
   const provider = await createGitHubIssueProvider(connection)
 
   const cleanBody = stripSyncMarker(issue.description ?? '')
-  const hash = computeBodyHash(`${issue.title}\n${cleanBody}`)
-  const bodyWithMarker = appendSyncMarker(cleanBody, hash)
+  const internalHash = computeBodyHash(`${issue.title}\n${cleanBody}`)
 
-  const state: 'open' | 'closed' =
-    syncConfig.statusMappingEnabled &&
-    (issue.status === 'done' || issue.status === 'canceled')
-      ? 'closed'
-      : 'open'
-
-  // Fetch issue labels and priority
+  // Labels and priority from internal state.
   const issueLabels =
-    (await prisma.issueLabel.findMany({
-      where: { issueId: issue.id },
-      include: { label: true },
-    })) ?? []
-  const outboundLabels = issueLabels.map((l) => l.label.name)
+    (await issuesApi.listIssueLabelsForIntegration(tenantId, issue.id)) ?? []
+  const desiredLabels = issueLabels.map((l) => l.label.name)
   if (issue.priority && issue.priority !== 'none') {
-    outboundLabels.push(`priority:${issue.priority}`)
+    desiredLabels.push(`priority:${issue.priority}`)
   }
 
-  // Resolve assignee to GitHub login
-  let assignees: string[] = []
+  // Resolve assignee to a GitHub login. An assignee with no GitHub identity
+  // cannot be represented remotely, so it leaves the remote assignee alone.
+  let desiredAssignees: string[] | null = []
   if (issue.assigneeUserId) {
     const userLink = await prisma.gitHubUserLink.findFirst({
       where: { tenantId, userId: issue.assigneeUserId },
     })
-    if (userLink?.githubLogin) {
-      assignees = [userLink.githubLogin]
+    desiredAssignees = userLink?.githubLogin ? [userLink.githubLogin] : null
+  }
+
+  // Compare against the remote so only changed fields are sent and a remote
+  // edit made after the last sync is never overwritten.
+  const remote = await provider.getIssue(link.externalNumber)
+  const lastSyncedAt = Number(link.lastSyncedAt ?? 0)
+  const remoteModified = lastSyncedAt > 0 && remote.updatedAt > lastSyncedAt
+  const remoteCleanBody = stripSyncMarker(remote.body)
+  const remoteHash = computeBodyHash(`${remote.title}\n${remoteCleanBody}`)
+  const remoteTextEdited =
+    remoteModified &&
+    remoteHash !== link.lastOutboundHash &&
+    remoteHash !== link.lastInboundHash
+  const textUnchangedSinceLastPush = internalHash === link.lastOutboundHash
+
+  const patch: Parameters<ExternalIssueProvider['updateIssue']>[1] = {}
+  const titleEditedRemotely =
+    remoteTextEdited && remote.title !== link.titleSnapshot
+  const sendTitle =
+    !textUnchangedSinceLastPush &&
+    !titleEditedRemotely &&
+    remote.title !== issue.title
+  const sendBody =
+    !textUnchangedSinceLastPush &&
+    !remoteTextEdited &&
+    remoteCleanBody !== cleanBody
+  const resultTitle = sendTitle ? issue.title : remote.title
+  const resultBody = sendBody ? cleanBody : remoteCleanBody
+  const outboundHash = computeBodyHash(`${resultTitle}\n${resultBody}`)
+  if (sendTitle) patch.title = issue.title
+  if (sendBody) patch.body = appendSyncMarker(cleanBody, outboundHash)
+
+  // State is only ever sent when status mapping is explicitly enabled.
+  if (syncConfig.statusMappingEnabled) {
+    const desiredState: 'open' | 'closed' =
+      issue.status === 'done' || issue.status === 'canceled' ? 'closed' : 'open'
+    if (desiredState !== remote.state) patch.state = desiredState
+  }
+
+  // Labels: add what is missing; drop remote-only labels only when the remote
+  // has not changed since the last sync.
+  const remoteLabelKeys = new Set(remote.labels.map((l) => l.toLowerCase()))
+  const desiredLabelKeys = new Set(desiredLabels.map((l) => l.toLowerCase()))
+  const missing = desiredLabels.filter(
+    (l) => !remoteLabelKeys.has(l.toLowerCase())
+  )
+  const extra = remote.labels.filter(
+    (l) => !desiredLabelKeys.has(l.toLowerCase())
+  )
+  const removable = remoteModified ? [] : extra
+  if (missing.length > 0 || removable.length > 0) {
+    patch.labels = [
+      ...remote.labels.filter((l) => !removable.includes(l)),
+      ...missing,
+    ]
+  }
+
+  if (desiredAssignees !== null) {
+    const remoteLogins = (
+      remote.assignees ?? (remote.assignee ? [remote.assignee] : [])
+    )
+      .map((a) => a.login.toLowerCase())
+      .sort()
+    const wanted = desiredAssignees.map((a) => a.toLowerCase()).sort()
+    const differs = remoteLogins.join(',') !== wanted.join(',')
+    if (differs && !(remoteModified && remoteLogins.length > 0)) {
+      patch.assignees = desiredAssignees
     }
   }
 
-  await provider.updateIssue(link.externalNumber, {
-    title: issue.title,
-    body: bodyWithMarker,
-    state,
-    labels: outboundLabels,
-    assignees,
-  })
+  if (Object.keys(patch).length === 0) {
+    return { synced: false, reason: 'No outbound changes' }
+  }
+
+  await provider.updateIssue(link.externalNumber, patch)
 
   await repository.updateSyncState(link.id, tenantId, {
-    lastOutboundHash: hash,
+    ...(patch.title !== undefined || patch.body !== undefined
+      ? { lastOutboundHash: outboundHash }
+      : {}),
+    ...(patch.title !== undefined ? { titleSnapshot: patch.title } : {}),
     lastSyncedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
 

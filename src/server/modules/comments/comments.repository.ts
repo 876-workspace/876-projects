@@ -152,3 +152,89 @@ export async function setCommentVisibility(
   })
   return row as CommentRow
 }
+
+/** Tenant-scoped body update for integrations that mirror external comments. */
+export async function updateBodyForTenant(
+  tenantId: string,
+  id: string,
+  body: string,
+  updatedAt: bigint
+): Promise<number> {
+  const result = await prisma.comment.updateMany({
+    where: { id, tenantId },
+    data: { body, updatedAt },
+  })
+  return result.count
+}
+
+export async function markDeletedForTenant(
+  tenantId: string,
+  id: string,
+  deletedAt: bigint
+): Promise<number> {
+  const result = await prisma.comment.updateMany({
+    where: { id, tenantId },
+    data: { deletedAt, updatedAt: deletedAt },
+  })
+  return result.count
+}
+
+/**
+ * An internal comment with this body that has not been linked to GitHub yet:
+ * the record of an outbound publish whose link is still being written.
+ */
+export function findUnlinkedOutboundSource(
+  tenantId: string,
+  issueId: string,
+  body: string
+) {
+  return prisma.comment.findFirst({
+    where: {
+      tenantId,
+      issueId,
+      body,
+      deletedAt: null,
+      NOT: { actorType: 'untrusted-external' },
+      externalCommentLinks: { none: {} },
+    },
+    select: { id: true },
+  })
+}
+
+/** Creates an imported comment and its GitHub mapping in one write. */
+export async function createWithExternalLink(params: {
+  tenantId: string
+  issueId: string
+  authorUserId: string | null
+  actorType: string
+  body: string
+  githubCommentId: string
+  bodyHash: string
+  createdAt: bigint
+  commentId: string
+  linkId: string
+}): Promise<void> {
+  await prisma.comment.create({
+    data: {
+      id: params.commentId,
+      tenantId: params.tenantId,
+      issueId: params.issueId,
+      authorUserId: params.authorUserId,
+      actorType: params.actorType,
+      body: params.body,
+      contentFormat: 'markdown',
+      createdAt: params.createdAt,
+      updatedAt: params.createdAt,
+      externalCommentLinks: {
+        create: {
+          id: params.linkId,
+          tenantId: params.tenantId,
+          githubCommentId: params.githubCommentId,
+          bodyHash: params.bodyHash,
+          createdAt: params.createdAt,
+          updatedAt: params.createdAt,
+        },
+      },
+    },
+  })
+}

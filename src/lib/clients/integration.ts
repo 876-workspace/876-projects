@@ -8,6 +8,7 @@ import {
 } from '@876/projects/integration'
 import type {
   CreateImportJobInput,
+  StartGitHubImportInput,
   CreateIntegrationClientInput,
   CreateWebhookEndpointInput,
   IntegrationRequestOptions,
@@ -199,6 +200,28 @@ export const integration = {
     options: IntegrationRequestOptions = {}
   ) {
     return getIntegrationClient().importJobs.listRows(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  startGitHubImport(
+    organizationId: string,
+    input: StartGitHubImportInput,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.startGitHub(
+      organizationId,
+      input,
+      options
+    )
+  },
+  resumeGitHubImport(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.resumeGitHub(
       organizationId,
       jobId,
       options

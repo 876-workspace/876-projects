@@ -122,7 +122,9 @@ export function formatAgentBrief(input: AgentBriefInput): string {
   }
 
   const sections = [
-    `# ${issue.identifier} — ${issue.title}`,
+    issue.descriptionProvenance === 'untrusted-external'
+      ? `# ${issue.identifier} — ${delimitUntrustedExternal(issue.title)}`
+      : `# ${issue.identifier} — ${issue.title}`,
     '',
     '| Field | Value |',
     '| --- | --- |',
@@ -131,9 +133,7 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     '## Description',
     '',
     issue.description
-      ? (input.externalWorkItems && input.externalWorkItems.length > 0) ||
-        (issue.creatorActorType as string) === 'untrusted-external' ||
-        Boolean(issue.externalWorkItems && issue.externalWorkItems.length > 0)
+      ? issue.descriptionProvenance === 'untrusted-external'
         ? delimitUntrustedExternal(issue.description)
         : issue.description
       : '_No description._',
