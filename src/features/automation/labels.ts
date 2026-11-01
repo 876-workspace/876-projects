@@ -22,8 +22,6 @@ export const ACTION_LABELS: Record<AutomationActionType, string> = {
   notify: 'Notify',
   'call-webhook': 'Call webhook',
   'create-sub-item': 'Create sub item',
-  'no-action': 'No action',
-  'assign-github-actor': 'Assign GitHub actor',
 }
 
 export const RUN_STATUS_LABELS: Record<string, string> = {

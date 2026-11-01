@@ -121,9 +121,6 @@ export const projects = {
   get initiatives() {
     return getServiceClient().initiatives
   },
-  get savedViews() {
-    return getServiceClient().savedViews
-  },
   get captures() {
     return getServiceClient().captures
   },
