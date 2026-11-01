@@ -2,7 +2,7 @@ import { createVisualPlanFixture } from '@876/projects/richdoc'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
-import { commands, page } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 
 import '../src/app/globals.css'
 import { PlanSectionNav } from '../src/features/collaboration/components/plan-section-nav.js'
@@ -49,6 +49,61 @@ function PlanPage() {
     </div>
   )
 }
+
+it('keeps an invalid exhibit projection visible alongside the rest of the plan', async () => {
+  const invalid = {
+    schema: '876.richdoc' as const,
+    version: 1 as const,
+    blocks: [
+      {
+        id: 'blk_invalid',
+        type: 'exhibit' as const,
+        data: {
+          exhibit: 'chart.pie',
+          version: 1,
+          data: { segments: [] },
+          projection: {
+            title: 'Unavailable chart',
+            text: 'Saved projection remains visible',
+          },
+        },
+      },
+      ...doc.blocks,
+    ],
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  flushSync(() => root!.render(<RichDocView value={invalid} />))
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Saved projection remains visible')
+  expect(
+    document.querySelector('#rd-blk_invalid')?.getAttribute('data-upgraded')
+  ).toBeNull()
+  expect(document.body.textContent).toContain('Queued export lifecycle')
+})
+
+it('renders exhibits and opens chart data by keyboard', async () => {
+  await mountPlan(1280, 'light')
+  for (const id of [
+    'chart.bar',
+    'chart.pie',
+    'diagram.flow',
+    'code.file-tree',
+  ]) {
+    expect(
+      document
+        .querySelector(`[data-exhibit="${id}"]`)
+        ?.getAttribute('data-upgraded')
+    ).toBe('true')
+  }
+  const button = document.querySelector<HTMLButtonElement>('.exhibit-toggle')!
+  button.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(button.getAttribute('aria-expanded')).toBe('true')
+  expect(button.parentElement?.querySelector('table')).not.toBeNull()
+})
 
 let root: Root | undefined
 afterEach(async () => {
