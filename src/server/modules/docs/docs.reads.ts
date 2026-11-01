@@ -24,6 +24,37 @@ import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
 
+export function listEntityDocs(
+  ...args: Parameters<typeof repository.listEntityDocs>
+) {
+  return repository.listEntityDocs(...args)
+}
+export function countProjectUnitPagesByStatus(
+  ...args: Parameters<typeof repository.countProjectUnitPagesByStatus>
+) {
+  return repository.countProjectUnitPagesByStatus(...args)
+}
+export function listProjectUnitPages(
+  ...args: Parameters<typeof repository.listProjectUnitPages>
+) {
+  return repository.listProjectUnitPages(...args)
+}
+export function findPageProvenanceSource(
+  ...args: Parameters<typeof repository.findPageProvenanceSource>
+) {
+  return repository.findPageProvenanceSource(...args)
+}
+export function listPageLinksForTarget(
+  ...args: Parameters<typeof repository.listPageLinksForTarget>
+) {
+  return repository.listPageLinksForTarget(...args)
+}
+export function listPageTitles(
+  ...args: Parameters<typeof repository.listPageTitles>
+) {
+  return repository.listPageTitles(...args)
+}
+
 /**
  * M16 Docs-native reads. Normal readers see published state only; drafts
  * stay behind the reviewer view.

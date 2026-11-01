@@ -271,3 +271,116 @@ export async function searchDocs(
     sections,
   }
 }
+export function listEntityDocs(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docPageId: string | null
+) {
+  return prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      lifecycle: 'active',
+      OR: [{ entityId }, ...(docPageId ? [{ id: docPageId }] : [])],
+    },
+    select: { id: true, key: true, title: true },
+    orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    take: 25,
+  })
+}
+
+export function listPageTitles(
+  tenantId: string,
+  projectId: string,
+  ids: string[]
+) {
+  return prisma.docsPage.findMany({
+    where: { tenantId, projectId, id: { in: ids } },
+    select: { id: true, title: true },
+  })
+}
+
+function projectUnitPageScope(tenantId: string, projectId: string) {
+  return {
+    tenantId,
+    projectId,
+    lifecycle: 'active',
+    unitKind: { not: null },
+  }
+}
+
+export function countProjectUnitPagesByStatus(
+  tenantId: string,
+  projectId: string
+) {
+  return prisma.docsPage.groupBy({
+    by: ['unitStatus'],
+    where: projectUnitPageScope(tenantId, projectId),
+    _count: { _all: true },
+  })
+}
+
+export function listProjectUnitPages(
+  tenantId: string,
+  projectId: string,
+  take: number
+) {
+  return prisma.docsPage.findMany({
+    where: projectUnitPageScope(tenantId, projectId),
+    include: {
+      entity: { select: { id: true, key: true, name: true } },
+      links: {
+        select: { targetType: true, targetId: true, relation: true },
+      },
+      revisions: {
+        where: { state: { not: 'discarded' } },
+        orderBy: { createdAt: 'desc' },
+        take: 2,
+        select: {
+          id: true,
+          state: true,
+          runId: true,
+          executionId: true,
+          publicationEvidence: true,
+        },
+      },
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+    take,
+  })
+}
+
+export function findPageProvenanceSource(
+  tenantId: string,
+  projectId: string,
+  pageId: string
+) {
+  return prisma.docsPage.findFirst({
+    where: { id: pageId, tenantId, projectId },
+    include: {
+      entity: { select: { id: true, key: true, name: true } },
+      links: { select: { targetType: true, targetId: true } },
+      revisions: {
+        where: { state: { not: 'discarded' } },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { runId: true, executionId: true },
+      },
+    },
+  })
+}
+
+/** Pages linked to one target (for example an Issue), newest links first. */
+export function listPageLinksForTarget(
+  tenantId: string,
+  projectId: string,
+  target: { targetType: string; targetId: string },
+  take: number
+) {
+  return prisma.docsPageLink.findMany({
+    where: { tenantId, projectId, ...target },
+    include: { page: { select: { id: true, key: true, title: true } } },
+    take,
+  })
+}

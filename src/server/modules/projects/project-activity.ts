@@ -299,15 +299,16 @@ export async function listProjectActivityUnion(
       rows.filter((row) => row.entityType === type).map((row) => row.entityId)
     ),
   ]
+  // Loaded on demand: the Plans public interface reaches Automation, which
+  // reaches back into Projects, so a static import would form a load cycle.
+  const { listProjectPlanLabels: listPlanLabels } =
+    await import('../plans/index.js')
   const [issues, plans, runs] = await Promise.all([
     prisma.issue.findMany({
       where: { tenantId, projectId, id: { in: pageIds('issue') } },
       select: { id: true, identifier: true, title: true },
     }),
-    prisma.plan.findMany({
-      where: { tenantId, projectId, id: { in: pageIds('plan') } },
-      select: { id: true, title: true, key: true },
-    }),
+    listPlanLabels(tenantId, projectId, pageIds('plan')),
     prisma.run.findMany({
       where: { tenantId, projectId, id: { in: pageIds('run') } },
       select: { id: true, number: true, title: true },

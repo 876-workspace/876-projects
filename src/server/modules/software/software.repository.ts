@@ -222,17 +222,7 @@ export function listEntityDocs(
   entityId: string,
   docPageId: string | null
 ) {
-  return prisma.docsPage.findMany({
-    where: {
-      tenantId,
-      projectId,
-      lifecycle: 'active',
-      OR: [{ entityId }, ...(docPageId ? [{ id: docPageId }] : [])],
-    },
-    select: { id: true, key: true, title: true },
-    orderBy: [{ title: 'asc' }, { id: 'asc' }],
-    take: 25,
-  })
+  return docs.listEntityDocs(tenantId, projectId, entityId, docPageId)
 }
 
 /**
@@ -271,10 +261,7 @@ export async function resolveLinkTitles(
         })
       : [],
     ids('docs-page').length
-      ? prisma.docsPage.findMany({
-          where: { tenantId, projectId, id: { in: ids('docs-page') } },
-          select: { id: true, title: true },
-        })
+      ? docs.listPageTitles(tenantId, projectId, ids('docs-page'))
       : [],
   ])
   for (const i of issues)

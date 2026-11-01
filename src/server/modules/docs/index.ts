@@ -1,4 +1,12 @@
-export { docsPageExists } from './docs.reads.js'
+export {
+  countProjectUnitPagesByStatus,
+  docsPageExists,
+  findPageProvenanceSource,
+  listEntityDocs,
+  listPageLinksForTarget,
+  listPageTitles,
+  listProjectUnitPages,
+} from './docs.reads.js'
 export { writeReportDraft } from './docs.report-draft.js'
 export * from './docs.routes.js'
 export { evaluateRunDocs } from './docs.reconcile.js'

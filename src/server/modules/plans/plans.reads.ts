@@ -545,3 +545,44 @@ export async function documentStanding(
     })
   )
 }
+
+/** Id and title for Plans by id, for callers that label linked work. */
+export function listPlanTitles(tenantId: string, ids: string[]) {
+  return prisma.plan.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, title: true },
+  })
+}
+
+export function findPlanTitle(tenantId: string, planId: string) {
+  return prisma.plan.findFirst({
+    where: { tenantId, id: planId },
+    select: { id: true, title: true },
+  })
+}
+
+/** Id, title and key for Plans in one Project, for activity labels. */
+export function listProjectPlanLabels(
+  tenantId: string,
+  projectId: string,
+  ids: string[]
+) {
+  return prisma.plan.findMany({
+    where: { tenantId, projectId, id: { in: ids } },
+    select: { id: true, title: true, key: true },
+  })
+}
+
+/** Plans associated with one target (for example an Issue), with titles. */
+export function listPlanAssociationsForTarget(
+  tenantId: string,
+  projectId: string,
+  target: { targetType: string; targetId: string },
+  take: number
+) {
+  return prisma.planAssociation.findMany({
+    where: { tenantId, projectId, ...target },
+    include: { plan: { select: { id: true, title: true } } },
+    take,
+  })
+}

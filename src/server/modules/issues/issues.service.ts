@@ -593,7 +593,10 @@ export async function create(
     if (!release)
       return { data: null, error: getError('projects/release-not-found') }
     if (release.projectId && release.projectId !== targetProject?.id)
-      return { data: null, error: getError('projects/release-project-mismatch') }
+      return {
+        data: null,
+        error: getError('projects/release-project-mismatch'),
+      }
   }
 
   const customFieldValidation =
@@ -1043,14 +1046,14 @@ async function updateWithoutOutbound(
     body.releaseId === undefined || body.releaseId === null
       ? null
       : await releases.resolveReleaseById(tenant.id, body.releaseId)
-  if (
-    body.releaseId !== undefined &&
-    body.releaseId !== null
-  ) {
+  if (body.releaseId !== undefined && body.releaseId !== null) {
     if (!targetRelease)
       return { data: null, error: getError('projects/release-not-found') }
     if (targetRelease.projectId && targetRelease.projectId !== targetProjectId)
-      return { data: null, error: getError('projects/release-project-mismatch') }
+      return {
+        data: null,
+        error: getError('projects/release-project-mismatch'),
+      }
   }
 
   if (body.customFields !== undefined || body.typeKey !== undefined) {
@@ -2673,4 +2676,11 @@ export function recordIssueActivity(
   event: repository.CreateEventParams
 ) {
   return repository.createIssueTransaction(tx).createEvent(event)
+}
+
+/** Detach every Issue from a Release being deleted, inside the caller's transaction. */
+export function clearIssueRelease(
+  ...args: Parameters<typeof repository.clearIssueRelease>
+) {
+  return repository.clearIssueRelease(...args)
 }

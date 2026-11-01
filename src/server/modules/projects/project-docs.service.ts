@@ -1,6 +1,8 @@
 import { prisma } from '../../db/index.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import * as docs from '../docs/index.js'
+import * as plans from '../plans/index.js'
 
 export type DocReadinessState =
   'current' | 'needs-update' | 'missing' | 'under-review'
@@ -88,23 +90,13 @@ export async function getProjectDocsReadiness(
     return { data: null, error: getError('projects/project-not-found') }
   }
 
-  const pageScope = {
-    tenantId,
-    projectId,
-    lifecycle: 'active',
-    unitKind: { not: null },
-  }
   const obligationScope = {
     tenantId,
     projectId,
     status: { in: ['fulfilled', 'pending', 'rejected'] },
   }
   const [pageGroups, obligationGroups, obligations, pages] = await Promise.all([
-    prisma.docsPage.groupBy({
-      by: ['unitStatus'],
-      where: pageScope,
-      _count: { _all: true },
-    }),
+    docs.countProjectUnitPagesByStatus(tenantId, projectId),
     prisma.reconciliationObligation.groupBy({
       by: ['status'],
       where: obligationScope,
@@ -115,35 +107,7 @@ export async function getProjectDocsReadiness(
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       take: PROJECT_DOCS_ROW_LIMIT,
     }),
-    prisma.docsPage.findMany({
-      where: pageScope,
-      include: {
-        entity: {
-          select: { id: true, key: true, name: true },
-        },
-        links: {
-          select: {
-            targetType: true,
-            targetId: true,
-            relation: true,
-          },
-        },
-        revisions: {
-          where: { state: { not: 'discarded' } },
-          orderBy: { createdAt: 'desc' },
-          take: 2,
-          select: {
-            id: true,
-            state: true,
-            runId: true,
-            executionId: true,
-            publicationEvidence: true,
-          },
-        },
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: PROJECT_DOCS_ROW_LIMIT,
-    }),
+    docs.listProjectUnitPages(tenantId, projectId, PROJECT_DOCS_ROW_LIMIT),
   ])
 
   const runIds = new Set<string>()
@@ -206,10 +170,7 @@ export async function getProjectDocsReadiness(
         })
       : Promise.resolve([]),
     planIds.size > 0
-      ? prisma.plan.findMany({
-          where: { tenantId, id: { in: [...planIds] } },
-          select: { id: true, title: true },
-        })
+      ? plans.listPlanTitles(tenantId, [...planIds])
       : Promise.resolve([]),
   ])
 
@@ -405,19 +366,7 @@ export async function getDocsPageProvenance(
   projectId: string,
   pageId: string
 ): Promise<DocProvenance> {
-  const page = await prisma.docsPage.findFirst({
-    where: { id: pageId, tenantId, projectId },
-    include: {
-      entity: { select: { id: true, key: true, name: true } },
-      links: { select: { targetType: true, targetId: true } },
-      revisions: {
-        where: { state: { not: 'discarded' } },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { runId: true, executionId: true },
-      },
-    },
-  })
+  const page = await docs.findPageProvenanceSource(tenantId, projectId, pageId)
   if (!page) {
     return {
       plan: null,
@@ -473,10 +422,7 @@ export async function getDocsPageProvenance(
         })
       : Promise.resolve(null),
     resolvedPlanId
-      ? prisma.plan.findFirst({
-          where: { tenantId, id: resolvedPlanId },
-          select: { id: true, title: true },
-        })
+      ? plans.findPlanTitle(tenantId, resolvedPlanId)
       : Promise.resolve(null),
   ])
 
@@ -505,5 +451,24 @@ export async function getDocsPageProvenance(
           name: page.entity.name,
         }
       : null,
+  }
+}
+
+/** Provenance for one Docs page; the Project must exist in the tenant. */
+export async function getDocsPageProvenanceResult(
+  tenantId: string,
+  projectId: string,
+  pageId: string
+): Promise<{ data: DocProvenance | null; error: ProjectsError | null }> {
+  const project = await prisma.project.findFirst({
+    where: { tenantId, id: projectId },
+    select: { id: true },
+  })
+  if (!project) {
+    return { data: null, error: getError('projects/project-not-found') }
+  }
+  return {
+    data: await getDocsPageProvenance(tenantId, projectId, pageId),
+    error: null,
   }
 }

@@ -1,5 +1,12 @@
 export { createPlansRouter } from './plans.routes.js'
-export { findPlanRevisionBody, resolvePlanById } from './plans.reads.js'
+export {
+  findPlanRevisionBody,
+  findPlanTitle,
+  listPlanAssociationsForTarget,
+  listPlanTitles,
+  listProjectPlanLabels,
+  resolvePlanById,
+} from './plans.reads.js'
 export type {
   SerializedPlanPage,
   SerializedPlanRevision,

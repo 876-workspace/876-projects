@@ -14,11 +14,13 @@ import * as repository from './development-links.repository.js'
 export function canonicalExternalId(kind: string, url: string): string | null {
   const pull = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)$/.exec(url)
   if (kind === 'pull-request' && pull) return pull[1]!
-  const commit = /^https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/([a-f0-9]{40,64})$/i.exec(url)
+  const commit =
+    /^https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/([a-f0-9]{40,64})$/i.exec(
+      url
+    )
   if (kind === 'commit' && commit) return commit[1]!
   return null
 }
-
 
 /** Internal evidence reader; the calling service authorizes the Runs. */
 export function listRunDevelopmentEvidence(
@@ -257,4 +259,12 @@ export function listExclusivelyLinkedOpenPullRequests(
   workItemId: string
 ) {
   return repository.listExclusivelyLinkedOpenPullRequests(tenantId, workItemId)
+}
+
+/** Resolves a GitHub account to its linked Projects user, or null. */
+export function resolveUserByGitHubId(
+  tenantId: string,
+  githubUserId: string
+): Promise<string | null> {
+  return repository.findAuthorUserIdByGitHubId(tenantId, githubUserId)
 }

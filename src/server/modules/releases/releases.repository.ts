@@ -1,4 +1,4 @@
-import { clearIssueRelease } from '../issues/issues.repository.js'
+import { clearIssueRelease } from '../issues/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
@@ -6,10 +6,6 @@ import {
   fromDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
-import {
-  serializeDevelopmentLink,
-  type DevelopmentLinkRow,
-} from '../development-links/development-links.serializers.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import { recordReleaseEvents } from './releases.activity.js'
 import type {
@@ -285,19 +281,12 @@ export async function getReleasePageData(
     linksOfKinds(['pull-request']),
     linksOfKinds(['deployment', 'deploy']),
   ])
-  const pullRequests = (pullRequestRows as unknown as DevelopmentLinkRow[]).map(
-    serializeDevelopmentLink
-  )
-  const deployments = (deploymentRows as unknown as DevelopmentLinkRow[]).map(
-    serializeDevelopmentLink
-  )
-
   return {
     issues: issues.map((issue) => ({
       ...issue,
       updatedAt: fromDbUnixSeconds(issue.updatedAt),
     })),
-    pullRequests,
-    deployments,
+    pullRequestRows,
+    deploymentRows,
   }
 }

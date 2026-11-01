@@ -12,7 +12,7 @@ import type {
   ExternalIssue,
   ExternalIssueProvider,
 } from '../../types/external-issue-provider.js'
-import { resolveUserByGitHubId } from '../code/index.js'
+import { resolveUserByGitHubId } from '../development-links/index.js'
 import * as comments from '../comments/index.js'
 import * as issuesApi from '../issues/index.js'
 import * as labels from '../labels/index.js'

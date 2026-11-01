@@ -1,6 +1,10 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  serializeDevelopmentLink,
+  type DevelopmentLinkRow,
+} from '../development-links/index.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
@@ -15,10 +19,7 @@ import {
   type SerializedRelease,
 } from './releases.serializers.js'
 
-export async function resolveReleaseById(
-  tenantId: string,
-  releaseId: string
-) {
+export async function resolveReleaseById(tenantId: string, releaseId: string) {
   return repository.retrieveReleaseById(tenantId, releaseId)
 }
 
@@ -70,8 +71,7 @@ export async function retrieve(
     return { data: null, error: getError('projects/project-not-found') }
 
   const row = await repository.retrieveRelease(tenant.id, project.id, releaseId)
-  if (!row)
-    return { data: null, error: getError('projects/release-not-found') }
+  if (!row) return { data: null, error: getError('projects/release-not-found') }
 
   return { data: serializeRelease(row), error: null }
 }
@@ -216,8 +216,12 @@ export async function getReleasePage(
     data: {
       release: serializeRelease(release),
       issues: pageData.issues,
-      pullRequests: pageData.pullRequests,
-      deployments: pageData.deployments,
+      pullRequests: (
+        pageData.pullRequestRows as unknown as DevelopmentLinkRow[]
+      ).map(serializeDevelopmentLink),
+      deployments: (
+        pageData.deploymentRows as unknown as DevelopmentLinkRow[]
+      ).map(serializeDevelopmentLink),
     },
     error: null,
   }
