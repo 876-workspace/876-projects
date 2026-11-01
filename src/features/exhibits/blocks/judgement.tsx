@@ -48,10 +48,10 @@ export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
         <RichText value={data.content} />
       </p>
       {data.options && (
-        <fieldset>
+        <fieldset className="exhibit-options">
           <legend>Options</legend>
           {data.options.map((option) => (
-            <label key={option.id} style={{ display: 'block' }}>
+            <label key={option.id} className="exhibit-option">
               <input
                 type="radio"
                 name={name}
@@ -59,9 +59,15 @@ export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
                 checked={selected === option.id}
                 onChange={() => setSelected(option.id)}
                 data-decision-option-label={option.label}
-              />{' '}
-              {option.label}
-              {option.description ? ` — ${option.description}` : ''}
+              />
+              <span>
+                <span className="exhibit-option-label">{option.label}</span>
+                {option.description ? (
+                  <span className="exhibit-option-description">
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
             </label>
           ))}
         </fieldset>

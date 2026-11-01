@@ -6,7 +6,7 @@ export default function DiffExhibit({ data }: { data: unknown }) {
   return (
     <div>
       <strong>{diff.file}</strong>
-      <pre style={{ overflowX: 'auto' }}>
+      <pre style={{ overflowX: 'auto' }} tabIndex={0}>
         {diffMarkdownLines(diff.before, diff.after).ops.map((op, i) => (
           <div key={i} data-diff={op.op}>
             {op.op === 'added' ? '+' : op.op === 'removed' ? '-' : ' '}{' '}

@@ -1,5 +1,6 @@
 'use client'
 
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { BlockEnhancer } from '@/features/exhibits/block-enhancer'
 import { ArtifactEnhancer } from '@/features/artifact/artifact-enhancer'
 import { RichDocReader } from '@/features/richdoc/reader'
@@ -112,15 +113,22 @@ export function RichDocView({
   )
   const content = (
     <div ref={container}>
-      {planContext && decisions.length > 0 && (
-        <>
-          <button type="button" onClick={copyPrompt}>
-            Copy as prompt
-          </button>
-          <span role="status">{copyStatus}</span>
-        </>
-      )}
       {reader}
+      {planContext && decisions.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <ProjectsButton
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={copyPrompt}
+          >
+            Copy as prompt
+          </ProjectsButton>
+          <span role="status" className="text-fg-muted text-small">
+            {copyStatus}
+          </span>
+        </div>
+      )}
     </div>
   )
   if (!projectId) return content

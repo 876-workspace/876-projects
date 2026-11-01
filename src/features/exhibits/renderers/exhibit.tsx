@@ -26,7 +26,12 @@ export default function Exhibit({
     <figure
       className={`ex exhibit-frame ${data.width === 'wide' ? 'rd-wide' : ''}`}
     >
-      <div className="exhibit-scroll">
+      <div
+        className="exhibit-scroll"
+        role="group"
+        aria-label={data.caption ?? 'Exhibit'}
+        tabIndex={0}
+      >
         <View data={data.data} />
       </div>
       {data.caption && <figcaption>{data.caption}</figcaption>}
