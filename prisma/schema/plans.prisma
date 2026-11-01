@@ -19,6 +19,7 @@ model Plan {
   runs      Run[]
   tasks     RunTask[]
   adoptions RunPlanAdoption[]
+  feedbacks PlanFeedback[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId])
@@ -49,6 +50,7 @@ model PlanRevision {
   plan       Plan              @relation(fields: [planId], references: [id], onDelete: Cascade)
   pinnedRuns Run[]
   adoptions  RunPlanAdoption[]
+  feedbacks  PlanFeedback[]
 
   @@unique([id, planId])
   @@unique([planId, number])
@@ -77,4 +79,24 @@ model PlanAssociation {
   @@index([tenantId, projectId, targetType, targetId])
   @@index([tenantId, planId])
   @@map("projects_plan_associations")
+}
+
+model PlanFeedback {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  planId               String  @map("plan_id")
+  revisionId           String  @map("revision_id")
+  blockId              String  @map("block_id")
+  kind                 String
+  payload              Json
+  authorUserId         String  @map("author_user_id")
+  resolvedByRevisionId String? @map("resolved_by_revision_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan     Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  revision PlanRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([planId, revisionId])
+  @@map("projects_plan_feedback")
 }
