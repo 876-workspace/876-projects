@@ -11,6 +11,11 @@ import {
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
 
 describe('planning contracts', () => {
+  it('keeps exhibit discovery compact', () => {
+    expect(
+      Buffer.byteLength(JSON.stringify(planningCapabilities.exhibits))
+    ).toBeLessThan(3000)
+  })
   it('accepts one document planning a Goal and several Issues', () => {
     expect(
       planLinksSchema.parse([

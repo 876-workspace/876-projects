@@ -8,7 +8,7 @@ export const flowDiagram = defineExhibit({
   carrier: 'exhibit',
   category: 'diagram',
   summary: 'Describe nodes and directed relationships.',
-  whenToUse: 'Use for steps, routing or dependencies.',
+  whenToUse: 'Show which steps or components connect and in what direction.',
   whenNotToUse: 'Use prose for a simple statement.',
   schema: flowDiagramSchema,
   examples: [

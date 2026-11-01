@@ -4,7 +4,12 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
 import { createPlansResource } from './plans.js'
-import { planListSchema, planRevisionListSchema, planSchema } from '../plans.js'
+import {
+  planDryRunSchema,
+  planListSchema,
+  planRevisionListSchema,
+  planSchema,
+} from '../plans.js'
 
 const resource = createPlansResource(
   buildRuntime({ credential: testCredential().credential })
@@ -12,6 +17,41 @@ const resource = createPlansResource(
 const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 describe('Plan transport', () => {
+  it('sends source and patches for dry-run writes and describes selected exhibits', async () => {
+    await resource.create('org', 'project', {
+      title: 'Plan',
+      source: '# Plan',
+      dryRun: true,
+    })
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        body: { title: 'Plan', source: '# Plan', dryRun: true },
+      }),
+      planDryRunSchema
+    )
+    const contentPatch = [{ op: 'remove' as const, blockId: 'block_1' }]
+    await resource.update('org', 'project', 'plan', {
+      contentPatch,
+      expectedRevisionId: 'revision',
+      dryRun: true,
+    })
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: { contentPatch, expectedRevisionId: 'revision', dryRun: true },
+      }),
+      planDryRunSchema
+    )
+    await resource.describeExhibits('org', 'project', ['chart.pie'])
+    expect(mock.mock.calls.at(-1)?.[1]).toMatchObject({
+      method: 'POST',
+      path: '/v1/organizations/org/projects/project/plans/-/exhibits/describe',
+      body: { ids: ['chart.pie'] },
+    })
+  })
   it('encodes scope and sends bounded Goal filters', async () => {
     await resource.list('org 1', 'prj/1', {
       limit: 5,

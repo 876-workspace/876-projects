@@ -4,6 +4,7 @@ import {
   normalizeExhibits,
   resolveExhibit,
   validateExhibits,
+  exhibitCatalog,
 } from './catalog.js'
 import type { ExhibitDefinition } from './contracts.js'
 import { validateRichDoc } from '../richdoc/validate.js'
@@ -36,6 +37,13 @@ function block(): RichDocExhibitBlock {
 }
 
 describe('exhibit catalog', () => {
+  it('provides a valid example for every catalog entry', () => {
+    for (const entry of Object.values(exhibitCatalog)) {
+      expect(entry.examples.length, entry.id).toBeGreaterThan(0)
+      for (const example of entry.examples)
+        expect(entry.schema.safeParse(example).success, entry.id).toBe(true)
+    }
+  })
   it.each([
     [
       'chart.bar',

@@ -25,7 +25,7 @@ export const barChart = defineExhibit({
   ...common,
   id: 'chart.bar',
   summary: 'Compare magnitudes across categories.',
-  whenToUse: 'Use for magnitude or ranking.',
+  whenToUse: 'Show which categories have larger or smaller values.',
   schema: barChartSchema,
   examples: [
     {
@@ -61,7 +61,7 @@ export const pieChart = defineExhibit({
   ...common,
   id: 'chart.pie',
   summary: 'Show shares of a whole.',
-  whenToUse: 'Use for parts of a whole.',
+  whenToUse: 'Show how categories contribute to a whole.',
   schema: pieChartSchema,
   examples: [
     {

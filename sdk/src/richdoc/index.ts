@@ -190,7 +190,11 @@ export {
   type RichDocLossCode,
   type RichDocMarkdownOptions,
 } from './markdown-contracts.js'
-export { importMarkdown } from './markdown-import.js'
+export {
+  importMarkdown,
+  compilePlanSource,
+  type SourceCompileIssue,
+} from './markdown-import.js'
 export { exportMarkdown, type RichDocExportOptions } from './markdown-export.js'
 export { richDocToPlainText } from './text.js'
 export { richDocToStaticHtml, type RichDocHtmlOptions } from './html.js'

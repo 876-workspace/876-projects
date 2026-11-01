@@ -8,7 +8,7 @@ export const fileTree = defineExhibit({
   carrier: 'exhibit',
   category: 'code',
   summary: 'Show a set of relative file paths.',
-  whenToUse: 'Use to describe implementation surface.',
+  whenToUse: 'Show which files make up the implementation surface.',
   whenNotToUse: 'Use code references for exact existing code.',
   schema: fileTreeSchema,
   examples: [

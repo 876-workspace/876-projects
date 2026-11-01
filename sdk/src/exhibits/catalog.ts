@@ -4,6 +4,7 @@ import type { BlockDefinition, ExhibitDefinition } from './contracts.js'
 import { barChart, pieChart } from './definitions/charts.js'
 import { flowDiagram } from './definitions/diagrams.js'
 import { fileTree } from './definitions/code.js'
+import { createVisualPlanFixture } from '../richdoc/visual-plan-fixture.js'
 
 const blockSchemas = {
   timeline: schema.richDocTimelineDataSchema,
@@ -21,17 +22,96 @@ const blockSchemas = {
   table: schema.richDocTableDataSchema,
   code: schema.richDocCodeDataSchema,
 }
+const blockGuidance: Record<
+  keyof typeof blockSchemas,
+  [string, string, string]
+> = {
+  timeline: [
+    'Events in time.',
+    'Show the order and timing of milestones.',
+    'Use a sequence when dates do not matter.',
+  ],
+  architecture: [
+    'Components and their connections.',
+    'Show how system components interact.',
+    'Use prose for a single relationship.',
+  ],
+  'implementation-sequence': [
+    'Ordered implementation steps.',
+    'Show the order of work and its progress.',
+    'Use a timeline when dates are central.',
+  ],
+  comparison: [
+    'Options compared side by side.',
+    'Show differences between alternatives.',
+    'Use prose for a single option.',
+  ],
+  decision: [
+    'A decision and its status.',
+    'Record what was decided and why.',
+    'Use an assumption for an untested premise.',
+  ],
+  risk: [
+    'A risk and its mitigation.',
+    'Show what could go wrong and how to respond.',
+    'Use an assumption for an uncertainty without a consequence.',
+  ],
+  assumption: [
+    'An assumption or unknown.',
+    'Identify a premise that needs confirmation.',
+    'Use a decision for an agreed choice.',
+  ],
+  'acceptance-criteria': [
+    'Conditions for acceptance.',
+    'Show observable outcomes required for acceptance.',
+    'Use verification for the checks performed.',
+  ],
+  verification: [
+    'Verification checks and results.',
+    'Show how the work is checked.',
+    'Use acceptance criteria for the outcomes required.',
+  ],
+  'change-summary': [
+    'A summary of changes.',
+    'Show what was added, changed, fixed or removed.',
+    'Use a detailed sequence for implementation order.',
+  ],
+  'before-after': [
+    'A before and after comparison.',
+    'Show the effect of a proposed change.',
+    'Use a comparison for more than two alternatives.',
+  ],
+  'api-sample': [
+    'An API request and response.',
+    'Show the shape of an API exchange.',
+    'Use a code block for a general code example.',
+  ],
+  table: [
+    'Rows and columns of structured information.',
+    'Compare related values across rows.',
+    'Use prose for a simple statement.',
+  ],
+  code: [
+    'A source code example.',
+    'Show exact code or configuration.',
+    'Use prose when syntax is not relevant.',
+  ],
+}
+const examples = createVisualPlanFixture().blocks
 const blocks: BlockDefinition[] = Object.entries(blockSchemas).map(
   ([id, dataSchema]) => ({
     id,
     version: 1,
     carrier: 'block',
     category: 'block',
-    summary: `Structured ${id} content.`,
-    whenToUse: `Use for ${id} content.`,
-    whenNotToUse: 'Use prose for unstructured content.',
+    summary: blockGuidance[id as keyof typeof blockSchemas][0],
+    whenToUse: blockGuidance[id as keyof typeof blockSchemas][1],
+    whenNotToUse: blockGuidance[id as keyof typeof blockSchemas][2],
     schema: dataSchema,
-    examples: [],
+    examples: examples
+      .filter((block) => block.type === id)
+      .slice(0, 1)
+      .map((block) => block.data),
   })
 )
 export const exhibitCatalog: Readonly<
