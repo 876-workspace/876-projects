@@ -43,6 +43,16 @@ const ACTOR = { type: 'user' as const, id: 'usr_1' }
 const TENANT = { id: 'ten_1', organizationId: 'org_1' }
 const PROJECT = { id: 'prj_1', tenantId: 'ten_1', key: 'PRJ', name: 'Project 1' }
 
+/** Applies the `kind` filter and `take` the way the database would. */
+function useLinkRows(rows: Array<{ kind: string }>) {
+  prismaMock.workItemDevelopmentLink.findMany.mockImplementation(
+    async (args: { where: { kind?: { in: string[] } }; take?: number }) =>
+      rows
+        .filter((row) => !args.where.kind || args.where.kind.in.includes(row.kind))
+        .slice(0, args.take)
+  )
+}
+
 function makeReleaseRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'rel_1',
@@ -172,7 +182,7 @@ describe('releases.service', () => {
         updatedAt: 1700000123n,
       },
     ])
-    prismaMock.workItemDevelopmentLink.findMany.mockResolvedValueOnce([
+    const linkRows = [
       {
         id: 'dl_pr',
         tenantId: 'ten_1',
@@ -215,7 +225,8 @@ describe('releases.service', () => {
         createdAt: 1700000300n,
         updatedAt: 1700000400n,
       },
-    ])
+    ]
+    useLinkRows(linkRows)
 
     const res = await releasesService.getReleasePage('org_1', 'prj_1', 'rel_1')
 
@@ -236,6 +247,29 @@ describe('releases.service', () => {
     expect(res.data?.deployments).toHaveLength(1)
     expect(res.data?.deployments[0]?.id).toBe('dl_dep')
     expect(() => JSON.stringify(res.data)).not.toThrow()
+  })
+
+  it('keeps pull requests when deployments fill the link limit', async () => {
+    prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
+    prismaMock.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_1', identifier: 'PRJ-1', title: 't', status: 'todo', priority: 'none', assigneeUserId: null, updatedAt: 1700000123n },
+    ])
+    const row = (id: string, kind: string, updatedAt: bigint) => ({
+      id, tenantId: 'ten_1', workItemId: 'iss_1', kind,
+      url: `https://example.com/${id}`, label: id, externalId: id, state: 'open',
+      runId: null, executionId: null, repositoryId: 'repo_1', codePullRequestId: null,
+      tier: null, referenceSource: null, metadata: {}, createdAt: 1n, updatedAt,
+    })
+    // 150 newer deployments would fill a single shared take of 100.
+    useLinkRows([
+      ...Array.from({ length: 150 }, (_, i) => row(`dep_${i}`, 'deployment', 2000n - BigInt(i))),
+      row('pr_old', 'pull-request', 10n),
+    ])
+
+    const res = await releasesService.getReleasePage('org_1', 'prj_1', 'rel_1')
+
+    expect(res.data?.pullRequests.map((l) => l.id)).toEqual(['pr_old'])
+    expect(res.data?.deployments).toHaveLength(100)
   })
 
   it('enforces tenant and project boundaries', async () => {

@@ -78,6 +78,8 @@ const pushEventSchema = envelopeSchema.extend({
       id: z.number().int().positive().refine(Number.isSafeInteger).optional(),
     })
     .optional(),
+  /** The verified pusher. Corroborates, never replaces, the commit author. */
+  pusherGithubUserId: z.string().nullable().optional(),
   commits: z
     .array(
       z.object({
@@ -90,6 +92,7 @@ const pushEventSchema = envelopeSchema.extend({
         references: referencesSchema.optional(),
         smartCommands: smartCommitCommandsSchema.optional(),
         authorGithubUserId: z.string().nullable().optional(),
+        authorGithubLogin: z.string().max(100).nullable().optional(),
         author: z
           .object({
             id: z
@@ -98,6 +101,8 @@ const pushEventSchema = envelopeSchema.extend({
               .positive()
               .refine(Number.isSafeInteger)
               .optional(),
+            // GitHub push commits normally carry the login, not the id.
+            username: z.string().min(1).max(100).optional(),
           })
           .optional(),
       })
@@ -152,7 +157,11 @@ export async function ingestGitHubEvent(
     const senderGithubUserId = parsed.data.sender?.id
       ? String(parsed.data.sender.id)
       : null
-    const { sender: _sender, ...restPush } = parsed.data
+    const {
+      sender: _sender,
+      pusherGithubUserId: _pusher,
+      ...restPush
+    } = parsed.data
     await repository.enqueueWebhook(
       deliveryId,
       ...ids(parsed.data),
@@ -161,9 +170,12 @@ export async function ingestGitHubEvent(
         ...restPush,
         commits: parsed.data.commits?.map((commit) => {
           const smartCommands = parseSmartCommitCommands(commit.message ?? '')
-          const authorGithubUserId =
-            commit.authorGithubUserId ??
-            (commit.author?.id ? String(commit.author.id) : senderGithubUserId)
+          // Only the commit's own author data is used. The pusher is never
+          // substituted: a linked pusher must not act for someone else's commits.
+          const authorGithubUserId = commit.author?.id
+            ? String(commit.author.id)
+            : null
+          const authorGithubLogin = commit.author?.username ?? null
           return {
             id: commit.id,
             url: commit.url,
@@ -171,8 +183,14 @@ export async function ingestGitHubEvent(
             references: referencesFromCommit(commit.message),
             ...(smartCommands.length > 0 ? { smartCommands } : {}),
             ...(authorGithubUserId ? { authorGithubUserId } : {}),
+            ...(!authorGithubUserId && authorGithubLogin
+              ? { authorGithubLogin }
+              : {}),
           }
         }),
+        ...(senderGithubUserId
+          ? { pusherGithubUserId: senderGithubUserId }
+          : {}),
       }),
       'push-updated'
     )

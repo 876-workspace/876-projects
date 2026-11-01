@@ -56,7 +56,7 @@ model Issue {
   goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
   cycle Cycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
-  release Release? @relation(fields: [releaseId, tenantId], references: [id, tenantId], onDelete: SetNull)
+  release Release? @relation(fields: [releaseId, tenantId, projectId], references: [id, tenantId, projectId], onDelete: SetNull)
   customFieldValues CustomFieldValue[]
   sourceRelations IssueRelation[] @relation("IssueRelationSource")
   targetRelations IssueRelation[] @relation("IssueRelationTarget")

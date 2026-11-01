@@ -16,6 +16,21 @@ CREATE TABLE "projects_releases" (
 );
 
 -- CreateTable
+CREATE TABLE "projects_github_team_new_claims" (
+    "id" TEXT NOT NULL,
+    "tenant_id" TEXT NOT NULL,
+    "repository_id" TEXT NOT NULL,
+    "pull_request_number" INTEGER NOT NULL,
+    "issue_id" TEXT,
+    "claimed_at" BIGINT NOT NULL,
+
+    CONSTRAINT "projects_github_team_new_claims_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "projects_github_team_new_claims_tenant_id_repository_id_pull_request_number_key" ON "projects_github_team_new_claims"("tenant_id", "repository_id", "pull_request_number");
+
+-- CreateTable
 CREATE TABLE "projects_github_smart_commit_executions" (
     "id" TEXT NOT NULL,
     "tenant_id" TEXT NOT NULL,
@@ -47,6 +62,9 @@ CREATE UNIQUE INDEX "projects_releases_tenant_id_id_key" ON "projects_releases"(
 CREATE INDEX "projects_releases_tenant_id_project_id_idx" ON "projects_releases"("tenant_id", "project_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "projects_releases_id_tenant_id_project_id_key" ON "projects_releases"("id", "tenant_id", "project_id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "projects_github_smart_commit_executions_tenant_id_commit_sha_issue_id_command_key" ON "projects_github_smart_commit_executions"("tenant_id", "commit_sha", "issue_id", "command");
 
 -- CreateIndex
@@ -58,5 +76,11 @@ ALTER TABLE "projects_releases" ADD CONSTRAINT "projects_releases_tenant_id_fkey
 -- AddForeignKey
 ALTER TABLE "projects_releases" ADD CONSTRAINT "projects_releases_project_id_tenant_id_fkey" FOREIGN KEY ("project_id", "tenant_id") REFERENCES "projects_projects"("id", "tenant_id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- An Issue may only point at a Release of its own Project. The composite key
+-- carries project_id; MATCH SIMPLE skips it when project_id is null, so the
+-- CHECK makes a Release without a Project impossible.
+ALTER TABLE "projects_issues" ADD CONSTRAINT "projects_issues_release_requires_project_check" CHECK ("release_id" IS NULL OR "project_id" IS NOT NULL);
+
 -- AddForeignKey
-ALTER TABLE "projects_issues" ADD CONSTRAINT "projects_issues_release_id_tenant_id_fkey" FOREIGN KEY ("release_id", "tenant_id") REFERENCES "projects_releases"("id", "tenant_id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- SET NULL (release_id) clears only the Release; a plain SET NULL would also null tenant_id and project_id.
+ALTER TABLE "projects_issues" ADD CONSTRAINT "projects_issues_release_id_tenant_id_project_id_fkey" FOREIGN KEY ("release_id", "tenant_id", "project_id") REFERENCES "projects_releases"("id", "tenant_id", "project_id") ON DELETE SET NULL ("release_id") ON UPDATE CASCADE;

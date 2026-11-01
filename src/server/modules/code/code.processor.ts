@@ -98,6 +98,7 @@ async function processPullRequestUpdated(receipt: Receipt) {
             draft: row.draft,
             codePullRequestId: row.id,
             teamNewKeys: pr.teamNewKeys,
+            authorGithubUserId: snapshot.authorGithubUserId,
           })
         }
       } catch (error) {
@@ -176,6 +177,8 @@ async function processPush(receipt: Receipt) {
         await executeSmartCommitsForPush(connection, {
           id: commit.id,
           authorGithubUserId: commit.authorGithubUserId,
+          authorGithubLogin: commit.authorGithubLogin,
+          pusherGithubUserId: parsed.data.pusherGithubUserId,
           smartCommands: commit.smartCommands,
         })
       }

@@ -1,5 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { getLogger } from '../../platform/logger.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 import { appendOutboxEvent } from '../automation/index.js'
 
@@ -609,21 +610,53 @@ export async function listCodePullRequestIds(
   )
 }
 
-const TERMINAL_DEPLOYMENT_STATES = new Set([
-  'success',
-  'succeeded',
-  'failure',
-  'failed',
-  'error',
-  'inactive',
-])
+const DEPLOYMENT_PR_LIMIT = 200
+const DEPLOYMENT_LINK_LIMIT = 1000
+const deploymentLog = getLogger('development-links')
 
-const PENDING_DEPLOYMENT_STATES = new Set([
-  'pending',
-  'queued',
-  'in_progress',
-  'waiting',
-])
+/** Total order for equal timestamps: terminal beats pending, failure beats success. */
+function deploymentStateRank(state: string | null | undefined): number {
+  switch (state) {
+    case 'success':
+    case 'succeeded':
+      return 1
+    case 'inactive':
+      return 2
+    case 'failure':
+    case 'failed':
+    case 'error':
+      return 3
+    default:
+      return 0
+  }
+}
+
+/**
+ * True when the incoming deployment status is strictly newer than the stored
+ * one under (observedAt, state rank, deployment id). An identical replay is
+ * not newer, so it is a no-op. A missing timestamp never beats a stored row.
+ */
+function deploymentSupersedes(
+  existing: {
+    observedAt: number | null
+    state: string | null
+    deploymentId: string | null
+  },
+  incoming: {
+    observedAt: number | null
+    state: string
+    deploymentId: string
+  }
+): boolean {
+  if (incoming.observedAt === null) return false
+  if (existing.observedAt === null) return true
+  if (incoming.observedAt !== existing.observedAt)
+    return incoming.observedAt > existing.observedAt
+  const rank = deploymentStateRank(incoming.state)
+  const existingRank = deploymentStateRank(existing.state)
+  if (rank !== existingRank) return rank > existingRank
+  return incoming.deploymentId > (existing.deploymentId ?? '')
+}
 
 export async function upsertDeploymentLinksForSha(params: {
   idFactory: () => string
@@ -636,7 +669,8 @@ export async function upsertDeploymentLinksForSha(params: {
   state: string
   provider: string | null
   url: string | null
-  observedAt: number
+  /** Provider timestamp. Null means unknown and never overwrites a stored row. */
+  observedAt: number | null
   now: bigint
 }): Promise<number> {
   const prs = await prisma.codePullRequest.findMany({
@@ -646,11 +680,19 @@ export async function upsertDeploymentLinksForSha(params: {
       OR: [{ headSha: params.sha }, { mergeCommitSha: params.sha }],
     },
     select: { id: true },
-    take: 20,
+    take: DEPLOYMENT_PR_LIMIT + 1,
   })
   if (prs.length === 0) return 0
+  if (prs.length > DEPLOYMENT_PR_LIMIT) {
+    deploymentLog.warn({
+      msg: 'Deployment matched more pull requests than the limit; extra links skipped',
+      tenantId: params.tenantId,
+      repositoryId: params.repositoryId,
+      limit: DEPLOYMENT_PR_LIMIT,
+    })
+  }
 
-  const prIds = prs.map((pr) => pr.id)
+  const prIds = prs.slice(0, DEPLOYMENT_PR_LIMIT).map((pr) => pr.id)
   const prLinks = await prisma.workItemDevelopmentLink.findMany({
     where: {
       tenantId: params.tenantId,
@@ -658,13 +700,22 @@ export async function upsertDeploymentLinksForSha(params: {
       codePullRequestId: { in: prIds },
     },
     select: { workItemId: true, codePullRequestId: true },
-    take: 100,
+    orderBy: { workItemId: 'asc' },
+    take: DEPLOYMENT_LINK_LIMIT + 1,
   })
   if (prLinks.length === 0) return 0
+  if (prLinks.length > DEPLOYMENT_LINK_LIMIT) {
+    deploymentLog.warn({
+      msg: 'Deployment matched more linked Issues than the limit; extra links skipped',
+      tenantId: params.tenantId,
+      repositoryId: params.repositoryId,
+      limit: DEPLOYMENT_LINK_LIMIT,
+    })
+  }
 
   // Deduplicate by workItemId
   const byWorkItem = new Map<string, string | null>()
-  for (const link of prLinks) {
+  for (const link of prLinks.slice(0, DEPLOYMENT_LINK_LIMIT)) {
     if (!byWorkItem.has(link.workItemId)) {
       byWorkItem.set(link.workItemId, link.codePullRequestId)
     }
@@ -672,10 +723,17 @@ export async function upsertDeploymentLinksForSha(params: {
 
   const externalId = `${params.repositoryId}:${params.environment}`
   const fallbackUrl = `https://github.com/${params.fullName}/commit/${params.sha}`
+  const lockKey = (workItemId: string) =>
+    `${params.tenantId}:${workItemId}:deployment:${externalId}`
   let upserted = 0
 
   for (const [workItemId, codePullRequestId] of byWorkItem.entries()) {
     await prisma.$transaction(async (tx) => {
+      // Serializes concurrent deliveries for one Issue and environment, so the
+      // read below cannot be overtaken before the write. The row may not exist
+      // yet, which a row lock could not cover.
+      const lock = lockKey(workItemId)
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${lock}), 877)) SELECT TRUE AS locked FROM lock`
       const key = {
         workItemId,
         kind: 'deployment',
@@ -685,22 +743,31 @@ export async function upsertDeploymentLinksForSha(params: {
         where: { workItemId_kind_externalId: key },
       })
       const existingMeta = toMetadataRecord(existing?.metadata ?? null)
-      const existingObservedAt =
-        typeof existingMeta?.observedAt === 'number'
-          ? existingMeta.observedAt
-          : null
-
-      if (existingObservedAt !== null) {
-        if (existingObservedAt > params.observedAt) return
-        if (
-          existingObservedAt === params.observedAt &&
-          PENDING_DEPLOYMENT_STATES.has(params.state) &&
-          existing?.state &&
-          TERMINAL_DEPLOYMENT_STATES.has(existing.state)
-        ) {
-          return
-        }
-      }
+      if (
+        existing &&
+        !deploymentSupersedes(
+          {
+            observedAt:
+              typeof existingMeta?.observedAt === 'number'
+                ? existingMeta.observedAt
+                : null,
+            state: existing.state ?? null,
+            deploymentId:
+              typeof existingMeta?.deploymentId === 'string'
+                ? existingMeta.deploymentId
+                : null,
+          },
+          {
+            observedAt: params.observedAt,
+            state: params.state,
+            deploymentId: params.deploymentId,
+          }
+        )
+      )
+        return
+      // Without a provider timestamp only a first sighting is recorded; it
+      // carries 0 so any dated status supersedes it.
+      const observedAt = params.observedAt ?? 0
 
       const resolvedUrl =
         params.url ??
@@ -715,7 +782,7 @@ export async function upsertDeploymentLinksForSha(params: {
         sha: params.sha,
         deploymentId: params.deploymentId,
         provider: params.provider,
-        observedAt: params.observedAt,
+        observedAt,
       }
 
       await tx.workItemDevelopmentLink.upsert({
@@ -780,6 +847,29 @@ export async function claimSmartCommitExecution(params: {
   return result.count === 1
 }
 
+/** Releases a claim whose action failed, so a retried delivery can try again. */
+export async function releaseSmartCommitExecution(params: {
+  tenantId: string
+  commitSha: string
+  issueId: string
+  command: string
+}): Promise<void> {
+  await prisma.gitHubSmartCommitExecution.deleteMany({ where: params })
+}
+
+/** Whether the pushing repository is attached to the Issue's Project. */
+export async function isRepositoryInProject(
+  tenantId: string,
+  projectId: string,
+  repositoryId: string
+): Promise<boolean> {
+  const link = await prisma.projectRepository.findFirst({
+    where: { tenantId, projectId, repositoryId },
+    select: { id: true },
+  })
+  return Boolean(link)
+}
+
 export async function findAuthorUserIdByGitHubId(
   tenantId: string,
   githubUserId: string
@@ -789,6 +879,20 @@ export async function findAuthorUserIdByGitHubId(
     select: { userId: true },
   })
   return link?.userId ?? null
+}
+
+/** Resolves a link by GitHub login; logins are case-insensitive on GitHub. */
+export async function findAuthorLinkByGitHubLogin(
+  tenantId: string,
+  githubLogin: string
+): Promise<{ userId: string; githubUserId: string } | null> {
+  const links = await prisma.gitHubUserLink.findMany({
+    where: { tenantId, githubLogin: { equals: githubLogin, mode: 'insensitive' } },
+    select: { userId: true, githubUserId: true },
+    take: 2,
+  })
+  // An ambiguous login is never guessed.
+  return links.length === 1 ? links[0]! : null
 }
 
 export async function resolveTeamNewScope(
@@ -830,25 +934,76 @@ export async function resolveTeamNewScope(
   return null
 }
 
-export async function hasTeamNewPullRequestLink(params: {
+type TeamNewClaim =
+  | { status: 'claimed' }
+  | { status: 'existing'; issueId: string }
+  | { status: 'busy' }
+
+/**
+ * Claims (tenant, repository, PR number) for Issue creation. Exactly one
+ * caller gets `claimed`; a PR whose Issue already exists reads `existing`; a
+ * live claim without an Issue reads `busy` until its lease runs out.
+ */
+export async function claimTeamNewPullRequest(params: {
+  id: string
   tenantId: string
   repositoryId: string
-  externalId: string
-  projectId: string
-  teamId: string | null
-}): Promise<boolean> {
-  const existing = await prisma.workItemDevelopmentLink.findFirst({
-    where: {
-      tenantId: params.tenantId,
-      repositoryId: params.repositoryId,
-      kind: 'pull-request',
-      externalId: params.externalId,
-      referenceSource: 'team-new',
-      workItem: params.teamId
-        ? { teamId: params.teamId }
-        : { projectId: params.projectId },
-    },
-    select: { id: true },
+  pullRequestNumber: number
+  now: bigint
+  staleBefore: bigint
+}): Promise<TeamNewClaim> {
+  const created = await prisma.gitHubTeamNewClaim.createMany({
+    data: [
+      {
+        id: params.id,
+        tenantId: params.tenantId,
+        repositoryId: params.repositoryId,
+        pullRequestNumber: params.pullRequestNumber,
+        claimedAt: params.now,
+      },
+    ],
+    skipDuplicates: true,
   })
-  return Boolean(existing)
+  if (created.count === 1) return { status: 'claimed' }
+  const where = {
+    tenantId: params.tenantId,
+    repositoryId: params.repositoryId,
+    pullRequestNumber: params.pullRequestNumber,
+  }
+  const existing = await prisma.gitHubTeamNewClaim.findFirst({ where })
+  if (existing?.issueId) return { status: 'existing', issueId: existing.issueId }
+  const taken = await prisma.gitHubTeamNewClaim.updateMany({
+    where: { ...where, issueId: null, claimedAt: { lt: params.staleBefore } },
+    data: { claimedAt: params.now },
+  })
+  return taken.count === 1 ? { status: 'claimed' } : { status: 'busy' }
+}
+
+export async function recordTeamNewIssue(
+  connection: { tenantId: string; repositoryId: string },
+  pullRequestNumber: number,
+  issueId: string
+): Promise<void> {
+  await prisma.gitHubTeamNewClaim.updateMany({
+    where: {
+      tenantId: connection.tenantId,
+      repositoryId: connection.repositoryId,
+      pullRequestNumber,
+    },
+    data: { issueId },
+  })
+}
+
+export async function releaseTeamNewClaim(
+  connection: { tenantId: string; repositoryId: string },
+  pullRequestNumber: number
+): Promise<void> {
+  await prisma.gitHubTeamNewClaim.deleteMany({
+    where: {
+      tenantId: connection.tenantId,
+      repositoryId: connection.repositoryId,
+      pullRequestNumber,
+      issueId: null,
+    },
+  })
 }

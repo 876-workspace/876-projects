@@ -12,6 +12,10 @@ import {
   referencesFromTitle,
   type DevelopmentReference,
 } from './magic-words.js'
+import {
+  canRunSmartCommit,
+  resolveLinkedUserAccess,
+} from './smart-commit-access.js'
 import type { SmartCommitCommand } from './smart-commits.js'
 
 export type GitHubDevelopmentObject = {
@@ -301,6 +305,8 @@ export async function linkDeploymentToPullRequestIssues(
     provider: string | null
     url: string | null
     updatedAt: number | null
+    /** Validated https URL for non-preview hosts; `url` is preview-only. */
+    linkUrl?: string | null
   }
 ): Promise<number> {
   const nowSec = nowUnixSeconds()
@@ -314,57 +320,62 @@ export async function linkDeploymentToPullRequestIssues(
     environment: deployment.environment,
     state: deployment.state,
     provider: deployment.provider,
-    url: deployment.url,
-    observedAt: deployment.updatedAt ?? nowSec,
+    url: deployment.url ?? deployment.linkUrl ?? null,
+    // A missing provider timestamp is never replaced by now: a replay of an old
+    // status would otherwise look newer than data already recorded.
+    observedAt: deployment.updatedAt,
     now: toDbUnixSeconds(nowSec),
   })
 }
 
 /**
  * Executes smart commit commands (`#comment`, `#time`, `#done`) on default-branch pushes.
- * - Opt-in per Project (`GitHubProjectConfig.smartCommitsEnabled`).
- * - Resolves author via `GitHubUserLink`; ignores unlinked authors.
- * - Verifies workspace/issue permission in `connection.tenantId`.
- * - Deduplicates per `(tenantId, commitSha, issueId, command)`.
+ * - Opt-in per Project (`GitHubProjectConfig.smartCommitsEnabled`), and only
+ *   from a repository attached to the Issue's Project.
+ * - Resolves the author from the commit's own author data through
+ *   `GitHubUserLink`, and only when that user is also the verified pusher.
+ * - Acts with the linked user's real Core permissions and Team visibility.
+ * - Deduplicates per `(tenantId, commitSha, issueId, command#ordinal)`; a claim
+ *   is released when its action fails so a retry can run it again.
  */
 export async function executeSmartCommitsForPush(
   connection: { tenantId: string; repositoryId: string; fullName: string },
   commit: {
     id: string
     authorGithubUserId?: string | null
+    authorGithubLogin?: string | null
+    pusherGithubUserId?: string | null
     smartCommands?: readonly SmartCommitCommand[]
   }
 ): Promise<number> {
   const commands = commit.smartCommands ?? []
   if (commands.length === 0) return 0
-  if (!commit.authorGithubUserId) return 0
 
-  const userId = await repository.findAuthorUserIdByGitHubId(
-    connection.tenantId,
-    commit.authorGithubUserId
-  )
-  if (!userId) return 0
+  const author = await resolveCommitAuthor(connection.tenantId, commit)
+  if (!author) return 0
+  const userId = author.userId
 
   const organizationId = await tenants.resolveOrganizationId(
     connection.tenantId
   )
   if (!organizationId) return 0
 
-  const authError = await authorizeIssueMutation({
+  const access = await resolveLinkedUserAccess(
     organizationId,
-    actor: { type: 'user', id: userId },
-    action: 'edit',
-  })
-  if (authError) return 0
+    connection.tenantId,
+    userId
+  )
+  if (!access) return 0
 
   const identifiers = [...new Set(commands.map((c) => c.issueIdentifier))]
   const matchedIssues = await repository.resolveIssuesByIdentifiers(
     connection.tenantId,
     identifiers
   )
+  const actor = { type: 'user' as const, id: userId }
 
   let executed = 0
-  for (const cmd of commands) {
+  for (const [ordinal, cmd] of commands.entries()) {
     const issue = matchedIssues.get(cmd.issueIdentifier)
     if (!issue || !issue.projectId) continue
 
@@ -373,57 +384,114 @@ export async function executeSmartCommitsForPush(
       issue.projectId
     )
     if (!config?.smartCommitsEnabled) continue
+    if (
+      !(await repository.isRepositoryInProject(
+        connection.tenantId,
+        issue.projectId,
+        connection.repositoryId
+      ))
+    )
+      continue
+    if (!(await canRunSmartCommit(access, cmd.action, issue))) continue
+    if (cmd.action === 'done') {
+      const authError = await authorizeIssueMutation({
+        organizationId,
+        actor,
+        permissions: access.permissions,
+        action: 'edit',
+      })
+      if (authError) continue
+    }
 
-    const claimed = await repository.claimSmartCommitExecution({
-      id: generateId('smartCommitExecution'),
+    // The ordinal keeps two #time or #comment commands in one commit distinct.
+    const claim = {
       tenantId: connection.tenantId,
       commitSha: commit.id,
       issueId: issue.id,
-      command: cmd.action,
+      command: `${cmd.action}:${ordinal}`,
+    }
+    const claimed = await repository.claimSmartCommitExecution({
+      id: generateId('smartCommitExecution'),
+      ...claim,
       createdAt: toDbUnixSeconds(nowUnixSeconds()),
     })
     if (!claimed) continue
 
-    if (cmd.action === 'comment') {
-      await comments.create(
-        organizationId,
-        issue.id,
-        { authorUserId: userId, body: cmd.text },
-        { type: 'user', id: userId }
-      )
-      executed++
-    } else if (cmd.action === 'time') {
-      const endedAt = nowUnixSeconds()
-      const startedAt = Math.max(0, endedAt - cmd.minutes * 60)
-      await time.createTimeEntry(organizationId, {
-        projectId: issue.projectId,
-        issueId: issue.id,
-        userId,
-        startedAt,
-        endedAt,
-        durationMinutes: cmd.minutes,
-        note: `Logged via commit ${commit.id.slice(0, 7)}`,
-      })
-      executed++
-    } else if (cmd.action === 'done') {
-      await issues.update(
-        organizationId,
-        issue.id,
-        {
-          status: 'done',
-          actorUserId: userId,
-          actor: { type: 'user', id: userId },
-        },
-        {
+    let failed = false
+    try {
+      if (cmd.action === 'comment') {
+        const result = await comments.create(
           organizationId,
-          actor: { type: 'user', id: userId },
-        }
-      )
-      executed++
+          issue.id,
+          { authorUserId: userId, body: cmd.text },
+          actor
+        )
+        failed = Boolean(result.error)
+      } else if (cmd.action === 'time') {
+        const endedAt = nowUnixSeconds()
+        const startedAt = Math.max(0, endedAt - cmd.minutes * 60)
+        const result = await time.createTimeEntry(organizationId, {
+          projectId: issue.projectId,
+          issueId: issue.id,
+          userId,
+          startedAt,
+          endedAt,
+          durationMinutes: cmd.minutes,
+          note: `Logged via commit ${commit.id.slice(0, 7)}`,
+        })
+        failed = Boolean(result.error)
+      } else {
+        const result = await issues.update(
+          organizationId,
+          issue.id,
+          { status: 'done', actorUserId: userId, actor },
+          { organizationId, actor, permissions: access.permissions }
+        )
+        failed = Boolean(result.error)
+      }
+    } catch (error) {
+      await repository.releaseSmartCommitExecution(claim)
+      throw error
     }
+    if (failed) {
+      await repository.releaseSmartCommitExecution(claim)
+      continue
+    }
+    executed++
   }
 
   return executed
+}
+
+/**
+ * The linked user a commit's own author data points to. The pusher is never a
+ * fallback, and the author must also be the verified pusher: author name and
+ * email are free text in git, so author data alone cannot name a user.
+ */
+async function resolveCommitAuthor(
+  tenantId: string,
+  commit: {
+    authorGithubUserId?: string | null
+    authorGithubLogin?: string | null
+    pusherGithubUserId?: string | null
+  }
+): Promise<{ userId: string; githubUserId: string } | null> {
+  if (!commit.pusherGithubUserId) return null
+  if (commit.authorGithubUserId) {
+    if (commit.authorGithubUserId !== commit.pusherGithubUserId) return null
+    const userId = await repository.findAuthorUserIdByGitHubId(
+      tenantId,
+      commit.authorGithubUserId
+    )
+    return userId ? { userId, githubUserId: commit.authorGithubUserId } : null
+  }
+  if (!commit.authorGithubLogin) return null
+  const link = await repository.findAuthorLinkByGitHubLogin(
+    tenantId,
+    commit.authorGithubLogin
+  )
+  if (!link || link.githubUserId !== commit.pusherGithubUserId) return null
+  return link
 }
 
 export function sanitizePullRequestTitleForIssue(
@@ -439,10 +507,18 @@ export function sanitizePullRequestTitleForIssue(
   return cleaned || `PR #${prNumber}`
 }
 
+/** A claim with no Issue after this long belonged to a crashed attempt. */
+const TEAM_NEW_CLAIM_LEASE_SECONDS = 10 * 60
+
 /**
  * Handles `{TEAM}-NEW` tokens in PR body: when enabled on the Project's GitHub
- * config (`teamNewEnabled`), creates an Issue from the sanitized PR title and
- * links the PR as `closing` (`referenceSource: 'team-new'`). Idempotent per PR.
+ * config (`teamNewEnabled`), creates one Issue from the sanitized PR title and
+ * links the PR as `closing` (`referenceSource: 'team-new'`).
+ * - Only PRs authored by a linked, permitted user; outside contributors cannot
+ *   create Issues.
+ * - One Issue per (tenant, repository, PR number), however many keys appear:
+ *   the first key that resolves to an enabled Project wins. The unique claim is
+ *   taken before the Issue exists, so concurrent deliveries cannot both create.
  */
 export async function processTeamNewForPullRequest(
   connection: { tenantId: string; repositoryId: string; fullName: string },
@@ -454,70 +530,101 @@ export async function processTeamNewForPullRequest(
     draft?: boolean
     codePullRequestId?: string
     teamNewKeys?: readonly string[]
+    authorGithubUserId?: string | null
   }
 ): Promise<number> {
   const keys = pullRequest.teamNewKeys ?? []
   if (keys.length === 0) return 0
   const prefix = `https://github.com/${connection.fullName}/`
   if (!pullRequest.url.startsWith(prefix)) return 0
+  if (!pullRequest.authorGithubUserId) return 0
 
   const organizationId = await tenants.resolveOrganizationId(
     connection.tenantId
   )
   if (!organizationId) return 0
 
-  const externalId = String(pullRequest.number)
-  let createdCount = 0
+  const authorUserId = await repository.findAuthorUserIdByGitHubId(
+    connection.tenantId,
+    pullRequest.authorGithubUserId
+  )
+  if (!authorUserId) return 0
+  const access = await resolveLinkedUserAccess(
+    organizationId,
+    connection.tenantId,
+    authorUserId
+  )
+  if (!access?.permissions.includes('issues.create')) return 0
 
+  let target: { projectId: string; teamId: string | null } | null = null
   for (const rawKey of keys) {
     const scope = await repository.resolveTeamNewScope(
       connection.tenantId,
       rawKey
     )
     if (!scope) continue
-
     const config = await repository.getProjectGitHubConfig(
       connection.tenantId,
       scope.projectId
     )
     if (!config?.teamNewEnabled) continue
+    target = scope
+    break
+  }
+  if (!target) return 0
 
-    const alreadyLinked = await repository.hasTeamNewPullRequestLink({
-      tenantId: connection.tenantId,
-      repositoryId: connection.repositoryId,
-      externalId,
-      projectId: scope.projectId,
-      teamId: scope.teamId,
-    })
-    if (alreadyLinked) continue
+  const nowSec = nowUnixSeconds()
+  const claim = await repository.claimTeamNewPullRequest({
+    id: generateId('teamNewClaim'),
+    tenantId: connection.tenantId,
+    repositoryId: connection.repositoryId,
+    pullRequestNumber: pullRequest.number,
+    now: toDbUnixSeconds(nowSec),
+    staleBefore: toDbUnixSeconds(nowSec - TEAM_NEW_CLAIM_LEASE_SECONDS),
+  })
+  if (claim.status === 'busy') return 0
 
-    const issueTitle = sanitizePullRequestTitleForIssue(
-      pullRequest.title,
-      pullRequest.number
-    )
-    const created = await issues.create(
-      organizationId,
-      {
-        title: issueTitle,
-        projectId: scope.projectId,
-        ...(scope.teamId ? { teamId: scope.teamId } : {}),
-      },
-      {
+  let issueId = claim.status === 'existing' ? claim.issueId : null
+  let createdNow = false
+  try {
+    if (!issueId) {
+      const created = await issues.create(
         organizationId,
-        actor: { type: 'system', id: 'integration:github' },
+        {
+          title: sanitizePullRequestTitleForIssue(
+            pullRequest.title,
+            pullRequest.number
+          ),
+          projectId: target.projectId,
+          ...(target.teamId ? { teamId: target.teamId } : {}),
+        },
+        {
+          organizationId,
+          actor: { type: 'system', id: 'integration:github' },
+        }
+      )
+      if (!created.data) {
+        await repository.releaseTeamNewClaim(connection, pullRequest.number)
+        return 0
       }
-    )
-    if (!created.data) continue
+      issueId = created.data.id
+      createdNow = true
+      await repository.recordTeamNewIssue(
+        connection,
+        pullRequest.number,
+        issueId
+      )
+    }
 
     const now = toDbUnixSeconds(nowUnixSeconds())
     await repository.upsertGitHub(
       {
         id: generateId('developmentLink'),
         tenantId: connection.tenantId,
-        workItemId: created.data.id,
+        workItemId: issueId,
         kind: 'pull-request',
         url: pullRequest.url,
-        externalId,
+        externalId: String(pullRequest.number),
         label: pullRequest.title ?? `PR #${pullRequest.number}`,
         state: pullRequest.state ?? 'open',
         runId: null,
@@ -539,8 +646,11 @@ export async function processTeamNewForPullRequest(
       },
       organizationId
     )
-    createdCount++
+  } catch (error) {
+    // Before an Issue exists the claim is released so a retry can create it;
+    // afterwards it stays, and the retry only re-links.
+    if (!issueId) await repository.releaseTeamNewClaim(connection, pullRequest.number)
+    throw error
   }
-
-  return createdCount
+  return createdNow ? 1 : 0
 }

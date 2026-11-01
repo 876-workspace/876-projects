@@ -1,7 +1,11 @@
+import { clearIssueRelease } from '../issues/issues.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import { fromDbUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  fromDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import {
   serializeDevelopmentLink,
   type DevelopmentLinkRow,
@@ -152,18 +156,25 @@ export async function updateRelease(
     if (input.name !== undefined) data.name = input.name
     if (input.description !== undefined) data.description = input.description
     if (input.startDate !== undefined)
-      data.startDate = input.startDate !== null ? toDbUnixSeconds(input.startDate) : null
+      data.startDate =
+        input.startDate !== null ? toDbUnixSeconds(input.startDate) : null
     if (input.releaseDate !== undefined)
-      data.releaseDate = input.releaseDate !== null ? toDbUnixSeconds(input.releaseDate) : null
+      data.releaseDate =
+        input.releaseDate !== null ? toDbUnixSeconds(input.releaseDate) : null
 
     if (input.status !== undefined) {
       data.status = input.status
-      if (input.status === 'released' && existing.status !== 'released' && input.releasedAt === undefined) {
+      if (
+        input.status === 'released' &&
+        existing.status !== 'released' &&
+        input.releasedAt === undefined
+      ) {
         data.releasedAt = now
       }
     }
     if (input.releasedAt !== undefined) {
-      data.releasedAt = input.releasedAt !== null ? toDbUnixSeconds(input.releasedAt) : null
+      data.releasedAt =
+        input.releasedAt !== null ? toDbUnixSeconds(input.releasedAt) : null
     }
 
     const row = await tx.release.update({
@@ -171,7 +182,11 @@ export async function updateRelease(
       data,
     })
 
-    const events: Array<{ type: 'updated' | 'status_changed'; from?: string | null; to?: string | null }> = []
+    const events: Array<{
+      type: 'updated' | 'status_changed'
+      from?: string | null
+      to?: string | null
+    }> = []
     if (input.status !== undefined && input.status !== existing.status) {
       events.push({
         type: 'status_changed',
@@ -209,10 +224,7 @@ export async function removeRelease(
   actor: ProjectActor
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await tx.issue.updateMany({
-      where: { tenantId, projectId, releaseId },
-      data: { releaseId: null, updatedAt: now },
-    })
+    await clearIssueRelease(tx, { tenantId, projectId, releaseId, now })
 
     await tx.release.delete({
       where: { id: releaseId },
@@ -256,23 +268,28 @@ export async function getReleasePageData(
 
   const issueIds = issues.map((i) => i.id)
 
-  const developmentLinks = issueIds.length > 0
-    ? await prisma.workItemDevelopmentLink.findMany({
-        where: {
-          tenantId,
-          workItemId: { in: issueIds },
-        },
-        take: linkLimit,
-        orderBy: [{ updatedAt: 'desc' }],
-      })
-    : []
-
-  const serializedLinks = (developmentLinks as unknown as DevelopmentLinkRow[]).map(
+  // One bounded query per kind, so a flood of deployments cannot crowd out PRs.
+  const linksOfKinds = (kinds: string[]) =>
+    issueIds.length > 0
+      ? prisma.workItemDevelopmentLink.findMany({
+          where: {
+            tenantId,
+            workItemId: { in: issueIds },
+            kind: { in: kinds },
+          },
+          take: linkLimit,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([])
+  const [pullRequestRows, deploymentRows] = await Promise.all([
+    linksOfKinds(['pull-request']),
+    linksOfKinds(['deployment', 'deploy']),
+  ])
+  const pullRequests = (pullRequestRows as unknown as DevelopmentLinkRow[]).map(
     serializeDevelopmentLink
   )
-  const pullRequests = serializedLinks.filter((l) => l.kind === 'pull-request')
-  const deployments = serializedLinks.filter(
-    (l) => l.kind === 'deployment' || l.kind === 'deploy'
+  const deployments = (deploymentRows as unknown as DevelopmentLinkRow[]).map(
+    serializeDevelopmentLink
   )
 
   return {

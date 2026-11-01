@@ -17,6 +17,7 @@ model Release {
 
   @@unique([projectId, name])
   @@unique([id, tenantId])
+  @@unique([id, tenantId, projectId])
   @@unique([tenantId, id])
   @@index([tenantId, projectId])
   @@map("projects_releases")
@@ -32,4 +33,17 @@ model GitHubSmartCommitExecution {
 
   @@unique([tenantId, commitSha, issueId, command])
   @@map("projects_github_smart_commit_executions")
+}
+
+/// One row per (repository, pull request) so {TEAM}-NEW creates at most one Issue.
+model GitHubTeamNewClaim {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  repositoryId      String  @map("repository_id")
+  pullRequestNumber Int     @map("pull_request_number")
+  issueId           String? @map("issue_id")
+  claimedAt         BigInt  @map("claimed_at")
+
+  @@unique([tenantId, repositoryId, pullRequestNumber])
+  @@map("projects_github_team_new_claims")
 }

@@ -225,8 +225,8 @@ export function buildWhereClause(
     project?: string
     team?: string
     goalId?: string
-  cycleId?: string
-  releaseId?: string
+    cycleId?: string
+    releaseId?: string
     typeKey?: string
     workKind?: string[]
     statusIds?: string[]
@@ -895,4 +895,19 @@ export async function getBranchFormat(projectId: string): Promise<string> {
     select: { branchFormat: true },
   })
   return config?.branchFormat ?? DEFAULT_BRANCH_FORMAT
+}
+
+/** Detach every Issue from a Release that is being deleted. */
+export async function clearIssueRelease(
+  tx: IssueTransactionClient,
+  input: { tenantId: string; projectId: string; releaseId: string; now: bigint }
+): Promise<void> {
+  await tx.issue.updateMany({
+    where: {
+      tenantId: input.tenantId,
+      projectId: input.projectId,
+      releaseId: input.releaseId,
+    },
+    data: { releaseId: null, updatedAt: input.now },
+  })
 }

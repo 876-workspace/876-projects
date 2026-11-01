@@ -58,6 +58,7 @@ export function parseDurationToMinutes(raw: string): number | null {
 }
 
 const ISSUE_KEY_PATTERN = /[A-Za-z0-9_-]+-\d+/g
+const COMMAND_START = /^\s*#(?:comment|time|done)\b/i
 
 /**
  * Strips fenced code blocks, inline code, and blockquotes so examples
@@ -96,8 +97,13 @@ export function parseSmartCommitCommands(
     const trimmed = line.trim()
     if (!trimmed) continue
 
-    // Find all issue identifier positions in the line
-    const issueMatches = Array.from(trimmed.matchAll(ISSUE_KEY_PATTERN))
+    // A key opens a command group only when a command follows it directly.
+    // Any other key in the line is plain text, so "#comment see PROJ-2" keeps
+    // its whole comment.
+    const issueMatches = Array.from(trimmed.matchAll(ISSUE_KEY_PATTERN)).filter(
+      (match) =>
+        COMMAND_START.test(trimmed.slice(match.index! + match[0].length))
+    )
     if (issueMatches.length === 0) continue
 
     for (let i = 0; i < issueMatches.length; i++) {
