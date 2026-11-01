@@ -76,6 +76,19 @@ export function resolveCommentContent(
   }
   const validated = validateRichDocComment(input.content)
   if (!validated.success) {
+    const envelope = validateRichDoc(input.content)
+    if (
+      envelope.success &&
+      envelope.doc.blocks.some((block) => block.type === 'exhibit')
+    ) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'content',
+          description: 'Exhibits are only allowed in plans.',
+        }),
+      }
+    }
     return {
       data: null,
       error: getError('projects/invalid-request', {

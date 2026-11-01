@@ -8,6 +8,7 @@ import {
   validateRichDoc,
 } from '@876/projects/richdoc'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { normalizeExhibits, validateExhibits } from '@876/projects/exhibits'
 
 /**
  * Converter versions reported by plan exports. Markdown bodies are stored
@@ -115,6 +116,18 @@ export function resolveRevisionContent(
       }),
     }
   }
+  const issues = validateExhibits(migrated)
+  if (issues.length) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'content',
+        description: `Invalid rich document: ${issues[0].message}.`,
+        details: { issues },
+      }),
+    }
+  }
+  migrated = normalizeExhibits(migrated)
   const exported = exportMarkdown(migrated)
   return {
     data: { format, body: exported.markdown, doc: migrated },
