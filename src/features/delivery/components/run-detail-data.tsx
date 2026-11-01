@@ -189,11 +189,16 @@ async function RunPanelData({
       return <RunVerificationPanel detail={{ checks, criteria }} />
     }
     case 'development': {
-      const [development, executions] = await Promise.all([
+      const [development, executions, checks] = await Promise.all([
         sources.development,
         sources.executions,
+        sources.checks,
       ])
-      return <RunDevelopmentPanel detail={{ run, development, executions }} />
+      return (
+        <RunDevelopmentPanel
+          detail={{ run, development, executions, checks }}
+        />
+      )
     }
     case 'activity': {
       const [activity, executions] = await Promise.all([

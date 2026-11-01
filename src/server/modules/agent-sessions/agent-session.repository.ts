@@ -1,3 +1,4 @@
+import { formatEndReason } from '@876/projects/agent-end-reason'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { sessionInclude } from './agent-session.mapper.js'
@@ -165,6 +166,10 @@ export async function reconcile(
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: 'Auto-ended after one hour without server activity.',
+      terminationReason: formatEndReason(
+        'auto-ended',
+        'No server activity for one hour.'
+      ),
     },
   })
   await tx.execution.updateMany({
@@ -188,6 +193,7 @@ export async function reconcile(
       finishedAt: timestamp,
       updatedAt: timestamp,
       reportSummary: 'Ended because the issue is closed.',
+      terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
     },
   })
 }

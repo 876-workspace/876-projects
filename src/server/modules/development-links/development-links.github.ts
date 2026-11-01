@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { referencesSchema } from './magic-words.js'
 import * as repository from './development-links.repository.js'
 
 const shaSchema = z.string().regex(/^[a-f0-9]{40,64}$/)
@@ -17,7 +18,8 @@ export const mergedPullRequestSchema = z.object({
     html_url: z.url(),
     title: z.string().optional(),
     body: z.string().nullable().optional(),
-    mentions: z.array(z.string()).max(20).optional(),
+    references: referencesSchema.optional(),
+    teamNewKeys: z.array(z.string()).max(20).optional(),
     draft: z.boolean().optional(),
     merge_commit_sha: shaSchema,
     head: z.object({ sha: shaSchema, ref: z.string().optional() }),

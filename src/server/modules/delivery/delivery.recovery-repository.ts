@@ -80,7 +80,8 @@ export async function lifecycleDiagnostics(
             AND NOT EXISTS (SELECT 1 FROM projects_run_task_attempts newer WHERE newer.tenant_id = a.tenant_id
               AND newer.run_id = a.run_id AND newer.task_id = a.task_id AND newer.attempt_number > a.attempt_number)) AS open_tasks,
         EXISTS (SELECT 1 FROM projects_verifications v WHERE v.tenant_id = r.tenant_id AND v.run_id = r.id
-          AND v.status NOT IN ('passed', 'waived')) AS open_checks,
+          AND v.status NOT IN ('passed', 'waived')
+          AND v.evidence_provenance IS DISTINCT FROM 'external') AS open_checks,
         EXISTS (SELECT 1 FROM projects_run_steps s WHERE s.tenant_id = r.tenant_id AND s.run_id = r.id
           AND s.status NOT IN ('completed', 'canceled', 'skipped', 'failed', 'blocked')) AS open_steps
       FROM projects_runs r JOIN projects_issues i ON i.id = r.issue_id AND i.tenant_id = r.tenant_id
@@ -96,7 +97,8 @@ export async function lifecycleDiagnostics(
       COUNT(*) FILTER (WHERE terminal AND result = 'completed' AND open_tasks) AS "successfulRunWithUnresolvedTasks",
       COUNT(*) FILTER (WHERE terminal AND result = 'completed'
         AND COALESCE(tracking_policy_snapshot::jsonb->>'verificationPolicy', 'recommended') = 'required'
-        AND (open_checks OR NOT EXISTS (SELECT 1 FROM projects_verifications v WHERE v.run_id = facts.id AND v.tenant_id = facts.tenant_id))) AS "successfulRunWithUnresolvedVerification",
+        AND (open_checks OR NOT EXISTS (SELECT 1 FROM projects_verifications v WHERE v.run_id = facts.id AND v.tenant_id = facts.tenant_id
+          AND v.evidence_provenance IS DISTINCT FROM 'external'))) AS "successfulRunWithUnresolvedVerification",
       COUNT(*) FILTER (WHERE terminal AND open_steps) AS "terminalRunWithOpenSteps",
       COUNT(*) FILTER (WHERE NOT terminal AND NOT live) AS "nonterminalRunWithoutRuntime",
       COUNT(*) FILTER (WHERE NOT terminal AND NOT live AND created_at <= ${timestamp - 86400}) AS "nonterminalRunBeyondInterruptionTtl"

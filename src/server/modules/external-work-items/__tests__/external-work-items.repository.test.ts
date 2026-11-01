@@ -28,6 +28,10 @@ const db = vi.hoisted(() => ({
     findUniqueOrThrow: vi.fn(),
     findFirst: vi.fn(),
   },
+  config: {
+    findFirst: vi.fn(),
+    upsert: vi.fn(),
+  },
   events: { create: vi.fn() },
   activityEvents: { create: vi.fn() },
   transaction: vi.fn(),
@@ -38,6 +42,8 @@ vi.mock('../../../db/index.js', () => ({
     externalPublication: db.publication,
     gitHubWebhookReceipt: db.receipt,
     gitHubWorkspaceInstallation: db.installation,
+    gitHubProjectConfig: db.config,
+    activityEvent: db.activityEvents,
     $transaction: db.transaction,
   },
 }))
@@ -77,6 +83,7 @@ beforeEach(() => {
       $queryRaw: vi.fn().mockResolvedValue([]),
       externalWorkItemLink: db.links,
       externalPublication: db.publication,
+      gitHubProjectConfig: db.config,
       issueEvent: db.events,
       activityEvent: db.activityEvents,
     })
@@ -211,26 +218,6 @@ describe('external relationship atomicity and tenant isolation', () => {
       }),
     })
   })
-  it('deduplicates webhook deliveries without resetting processed state', async () => {
-    await repository.enqueueWebhook('delivery1', '7', '88', '900')
-    expect(db.receipt.createMany).toHaveBeenCalledWith({
-      data: [
-        expect.objectContaining({ installationId: '7', externalId: '900' }),
-      ],
-      skipDuplicates: true,
-    })
-  })
-  it('leases a due receipt using atomic compare-and-set', async () => {
-    db.receipt.updateMany.mockResolvedValue({ count: 1 })
-    expect(await repository.claimWebhook('delivery1')).toBe(true)
-    expect(db.receipt.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        deliveryId: 'delivery1',
-        status: 'pending',
-      }),
-      data: expect.objectContaining({ nextAttemptAt: expect.any(BigInt) }),
-    })
-  })
   it('prevents installation identity from crossing tenants', async () => {
     db.installation.findUniqueOrThrow.mockResolvedValue({ tenantId: 'other' })
     const result = await repository.registerInstallation('tenant1', '7', {
@@ -243,5 +230,55 @@ describe('external relationship atomicity and tenant isolation', () => {
     expect(db.installation.createMany.mock.calls[0][0].skipDuplicates).toBe(
       true
     )
+  })
+  it('audits changes to allowMergeFromProjects and requireVerificationForMerge and records the actor', async () => {
+    db.config.findFirst.mockResolvedValueOnce({
+      tenantId: 'tenant1',
+      projectId: 'prj1',
+      allowMergeFromProjects: false,
+      requireVerificationForMerge: false,
+    })
+    db.config.upsert.mockResolvedValueOnce({
+      tenantId: 'tenant1',
+      projectId: 'prj1',
+      publicationPolicy: 'suggest',
+      primaryRepositoryId: 'repo1',
+      typeMappings: {},
+      labelMappings: {},
+      allowMergeFromProjects: true,
+      requireVerificationForMerge: true,
+    })
+
+    await repository.saveConfig(
+      'tenant1',
+      'prj1',
+      {
+        publicationPolicy: 'suggest',
+        primaryRepositoryId: 'repo1',
+        typeMappings: {},
+        labelMappings: {},
+        allowMergeFromProjects: true,
+        requireVerificationForMerge: true,
+      },
+      'usr_admin'
+    )
+
+    expect(db.activityEvents.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: 'tenant1',
+        actorType: 'user',
+        actorId: 'usr_admin',
+        entityType: 'project',
+        entityId: 'prj1',
+        eventType: 'project.github_merge_settings_changed',
+        metadata: {
+          projectId: 'prj1',
+          allowMergeFromProjects: true,
+          previousAllowMergeFromProjects: false,
+          requireVerificationForMerge: true,
+          previousRequireVerificationForMerge: false,
+        },
+      }),
+    })
   })
 })

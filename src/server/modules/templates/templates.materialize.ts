@@ -89,6 +89,21 @@ export type PlannedCustomField = {
   workItemTypeIds: string[]
 }
 
+export type PlannedPinnedResource = {
+  url: string
+  title: string
+  position: number
+}
+
+export type PlannedSavedView = {
+  name: string
+  description: string | null
+  subjectType: 'issue' | 'project' | 'initiative'
+  filters: unknown
+  display: Record<string, unknown>
+  position: number
+}
+
 export type MaterializePlan = {
   startDate: number
   goals: PlannedGoal[]
@@ -97,6 +112,9 @@ export type MaterializePlan = {
   dependencies: PlannedDependency[]
   budgets: PlannedBudget[]
   customFields: PlannedCustomField[]
+  projectLabelIds: string[]
+  pinnedResources: PlannedPinnedResource[]
+  defaultSavedViews: PlannedSavedView[]
 }
 
 export type MaterializeResult =
@@ -554,6 +572,47 @@ export function planMaterialization(
     ),
   }))
 
+  const projectLabelNames = definition.project?.labels ?? []
+  for (const label of projectLabelNames) {
+    if (!catalogs.labels.has(label)) missing.labels.push(label)
+  }
+  const projectLabelIds = projectLabelNames
+    .map((label) => catalogs.labels.get(label))
+    .filter((id): id is string => id !== undefined)
+
+  const rawPinnedResources = [
+    ...(definition.project?.pinnedResources ?? []),
+    ...(definition.pinnedResources ?? []),
+  ]
+  const plannedPinnedResources: PlannedPinnedResource[] =
+    rawPinnedResources.map((pin, index) => ({
+      url: pin.url,
+      title: pin.title ?? pin.url,
+      position: pin.position ?? index,
+    }))
+
+  const rawSavedViews = [
+    ...(definition.project?.defaultSavedViews ?? []),
+    ...(definition.defaultSavedViews ?? []),
+  ]
+  const plannedSavedViews: PlannedSavedView[] = rawSavedViews.map(
+    (view, index) => {
+      const subjectType = view.subjectType ?? 'issue'
+      return {
+        name: view.name,
+        description: view.description ?? null,
+        subjectType,
+        filters:
+          view.filters ??
+          (subjectType === 'issue'
+            ? { v: 1, root: { kind: 'group', op: 'and', children: [] } }
+            : { v: 1 }),
+        display: view.display ?? {},
+        position: view.position ?? index,
+      }
+    }
+  )
+
   const plan: MaterializePlan = {
     startDate: options.startDate,
     goals: plannedGoals,
@@ -562,6 +621,9 @@ export function planMaterialization(
     dependencies: plannedDependencies,
     budgets: plannedBudgets,
     customFields: plannedCustomFields,
+    projectLabelIds,
+    pinnedResources: plannedPinnedResources,
+    defaultSavedViews: plannedSavedViews,
   }
   return { status: 'ok', plan, missing: collectMissing(missing) }
 }

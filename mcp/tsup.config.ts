@@ -13,7 +13,7 @@ export default defineConfig({
   platform: 'node',
   sourcemap: true,
   clean: true,
-  noExternal: ['@876/projects'],
+  noExternal: ['@876/projects', '@876/agent-runtime'],
   esbuildOptions(options) {
     options.conditions = [
       ...(options.conditions ?? []),

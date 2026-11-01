@@ -126,12 +126,14 @@ export async function getConfig(req: Request, res: Response) {
 }
 export async function saveConfig(req: Request, res: Response) {
   const p = configParams.parse(req.params)
+  const body = githubConfigInputSchema.parse(req.body)
   return sendProjectsResult(
     res,
     await service.saveConfig(
       p.organizationId,
       p.projectId,
-      githubConfigInputSchema.parse(req.body)
+      body,
+      actor(res, body.actorUserId)
     )
   )
 }

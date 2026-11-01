@@ -1,5 +1,6 @@
 export * from './issues.routes.js'
 export * from './issues.service.js'
+export * from './issues.integration.js'
 export * from './issues.schemas.js'
 export * from './issues.serializers.js'
 export {
@@ -20,6 +21,8 @@ export {
   summarizeLinks,
   updateDependency,
 } from './issue-links.service.js'
+
+export { openBlockedProjectIssuesWhere } from './issue-filter-query.js'
 
 export type { IssueActor } from './issue-authorization.js'
 export type { IssueStatusCategory } from './issue-lifecycle.js'

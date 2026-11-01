@@ -14,7 +14,7 @@
  * match a catalog entry and the snapshot column is still null). Unknown
  * historical attribution stays null — never guessed.
  *
- * Usage: `pnpm exec tsx -C react-server scripts/backfill-execution-reports.ts [--apply]`
+ * Usage: `pnpm exec tsx -C react-server -C projects-source src/server/scripts/backfill-execution-reports.ts [--apply]`
  * Default is a dry run that prints the audit summary and writes nothing.
  */
 import {

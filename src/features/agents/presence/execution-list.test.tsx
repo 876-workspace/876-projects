@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { WorkerRow } from './execution-list'
+import { EarlierAgents, LiveWorkers, WorkerRow } from './execution-list'
 import type { PresenceExecution } from './types'
 
 function worker(depth: number): PresenceExecution {
@@ -163,5 +163,165 @@ describe('WorkerRow activity line', () => {
       <WorkerRow execution={{ ...live, activity: null }} depth={1} now={190} />
     )
     expect(screen.queryByTestId('agent-current-task')).not.toBeInTheDocument()
+  })
+})
+
+describe('LiveWorkers grouping, counts and order', () => {
+  it('orders live first, then needs attention, then done, with truthful counts', () => {
+    const live = {
+      ...worker(1),
+      id: 'w-live',
+      title: 'Live worker',
+      state: 'live' as const,
+      live: true,
+    }
+    const attention = {
+      ...worker(1),
+      id: 'w-attn',
+      title: 'Attention worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      endReason: { reason: 'usage-limit' as const, detail: 'Quota hit' },
+      finishedAt: 10,
+    }
+    const done = {
+      ...worker(1),
+      id: 'w-done',
+      title: 'Done worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'completed' as const,
+      report: { title: 'Final Report', status: 'final' },
+      taskCounts: { total: 1, completed: 1, inProgress: 0 },
+      finishedAt: 10,
+    }
+    const quiet = {
+      ...worker(1),
+      id: 'w-quiet',
+      title: 'Quiet worker',
+      state: 'ended' as const,
+      live: false,
+      startedAt: 90,
+      finishedAt: 100,
+      outcome: null,
+    }
+
+    render(
+      <LiveWorkers
+        executions={[done, quiet, live, attention]}
+        now={100}
+      />
+    )
+
+    // Truthful header count: quiet row excluded from live workers
+    expect(
+      screen.getByText(/1 agent running · 1 need attention · 1 done/)
+    ).toBeInTheDocument()
+
+    // Order check: live, attention, done
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Live worker')
+    expect(items[1]).toHaveTextContent('Attention worker')
+    expect(items[2]).toHaveTextContent('Done worker')
+    expect(screen.queryByText('Quiet worker')).toBeNull()
+  })
+})
+
+describe('EarlierAgents disclosure and expansion', () => {
+  it('collapses stopped early and superseded rows into one disclosure and expands in place', () => {
+    const stopped = {
+      ...worker(1),
+      id: 'w-stopped',
+      title: 'Stopped worker',
+      state: 'ended' as const,
+      live: false,
+      startedAt: 90,
+      finishedAt: 100,
+      outcome: null,
+    }
+    const superseded = {
+      ...worker(1),
+      id: 'w-superseded',
+      title: 'Replaced worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      supersededBy: 'w-newer',
+      finishedAt: 95,
+    }
+
+    render(
+      <EarlierAgents
+        executions={[stopped, superseded]}
+        now={100}
+      />
+    )
+
+    const disclosure = screen.getByRole('button', {
+      name: /2 earlier or stopped/i,
+    })
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(disclosure).toHaveClass('min-h-11')
+
+    // Clicking expands in place
+    fireEvent.click(disclosure)
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Stopped worker')).toBeInTheDocument()
+    expect(screen.getByText('Replaced worker')).toBeInTheDocument()
+  })
+})
+
+describe('WorkerRow failure reason tap target', () => {
+  it('reveals failure reason and actionable hint without raw logs on tap', () => {
+    const failedWorker = {
+      ...worker(1),
+      id: 'w-failed',
+      title: 'Quota worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      endReason: {
+        reason: 'usage-limit' as const,
+        detail: 'Exceeded model quota',
+      },
+      finishedAt: 10,
+    }
+
+    render(<WorkerRow execution={failedWorker} depth={1} now={100} />)
+
+    const whyBtn = screen.getByRole('button', { name: 'Why?' })
+    expect(whyBtn).toHaveClass('min-h-11')
+    expect(whyBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('failure-reason')).toBeNull()
+
+    fireEvent.click(whyBtn)
+    expect(whyBtn).toHaveAttribute('aria-expanded', 'true')
+    const failureSection = screen.getByTestId('failure-reason')
+    expect(failureSection).toHaveTextContent('Exceeded model quota')
+    expect(failureSection).toHaveTextContent(/Resume or retry/i)
+  })
+})
+
+describe('Accessibility and tap targets', () => {
+  it('provides 44px tap targets, a11y labels, and status not by colour alone', () => {
+    const live = {
+      ...worker(1),
+      id: 'w-live',
+      title: 'Live worker',
+      state: 'live' as const,
+      live: true,
+    }
+    render(<WorkerRow execution={live} depth={1} now={100} />)
+
+    // Status element carries plain-language text label and icon, not color alone
+    const statusElem = screen.getByTestId('row-status')
+    expect(statusElem).toHaveTextContent('Working')
+    expect(statusElem.querySelector('svg')).toBeInTheDocument()
+
+    // Elapsed time has accessible time tag and label
+    const elapsed = screen.getByTestId('row-elapsed')
+    expect(elapsed).toHaveAttribute('aria-label')
   })
 })

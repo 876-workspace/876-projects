@@ -938,3 +938,37 @@ describe('tracking v2 requirement evaluation', () => {
     expect(kinds(pinned).get('reconciliation')).toBe('pending')
   })
 })
+
+describe('external GitHub evidence', () => {
+  const required = {
+    trackingMode: 'standard' as const,
+    planPolicy: 'off' as const,
+    reportPolicy: 'none' as const,
+    verificationPolicy: 'required' as const,
+  }
+  it.each(['passed', 'failed'])(
+    'is not verification for the gate when %s',
+    (status) => {
+      const snapshot = state({
+        policy: required,
+        checks: [{ id: 'gh', status, evidenceProvenance: 'external' }],
+      })
+      expect(verificationOutcome(snapshot)).toBe('required-missing')
+      expect(
+        resolveResultCompletionBlockers(snapshot, 'completed').map(
+          (b) => b.kind
+        )
+      ).toContain('checks')
+    }
+  )
+  it('does not hide 876 proof recorded beside it', () => {
+    const snapshot = state({
+      policy: required,
+      checks: [
+        { id: 'gh', status: 'failed', evidenceProvenance: 'external' },
+        { id: 'v', status: 'passed', evidenceProvenance: 'manual' },
+      ],
+    })
+    expect(verificationOutcome(snapshot)).toBe('passed')
+  })
+})

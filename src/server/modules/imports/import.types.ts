@@ -8,10 +8,30 @@ export type ImportWorkItem = {
   projectId?: string | null
   projectKey?: string | null
   goalId?: string | null
+  /** Find-or-create a Goal by name in the target Project at commit. */
+  goalName?: string | null
   estimate?: number | null
   dueDate?: number | null
   labels?: string[] | null
   externalRef?: string | null
+  githubIssueId?: string | null
+  githubIssueNumber?: number | null
+  githubIssueUrl?: string | null
+  repositoryId?: string | null
+  milestoneTitle?: string | null
+  comments?: Array<{
+    githubCommentId: string
+    body: string
+    authorGithubUserId?: string | null
+    createdAt?: number | null
+  }> | null
+  /** GitHub account id and login are carried separately: only the id resolves a user. */
+  /** Non-blocking per-row report entries. */
+  warnings?: string[] | null
+  unmappedAssignees?: Array<{
+    githubUserId: string | null
+    login: string | null
+  }> | null
 }
 
 export type ImportTimeEntry = {
@@ -51,9 +71,11 @@ export const IMPORT_SOURCES = [
   'csv',
   'jira-csv',
   'jira-json',
+  'linear-csv',
   'trello-json',
   'asana-csv',
   'zoho-csv',
+  'github-issues',
 ] as const
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]

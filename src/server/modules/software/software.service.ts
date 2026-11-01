@@ -521,14 +521,30 @@ export async function detail(
   const found = await get(organizationId, projectRef, entityRef)
   if (found.error) return found
   const entity = found.data
-  const [relations, links, bindings] = await Promise.all([
+  const [relations, links, bindings, docs] = await Promise.all([
     repository.listRelations(scope.tenantId, entity.id),
     repository.listLinks(scope.tenantId, entity.id),
     repository.listBindings(scope.tenantId, scope.projectId, entity.id),
+    repository.listEntityDocs(
+      scope.tenantId,
+      scope.projectId,
+      entity.id,
+      entity.docPageId
+    ),
   ])
+  const linkTitles = await repository.resolveLinkTitles(
+    scope.tenantId,
+    scope.projectId,
+    links
+  )
   return {
     data: {
       entity,
+      docs: docs.map((page) => ({
+        id: page.id,
+        key: page.key,
+        title: page.title,
+      })),
       relations: relations.map((relation) => ({
         id: relation.id,
         fromEntityId: relation.fromEntityId,
@@ -543,6 +559,13 @@ export async function detail(
       })),
       links: links.map((link) => ({
         ...link,
+        // A link a person created is confirmed; one an agent recorded stays
+        // inferred until a person creates or reviews it.
+        verificationState:
+          link.createdByUserId !== null && link.createdByExecutionId === null
+            ? ('confirmed' as const)
+            : ('inferred' as const),
+        title: linkTitles.get(`${link.subjectType}:${link.subjectId}`) ?? null,
         createdAt: Number(link.createdAt),
       })),
       bindings: bindings.map((link) => ({

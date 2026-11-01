@@ -27,7 +27,28 @@ export const projectStatusSchema = z.enum([
   'canceled',
 ])
 
-export const projectHealthSchema = z.enum(['on-track', 'at-risk', 'off-track'])
+export const projectHealthSchema = z.enum([
+  'no-signal',
+  'on-track',
+  'at-risk',
+  'off-track',
+])
+
+export const projectPrioritySchema = z.enum([
+  'none',
+  'low',
+  'medium',
+  'high',
+  'urgent',
+])
+
+export const datePrecisionSchema = z.enum([
+  'year',
+  'half',
+  'quarter',
+  'month',
+  'day',
+])
 
 export const projectMemberRoleSchema = z.enum(['lead', 'member', 'viewer'])
 
@@ -54,8 +75,12 @@ export const createProjectBodySchema = z.strictObject({
   leadUserId: z.string().trim().nullable().optional(),
   status: projectStatusSchema.optional(),
   health: projectHealthSchema.optional(),
+  priority: projectPrioritySchema.optional(),
+  updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
+  startDatePrecision: datePrecisionSchema.optional(),
+  targetDatePrecision: datePrecisionSchema.optional(),
   customerId: z.string().trim().nullable().optional(),
   defaultWorkItemTypeId: z.string().trim().min(1).nullable().optional(),
   position: z.number().int().optional(),
@@ -66,14 +91,20 @@ export const updateProjectBodySchema = z
     identity: manualProjectIdentitySchema.nullable().optional(),
     identityObservation: projectIdentityObservationSchema.optional(),
     refreshIdentity: z.literal(true).optional(),
+    expectedRevision: z.number().int().min(0).optional(),
+    archived: z.boolean().optional(),
     name: z.string().trim().min(1).max(120).optional(),
     key: z.string().trim().optional(),
     description: z.string().trim().nullable().optional(),
     leadUserId: z.string().trim().nullable().optional(),
     status: projectStatusSchema.optional(),
     health: projectHealthSchema.optional(),
+    priority: projectPrioritySchema.optional(),
+    updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),
+    startDatePrecision: datePrecisionSchema.optional(),
+    targetDatePrecision: datePrecisionSchema.optional(),
     customerId: z.string().trim().nullable().optional(),
     defaultWorkItemTypeId: z.string().trim().min(1).nullable().optional(),
     position: z.number().int().optional(),
@@ -87,7 +118,26 @@ export const addMemberBodySchema = z.strictObject({
   role: projectMemberRoleSchema.optional(),
 })
 
+export const projectLabelsBodySchema = z.strictObject({
+  labelIds: z.array(z.string().trim().min(1)).max(50),
+  expectedRevision: z.number().int().nonnegative().optional(),
+})
+
+export const progressParamsSchema = projectParamsSchema.extend({
+  dimension: z.enum(['work', 'runs', 'verification', 'documentation']),
+})
+
+export const progressDrilldownQuerySchema = z.strictObject({
+  bucket: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+})
+
+export const progressHistoryQuerySchema = z.strictObject({
+  days: z.coerce.number().int().min(1).max(180).optional(),
+})
+
 export type ProjectStatus = z.infer<typeof projectStatusSchema>
+export type ProjectPriority = z.infer<typeof projectPrioritySchema>
 export type ProjectHealth = z.infer<typeof projectHealthSchema>
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>

@@ -1,0 +1,275 @@
+import type { Request, Response } from 'express'
+
+import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import { getSessionUserId } from '../../http/session-auth.js'
+import type { ProjectActor } from '../projects/project-activity.js'
+import * as links from './initiative-projects.service.js'
+import * as rollups from './initiative-rollup.service.js'
+import {
+  attachProjectBodySchema,
+  createInitiativeBodySchema,
+  createInitiativeProjectBodySchema,
+  initiativeLabelsBodySchema,
+  initiativeParamsSchema,
+  initiativeProjectParamsSchema,
+  listChildrenQuerySchema,
+  listInitiativesQuerySchema,
+  organizationParamsSchema,
+  projectInitiativesParamsSchema,
+  reorderProjectsBodySchema,
+  reparentInitiativeBodySchema,
+  rollupBatchQuerySchema,
+  updateInitiativeBodySchema,
+} from './initiatives.schemas.js'
+import * as service from './initiatives.service.js'
+
+/** Session Users act as themselves; trusted callers may attest an agent or system actor. */
+function actorOf(req: Request, res: Response): ProjectActor {
+  const userId = getSessionUserId(res)
+  if (userId) return { type: 'user', id: userId }
+  const type = req.header('x-issue-actor-type')
+  if (type === 'agent' || type === 'system')
+    return { type, id: req.header('x-issue-actor-id')?.trim() || null }
+  return { type: 'system', id: null }
+}
+
+const base = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/initiatives`
+
+export async function list(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listInitiativesQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.list(params.organizationId, query),
+    base(params.organizationId)
+  )
+}
+
+export async function create(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = createInitiativeBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.create(params.organizationId, body, actorOf(req, res)),
+    201
+  )
+}
+
+export async function retrieve(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieve(params.organizationId, params.initiativeId)
+  )
+}
+
+export async function update(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = updateInitiativeBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.update(
+      params.organizationId,
+      params.initiativeId,
+      body,
+      actorOf(req, res)
+    )
+  )
+}
+
+export async function remove(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.remove(
+      params.organizationId,
+      params.initiativeId,
+      actorOf(req, res)
+    )
+  )
+}
+
+export async function reparent(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = reparentInitiativeBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.reparent(
+      params.organizationId,
+      params.initiativeId,
+      body.parentInitiativeId,
+      actorOf(req, res)
+    )
+  )
+}
+
+export async function listChildren(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const query = listChildrenQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listChildren(
+      params.organizationId,
+      params.initiativeId,
+      query
+    ),
+    `${base(params.organizationId)}/${params.initiativeId}/children`
+  )
+}
+
+export async function retrieveRollup(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await rollups.retrieveRollup(params.organizationId, params.initiativeId)
+  )
+}
+
+export async function listRollups(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = rollupBatchQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await rollups.listRollups(params.organizationId, query.ids),
+    `${base(params.organizationId)}/rollups`
+  )
+}
+
+export async function listProjects(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const query = listChildrenQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await links.listProjects(params.organizationId, params.initiativeId, query),
+    `${base(params.organizationId)}/${params.initiativeId}/projects`
+  )
+}
+
+export async function attachProject(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = attachProjectBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await links.attachProject(
+      params.organizationId,
+      params.initiativeId,
+      body,
+      actorOf(req, res)
+    ),
+    201
+  )
+}
+
+export async function detachProject(req: Request, res: Response) {
+  const params = initiativeProjectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await links.detachProject(
+      params.organizationId,
+      params.initiativeId,
+      params.projectId,
+      actorOf(req, res)
+    )
+  )
+}
+
+export async function reorderProjects(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = reorderProjectsBodySchema.parse(req.body)
+  return sendProjectsList(
+    res,
+    await links.reorderProjects(
+      params.organizationId,
+      params.initiativeId,
+      body.projectIds
+    ),
+    `${base(params.organizationId)}/${params.initiativeId}/projects`
+  )
+}
+
+export async function createProject(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = createInitiativeProjectBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await links.createProject(
+      params.organizationId,
+      params.initiativeId,
+      body,
+      actorOf(req, res)
+    ),
+    201
+  )
+}
+
+export async function listProjectInitiatives(req: Request, res: Response) {
+  const params = projectInitiativesParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await links.listInitiativesOfProject(
+      params.organizationId,
+      params.projectId
+    ),
+    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/initiatives`
+  )
+}
+
+export async function listLabels(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const result = await service.listLabels(
+    params.organizationId,
+    params.initiativeId
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  const { labels, total } = result.data
+  return sendProjectsList(
+    res,
+    {
+      data: {
+        items: labels,
+        hasMore: total > labels.length,
+        totalCount: total,
+      },
+      error: null,
+    },
+    `${base(params.organizationId)}/${params.initiativeId}/labels`
+  )
+}
+
+export async function setLabels(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const body = initiativeLabelsBodySchema.parse(req.body)
+  const result = await service.setLabels(
+    params.organizationId,
+    params.initiativeId,
+    body.labelIds
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  return sendProjectsList(
+    res,
+    {
+      data: {
+        items: result.data,
+        hasMore: false,
+        totalCount: result.data.length,
+      },
+      error: null,
+    },
+    `${base(params.organizationId)}/${params.initiativeId}/labels`
+  )
+}
+
+export async function listActivity(req: Request, res: Response) {
+  const params = initiativeParamsSchema.parse(req.params)
+  const query = listChildrenQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listActivity(
+      params.organizationId,
+      params.initiativeId,
+      query
+    ),
+    `${base(params.organizationId)}/${params.initiativeId}/activity`
+  )
+}

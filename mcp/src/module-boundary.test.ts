@@ -33,6 +33,7 @@ import {
   handleRunsList,
 } from './handlers.js'
 import { handleGitHubIssueGet } from './github-tools.js'
+import { handleCodePullRequestGet } from './code-tools.js'
 
 const config: Config = {
   apiUrl: 'https://projects-api.test',
@@ -72,6 +73,11 @@ const families: Array<{
     name: 'integrations',
     handler: handleGitHubIssueGet as Handler,
     args: { issueId: 'ISS-1', externalLinkId: 'extwi_1' },
+  },
+  {
+    name: 'code',
+    handler: handleCodePullRequestGet as Handler,
+    args: { issueId: 'ISS-1' },
   },
   { name: 'custom-data', handler: handleCustomModulesList, args: {} },
 ]

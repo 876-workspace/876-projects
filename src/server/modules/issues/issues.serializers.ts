@@ -1,3 +1,4 @@
+import { formatBranchName } from '@876/projects/branch-name'
 import type { ExternalTrackingReference } from '@876/projects/external-work-items'
 import {
   fromDbUnixSeconds,
@@ -38,6 +39,7 @@ export type IssueRow = {
   goalId: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority: string
   assigneeUserId: string | null
   creatorUserId: string | null
@@ -56,6 +58,7 @@ export type IssueRow = {
   archivedAt?: bigint | number | null
   creatorActorType?: string
   creatorActorId?: string | null
+  descriptionProvenance?: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -86,6 +89,8 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  /** Present on single-Issue reads: the branch name in the project's configured format. */
+  branchName?: string
   externalWorkItems?: ExternalTrackingReference[]
   object: 'projects.issue'
   id: string
@@ -106,6 +111,7 @@ export type SerializedIssue = {
   goal: SerializedGoal | null
   taskListId: string | null
   cycleId: string | null
+  releaseId: string | null
   customFields: SerializedCustomFieldValue[]
   priority: string
   assigneeUserId: string | null
@@ -130,6 +136,7 @@ export type SerializedIssue = {
   archivedAt: number | null
   creatorActorType: string
   creatorActorId: string | null
+  descriptionProvenance: 'untrusted-external' | null
   createdAt: number
   updatedAt: number
 }
@@ -168,6 +175,8 @@ export function serializeIssue(
     blocked?: boolean
     relationCount?: number
     dependencyCount?: number
+    /** The project's branch format; when set, the Issue carries its branch name. */
+    branchFormat?: string
   }
 ): SerializedIssue {
   const projectKey = options?.projectKey ?? row.project?.key ?? ''
@@ -185,6 +194,15 @@ export function serializeIssue(
 
   return {
     object: 'projects.issue',
+    ...(options?.branchFormat !== undefined
+      ? {
+          branchName: formatBranchName({
+            identifier: row.identifier,
+            title: row.title,
+            template: options.branchFormat,
+          }),
+        }
+      : {}),
     ...(row.externalWorkItems
       ? {
           externalWorkItems: row.externalWorkItems.map((link) => ({
@@ -215,6 +233,7 @@ export function serializeIssue(
     goal: options?.goal ?? null,
     taskListId: row.taskListId ?? null,
     cycleId: row.cycleId ?? null,
+    releaseId: row.releaseId ?? null,
     customFields: options?.customFields ?? [],
     priority: row.priority,
     assigneeUserId: row.assigneeUserId,
@@ -240,6 +259,10 @@ export function serializeIssue(
     creatorActorType:
       row.creatorActorType ?? (row.creatorUserId ? 'user' : 'system'),
     creatorActorId: row.creatorActorId ?? row.creatorUserId,
+    descriptionProvenance:
+      row.descriptionProvenance === 'untrusted-external'
+        ? 'untrusted-external'
+        : null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

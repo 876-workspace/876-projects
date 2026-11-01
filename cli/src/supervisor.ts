@@ -8,6 +8,7 @@ import {
   resolveLaunchProjectsConfig,
 } from './projects.js'
 import { readCredentials } from './integration/credentials.js'
+import { formatEndReason } from '@876/projects/agent-end-reason'
 
 export type SupervisorPayload = {
   request: LaunchRequest
@@ -214,7 +215,8 @@ export async function runSupervisor(
     await projects.updateExecution(executionId, { status: 'running' })
     await projects.updateExecution(executionId, {
       status: 'failed',
-      terminationReason: bound.error,
+      terminationReason: formatEndReason('crashed', bound.error),
+      outcome: 'failed',
       finishedAt: Math.floor(Date.now() / 1000),
     })
     heartbeat()
@@ -264,7 +266,9 @@ export async function runSupervisor(
     }
     poll = setTimeout(() => void check(), 1000)
   }
+  let startupTimedOut = false
   const timer = setTimeout(() => {
+    startupTimedOut = !reported
     report({
       ok: false,
       executionId,
@@ -281,6 +285,7 @@ export async function runSupervisor(
   }, payload.startupTimeoutMs)
   const outcome = await launchAgent(host, payload.request, {
     projects,
+    supervised: { startupTimedOut: () => startupTimedOut },
     onSpawn(pid, spawnedExecutionId) {
       executionId = spawnedExecutionId ?? executionId
       workerPid = pid
@@ -298,7 +303,11 @@ export async function runSupervisor(
     await projects.updateExecution(prepared.executionId, { status: 'running' })
     await projects.updateExecution(prepared.executionId, {
       status: 'failed',
-      terminationReason: outcome.error ?? 'Worker failed preflight.',
+      terminationReason: formatEndReason(
+        'crashed',
+        outcome.error ?? 'Worker failed preflight.'
+      ),
+      outcome: 'failed',
       finishedAt: Math.floor(Date.now() / 1000),
     })
   }

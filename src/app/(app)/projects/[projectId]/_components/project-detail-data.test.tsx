@@ -6,7 +6,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 const mocks = vi.hoisted(() => ({
-  retrieve: vi.fn(),
+  overview: vi.fn(),
+  history: vi.fn(),
+  listUpdates: vi.fn(),
+  listPins: vi.fn(),
   listIssues: vi.fn(),
   listFields: vi.fn(),
   listFollowers: vi.fn(),
@@ -15,7 +18,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
-    projects: { retrieve: mocks.retrieve },
+    projects: {
+      overview: mocks.overview,
+      progress: { history: mocks.history },
+    },
+    statusUpdates: { list: mocks.listUpdates },
+    resourcePins: { list: mocks.listPins },
     issues: { list: mocks.listIssues },
     projectCustomFields: { list: mocks.listFields },
     followers: { list: mocks.listFollowers },
@@ -38,6 +46,19 @@ vi.mock('@/features/projects/components/attachments-data', () => ({
   AttachmentsData: () => <div>Attachments</div>,
 }))
 
+vi.mock('@/features/projects/overview/project-overview', () => ({
+  ProjectOverview: (props: {
+    project: { name: string }
+    canEdit: boolean
+    drafts: unknown[]
+  }) => (
+    <div>
+      Overview {props.project.name} edit={String(props.canEdit)} drafts=
+      {props.drafts.length}
+    </div>
+  ),
+}))
+
 vi.mock('./project-tabs.js', () => ({
   ProjectTabsData: () => <div>Project tabs</div>,
 }))
@@ -57,6 +78,10 @@ const PROJECT = {
   health: 'on-track',
   leadUserId: 'user_1',
   leadMembershipId: null,
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   memberCount: 3,
   customerId: null,
   startDate: null,
@@ -96,64 +121,71 @@ const ISSUES = [
   },
 ]
 
+const OVERVIEW = {
+  project: PROJECT,
+  teams: [],
+  labels: [],
+  progress: {},
+  recentActivity: [],
+  totals: {
+    teams: 0,
+    members: 0,
+    collaborators: 0,
+    labels: 0,
+    initiatives: 0,
+    blockedIssues: 2,
+  },
+}
+
+async function render(canEdit: boolean) {
+  return renderToStaticMarkup(
+    await ProjectDetailData({
+      orgId: 'org_1',
+      userId: 'user_1',
+      projectId: 'project_1',
+      canEdit,
+      roleKeys: [],
+    })
+  )
+}
+
 describe('ProjectDetailData', () => {
   beforeEach(() => {
-    mocks.retrieve.mockResolvedValue({ data: PROJECT, error: null })
+    vi.clearAllMocks()
+    mocks.overview.mockResolvedValue({ data: OVERVIEW, error: null })
+    mocks.history.mockResolvedValue({ data: null, error: null })
+    mocks.listUpdates.mockResolvedValue({ data: { data: [] }, error: null })
+    mocks.listPins.mockResolvedValue({ data: { data: [] }, error: null })
     mocks.listIssues.mockResolvedValue({
       data: { data: ISSUES, total_count: 2, has_more: false },
       error: null,
     })
     mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
-    mocks.listFollowers.mockResolvedValue({
-      data: { data: [] },
-      error: null,
-    })
     mocks.memberLabels.mockResolvedValue({ labels: {}, error: null })
   })
 
-  it('renders the header, rail facts, and work counts', async () => {
-    const markup = renderToStaticMarkup(
-      await ProjectDetailData({
-        orgId: 'org_1',
-        userId: 'user_1',
-        projectId: 'project_1',
-        canEdit: true,
-        roleKeys: [],
-      })
-    )
-
-    expect(markup).toContain('Alpha')
-    expect(markup).toContain('/projects')
-    expect(markup).toContain('Active')
-    expect(markup).toContain('On track')
-    expect(markup).toContain('1 of 2 complete')
-    expect(markup).toContain('ALP-1')
+  it('renders the overview dashboard from the overview payload', async () => {
+    const markup = await render(true)
+    expect(markup).toContain('Overview Alpha')
     expect(markup).toContain('Work breakdown')
     expect(markup).toContain('Attachments')
-    expect(markup).toContain('projects-card')
+    expect(markup).toContain('Project tabs')
   })
 
-  it('shows edit actions only when the viewer can edit', async () => {
-    const editable = renderToStaticMarkup(
-      await ProjectDetailData({
-        orgId: 'org_1',
-        userId: 'user_1',
-        projectId: 'project_1',
-        canEdit: true,
-        roleKeys: [],
-      })
-    )
-    const readonly = renderToStaticMarkup(
-      await ProjectDetailData({
-        orgId: 'org_1',
-        userId: 'user_1',
-        projectId: 'project_1',
-        canEdit: false,
-        roleKeys: [],
-      })
-    )
+  it('loads agent drafts only for viewers who can edit', async () => {
+    await render(false)
+    expect(mocks.listUpdates).toHaveBeenCalledTimes(1)
+    await render(true)
+    expect(mocks.listUpdates).toHaveBeenCalledWith('org_1', 'project_1', {
+      drafts: true,
+    })
+  })
 
-    expect(editable).toContain('More project actions')
-    expect(readonly).not.toContain('More project actions')
+  it('shows a notice when the overview cannot load', async () => {
+    mocks.overview.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/x', message: 'Boom' },
+    })
+    expect(await render(true)).toContain('Boom')
   })
 })

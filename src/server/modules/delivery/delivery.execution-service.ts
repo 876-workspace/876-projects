@@ -16,7 +16,11 @@ import {
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
-import { assertSemanticGateProvenance } from '@876/projects/runtime/trust'
+import {
+  assertSemanticGateProvenance,
+  isExternalProvenance,
+} from '@876/projects/runtime/trust'
+import { sanitizeTerminationReason } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -270,6 +274,32 @@ export async function listExecutions(
   const executions = rows.map(serializeExecution)
   await decorateExecutionAttribution(organizationId, executions)
   return { data: executions, error: null }
+}
+
+/**
+ * Issue ids assigned to executions of a Run, read straight from rows.
+ * Worker authorization only needs ids; it must not depend on every
+ * execution row passing full response serialization, because one row that
+ * fails `executionSchema` would otherwise reject every delegated read in the
+ * Run as `projects/invalid-request` (ZodError reaching the error handler).
+ */
+export async function listRunAssignedIssueIds(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<string[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const rows = await repository.listExecutionsByRun(tenantId, run.data.id)
+  return {
+    data: rows.flatMap((row) =>
+      row.assignedIssueId ? [row.assignedIssueId] : []
+    ),
+    error: null,
+  }
 }
 
 export async function createExecution(
@@ -728,7 +758,15 @@ export async function updateExecution(
       ),
       ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
       ...(body.terminationReason !== undefined
-        ? { terminationReason: body.terminationReason }
+        ? {
+            terminationReason: sanitizeTerminationReason(
+              body.terminationReason
+            ),
+          }
+        : {}),
+      // The worker's own session_end wins: never overwrite a recorded outcome.
+      ...(body.outcome !== undefined && !existing.sessionOutcome
+        ? { sessionOutcome: body.outcome }
         : {}),
       updatedAt: timestamp,
     },
@@ -1079,6 +1117,18 @@ export async function updateCheck(
   }
   const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
   if (!provenance.ok)
+    return {
+      data: null,
+      error: getError('projects/verification-provenance-invalid'),
+    }
+  // GitHub evidence is owned by the provider sync. This API can neither move
+  // its status nor relabel it as 876 proof.
+  if (
+    isExternalProvenance(existing.evidenceProvenance) &&
+    ((body.status !== undefined && body.status !== existing.status) ||
+      (body.evidenceProvenance !== undefined &&
+        body.evidenceProvenance !== existing.evidenceProvenance))
+  )
     return {
       data: null,
       error: getError('projects/verification-provenance-invalid'),

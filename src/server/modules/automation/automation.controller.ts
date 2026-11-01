@@ -13,6 +13,7 @@ import {
   listNotificationsQuerySchema,
   notificationParamsSchema,
   organizationParamsSchema,
+  previewRuleBodySchema,
   ruleParamsSchema,
   testRuleBodySchema,
   updateRuleBodySchema,
@@ -78,6 +79,15 @@ export async function testRule(req: Request, res: Response) {
   const body = testRuleWithScopeSchema.parse(req.body)
   const result = await service.testRule(params.organizationId, params.id, body)
   return sendProjectsResult(res, result)
+}
+
+export async function previewRules(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = previewRuleBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.previewRuleSelection(params.organizationId, body)
+  )
 }
 
 export async function listNotifications(req: Request, res: Response) {

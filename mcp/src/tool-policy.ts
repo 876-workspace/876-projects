@@ -92,6 +92,11 @@ function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  code_pull_request_get: withAgent(read('issue.read')),
+  code_branch_name_get: withAgent(read('issue.read')),
+  github_repositories_list: withAgent(read('projects.read')),
+  code_branch_create: orchestratorWrite('issue.update', 'Issue branch'),
+  code_reconcile: orchestratorWrite('run.update', 'Pull request'),
   agent_routing_get: orchestratorRead('execution.delegate'),
   agent_routing_config: orchestratorWrite(
     'policy.manage',
@@ -277,6 +282,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   workspace_get: orchestratorRead('projects.read'),
   projects_list: orchestratorRead('projects.read'),
   project_get: orchestratorRead('projects.read'),
+  project_overview_get: orchestratorRead('projects.read'),
   issues_list: withAgent(orchestratorRead('issue.read')),
   issue_dependencies_list: orchestratorRead('issue.read'),
   plans_list: orchestratorRead('documentation.read'),
@@ -314,6 +320,39 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'run.reconcile.self',
     'authorize args.projectId and args.input.runId against the grant',
     MINIMAL_PROFILES
+  ),
+  initiatives_list: read('projects.read', ['agent', 'orchestrator']),
+  initiative_get: read('projects.read', ['agent', 'orchestrator']),
+  initiative_create: orchestratorWrite('goal.manage', undefined),
+  initiative_update: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_project_attach: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_project_detach: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_update_create: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  project_update_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_draft_context: read('projects.read', [
+    'agent',
+    'orchestrator',
+  ]),
+  project_resources_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
+  ),
+  project_resource_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
   ),
   goal_create: orchestratorWrite('goal.manage'),
   goal_update: orchestratorWrite('goal.manage'),

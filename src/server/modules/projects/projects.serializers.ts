@@ -24,8 +24,13 @@ export type ProjectRow = {
   leadMembershipId: string | null
   status: string
   health: string
+  priority: string
+  updateCadence?: string | null
   startDate: bigint | number | null
   targetDate: bigint | number | null
+  startDatePrecision: string
+  targetDatePrecision: string
+  revision: number
   nextIssueNumber: number
   customerId: string | null
   defaultWorkItemTypeId: string | null
@@ -59,8 +64,15 @@ export type SerializedProject = {
   leadMembershipId: string | null
   status: string
   health: string
+  priority: string
+  updateCadence: string
+  updateStale: boolean
+  nextUpdateDue: number | null
   startDate: number | null
   targetDate: number | null
+  startDatePrecision: string
+  targetDatePrecision: string
+  revision: number
   nextIssueNumber: number
   customerId: string | null
   defaultWorkItemTypeId: string | null
@@ -96,7 +108,8 @@ export type SerializedProjectMemberTombstone = {
 export function serializeProject(
   row: ProjectRow,
   memberCount?: number,
-  customFields: SerializedProjectCustomFieldValue[] = []
+  customFields: SerializedProjectCustomFieldValue[] = [],
+  cadenceState?: { updateStale: boolean; nextUpdateDue: number | null }
 ): SerializedProject {
   const count =
     memberCount !== undefined ? memberCount : (row._count?.members ?? 0)
@@ -121,8 +134,15 @@ export function serializeProject(
     leadMembershipId: row.leadMembershipId,
     status: row.status,
     health: row.health,
+    priority: row.priority,
+    updateCadence: row.updateCadence ?? 'off',
+    updateStale: cadenceState?.updateStale ?? false,
+    nextUpdateDue: cadenceState?.nextUpdateDue ?? null,
     startDate: nullableFromDbUnixSeconds(row.startDate),
     targetDate: nullableFromDbUnixSeconds(row.targetDate),
+    startDatePrecision: row.startDatePrecision,
+    targetDatePrecision: row.targetDatePrecision,
+    revision: row.revision,
     nextIssueNumber: row.nextIssueNumber,
     customerId: row.customerId,
     defaultWorkItemTypeId: row.defaultWorkItemTypeId,

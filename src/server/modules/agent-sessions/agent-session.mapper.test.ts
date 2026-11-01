@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  mapSession,
   sessionTree,
   titleCandidates,
   type SessionRow,
@@ -108,5 +109,38 @@ describe('sessionTree sibling names', () => {
       a: 'Shared brief',
       c: 'Shared brief',
     })
+  })
+})
+
+describe('mapSession endReason', () => {
+  const ended = (terminationReason: string | null) =>
+    mapSession(
+      row({
+        id: 'w',
+        finishedAt: 9n,
+        sessionOutcome: 'failed',
+        terminationReason,
+      }),
+      'root'
+    ).endReason
+
+  it('parses a recorded category and detail', () => {
+    expect(ended('usage-limit: Limit reached.')).toEqual({
+      reason: 'usage-limit',
+      detail: 'Limit reached.',
+    })
+    expect(ended('auto-ended: No server activity.')?.reason).toBe('auto-ended')
+  })
+  it('leaves old free-text and empty reasons as no reason', () => {
+    expect(ended(null)).toBeNull()
+    expect(ended('launch timeout after 5000ms')).toBeNull()
+  })
+  it('sanitizes and caps detail already stored on existing rows', () => {
+    const detail = ended(
+      `crashed: boom sk-abcdefghijklmnopqrstuvwxyz123456\nline two ${'x'.repeat(400)}`
+    )!.detail!
+    expect(detail).not.toContain('sk-abcdefghijklmnop')
+    expect(detail).not.toContain('\n')
+    expect(detail.length).toBeLessThanOrEqual(140)
   })
 })

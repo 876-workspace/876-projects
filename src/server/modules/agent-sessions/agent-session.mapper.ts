@@ -11,6 +11,7 @@ import {
   type AgentSessionReport,
   workNameCandidates,
 } from '@876/projects/contracts'
+import { parseEndReason } from '@876/projects/agent-end-reason'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
@@ -167,6 +168,7 @@ export function mapSession(
       : agentSessionState({ endedAt, startedAt, lastActivityAt }, now),
     progressStatus: progressStatus(row, now),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
+    endReason: parseEndReason(row.terminationReason),
     summary: row.reportSummary,
     note: row.sessionNote,
     ...(row.sessionActivityText &&

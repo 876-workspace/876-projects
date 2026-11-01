@@ -11,6 +11,9 @@ const db = vi.hoisted(() => ({
   collaboratorUpdate: vi.fn(),
   collaboratorUpdateMany: vi.fn(),
   collaboratorDelete: vi.fn(),
+  memberUpdateMany: vi.fn(),
+  memberUpsert: vi.fn(),
+  eventCreateMany: vi.fn(),
   transaction: vi.fn(),
 }))
 vi.mock('../teams.repository.js', () => ({
@@ -62,6 +65,14 @@ beforeEach(() => {
     id: 'p1',
     tenantId: 't1',
     leadMembershipId: null,
+    leadUserId: null,
+    status: 'active',
+    health: 'no-signal',
+    startDate: null,
+    targetDate: null,
+    startDatePrecision: 'day',
+    targetDatePrecision: 'day',
+    archivedAt: null,
   })
   db.projectUpdate.mockResolvedValue({})
   db.collaboratorUpsert.mockResolvedValue(row)
@@ -78,6 +89,11 @@ beforeEach(() => {
         update: db.collaboratorUpdate,
         updateMany: db.collaboratorUpdateMany,
       },
+      projectMember: {
+        updateMany: db.memberUpdateMany,
+        upsert: db.memberUpsert,
+      },
+      activityEvent: { createMany: db.eventCreateMany },
     })
   )
 })
@@ -88,7 +104,25 @@ describe('Project collaborators', () => {
     expect(result).toMatchObject({ membershipId: 'm2', role: 'lead' })
     expect(db.projectUpdate).toHaveBeenCalledWith({
       where: { id: 'p1' },
-      data: { leadMembershipId: 'm2' },
+      data: { leadUserId: 'u2', leadMembershipId: 'm2' },
+    })
+    expect(db.memberUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId_userId: { projectId: 'p1', userId: 'u2' } },
+        create: expect.objectContaining({ userId: 'u2', role: 'lead' }),
+      })
+    )
+    expect(db.eventCreateMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          tenantId: 't1',
+          entityType: 'project',
+          entityId: 'p1',
+          eventType: 'project.lead_changed',
+          actorType: 'user',
+          actorId: 'm1',
+        }),
+      ],
     })
     expect(db.collaboratorUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -108,6 +142,7 @@ describe('Project collaborators', () => {
       id: 'p1',
       tenantId: 't1',
       leadMembershipId: 'm2',
+      leadUserId: 'u2',
     })
     await expect(service.remove(principal, 'p1', 'm2')).rejects.toMatchObject({
       code: 'projects/project-lead-collaborator-required',

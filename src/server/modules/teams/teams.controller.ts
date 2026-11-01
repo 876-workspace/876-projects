@@ -100,7 +100,9 @@ export function teamEndpoint(
       await handler(req, res)
     } catch (error) {
       if (error instanceof service.TeamOperationError)
-        return sendProjectsError(res, error.code)
+        return sendProjectsError(res, error.code, {
+          details: error.details,
+        })
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'

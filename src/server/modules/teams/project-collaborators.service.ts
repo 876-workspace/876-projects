@@ -3,6 +3,11 @@ import { TeamOperationError } from './teams.service.js'
 import type { HumanPrincipal } from '@876/projects/teams'
 import type { CoreTeamPerson } from '../../platform/team-identity.js'
 import { generateId } from '../../platform/ids.js'
+import {
+  recordProjectEvents,
+  diffProjectEvents,
+} from '../projects/project-activity.js'
+import { applyProjectLead } from '../projects/project-lead.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 
 function fail(
@@ -31,7 +36,19 @@ function serialize(row: {
 async function project(tenantId: string, projectId: string) {
   const row = await prisma.project.findFirst({
     where: { tenantId, id: projectId },
-    select: { id: true, tenantId: true, leadMembershipId: true },
+    select: {
+      id: true,
+      tenantId: true,
+      leadMembershipId: true,
+      leadUserId: true,
+      status: true,
+      health: true,
+      startDate: true,
+      targetDate: true,
+      startDatePrecision: true,
+      targetDatePrecision: true,
+      archivedAt: true,
+    },
   })
   if (!row) fail('projects/project-not-found')
   return row
@@ -42,6 +59,40 @@ function canManage(principal: HumanPrincipal) {
     principal.activeAppAssignment &&
     principal.permissions.includes('projects.edit')
   )
+}
+type Target = Awaited<ReturnType<typeof project>>
+async function changeLead(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  principal: HumanPrincipal,
+  target: Target,
+  lead: { userId: string; membershipId: string }
+) {
+  if (target.leadMembershipId === lead.membershipId) return
+  const createdAt = toDbUnixSeconds(nowUnixSeconds())
+  await applyProjectLead(tx, {
+    tenantId: principal.tenantId,
+    projectId: target.id,
+    lead,
+    createdAt,
+  })
+  await tx.project.update({
+    where: { id: target.id },
+    data: { revision: { increment: 1 }, updatedAt: createdAt },
+  })
+  await recordProjectEvents(tx, {
+    tenantId: principal.tenantId,
+    projectId: target.id,
+    actor: { type: 'user', id: principal.membershipId },
+    createdAt,
+    events: diffProjectEvents(target, {
+      ...target,
+      leadUserId: lead.userId,
+      leadMembershipId: lead.membershipId,
+    }).map((event) => ({
+      ...event,
+      metadata: { ...event.metadata, actorIdKind: 'membership' },
+    })),
+  })
 }
 export async function list(principal: HumanPrincipal, projectId: string) {
   const target = await project(principal.tenantId, projectId)
@@ -67,18 +118,9 @@ export async function add(
   const nextRole = target.leadMembershipId === membershipId ? 'lead' : role
   return prisma.$transaction(async (tx) => {
     if (role === 'lead') {
-      await tx.project.update({
-        where: { id: target.id },
-        data: { leadMembershipId: membershipId },
-      })
-      await tx.projectCollaborator.updateMany({
-        where: {
-          tenantId: principal.tenantId,
-          projectId: target.id,
-          role: 'lead',
-          membershipId: { not: membershipId },
-        },
-        data: { role: 'editor' },
+      await changeLead(tx, principal, target, {
+        userId: person.userId,
+        membershipId,
       })
     }
     const row = await tx.projectCollaborator.upsert({
@@ -100,30 +142,25 @@ export async function updateRole(
   principal: HumanPrincipal,
   projectId: string,
   membershipId: string,
-  role: string
+  role: string,
+  people: readonly CoreTeamPerson[]
 ) {
   if (!canManage(principal)) fail('projects/forbidden')
   const target = await project(principal.tenantId, projectId)
   if (target.leadMembershipId === membershipId && role !== 'lead')
     fail('projects/project-lead-collaborator-required')
+  const person = people.find((row) => row.membershipId === membershipId)
+  if (role === 'lead' && (!person || person.status !== 'active'))
+    fail('projects/forbidden')
   const existing = await prisma.projectCollaborator.findUnique({
     where: { projectId_membershipId: { projectId: target.id, membershipId } },
   })
   if (!existing) fail('projects/project-collaborator-not-found')
   return prisma.$transaction(async (tx) => {
     if (role === 'lead') {
-      await tx.project.update({
-        where: { id: target.id },
-        data: { leadMembershipId: membershipId },
-      })
-      await tx.projectCollaborator.updateMany({
-        where: {
-          tenantId: principal.tenantId,
-          projectId: target.id,
-          role: 'lead',
-          membershipId: { not: membershipId },
-        },
-        data: { role: 'editor' },
+      await changeLead(tx, principal, target, {
+        userId: person!.userId,
+        membershipId,
       })
     }
     return serialize(

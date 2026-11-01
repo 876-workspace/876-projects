@@ -192,7 +192,7 @@ describe('detached supervisor', () => {
       'child',
       expect.objectContaining({
         status: 'failed',
-        terminationReason: 'preflight failed',
+        terminationReason: 'crashed: preflight failed',
       })
     )
   })

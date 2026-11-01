@@ -11,9 +11,11 @@ import {
   type IssueTransaction,
 } from '../issues/index.js'
 import { appendOutboxEvent } from '../automation/index.js'
+import { recordEntityEvent } from '../projects/project-activity.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { withRunTransaction } from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
+import { EXTERNAL_EVIDENCE_PROVENANCE } from '@876/projects/runtime/trust'
 import { serializeRun, type RunRow } from './delivery.serializers.js'
 import {
   EXECUTION_STATUS_EVENTS,
@@ -197,7 +199,16 @@ export function withRunCompletionWrite<T>(
           const [checks, criteria, executions, steps, taskAttempts, policy] =
             await Promise.all([
               tx.verification.findMany({
-                where: { tenantId, runId },
+                where: {
+                  tenantId,
+                  runId,
+                  OR: [
+                    { evidenceProvenance: null },
+                    {
+                      evidenceProvenance: { not: EXTERNAL_EVIDENCE_PROVENANCE },
+                    },
+                  ],
+                },
                 select: { id: true, status: true },
               }),
               tx.issueAcceptanceCriterion.findMany({
@@ -454,6 +465,19 @@ export function withRunCompletionWrite<T>(
               waitReason: null,
               waitExpectedUntil: null,
             },
+          })
+          await recordEntityEvent(tx, {
+            tenantId,
+            entityType: 'run',
+            entityId: runId,
+            actor: patch?.humanUserId
+              ? { type: 'user', id: patch.humanUserId }
+              : { type: 'system', id: null },
+            createdAt: timestamp,
+            type: 'status_changed',
+            from: run.status,
+            to: 'completed',
+            metadata: { result: patch?.result ?? run.result ?? null },
           })
           const event = deliveryEventData(
             tenantId,

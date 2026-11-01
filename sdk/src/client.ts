@@ -8,6 +8,7 @@ import { createProjectTeamsResource } from './resources/project-teams.js'
 import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
 import { createGuidanceResource } from './resources/guidance.js'
+import { createCodeResource } from './resources/code.js'
 import { createExternalWorkItemsResource } from './resources/external-work-items.js'
 import { createSoftwareResource } from './resources/software.js'
 import { createDocsResource } from './resources/docs.js'
@@ -21,6 +22,7 @@ import { createCustomModulesResource } from './resources/custom-modules.js'
 import { createCustomFieldValuesResource } from './resources/custom-field-values.js'
 import { createIssuesResource } from './resources/issues.js'
 import { createIssueDependenciesResource } from './resources/issue-dependencies.js'
+import { createProjectDependenciesResource } from './resources/project-dependencies.js'
 import { createIssueRelationsResource } from './resources/issue-relations.js'
 import { createLabelsResource } from './resources/labels.js'
 import { createCapturesResource } from './resources/captures.js'
@@ -53,12 +55,17 @@ import { createAutomationRulesResource } from './resources/automation-rules.js'
 import { createActivityResource } from './resources/activity.js'
 import { createClientGrantsResource } from './resources/client-grants.js'
 import { createDiscussionsResource } from './resources/discussions.js'
+import { createResourcePinsResource } from './resources/resource-pins.js'
+import { createSavedViewsResource } from './resources/saved-views.js'
+import { createInitiativesResource } from './resources/initiatives.js'
+import { createStatusUpdatesResource } from './resources/status-updates.js'
 import { createFollowersResource } from './resources/followers.js'
 import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
 import { createWorkflowsResource } from './resources/workflows.js'
 import { createWorkItemTypesResource } from './resources/work-item-types.js'
+import { createReleasesResource } from './resources/releases.js'
 import { buildRuntime } from './runtime.js'
 import type { ClientOptions } from './types.js'
 
@@ -76,6 +83,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     guidance: createGuidanceResource(runtime),
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
+    projectDependencies: createProjectDependenciesResource(runtime),
     software: createSoftwareResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
@@ -86,6 +94,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     captures: createCapturesResource(runtime),
     developmentLinks: createDevelopmentLinksResource(runtime),
     externalWorkItems: createExternalWorkItemsResource(runtime),
+    code: createCodeResource(runtime),
     delivery: createDeliveryResource(runtime),
     runs: createDeliveryResource(runtime, 'runs'),
     agentSessions: createAgentSessionsResource(runtime),
@@ -101,6 +110,10 @@ export function create876ProjectsClient(options: ClientOptions) {
     followers: createFollowersResource(runtime),
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
+    initiatives: createInitiativesResource(runtime),
+    statusUpdates: createStatusUpdatesResource(runtime),
+    resourcePins: createResourcePinsResource(runtime),
+    savedViews: createSavedViewsResource(runtime),
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),
@@ -108,6 +121,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     goals: createGoalsResource(runtime),
     taskLists: createTaskListsResource(runtime),
     cycles: createCyclesResource(runtime),
+    releases: createReleasesResource(runtime),
     customFields: createCustomFieldsResource(runtime),
     customModules: createCustomModulesResource(runtime),
     customFieldValues: createCustomFieldValuesResource(runtime),

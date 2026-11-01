@@ -12,6 +12,12 @@ export type { IssueRunProjection } from './issue-delivery-projection.js'
 export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
+export * from './coordination.js'
+export * from './project-execution.js'
+export * from './project-reads.js'
+export * from './initiatives.js'
+export * from './resources/releases.js'
+export * from './types/software.js'
 export type {
   RunStatus,
   RunStrategy,
@@ -180,6 +186,10 @@ export {
   reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
+  projectDependencySchema,
+  projectDependencyListSchema,
+  projectDependencySummarySchema,
+  addProjectDependencyInputSchema,
   scheduleConstraintSchema,
   scheduleSuggestionSchema,
   GANTT_ZOOMS,
@@ -477,6 +487,10 @@ export type {
   IssueRelationList,
   IssueDependency,
   IssueDependencyView,
+  ProjectDependency,
+  ProjectDependencyList,
+  ProjectDependencySummary,
+  AddProjectDependencyInput,
   ScheduleConstraint,
   ScheduleSuggestion,
   GanttZoom,
@@ -747,8 +761,10 @@ export type {
   InstantiateTemplateInput,
   CloneProjectInput,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './plans.js'
+export { createProjectDependenciesResource } from './resources/project-dependencies.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'
 export * from './work-intake.js'

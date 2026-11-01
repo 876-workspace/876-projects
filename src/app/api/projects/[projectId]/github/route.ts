@@ -26,7 +26,10 @@ export async function PUT(
   const result = await projects.externalWorkItems.setConfig(
     auth.orgId,
     p.projectId,
-    parsed.data
+    {
+      ...parsed.data,
+      actorUserId: auth.userId,
+    }
   )
   if (result.error)
     return apiJson(

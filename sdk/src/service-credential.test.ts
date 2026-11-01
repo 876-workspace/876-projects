@@ -21,6 +21,10 @@ const sampleProject = {
   leadMembershipId: null,
   status: 'active',
   health: 'on-track',
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   startDate: 1680000000,
   targetDate: 1700000000,
   nextIssueNumber: 13,
@@ -80,11 +84,20 @@ describe('projects service credential', () => {
       credential: testCredential().credential,
     } as const
 
-    await create876ProjectsClient({ ...options, fetch: serviceFetch }).projects.list('org_1')
-    await create876ProjectsOperatorClient({ ...options, fetch: operatorFetch }).projects.list('org_1')
+    await create876ProjectsClient({
+      ...options,
+      fetch: serviceFetch,
+    }).projects.list('org_1')
+    await create876ProjectsOperatorClient({
+      ...options,
+      fetch: operatorFetch,
+    }).projects.list('org_1')
 
     for (const fetchMock of [serviceFetch, operatorFetch]) {
-      const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
+      const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<
+        string,
+        string
+      >
       expect(headers).not.toHaveProperty('x-internal-key')
       expect(headers).not.toHaveProperty('x-876-service-key')
       expect(headers).not.toHaveProperty('x-876-service-app')

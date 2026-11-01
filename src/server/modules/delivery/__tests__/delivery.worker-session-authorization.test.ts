@@ -8,7 +8,7 @@ vi.mock('../delivery.delegation-service.js', () => ({
 vi.mock('../delivery.execution-service.js', () => ({
   retrieveExecution: vi.fn(),
   retrieveCheck: vi.fn(),
-  listExecutions: vi.fn(),
+  listRunAssignedIssueIds: vi.fn(),
 }))
 vi.mock('../../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
@@ -25,7 +25,7 @@ vi.mock('../delivery.access-service.js', () => ({
 }))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
 import {
-  listExecutions,
+  listRunAssignedIssueIds,
   retrieveExecution,
 } from '../delivery.execution-service.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
@@ -146,7 +146,7 @@ describe('delegated hook session authority', () => {
       data: { ...grant, scopeVersion: 2, scopeRole: 'orchestrator' },
       error: null,
     })
-    vi.mocked(listExecutions).mockResolvedValue({
+    vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
       data: [],
       error: null,
     } as never)
@@ -221,7 +221,7 @@ describe('delegated hook session authority', () => {
           error: null,
         }) as never
     )
-    vi.mocked(listExecutions).mockResolvedValue({
+    vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
       data: [],
       error: null,
     } as never)
@@ -417,8 +417,8 @@ describe('delegated hook session authority', () => {
       data: { ...grant, scopeVersion: 2 },
       error: null,
     })
-    vi.mocked(listExecutions).mockResolvedValue({
-      data: [{ assignedIssueId: 'second' }],
+    vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
+      data: ['second'],
       error: null,
     } as never)
     const issues: Record<

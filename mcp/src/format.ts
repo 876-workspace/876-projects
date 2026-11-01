@@ -31,6 +31,7 @@ import type {
   Label,
   LabelList,
   Project,
+  ProjectOverview,
   ProjectList,
   ProjectTemplate,
   RecordAttachment,
@@ -47,7 +48,10 @@ import type {
   WorkflowStateList,
   WorkItemTypeList,
 } from '@876/projects/contracts'
-import { formatAttachmentSize } from '@876/projects/agent-brief'
+import {
+  delimitUntrustedExternal,
+  formatAttachmentSize,
+} from '@876/projects/agent-brief'
 import type {
   ActivityFeed,
   ActivityItem,
@@ -116,7 +120,9 @@ export function formatIssueList(list: IssueList): string {
 
 export function formatIssue(issue: Issue): string {
   const lines: string[] = [
-    `${issue.identifier}: ${issue.title}`,
+    issue.descriptionProvenance === 'untrusted-external'
+      ? `${issue.identifier}: ${delimitUntrustedExternal(issue.title)}`
+      : `${issue.identifier}: ${issue.title}`,
     `Status: ${issue.status}`,
     `Priority: ${issue.priority}`,
     `Project: ${issue.projectKey}`,
@@ -152,9 +158,39 @@ export function formatIssue(issue: Issue): string {
     if (formatted) lines.push(`Updated: ${formatted}`)
   }
   if (issue.description) {
-    lines.push(`\nDescription:\n${issue.description}`)
+    const isUntrusted = issue.descriptionProvenance === 'untrusted-external'
+    const desc = isUntrusted
+      ? delimitUntrustedExternal(issue.description)
+      : issue.description
+    lines.push(`\nDescription:\n${desc}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
+  return lines.join('\n')
+}
+
+const ratioText = (ratio: number | null) =>
+  ratio === null ? 'no data' : `${Math.round(ratio * 100)}%`
+
+export function formatProjectOverview(overview: ProjectOverview): string {
+  const { project, progress, totals } = overview
+  const { work, runs, verification, documentation } = progress
+  const lines = [
+    formatProject(project),
+    `Revision: ${project.revision}`,
+    `Priority: ${project.priority}`,
+    `Work: ${work.completed}/${work.total} done (${ratioText(work.countRatio)}); ${work.started} started, ${work.notStarted} not started, ${work.canceled} canceled (excluded)`,
+    `Runs: ${runs.active} active, ${runs.completed} completed, ${runs.failed} failed`,
+    `Verification: ${verification.verified} verified, ${verification.pending} pending, ${verification.failed} failed`,
+    `Documentation: ${documentation.current} current, ${documentation.pending} pending`,
+    `Teams: ${overview.teams.map((team) => `${team.key}${team.role === 'lead' ? ' (lead)' : ''}`).join(', ') || 'none'}${totals.teams > overview.teams.length ? ` (+${totals.teams - overview.teams.length} more)` : ''}`,
+    `Labels: ${overview.labels.map((label) => label.name).join(', ') || 'none'}`,
+    `Initiatives: ${overview.initiatives.map((entry) => `${entry.name} [${entry.status}/${entry.health}]`).join(', ') || 'none'}${overview.totals.initiatives > overview.initiatives.length ? ` (+${overview.totals.initiatives - overview.initiatives.length} more)` : ''}`,
+  ]
+  if (overview.recentActivity.length > 0) {
+    lines.push('Recent activity:')
+    for (const event of overview.recentActivity)
+      lines.push(`  ${event.eventType} (${event.actorType})`)
+  }
   return lines.join('\n')
 }
 
@@ -254,7 +290,11 @@ export function formatWorkspace(
 export function formatComment(comment: Comment): string {
   const dateStr = formatDate(comment.createdAt)
   const authorStr = comment.authorUserId ? ` by @${comment.authorUserId}` : ''
-  return `Comment on ${comment.issueId} (${dateStr}${authorStr}):\n${comment.body}`
+  const isUntrusted = comment.actorType === 'untrusted-external'
+  const body = isUntrusted
+    ? delimitUntrustedExternal(comment.body)
+    : comment.body
+  return `Comment on ${comment.issueId} (${dateStr}${authorStr}):\n${body}`
 }
 
 export function formatComments(comments: readonly Comment[]): string {

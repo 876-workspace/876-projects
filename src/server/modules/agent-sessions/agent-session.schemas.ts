@@ -5,6 +5,7 @@ import {
   AGENT_SESSION_STAGES,
   AGENT_SESSION_OUTCOMES,
 } from '@876/projects/contracts'
+import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 
 // Canonical keys win when both spellings are supplied.
 const aliases = (value: unknown) => {
@@ -91,6 +92,8 @@ export const updateSchema = object({
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
   summary: z.string().max(2000),
+  endReason: enumValue('endReason', AGENT_END_REASONS).optional(),
+  endDetail: z.string().max(500).optional(),
   acknowledgements: z
     .array(
       z

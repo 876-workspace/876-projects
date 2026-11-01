@@ -79,6 +79,10 @@ const project: Project = {
   description: null,
   leadUserId: 'user_1',
   leadMembershipId: null,
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   status: 'active',
   health: 'on-track',
   startDate: null,
@@ -91,6 +95,9 @@ const project: Project = {
   createdAt: 1,
   updatedAt: 1,
   memberCount: 2,
+  updateCadence: 'off',
+  updateStale: false,
+  nextUpdateDue: null,
   customFields: [],
 }
 

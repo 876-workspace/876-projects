@@ -45,6 +45,10 @@ function project(): Project {
     description: null,
     leadUserId: null,
     leadMembershipId: null,
+    priority: 'none',
+    startDatePrecision: 'day',
+    targetDatePrecision: 'day',
+    revision: 0,
     status: 'active',
     health: 'on-track',
     startDate: null,
@@ -57,6 +61,9 @@ function project(): Project {
     createdAt: 0,
     updatedAt: 0,
     memberCount: 2,
+    updateCadence: 'off',
+    updateStale: false,
+    nextUpdateDue: null,
     customFields: [],
   }
 }

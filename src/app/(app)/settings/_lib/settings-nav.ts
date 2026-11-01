@@ -194,6 +194,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'integrations', permission: 'projects.view' },
       },
       {
+        label: 'GitHub integration',
+        icon: 'integrations',
+        availability: 'available',
+        href: '/settings/integrations/github',
+        requires: { module: 'integrations', permission: 'projects.view' },
+      },
+      {
         label: 'Runs',
         icon: 'automation',
         availability: 'available',

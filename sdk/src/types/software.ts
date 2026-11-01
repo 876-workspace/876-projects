@@ -186,8 +186,13 @@ export const softwareEntityDetailSchema = z.object({
       subjectType: softwareLinkSubjectSchema,
       subjectId: z.string(),
       relation: softwareLinkRoleSchema,
+      verificationState: z.enum(['inferred', 'confirmed']),
+      title: z.string().nullable(),
       createdAt: z.number(),
     })
+  ),
+  docs: z.array(
+    z.object({ id: z.string(), key: z.string(), title: z.string() })
   ),
   bindings: z.array(
     z.object({
@@ -512,6 +517,7 @@ export const softwareSeedResultSchema = z.strictObject({
 export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>
 
 export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
+export type SerializedEntity = SoftwareEntity
 export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>
 export type SoftwareEntityInput = z.infer<typeof softwareEntityInputSchema>
 export type SoftwareRelationInput = z.infer<typeof softwareRelationInputSchema>

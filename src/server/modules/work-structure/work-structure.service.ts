@@ -382,11 +382,7 @@ export async function listGoals(
   if (project.error) return { data: null, error: project.error }
   return {
     data: (
-      await repository.listGoals(
-        resolved.tenant.id,
-        project.project.id,
-        status
-      )
+      await repository.listGoals(resolved.tenant.id, project.project.id, status)
     ).map(serializeGoal),
     error: null,
   }
@@ -425,6 +421,51 @@ export async function createGoal(
     updatedAt: timestamp,
   })
   return { data: serializeGoal(row), error: null }
+}
+
+function goalKeyFromName(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return /^[a-z]/.test(slug) ? slug : `goal-${slug}`.replace(/-+$/, '')
+}
+
+/**
+ * Finds a live Goal in the Project by name (case-insensitive), or creates it.
+ * Used by importers that carry milestone names, not Goal ids.
+ */
+export async function findOrCreateGoalByName(
+  organizationId: string,
+  projectIdOrKey: string,
+  name: string
+): Promise<ServiceResult<SerializedGoal>> {
+  const trimmed = name.trim().slice(0, 100)
+  if (trimmed === '')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Goal name is required.',
+      }),
+    }
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const project = await resolveProject(resolved.tenant.id, projectIdOrKey)
+  if (project.error) return { data: null, error: project.error }
+  const existing = (
+    await repository.listGoals(resolved.tenant.id, project.project.id)
+  ).find((goal) => goal.name.toLowerCase() === trimmed.toLowerCase())
+  if (existing) return { data: serializeGoal(existing), error: null }
+  const base = goalKeyFromName(trimmed).slice(0, 60) || 'goal'
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const created = await createGoal(organizationId, {
+      projectId: project.project.id,
+      key: attempt === 0 ? base : `${base}-${attempt + 1}`,
+      name: trimmed,
+    })
+    if (created.error?.code !== 'projects/goal-key-taken') return created
+  }
+  return { data: null, error: getError('projects/goal-key-taken') }
 }
 
 export async function retrieveGoal(
@@ -738,9 +779,7 @@ export async function getIssueStructure(
     issue.workItemTypeId
       ? repository.retrieveWorkItemType(tenantId, issue.workItemTypeId)
       : repository.retrieveWorkItemTypeByKey(tenantId, issue.typeKey),
-    issue.goalId
-      ? repository.retrieveGoal(tenantId, issue.goalId)
-      : null,
+    issue.goalId ? repository.retrieveGoal(tenantId, issue.goalId) : null,
     repository.listCustomFieldValues(tenantId, issue.id),
   ])
   const customFields = customFieldRows
@@ -950,11 +989,7 @@ export async function retrieveVisibleGoal(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const row = await repository.retrieveGoal(resolved.tenant.id, id)
-  if (
-    !row ||
-    row.projectId !== projectId ||
-    !(row as GoalRow).clientVisible
-  )
+  if (!row || row.projectId !== projectId || !(row as GoalRow).clientVisible)
     return { data: null, error: getError('projects/goal-not-found') }
   return { data: row as GoalRow, error: null }
 }

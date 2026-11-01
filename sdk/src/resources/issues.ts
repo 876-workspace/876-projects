@@ -1,4 +1,5 @@
 import { request } from '../request.js'
+import { issueTracesSchema } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
   bulkIssueListSchema,
@@ -30,6 +31,8 @@ function toQueryString(params?: ListIssuesQuery): string {
   if (params.project) search.set('project', params.project)
   if (params.teamId) search.set('team_id', params.teamId)
   if (params.goalId) search.set('goalId', params.goalId)
+  if (params.cycleId) search.set('cycleId', params.cycleId)
+  if (params.releaseId) search.set('releaseId', params.releaseId)
   if (params.workKind) {
     const val = Array.isArray(params.workKind)
       ? params.workKind.join(',')
@@ -172,6 +175,21 @@ export function createIssuesResource(runtime: Runtime) {
           signal: options.signal,
         },
         issueSchema
+      )
+    },
+    traces(
+      organizationId: string,
+      issueRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/traces`,
+          signal: options.signal,
+        },
+        issueTracesSchema
       )
     },
     update(

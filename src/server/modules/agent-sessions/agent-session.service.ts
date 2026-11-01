@@ -12,6 +12,7 @@ import {
   sanitizeActivityText,
   unfinishedChildren,
 } from '@876/projects/contracts'
+import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
   getError,
@@ -767,7 +768,9 @@ export async function start(
 export function retrieve(organizationId: string, id: string) {
   return execute(organizationId, async (tx, tenantId) => {
     await repository.reconcile(tx, tenantId, now())
-    return mapped(tx, tenantId, id)
+    const row = await repository.retrieve(tx, tenantId, id)
+    if (!row) return fail('agent-sessions/not-found')
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 
@@ -855,7 +858,7 @@ export function update(
         input.tasks,
         timestamp
       )
-    return mapped(tx, tenantId, id)
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 export function end(
@@ -918,6 +921,14 @@ export function end(
         finishedAt: timestamp,
         sessionOutcome: outcome,
         reportSummary: input.summary,
+        ...(input.endReason
+          ? {
+              terminationReason: formatEndReason(
+                input.endReason,
+                input.endDetail
+              ),
+            }
+          : {}),
         ...(input.changedPaths !== undefined ||
         input.acknowledgements !== undefined
           ? {
@@ -975,7 +986,7 @@ export function end(
           updatedAt: timestamp,
         },
       })
-    return mapped(tx, tenantId, id)
+    return mapped(tx, tenantId, id, row.runId)
   })
 }
 export function list(

@@ -116,6 +116,7 @@ describe('Projects navigation access binding', () => {
       '/my-work',
       '/time',
       '/projects',
+      '/initiatives',
       '/goals',
       '/cycles',
       '/calendar',
@@ -202,6 +203,7 @@ describe('Projects navigation access binding', () => {
     expect(group('work')).toEqual(['/', '/my-work', '/time'])
     expect(group('plan')).toEqual([
       '/projects',
+      '/initiatives',
       '/goals',
       '/cycles',
       '/calendar',

@@ -46,8 +46,10 @@
     "test:api:plans-db": "vitest run --config src/server/vitest.plans-db.config.ts",
     "test:api:docs-db": "vitest run --config src/server/vitest.docs-db.config.ts",
     "test:api:github-db": "vitest run --config src/server/vitest.github-db.config.ts",
+    "test:api:projects-db": "vitest run --config src/server/vitest.projects-db.config.ts",
     "test:api:issues-db": "vitest run --config src/server/vitest.issues-db.config.ts",
     "test:api:posts-db": "vitest run --config src/server/vitest.posts-db.config.ts",
+    "test:api:coordination-db": "vitest run --config src/server/vitest.coordination-db.config.ts",
     "local:seed-admin": "tsx -C react-server -C projects-source --env-file-if-exists=src/server/.env src/server/scripts/seed-local-admin.ts"
   },
   "dependencies": {

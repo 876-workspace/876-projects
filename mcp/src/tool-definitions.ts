@@ -2,8 +2,11 @@ import { registerDocsUnitTools } from './docs-unit-tools.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
 import { registerResearchWorkflowTools } from './research-workflow-tools.js'
+import { registerCoordinationTools } from './coordination-tools.js'
+import { registerInitiativeTools } from './initiative-tools.js'
 import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
+import { registerCodeTools } from './code-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
@@ -104,6 +107,7 @@ import {
   handleGoalGet,
   handleProjectCreate,
   handleProjectGet,
+  handleProjectOverviewGet,
   handleProjectsList,
   handleProjectUpdate,
   handleRepositoriesCreate,
@@ -272,6 +276,8 @@ import {
   projectCreateSchema,
   projectGetOutputSchema,
   projectGetSchema,
+  projectOverviewGetOutputSchema,
+  projectOverviewGetSchema,
   projectsListOutputSchema,
   projectsListSchema,
   projectUpdateOutputSchema,
@@ -347,10 +353,13 @@ export function registerProjectTools(
 ): void {
   registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
+  registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)
   registerPlanningTools(server, client, config)
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
+  registerCoordinationTools(server, client, config)
+  registerInitiativeTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config, getFeatures)
   registerRuntimeTimelineTools(server, client, config)
@@ -398,6 +407,20 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleProjectGet(client, config, args))
+  )
+
+  server.registerTool(
+    'project_overview_get',
+    {
+      description:
+        'Retrieve a project overview by ID or key: project fields, teams, members, labels, derived progress (Work, Runs, Verification, Documentation; ratio is null when there is nothing to measure), recent activity and the true totals behind each bounded list.',
+      inputSchema: projectOverviewGetSchema,
+      outputSchema: projectOverviewGetOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleProjectOverviewGet(client, config, args)
+    )
   )
 
   // 4. project_create

@@ -7,6 +7,21 @@ import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
 
+/**
+ * GitHub links use the provider's own id (PR number, commit SHA) so a manual
+ * link and a webhook link for the same object are one row, and one tombstone.
+ */
+export function canonicalExternalId(kind: string, url: string): string | null {
+  const pull = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)$/.exec(url)
+  if (kind === 'pull-request' && pull) return pull[1]!
+  const commit =
+    /^https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/([a-f0-9]{40,64})$/i.exec(
+      url
+    )
+  if (kind === 'commit' && commit) return commit[1]!
+  return null
+}
+
 /** Internal evidence reader; the calling service authorizes the Runs. */
 export function listRunDevelopmentEvidence(
   tenantId: string,
@@ -126,6 +141,15 @@ export async function create(
   )
   if (attribution !== null) return { data: null, error: attribution }
   const now = toDbUnixSeconds(nowUnixSeconds())
+  const externalId =
+    body.externalId ?? canonicalExternalId(body.kind, body.url) ?? body.url
+  // A manual relink lifts any tombstone left by an earlier unlink.
+  await repository.clearSuppression(
+    resolved.tenant.id,
+    issue.id,
+    body.kind,
+    externalId
+  )
   const row = await repository.upsert({
     id: generateId('developmentLink'),
     tenantId: resolved.tenant.id,
@@ -133,7 +157,9 @@ export async function create(
     kind: body.kind,
     url: body.url,
     label: body.label ?? null,
-    externalId: body.externalId ?? body.url,
+    externalId,
+    tier: body.tier ?? 'relation',
+    referenceSource: 'manual',
     state: body.state ?? null,
     runId: body.runId ?? null,
     executionId: body.executionId ?? null,
@@ -182,6 +208,7 @@ export async function update(
       ? { repositoryId: body.repositoryId }
       : {}),
     ...(body.metadata !== undefined ? { metadata: body.metadata } : {}),
+    ...(body.tier !== undefined ? { tier: body.tier } : {}),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
   return { data: serializeDevelopmentLink(row), error: null }
@@ -189,7 +216,8 @@ export async function update(
 
 export async function remove(
   organizationId: string,
-  id: string
+  id: string,
+  actor = 'system'
 ): Promise<
   ServiceResult<{ object: 'development-link'; id: string; deleted: true }>
 > {
@@ -202,8 +230,41 @@ export async function remove(
       error: getError('projects/development-link-not-found'),
     }
   await repository.hardDelete(resolved.tenant.id, id)
+  // Unlinking a GitHub object leaves a tombstone so the next webhook for the
+  // same branch, pull request or commit does not relink it.
+  if (existing.url.startsWith('https://github.com/'))
+    await repository.suppress({
+      id: generateId('developmentLinkSuppression'),
+      tenantId: resolved.tenant.id,
+      workItemId: existing.workItemId,
+      kind: existing.kind,
+      externalId: existing.externalId,
+      createdBy: actor,
+      createdAt: toDbUnixSeconds(nowUnixSeconds()),
+    })
   return {
     data: { object: 'development-link', id, deleted: true },
     error: null,
   }
+}
+
+/** Internal reader for the final-PR gate. */
+export function listLinkedPullRequests(tenantId: string, workItemId: string) {
+  return repository.listLinkedPullRequests(tenantId, workItemId)
+}
+
+/** Internal reader for cancel-closes-PR. */
+export function listExclusivelyLinkedOpenPullRequests(
+  tenantId: string,
+  workItemId: string
+) {
+  return repository.listExclusivelyLinkedOpenPullRequests(tenantId, workItemId)
+}
+
+/** Resolves a GitHub account to its linked Projects user, or null. */
+export function resolveUserByGitHubId(
+  tenantId: string,
+  githubUserId: string
+): Promise<string | null> {
+  return repository.findAuthorUserIdByGitHubId(tenantId, githubUserId)
 }

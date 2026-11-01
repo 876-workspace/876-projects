@@ -31,7 +31,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const migration = () =>
       readFile(
         new URL(
-          '../../../prisma/migrations/20261014141500_module_state_audit/migration.sql',
+          '../../../../prisma/migrations/20261014141500_module_state_audit/migration.sql',
           import.meta.url
         ),
         'utf8'

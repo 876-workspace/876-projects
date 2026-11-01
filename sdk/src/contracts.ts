@@ -184,6 +184,7 @@ export {
   projectMemberSchema,
   projectMemberListSchema,
   projectSchema,
+  projectOverviewSchema,
   projectListSchema,
   issueSchema,
   issueListSchema,
@@ -202,6 +203,10 @@ export {
   reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
+  projectDependencySchema,
+  projectDependencyListSchema,
+  projectDependencySummarySchema,
+  addProjectDependencyInputSchema,
   scheduleConstraintSchema,
   scheduleSuggestionSchema,
   GANTT_ZOOMS,
@@ -293,6 +298,9 @@ export {
   cycleListSchema,
   cycleProgressSchema,
   cycleThroughputSchema,
+  releaseSchema,
+  releaseListSchema,
+  releaseStatusSchema,
   workBreakdownSchema,
   workBreakdownIssueSchema,
   workBreakdownTaskListSchema,
@@ -358,6 +366,7 @@ export type {
   ProjectMember,
   ProjectMemberList,
   Project,
+  ProjectOverview,
   ProjectList,
   Issue,
   IssueList,
@@ -370,6 +379,10 @@ export type {
   IssueRelationList,
   IssueDependency,
   IssueDependencyView,
+  ProjectDependency,
+  ProjectDependencyList,
+  ProjectDependencySummary,
+  AddProjectDependencyInput,
   ScheduleConstraint,
   ScheduleSuggestion,
   GanttZoom,
@@ -498,6 +511,12 @@ export type {
   CycleList,
   CycleProgress,
   CycleThroughput,
+  Release,
+  ReleaseList,
+  CreateReleaseInput,
+  UpdateReleaseInput,
+  ListReleasesQuery,
+  ReleaseStatus,
   WorkBreakdown,
   WorkBreakdownIssue,
   WorkBreakdownTaskList,
@@ -693,8 +712,11 @@ export type {
   BriefContext,
   RunHandoff,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
+export * from './coordination.js'
+export * from './initiatives.js'
 export * from './home-dashboard.js'
 export type {
   RunStatus,

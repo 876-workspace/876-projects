@@ -10,6 +10,7 @@ const {
   webhook,
   secureField,
   platformWebhooks,
+  provider,
 } = vi.hoisted(() => ({
   repository: {
     claimEvents: vi.fn(),
@@ -27,6 +28,7 @@ const {
     sweepAutomationEvents: vi.fn(),
     createNotificationRecord: vi.fn(),
   },
+  provider: { runProviderSideEffects: vi.fn() },
   subjects: { buildSubjectSnapshot: vi.fn() },
   issues: { retrieve: vi.fn(), update: vi.fn(), create: vi.fn() },
   labels: { list: vi.fn() },
@@ -50,6 +52,7 @@ vi.mock(
   '../../modules/automation/automation.service.js',
   () => automationService
 )
+vi.mock('../development-provider.js', () => provider)
 vi.mock('../../modules/automation/automation.subjects.js', () => subjects)
 vi.mock('../../modules/issues/index.js', () => issues)
 vi.mock('../../modules/labels/index.js', () => labels)
@@ -184,6 +187,7 @@ beforeEach(() => {
   repository.claimEvents.mockResolvedValue([])
   webhook.postWebhook.mockResolvedValue({ status: 200, durationMs: 5 })
   secureField.unsealWebhookSecret.mockResolvedValue('plain-secret')
+  provider.runProviderSideEffects.mockResolvedValue({ failed: false })
 })
 
 describe('processAutomationEvent', () => {
@@ -200,6 +204,31 @@ describe('processAutomationEvent', () => {
       expect.any(BigInt)
     )
     expect(repository.recordRun).not.toHaveBeenCalled()
+  })
+
+  it('requeues work-item events whose GitHub outbound sync failed', async () => {
+    provider.runProviderSideEffects.mockResolvedValue({ failed: true })
+    repository.listRules.mockResolvedValue([])
+
+    const counts = await worker.processAutomationEvent(eventRow())
+
+    expect(counts.failed).toBe(1)
+    expect(repository.recordEventAttempt).toHaveBeenCalledWith(
+      'aev_1',
+      1,
+      expect.any(BigInt)
+    )
+    expect(repository.markEventProcessed).not.toHaveBeenCalled()
+  })
+
+  it('parks a failed outbound sync after the final attempt', async () => {
+    provider.runProviderSideEffects.mockResolvedValue({ failed: true })
+    repository.listRules.mockResolvedValue([])
+
+    await worker.processAutomationEvent(eventRow({ attempts: 4 }))
+
+    expect(repository.markEventProcessed).toHaveBeenCalled()
+    expect(repository.recordEventAttempt).not.toHaveBeenCalled()
   })
 
   it('skips automation-caused chains deeper than three', async () => {

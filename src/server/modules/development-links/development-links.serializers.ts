@@ -19,6 +19,10 @@ export type DevelopmentLinkRow = {
   runId: string | null
   executionId: string | null
   repositoryId: string | null
+  /** Provider PR state in the Code domain; filled by webhooks and reconcile. */
+  codePullRequestId?: string | null
+  tier?: string | null
+  referenceSource?: string | null
   metadata: Record<string, unknown> | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -37,6 +41,10 @@ export type SerializedDevelopmentLink = {
   runId: string | null
   executionId: string | null
   repositoryId: string | null
+  codePullRequestId: string | null
+  /** closing | non-closing | relation; null for evidence links. */
+  tier: string | null
+  referenceSource: string | null
   metadata: Record<string, unknown> | null
   createdAt: number
   updatedAt: number
@@ -58,6 +66,9 @@ export function serializeDevelopmentLink(
     runId: row.runId,
     executionId: row.executionId,
     repositoryId: row.repositoryId,
+    codePullRequestId: row.codePullRequestId ?? null,
+    tier: row.tier ?? null,
+    referenceSource: row.referenceSource ?? null,
     metadata: toMetadata(row.metadata),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

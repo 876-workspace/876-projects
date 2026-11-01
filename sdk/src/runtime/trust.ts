@@ -54,3 +54,23 @@ export function assertSemanticGateProvenance(
     return { ok: false, reason: 'runtime-only-provenance' }
   return { ok: true }
 }
+
+/**
+ * Evidence recorded from a provider (GitHub check rollups). It is shown beside
+ * 876 verification and never replaces it: no gate accepts it as proof. It is
+ * not in `evidenceProvenanceSchema`, so API callers cannot write it.
+ */
+export const EXTERNAL_EVIDENCE_PROVENANCE = 'external'
+
+export function isExternalProvenance(
+  provenance: string | null | undefined
+): boolean {
+  return provenance === EXTERNAL_EVIDENCE_PROVENANCE
+}
+
+/** Plain-words label for where a Verification row came from. */
+export function describeEvidenceProvenance(
+  provenance: string | null | undefined
+): string | null {
+  return isExternalProvenance(provenance) ? 'GitHub evidence' : null
+}

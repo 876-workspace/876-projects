@@ -19,6 +19,7 @@ model Issue {
   goalId    String? @map("goal_id")
   taskListId     String? @map("task_list_id")
   cycleId        String? @map("cycle_id")
+  releaseId      String? @map("release_id")
   priority       String  @default("none")      // none|low|medium|high|urgent
   assigneeUserId String? @map("assignee_user_id")
   creatorUserId  String? @map("creator_user_id")
@@ -37,6 +38,8 @@ model Issue {
   archivedAt     BigInt? @map("archived_at")
   creatorActorType String @default("system") @map("creator_actor_type")
   creatorActorId String? @map("creator_actor_id")
+  /// Origin of the description text: "untrusted-external" for GitHub-originated text; null when written locally.
+  descriptionProvenance String? @map("description_provenance")
   deletedAt      BigInt? @map("deleted_at")
   createdAt      BigInt  @map("created_at")
   updatedAt      BigInt  @map("updated_at")
@@ -55,6 +58,7 @@ model Issue {
   goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
   cycle Cycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  release Release? @relation(fields: [releaseId, tenantId, projectId], references: [id, tenantId, projectId], onDelete: SetNull)
   customFieldValues CustomFieldValue[]
   sourceRelations IssueRelation[] @relation("IssueRelationSource")
   targetRelations IssueRelation[] @relation("IssueRelationTarget")
@@ -88,6 +92,7 @@ model Issue {
   @@index([projectId, status])
   @@index([tenantId, goalId])
   @@index([tenantId, taskListId])
+  @@index([tenantId, releaseId])
   @@index([projectId, taskListId])
   @@map("projects_issues")
 }
@@ -110,6 +115,7 @@ model Comment {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  externalCommentLinks ExternalCommentLink[]
 
   @@index([issueId, createdAt])
   @@map("projects_comments")

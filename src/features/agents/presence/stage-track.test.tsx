@@ -10,7 +10,7 @@ describe('Run stages', () => {
       <StageTrack history={[{ stage: 'planning', at: '1' }]} terminal={false} />
     )
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByText('Planning · live')).toHaveAttribute(
+    expect(screen.getByText('Planning')).toHaveAttribute(
       'aria-current',
       'step'
     )
@@ -28,7 +28,7 @@ describe('Run stages', () => {
     )
     expect(
       screen.getAllByRole('listitem').map((item) => item.textContent)
-    ).toEqual(['Implementing', '→Verifying', '→Implementing ×2 · live'])
+    ).toEqual(['Implementing', '→Verifying', '→Implementing ×2'])
   })
   it('does not mark the last stage live after the run ends', () => {
     render(<StageTrack history={[{ stage: 'verifying', at: '1' }]} terminal />)
@@ -39,10 +39,9 @@ describe('Run stages', () => {
       <StageTrack
         history={[{ stage: 'waiting', at: '1' }]}
         terminal={false}
-        live={false}
       />
     )
-    expect(screen.getByText('Waiting · current')).toHaveAttribute(
+    expect(screen.getByText('Waiting')).toHaveAttribute(
       'aria-current',
       'step'
     )

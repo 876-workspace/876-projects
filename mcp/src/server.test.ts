@@ -63,7 +63,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 174 tools', async () => {
+  it('builds server with instructions and registers all 192 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(174)
+    expect(toolsRes.tools.length).toBe(192)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'access_request',
@@ -137,6 +137,10 @@ describe('server', () => {
         'cycle_get',
         'cycles_list',
         'change_tour_get',
+        'code_branch_create',
+        'code_branch_name_get',
+        'code_pull_request_get',
+        'code_reconcile',
         'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
@@ -147,6 +151,18 @@ describe('server', () => {
         'docs_annotate_error',
         'discussion_posts_list',
         'discussions_list',
+        'initiative_create',
+        'initiative_get',
+        'initiative_project_attach',
+        'initiative_project_detach',
+        'initiative_update',
+        'initiative_update_create',
+        'initiatives_list',
+        'project_resource_create',
+        'project_resources_list',
+        'project_update_create',
+        'project_update_draft_context',
+        'project_update_list',
         'github_issue_get',
         'guidance_resolve',
         'guidance_get',
@@ -156,6 +172,7 @@ describe('server', () => {
         'github_issue_refresh',
         'github_issue_unlink',
         'github_issue_update',
+        'github_repositories_list',
         'brief_context',
         'briefs_create',
         'briefs_delete',
@@ -223,6 +240,7 @@ describe('server', () => {
         'plans_list',
         'project_create',
         'project_get',
+        'project_overview_get',
         'project_update',
         'projects_list',
         'report_budget_variance',
@@ -310,6 +328,7 @@ describe('server', () => {
       'workspace_get',
       'projects_list',
       'project_get',
+      'project_overview_get',
       'issues_list',
       'issue_get',
       'issue_dependencies_list',
@@ -469,8 +488,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(174)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(174)
+    expect(toolsRes.tools.length).toBe(192)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(192)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

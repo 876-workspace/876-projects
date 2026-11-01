@@ -1,3 +1,4 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ImportJobRow, ImportJobRowRow } from './imports.serializers.js'
 
@@ -12,6 +13,9 @@ export type CreateJobData = {
   bundle: unknown
   preview: unknown
   unmappedFields: unknown
+  fetchStatus?: string | null
+  fetchCursor?: unknown
+  pausedUntil?: bigint | null
   createdAt: bigint
   updatedAt: bigint
 }
@@ -46,6 +50,7 @@ export async function createJob(data: CreateJobData): Promise<ImportJobRow> {
       bundle: data.bundle as never,
       preview: data.preview as never,
       unmappedFields: data.unmappedFields as never,
+      fetchCursor: (data.fetchCursor ?? undefined) as never,
     },
   })
   return row as unknown as ImportJobRow
@@ -61,6 +66,85 @@ export async function updateJob(
   }
 ): Promise<ImportJobRow> {
   const row = await prisma.importJob.update({ where: { id }, data })
+  return row as unknown as ImportJobRow
+}
+
+export type FetchProgress = {
+  fetchStatus: string
+  /** Null clears the cursor; undefined leaves it. */
+  fetchCursor?: unknown | null
+  pausedUntil: bigint | null
+  updatedAt: bigint
+}
+
+/**
+ * Persists one fetched page and the resume position together, so a crash
+ * never leaves rows without the cursor that accounts for them.
+ */
+export async function appendFetchPage(
+  tenantId: string,
+  jobId: string,
+  page: {
+    rowCount: number
+    bundle: unknown
+    preview: unknown
+    unmappedFields: unknown
+    rows: CreateJobRowData[]
+  },
+  progress: FetchProgress
+): Promise<ImportJobRow> {
+  const row = await prisma.$transaction(async (tx) => {
+    if (page.rows.length > 0)
+      await tx.importJobRow.createMany({
+        data: page.rows,
+        skipDuplicates: true,
+      })
+    return tx.importJob.update({
+      where: { id: jobId, tenantId },
+      data: {
+        rowCount: page.rowCount,
+        bundle: page.bundle as never,
+        preview: page.preview as never,
+        unmappedFields: page.unmappedFields as never,
+        fetchStatus: progress.fetchStatus,
+        ...(progress.fetchCursor === undefined
+          ? {}
+          : {
+              fetchCursor:
+                progress.fetchCursor === null
+                  ? Prisma.DbNull
+                  : (progress.fetchCursor as never),
+            }),
+        pausedUntil: progress.pausedUntil,
+        updatedAt: progress.updatedAt,
+      },
+    })
+  })
+  return row as unknown as ImportJobRow
+}
+
+/** Records fetch state without touching rows (pause, failure). */
+export async function updateFetchProgress(
+  tenantId: string,
+  jobId: string,
+  progress: FetchProgress
+): Promise<ImportJobRow> {
+  const row = await prisma.importJob.update({
+    where: { id: jobId, tenantId },
+    data: {
+      fetchStatus: progress.fetchStatus,
+      ...(progress.fetchCursor === undefined
+        ? {}
+        : {
+            fetchCursor:
+              progress.fetchCursor === null
+                ? Prisma.DbNull
+                : (progress.fetchCursor as never),
+          }),
+      pausedUntil: progress.pausedUntil,
+      updatedAt: progress.updatedAt,
+    },
+  })
   return row as unknown as ImportJobRow
 }
 

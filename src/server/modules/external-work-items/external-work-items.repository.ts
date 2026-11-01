@@ -26,6 +26,7 @@ export const get = (tenantId: string, workItemId: string, id: string) =>
 export const getConnection = (tenantId: string, repositoryId: string) =>
   prisma.gitHubRepositoryConnection.findFirst({
     where: { tenantId, repositoryId },
+    include: { installation: { select: { state: true } } },
   })
 export const getInstallation = (tenantId: string, installationId: string) =>
   prisma.gitHubWorkspaceInstallation.findFirst({
@@ -49,16 +50,58 @@ export async function registerInstallation(
 }
 export const getConfig = (tenantId: string, projectId: string) =>
   prisma.gitHubProjectConfig.findFirst({ where: { tenantId, projectId } })
-export const saveConfig = (
+export async function saveConfig(
   tenantId: string,
   projectId: string,
-  input: GitHubConfigInput
-) =>
-  prisma.gitHubProjectConfig.upsert({
-    where: { projectId },
-    create: { tenantId, projectId, ...input, updatedAt: now() },
-    update: { ...input, updatedAt: now() },
+  input: GitHubConfigInput,
+  actorUserId?: string
+) {
+  const { actorUserId: inputActorUserId, ...configFields } = input
+  const resolvedActor = actorUserId ?? inputActorUserId
+  return prisma.$transaction(async (tx) => {
+    const previous = await tx.gitHubProjectConfig.findFirst({
+      where: { tenantId, projectId },
+    })
+    const row = await tx.gitHubProjectConfig.upsert({
+      where: { projectId },
+      create: { tenantId, projectId, ...configFields, updatedAt: now() },
+      update: { ...configFields, updatedAt: now() },
+    })
+    const prevAllowMerge = previous?.allowMergeFromProjects ?? false
+    const prevRequireVerification =
+      previous?.requireVerificationForMerge ?? false
+    const nextAllowMerge = row.allowMergeFromProjects ?? false
+    const nextRequireVerification = row.requireVerificationForMerge ?? false
+    const mergeSettingsChanged =
+      prevAllowMerge !== nextAllowMerge ||
+      prevRequireVerification !== nextRequireVerification
+
+    if (mergeSettingsChanged || resolvedActor) {
+      await tx.activityEvent.create({
+        data: {
+          id: generateId('activityEvent'),
+          tenantId,
+          actorType: resolvedActor ? 'user' : 'system',
+          actorId: resolvedActor ?? null,
+          entityType: 'project',
+          entityId: projectId,
+          eventType: mergeSettingsChanged
+            ? 'project.github_merge_settings_changed'
+            : 'project.github_config_changed',
+          metadata: {
+            projectId,
+            allowMergeFromProjects: nextAllowMerge,
+            previousAllowMergeFromProjects: prevAllowMerge,
+            requireVerificationForMerge: nextRequireVerification,
+            previousRequireVerificationForMerge: prevRequireVerification,
+          },
+          createdAt: now(),
+        },
+      })
+    }
+    return row
   })
+}
 export async function saveConnection(
   tenantId: string,
   repositoryId: string,
@@ -88,7 +131,14 @@ export async function saveConnection(
       return getError('projects/github-publication-conflict')
     return tx.gitHubRepositoryConnection.update({
       where: { repositoryId, tenantId },
-      data: { installationId, fullName: name, updatedAt: now() },
+      data: {
+        installationId,
+        fullName: name,
+        // An explicit reconnect through an active installation resumes provider writes.
+        enabled: true,
+        removedAt: null,
+        updatedAt: now(),
+      },
     })
   })
 }
@@ -411,66 +461,79 @@ export const findWebhookLinks = (
       )
       return results.filter((row) => row !== null)
     })
-export async function enqueueWebhook(
-  deliveryId: string,
-  installationId: string,
-  githubRepositoryId: string,
+
+export const findLinkByExternalId = (
+  tenantId: string,
   externalId: string,
-  mergePayload?: Prisma.InputJsonObject,
-  eventKind:
-    | 'pull-request-merged'
-    | 'pull-request-updated'
-    | 'push-updated' = 'pull-request-merged'
-) {
-  await prisma.gitHubWebhookReceipt.createMany({
-    data: [
-      {
-        deliveryId,
-        installationId,
-        githubRepositoryId,
-        externalId,
-        ...(mergePayload ? { eventKind, payload: mergePayload } : {}),
-        nextAttemptAt: now(),
-        createdAt: now(),
-      },
-    ],
-    skipDuplicates: true,
-  })
-  return prisma.gitHubWebhookReceipt.findUniqueOrThrow({
-    where: { deliveryId },
-  })
-}
-export const webhookConnections = (
-  installationId: string,
-  githubRepositoryId: string
+  provider = 'github'
 ) =>
-  prisma.gitHubRepositoryConnection.findMany({
-    where: { installationId, githubRepositoryId },
+  prisma.externalWorkItemLink.findFirst({
+    where: { tenantId, externalId, provider },
   })
-export async function claimWebhook(deliveryId: string) {
-  const claimed = await prisma.gitHubWebhookReceipt.updateMany({
-    where: { deliveryId, status: 'pending', nextAttemptAt: { lte: now() } },
-    data: { nextAttemptAt: now() + 300n },
-  })
-  return claimed.count === 1
-}
-export const pendingWebhooks = () =>
-  prisma.gitHubWebhookReceipt.findMany({
-    where: { status: 'pending', nextAttemptAt: { lte: now() } },
-    orderBy: { createdAt: 'asc' },
-    take: 2,
-  })
-export const completeWebhook = (deliveryId: string) =>
-  prisma.gitHubWebhookReceipt.update({
-    where: { deliveryId },
-    data: { status: 'processed' },
-  })
-export const retryWebhook = (deliveryId: string, attempts: number) =>
-  prisma.gitHubWebhookReceipt.update({
-    where: { deliveryId },
+
+export const updateSyncState = (
+  id: string,
+  tenantId: string,
+  data: {
+    lastInboundHash?: string | null
+    lastOutboundHash?: string | null
+    titleSnapshot?: string
+    conflictAt?: bigint | null
+    syncDirection?: string
+    availability?: string
+    lastSyncedAt?: bigint
+  }
+) =>
+  prisma.externalWorkItemLink.update({
+    where: { id, tenantId },
     data: {
-      attempts,
-      nextAttemptAt:
-        now() + BigInt(Math.min(3600, 60 * 2 ** Math.min(attempts, 6))),
+      ...data,
+      updatedAt: now(),
     },
+  })
+
+export const createCommentLink = (data: {
+  id: string
+  tenantId: string
+  commentId: string
+  githubCommentId: string
+  bodyHash: string
+}) =>
+  prisma.externalCommentLink.create({
+    data: {
+      ...data,
+      createdAt: now(),
+      updatedAt: now(),
+    },
+  })
+
+export const updateCommentLinkHash = (
+  tenantId: string,
+  id: string,
+  bodyHash: string
+) =>
+  prisma.externalCommentLink.updateMany({
+    where: { id, tenantId },
+    data: { bodyHash, updatedAt: now() },
+  })
+
+export const findCommentLinkByGithubId = (
+  tenantId: string,
+  githubCommentId: string
+) =>
+  prisma.externalCommentLink.findFirst({
+    where: { tenantId, githubCommentId },
+  })
+
+export const findCommentLinkByCommentId = (
+  tenantId: string,
+  commentId: string
+) =>
+  prisma.externalCommentLink.findFirst({
+    where: { tenantId, commentId },
+  })
+
+export const deleteCommentLink = (tenantId: string, commentId: string) =>
+  prisma.externalCommentLink.deleteMany({
+    where: { tenantId, commentId },
   })

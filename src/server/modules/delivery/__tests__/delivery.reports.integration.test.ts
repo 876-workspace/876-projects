@@ -181,7 +181,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           'tsx',
           '-C',
           'react-server',
-          'scripts/backfill-execution-reports.ts',
+          '-C',
+          'projects-source',
+          'src/server/scripts/backfill-execution-reports.ts',
         ],
         { env }
       )
@@ -197,7 +199,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             'tsx',
             '-C',
             'react-server',
-            'scripts/backfill-execution-reports.ts',
+            '-C',
+            'projects-source',
+            'src/server/scripts/backfill-execution-reports.ts',
             '--apply',
           ],
           { env }
@@ -234,6 +238,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     }, 30000)
 
     beforeEach(async () => {
+      await prisma.deliveryEvent.deleteMany({ where: { tenantId } })
       await prisma.executionReport.deleteMany({ where: { tenantId } })
       await prisma.verification.deleteMany({ where: { tenantId } })
       await prisma.issueAcceptanceCriterion.deleteMany({ where: { tenantId } })
@@ -443,7 +448,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         data: { status: 'completed' },
       })
       const [completion, check] = await Promise.all([
-        completeRun(organizationId, runId, {}, 'user'),
+        completeRun(
+          organizationId,
+          runId,
+          { result: 'completed', completionSummary: 'Verification completed' },
+          'user'
+        ),
         createCheck(organizationId, runId, {
           name: 'Concurrent check',
           kind: 'unit-test',

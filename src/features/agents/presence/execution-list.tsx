@@ -7,12 +7,17 @@ import {
   formatDuration,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
+import { AgentRow, agentAccentStyle, CurrentTaskLine } from './agent-row'
 import {
-  AgentRow,
-  agentAccentStyle,
-  CurrentTaskLine,
-  ReportMarker,
-} from './agent-row'
+  countsSummary,
+  formatElapsed,
+  groupRows,
+  quietDisclosureLabel,
+  rowStatus,
+  staleLabel,
+} from './row-status'
+import { StatusIcon } from './row-status-ui'
+import { useTickingNow } from './use-ticking-now'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
 import type { PresenceExecution, PresenceState } from './types'
@@ -144,6 +149,8 @@ export function WorkerRow({
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
+  const tick = useTickingNow(now, execution.live)
+  const status = rowStatus(execution, tick)
   const hasTodos = execution.todos.length > 0
   const activeLine =
     execution.currentTask && execution.currentTask !== execution.title
@@ -153,7 +160,9 @@ export function WorkerRow({
     execution.stage && !isFinished(execution)
       ? STAGE_LABELS[execution.stage]
       : null
-  const expandable = hasTodos || Boolean(activeLine || stageLabel || onSelect)
+  const failed = status.kind === 'attention'
+  const expandable =
+    hasTodos || Boolean(activeLine || stageLabel || onSelect || failed)
   return (
     <Tag
       data-depth={depth}
@@ -183,12 +192,6 @@ export function WorkerRow({
         }
         trailing={
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
-            {execution.state === 'live' ||
-            execution.state === 'ended' ? null : (
-              <span className="text-fg-muted text-xs">
-                {STATE_LABELS[execution.state]}
-              </span>
-            )}
             {expandable ? (
               <button
                 type="button"
@@ -205,19 +208,69 @@ export function WorkerRow({
         }
       />
       <div className="mt-2 space-y-2 ps-10">
-        {isFinished(execution) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
-              {[
-                execution.outcome?.replaceAll('_', ' '),
-                finishedLine(execution, now),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            <ReportMarker execution={execution} />
-          </div>
-        ) : null}
+        <div
+          data-testid="row-status"
+          data-status={status.kind}
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <StatusIcon status={status} />
+          <span
+            className={cn(
+              'text-xs [overflow-wrap:anywhere]',
+              status.kind === 'attention' && 'text-bad font-medium',
+              status.kind === 'working' && 'text-good font-medium',
+              status.kind === 'done' && 'text-fg font-medium',
+              (status.kind === 'done-no-report' ||
+                status.kind === 'quiet' ||
+                status.kind === 'superseded') &&
+                'text-fg-muted'
+            )}
+          >
+            {status.kind === 'working' && status.stale
+              ? staleLabel(
+                  tick - (execution.activity?.at ?? execution.lastActivityAt)
+                )
+              : status.label}
+          </span>
+          {status.kind === 'working' ? (
+            <time
+              className="text-fg-muted text-xs tabular-nums"
+              data-testid="row-elapsed"
+              aria-label={`Elapsed ${formatElapsed(tick - execution.startedAt)}`}
+            >
+              {formatElapsed(tick - execution.startedAt)}
+            </time>
+          ) : (
+            <span className="text-fg-muted text-xs">
+              {finishedLine(execution, now)}
+            </span>
+          )}
+          {status.kind === 'done' && execution.report && onSelect ? (
+            <>
+              <span className="text-good text-xs font-medium">
+                Ready to review
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelect(execution.id)}
+                className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+              >
+                Review
+              </button>
+            </>
+          ) : null}
+          {failed ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
+              className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs focus-visible:outline-2"
+            >
+              {open ? 'Hide reason' : 'Why?'}
+            </button>
+          ) : null}
+        </div>
         {execution.activity && !isFinished(execution) ? (
           <CurrentTaskLine
             text={execution.activity.text}
@@ -267,6 +320,18 @@ export function WorkerRow({
       {expandable ? (
         <Collapse open={open} id={id}>
           <div className="space-y-3 ps-10 pt-3">
+            {failed ? (
+              <div data-testid="failure-reason" className="space-y-1 text-xs">
+                {execution.endReason?.detail ? (
+                  <p className="text-fg [overflow-wrap:anywhere]">
+                    {execution.endReason.detail}
+                  </p>
+                ) : null}
+                {status.hint ? (
+                  <p className="text-fg-muted">{status.hint}</p>
+                ) : null}
+              </div>
+            ) : null}
             {stageLabel ? (
               <p className="text-fg-muted text-xs">Stage: {stageLabel}</p>
             ) : null}
@@ -294,7 +359,10 @@ export function WorkerRow({
   )
 }
 
-/** Workers that are still running (not ended), nested by parent. */
+/**
+ * Workers that matter now: live first, then needs attention, then done.
+ * Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
+ */
 export function LiveWorkers({
   executions,
   now,
@@ -304,22 +372,27 @@ export function LiveWorkers({
   now: number
   onSelect?: (id: string) => void
 }) {
-  const current = executions.filter((execution) => !isFinished(execution))
-  if (!current.length) return null
+  const grouped = groupRows(executions, now)
+  const shown = [...grouped.live, ...grouped.attention, ...grouped.done]
+  if (!shown.length) return null
+  const summary = countsSummary(grouped.counts)
   return (
     <section aria-label="Current" data-testid="agent-workers">
       <h4 className={cn(SECTION_LABEL, 'mb-3')}>
-        Agents{' '}
-        <span className="font-normal tracking-normal normal-case">
-          · {current.length} open
-        </span>
+        Agents
+        {summary ? (
+          <span className="font-normal tracking-normal normal-case">
+            {' '}
+            · {summary}
+          </span>
+        ) : null}
       </h4>
       <ol className="space-y-4">
-        {executionTree(current).map(({ execution, depth }) => (
+        {shown.map((execution) => (
           <WorkerRow
             key={execution.id}
             execution={execution}
-            depth={depth}
+            depth={Math.max(0, execution.depth - 1)}
             now={now}
             onSelect={onSelect}
           />
@@ -330,14 +403,15 @@ export function LiveWorkers({
 }
 
 function finishedLine(execution: PresenceExecution, now: number): string {
-  const finished =
+  const verb = execution.outcome === 'completed' ? 'finished' : 'ended'
+  const when =
     execution.finishedAt != null
-      ? `finished ${formatRelativeTime(execution.finishedAt, now)}`
+      ? `${verb} ${formatRelativeTime(execution.finishedAt, now)}`
       : null
   const duration = formatDuration(
     Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
   )
-  return [finished, duration].filter(Boolean).join(' · ')
+  return [when, duration].filter(Boolean).join(' · ')
 }
 
 function FinishedRow({
@@ -360,7 +434,10 @@ function FinishedRow({
   )
 }
 
-/** Disclosure for stopped agents: "Earlier · N finished". */
+/**
+ * One quiet disclosure for rows that did nothing worth showing: stopped early,
+ * discontinued, or replaced by a later attempt. Expands in place.
+ */
 export function EarlierAgents({
   executions,
   now,
@@ -372,13 +449,12 @@ export function EarlierAgents({
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const finished = executions
-    .filter(isFinished)
-    .sort(
-      (a, b) =>
-        (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
-    )
-  if (!finished.length) return null
+  const grouped = groupRows(executions, now)
+  const quiet = [...grouped.quiet].sort(
+    (a, b) =>
+      (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
+  )
+  if (!quiet.length) return null
   return (
     <section aria-label="Earlier agents">
       <button
@@ -388,20 +464,17 @@ export function EarlierAgents({
         aria-controls={id}
         className={cn(
           SECTION_LABEL,
-          'hover:text-fg focus-visible:outline-info flex min-h-8 items-center gap-1.5 rounded focus-visible:outline-2'
+          'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
         )}
       >
-        <span>
-          Earlier{' '}
-          <span className="font-normal tracking-normal normal-case">
-            · {finished.length} finished
-          </span>
+        <span className="font-normal tracking-normal normal-case">
+          {quietDisclosureLabel(quiet, grouped.statuses)}
         </span>
         <Chevron open={open} />
       </button>
       <Collapse open={open} id={id}>
         <ol className="space-y-4 pt-3">
-          {finished.map((execution) => (
+          {quiet.map((execution) => (
             <FinishedRow
               key={execution.id}
               execution={execution}
@@ -437,9 +510,16 @@ export function WorkerTimeline({
   now: number
   onSelect?: (id: string) => void
 }) {
-  if (!executions.length) return null
-  const ordered = [...executions].sort((a, b) => a.startedAt - b.startedAt)
-  const steps = executionTree(ordered)
+  const grouped = groupRows(executions, now)
+  // Live, needs attention, done; quiet and replaced steps collapse below.
+  const byStart = (list: PresenceExecution[]) =>
+    [...list].sort((a, b) => a.startedAt - b.startedAt)
+  const steps = executionTree([
+    ...byStart(grouped.live),
+    ...byStart(grouped.attention),
+    ...byStart(grouped.done),
+  ])
+  if (!steps.length && !grouped.quiet.length) return null
   return (
     <section
       aria-label="Run timeline"
@@ -494,6 +574,7 @@ export function WorkerTimeline({
           )
         })}
       </ol>
+      <EarlierAgents executions={executions} now={now} onSelect={onSelect} />
     </section>
   )
 }

@@ -249,6 +249,18 @@ export const PROJECTS_ERRORS = {
     message: 'Another project already uses that name.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/release-not-found': {
+    message: 'The release could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/release-name-taken': {
+    message: 'Another release in this project already uses that name.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-project-mismatch': {
+    message: 'The release does not belong to the issue project.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/invalid-project-key': {
     message: 'A project key must be 2 to 10 uppercase letters or digits.',
     httpStatus: 400 as HttpStatusCode,
@@ -833,6 +845,22 @@ export const PROJECTS_ERRORS = {
     message: 'This dependency would create a scheduling cycle.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/project-dependency-not-found': {
+    message: 'The project dependency could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/project-dependency-exists': {
+    message: 'This project dependency already exists.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-dependency-cycle': {
+    message: 'This dependency would create a dependency cycle.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-dependency-self-link': {
+    message: 'A project cannot depend on itself.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/issue-self-link': {
     message: 'An issue cannot be linked to itself.',
     httpStatus: 400 as HttpStatusCode,
@@ -860,6 +888,19 @@ export const PROJECTS_ERRORS = {
   'projects/project-lead-collaborator-required': {
     message: 'The current Project lead must remain a lead collaborator.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-revision-conflict': {
+    message: 'This project changed while it was being edited. Reload it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/project-team-has-open-issues': {
+    message:
+      'This Team still has open Issues in the Project. Move or close them before removing the Team.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/invalid-project-lead': {
+    message: 'The Project lead must be an active workspace member.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/invalid-request': {
     message: 'The request could not be processed.',
@@ -1015,6 +1056,70 @@ export const PROJECTS_ERRORS = {
     message: 'GitHub rejected the requested issue metadata.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/github-integration-removed': {
+    message:
+      'The GitHub installation or repository was removed or suspended. History is retained; reinstall the App to resume provider writes.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-pull-request-not-found': {
+    message: 'The GitHub pull request is unavailable or does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/github-branch-exists': {
+    message: 'A branch with that name already exists in the repository.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-webhook-too-large': {
+    message: 'The webhook payload exceeds the size limit.',
+    httpStatus: 413 as HttpStatusCode,
+  },
+  'projects/github-user-link-conflict': {
+    message:
+      'That Projects user or GitHub account is already linked in this workspace.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-user-link-not-found': {
+    message: 'The GitHub user link could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/github-merge-disabled': {
+    message:
+      'Merging from Projects is turned off for this repository. Enable it in the GitHub settings for the Project.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-user-link-required': {
+    message:
+      'Your account is not linked to a GitHub account. Ask a workspace admin to link it before merging.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-write-permission-required': {
+    message:
+      'GitHub does not give your linked account write access to this repository.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-merge-blocked': {
+    message: 'This pull request is not ready to merge.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-head-changed': {
+    message:
+      'The pull request changed since you loaded it. Review the new commits and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-not-allowed': {
+    message:
+      'GitHub refused the merge because the pull request is not mergeable. Open it on GitHub for details.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-merge-method-not-allowed': {
+    message: 'The repository does not allow that merge method.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-public-repo-acknowledgement-required': {
+    message:
+      'Two-way sync on a public repository requires explicit acknowledgement.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,
@@ -1148,6 +1253,55 @@ export const PROJECTS_ERRORS = {
   },
   'projects/notification-not-found': {
     message: 'The notification could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/initiative-not-found': {
+    message: 'Initiative not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/initiative-revision-conflict': {
+    message:
+      'This initiative changed while it was being edited. Reload it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-parent-cycle': {
+    message: 'An initiative cannot be moved under itself or its descendants.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-depth-exceeded': {
+    message: 'Initiatives can be nested at most five levels deep.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/initiative-project-already-attached': {
+    message: 'This project is already attached to the initiative.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/initiative-project-not-attached': {
+    message: 'This project is not attached to the initiative.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/invalid-initiative-owner': {
+    message: 'The owner must be an active Projects user.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/subject-not-supported': {
+    message: 'This subject type is not supported yet.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/status-update-not-found': {
+    message: 'The update could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/status-update-comment-not-found': {
+    message: 'The update comment could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/resource-pin-not-found': {
+    message: 'The resource could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/saved-view-not-found': {
+    message: 'The view could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/discussion-not-found': {

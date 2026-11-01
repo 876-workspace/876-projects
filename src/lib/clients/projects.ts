@@ -70,6 +70,15 @@ export const projects = {
   get projectCollaborators() {
     return getServiceClient().projectCollaborators
   },
+  get statusUpdates() {
+    return getServiceClient().statusUpdates
+  },
+  get resourcePins() {
+    return getServiceClient().resourcePins
+  },
+  get savedViews() {
+    return getServiceClient().savedViews
+  },
   get projectTeams() {
     return getServiceClient().projectTeams
   },
@@ -94,6 +103,9 @@ export const projects = {
   get externalWorkItems() {
     return getServiceClient().externalWorkItems
   },
+  get code() {
+    return getServiceClient().code
+  },
   get developmentLinks() {
     return getServiceClient().developmentLinks
   },
@@ -105,6 +117,9 @@ export const projects = {
   },
   get labels() {
     return getServiceClient().labels
+  },
+  get initiatives() {
+    return getServiceClient().initiatives
   },
   get captures() {
     return getServiceClient().captures
@@ -153,6 +168,9 @@ export const projects = {
   },
   get cycles() {
     return getServiceClient().cycles
+  },
+  get releases() {
+    return getServiceClient().releases
   },
   get events() {
     return getServiceClient().events

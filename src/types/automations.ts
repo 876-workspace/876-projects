@@ -17,6 +17,11 @@ export const automationConditionInputSchema = z.strictObject({
 })
 
 export const automationActionInputSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('no-action') }),
+  z.strictObject({
+    type: z.literal('assign-github-actor'),
+    overwrite: z.boolean().optional(),
+  }),
   z.strictObject({
     type: z.literal('set-field'),
     fieldKey: z.string().trim().min(1),

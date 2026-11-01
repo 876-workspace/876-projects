@@ -672,6 +672,42 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('passes endReason and endDetail through session_end', async () => {
+    const s = await setup()
+    try {
+      await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'child',
+          outcome: 'failed',
+          summary: 'Stopped',
+          endReason: 'permission-denied',
+          endDetail: 'No write access',
+        },
+      })
+      expect(s.end).toHaveBeenLastCalledWith(
+        expect.any(String),
+        'child',
+        expect.objectContaining({
+          outcome: 'failed',
+          endReason: 'permission-denied',
+          endDetail: 'No write access',
+        })
+      )
+      const rejected = await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'child',
+          outcome: 'cancelled',
+          summary: 'x',
+          endReason: 'auto-ended',
+        },
+      })
+      expect(rejected.isError).toBe(true)
+    } finally {
+      await s.close()
+    }
+  })
   it('returns concise field validation and missing-session errors', async () => {
     const s = await setup()
     try {
@@ -879,12 +915,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 22 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 30 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(22)
+      expect(tools).toHaveLength(30)
       const chars = tools.reduce(
         (n, t) =>
           n +

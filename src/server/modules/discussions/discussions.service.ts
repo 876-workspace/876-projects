@@ -787,7 +787,7 @@ function requestKey(
     : undefined
 }
 
-async function resolveActor(
+export async function resolveActor(
   organizationId: string,
   projectId: string,
   body: { authorUserId?: string; authorExecutionId?: string }

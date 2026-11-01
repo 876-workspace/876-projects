@@ -178,6 +178,7 @@ export type InstantiateProjectInput = {
   description: string | null
   status: string
   health: string
+  updateCadence?: string
   startDate: number | null
   targetDate: number | null
   defaultWorkItemTypeId: string | null
@@ -238,6 +239,7 @@ export async function instantiateInTransaction(
         description: input.project.description,
         status: input.project.status,
         health: input.project.health,
+        updateCadence: input.project.updateCadence ?? 'off',
         startDate: nullableToDbUnixSeconds(input.project.startDate),
         targetDate: nullableToDbUnixSeconds(input.project.targetDate),
         nextIssueNumber: input.plan.workItems.length + 1,
@@ -247,6 +249,62 @@ export async function instantiateInTransaction(
         updatedAt: input.now,
       },
     })
+
+    if (input.plan.projectLabelIds.length > 0) {
+      await tx.entityLabel.createMany({
+        data: [...new Set(input.plan.projectLabelIds)].map((labelId) => ({
+          id: generateId('entityLabel'),
+          tenantId: input.tenantId,
+          subjectType: 'project',
+          subjectId: projectId,
+          labelId,
+          createdAt: input.now,
+        })),
+        skipDuplicates: true,
+      })
+    }
+
+    for (const pin of input.plan.pinnedResources) {
+      await tx.resourcePin.create({
+        data: {
+          id: generateId('resourcePin'),
+          tenantId: input.tenantId,
+          subjectType: 'project',
+          subjectId: projectId,
+          kind: 'external-link',
+          targetType: null,
+          targetId: null,
+          url: pin.url,
+          title: pin.title,
+          position: pin.position,
+          actor: { type: 'system', id: 'project-template' },
+          createdByUserId: null,
+          createdAt: input.now,
+          updatedAt: input.now,
+        },
+      })
+    }
+
+    for (const view of input.plan.defaultSavedViews) {
+      await tx.savedView.create({
+        data: {
+          id: generateId('savedView'),
+          tenantId: input.tenantId,
+          subjectType: view.subjectType,
+          scopeType: 'project',
+          scopeId: projectId,
+          name: view.name,
+          description: view.description,
+          filters: view.filters as never,
+          display: view.display as never,
+          position: view.position,
+          visibility: 'shared',
+          ownerUserId: 'system:template',
+          createdAt: input.now,
+          updatedAt: input.now,
+        },
+      })
+    }
 
     for (const [fieldIndex, field] of input.plan.customFields.entries()) {
       const existing = await tx.customField.findFirst({

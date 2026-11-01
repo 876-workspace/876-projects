@@ -17,6 +17,10 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     description: null,
     leadUserId: null,
     leadMembershipId: null,
+    priority: 'none',
+    startDatePrecision: 'day',
+    targetDatePrecision: 'day',
+    revision: 0,
     status: 'active',
     health: 'on-track',
     startDate: null,
@@ -29,6 +33,9 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     createdAt: 1,
     updatedAt: 1,
     memberCount: 1,
+    updateCadence: 'off',
+    updateStale: false,
+    nextUpdateDue: null,
     customFields: [],
     ...overrides,
   }
@@ -95,10 +102,7 @@ describe('GoalFilterBar', () => {
   it('submits the changed controls to the goals route', () => {
     renderBar({ project: 'prj_1' })
 
-    expect(document.querySelector('form')).toHaveAttribute(
-      'action',
-      '/goals'
-    )
+    expect(document.querySelector('form')).toHaveAttribute('action', '/goals')
     expect(
       screen.getByLabelText('Project').querySelector('option[value="prj_1"]')
     ).toHaveTextContent('Alpha Redesign')

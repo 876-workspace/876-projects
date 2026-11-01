@@ -2,6 +2,7 @@ import type { Response } from 'express'
 
 import {
   getError,
+  type ErrorOptions,
   isProjectsError,
   type ProjectsError,
   type ProjectsErrorCode,
@@ -53,8 +54,12 @@ export function toClientError(error: ProjectsError) {
 }
 
 /** Sends a registered application error without duplicating code/message/status. */
-export function sendProjectsError(res: Response, code: ProjectsErrorCode) {
-  const error = getError(code)
+export function sendProjectsError(
+  res: Response,
+  code: ProjectsErrorCode,
+  options?: ErrorOptions
+) {
+  const error = getError(code, options)
   return res.status(error.httpStatus).json({
     data: null,
     error: toClientError(error),

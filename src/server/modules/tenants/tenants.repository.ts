@@ -53,7 +53,7 @@ export async function createWithTriageProject(params: {
         key: params.triageProjectKey,
         slug: params.triageProjectSlug,
         status: 'active',
-        health: 'on-track',
+        health: 'no-signal',
         nextIssueNumber: 1,
         position: 0,
         createdAt: params.now,

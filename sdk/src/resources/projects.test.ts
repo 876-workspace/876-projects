@@ -16,6 +16,10 @@ const sampleProject: Project = {
   description: 'Console application project',
   leadUserId: 'usr_lead',
   leadMembershipId: null,
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   status: 'active',
   health: 'on-track',
   startDate: 1680000000,
@@ -28,6 +32,9 @@ const sampleProject: Project = {
   createdAt: 1680000000,
   updatedAt: 1690000000,
   memberCount: 2,
+  updateCadence: 'off',
+  updateStale: false,
+  nextUpdateDue: null,
   customFields: [],
 }
 
@@ -79,6 +86,133 @@ describe('resources — projects', () => {
 
   beforeEach(() => {
     fetch.mockReset()
+  })
+
+  it('overview, progress, drilldown, history and labels hit the Project sub-routes', async () => {
+    const progress = {
+      object: 'projects.project-progress',
+      schemaVersion: 1,
+      projectId: 'prj_1',
+      generatedAt: 1690000000,
+      work: {
+        total: 0,
+        completed: 0,
+        started: 0,
+        notStarted: 0,
+        canceled: 0,
+        countRatio: null,
+        estimate: { total: 0, completed: 0, unestimated: 0, ratio: null },
+      },
+      runs: { active: 0, completed: 0, failed: 0 },
+      verification: {
+        verified: 0,
+        pending: 0,
+        failed: 0,
+        checks: { verified: 0, pending: 0, failed: 0, skipped: 0 },
+        criteria: { verified: 0, pending: 0, failed: 0 },
+      },
+      documentation: { current: 0, pending: 0 },
+    }
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'projects.project-overview',
+        schemaVersion: 1,
+        project: sampleProject,
+        teams: [],
+        members: [],
+        collaborators: [],
+        labels: [sampleLabel],
+        progress,
+        recentActivity: [],
+        totals: { teams: 0, members: 0, collaborators: 0, labels: 1 },
+      })
+    )
+    const overview = await client.projects.overview('org_1', 'prj_1')
+    expect(overview.error).toBeNull()
+    expect(overview.data?.progress.work.countRatio).toBeNull()
+
+    fetch.mockResolvedValueOnce(jsonResponse(progress))
+    expect(
+      (await client.projects.progress.get('org_1', 'prj_1')).error
+    ).toBeNull()
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'projects.project-progress-drilldown',
+        schemaVersion: 1,
+        projectId: 'prj_1',
+        dimension: 'work',
+        bucket: 'completed',
+        count: 0,
+        items: [],
+        hasMore: false,
+      })
+    )
+    await client.projects.progress.drilldown('org_1', 'prj_1', 'work', {
+      bucket: 'completed',
+      limit: 5,
+    })
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'projects.project-progress-history',
+        schemaVersion: 1,
+        projectId: 'prj_1',
+        basis: 'work-progress',
+        points: [],
+      })
+    )
+    await client.projects.progress.history('org_1', 'prj_1', { days: 14 })
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [sampleLabel],
+        has_more: false,
+        total_count: 1,
+        url: '/labels',
+      })
+    )
+    const set = await client.projects.labels.set('org_1', 'prj_1', {
+      labelIds: ['lbl_1'],
+    })
+    expect(set.data?.data).toEqual([sampleLabel])
+
+    const calls = fetch.mock.calls.map(([url, init]) => [
+      url,
+      (init as RequestInit).method,
+    ])
+    expect(calls).toEqual([
+      [
+        'http://projects.test/v1/organizations/org_1/projects/prj_1/overview',
+        'GET',
+      ],
+      [
+        'http://projects.test/v1/organizations/org_1/projects/prj_1/progress',
+        'GET',
+      ],
+      [
+        'http://projects.test/v1/organizations/org_1/projects/prj_1/progress/work?bucket=completed&limit=5',
+        'GET',
+      ],
+      [
+        'http://projects.test/v1/organizations/org_1/projects/prj_1/progress/history?days=14',
+        'GET',
+      ],
+      [
+        'http://projects.test/v1/organizations/org_1/projects/prj_1/labels',
+        'PUT',
+      ],
+    ])
+  })
+
+  it('rejects a progress payload with an unknown schemaVersion', async () => {
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ object: 'projects.project-progress', schemaVersion: 2 })
+    )
+    const result = await client.projects.progress.get('org_1', 'prj_1')
+    expect(result.data).toBeNull()
+    expect(result.error).not.toBeNull()
   })
 
   it('list maps includeArchived → include_archived', async () => {

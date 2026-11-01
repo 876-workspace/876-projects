@@ -17,6 +17,7 @@ model Repository {
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
   githubConnection     GitHubRepositoryConnection?
+  codePullRequests     CodePullRequest[]
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]

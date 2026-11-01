@@ -1,24 +1,44 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenants, repository, issues, time } = vi.hoisted(() => ({
-  tenants: { resolveTenant: vi.fn() },
-  repository: {
-    listJobs: vi.fn(),
-    retrieveJob: vi.fn(),
-    createJob: vi.fn(),
-    updateJob: vi.fn(),
-    createJobRows: vi.fn(),
-    listJobRows: vi.fn(),
-    updateJobRow: vi.fn(),
-  },
-  issues: { create: vi.fn(), resolveIssue: vi.fn() },
-  time: { createTimeEntry: vi.fn() },
-}))
+const { tenants, repository, issues, time, db, comments, code } = vi.hoisted(
+  () => ({
+    db: {
+      prisma: {
+        externalWorkItemLink: { findFirst: vi.fn() },
+        externalCommentLink: { findFirst: vi.fn() },
+        goal: { findFirst: vi.fn(), create: vi.fn() },
+        gitHubUserLink: { findMany: vi.fn() },
+      },
+    },
+    comments: { createImportedCommentWithLink: vi.fn() },
+    code: { resolveUserByGitHubId: vi.fn() },
+    tenants: { resolveTenant: vi.fn() },
+    repository: {
+      listJobs: vi.fn(),
+      retrieveJob: vi.fn(),
+      createJob: vi.fn(),
+      updateJob: vi.fn(),
+      createJobRows: vi.fn(),
+      listJobRows: vi.fn(),
+      updateJobRow: vi.fn(),
+    },
+    issues: {
+      create: vi.fn(),
+      resolveIssue: vi.fn(),
+      retrieveIssueForIntegration: vi.fn(),
+      updateIssueForIntegration: vi.fn(),
+    },
+    time: { createTimeEntry: vi.fn() },
+  })
+)
 
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../imports.repository.js', () => repository)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../time/index.js', () => time)
+vi.mock('../../../db/index.js', () => db)
+vi.mock('../../comments/index.js', () => comments)
+vi.mock('../../code/index.js', () => code)
 
 const service = await import('../imports.service.js')
 
@@ -203,7 +223,8 @@ describe('commitJob', () => {
         projectId: 'prj_1',
         title: 'Ship it',
         labelIds: ['launch'],
-      })
+      }),
+      undefined
     )
     expect(repository.updateJobRow).toHaveBeenCalledWith(
       'impr_1',
@@ -316,5 +337,156 @@ describe('commitJob', () => {
       'impj_1'
     )
     expect(issues.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('commitJob GitHub re-import', () => {
+  const githubBundle = (workItem: object) => ({
+    rows: [
+      {
+        kind: 'work-item',
+        workItem: {
+          title: 'Remote title',
+          githubIssueId: 'gh_1',
+          githubIssueNumber: 7,
+          githubIssueUrl: 'https://github.com/o/r/issues/7',
+          ...workItem,
+        },
+      },
+    ],
+  })
+
+  function arrangeJob(workItem: object) {
+    repository.retrieveJob.mockResolvedValueOnce(
+      jobRow({ bundle: githubBundle(workItem) })
+    )
+    repository.listJobRows.mockResolvedValueOnce([persistedRow()])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow(data)
+    )
+  }
+
+  it('does not overwrite local edits and fills only blank fields and missing comments', async () => {
+    arrangeJob({
+      description: 'Remote description',
+      assigneeUserId: 'usr_remote',
+      comments: [
+        { githubCommentId: 'c_known', body: 'known', createdAt: 10 },
+        { githubCommentId: 'c_new', body: 'new', createdAt: 20 },
+      ],
+    })
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValueOnce({
+      id: 'lnk_1',
+      workItemId: 'iss_existing',
+    })
+    issues.retrieveIssueForIntegration.mockResolvedValueOnce({
+      id: 'iss_existing',
+      title: 'Locally renamed',
+      description: '',
+      assigneeUserId: 'usr_local',
+    })
+    db.prisma.externalCommentLink.findFirst
+      .mockResolvedValueOnce({ id: 'ecl_known' })
+      .mockResolvedValueOnce(null)
+    code.resolveUserByGitHubId.mockResolvedValue(null)
+
+    const result = await service.commitJob('org_1', 'impj_1')
+
+    expect(result.error).toBeNull()
+    expect(issues.create).not.toHaveBeenCalled()
+    expect(issues.updateIssueForIntegration).toHaveBeenCalledTimes(1)
+    const [tenantId, issueId, fill] =
+      issues.updateIssueForIntegration.mock.calls[0]
+    expect(tenantId).toBe(tenant.id)
+    expect(issueId).toBe('iss_existing')
+    expect(fill).toEqual(
+      expect.objectContaining({ description: 'Remote description' })
+    )
+    expect(fill).not.toHaveProperty('title')
+    expect(fill).not.toHaveProperty('assigneeUserId')
+    expect(comments.createImportedCommentWithLink).toHaveBeenCalledTimes(1)
+    expect(comments.createImportedCommentWithLink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        githubCommentId: 'c_new',
+        issueId: 'iss_existing',
+      })
+    )
+  })
+
+  it('writes the external link inside the Issue creation transaction', async () => {
+    arrangeJob({})
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValueOnce(null)
+    issues.create.mockResolvedValueOnce({
+      data: { id: 'iss_new' },
+      error: null,
+    })
+
+    await service.commitJob('org_1', 'impj_1')
+
+    const context = issues.create.mock.calls[0][2]
+    expect(context.descriptionProvenance).toBe('untrusted-external')
+    expect(context.inCreateTransaction).toBeTypeOf('function')
+    const create = vi.fn()
+    await context.inCreateTransaction(
+      { transactionClient: { externalWorkItemLink: { create } } },
+      { id: 'iss_new' }
+    )
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenantId: tenant.id,
+        workItemId: 'iss_new',
+        externalId: 'gh_1',
+        provider: 'github',
+        origin: 'import',
+      }),
+    })
+  })
+
+  it('treats a unique-key loss to a concurrent import as a re-import, not a failure', async () => {
+    arrangeJob({})
+    db.prisma.externalWorkItemLink.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'lnk_win', workItemId: 'iss_winner' })
+    issues.create.mockRejectedValueOnce(
+      Object.assign(new Error('unique'), { code: 'P2002' })
+    )
+    issues.retrieveIssueForIntegration.mockResolvedValueOnce({
+      id: 'iss_winner',
+      description: 'kept',
+      assigneeUserId: 'usr_1',
+    })
+
+    const result = await service.commitJob('org_1', 'impj_1')
+
+    expect(result.error).toBeNull()
+    expect(repository.updateJobRow).toHaveBeenCalledWith(
+      'impr_1',
+      expect.objectContaining({ status: 'succeeded', createdId: 'iss_winner' })
+    )
+  })
+
+  it('resolves unmapped assignees by GitHub account id, never by login', async () => {
+    arrangeJob({
+      unmappedAssignees: [{ githubUserId: '4242', login: 'octocat' }],
+    })
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValueOnce(null)
+    code.resolveUserByGitHubId.mockResolvedValueOnce('usr_mapped')
+    issues.create.mockResolvedValueOnce({
+      data: { id: 'iss_new' },
+      error: null,
+    })
+
+    await service.commitJob('org_1', 'impj_1')
+
+    expect(code.resolveUserByGitHubId).toHaveBeenCalledWith(tenant.id, '4242')
+    expect(code.resolveUserByGitHubId).not.toHaveBeenCalledWith(
+      tenant.id,
+      'octocat'
+    )
+    expect(issues.create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ assigneeUserId: 'usr_mapped' }),
+      expect.anything()
+    )
   })
 })

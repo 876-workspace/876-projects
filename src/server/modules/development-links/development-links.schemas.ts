@@ -5,6 +5,7 @@ export const developmentLinkKindSchema = z.enum([
   'pull-request',
   'commit',
   'deploy',
+  'deployment',
 ])
 
 export const developmentLinkStateSchema = z.enum([
@@ -35,6 +36,8 @@ export const createDevelopmentLinkBodySchema = z.strictObject({
   executionId: z.string().trim().min(1).nullable().optional(),
   repositoryId: z.string().trim().min(1).nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  /** Manual links default to relation, which never fires automations. */
+  tier: z.enum(['closing', 'non-closing', 'relation']).optional(),
 })
 
 export const updateDevelopmentLinkBodySchema = z
@@ -45,6 +48,7 @@ export const updateDevelopmentLinkBodySchema = z
     executionId: z.string().trim().min(1).nullable().optional(),
     repositoryId: z.string().trim().min(1).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    tier: z.enum(['closing', 'non-closing', 'relation']).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one development link field must be provided.',

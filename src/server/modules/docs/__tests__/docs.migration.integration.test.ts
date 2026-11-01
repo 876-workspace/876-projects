@@ -25,7 +25,10 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       const fixture = new Client({ connectionString: fixtureUrl.toString() })
       try {
         await fixture.connect()
-        const root = new URL('../../../../../prisma/migrations/', import.meta.url)
+        const root = new URL(
+          '../../../../../prisma/migrations/',
+          import.meta.url
+        )
         const migrations = (await readdir(root, { withFileTypes: true }))
           .filter((entry) => entry.isDirectory())
           .map((entry) => entry.name)

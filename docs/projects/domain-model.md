@@ -11,3 +11,19 @@ Progressive Docs describe existing software through source-anchored units. Agent
 A Goal serves as the milestone for this workflow. It groups Issues toward an observable result and carries an optional target date. Do not introduce a parallel milestone model for this purpose.
 
 Sub-issue hierarchy uses work-item type levels: Subtask (0), Task and Bug (1), Feature (2). Feature is seeded for every tenant so a Task can have a parent.
+
+## Decision: Project lead, members and collaborators
+
+A Project has one lead. The canonical lead is `Project.leadMembershipId`, a Core Membership, backed by the `ProjectCollaborator` row with role `lead`. `Project.leadUserId` and the `ProjectMember` row with role `lead` are User-keyed mirrors kept for list filters, MCP and older clients.
+
+`applyProjectLead` in `src/server/modules/projects/project-lead.ts` is the only writer. Every lead change (PATCH `leadUserId`, adding a lead collaborator, adding a lead member) goes through it in one transaction, which also demotes the previous lead in all three places, bumps `revision` and records `project.lead_changed`. Setting `leadUserId` resolves the Membership through Core; an inactive or unassigned User is rejected with 422, and an unreachable directory fails with 503 rather than leaving the mirrors out of step. The lead cannot be removed as a collaborator or member.
+
+`ProjectMember` is the legacy User roster (`lead|member|viewer`); `ProjectCollaborator` is the Membership roster (`lead|editor|...`). New code that needs "who works on this Project" reads collaborators; Teams attached through `ProjectTeam` express group ownership and do not imply either roster.
+
+## Decision: Project health, revision and progress
+
+`Project.health` is `no-signal|on-track|at-risk|off-track` and defaults to `no-signal`. It changes only by explicit write, never from inference. `Project.revision` increments on every user-editable change; send `expectedRevision` on PATCH to get 409 `projects/project-revision-conflict` instead of a lost update.
+
+Progress is derived by `getProjectProgress` and `getProjectProgressMany` (`project-progress.service.ts`) and never stored. Its contract is `ProjectProgress` with `schemaVersion: 1` in `@876/projects/project-progress`. Work excludes canceled and deleted Issues; a ratio is `null` when there is nothing to measure. Runs count active (proposed through blocked), completed and failed; canceled Runs are excluded everywhere. Verification counts Run checks (passed or waived is verified, skipped is separate) and acceptance criteria on non-canceled Issues. Documentation counts fulfilled obligations and verified docs units as current, and pending or rejected obligations and stub, draft, stale or unset docs units as pending.
+
+Project events (`status_changed`, `health_changed`, `lead_changed`, `dates_changed`, `team_added`, `team_removed`, `member_added`, `member_removed`, `archived`, `restored`) are written to `ActivityEvent` with `entityType: project` in the same transaction as the change. A Team cannot be removed from a Project while it owns non-terminal Issues there; the 409 carries the counts.

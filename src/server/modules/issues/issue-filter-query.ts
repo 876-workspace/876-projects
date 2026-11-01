@@ -426,8 +426,32 @@ export function blockedIssueWhere(tenantId: string): Where {
   }
 }
 
+/**
+ * Open Issues of one Project that a not-done blocker holds up. A finished or
+ * deleted Issue is never counted, whatever still points at it.
+ */
+export function openBlockedProjectIssuesWhere(
+  tenantId: string,
+  projectId: string
+): Where {
+  return {
+    tenantId,
+    projectId,
+    deletedAt: null,
+    archivedAt: null,
+    status: { notIn: [...TERMINAL_STATUSES] },
+    workflowState: { category: { notIn: [...TERMINAL_CATEGORIES] } },
+    ...blockedIssueWhere(tenantId),
+  }
+}
+
 function booleanWhere(
-  field: 'blocked' | 'archived' | 'hasDevelopmentLink',
+  field:
+    | 'blocked'
+    | 'archived'
+    | 'hasDevelopmentLink'
+    | 'agentActive'
+    | 'needsVerification',
   tenantId: string,
   value: IssueFilterValue | undefined
 ): Where {
@@ -443,6 +467,96 @@ function booleanWhere(
       return enabled
         ? { developmentLinks: { some: { tenantId } } }
         : { developmentLinks: { none: { tenantId } } }
+    case 'agentActive':
+      return enabled
+        ? {
+            runs: {
+              some: {
+                tenantId,
+                status: {
+                  in: [
+                    'proposed',
+                    'planning',
+                    'ready',
+                    'implementing',
+                    'verifying',
+                    'blocked',
+                  ],
+                },
+              },
+            },
+          }
+        : {
+            runs: {
+              none: {
+                tenantId,
+                status: {
+                  in: [
+                    'proposed',
+                    'planning',
+                    'ready',
+                    'implementing',
+                    'verifying',
+                    'blocked',
+                  ],
+                },
+              },
+            },
+          }
+    case 'needsVerification':
+      return enabled
+        ? {
+            OR: [
+              {
+                acceptanceCriteria: {
+                  some: {
+                    tenantId,
+                    status: 'pending',
+                  },
+                },
+              },
+              {
+                runs: {
+                  some: {
+                    tenantId,
+                    status: { not: 'canceled' },
+                    verifications: {
+                      some: {
+                        tenantId,
+                        status: 'pending',
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : {
+            AND: [
+              {
+                acceptanceCriteria: {
+                  none: {
+                    tenantId,
+                    status: 'pending',
+                  },
+                },
+              },
+              {
+                runs: {
+                  none: {
+                    tenantId,
+                    status: { not: 'canceled' },
+                    verifications: {
+                      some: {
+                        tenantId,
+                        status: 'pending',
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          }
     default:
       return assertNever(field)
   }
@@ -470,6 +584,8 @@ function conditionToWhere(
       return selectWhere('goalId', operator, value, true)
     case 'cycle':
       return selectWhere('cycleId', operator, value, true)
+    case 'release':
+      return selectWhere('releaseId', operator, value, true)
     case 'type':
       return typeWhere(operator, value)
     case 'label':
@@ -490,6 +606,10 @@ function conditionToWhere(
       return booleanWhere('archived', tenantId, value)
     case 'hasDevelopmentLink':
       return booleanWhere('hasDevelopmentLink', tenantId, value)
+    case 'agentActive':
+      return booleanWhere('agentActive', tenantId, value)
+    case 'needsVerification':
+      return booleanWhere('needsVerification', tenantId, value)
     default:
       return assertNever(field)
   }

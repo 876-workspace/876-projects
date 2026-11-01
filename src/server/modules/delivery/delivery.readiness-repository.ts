@@ -22,7 +22,9 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
             parentExecutionId: true,
           },
         },
-        verifications: { select: { id: true, status: true } },
+        verifications: {
+          select: { id: true, status: true, evidenceProvenance: true },
+        },
         steps: { select: { id: true, status: true } },
         taskAttempts: {
           select: {

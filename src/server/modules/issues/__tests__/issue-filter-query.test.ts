@@ -291,6 +291,73 @@ describe('issueFilterToPrismaWhere', () => {
     ).toEqual({
       AND: [{ developmentLinks: { some: { tenantId: 'tnt_1' } } }],
     })
+    expect(
+      whereFor(
+        condition({
+          field: 'agentActive',
+          operator: 'is',
+          value: true,
+        })
+      )
+    ).toEqual({
+      AND: [
+        {
+          runs: {
+            some: {
+              tenantId: 'tnt_1',
+              status: {
+                in: [
+                  'proposed',
+                  'planning',
+                  'ready',
+                  'implementing',
+                  'verifying',
+                  'blocked',
+                ],
+              },
+            },
+          },
+        },
+      ],
+    })
+    expect(
+      whereFor(
+        condition({
+          field: 'needsVerification',
+          operator: 'is',
+          value: true,
+        })
+      )
+    ).toEqual({
+      AND: [
+        {
+          OR: [
+            {
+              acceptanceCriteria: {
+                some: {
+                  tenantId: 'tnt_1',
+                  status: 'pending',
+                },
+              },
+            },
+            {
+              runs: {
+                some: {
+                  tenantId: 'tnt_1',
+                  status: { not: 'canceled' },
+                  verifications: {
+                    some: {
+                      tenantId: 'tnt_1',
+                      status: 'pending',
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    })
   })
 
   it('combines nested groups with AND and OR', () => {

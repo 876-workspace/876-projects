@@ -1,3 +1,4 @@
+import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import {
   authorizeIssueMutation,
@@ -18,6 +19,7 @@ import * as collaboration from '../collaboration/index.js'
 import * as labels from '../labels/index.js'
 import * as layouts from '../layouts/index.js'
 import * as projects from '../projects/index.js'
+import * as releases from '../releases/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
@@ -70,6 +72,17 @@ export type IssueMutationContext = {
   automationRuleId?: string
   causationDepth?: number
   authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
+  /**
+   * Runs inside the create transaction after the Issue exists, so a caller can
+   * persist related rows (e.g. an external link) atomically with the Issue.
+   * A throw rolls the Issue back.
+   */
+  /** Set when the description text originates from an external system. */
+  descriptionProvenance?: 'untrusted-external'
+  inCreateTransaction?: (
+    tx: repository.TransactionRepo,
+    issue: { id: string }
+  ) => Promise<void>
 }
 
 function mutationActor(
@@ -397,6 +410,8 @@ export async function list(
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
+    cycleId: query.cycleId,
+    releaseId: query.releaseId ?? query.release,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -433,6 +448,8 @@ export async function list(
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
+    cycleId: query.cycleId,
+    releaseId: query.releaseId ?? query.release,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -569,6 +586,19 @@ export async function create(
   )
     return { data: null, error: getError('projects/cycle-not-found') }
 
+  const release = body.releaseId
+    ? await releases.resolveReleaseById(tenant.id, body.releaseId)
+    : null
+  if (body.releaseId) {
+    if (!release)
+      return { data: null, error: getError('projects/release-not-found') }
+    if (release.projectId && release.projectId !== targetProject?.id)
+      return {
+        data: null,
+        error: getError('projects/release-project-mismatch'),
+      }
+  }
+
   const customFieldValidation =
     await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -632,6 +662,7 @@ export async function create(
         title: body.title.trim(),
         summary: body.summary?.trim() || null,
         description: body.description ?? null,
+        descriptionProvenance: context?.descriptionProvenance ?? null,
         status,
         workflowStateId: state.id,
         typeKey,
@@ -640,6 +671,7 @@ export async function create(
         goalId: goal?.id ?? null,
         taskListId: taskList?.id ?? null,
         cycleId: cycle?.id ?? null,
+        releaseId: release?.id ?? null,
         priority,
         assigneeUserId: body.assigneeUserId ?? null,
         creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
@@ -725,6 +757,8 @@ export async function create(
         })),
       ])
 
+      await context?.inCreateTransaction?.(tx, issue)
+
       return issue
     })
   } catch (error) {
@@ -794,9 +828,13 @@ export async function retrieve(
   const details = enrichment.get(row.id)
   const structure = await workStructure.getIssueStructure(tenant.id, row)
   const linkSummary = (await summarizeLinks(tenant.id, [row.id])).get(row.id)
+  const branchFormat = row.projectId
+    ? await repository.getBranchFormat(row.projectId)
+    : DEFAULT_BRANCH_FORMAT
 
   return {
     data: serializeIssue(row, {
+      branchFormat,
       projectKey: row.project?.key,
       labels: details?.labels,
       commentCount: details?.commentCount ?? 0,
@@ -810,7 +848,34 @@ export async function retrieve(
   }
 }
 
+/**
+ * Applies an Issue update. GitHub outbound sync for two-way repositories runs
+ * from the work-item.updated outbox event, never in the request path, so
+ * outbound failures cannot fail the update and every path (including a passed
+ * transaction) is covered.
+ */
 export async function update(
+  organizationId: string,
+  issueRef: string,
+  body: UpdateIssueBody,
+  context?: IssueMutationContext,
+  transaction?: repository.TransactionRepo,
+  retry = 0
+): Promise<ServiceResult<SerializedIssue>> {
+  const result = await updateWithoutOutbound(
+    organizationId,
+    issueRef,
+    body,
+    context,
+    transaction,
+    retry
+  )
+  // GitHub outbound sync is owned by the development-provider worker, which
+  // consumes the work-item.updated outbox event written in the same transaction.
+  return result
+}
+
+async function updateWithoutOutbound(
   organizationId: string,
   issueRef: string,
   body: UpdateIssueBody,
@@ -977,6 +1042,20 @@ export async function update(
   )
     return { data: null, error: getError('projects/cycle-not-found') }
 
+  const targetRelease =
+    body.releaseId === undefined || body.releaseId === null
+      ? null
+      : await releases.resolveReleaseById(tenant.id, body.releaseId)
+  if (body.releaseId !== undefined && body.releaseId !== null) {
+    if (!targetRelease)
+      return { data: null, error: getError('projects/release-not-found') }
+    if (targetRelease.projectId && targetRelease.projectId !== targetProjectId)
+      return {
+        data: null,
+        error: getError('projects/release-project-mismatch'),
+      }
+  }
+
   if (body.customFields !== undefined || body.typeKey !== undefined) {
     const validation = await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -1097,6 +1176,7 @@ export async function update(
     if (body.goalId === undefined) body = { ...body, goalId: null }
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
+    if (body.releaseId === undefined) body = { ...body, releaseId: null }
   }
 
   if (body.status !== undefined && body.status !== existing.status) {
@@ -1236,6 +1316,17 @@ export async function update(
     })
   }
 
+  if (
+    body.releaseId !== undefined &&
+    (existing.releaseId ?? null) !== (targetRelease?.id ?? null)
+  ) {
+    eventsToWrite.push({
+      type: 'release-changed',
+      fromValue: existing.releaseId ?? null,
+      toValue: targetRelease?.id ?? null,
+    })
+  }
+
   if (resolvedLabelIds !== undefined) {
     const existingLabelIds = existing.labels
       ? existing.labels.map((issueLabel) => issueLabel.label.id)
@@ -1293,8 +1384,11 @@ export async function update(
   if (body.title !== undefined) updateParams.title = body.title.trim()
   if (body.summary !== undefined)
     updateParams.summary = body.summary?.trim() || null
-  if (body.description !== undefined)
+  if (body.description !== undefined) {
     updateParams.description = body.description
+    // A local description edit makes the text local again.
+    updateParams.descriptionProvenance = null
+  }
   if (body.status !== undefined) updateParams.status = body.status
   if (targetStatus) updateParams.workflowStateId = targetStatus.id
   if (body.typeKey !== undefined) {
@@ -1306,6 +1400,8 @@ export async function update(
   if (body.taskListId !== undefined)
     updateParams.taskListId = targetTaskList?.id ?? null
   if (body.cycleId !== undefined) updateParams.cycleId = targetCycle?.id ?? null
+  if (body.releaseId !== undefined)
+    updateParams.releaseId = targetRelease?.id ?? null
   if (body.priority !== undefined) updateParams.priority = body.priority
   if (body.assigneeUserId !== undefined)
     updateParams.assigneeUserId = body.assigneeUserId
@@ -2558,6 +2654,7 @@ export async function assignIssueStructure(
         }
       }
     })
+
     return { error: null }
   } catch (error) {
     if (error instanceof IssueMutationError)
@@ -2579,4 +2676,11 @@ export function recordIssueActivity(
   event: repository.CreateEventParams
 ) {
   return repository.createIssueTransaction(tx).createEvent(event)
+}
+
+/** Detach every Issue from a Release being deleted, inside the caller's transaction. */
+export function clearIssueRelease(
+  ...args: Parameters<typeof repository.clearIssueRelease>
+) {
+  return repository.clearIssueRelease(...args)
 }

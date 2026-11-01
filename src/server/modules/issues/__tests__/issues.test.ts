@@ -13,6 +13,7 @@ const {
   goalListRepo,
   taskListsRepo,
   cyclesRepo,
+  releasesRepo,
   repository,
   issueLinksRepo,
   txMock,
@@ -144,11 +145,15 @@ const {
       assignIssuesToCycle: vi.fn(),
       unassignIssueFromCycle: vi.fn(),
     },
+    releasesRepo: {
+      retrieveReleaseById: vi.fn(),
+    },
     repository: {
       list: vi.fn(),
       count: vi.fn(),
       retrieve: vi.fn(),
       retrieveByIdentifier: vi.fn(),
+      getBranchFormat: vi.fn(async () => '{identifier}-{slug}'),
       retrieveByRef: vi.fn(),
       listEvents: vi.fn(),
       deleteIssueWithActivity: vi.fn(),
@@ -222,6 +227,7 @@ vi.mock(
 vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
+vi.mock('../../releases/releases.repository.js', () => releasesRepo)
 vi.mock('../issues.repository.js', () => repository)
 vi.mock('../issue-links.repository.js', () => issueLinksRepo)
 vi.mock('../../automation/index.js', () => automation)
@@ -1138,6 +1144,25 @@ describe('issues module', () => {
     )
   })
 
+  it('a local description edit clears the external description provenance', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      description: 'From GitHub',
+      descriptionProvenance: 'untrusted-external',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      description: 'Rewritten locally',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({
+        description: 'Rewritten locally',
+        descriptionProvenance: null,
+      })
+    )
+  })
+
   it('update to in-progress sets startedAt only when it was null', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1542,6 +1567,7 @@ describe('issues module', () => {
             object: 'projects.issue',
             archivedAt: null,
             creatorActorType: 'user',
+            descriptionProvenance: null,
             creatorActorId: 'usr_creator_1',
             id: mockIssueRow.id,
             tenantId: tenant.id,
@@ -1588,6 +1614,7 @@ describe('issues module', () => {
             goal: null,
             taskListId: null,
             cycleId: null,
+            releaseId: null,
             customFields: [],
             priority: 'none',
             assigneeUserId: null,
@@ -1812,6 +1839,68 @@ describe('issues module', () => {
     )
   })
 
+  it('create returns projects/release-not-found for an unknown release', async () => {
+    releasesRepo.retrieveReleaseById.mockResolvedValue(null)
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Unknown release issue',
+      releaseId: 'rel_missing',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/release-not-found',
+      message: 'The release could not be found.',
+      httpStatus: 404,
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('create returns projects/release-project-mismatch when the release belongs to another project', async () => {
+    releasesRepo.retrieveReleaseById.mockResolvedValue({
+      id: 'rel_other',
+      tenantId: tenant.id,
+      projectId: 'prj_other_9',
+      name: 'v1.0.0',
+    })
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Mismatch release issue',
+      releaseId: 'rel_other',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/release-project-mismatch',
+      message: 'The release does not belong to the issue project.',
+      httpStatus: 400,
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('create sets releaseId when release matches the project', async () => {
+    releasesRepo.retrieveReleaseById.mockResolvedValue({
+      id: 'rel_1',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      name: 'v1.0.0',
+    })
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Valid release issue',
+      releaseId: 'rel_1',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.releaseId).toBe('rel_1')
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ releaseId: 'rel_1' })
+    )
+  })
+
   it('update sets the cycle and persists the new cycleId', async () => {
     repository.retrieve.mockResolvedValue({ ...mockIssueRow, cycleId: null })
     cyclesRepo.retrieveCycle.mockResolvedValue({
@@ -1923,6 +2012,72 @@ describe('issues module', () => {
 
     expect(result.error).toBeNull()
     expect(txMock.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('update returns projects/release-not-found for an unknown release', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    releasesRepo.retrieveReleaseById.mockResolvedValue(null)
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      releaseId: 'rel_missing',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/release-not-found',
+      message: 'The release could not be found.',
+      httpStatus: 404,
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('update returns projects/release-project-mismatch when the release belongs to another project', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    releasesRepo.retrieveReleaseById.mockResolvedValue({
+      id: 'rel_other',
+      tenantId: tenant.id,
+      projectId: 'prj_other_9',
+      name: 'v1.0.0',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      releaseId: 'rel_other',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error).toEqual({
+      code: 'projects/release-project-mismatch',
+      message: 'The release does not belong to the issue project.',
+      httpStatus: 400,
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('update sets releaseId and writes release-changed event', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, releaseId: null })
+    releasesRepo.retrieveReleaseById.mockResolvedValue({
+      id: 'rel_1',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      name: 'v1.0.0',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      releaseId: 'rel_1',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'release-changed',
+        fromValue: null,
+        toValue: 'rel_1',
+      })
+    )
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({ releaseId: 'rel_1' })
+    )
   })
 
   it('POST /v1/organizations/:organizationId/issues accepts cycleId and exposes it in the serializer', async () => {

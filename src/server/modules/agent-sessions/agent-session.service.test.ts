@@ -959,6 +959,18 @@ Without Projects access, return report for orchestrator to save, then:
     })
     expect(tx.execution.update).not.toHaveBeenCalled()
   })
+  it('stores a sanitized end reason on end', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    await service.end('org', 'root', {
+      outcome: 'failed',
+      summary: 'Stopped',
+      endReason: 'usage-limit',
+      endDetail: 'Limit hit sk-abcdefghijklmnopqrstuvwxyz123456',
+    })
+    const data = tx.execution.update.mock.calls.at(-1)![0].data
+    expect(data.terminationReason).toMatch(/^usage-limit: Limit hit/)
+    expect(data.terminationReason).not.toContain('sk-abcdefghijklmnop')
+  })
   it('requires and persists acknowledgement of unfinished children', async () => {
     rows.push(
       row('root', { role: 'orchestrator' }),

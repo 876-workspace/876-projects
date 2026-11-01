@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { getSessionUserId } from '../../http/session-auth.js'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   createDevelopmentLinkBodySchema,
@@ -43,6 +44,10 @@ export async function remove(req: Request, res: Response) {
   const params = developmentLinkIdParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.remove(params.organizationId, params.id)
+    await service.remove(
+      params.organizationId,
+      params.id,
+      getSessionUserId(res) ?? 'system'
+    )
   )
 }

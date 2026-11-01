@@ -27,6 +27,17 @@ export function createImportsRouter(): Router {
     [requireInternalKey, requireModules('projects')],
     controller.listJobRows
   )
+  // Start and resume fetch bounded pages from GitHub; the BFF enforces projects.edit.
+  router.post(
+    '/github',
+    [requireInternalKey, requireModules('integrations')],
+    controller.startGitHubImportJob
+  )
+  router.post(
+    '/:id/resume',
+    [requireInternalKey, requireModules('integrations')],
+    controller.resumeGitHubImportJob
+  )
   router.post(
     '/:id/commit',
     [requireInternalKey, requireModules('projects')],

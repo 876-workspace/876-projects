@@ -5,6 +5,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import {
+  automationPreviewSchema,
   automationRuleListSchema,
   automationRuleSchema,
   automationRunListSchema,
@@ -21,6 +22,33 @@ describe('automation-rules resource', () => {
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
+
+  it('previews a sample development event without writing', async () => {
+    const input = { trigger: 'development.pull-request.merged' as const, projectId: 'prj_1', targetBranch: 'main' }
+    await resource.preview('org 1', input)
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      { method: 'POST', path: '/v1/organizations/org%201/automation-rules/preview', body: input, signal: undefined },
+      automationPreviewSchema
+    )
+  })
+
+  it('parses shadow runs and development rule fields', () => {
+    expect(
+      automationRuleSchema.parse({
+        object: 'projects.automation-rule', id: 'r', projectId: null, name: 'n', enabled: false,
+        trigger: 'development.pull-request.merged', conditions: [], actions: [{ type: 'no-action' }],
+        hasWebhookSecret: false, mode: 'shadow', priority: 2, teamId: null,
+        developmentConditions: { targetBranch: { type: 'regex', value: 'release/.*' } }, createdAt: 1, updatedAt: 1,
+      }).mode
+    ).toBe('shadow')
+    expect(
+      automationRunListSchema.parse({
+        object: 'list', has_more: false, total_count: null, url: '/x',
+        data: [{ object: 'projects.automation-run', id: 'a', ruleId: 'r', eventId: 'e', status: 'SHADOW_ONLY', errorCode: null, attempt: 1, responseCode: null, startedAt: 1, finishedAt: 1, durationMs: 0 }],
+      }).data[0]?.status
+    ).toBe('SHADOW_ONLY')
+  })
 
   it('lists rules', async () => {
     await resource.list('org 1')

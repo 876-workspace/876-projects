@@ -9,6 +9,7 @@ import {
 import { resolvePresenceIdentity } from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
+import { didRealWork } from './row-status'
 import type {
   PresenceCardModel,
   PresenceExecution,
@@ -29,6 +30,9 @@ const GENERIC_ACTIVITY =
   /^(agent|agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown|untitled work)$/i
 const seconds = (iso: string | null | undefined) =>
   iso ? Date.parse(iso) / 1000 : 0
+
+const isUntitled = (title: string | null | undefined) =>
+  /^(untitled work|untitled)$/i.test((title ?? '').trim())
 
 function flatten(session: AgentSession): AgentSession[] {
   return [
@@ -140,8 +144,18 @@ export function isLiveSession(session: AgentSession, now: number): boolean {
 export function toPresenceExecution(
   session: AgentSession,
   now: number,
-  depth: number = session.depth
+  depth: number = session.depth,
+  attempts: AgentSession['attempts'] = []
 ): PresenceExecution {
+  const mine = attempts?.find((item) => item.executionId === session.id)
+  const supersededBy =
+    mine && attempts
+      ? (attempts
+          .filter(
+            (item) => item.issueId === mine.issueId && item.number > mine.number
+          )
+          .sort((a, b) => a.number - b.number)[0]?.executionId ?? null)
+      : null
   // Age the stored activity timestamp client-side; the server recomputes the
   // same value on each read, so the card never goes stale between polls.
   const aged = agentSessionState(session, now * 1000)
@@ -190,6 +204,10 @@ export function toPresenceExecution(
     ),
     role: session.identity.role,
     outcome: session.outcome,
+    endReason: session.endReason ?? null,
+    changedPathCount: session.changedPaths?.length ?? 0,
+    supersededBy,
+    issueId: mine?.issueId ?? null,
     assignment: session.assignment,
     runtime: session.runtime,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
@@ -243,10 +261,26 @@ export function toPresenceCard(
 ): PresenceCardModel {
   const all = flatten(session)
   const levels = depths(session)
-  const executions = all.map((entry) =>
-    toPresenceExecution(entry, now, levels.get(entry.id) ?? entry.depth)
+  const mapped = all.map((entry) =>
+    toPresenceExecution(
+      entry,
+      now,
+      levels.get(entry.id) ?? entry.depth,
+      session.attempts
+    )
   )
-  const own = executions[0]!
+  const own = mapped[0]!
+  // A worker that did real work but has no name of its own reads as the Issue
+  // or task it served (the card's title) rather than "Untitled work".
+  const fallback = own.title
+  const executions = mapped.map((execution, index) =>
+    index > 0 &&
+    !isUntitled(fallback) &&
+    isUntitled(execution.title) &&
+    didRealWork(execution, now)
+      ? { ...execution, title: fallback, stableTitle: fallback }
+      : execution
+  )
   const terminal = own.state === 'ended'
   const status = terminal
     ? session.outcome
