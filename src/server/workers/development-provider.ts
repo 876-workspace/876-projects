@@ -31,9 +31,27 @@ export async function runProviderSideEffects(
         projectId: field(event, 'projectId'),
         codePullRequestId,
       })
-      if (outcome.status !== 'skipped' || outcome.reason !== 'linkbacks-disabled')
+      if (
+        outcome.status !== 'skipped' ||
+        outcome.reason !== 'linkbacks-disabled'
+      )
         if (outcome.status !== 'done' && outcome.status !== 'skipped')
-          await auditProviderOutcome(event.tenantId, event.subjectId, 'linkback', outcome)
+          await auditProviderOutcome(
+            event.tenantId,
+            event.subjectId,
+            'linkback',
+            outcome
+          )
+    }
+    if (
+      event.type === 'work-item.updated' ||
+      event.type === 'work-item.state-changed'
+    ) {
+      const { syncIssueOutbound } =
+        await import('../modules/external-work-items/index.js')
+      // Sole owner of GitHub outbound sync. A failure marks the event failed so
+      // it retries, instead of being logged and dropped.
+      await syncIssueOutbound(event.tenantId, event.subjectId)
     }
     if (event.type === 'work-item.state-changed') {
       const organizationId = field(event, 'organizationId')
@@ -58,7 +76,10 @@ export async function runProviderSideEffects(
     }
     return { failed: false }
   } catch (error) {
-    log.warn({ eventId: event.id, error }, 'development provider side effect failed')
+    log.warn(
+      { eventId: event.id, error },
+      'development provider side effect failed'
+    )
     return { failed: true }
   }
 }

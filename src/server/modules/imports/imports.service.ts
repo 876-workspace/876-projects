@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto'
 
+import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as comments from '../comments/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { resolveUserByGitHubId } from '../code/index.js'
 import * as repository from './imports.repository.js'
 import type {
   CreateImportJobBody,
@@ -23,6 +26,7 @@ import {
 import type {
   ImportBundle,
   ImportRowInput,
+  ImportWorkItem,
   ImportSource,
   MapperResult,
 } from './import.types.js'
@@ -33,6 +37,7 @@ import { mapJiraJson } from './mappers/jira-json.js'
 import { mapLinearCsv } from './mappers/linear-csv.js'
 import { mapTrelloJson } from './mappers/trello-json.js'
 import { mapZohoCsv } from './mappers/zoho-csv.js'
+import { mapGitHubIssues } from './mappers/github-issues.js'
 import { isKnownStatus } from './mappers/normalize.js'
 
 export type ServiceResult<T> =
@@ -51,6 +56,7 @@ const MAPPERS: Record<ImportSource, (text: string) => MapperResult> = {
   'trello-json': mapTrelloJson,
   'asana-csv': mapAsanaCsv,
   'zoho-csv': mapZohoCsv,
+  'github-issues': mapGitHubIssues,
 }
 
 type TenantResolution =
@@ -111,6 +117,18 @@ function validateRow(
   return errors
 }
 
+/** Per-row import report entries: GitHub assignees that map to no user. */
+function rowWarnings(row: ImportRowInput): string[] {
+  if (row.kind !== 'work-item') return []
+  return [
+    ...(row.workItem.warnings ?? []),
+    ...(row.workItem.unmappedAssignees ?? []).map(
+      (assignee) =>
+        `Unmapped GitHub assignee '${assignee.login ?? assignee.githubUserId ?? 'unknown'}' left unassigned.`
+    ),
+  ]
+}
+
 function rowTitle(row: ImportRowInput): string {
   return row.kind === 'work-item'
     ? row.workItem.title
@@ -121,6 +139,34 @@ function rowExternalRef(row: ImportRowInput): string | null {
   return row.kind === 'work-item'
     ? (row.workItem.externalRef ?? null)
     : (row.timeEntry.externalRef ?? null)
+}
+
+/** Dry-run preview rows: validation errors block a row, warnings only report. */
+export function buildPreviewRows(
+  rows: ImportRowInput[],
+  startIndex: number,
+  projectId: string | null,
+  errorByRow: Map<number, string[]> = new Map()
+): PreviewRow[] {
+  return rows.map((row, offset) => {
+    const rowIndex = startIndex + offset
+    const errors = [
+      ...(errorByRow.get(rowIndex) ?? []),
+      ...validateRow(row, projectId),
+    ]
+    return {
+      rowIndex,
+      kind: row.kind,
+      title: rowTitle(row),
+      valid: errors.length === 0,
+      errors,
+      warnings: rowWarnings(row),
+    }
+  })
+}
+
+export function importRowExternalRef(row: ImportRowInput): string | null {
+  return rowExternalRef(row)
 }
 
 export async function createJob(
@@ -134,7 +180,21 @@ export async function createJob(
   const mapper = MAPPERS[body.source]
   let mapped: MapperResult
   try {
-    mapped = mapper(body.content)
+    if (body.source === 'github-issues') {
+      const userLinks = await prisma.gitHubUserLink.findMany({
+        where: { tenantId: resolved.tenant.id },
+      })
+      const userMapping: Record<string, string> = {}
+      for (const link of userLinks) {
+        userMapping[link.githubUserId] = link.userId
+      }
+      mapped = mapGitHubIssues(body.content, {
+        repositoryId: body.repositoryId ?? null,
+        userMapping,
+      })
+    } else {
+      mapped = mapper(body.content)
+    }
   } catch {
     return { data: null, error: getError('projects/import-parse-failed') }
   }
@@ -145,19 +205,12 @@ export async function createJob(
     list.push(rowError.message)
     errorByRow.set(rowError.rowIndex, list)
   }
-  const preview: PreviewRow[] = bundle.rows.map((row, rowIndex) => {
-    const errors = [
-      ...(errorByRow.get(rowIndex) ?? []),
-      ...validateRow(row, body.projectId ?? null),
-    ]
-    return {
-      rowIndex,
-      kind: row.kind,
-      title: rowTitle(row),
-      valid: errors.length === 0,
-      errors,
-    }
-  })
+  const preview = buildPreviewRows(
+    bundle.rows,
+    0,
+    body.projectId ?? null,
+    errorByRow
+  )
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const jobId = generateId('importJob')
   const tenantId = resolved.tenant.id
@@ -260,6 +313,10 @@ export async function commitJob(
     return { data: null, error: getError('projects/import-job-not-found') }
   if (job.status !== 'preview' && job.status !== 'partial')
     return { data: null, error: getError('projects/import-job-not-ready') }
+  // A provider fetch that is still running, paused or failed has an incomplete
+  // bundle; committing it would import a partial repository silently.
+  if (job.fetchStatus && job.fetchStatus !== 'complete')
+    return { data: null, error: getError('projects/import-job-not-ready') }
   await repository.updateJob(job.id, {
     status: 'committing',
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
@@ -332,6 +389,141 @@ export async function commitJob(
   return { data: serializeImportJob(updated), error: null }
 }
 
+async function resolveOrCreateGoalForMilestone(
+  tenantId: string,
+  projectId: string,
+  milestoneTitle: string
+): Promise<string | null> {
+  const existing = await prisma.goal.findFirst({
+    where: { tenantId, projectId, name: milestoneTitle, deletedAt: null },
+  })
+  if (existing) return existing.id
+  const cleanKey =
+    milestoneTitle
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '-')
+      .slice(0, 12) || 'MILESTONE'
+  const id = generateId('goal')
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const created = await prisma.goal.create({
+      data: {
+        id,
+        tenantId,
+        projectId,
+        key: `${cleanKey}-${id.slice(-4).toUpperCase()}`,
+        name: milestoneTitle,
+        status: 'open',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+    })
+    return created.id
+  } catch {
+    return null
+  }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === 'P2002'
+  )
+}
+
+function importedExternalState(status: string | null | undefined) {
+  return status === 'done' || status === 'closed' ? 'closed' : 'open'
+}
+
+async function resolveAssignee(
+  tenantId: string,
+  item: ImportWorkItem
+): Promise<string | null> {
+  for (const candidate of item.unmappedAssignees ?? []) {
+    // Resolve by GitHub account id only; a login is never an id.
+    if (!candidate.githubUserId) continue
+    const resolved = await resolveUserByGitHubId(
+      tenantId,
+      candidate.githubUserId
+    )
+    if (resolved) return resolved
+  }
+  return null
+}
+
+async function importMissingComments(
+  tenantId: string,
+  issueId: string,
+  imported: ImportWorkItem['comments']
+): Promise<void> {
+  for (const comment of imported ?? []) {
+    const known = await prisma.externalCommentLink.findFirst({
+      where: { tenantId, githubCommentId: comment.githubCommentId },
+    })
+    if (known) continue
+    const authorUserId = comment.authorGithubUserId
+      ? await resolveUserByGitHubId(tenantId, comment.authorGithubUserId)
+      : null
+    const commentTime = comment.createdAt
+      ? toDbUnixSeconds(comment.createdAt)
+      : toDbUnixSeconds(nowUnixSeconds())
+    await comments.createImportedCommentWithLink({
+      tenantId,
+      issueId,
+      authorUserId,
+      actorType: authorUserId ? 'user' : 'untrusted-external',
+      body: comment.body,
+      githubCommentId: comment.githubCommentId,
+      bodyHash: createHash('sha256').update(comment.body, 'utf8').digest('hex'),
+      createdAt: commentTime,
+      commentId: generateId('comment'),
+      linkId: generateId('externalComment'),
+    })
+  }
+}
+
+/** Re-import fills only what is blank locally; local edits always win. */
+async function reimportExisting(
+  tenantId: string,
+  link: { id: string; workItemId: string },
+  item: ImportWorkItem
+): Promise<{ createdId: string; error: null }> {
+  const existing = await issues.retrieveIssueForIntegration(
+    tenantId,
+    link.workItemId
+  )
+  if (existing) {
+    const fill: Parameters<typeof issues.updateIssueForIntegration>[2] = {
+      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    }
+    let changed = false
+    if (
+      !existing.description?.trim() &&
+      item.description !== null &&
+      item.description !== undefined &&
+      item.description.trim() !== ''
+    ) {
+      fill.description = item.description
+      fill.descriptionProvenance = 'untrusted-external'
+      changed = true
+    }
+    if (!existing.assigneeUserId) {
+      const assigneeUserId =
+        item.assigneeUserId ?? (await resolveAssignee(tenantId, item))
+      if (assigneeUserId) {
+        fill.assigneeUserId = assigneeUserId
+        changed = true
+      }
+    }
+    if (changed)
+      await issues.updateIssueForIntegration(tenantId, existing.id, fill)
+    await importMissingComments(tenantId, existing.id, item.comments)
+  }
+  return { createdId: link.workItemId, error: null }
+}
+
 async function commitRow(
   organizationId: string,
   tenantId: string,
@@ -342,40 +534,116 @@ async function commitRow(
 > {
   if (input.kind === 'work-item') {
     const item = input.workItem
-    const targetProject =
+
+    // Idempotency guard: the unique key (tenantId, provider, externalId) on the
+    // link. Re-import never overwrites local edits.
+    if (item.githubIssueId) {
+      const existingLink = await prisma.externalWorkItemLink.findFirst({
+        where: { tenantId, externalId: item.githubIssueId, provider: 'github' },
+      })
+      if (existingLink) return reimportExisting(tenantId, existingLink, item)
+    }
+
+    const targetProjectId =
       item.projectId ?? item.projectKey ?? jobProjectId ?? undefined
-    let goalId = item.goalId ?? null
-    if (!goalId && item.goalName && targetProject) {
+    let goalId = item.goalId
+    if (!goalId && item.milestoneTitle && targetProjectId) {
+      goalId = await resolveOrCreateGoalForMilestone(
+        tenantId,
+        targetProjectId,
+        item.milestoneTitle
+      )
+    }
+    if (!goalId && item.goalName && targetProjectId) {
       const goal = await workStructure.findOrCreateGoalByName(
         organizationId,
-        targetProject,
+        targetProjectId,
         item.goalName
       )
       if (goal.error) return { createdId: null, error: goal.error }
       goalId = goal.data.id
     }
-    const result = await issues.create(organizationId, {
-      projectId: targetProject,
-      title: item.title,
-      ...(item.description !== null && item.description !== undefined
-        ? { description: item.description }
-        : {}),
-      ...(item.status ? { status: item.status } : {}),
-      ...(item.priority ? { priority: item.priority } : {}),
-      ...(item.typeKey ? { typeKey: item.typeKey } : {}),
-      ...(item.assigneeUserId ? { assigneeUserId: item.assigneeUserId } : {}),
-      ...(goalId ? { goalId } : {}),
-      ...(item.estimate !== null && item.estimate !== undefined
-        ? { estimate: item.estimate }
-        : {}),
-      ...(item.dueDate !== null && item.dueDate !== undefined
-        ? { dueDate: item.dueDate }
-        : {}),
-      ...(item.labels && item.labels.length > 0
-        ? { labelIds: item.labels }
-        : {}),
-    })
+
+    const assigneeUserId =
+      item.assigneeUserId ?? (await resolveAssignee(tenantId, item))
+
+    const externalState = importedExternalState(item.status)
+    let result: Awaited<ReturnType<typeof issues.create>>
+    try {
+      result = await issues.create(
+        organizationId,
+        {
+          projectId: targetProjectId,
+          title: item.title,
+          ...(item.description !== null && item.description !== undefined
+            ? { description: item.description }
+            : {}),
+          ...(item.status ? { status: item.status } : {}),
+          ...(item.priority ? { priority: item.priority } : {}),
+          ...(item.typeKey ? { typeKey: item.typeKey } : {}),
+          ...(assigneeUserId ? { assigneeUserId } : {}),
+          ...(goalId ? { goalId } : {}),
+          ...(item.estimate !== null && item.estimate !== undefined
+            ? { estimate: item.estimate }
+            : {}),
+          ...(item.dueDate !== null && item.dueDate !== undefined
+            ? { dueDate: item.dueDate }
+            : {}),
+          ...(item.labels && item.labels.length > 0
+            ? { labelIds: item.labels }
+            : {}),
+        },
+        item.githubIssueId
+          ? {
+              descriptionProvenance: 'untrusted-external' as const,
+              // The link is written in the Issue's transaction: a crash leaves
+              // neither or both, and a concurrent import loses on the unique key.
+              inCreateTransaction: async (tx, created) => {
+                const timestamp = toDbUnixSeconds(nowUnixSeconds())
+                await tx.transactionClient.externalWorkItemLink.create({
+                  data: {
+                    id: generateId('externalWorkItem'),
+                    tenantId,
+                    workItemId: created.id,
+                    provider: 'github',
+                    kind: 'issue',
+                    repositoryId: item.repositoryId ?? null,
+                    externalId: item.githubIssueId as string,
+                    externalNumber: item.githubIssueNumber ?? null,
+                    url: item.githubIssueUrl ?? 'https://github.com',
+                    titleSnapshot: item.title,
+                    externalState,
+                    origin: 'import',
+                    availability: 'available',
+                    syncDirection: 'off',
+                    externalUpdatedAt: timestamp,
+                    lastSyncedAt: timestamp,
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                  },
+                })
+              },
+            }
+          : undefined
+      )
+    } catch (error) {
+      // A concurrent import won the unique key and this transaction rolled back.
+      if (item.githubIssueId && isUniqueViolation(error)) {
+        const winner = await prisma.externalWorkItemLink.findFirst({
+          where: {
+            tenantId,
+            externalId: item.githubIssueId,
+            provider: 'github',
+          },
+        })
+        if (winner) return reimportExisting(tenantId, winner, item)
+      }
+      throw error
+    }
     if (result.error) return { createdId: null, error: result.error }
+
+    await importMissingComments(tenantId, result.data.id, item.comments)
+
     return { createdId: result.data.id, error: null }
   }
   const entry = input.timeEntry

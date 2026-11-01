@@ -535,7 +535,10 @@ export async function processAutomationEvent(
     else await markEventProcessed(event.id, finishedAt)
     return counts
   }
-  if (event.type === 'work-item.state-changed')
+  if (
+    event.type === 'work-item.state-changed' ||
+    event.type === 'work-item.updated'
+  )
     await runProviderSideEffects(event)
   const rules = (await listRules(event.tenantId)).filter(
     (rule) => rule.enabled && rule.trigger === event.type

@@ -19,6 +19,10 @@ model ExternalWorkItemLink {
   metadata          Json?
   origin            String
   availability      String      @default("available")
+  syncDirection     String      @default("off") @map("sync_direction")
+  lastInboundHash   String?     @map("last_inbound_hash")
+  lastOutboundHash  String?     @map("last_outbound_hash")
+  conflictAt        BigInt?     @map("conflict_at")
   externalUpdatedAt BigInt      @map("external_updated_at")
   lastSyncedAt      BigInt      @map("last_synced_at")
   createdAt         BigInt      @map("created_at")
@@ -114,6 +118,10 @@ model GitHubProjectConfig {
   smartCommitsEnabled Boolean @default(false) @map("smart_commits_enabled")
   /// Off by default. {TEAM}-NEW in PR body creates a linked Issue in that Team's Project.
   teamNewEnabled Boolean @default(false) @map("team_new_enabled")
+  /// Per-repository sync policies: repositoryId -> { policy: "off" | "inbound" | "two-way", acknowledgedPublicTwoWay?: boolean }
+  syncPolicies        Json    @default("{}") @map("sync_policies")
+  /// Workflow status mapping rules for issue sync.
+  statusMappings      Json    @default("{}") @map("status_mappings")
   updatedAt           BigInt  @map("updated_at")
   tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -135,4 +143,23 @@ model GitHubWebhookReceipt {
 
   @@index([status, nextAttemptAt])
   @@map("projects_github_webhook_receipts")
+}
+
+/// Comment mapping table for thread synchronization between internal Comments and GitHub issue comments.
+model ExternalCommentLink {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  commentId       String  @map("comment_id")
+  githubCommentId String  @map("github_comment_id")
+  bodyHash        String  @map("body_hash")
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, commentId])
+  @@unique([tenantId, githubCommentId])
+  @@index([tenantId, commentId])
+  @@map("projects_external_comment_links")
 }

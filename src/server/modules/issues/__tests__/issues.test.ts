@@ -1144,6 +1144,25 @@ describe('issues module', () => {
     )
   })
 
+  it('a local description edit clears the external description provenance', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      description: 'From GitHub',
+      descriptionProvenance: 'untrusted-external',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      description: 'Rewritten locally',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({
+        description: 'Rewritten locally',
+        descriptionProvenance: null,
+      })
+    )
+  })
+
   it('update to in-progress sets startedAt only when it was null', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1548,6 +1567,7 @@ describe('issues module', () => {
             object: 'projects.issue',
             archivedAt: null,
             creatorActorType: 'user',
+            descriptionProvenance: null,
             creatorActorId: 'usr_creator_1',
             id: mockIssueRow.id,
             tenantId: tenant.id,

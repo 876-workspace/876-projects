@@ -1,4 +1,5 @@
 import {
+  delimitUntrustedExternal,
   formatExternalTracking,
   type ExternalTrackingReference,
 } from '@876/projects/external-work-items'
@@ -464,6 +465,7 @@ export async function getRunContext(
       identifier: issue.identifier,
       title: issue.title,
       description: issue.description,
+      descriptionProvenance: issue.descriptionProvenance,
     },
     run: {
       number: run.number,
@@ -691,7 +693,11 @@ export async function getBriefContext(
           : '',
         commentResult.data.items.length
           ? `## Issue comments\n\n${commentResult.data.items
-              .map((comment) => comment.body)
+              .map((comment) =>
+                comment.actorType === 'untrusted-external'
+                  ? delimitUntrustedExternal(comment.body)
+                  : comment.body
+              )
               .join('\n\n')
               .slice(0, 3000)}`
           : '',

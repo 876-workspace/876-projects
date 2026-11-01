@@ -7,6 +7,7 @@ export const importSourceSchema = z.enum(IMPORT_SOURCES)
 export const createImportJobBodySchema = z.strictObject({
   source: importSourceSchema,
   projectId: z.string().trim().min(1).nullable().optional(),
+  repositoryId: z.string().trim().min(1).nullable().optional(),
   filename: z.string().trim().max(255).nullable().optional(),
   content: z.string().min(1),
 })
@@ -23,3 +24,13 @@ export const listImportJobsQuerySchema = z.strictObject({
 })
 
 export type ListImportJobsQuery = z.infer<typeof listImportJobsQuerySchema>
+
+export const startGitHubImportBodySchema = z.strictObject({
+  repositoryId: z.string().trim().min(1),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  includeComments: z.boolean().optional(),
+  perPage: z.number().int().min(1).max(100).optional(),
+  since: z.number().int().nonnegative().optional(),
+})
+
+export type StartGitHubImportBody = z.infer<typeof startGitHubImportBodySchema>

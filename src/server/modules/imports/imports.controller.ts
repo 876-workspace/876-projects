@@ -1,11 +1,16 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsResult } from '../../http/result.js'
+import {
+  resumeGitHubImport,
+  startGitHubImport,
+} from './github-import-provider.js'
 import * as service from './imports.service.js'
 import {
   createImportJobBodySchema,
   importJobParamsSchema,
   listImportJobsQuerySchema,
+  startGitHubImportBodySchema,
 } from './imports.schemas.js'
 
 function organizationId(req: Request): string {
@@ -66,5 +71,22 @@ export async function commitJob(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.commitJob(organizationId(req), params.id)
+  )
+}
+
+export async function startGitHubImportJob(req: Request, res: Response) {
+  const body = startGitHubImportBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await startGitHubImport(organizationId(req), body),
+    201
+  )
+}
+
+export async function resumeGitHubImportJob(req: Request, res: Response) {
+  const params = importJobParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await resumeGitHubImport(organizationId(req), params.id)
   )
 }

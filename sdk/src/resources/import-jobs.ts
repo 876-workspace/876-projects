@@ -7,6 +7,7 @@ import {
   importJobRowListSchema,
   importJobSchema,
   type CreateImportJobInput,
+  type StartGitHubImportInput,
   type IntegrationRequestOptions,
 } from '../integration-schemas.js'
 
@@ -28,6 +29,41 @@ export function createImportJobsResource(runtime: IntegrationRuntime) {
           method: 'POST',
           path: root(organizationId),
           body: input,
+          signal: options.signal,
+        },
+        importJobSchema
+      )
+    },
+    /** Starts a GitHub import: a dry-run job whose first pages are fetched. */
+    startGitHub(
+      organizationId: string,
+      input: StartGitHubImportInput,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/github`,
+          body: input,
+          signal: options.signal,
+        },
+        importJobSchema
+      )
+    },
+    /** Continues a paused or partially fetched GitHub import on the same job. */
+    resumeGitHub(
+      organizationId: string,
+      jobId: string,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(jobId)}/resume`,
           signal: options.signal,
         },
         importJobSchema

@@ -72,6 +72,17 @@ export type IssueMutationContext = {
   automationRuleId?: string
   causationDepth?: number
   authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
+  /**
+   * Runs inside the create transaction after the Issue exists, so a caller can
+   * persist related rows (e.g. an external link) atomically with the Issue.
+   * A throw rolls the Issue back.
+   */
+  /** Set when the description text originates from an external system. */
+  descriptionProvenance?: 'untrusted-external'
+  inCreateTransaction?: (
+    tx: repository.TransactionRepo,
+    issue: { id: string }
+  ) => Promise<void>
 }
 
 function mutationActor(
@@ -648,6 +659,7 @@ export async function create(
         title: body.title.trim(),
         summary: body.summary?.trim() || null,
         description: body.description ?? null,
+        descriptionProvenance: context?.descriptionProvenance ?? null,
         status,
         workflowStateId: state.id,
         typeKey,
@@ -742,6 +754,8 @@ export async function create(
         })),
       ])
 
+      await context?.inCreateTransaction?.(tx, issue)
+
       return issue
     })
   } catch (error) {
@@ -831,7 +845,34 @@ export async function retrieve(
   }
 }
 
+/**
+ * Applies an Issue update. GitHub outbound sync for two-way repositories runs
+ * from the work-item.updated outbox event, never in the request path, so
+ * outbound failures cannot fail the update and every path (including a passed
+ * transaction) is covered.
+ */
 export async function update(
+  organizationId: string,
+  issueRef: string,
+  body: UpdateIssueBody,
+  context?: IssueMutationContext,
+  transaction?: repository.TransactionRepo,
+  retry = 0
+): Promise<ServiceResult<SerializedIssue>> {
+  const result = await updateWithoutOutbound(
+    organizationId,
+    issueRef,
+    body,
+    context,
+    transaction,
+    retry
+  )
+  // GitHub outbound sync is owned by the development-provider worker, which
+  // consumes the work-item.updated outbox event written in the same transaction.
+  return result
+}
+
+async function updateWithoutOutbound(
   organizationId: string,
   issueRef: string,
   body: UpdateIssueBody,
@@ -1340,8 +1381,11 @@ export async function update(
   if (body.title !== undefined) updateParams.title = body.title.trim()
   if (body.summary !== undefined)
     updateParams.summary = body.summary?.trim() || null
-  if (body.description !== undefined)
+  if (body.description !== undefined) {
     updateParams.description = body.description
+    // A local description edit makes the text local again.
+    updateParams.descriptionProvenance = null
+  }
   if (body.status !== undefined) updateParams.status = body.status
   if (targetStatus) updateParams.workflowStateId = targetStatus.id
   if (body.typeKey !== undefined) {
@@ -2607,6 +2651,7 @@ export async function assignIssueStructure(
         }
       }
     })
+
     return { error: null }
   } catch (error) {
     if (error instanceof IssueMutationError)

@@ -68,6 +68,7 @@ export type CreateIssueParams = {
   title: string
   summary?: string | null
   description?: string | null
+  descriptionProvenance?: string | null
   status: string
   workflowStateId: string
   typeKey: string
@@ -117,6 +118,7 @@ export type UpdateIssueParams = {
   title?: string
   summary?: string | null
   description?: string | null
+  descriptionProvenance?: string | null
   status?: string
   workflowStateId?: string
   typeKey?: string
@@ -909,5 +911,100 @@ export async function clearIssueRelease(
       releaseId: input.releaseId,
     },
     data: { releaseId: null, updatedAt: input.now },
+  })
+}
+
+/** Tenant-scoped read for integrations that reconcile external state. */
+export function retrieveForIntegration(tenantId: string, id: string) {
+  return prisma.issue.findFirst({
+    where: { tenantId, id },
+    include: { workflowState: true },
+  })
+}
+
+/** Tenant-scoped update for integrations; bumps the revision. */
+export function updateForIntegration(
+  tenantId: string,
+  id: string,
+  params: UpdateIssueParams
+) {
+  return prisma.issue.update({
+    where: { tenantId_id: { tenantId, id } },
+    data: { ...params, revision: { increment: 1 } },
+  })
+}
+
+export function createIntegrationEvent(params: {
+  tenantId: string
+  issueId: string
+  actorId: string
+  type: string
+  fromValue?: string | null
+  toValue?: string | null
+  metadata?: Prisma.InputJsonValue
+  createdAt: bigint
+}) {
+  return prisma.issueEvent.create({
+    data: {
+      id: generateId('issueEvent'),
+      tenantId: params.tenantId,
+      issueId: params.issueId,
+      actorType: 'integration',
+      actorId: params.actorId,
+      type: params.type,
+      fromValue: params.fromValue ?? null,
+      toValue: params.toValue ?? null,
+      ...(params.metadata ? { metadata: params.metadata } : {}),
+      createdAt: params.createdAt,
+    },
+  })
+}
+
+/** The connect is keyed by (tenantId, id), so a foreign Issue cannot be labelled. */
+export function attachLabelForTenant(
+  tenantId: string,
+  issueId: string,
+  labelId: string
+) {
+  return prisma.issueLabel.create({
+    data: {
+      issue: { connect: { tenantId_id: { tenantId, id: issueId } } },
+      label: { connect: { id: labelId } },
+    },
+  })
+}
+
+export function detachLabelForTenant(
+  tenantId: string,
+  issueId: string,
+  labelId: string
+) {
+  return prisma.issueLabel.deleteMany({
+    where: { issueId, labelId, issue: { tenantId } },
+  })
+}
+
+export function listLabelsForTenant(tenantId: string, issueId: string) {
+  return prisma.issueLabel.findMany({
+    where: { issueId, issue: { tenantId } },
+    include: { label: true },
+  })
+}
+
+export function listEventsSince(
+  tenantId: string,
+  issueId: string,
+  since: bigint
+) {
+  return prisma.issueEvent.findMany({
+    where: {
+      tenantId,
+      issueId,
+      // Inclusive: an edit in the same second as the last sync is still unsynced.
+      createdAt: { gte: since },
+      // Integration-authored events are inbound applies, not internal edits.
+      actorType: { not: 'integration' },
+    },
+    orderBy: { createdAt: 'desc' },
   })
 }

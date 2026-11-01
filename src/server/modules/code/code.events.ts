@@ -343,7 +343,9 @@ export const refEventSchema = z.object({
   ref_type: z.string(),
 })
 export const issueCommentEventSchema = envelopeSchema.extend({
-  issue: z.object({ id: positiveId }),
+  action: z.string().optional(),
+  issue: z.object({ id: positiveId, number: positiveId.optional() }),
+  comment: z.object({ id: positiveId }).optional(),
 })
 
 /** Comment ids and timestamps only; the comment text is never read. */

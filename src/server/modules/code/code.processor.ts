@@ -13,6 +13,8 @@ import {
   pullRequestChangeSchema,
   refreshLinkedIssuesFromWebhook,
   refreshLinkedPullRequestChangeSets,
+  syncIssueInbound,
+  syncCommentInbound,
 } from '../external-work-items/index.js'
 import { countCodeMetric } from '../../platform/code-metrics.js'
 import { pushEventSchema } from './code.ingress.js'
@@ -324,15 +326,36 @@ async function processReceipt(receipt: Receipt) {
         )
       return
     }
-    case 'issue-comment':
-      // Receipt-only: nothing is read or stored from comments in this domain.
-      return
-    default:
-      return refreshLinkedIssuesFromWebhook(
+    case 'issue-comment': {
+      const payloadRec = receipt.payload as Record<string, unknown> | null
+      if (!payloadRec?.commentId) return
+      return syncCommentInbound(
         receipt.installationId,
         receipt.githubRepositoryId,
-        receipt.externalId
+        receipt.externalId,
+        {
+          action:
+            typeof payloadRec.action === 'string'
+              ? payloadRec.action
+              : 'created',
+          commentId: String(payloadRec.commentId),
+          issueNumber:
+            typeof payloadRec.issueNumber === 'number'
+              ? payloadRec.issueNumber
+              : undefined,
+        }
       )
+    }
+    case 'issues':
+    default: {
+      const payloadRec = receipt.payload as Record<string, unknown> | null
+      return syncIssueInbound(
+        receipt.installationId,
+        receipt.githubRepositoryId,
+        receipt.externalId,
+        typeof payloadRec?.action === 'string' ? payloadRec.action : undefined
+      )
+    }
   }
 }
 

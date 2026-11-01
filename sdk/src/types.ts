@@ -715,6 +715,7 @@ export const issueSchema = z.object({
   canceledAt: z.number().nullable(),
   archivedAt: z.number().nullable().optional(),
   creatorActorType: z.enum(['user', 'agent', 'system']).optional(),
+  descriptionProvenance: z.enum(['untrusted-external']).nullable().optional(),
   creatorActorId: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),

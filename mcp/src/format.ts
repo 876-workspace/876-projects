@@ -48,7 +48,10 @@ import type {
   WorkflowStateList,
   WorkItemTypeList,
 } from '@876/projects/contracts'
-import { formatAttachmentSize } from '@876/projects/agent-brief'
+import {
+  delimitUntrustedExternal,
+  formatAttachmentSize,
+} from '@876/projects/agent-brief'
 import type {
   ActivityFeed,
   ActivityItem,
@@ -117,7 +120,9 @@ export function formatIssueList(list: IssueList): string {
 
 export function formatIssue(issue: Issue): string {
   const lines: string[] = [
-    `${issue.identifier}: ${issue.title}`,
+    issue.descriptionProvenance === 'untrusted-external'
+      ? `${issue.identifier}: ${delimitUntrustedExternal(issue.title)}`
+      : `${issue.identifier}: ${issue.title}`,
     `Status: ${issue.status}`,
     `Priority: ${issue.priority}`,
     `Project: ${issue.projectKey}`,
@@ -153,7 +158,11 @@ export function formatIssue(issue: Issue): string {
     if (formatted) lines.push(`Updated: ${formatted}`)
   }
   if (issue.description) {
-    lines.push(`\nDescription:\n${issue.description}`)
+    const isUntrusted = issue.descriptionProvenance === 'untrusted-external'
+    const desc = isUntrusted
+      ? delimitUntrustedExternal(issue.description)
+      : issue.description
+    lines.push(`\nDescription:\n${desc}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
   return lines.join('\n')
@@ -281,7 +290,11 @@ export function formatWorkspace(
 export function formatComment(comment: Comment): string {
   const dateStr = formatDate(comment.createdAt)
   const authorStr = comment.authorUserId ? ` by @${comment.authorUserId}` : ''
-  return `Comment on ${comment.issueId} (${dateStr}${authorStr}):\n${comment.body}`
+  const isUntrusted = comment.actorType === 'untrusted-external'
+  const body = isUntrusted
+    ? delimitUntrustedExternal(comment.body)
+    : comment.body
+  return `Comment on ${comment.issueId} (${dateStr}${authorStr}):\n${body}`
 }
 
 export function formatComments(comments: readonly Comment[]): string {

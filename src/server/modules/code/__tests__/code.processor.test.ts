@@ -284,7 +284,7 @@ describe('ingress contract', () => {
     expect(forged.commit.authorGithubUserId).toBeUndefined()
   })
 
-  it('stores only ids for PR comments and treats issue comments as receipt-only', async () => {
+  it('stores only ids for PR comments and stores ids only for issue comments', async () => {
     expect(
       await send('issue_comment', {
         ...base,
@@ -309,7 +309,12 @@ describe('ingress contract', () => {
       )
     ).toBe(202)
     const issueCall = mocks.enqueue.mock.calls[1]
-    expect(issueCall?.[4]).toBeUndefined()
+    expect(JSON.stringify(issueCall?.[4])).not.toContain('secret')
+    expect(issueCall?.[4]).toEqual({
+      action: 'created',
+      commentId: '78',
+      issueNumber: 5,
+    })
     expect(issueCall?.[5]).toBe('issue-comment')
   })
 

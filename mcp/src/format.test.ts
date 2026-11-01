@@ -8,6 +8,7 @@ import type { Discussion, DiscussionPost } from '@876/projects'
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatComment,
   formatDate,
   formatDiscussion,
   formatDiscussionList,
@@ -220,6 +221,35 @@ describe('format', () => {
     const issueOutput = formatIssue(sampleIssue)
     expect(issueOutput).toContain('Due Date: 2026-09-04')
     expect(issueOutput).not.toContain('1788480000')
+  })
+
+  it('delimits untrusted external issue descriptions with delimitUntrustedExternal', () => {
+    const untrustedIssue: Issue = {
+      ...sampleIssue,
+      descriptionProvenance: 'untrusted-external',
+      description: 'External GitHub issue description',
+    }
+    const output = formatIssue(untrustedIssue)
+    expect(output).toContain(
+      'Description:\n<<<untrusted-external>>>\nExternal GitHub issue description\n<<<end-untrusted-external>>>'
+    )
+  })
+
+  it('delimits untrusted external comment body with delimitUntrustedExternal', () => {
+    const output = formatComment({
+      object: 'projects.comment',
+      id: 'cmt_1',
+      tenantId: 'tnt_123',
+      issueId: 'iss_1',
+      authorUserId: null,
+      actorType: 'untrusted-external',
+      body: 'External GitHub comment text',
+      createdAt: 1788400000,
+      updatedAt: 1788400000,
+    })
+    expect(output).toContain(
+      '<<<untrusted-external>>>\nExternal GitHub comment text\n<<<end-untrusted-external>>>'
+    )
   })
 
   it('toolError produces isError: true carrying code and message', () => {

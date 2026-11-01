@@ -45,6 +45,23 @@ export function saveConfig(
       return getError('projects/github-repository-unauthorized')
     const tenant = await tenants.resolveTenant(organizationId)
     if (!tenant) return getError('projects/tenant-not-found')
+    if (input.syncPolicies) {
+      for (const [repoId, entry] of Object.entries(input.syncPolicies)) {
+        const policy = typeof entry === 'string' ? entry : entry.policy
+        const acknowledged =
+          typeof entry === 'object' && entry !== null
+            ? Boolean(entry.acknowledgedPublicTwoWay)
+            : false
+        if (policy === 'two-way') {
+          const connection = await repository.getConnection(tenant.id, repoId)
+          if (connection?.isPrivate !== true && !acknowledged) {
+            return getError(
+              'projects/github-public-repo-acknowledgement-required'
+            )
+          }
+        }
+      }
+    }
     return serializeConfig(
       resolved.data.projectId,
       await repository.saveConfig(

@@ -23,6 +23,39 @@ const mocks = vi.hoisted(() => ({
   refreshScope: vi.fn(),
   refreshBranchScope: vi.fn(),
 }))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    issue: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: 'iss1',
+        projectId: 'proj1',
+        tenantId: 'tenant1',
+        title: 'Title',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 0n,
+      }),
+      findFirst: vi.fn().mockResolvedValue({
+        id: 'iss1',
+        projectId: 'proj1',
+        tenantId: 'tenant1',
+        title: 'Title',
+        description: 'Desc',
+        status: 'todo',
+        updatedAt: 0n,
+      }),
+      update: vi.fn(),
+    },
+    workflowState: {
+      findFirst: vi.fn(),
+    },
+    issueEvent: {
+      create: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    $transaction: vi.fn((fn) => (typeof fn === 'function' ? fn() : fn)),
+  },
+}))
 vi.mock('../code.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
   pendingWebhooks: mocks.pending,
@@ -36,6 +69,7 @@ vi.mock('../../external-work-items/external-work-items.repository.js', () => ({
   getConnection: mocks.connection,
   updateSnapshot: mocks.snapshot,
   markUnavailable: vi.fn(),
+  getConfig: vi.fn(),
 }))
 vi.mock('../../development-links/index.js', async (original) => ({
   ...(await original<typeof import('../../development-links/index.js')>()),
@@ -71,6 +105,7 @@ import { createGitHubWebhookRouter } from '../code.routes.js'
 import { verifyGitHubWebhook } from '../code.ingress.js'
 import { GitHubProviderError } from '../../../providers/github/github-issues.js'
 import { SignedMergeRepositoryMismatchError } from '../../development-links/index.js'
+import { prisma } from '../../../db/index.js'
 const body = JSON.stringify({
   installation: { id: 7 },
   repository: { id: 88 },
@@ -162,6 +197,24 @@ beforeEach(() => {
       },
     },
   })
+  vi.mocked(prisma.issue.findUnique).mockResolvedValue({
+    id: 'iss1',
+    projectId: 'proj1',
+    tenantId: 'tenant1',
+    title: 'T',
+    description: 'D',
+    status: 'todo',
+    updatedAt: 0n,
+  } as any)
+  vi.mocked(prisma.issue.findFirst).mockResolvedValue({
+    id: 'iss1',
+    projectId: 'proj1',
+    tenantId: 'tenant1',
+    title: 'T',
+    description: 'D',
+    status: 'todo',
+    updatedAt: 0n,
+  } as any)
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('GitHub signed inbound issue events', () => {

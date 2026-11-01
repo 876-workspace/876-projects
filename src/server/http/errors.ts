@@ -1115,6 +1115,11 @@ export const PROJECTS_ERRORS = {
     message: 'The repository does not allow that merge method.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/github-public-repo-acknowledgement-required': {
+    message:
+      'Two-way sync on a public repository requires explicit acknowledgement.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,

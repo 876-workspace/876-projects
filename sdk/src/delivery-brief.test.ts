@@ -93,6 +93,28 @@ function briefInput(overrides: Partial<BriefInput> = {}) {
   }
 }
 
+describe('formatBrief provenance', () => {
+  const issue = {
+    identifier: 'PROJ-234',
+    title: 'Injected title',
+    description: 'Injected description',
+  }
+  it('delimits title and description only for untrusted-external provenance', () => {
+    const untrusted = formatBrief(
+      briefInput({
+        issue: { ...issue, descriptionProvenance: 'untrusted-external' },
+      })
+    )
+    expect(untrusted).toContain(
+      '<<<untrusted-external>>>\nInjected description\n<<<end-untrusted-external>>>'
+    )
+    expect(untrusted).toContain(
+      '<<<untrusted-external>>>\nInjected title\n<<<end-untrusted-external>>>'
+    )
+    expect(formatBrief(briefInput({ issue }))).not.toContain('<<<untrusted')
+  })
+})
+
 describe('formatBrief', () => {
   it('renders every required section', () => {
     const markdown = formatBrief(briefInput())
