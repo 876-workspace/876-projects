@@ -11,6 +11,10 @@ const base = (repositoryId: string, number: number) =>
   `/api/code/repositories/${encodeURIComponent(repositoryId)}/pull-requests/${number}`
 
 export const codeClient = {
+  projectPullRequest: (projectId: string, pullRequestId: string) =>
+    request<CodePullRequest>(
+      `/api/projects/${encodeURIComponent(projectId)}/code/pull-requests/${encodeURIComponent(pullRequestId)}`
+    ),
   files: (repositoryId: string, number: number) =>
     request<PullRequestFiles>(`${base(repositoryId, number)}/files`),
   refresh: (repositoryId: string, number: number) =>
@@ -87,8 +91,7 @@ export const codeClient = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
     }),
-  listUserLinks: () =>
-    request<GitHubUserLink[]>(`/api/code/github-user-links`),
+  listUserLinks: () => request<GitHubUserLink[]>(`/api/code/github-user-links`),
   createUserLink: (input: {
     userId: string
     githubUserId: string

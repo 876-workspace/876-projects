@@ -383,5 +383,31 @@ export function createCodeRouter() {
       )
     }
   )
+
+  const projectRead = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+
+  router.get(
+    '/projects/:projectId/code/pull-requests/:pullRequestId',
+    projectRead,
+    async (req: Request, res: Response) => {
+      const p = orgParams
+        .extend({
+          projectId: z.string().min(1),
+          pullRequestId: z.string().min(1),
+        })
+        .parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.getProjectPullRequest(
+          p.organizationId,
+          p.projectId,
+          p.pullRequestId
+        )
+      )
+    }
+  )
   return router
 }

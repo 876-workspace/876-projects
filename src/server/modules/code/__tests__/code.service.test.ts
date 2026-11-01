@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   applyReview: vi.fn(),
   applyCheck: vi.fn(),
   detail: vi.fn(),
+  detailById: vi.fn(),
+  getProject: vi.fn(),
+  isPrInProject: vi.fn(),
   updateRepos: vi.fn(),
   link: vi.fn(),
   attach: vi.fn(),
@@ -40,6 +43,9 @@ vi.mock('../code.repository.js', () => ({
   applyReview: mocks.applyReview,
   applyCheck: mocks.applyCheck,
   getPullRequestDetail: mocks.detail,
+  getPullRequestDetailById: mocks.detailById,
+  getProject: mocks.getProject,
+  isPullRequestInProject: mocks.isPrInProject,
   updateRepositoryConnections: mocks.updateRepos,
   createUserLink: mocks.createUserLink,
   findUserLinkByGitHubId: mocks.findLink,
@@ -63,7 +69,7 @@ vi.mock(
 )
 
 import { GitHubProviderError } from '../../../providers/github/github-issues.js'
-import { reconcilePullRequest } from '../code.service.js'
+import { reconcilePullRequest, getProjectPullRequest } from '../code.service.js'
 import { createUserLink, resolveUserByGitHubId } from '../code.user-links.js'
 
 const connection = {
@@ -262,5 +268,144 @@ describe('GitHub user links', () => {
     expect(mocks.findLink).toHaveBeenCalledWith('t1', '10')
     mocks.findLink.mockResolvedValue(null)
     expect(await resolveUserByGitHubId('t1', '11')).toBeNull()
+  })
+})
+
+describe('getProjectPullRequest', () => {
+  it('rejects an unknown tenant', async () => {
+    mocks.resolveTenant.mockResolvedValue(null)
+    const result = await getProjectPullRequest('org_unknown', 'prj_1', 'pr_1')
+    expect(result.error?.code).toBe('projects/tenant-not-found')
+  })
+
+  it('rejects an unknown project', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 't1' })
+    mocks.getProject.mockResolvedValue(null)
+    const result = await getProjectPullRequest('org_1', 'prj_missing', 'pr_1')
+    expect(result.error?.code).toBe('projects/project-not-found')
+  })
+
+  it('rejects a missing pull request', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 't1' })
+    mocks.getProject.mockResolvedValue({ id: 'prj_1' })
+    mocks.detailById.mockResolvedValue(null)
+    const result = await getProjectPullRequest('org_1', 'prj_1', 'pr_missing')
+    expect(result.error?.code).toBe('projects/github-pull-request-not-found')
+  })
+
+  it('refuses cross-project pull request reads when PR is not in the project', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 't1' })
+    mocks.getProject.mockResolvedValue({ id: 'prj_1' })
+    mocks.detailById.mockResolvedValue({
+      id: 'pr_other_project',
+      tenantId: 't1',
+      repositoryId: 'repo_other',
+      number: 99,
+      url: 'https://github.com/org/repo/pull/99',
+      title: 'Secret PR',
+      state: 'open',
+      draft: false,
+      authorLogin: 'alice',
+      authorIsBot: false,
+      reviewState: 'APPROVED',
+      checksState: 'PASSING',
+      checksTotal: 3,
+      checksPending: 0,
+      checksFailed: 0,
+      checksDetail: [],
+      reviewers: [],
+      checks: [],
+    })
+    mocks.isPrInProject.mockResolvedValue(false)
+
+    const result = await getProjectPullRequest(
+      'org_1',
+      'prj_1',
+      'pr_other_project'
+    )
+    expect(result.error?.code).toBe('projects/github-pull-request-not-found')
+  })
+
+  it('reads pull request with state, reviewState, check rollup and reviewers without diffs or comments', async () => {
+    mocks.resolveTenant.mockResolvedValue({ id: 't1' })
+    mocks.getProject.mockResolvedValue({ id: 'prj_1' })
+    mocks.detailById.mockResolvedValue({
+      id: 'pr_export_queue',
+      tenantId: 't1',
+      repositoryId: 'repo_1',
+      number: 42,
+      url: 'https://github.com/org/repo/pull/42',
+      title: 'Queue exports',
+      state: 'open',
+      draft: false,
+      authorLogin: 'alice',
+      authorIsBot: false,
+      baseBranch: 'main',
+      headBranch: 'feat/queue',
+      headSha: 'abc1234',
+      mergeCommitSha: null,
+      mergeable: true,
+      mergeableState: 'clean',
+      additions: 150,
+      deletions: 20,
+      changedFiles: 4,
+      commentCount: 5,
+      latestActivityAt: BigInt(1700000000),
+      reviewState: 'APPROVED',
+      checksState: 'PASSING',
+      checksTotal: 2,
+      checksPending: 0,
+      checksFailed: 0,
+      checksDetail: [],
+      reviewers: [
+        {
+          login: 'bob',
+          kind: 'user',
+          githubUserId: 'u2',
+          bot: false,
+          state: 'APPROVED',
+          stateAt: BigInt(1700000000),
+        },
+      ],
+      checks: [
+        {
+          name: 'typecheck',
+          state: 'PASSING',
+          url: 'https://ci/1',
+        },
+      ],
+      previews: [],
+    })
+    mocks.isPrInProject.mockResolvedValue(true)
+
+    const result = await getProjectPullRequest(
+      'org_1',
+      'prj_1',
+      'pr_export_queue'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      id: 'pr_export_queue',
+      number: 42,
+      state: 'open',
+      reviewState: 'APPROVED',
+      checksState: 'PASSING',
+      checks: {
+        state: 'PASSING',
+        total: 2,
+        pending: 0,
+        failed: 0,
+      },
+      reviewers: [
+        expect.objectContaining({
+          login: 'bob',
+          state: 'APPROVED',
+        }),
+      ],
+    })
+    // Crucial security invariant: no diffs, no review or comment text
+    expect(result.data).not.toHaveProperty('diff')
+    expect(result.data).not.toHaveProperty('patch')
+    expect(result.data).not.toHaveProperty('commentBodies')
   })
 })

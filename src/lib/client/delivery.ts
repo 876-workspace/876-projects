@@ -6,6 +6,8 @@ import type {
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
   Run,
+  RunTask,
+  Execution,
   CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
@@ -16,7 +18,10 @@ import { request } from './request.js'
 
 export const deliveryClient = {
   promoteReport(reportId: string) {
-    return request<DocsApplyPatchResult>(`/api/execution-reports/${encodeURIComponent(reportId)}/promote`, { method: 'POST' })
+    return request<DocsApplyPatchResult>(
+      `/api/execution-reports/${encodeURIComponent(reportId)}/promote`,
+      { method: 'POST' }
+    )
   },
   resumeRun(runId: string) {
     return request<{ runId: string; issueId: string }>(
@@ -62,6 +67,18 @@ export const deliveryClient = {
     return request<Run>(`/api/delivery/runs/${encodeURIComponent(runId)}`, {
       signal,
     })
+  },
+  listTasks(runId: string, signal?: AbortSignal) {
+    return request<RunTask[]>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/tasks`,
+      { signal }
+    )
+  },
+  listExecutions(runId: string, signal?: AbortSignal) {
+    return request<Execution[]>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/executions`,
+      { signal }
+    )
   },
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {

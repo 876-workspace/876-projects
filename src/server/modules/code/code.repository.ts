@@ -692,6 +692,34 @@ export const getPullRequestDetail = (
     where: { tenantId_repositoryId_number: { tenantId, repositoryId, number } },
     include: pullRequestInclude,
   })
+export const getPullRequestDetailById = (tenantId: string, id: string) =>
+  prisma.codePullRequest.findFirst({
+    where: { tenantId, id },
+    include: pullRequestInclude,
+  })
+export const getProject = (tenantId: string, projectId: string) =>
+  prisma.project.findFirst({
+    where: { tenantId, id: projectId },
+    select: { id: true },
+  })
+export const isPullRequestInProject = async (
+  tenantId: string,
+  projectId: string,
+  pr: { id: string; repositoryId: string }
+) => {
+  const projectRepo = await prisma.projectRepository.findFirst({
+    where: { tenantId, projectId, repositoryId: pr.repositoryId },
+  })
+  if (projectRepo) return true
+  const linked = await prisma.workItemDevelopmentLink.findFirst({
+    where: {
+      tenantId,
+      codePullRequestId: pr.id,
+      workItem: { projectId },
+    },
+  })
+  return Boolean(linked)
+}
 export const listPullRequestsByIds = (tenantId: string, ids: string[]) =>
   prisma.codePullRequest.findMany({
     where: { tenantId, id: { in: ids } },

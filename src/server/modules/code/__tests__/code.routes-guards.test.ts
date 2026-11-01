@@ -46,4 +46,15 @@ describe('automation settings routes', () => {
       permission: 'projects.edit',
     })
   })
+  it('guards project pull request reads with projects.view', () => {
+    expect(
+      requirementFor(
+        'get',
+        '/projects/:projectId/code/pull-requests/:pullRequestId'
+      )
+    ).toEqual({
+      module: 'projects',
+      permission: 'projects.view',
+    })
+  })
 })
