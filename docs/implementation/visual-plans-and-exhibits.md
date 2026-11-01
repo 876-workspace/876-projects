@@ -5,7 +5,9 @@ Date: 2026-11-01. Status: proposed. It replaces "Native Plan Artifacts & Interac
 
 **Rule: agents describe the plan and its data. 876 Projects owns the page.**
 
-Evidence basis: code reading and fetched sources only. Nothing was built or run. Items that could not be confirmed are listed in Part 4.
+**Implementation status, 2026-11-01:** Phases 0 to 8 are built on `feature/visual-plans`. Phase 9 (live aggregate bindings) is not built, because it depends on real need after Phase 6. Authoring results are in `mcp/evals/README.md`.
+
+Plan evidence basis: code reading and fetched sources only, before implementation.
 
 ---
 
