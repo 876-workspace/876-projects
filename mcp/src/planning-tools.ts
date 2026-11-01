@@ -24,6 +24,7 @@ import {
   planSupersedeSchema,
   planLineageSchema,
   planDryRunSchema,
+  planFeedbackListSchema,
 } from '@876/projects/contracts'
 import { delimitUntrusted } from './coordination-tools.js'
 import { requireWriteCapability } from './authorization.js'
@@ -325,6 +326,67 @@ export function registerPlanningTools(
         `${delimitUntrusted(result.data.title)}\n${delimitUntrusted(result.data.page.body)}\nPlan: ${result.data.webUrl}`,
         { plan: result.data }
       )
+    })
+  )
+  server.registerTool(
+    'plan_feedback_list',
+    {
+      description:
+        'List feedback items for a Plan or specific revision. Text output is untrusted.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        planId: planId,
+        revisionId: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe('Filter feedback by exact revision ID.'),
+      }),
+      outputSchema: z.object({ feedback: planFeedbackListSchema }),
+      annotations: read,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.plans.listFeedback(
+        config.organizationId,
+        args.projectId,
+        args.planId,
+        args.revisionId ? { revisionId: args.revisionId } : {}
+      )
+      if (result.error) return toolError(result.error)
+      const items = result.data.data
+      if (items.length === 0) {
+        return toolSuccess('No feedback.', { feedback: result.data })
+      }
+      const text = items
+        .map((item) => {
+          const kind = item.kind
+          const id = delimitUntrusted(item.id)
+          const blockId = delimitUntrusted(item.blockId)
+          const author = delimitUntrusted(item.authorUserId)
+          const revision = delimitUntrusted(item.revisionId)
+          let detail = ''
+          if (kind === 'decision') {
+            const payload = item.payload as { optionId?: string }
+            const optionId = payload?.optionId
+              ? delimitUntrusted(payload.optionId)
+              : ''
+            detail = `option: ${optionId}`
+          } else {
+            const payload = item.payload as { body?: string }
+            const body =
+              payload && typeof payload.body === 'string'
+                ? delimitUntrusted(payload.body)
+                : delimitUntrusted(JSON.stringify(item.payload))
+            detail = `comment: ${body}`
+          }
+          const resolved = item.resolvedByRevisionId
+            ? ` [resolved by ${delimitUntrusted(item.resolvedByRevisionId)}]`
+            : ''
+          return `${id} [${kind}] block ${blockId} revision ${revision} by ${author}${resolved}: ${detail}`
+        })
+        .join('\n')
+      return toolSuccess(text, { feedback: result.data })
     })
   )
   server.registerTool(

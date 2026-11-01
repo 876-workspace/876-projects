@@ -292,6 +292,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_export: orchestratorRead('documentation.read'),
   plan_artifact_get: orchestratorRead('documentation.read'),
   plan_artifact_resolve: orchestratorRead('documentation.read'),
+  plan_feedback_list: orchestratorRead('documentation.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
