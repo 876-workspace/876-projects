@@ -323,9 +323,7 @@ async function executeCreateEvent(
     ...(subject.subjectType === 'work-item'
       ? { issueId: subject.subjectId }
       : {}),
-    ...(subject.subjectType === 'goal'
-      ? { goalId: subject.subjectId }
-      : {}),
+    ...(subject.subjectType === 'goal' ? { goalId: subject.subjectId } : {}),
     title: action.title,
     description: action.description ?? null,
     startsAt: action.startsAt,
@@ -535,16 +533,29 @@ export async function processAutomationEvent(
     else await markEventProcessed(event.id, finishedAt)
     return counts
   }
+  let providerFailed = false
   if (
     event.type === 'work-item.state-changed' ||
     event.type === 'work-item.updated'
   )
-    await runProviderSideEffects(event)
+    providerFailed = (await runProviderSideEffects(event)).failed
+  if (providerFailed) counts.failed += 1
+  // A failed GitHub outbound sync must retry like a failed rule, not be
+  // marked processed. Rules that already succeeded are skipped on retry.
+  const settleEarly = () =>
+    providerFailed && attempt < MAX_EVENT_ATTEMPTS
+      ? recordEventAttempt(
+          event.id,
+          attempt,
+          toDbUnixSeconds(nowUnixSeconds()) +
+            BigInt(computeRetryDelaySeconds(attempt))
+        )
+      : markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
   const rules = (await listRules(event.tenantId)).filter(
     (rule) => rule.enabled && rule.trigger === event.type
   )
   if (rules.length === 0) {
-    await markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
+    await settleEarly()
     return counts
   }
 
@@ -560,7 +571,7 @@ export async function processAutomationEvent(
         startedAtMs: Date.now(),
       })
     counts.skipped += rules.length
-    await markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
+    await settleEarly()
     return counts
   }
 
@@ -577,7 +588,7 @@ export async function processAutomationEvent(
         startedAtMs: Date.now(),
       })
     counts.failed += rules.length
-    await markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
+    await settleEarly()
     return counts
   }
 
@@ -603,7 +614,7 @@ export async function processAutomationEvent(
         startedAtMs: Date.now(),
       })
     counts.failed += rules.length
-    await markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
+    await settleEarly()
     return counts
   }
   const subject = snapshot.snapshot
@@ -691,7 +702,7 @@ export async function processAutomationEvent(
   }
 
   const finishedAt = toDbUnixSeconds(nowUnixSeconds())
-  if (eventFailed) {
+  if (eventFailed || providerFailed) {
     const attempts = event.attempts + 1
     if (attempts >= MAX_EVENT_ATTEMPTS) {
       await markEventProcessed(event.id, finishedAt)
