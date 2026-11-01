@@ -189,6 +189,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   guidance_get: withAgent(read('projects.read', MINIMAL_PROFILES)),
   // ---- Worker surface: reads ----
   planning_capabilities_get: read('projects.read'),
+  plan_exhibit_describe: read('projects.read'),
   development_policy_get: read('projects.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
@@ -289,6 +290,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_get: orchestratorRead('documentation.read'),
   plan_history: orchestratorRead('documentation.read'),
   plan_export: orchestratorRead('documentation.read'),
+  plan_artifact_get: orchestratorRead('documentation.read'),
+  plan_artifact_resolve: orchestratorRead('documentation.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -361,6 +364,9 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'draft planning documents live over plans, not runs'
   ),
   plan_update: orchestratorWrite('documentation.manage'),
+  plan_artifact_create: orchestratorWrite('documentation.manage'),
+  plan_artifact_upload: orchestratorWrite('documentation.manage'),
+  plan_artifact_publish: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
   plan_supersede: orchestratorWrite('documentation.manage'),
 

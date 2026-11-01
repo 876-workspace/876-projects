@@ -1,4 +1,6 @@
 import {
+  planContentPatchSchema,
+  planDryRunSchema,
   briefKindSchema,
   executionReportKindSchema,
   developmentLinkSchema,
@@ -2703,6 +2705,21 @@ export const issuePlansUpsertSchema = z
       .describe(
         'RichDoc document JSON; the Markdown body is generated from it.'
       ),
+    source: z
+      .string()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe(
+        'Markdown with typed exhibit fences; see projects/planning-exhibits.'
+      ),
+    dryRun: z
+      .boolean()
+      .optional()
+      .describe('Validate and normalize without writing.'),
+    contentPatch: planContentPatchSchema
+      .optional()
+      .describe('Ordered block operations; requires expectedRevisionId.'),
     expectedRevisionId: z
       .string()
       .trim()
@@ -2750,19 +2767,23 @@ export const issuePlansUpsertSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    const markdown = value.bodyMarkdown !== undefined
-    const content = value.content !== undefined
-    if (!markdown && !content)
+    const count = [
+      value.bodyMarkdown,
+      value.content,
+      value.source,
+      value.contentPatch,
+    ].filter((item) => item !== undefined).length
+    if (count === 0)
       context.addIssue({
         code: 'custom',
         message: 'Plan body is required: provide bodyMarkdown or content.',
         path: ['bodyMarkdown'],
       })
-    if (markdown && content)
+    if (count > 1)
       context.addIssue({
         code: 'custom',
         message:
-          'Provide only one Plan body: bodyMarkdown and content cannot both be supplied.',
+          'Provide only one of bodyMarkdown, content, source, or contentPatch.',
         path: ['content'],
       })
   })
@@ -3732,7 +3753,8 @@ export const runHandoffOutputSchema = z.object({
   handoff: runHandoffPayloadSchema,
 })
 export const issuePlanOutputSchema = z.object({
-  plan: issuePlanPayloadSchema,
+  plan: issuePlanPayloadSchema.optional(),
+  dryRun: planDryRunSchema.optional(),
 })
 export const issuePlansHistoryOutputSchema = z.object({
   revisions: z.array(issuePlanRevisionPayloadSchema),
