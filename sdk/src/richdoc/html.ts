@@ -11,6 +11,12 @@ import { isAllowedRichDocUrl } from './urls.js'
 export interface RichDocHtmlOptions {
   /** Shift heading levels under a page title; capped at h6. */
   headingOffset?: 0 | 1 | 2
+  /** Append a same-page anchor link to each heading. Off by default so
+   * existing consumers keep byte-identical output. */
+  headingAnchors?: boolean
+  /** Make scrollable regions (code, tables) keyboard reachable. Off by
+   * default so existing consumers keep byte-identical output. */
+  focusableScrollers?: boolean
 }
 
 function escapeHtml(text: string): string {
@@ -107,6 +113,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
   const data = block.data as Record<string, unknown>
   const inline = (value: unknown): string =>
     renderInline((value ?? []) as RichDocRichText)
+  const tab = options.focusableScrollers ? ' tabindex="0"' : ''
 
   switch (block.type) {
     case 'paragraph':
@@ -116,7 +123,10 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         6,
         (data.level as number) + (options.headingOffset ?? 0)
       )
-      return `${blockOpen(block, `h${level}`)}${inline(data.content)}</h${level}>`
+      const anchor = options.headingAnchors
+        ? `<a class="rd-anchor" href="#rd-${escapeHtml(block.id)}" aria-label="Link to this section"><span aria-hidden="true">#</span></a>`
+        : ''
+      return `${blockOpen(block, `h${level}`)}${inline(data.content)}${anchor}</h${level}>`
     }
     case 'bulleted-list':
       return `${blockOpen(block, 'ul', 'rd-list')}${renderListItems(data.items as HtmlListItem[], false)}</ul>`
@@ -152,7 +162,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         typeof data.filename === 'string'
           ? `<div class="rd-filename">${escapeHtml(data.filename)}</div>`
           : ''
-      return `${blockOpen(block, 'figure', 'rd-code-block')}${filename}<pre class="rd-code"><code class="rd-code${language}">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
+      return `${blockOpen(block, 'figure', 'rd-code-block')}${filename}<pre class="rd-code"${tab}><code class="rd-code${language}">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
     }
     case 'table': {
       const columns = data.columns as {
@@ -176,7 +186,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         data.caption !== undefined
           ? `<caption>${inline(data.caption)}</caption>`
           : ''
-      return `${blockOpen(block, 'div', 'rd-table-scroll')}<table class="rd-table">${caption}${head}${body}</table></div>`
+      return `${blockOpen(block, 'div', 'rd-table-scroll', options.focusableScrollers ? { tabindex: 0 } : {})}<table class="rd-table">${caption}${head}${body}</table></div>`
     }
     case 'image': {
       const src = safeUrl(data.url, 'media')
@@ -227,7 +237,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         data.description !== undefined
           ? `<p>${inline(data.description)}</p>`
           : ''
-      return `${blockOpen(block, 'figure')}${title}${description}<pre class="rd-code"><code class="rd-code rd-lang-mermaid">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
+      return `${blockOpen(block, 'figure')}${title}${description}<pre class="rd-code"${tab}><code class="rd-code rd-lang-mermaid">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
     }
     case 'reference': {
       const fallback = data.fallback as { title: string; summary?: string }
@@ -288,7 +298,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
       const fallback = data.fallback as { title: string; snippet?: string }
       const snippet =
         typeof fallback.snippet === 'string'
-          ? `<pre class="rd-code"><code class="rd-code">${escapeHtml(fallback.snippet)}</code></pre>`
+          ? `<pre class="rd-code"${tab}><code class="rd-code">${escapeHtml(fallback.snippet)}</code></pre>`
           : ''
       const lineRange =
         typeof data.startLine === 'number'
@@ -419,7 +429,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         )
         .map(
           (key) =>
-            `<figure class="rd-code-block"><figcaption>${key}</figcaption><pre class="rd-code"><code class="rd-code${language}">${escapeHtml(data[key] as string)}</code></pre></figure>`
+            `<figure class="rd-code-block"><figcaption>${key}</figcaption><pre class="rd-code"${tab}><code class="rd-code${language}">${escapeHtml(data[key] as string)}</code></pre></figure>`
         )
         .join('')
       return `${blockOpen(block, 'section')}${title}${requestLine}${samples}</section>`
