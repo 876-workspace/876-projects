@@ -3,6 +3,7 @@ import {
   type CreatePlanInput,
   type IssuePlan,
   type Plan,
+  type PlanDryRun,
   type PlansQuery,
   type UpdatePlanInput,
   type DocumentLink,
@@ -17,6 +18,8 @@ import * as projects from '../projects/index.js'
 import {
   resolveRevisionContent,
   revisionConflictError,
+  dryRunResult,
+  resolvePlanWriteContent,
 } from './plans.content.js'
 import * as repository from './plans.repository.js'
 import { replaceAssociations } from './plan-associations.repository.js'
@@ -47,6 +50,8 @@ import type {
   SerializedPlanRevision,
 } from './plan-serializers.js'
 import { associationTitles } from './plans.repository.js'
+import { exhibitCatalog } from '@876/projects/exhibits'
+import { z } from 'zod'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -63,6 +68,38 @@ async function scope(organizationId: string, projectRef: string) {
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
+}
+
+export async function describeExhibits(
+  organizationId: string,
+  projectRef: string,
+  ids: string[]
+) {
+  const resolved = await scope(organizationId, projectRef)
+  if (resolved.error) return resolved
+  const missing: string[] = []
+  const exhibits = ids.flatMap((id) => {
+    const entry = Object.hasOwn(exhibitCatalog, id)
+      ? exhibitCatalog[id]
+      : undefined
+    if (!entry) {
+      missing.push(id)
+      return []
+    }
+    return [
+      {
+        id: entry.id,
+        version: entry.version,
+        carrier: entry.carrier,
+        summary: entry.summary,
+        whenToUse: entry.whenToUse,
+        whenNotToUse: entry.whenNotToUse,
+        jsonSchema: z.toJSONSchema(entry.schema),
+        examples: entry.examples,
+      },
+    ]
+  })
+  return { data: { exhibits, missing }, error: null }
 }
 
 export async function list(
@@ -88,45 +125,62 @@ export async function retrieve(
   return retrievePlan(organizationId, projectRef, planId)
 }
 
+export function writeIssuePlan<T extends CreateIssuePlanInput>(
+  organizationId: string,
+  projectId: string,
+  issueId: string,
+  slug: string,
+  body: T
+): Promise<ServiceResult<T extends { dryRun: true } ? PlanDryRun : IssuePlan>>
 export async function writeIssuePlan(
   organizationId: string,
   projectId: string,
   issueId: string,
   slug: string,
   body: CreateIssuePlanInput
-): Promise<ServiceResult<IssuePlan>> {
+): Promise<ServiceResult<IssuePlan | PlanDryRun>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
-  const content = resolveRevisionContent({
-    body: body.bodyMarkdown,
-    content: body.content,
-    contentFormat: body.contentFormat,
-  })
-  if (content.error) return { data: null, error: content.error }
-  if (content.data.format === 'richdoc') {
-    const pinError = await planArtifacts.validatePins(
-      tenant.id,
-      projectId,
-      content.data.doc
-    )
-    if (pinError) return { data: null, error: pinError }
-  }
-  if (content.data.format === 'markdown' && !body.bodyMarkdown) {
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'bodyMarkdown',
-        description: 'A Markdown plan revision requires bodyMarkdown.',
-      }),
-    }
-  }
   const result = await persistIssuePlan({
     ...body,
-    bodyMarkdown: content.data.body,
-    contentFormat: content.data.format,
-    contentJson:
-      content.data.format === 'richdoc' ? content.data.doc : undefined,
+    bodyMarkdown: '',
+    prepareContent: async (previous) => {
+      const content = resolvePlanWriteContent(
+        {
+          body: body.bodyMarkdown,
+          content: body.content,
+          contentFormat: body.contentFormat,
+          source: body.source,
+          contentPatch: body.contentPatch,
+          expectedRevisionId: body.expectedRevisionId,
+        },
+        previous
+          ? {
+              contentFormat: previous.contentFormat,
+              content: previous.contentJson,
+            }
+          : null
+      )
+      if (content.error) return content
+      if (content.data.format === 'markdown' && !body.bodyMarkdown)
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            param: 'bodyMarkdown',
+            description: 'A Markdown plan revision requires bodyMarkdown.',
+          }),
+        }
+      if (content.data.format === 'richdoc') {
+        const pinError = await planArtifacts.validatePins(
+          tenant.id,
+          projectId,
+          content.data.doc
+        )
+        if (pinError) return { data: null, error: pinError }
+      }
+      return content
+    },
     expectedRevisionId: body.expectedRevisionId ?? null,
     status: body.status ?? 'active',
     tenantId: tenant.id,
@@ -135,21 +189,31 @@ export async function writeIssuePlan(
     slug,
     timestamp: timestamp(),
   })
-  if (result.status === 'primary-plan')
+  if (result.status === 'invalid')
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error: result.error }), error: null }
+      : { data: null, error: result.error }
+  if (result.status === 'dry-run')
     return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: `Revise the current primary Plan ${result.planId} using plan_update.`,
-      }),
+      data: dryRunResult({ data: result.content, error: null }),
+      error: null,
     }
-  if (result.status === 'run-closed')
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description:
-          'The plan run must be mutable and belong to the same issue.',
-      }),
-    }
+  if (result.status === 'primary-plan') {
+    const error = getError('projects/invalid-request', {
+      description: `Revise the current primary Plan ${result.planId} using plan_update.`,
+    })
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error }), error: null }
+      : { data: null, error }
+  }
+  if (result.status === 'run-closed') {
+    const error = getError('projects/invalid-request', {
+      description: 'The plan run must be mutable and belong to the same issue.',
+    })
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error }), error: null }
+      : { data: null, error }
+  }
   if (result.status === 'conflict')
     return {
       data: null,
@@ -192,6 +256,12 @@ export async function writeIssuePlan(
   }
 }
 
+export function create<T extends CreatePlanInput>(
+  organizationId: string,
+  projectRef: string,
+  input: T,
+  captureId?: string
+): Promise<ServiceResult<T extends { dryRun: true } ? PlanDryRun : Plan>>
 export async function create(
   organizationId: string,
   projectRef: string,
@@ -212,24 +282,31 @@ export async function create(
     body: body.body,
     content: body.content,
     contentFormat: body.contentFormat,
+    source: body.source,
   })
-  if (content.error) return { data: null, error: content.error }
+  if (content.error)
+    return body.dryRun
+      ? { data: dryRunResult(content), error: null }
+      : { data: null, error: content.error }
   if (content.data.format === 'richdoc') {
     const pinError = await planArtifacts.validatePins(
       resolved.data.tenantId,
       resolved.data.projectId,
       content.data.doc
     )
-    if (pinError) return { data: null, error: pinError }
+    if (pinError)
+      return body.dryRun
+        ? { data: dryRunResult({ data: null, error: pinError }), error: null }
+        : { data: null, error: pinError }
   }
   if (content.data.format === 'markdown' && !body.body && !captureId) {
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'body',
-        description: 'A Markdown plan requires a body.',
-      }),
-    }
+    const error = getError('projects/invalid-request', {
+      param: 'body',
+      description: 'A Markdown plan requires a body.',
+    })
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error }), error: null }
+      : { data: null, error }
   }
   const result = await repository.createPlan(
     resolved.data.tenantId,
@@ -245,13 +322,15 @@ export async function create(
     timestamp(),
     captureId
   )
-  if (result.error)
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: result.error,
-      }),
-    }
+  if (result.error) {
+    const error = getError('projects/invalid-request', {
+      description: result.error,
+    })
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error }), error: null }
+      : { data: null, error }
+  }
+  if (body.dryRun) return { data: dryRunResult(content), error: null }
   return retrieve(organizationId, resolved.data.projectId, result.planId!)
 }
 
@@ -266,6 +345,12 @@ export async function history(
 
 export type { PlanExportRequest } from './plan-export.render.js'
 
+export function update<T extends UpdatePlanInput>(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  input: T
+): Promise<ServiceResult<T extends { dryRun: true } ? PlanDryRun : Plan>>
 export async function update(
   organizationId: string,
   projectRef: string,
@@ -299,25 +384,47 @@ export async function update(
     }
   }
   const latest = current.data.page
+  if (body.expectedRevisionId !== latest.currentRevisionId)
+    return {
+      data: null,
+      error: revisionConflictError(
+        body.expectedRevisionId,
+        latest.currentRevisionId ?? null
+      ),
+    }
   const hasContentWrite =
     body.body !== undefined ||
     body.content !== undefined ||
-    body.contentFormat !== undefined
+    body.source !== undefined ||
+    body.contentFormat !== undefined ||
+    body.contentPatch !== undefined
   const content = hasContentWrite
-    ? resolveRevisionContent({
-        body: body.body,
-        content: body.content,
-        contentFormat: body.contentFormat,
-      })
+    ? resolvePlanWriteContent(
+        {
+          body: body.body,
+          content: body.content,
+          contentFormat: body.contentFormat,
+          source: body.source,
+          contentPatch: body.contentPatch,
+          expectedRevisionId: body.expectedRevisionId,
+        },
+        { contentFormat: latest.contentFormat, content: latest.content }
+      )
     : null
-  if (content?.error) return { data: null, error: content.error }
+  if (content?.error)
+    return body.dryRun
+      ? { data: dryRunResult(content), error: null }
+      : { data: null, error: content.error }
   if (content?.data.format === 'richdoc') {
     const pinError = await planArtifacts.validatePins(
       current.data.page.tenantId,
       current.data.projectId,
       content.data.doc
     )
-    if (pinError) return { data: null, error: pinError }
+    if (pinError)
+      return body.dryRun
+        ? { data: dryRunResult({ data: null, error: pinError }), error: null }
+        : { data: null, error: pinError }
   }
   const written = await repository.updatePlan(
     current.data.page.tenantId,
@@ -349,14 +456,15 @@ export async function update(
   )
   if (written.status === 'not-found')
     return { data: null, error: getError('projects/plan-not-found') }
-  if (written.status === 'invalid-status')
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'status',
-        description: written.error,
-      }),
-    }
+  if (written.status === 'invalid-status') {
+    const error = getError('projects/invalid-request', {
+      param: 'status',
+      description: written.error,
+    })
+    return body.dryRun
+      ? { data: dryRunResult({ data: null, error }), error: null }
+      : { data: null, error }
+  }
   if (written.status === 'conflict')
     return {
       data: null,
@@ -364,6 +472,13 @@ export async function update(
         body.expectedRevisionId,
         written.currentRevisionId
       ),
+    }
+  if (written.status === 'dry-run')
+    return {
+      data: content
+        ? dryRunResult(content)
+        : { valid: true, issues: [], content: latest.content ?? latest.body },
+      error: null,
     }
   return retrieve(organizationId, projectRef, current.data.id)
 }
@@ -464,19 +579,16 @@ export async function createWork(
     )
   }
   if (body.action === 'create-goal') {
-    const goal = await workStructure.goalDetails.createGoal(
-      organizationId,
-      {
-        projectId: plan.projectId,
-        key: body.key,
-        name: body.name,
-        description: body.description ?? plan.summary,
-        startDate: body.startDate,
-        targetDate: body.targetDate,
-        ownerUserId: body.ownerUserId,
-        actorUserId: authorUserId,
-      }
-    )
+    const goal = await workStructure.goalDetails.createGoal(organizationId, {
+      projectId: plan.projectId,
+      key: body.key,
+      name: body.name,
+      description: body.description ?? plan.summary,
+      startDate: body.startDate,
+      targetDate: body.targetDate,
+      ownerUserId: body.ownerUserId,
+      actorUserId: authorUserId,
+    })
     if (goal.error) return goal
     return linksUpdate(
       organizationId,
@@ -495,9 +607,7 @@ export async function createWork(
   }
 
   const linkedGoalIds = plan.associations
-    .filter(
-      (link) => link.targetType === 'goal' && link.relation === 'plans'
-    )
+    .filter((link) => link.targetType === 'goal' && link.relation === 'plans')
     .map((link) => link.targetId)
   let goalId = body.goalId
   if (goalId === undefined) {
@@ -512,10 +622,7 @@ export async function createWork(
     goalId = linkedGoalIds[0] ?? null
   }
   if (goalId) {
-    const goals = await workStructure.listGoals(
-      organizationId,
-      plan.projectId
-    )
+    const goals = await workStructure.listGoals(organizationId, plan.projectId)
     if (goals.error) return goals
     if (!goals.data.some((goal) => goal.id === goalId))
       return {

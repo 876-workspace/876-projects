@@ -29,6 +29,20 @@ const linksBodySchema = z.strictObject({
 
 export function createPlansRouter() {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/-/exhibits/describe',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = projectParamsSchema.parse(req.params)
+      const { ids } = z
+        .strictObject({ ids: z.array(z.string().min(1)).min(1).max(10) })
+        .parse(req.body)
+      return sendProjectsResult(
+        res,
+        await service.describeExhibits(p.organizationId, p.projectId, ids)
+      )
+    }
+  )
   router.get(
     '/-/summaries',
     [requireInternalKey, requireModules('delivery')],

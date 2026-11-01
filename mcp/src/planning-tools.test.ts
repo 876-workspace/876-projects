@@ -195,6 +195,48 @@ describe('planning tools', () => {
     expect(textOf(result)).toContain('drv_2')
   })
 
+  it('surfaces every validation issue returned by plan writes', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const issues = [
+      {
+        code: 'richdoc/invalid',
+        message: 'First problem',
+        path: ['blocks', 0],
+        blockId: 'a',
+      },
+      {
+        code: 'richdoc/invalid',
+        message: 'Second problem',
+        path: ['blocks', 1],
+        blockId: 'b',
+      },
+    ]
+    vi.spyOn(operatorClient.plans, 'update').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/invalid-request',
+        message: 'Invalid document.',
+        details: { issues },
+      },
+    })
+    const result = await client.callTool({
+      name: 'plan_update',
+      arguments: {
+        projectId: 'prj_1',
+        planId: 'plan_1',
+        input: {
+          contentFormat: 'richdoc',
+          content: {},
+          expectedRevisionId: 'revision',
+        },
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toMatchObject({
+      error: { details: { issues } },
+    })
+  })
+
   it('upserts canonical plans with rich content and the token', async () => {
     const { client, operatorClient } = await connectedClient()
     const richdoc = { schema: '876.richdoc', version: 1, blocks: [] }

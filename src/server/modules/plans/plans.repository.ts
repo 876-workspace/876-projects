@@ -142,6 +142,7 @@ export async function createPlan(
       input.associations
     )
     if (invalid) return { error: invalid, planId: null }
+    if (input.dryRun) return { error: null, planId: null }
     if (captureId) {
       const claim = await tx.capture.updateMany({
         where: {
@@ -238,6 +239,7 @@ export type UpdatePlanResult =
   | { status: 'ok' }
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'invalid-status'; error: string }
+  | { status: 'dry-run' }
   | { status: 'not-found' }
 
 export async function updatePlan(
@@ -252,6 +254,7 @@ export async function updatePlan(
     authorUserId?: string | null
     authorExecutionId?: string | null
     contentSchemaVersion?: number | null
+    dryRun?: boolean
   } & ResolvedPlanContent,
   timestamp: bigint,
   expectedRevisionId: string
@@ -293,6 +296,7 @@ export async function updatePlan(
       if (!checked.ok)
         return { status: 'invalid-status', error: checked.error } as const
     }
+    if (input.dryRun) return { status: 'dry-run' } as const
     // Serialize edits so metadata-only changes also get a faithful revision.
     const plan = await tx.plan.update({
       where: { id: planId },
