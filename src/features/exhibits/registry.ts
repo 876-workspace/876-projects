@@ -2,6 +2,7 @@ import type { RichDocBlock } from '@876/projects/richdoc'
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 
 export type UpgradeableType =
+  | 'exhibit'
   | 'architecture'
   | 'timeline'
   | 'implementation-sequence'
@@ -41,6 +42,7 @@ function named<T extends UpgradeableType, K extends string>(
 }
 
 export const BLOCK_VIEWS: Record<UpgradeableType, LazyExoticComponent<View>> = {
+  exhibit: view('exhibit', () => import('./renderers/exhibit.js')),
   architecture: view('architecture', () => import('./blocks/architecture.js')),
   timeline: view('timeline', () => import('./blocks/timeline.js')),
   'implementation-sequence': view(

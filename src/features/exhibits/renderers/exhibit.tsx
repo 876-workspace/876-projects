@@ -1,0 +1,38 @@
+import { lazy } from 'react'
+import type { RichDocBlock } from '@876/projects/richdoc'
+
+const views: Record<
+  string,
+  React.LazyExoticComponent<React.ComponentType<{ data: unknown }>>
+> = {
+  'chart.bar': lazy(() => import('./bar.js')),
+  'chart.pie': lazy(() => import('./pie.js')),
+  'diagram.flow': lazy(() => import('./flow.js')),
+  'code.file-tree': lazy(() => import('./file-tree.js')),
+}
+
+export default function Exhibit({
+  data,
+}: {
+  data: Extract<RichDocBlock, { type: 'exhibit' }>['data']
+}) {
+  const View = views[data.exhibit]
+  if (!View) throw new Error('Exhibit renderer unavailable')
+  return (
+    <figure
+      className={`ex exhibit-frame ${data.width === 'wide' ? 'rd-wide' : ''}`}
+    >
+      <div className="exhibit-scroll">
+        <View data={data.data} />
+      </div>
+      {data.caption && <figcaption>{data.caption}</figcaption>}
+      {data.evidence && (
+        <p className="exhibit-evidence">
+          {data.evidence.kind[0].toUpperCase() + data.evidence.kind.slice(1)}
+          {data.evidence.source ? ` · ${data.evidence.source}` : ''}
+          {data.evidence.asOf ? ` · ${data.evidence.asOf}` : ''}
+        </p>
+      )}
+    </figure>
+  )
+}

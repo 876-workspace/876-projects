@@ -1,6 +1,7 @@
 'use client'
 
 import type { RichDoc } from '@876/projects/richdoc'
+import { resolveExhibit } from '@876/projects/exhibits'
 import {
   Component,
   Suspense,
@@ -91,6 +92,8 @@ export function BlockEnhancer({
       const block = blocks.get(hostId)
       if (!block || !host || host.id !== hostId || !isUpgradeable(block.type))
         return null
+      const resolved = block.type === 'exhibit' ? resolveExhibit(block) : null
+      if (block.type === 'exhibit' && !resolved) return null
       const View = BLOCK_VIEWS[block.type]
       return (
         <UpgradeBoundary
@@ -99,7 +102,13 @@ export function BlockEnhancer({
         >
           <Suspense fallback={null}>
             <Ready host={host}>
-              <View data={block.data} />
+              <View
+                data={
+                  block.type === 'exhibit' && resolved
+                    ? { ...block.data, data: resolved.data }
+                    : block.data
+                }
+              />
             </Ready>
           </Suspense>
         </UpgradeBoundary>

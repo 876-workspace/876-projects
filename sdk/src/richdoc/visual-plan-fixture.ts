@@ -161,6 +161,89 @@ export function createVisualPlanFixture(
     h(2, 'Design'),
     {
       id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'chart.bar',
+        version: 1,
+        caption: 'Export duration by size',
+        evidence: { kind: 'estimated', source: 'Prototype' },
+        width: 'wide',
+        data: {
+          categories: ['Small', 'Medium', 'Large'],
+          series: [
+            { id: 'current', name: 'Current (seconds)', values: [4, 25, 60] },
+            { id: 'queue', name: 'Queue (seconds)', values: [3, 12, 35] },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'chart.pie',
+        version: 1,
+        caption: 'Expected export formats',
+        evidence: { kind: 'illustrative' },
+        data: {
+          segments: [
+            { label: 'CSV', value: 75 },
+            { label: 'PDF', value: 25 },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'diagram.flow',
+        version: 1,
+        caption: 'Queued export lifecycle',
+        data: {
+          nodes: [
+            { id: 'request', label: 'Request', kind: 'actor' },
+            { id: 'queue', label: 'Queue', kind: 'store' },
+            { id: 'worker', label: 'Worker', kind: 'service' },
+          ],
+          edges: [
+            { from: 'request', to: 'queue', label: 'Enqueue' },
+            { from: 'queue', to: 'worker', label: 'Dispatch' },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'code.file-tree',
+        version: 1,
+        caption: 'Implementation surface',
+        data: {
+          root: 'projects',
+          entries: [
+            {
+              path: 'src/server/exports/export-job.ts',
+              kind: 'file',
+              change: 'added',
+            },
+            {
+              path: 'src/server/jobs/registry.ts',
+              kind: 'file',
+              change: 'changed',
+            },
+            {
+              path: 'src/server/exports/sync.ts',
+              kind: 'file',
+              change: 'removed',
+            },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
       type: 'architecture',
       data: {
         title: rich('Export flow'),
