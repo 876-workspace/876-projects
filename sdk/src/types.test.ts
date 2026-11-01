@@ -324,6 +324,9 @@ describe('other schemas', () => {
       createdAt: 1680000000,
       updatedAt: 1685000000,
       memberCount: 5,
+      updateCadence: 'off',
+      updateStale: false,
+      nextUpdateDue: null,
       customFields: [],
     }
     const result = projectSchema.safeParse(project)

@@ -57,6 +57,9 @@ const project: Project = {
   createdAt: 1,
   updatedAt: 1,
   memberCount: 1,
+  updateCadence: 'off',
+  updateStale: false,
+  nextUpdateDue: null,
   customFields: [],
 }
 

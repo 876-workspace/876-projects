@@ -37,14 +37,15 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     createdAt: 1700000000,
     updatedAt: 1700000000,
     memberCount: 3,
+    updateCadence: 'off',
+    updateStale: false,
+    nextUpdateDue: null,
     customFields: [],
     ...overrides,
   }
 }
 
-function makeGoal(
-  overrides: Partial<GoalDetail> = {}
-): GoalDetail {
+function makeGoal(overrides: Partial<GoalDetail> = {}): GoalDetail {
   return {
     object: 'projects.goal',
     id: 'ms_1',

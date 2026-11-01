@@ -42,9 +42,8 @@ const config: GitHubProjectConfig = {
   cancelClosesPullRequests: false,
   typeMappings: { feature: 'Feature' },
   labelMappings: {},
-  branchFormat: '{identifier}-{slug}',
-  linkbacksEnabled: false,
-  cancelClosesPullRequests: false,
+  syncPolicies: {},
+  statusMappings: {},
 }
 const link = externalWorkItemLinkSchema.parse({
   object: 'external-work-item-link',

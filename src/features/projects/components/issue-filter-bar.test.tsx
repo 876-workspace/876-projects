@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import type { Label, Project } from '@876/projects/contracts'
 import {
   createIssueFilter,
@@ -66,6 +72,9 @@ function makeProject(): Project {
     createdAt: 1,
     updatedAt: 1,
     memberCount: 1,
+    updateCadence: 'off',
+    updateStale: false,
+    nextUpdateDue: null,
     customFields: [],
   }
 }
@@ -123,9 +132,7 @@ function renderBar({
 }
 
 function openDesktopPopover() {
-  fireEvent.click(
-    screen.getAllByRole('button', { name: /^Filters/ })[0]
-  )
+  fireEvent.click(screen.getAllByRole('button', { name: /^Filters/ })[0])
 }
 
 beforeEach(() => {
@@ -141,17 +148,15 @@ describe('IssueFilterBar', () => {
       values: { project: 'prj_1', priority: 'high', assignee: 'user_1' },
     })
 
-    expect(
-      screen.getAllByRole('button', { name: 'Filters · 3' })
-    ).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Filters · 3' })).toHaveLength(
+      2
+    )
   })
 
   it('renders no chips and no Clear all when no filters are applied', () => {
     renderBar()
 
-    expect(
-      screen.getAllByRole('button', { name: 'Filters' })
-    ).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Filters' })).toHaveLength(2)
     expect(screen.queryByText(/Project:/)).toBeNull()
     expect(screen.queryByText(/Priority:/)).toBeNull()
     expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
@@ -233,9 +238,7 @@ describe('IssueFilterBar', () => {
     openDesktopPopover()
 
     expect(screen.queryByLabelText('Status')).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Apply filters' })
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Apply filters' })).toBeNull()
   })
 
   it('omits the No grouping option when allowUngrouped is false', () => {
@@ -420,9 +423,7 @@ describe('IssueFilterBar', () => {
 
   it('offers quick create only when the caller can create issues', () => {
     const { rerender } = renderBar()
-    expect(
-      screen.queryByRole('button', { name: 'Quick create' })
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quick create' })).toBeNull()
 
     mocks.search = ''
     rerender(

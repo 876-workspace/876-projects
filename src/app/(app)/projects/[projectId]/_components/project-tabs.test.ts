@@ -18,6 +18,7 @@ describe('buildProjectTabs', () => {
       'Time',
       'Clients',
       'Finance',
+      'Code',
       'Settings',
     ])
     expect(tabs[0]).toMatchObject({ href: '/projects/p1', exact: true })

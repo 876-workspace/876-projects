@@ -61,6 +61,9 @@ function project(): Project {
     createdAt: 0,
     updatedAt: 0,
     memberCount: 2,
+    updateCadence: 'off',
+    updateStale: false,
+    nextUpdateDue: null,
     customFields: [],
   }
 }

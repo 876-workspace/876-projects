@@ -84,6 +84,7 @@ describe('settings navigation registry', () => {
       '/settings/users',
       '/settings/capacity',
       '/settings/integrations',
+      '/settings/integrations/github',
       '/settings/delivery',
       '/settings/webhooks',
       '/settings/imports',

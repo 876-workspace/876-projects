@@ -194,7 +194,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       await prisma.execution.update({
         where: { id: executionId },
-        data: { harnessSessionId: id, harnessKey: 'codex' },
+        data: {
+          harnessSessionId: id,
+          harnessKey: 'codex',
+          lastServerActivityAt: BigInt(Math.floor(Date.now() / 1000)),
+        },
       })
     }
     it.each(['todo', 'in-review'])(

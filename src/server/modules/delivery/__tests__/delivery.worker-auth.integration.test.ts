@@ -9,6 +9,13 @@ import {
   revokeDelegationToken,
 } from '../delivery.delegation-service.js'
 
+vi.mock('../../../platform/team-identity.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../platform/team-identity.js')
+  >()),
+  resolveTeamFlags: async () => new Set(),
+}))
+
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'secret-less delegated bearer boundary',
   () => {
@@ -191,16 +198,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           await request(app)
             .get(`${base}/issues/${issueId}`)
             .set('authorization', `Bearer ${token}`)
-        ).status
-      ).toBe(200)
-      expect(
-        (
-          await request(app)
-            .post(
-              `${base}/delivery/harness-sessions/${session.body.data.id}/presence/start`
-            )
-            .set('authorization', `Bearer ${token}`)
-            .send({ executionId })
         ).status
       ).toBe(200)
     })

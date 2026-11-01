@@ -30,9 +30,8 @@ const config: GitHubProjectConfig = {
   cancelClosesPullRequests: false,
   typeMappings: {},
   labelMappings: {},
-  branchFormat: '{identifier}-{slug}',
-  linkbacksEnabled: false,
-  cancelClosesPullRequests: false,
+  syncPolicies: {},
+  statusMappings: {},
 }
 const props = {
   config,
@@ -80,6 +79,8 @@ describe('project GitHub configuration', () => {
         labelMappings: { projects: 'area:projects' },
         allowMergeFromProjects: false,
         requireVerificationForMerge: false,
+        syncPolicies: {},
+        statusMappings: {},
       })
     )
   })

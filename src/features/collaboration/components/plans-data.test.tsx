@@ -375,10 +375,11 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getByRole('link', { name: 'Issue one' })).toHaveAttribute(
-      'href',
-      '/issues/iss_1'
-    )
+    const issueLinks = screen.getAllByRole('link', { name: 'Issue one' })
+    expect(issueLinks).toHaveLength(2)
+    for (const link of issueLinks) {
+      expect(link).toHaveAttribute('href', '/issues/iss_1')
+    }
     expect(screen.getByRole('link', { name: 'Goal one' })).toHaveAttribute(
       'href',
       '/goals/ph_1'
@@ -425,8 +426,6 @@ describe('PlanData reader', () => {
     const headings = Array.from(container.querySelectorAll('h3')).map(
       (heading) => heading.textContent
     )
-    expect(headings.indexOf('Goals')).toBeLessThan(
-      headings.indexOf('Issues')
-    )
+    expect(headings.indexOf('Goals')).toBeLessThan(headings.indexOf('Issues'))
   })
 })
