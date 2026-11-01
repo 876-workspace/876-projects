@@ -25,5 +25,6 @@ export function extractTeamNewKeys(body: string | null | undefined): string[] {
       keys.add(key)
     }
   }
-  return Array.from(keys)
+  // The queued receipt schema allows 20 keys; extra ones must not poison it.
+  return Array.from(keys).slice(0, 20)
 }

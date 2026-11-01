@@ -10,6 +10,7 @@ import {
   referencesFromBranch,
   referencesFromCommit,
   referencesFromTitle,
+  referencesSchema,
   stripNonLinkingText,
 } from '../magic-words.js'
 
@@ -33,15 +34,22 @@ describe('magic word grammar', () => {
   })
 
   it('takes several identifiers after one word', () => {
-    expect(body('Fixes PROJ-1, PROJ-2 and OPS-30 & WEB-4').map((r) => r.identifier)).toEqual([
-      'PROJ-1', 'PROJ-2', 'OPS-30', 'WEB-4',
-    ])
+    expect(
+      body('Fixes PROJ-1, PROJ-2 and OPS-30 & WEB-4').map((r) => r.identifier)
+    ).toEqual(['PROJ-1', 'PROJ-2', 'OPS-30', 'WEB-4'])
     expect(body('Closes PROJ-1 PROJ-2')).toHaveLength(2)
   })
 
   it('keeps tiers separate across words on one line', () => {
-    expect(body('Fixes PROJ-1, relates to PROJ-2, skip PROJ-3').map((r) => [r.identifier, r.tier])).toEqual([
-      ['PROJ-1', 'closing'], ['PROJ-2', 'relation'], ['PROJ-3', 'skip'],
+    expect(
+      body('Fixes PROJ-1, relates to PROJ-2, skip PROJ-3').map((r) => [
+        r.identifier,
+        r.tier,
+      ])
+    ).toEqual([
+      ['PROJ-1', 'closing'],
+      ['PROJ-2', 'relation'],
+      ['PROJ-3', 'skip'],
     ])
   })
 
@@ -67,11 +75,15 @@ describe('magic word grammar', () => {
       '<!-- 876-linkback:iss_1 -->',
     ].join('\n')
     expect(body(text).map((r) => r.identifier)).toEqual(['PROJ-1'])
-    expect(new Set(referencesFromBody(text).map((r) => r.identifier))).toEqual(new Set(['PROJ-1']))
+    expect(new Set(referencesFromBody(text).map((r) => r.identifier))).toEqual(
+      new Set(['PROJ-1'])
+    )
   })
 
   it('treats an unclosed fence as code to the end of the text', () => {
-    expect(stripNonLinkingText('ok\n```\ncloses PROJ-9')).not.toContain('PROJ-9')
+    expect(stripNonLinkingText('ok\n```\ncloses PROJ-9')).not.toContain(
+      'PROJ-9'
+    )
   })
 })
 
@@ -80,7 +92,10 @@ describe('reference sources', () => {
     expect(referencesFromBranch('feature/proj-12-thing')).toEqual([
       { identifier: 'PROJ-12', tier: 'closing', source: 'branch' },
     ])
-    expect(referencesFromTitle('PROJ-3 add thing')[0]).toMatchObject({ tier: 'closing', source: 'title' })
+    expect(referencesFromTitle('PROJ-3 add thing')[0]).toMatchObject({
+      tier: 'closing',
+      source: 'title',
+    })
     expect(referencesFromBody('see PROJ-4 for context')).toEqual([
       { identifier: 'PROJ-4', tier: 'relation', source: 'body' },
     ])
@@ -109,7 +124,10 @@ describe('combineReferences', () => {
       ...referencesFromBranch('proj-1-x'),
       ...parseMagicWords('Part of PROJ-1', 'body-keyword'),
     ])
-    expect(result).toMatchObject({ tier: 'non-closing', source: 'body-keyword' })
+    expect(result).toMatchObject({
+      tier: 'non-closing',
+      source: 'body-keyword',
+    })
   })
 
   it('takes the strongest explicit tier and caps the result', () => {
@@ -123,6 +141,28 @@ describe('combineReferences', () => {
   })
 
   it('reports non-identifiers verbatim so the resolver can drop them', () => {
-    expect(referencesFromTitle('UTF-8 and SHA-256 support').map((r) => r.identifier)).toEqual(['UTF-8', 'SHA-256'])
+    expect(
+      referencesFromTitle('UTF-8 and SHA-256 support').map((r) => r.identifier)
+    ).toEqual(['UTF-8', 'SHA-256'])
+  })
+})
+
+describe('stored reference bounds', () => {
+  it('keeps body references within referencesSchema for over-limit input', () => {
+    const ids = Array.from({ length: 60 }, (_, i) => `PROJ-${i + 1}`)
+    const text = `Fixes ${ids.join(', ')}\n${ids.join(' ')} PROJ-${'9'.repeat(45)}`
+    const refs = referencesFromBody(text)
+    expect(refs.length).toBe(40)
+    expect(referencesSchema.safeParse(refs).success).toBe(true)
+  })
+  it('drops over-long identifiers and caps commit references', () => {
+    const ids = Array.from({ length: 60 }, (_, i) => `PROJ-${i + 1}`)
+    const refs = referencesFromCommit(
+      `Fixes PROJ-${'9'.repeat(45)} ${ids.join(' ')}`
+    )
+    expect(refs.length).toBeLessThanOrEqual(40)
+    expect(refs.some((r) => r.identifier.length > 40)).toBe(false)
+    expect(refs[0]?.identifier).toBe('PROJ-1')
+    expect(referencesSchema.safeParse(refs).success).toBe(true)
   })
 })

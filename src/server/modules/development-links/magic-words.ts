@@ -38,14 +38,35 @@ export type DevelopmentReference = {
 }
 
 export const CLOSING_WORDS = [
-  'close', 'closes', 'closed', 'closing',
-  'fix', 'fixes', 'fixed', 'fixing',
-  'resolve', 'resolves', 'resolved', 'resolving',
-  'complete', 'completes', 'completed', 'completing',
-  'implement', 'implements', 'implemented', 'implementing',
+  'close',
+  'closes',
+  'closed',
+  'closing',
+  'fix',
+  'fixes',
+  'fixed',
+  'fixing',
+  'resolve',
+  'resolves',
+  'resolved',
+  'resolving',
+  'complete',
+  'completes',
+  'completed',
+  'completing',
+  'implement',
+  'implements',
+  'implemented',
+  'implementing',
 ] as const
 export const NON_CLOSING_WORDS = [
-  'ref', 'refs', 'references', 'part of', 'contributes to', 'toward', 'towards',
+  'ref',
+  'refs',
+  'references',
+  'part of',
+  'contributes to',
+  'toward',
+  'towards',
 ] as const
 export const RELATION_WORDS = ['relates to', 'related to'] as const
 export const SKIP_WORDS = ['skip', 'ignore'] as const
@@ -53,6 +74,8 @@ export const SKIP_WORDS = ['skip', 'ignore'] as const
 /** Per object cap so untrusted text cannot fan out into unbounded lookups. */
 export const MAX_REFERENCES_PER_OBJECT = 20
 const MAX_TEXT_LENGTH = 65_536
+const MAX_IDENTIFIER_LENGTH = 40
+const MAX_STORED_REFERENCES = MAX_REFERENCES_PER_OBJECT * 2
 
 const ID = '[A-Za-z][A-Za-z0-9]{1,15}-[1-9][0-9]*'
 const ID_PATTERN = new RegExp(`\\b${ID}\\b`, 'g')
@@ -164,20 +187,33 @@ export function referencesFromTitle(
   ]
 }
 
+/**
+ * Stored references must always satisfy `referencesSchema`, or the processor
+ * would reject the receipt forever. Over-long identifiers are dropped and the
+ * list is cut at the cap, so explicit words (listed first) are kept.
+ */
+export function boundReferences(
+  references: readonly DevelopmentReference[]
+): DevelopmentReference[] {
+  return references
+    .filter((entry) => entry.identifier.length <= MAX_IDENTIFIER_LENGTH)
+    .slice(0, MAX_STORED_REFERENCES)
+}
+
 export function referencesFromBody(
   body: string | null | undefined
 ): DevelopmentReference[] {
-  return [
+  return boundReferences([
     ...parseMagicWords(body, 'body-keyword'),
     ...bare(body, 'relation', 'body'),
-  ]
+  ])
 }
 
 /** Commits link only with an explicit magic word. */
 export function referencesFromCommit(
   message: string | null | undefined
 ): DevelopmentReference[] {
-  return parseMagicWords(message, 'commit-keyword')
+  return boundReferences(parseMagicWords(message, 'commit-keyword'))
 }
 
 const TIER_RANK: Record<ReferenceTier, number> = {
@@ -235,9 +271,7 @@ export function combineReferences(
   return result
 }
 
-const reference = (
-  value: unknown
-): value is DevelopmentReference =>
+const reference = (value: unknown): value is DevelopmentReference =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as DevelopmentReference).identifier === 'string' &&
@@ -251,10 +285,10 @@ export const isDevelopmentReference = reference
 
 /** Stored shape of a parsed reference in queued receipts. */
 export const developmentReferenceSchema = z.object({
-  identifier: z.string().min(3).max(40),
+  identifier: z.string().min(3).max(MAX_IDENTIFIER_LENGTH),
   tier: z.enum(REFERENCE_TIERS),
   source: z.enum(REFERENCE_SOURCES),
 })
 export const referencesSchema = z
   .array(developmentReferenceSchema)
-  .max(MAX_REFERENCES_PER_OBJECT * 2)
+  .max(MAX_STORED_REFERENCES)
