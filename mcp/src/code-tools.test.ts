@@ -63,6 +63,7 @@ const operations = {
   pullRequestsByIssue: vi.fn(),
   createBranch: vi.fn(),
   reconcilePullRequest: vi.fn(),
+  pullRequest: vi.fn(),
   listRepositories: vi.fn(),
 }
 
@@ -95,6 +96,7 @@ beforeEach(() => {
     data: mockPr,
     error: null,
   })
+  operations.pullRequest.mockResolvedValue({ data: mockPr, error: null })
   operations.listRepositories.mockResolvedValue({
     data: {
       data: [
@@ -151,6 +153,16 @@ describe('MCP Code tools', () => {
     expect(res.isError).toBeFalsy()
     const text = (res.content[0] as { text: string }).text
     expect(text).toBe('No pull requests linked.')
+  })
+
+  it('code_pull_request_get by repository serves stored data without reconciling', async () => {
+    const res = await handlers.handleCodePullRequestGet(client, config, {
+      repositoryId: 'repo_1',
+      number: 42,
+    })
+    expect(res.isError).toBeFalsy()
+    expect(operations.pullRequest).toHaveBeenCalledWith('org1', 'repo_1', 42)
+    expect(operations.reconcilePullRequest).not.toHaveBeenCalled()
   })
 
   it('code_branch_name_get computes branch name for an issue', async () => {
@@ -224,8 +236,12 @@ describe('MCP Code tools', () => {
     const { MCP_TOOL_POLICY } = await import('./tool-policy.js')
     expect(MCP_TOOL_POLICY.code_pull_request_get?.profiles).toContain('agent')
     expect(MCP_TOOL_POLICY.code_branch_name_get?.profiles).toContain('agent')
-    expect(MCP_TOOL_POLICY.github_repositories_list?.profiles).toContain('agent')
-    expect(MCP_TOOL_POLICY.code_branch_create?.profiles).toEqual(['orchestrator'])
+    expect(MCP_TOOL_POLICY.github_repositories_list?.profiles).toContain(
+      'agent'
+    )
+    expect(MCP_TOOL_POLICY.code_branch_create?.profiles).toEqual([
+      'orchestrator',
+    ])
     expect(MCP_TOOL_POLICY.code_reconcile?.profiles).toEqual(['orchestrator'])
     expect(MCP_TOOL_POLICY.code_merge).toBeUndefined()
     expect(MCP_TOOL_POLICY.pull_request_merge).toBeUndefined()

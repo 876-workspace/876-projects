@@ -176,6 +176,21 @@ export function createCodeRouter() {
       )
     }
   )
+  router.get(
+    '/code/repositories/:repositoryId/pull-requests/:number',
+    read,
+    async (req: Request, res: Response) => {
+      const p = reconcileParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.getStoredPullRequest(
+          p.organizationId,
+          p.repositoryId,
+          p.number
+        )
+      )
+    }
+  )
   router.post(
     '/code/repositories/:repositoryId/pull-requests/:number/reconcile',
     write,
@@ -290,36 +305,61 @@ export function createCodeRouter() {
     permission: 'projects.edit',
   })
 
-  router.get('/code/overview', settingsRead, async (req: Request, res: Response) => {
-    const p = orgParams.parse(req.params)
-    return sendProjectsResult(res, await overview.getGitHubOverview(p.organizationId))
+  const automationRead = requireInternalKeyOrSession({
+    module: 'automation',
+    permission: 'projects.view',
   })
+  const automationEdit = requireInternalKeyOrSession({
+    module: 'automation',
+    permission: 'projects.edit',
+  })
+
+  router.get(
+    '/code/overview',
+    settingsRead,
+    async (req: Request, res: Response) => {
+      const p = orgParams.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await overview.getGitHubOverview(p.organizationId)
+      )
+    }
+  )
 
   router.post(
     '/code/repositories/:repositoryId/enabled',
     settingsEdit,
     async (req: Request, res: Response) => {
-      const p = orgParams.extend({ repositoryId: z.string().min(1) }).parse(req.params)
+      const p = orgParams
+        .extend({ repositoryId: z.string().min(1) })
+        .parse(req.params)
       const body = z.strictObject({ enabled: z.boolean() }).parse(req.body)
       return sendProjectsResult(
         res,
-        await overview.setRepositoryEnabled(p.organizationId, p.repositoryId, body.enabled)
+        await overview.setRepositoryEnabled(
+          p.organizationId,
+          p.repositoryId,
+          body.enabled
+        )
       )
     }
   )
 
   router.get(
     '/code/automation/shadow-results',
-    settingsRead,
+    automationRead,
     async (req: Request, res: Response) => {
       const p = orgParams.parse(req.params)
-      return sendProjectsResult(res, await overview.listShadowResults(p.organizationId))
+      return sendProjectsResult(
+        res,
+        await overview.listShadowResults(p.organizationId)
+      )
     }
   )
 
   router.post(
     '/code/automation/suggested-rules',
-    settingsEdit,
+    automationEdit,
     async (req: Request, res: Response) => {
       const p = orgParams.parse(req.params)
       return sendProjectsResult(
@@ -334,7 +374,9 @@ export function createCodeRouter() {
     '/projects/:projectId/code/overview',
     read,
     async (req: Request, res: Response) => {
-      const p = orgParams.extend({ projectId: z.string().min(1) }).parse(req.params)
+      const p = orgParams
+        .extend({ projectId: z.string().min(1) })
+        .parse(req.params)
       return sendProjectsResult(
         res,
         await overview.getProjectCodeOverview(p.organizationId, p.projectId)

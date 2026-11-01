@@ -19,6 +19,7 @@ import {
 } from './delivery.policy-snapshot.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from '@876/projects/contracts'
+import { isExternalProvenance } from '@876/projects/runtime/trust'
 
 export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
 export {
@@ -48,7 +49,9 @@ export type RunCompletionState = {
   steps?: readonly { id: string; status: string }[]
   taskAttempts?: readonly { id: string; status: string; aliases?: string[] }[]
   policy?: TrackingPolicyLike | null
-  checks: readonly Pick<VerificationRow, 'id' | 'status'>[]
+  checks: readonly (Pick<VerificationRow, 'id' | 'status'> & {
+    evidenceProvenance?: string | null
+  })[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
   executions: readonly Pick<
     ExecutionRow,
@@ -76,6 +79,19 @@ export type RunCompletionState = {
     kind: string
     runId?: string | null
   }[]
+}
+
+/**
+ * Provider (GitHub) evidence is displayed beside 876 verification and is never
+ * proof for any gate, pass or fail. Everything that feeds completion state
+ * must go through this.
+ */
+export function gateChecks<T extends { evidenceProvenance?: string | null }>(
+  checks: readonly T[]
+): T[] {
+  return checks.filter(
+    (check) => !isExternalProvenance(check.evidenceProvenance)
+  )
 }
 
 function docsDebtReason(
@@ -194,7 +210,7 @@ export function resolveResultCompletionBlockers(
       'checks',
       resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
         .verificationPolicy === 'required'
-        ? state.checks.filter(
+        ? gateChecks(state.checks).filter(
             (check) => !['passed', 'waived'].includes(check.status)
           )
         : [],
@@ -218,7 +234,10 @@ export function resolveResultCompletionBlockers(
     state.run,
     state.policy ?? null
   )
-  if (effective.verificationPolicy === 'required' && !state.checks.length)
+  if (
+    effective.verificationPolicy === 'required' &&
+    !gateChecks(state.checks).length
+  )
     blockers.push({ kind: 'checks', ids: [state.run.id] })
   return blockers
 }
@@ -243,17 +262,19 @@ export function verificationOutcome(state: RunCompletionState) {
   const required =
     resolveEffectiveRunTrackingPolicy(state.run, state.policy ?? null)
       .verificationPolicy === 'required'
-  if (!state.checks.length)
+  if (!gateChecks(state.checks).length)
     return required ? ('required-missing' as const) : ('not-run' as const)
-  if (state.checks.some((check) => check.status === 'failed'))
+  if (gateChecks(state.checks).some((check) => check.status === 'failed'))
     return required
       ? ('required-failed' as const)
       : ('advisory-failed' as const)
   if (
-    state.checks.some((check) => !['passed', 'waived'].includes(check.status))
+    gateChecks(state.checks).some(
+      (check) => !['passed', 'waived'].includes(check.status)
+    )
   )
     return required ? ('required-missing' as const) : ('not-run' as const)
-  return state.checks.some((check) => check.status === 'waived')
+  return gateChecks(state.checks).some((check) => check.status === 'waived')
     ? ('waived' as const)
     : ('passed' as const)
 }
@@ -362,9 +383,15 @@ export function resolveTrackingRequirements(
     reason: openTasks.length ? 'Task attempts unresolved' : undefined,
     relatedIds: openTasks.map((t) => t.id),
   })
-  const failedChecks = state.checks.filter((c) => c.status === 'failed')
-  const pendingChecks = state.checks.filter((c) => c.status === 'pending')
-  const passedChecks = state.checks.filter((c) => c.status === 'passed')
+  const failedChecks = gateChecks(state.checks).filter(
+    (c) => c.status === 'failed'
+  )
+  const pendingChecks = gateChecks(state.checks).filter(
+    (c) => c.status === 'pending'
+  )
+  const passedChecks = gateChecks(state.checks).filter(
+    (c) => c.status === 'passed'
+  )
   if (failedChecks.length) {
     requirements.push({
       kind: 'verification',

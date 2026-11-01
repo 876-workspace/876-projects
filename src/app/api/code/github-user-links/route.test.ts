@@ -77,6 +77,7 @@ describe('POST /api/code/github-user-links', () => {
       userId: 'usr_1',
       githubUserId: '12345',
       githubLogin: 'octocat',
+      actorUserId: 'user_1',
     })
   })
 

@@ -6,7 +6,7 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 
 export async function POST() {
   const auth = await requireApiAccess({
-    module: 'integrations',
+    module: 'automation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

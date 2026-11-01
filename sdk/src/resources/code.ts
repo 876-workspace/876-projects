@@ -99,6 +99,23 @@ export function createCodeResource(runtime: Runtime) {
         codeRepositoryListSchema
       )
     },
+    /** Stored pull request only: never calls GitHub or writes. */
+    pullRequest(
+      organizationId: string,
+      repositoryId: string,
+      number: number,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/repositories/${encodeURIComponent(repositoryId)}/pull-requests/${number}`,
+          signal: options.signal,
+        },
+        codePullRequestSchema
+      )
+    },
     /** Fetch current provider state and write it through the webhook writers. */
     reconcilePullRequest(
       organizationId: string,
@@ -235,7 +252,12 @@ export function createCodeResource(runtime: Runtime) {
     },
     createUserLink(
       organizationId: string,
-      input: { userId: string; githubUserId: string; githubLogin: string },
+      input: {
+        userId: string
+        githubUserId: string
+        githubLogin: string
+        actorUserId?: string
+      },
       options: RequestOptions = {}
     ) {
       return request(

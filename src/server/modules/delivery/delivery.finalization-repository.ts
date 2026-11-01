@@ -14,6 +14,7 @@ import { appendOutboxEvent } from '../automation/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { withRunTransaction } from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
+import { EXTERNAL_EVIDENCE_PROVENANCE } from '@876/projects/runtime/trust'
 import { serializeRun, type RunRow } from './delivery.serializers.js'
 import {
   EXECUTION_STATUS_EVENTS,
@@ -197,7 +198,16 @@ export function withRunCompletionWrite<T>(
           const [checks, criteria, executions, steps, taskAttempts, policy] =
             await Promise.all([
               tx.verification.findMany({
-                where: { tenantId, runId },
+                where: {
+                  tenantId,
+                  runId,
+                  OR: [
+                    { evidenceProvenance: null },
+                    {
+                      evidenceProvenance: { not: EXTERNAL_EVIDENCE_PROVENANCE },
+                    },
+                  ],
+                },
                 select: { id: true, status: true },
               }),
               tx.issueAcceptanceCriterion.findMany({

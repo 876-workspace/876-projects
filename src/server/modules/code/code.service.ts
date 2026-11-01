@@ -63,6 +63,38 @@ export function listRepositories(organizationId: string) {
   })
 }
 
+const SYNC_STAMPS = new Set(['lastSyncedAt', 'updatedAt', 'lastEventAt'])
+
+/** Stored state with sync timestamps removed, so a no-op reconcile compares equal. */
+function fingerprint(row: unknown) {
+  return JSON.stringify(row ?? null, (key, value) =>
+    SYNC_STAMPS.has(key)
+      ? undefined
+      : typeof value === 'bigint'
+        ? value.toString()
+        : value
+  )
+}
+
+/** Stored pull request only. No provider call and no write; refresh is `reconcilePullRequest`. */
+export function getStoredPullRequest(
+  organizationId: string,
+  repositoryId: string,
+  number: number
+) {
+  return guarded(async () => {
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (!tenant) return getError('projects/tenant-not-found')
+    const detail = await repository.getPullRequestDetail(
+      tenant.id,
+      repositoryId,
+      number
+    )
+    if (!detail) return getError('projects/github-pull-request-not-found')
+    return serializeCodePullRequest(detail)
+  })
+}
+
 /**
  * Fetches the current PR, its reviews and combined checks through the provider
  * and writes them through the same functions webhooks use. Safe to repeat.
@@ -82,6 +114,11 @@ export function reconcilePullRequest(
     if (!connection) return getError('projects/github-repository-not-connected')
     if (!isConnectionActive(connection))
       return getError('projects/github-integration-removed')
+    const before = await repository.getPullRequestDetail(
+      tenant.id,
+      repositoryId,
+      number
+    )
     const provider = await createGitHubCodeProvider(connection)
     const fullName = await syncRepositoryFacts(connection, provider.repository)
     const target = { ...connection, fullName }
@@ -136,10 +173,11 @@ export function reconcilePullRequest(
     )
     if (!detail) return getError('projects/github-pull-request-not-found')
     await recordCheckEvidence(detail)
-    countCodeMetric('reconcile.repaired', {
-      tenantId: tenant.id,
-      code: detail.state,
-    })
+    if (fingerprint(before) !== fingerprint(detail))
+      countCodeMetric('reconcile.repaired', {
+        tenantId: tenant.id,
+        code: detail.state,
+      })
     return serializeCodePullRequest(detail)
   })
 }

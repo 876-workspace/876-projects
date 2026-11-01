@@ -30,9 +30,12 @@ export const codePullRequestGetInputSchema = z
       .optional()
       .describe('Pull request number to filter to a single PR.'),
   })
-  .refine((data) => Boolean(data.issueId || (data.repositoryId && data.number)), {
-    message: 'Provide either issueId or both repositoryId and number.',
-  })
+  .refine(
+    (data) => Boolean(data.issueId || (data.repositoryId && data.number)),
+    {
+      message: 'Provide either issueId or both repositoryId and number.',
+    }
+  )
 
 export const codePullRequestGetOutputSchema = z.object({
   pullRequests: z.array(pullRequestSummarySchema),
@@ -126,7 +129,8 @@ export async function handleCodePullRequestGet(
     return toolSuccess(text, { pullRequests: list })
   }
   if (parsed.data.repositoryId && parsed.data.number) {
-    const result = await client.code.reconcilePullRequest(
+    // Stored data only: this is an agent read. Refresh is `code_reconcile`.
+    const result = await client.code.pullRequest(
       config.organizationId,
       parsed.data.repositoryId,
       parsed.data.number

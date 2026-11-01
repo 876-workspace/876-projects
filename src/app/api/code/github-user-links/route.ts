@@ -48,7 +48,10 @@ export async function POST(request: Request) {
       },
       { status: 400 }
     )
-  const result = await projects.code.createUserLink(auth.orgId, parsed.data)
+  const result = await projects.code.createUserLink(auth.orgId, {
+    ...parsed.data,
+    actorUserId: auth.userId,
+  })
   if (result.error)
     return apiJson(
       { data: null, error: result.error },
