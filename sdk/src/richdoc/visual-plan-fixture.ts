@@ -45,67 +45,6 @@ export function createVisualPlanFixture(
   })
 
   const blocks: Record<string, unknown>[] = [
-    {
-      id: createId(),
-      type: 'exhibit',
-      data: {
-        exhibit: 'chart.line',
-        version: 1,
-        data: {
-          xAxis: { type: 'number' },
-          yAxis: {},
-          series: [
-            {
-              id: 'exports',
-              name: 'Exports',
-              points: [
-                { x: 1, y: 12 },
-                { x: 2, y: 20 },
-                { x: 3, y: 28 },
-              ],
-            },
-          ],
-        },
-        projection: { title: 'Exports', text: 'Exports over time' },
-      },
-    },
-    {
-      id: createId(),
-      type: 'exhibit',
-      data: {
-        exhibit: 'metric.row',
-        version: 1,
-        data: { metrics: [{ label: 'Exports', value: 28, delta: 8 }] },
-        projection: { title: 'Metrics', text: 'Exports: 28' },
-      },
-    },
-    {
-      id: createId(),
-      type: 'exhibit',
-      data: {
-        exhibit: 'diagram.states',
-        version: 1,
-        data: {
-          states: [
-            { id: 'queued', label: 'Queued' },
-            { id: 'done', label: 'Done', terminal: true },
-          ],
-          transitions: [{ from: 'queued', to: 'done', event: 'Complete' }],
-          initial: 'queued',
-        },
-        projection: { title: 'States', text: 'Queued to done' },
-      },
-    },
-    {
-      id: createId(),
-      type: 'exhibit',
-      data: {
-        exhibit: 'code.diff',
-        version: 1,
-        data: { file: 'export.ts', before: 'run()', after: 'enqueue()' },
-        projection: { title: 'Change', text: 'Queue exports' },
-      },
-    },
     p(
       'Report exports currently run inside the web request. Anything over ',
       text('40 MB', 'bold'),
@@ -192,6 +131,57 @@ export function createVisualPlanFixture(
             ],
           },
         ],
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'metric.row',
+        version: 1,
+        data: {
+          metrics: [
+            { label: 'Export timeouts', value: 47, delta: 12 },
+            { label: 'Exports over 40 MB', value: 6 },
+            { label: 'Avg export time', value: 42, unit: 's' },
+          ],
+        },
+        projection: {
+          title: 'Export strain',
+          text: 'Export timeouts: 47 (+12)\nExports over 40 MB: 6\nAvg export time: 42 s',
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'chart.line',
+        version: 1,
+        caption: 'Export timeouts per week',
+        evidence: { kind: 'illustrative' },
+        data: {
+          xAxis: { type: 'category', label: 'Week' },
+          yAxis: { label: 'Timeouts' },
+          series: [
+            {
+              id: 'timeouts',
+              name: 'Export timeouts',
+              points: [
+                { x: 'Week 1', y: 8 },
+                { x: 'Week 2', y: 11 },
+                { x: 'Week 3', y: 9 },
+                { x: 'Week 4', y: 14 },
+                { x: 'Week 5', y: 18 },
+                { x: 'Week 6', y: 23 },
+              ],
+            },
+          ],
+        },
+        projection: {
+          title: 'Export timeouts',
+          text: 'Export timeouts: Week 1, 8\nWeek 2, 11\nWeek 3, 9\nWeek 4, 14\nWeek 5, 18\nWeek 6, 23',
+        },
       },
     },
     {
@@ -340,6 +330,34 @@ export function createVisualPlanFixture(
     },
     {
       id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'diagram.states',
+        version: 1,
+        caption: 'Export job states',
+        data: {
+          states: [
+            { id: 'queued', label: 'Queued' },
+            { id: 'running', label: 'Running' },
+            { id: 'failed', label: 'Failed' },
+            { id: 'complete', label: 'Complete', terminal: true },
+          ],
+          transitions: [
+            { from: 'queued', to: 'running', event: 'Dispatch' },
+            { from: 'running', to: 'complete', event: 'Finish' },
+            { from: 'running', to: 'failed', event: 'Error' },
+            { from: 'failed', to: 'running', event: 'Retry' },
+          ],
+          initial: 'queued',
+        },
+        projection: {
+          title: 'Export job states',
+          text: 'queued: Queued (initial)\nrunning: Running\nfailed: Failed\ncomplete: Complete (terminal)\nqueued → running: Dispatch\nrunning → complete: Finish\nrunning → failed: Error\nfailed → running: Retry',
+        },
+      },
+    },
+    {
+      id: createId(),
       type: 'api-sample',
       data: {
         title: rich('Create an export'),
@@ -368,6 +386,39 @@ export function createVisualPlanFixture(
           '  return job.sink.finish()',
           '}',
         ].join('\n'),
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'code.diff',
+        version: 1,
+        caption: 'The export route answers 202 and hands off',
+        data: {
+          file: 'src/server/exports/routes.ts',
+          language: 'ts',
+          before: [
+            'export async function createExport(req, res) {',
+            '  const rows = await readReport(req.body.report)',
+            "  res.setHeader('content-type', 'text/csv')",
+            '  res.send(toCsv(rows))',
+            '}',
+          ].join('\n'),
+          after: [
+            'export async function createExport(req, res) {',
+            '  const job = await enqueueExportJob(req.body.report)',
+            '  res.status(202).json({',
+            '    id: job.id,',
+            '    statusUrl: `/api/v1/exports/${job.id}`,',
+            '  })',
+            '}',
+          ].join('\n'),
+        },
+        projection: {
+          title: 'Queue the export',
+          text: "src/server/exports/routes.ts\n export async function createExport(req, res) {\n-   const rows = await readReport(req.body.report)\n-   res.setHeader('content-type', 'text/csv')\n-   res.send(toCsv(rows))\n+   const job = await enqueueExportJob(req.body.report)\n+   res.status(202).json({\n+     id: job.id,\n+     statusUrl: `/api/v1/exports/${job.id}`,\n+   })\n }",
+        },
       },
     },
     {
