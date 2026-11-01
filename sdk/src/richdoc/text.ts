@@ -1,4 +1,5 @@
 import type { RichDoc, RichDocBlock, RichDocRichText } from './schema.js'
+import { resolveExhibit } from '../exhibits/catalog.js'
 
 /**
  * Semantic plain text for search indexing, notifications and previews.
@@ -56,6 +57,28 @@ function blockText(block: RichDocBlock): string[] {
     inlineText((value ?? []) as RichDocRichText)
 
   switch (block.type) {
+    case 'exhibit': {
+      const resolved = resolveExhibit(block)
+      return [
+        resolved
+          ? resolved.definition.toText(resolved.data)
+          : [
+              block.data.projection?.title ?? 'Exhibit unavailable',
+              block.data.projection?.text,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+        block.data.caption,
+        block.data.evidence &&
+          [
+            block.data.evidence.kind,
+            block.data.evidence.source,
+            block.data.evidence.asOf,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+      ].filter((line): line is string => Boolean(line))
+    }
     case 'paragraph':
     case 'heading':
     case 'quote':

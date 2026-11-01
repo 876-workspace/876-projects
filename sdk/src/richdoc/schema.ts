@@ -723,6 +723,29 @@ export const richDocInteractiveHtmlBlockSchema = richDocBlock(
 
 // Document envelope.
 
+export const richDocExhibitDataSchema = z.strictObject({
+  exhibit: z.string().trim().min(1).max(200),
+  version: z.number().int().positive(),
+  data: z.json(),
+  caption: z.string().max(2000).optional(),
+  evidence: z
+    .strictObject({
+      kind: z.enum(['measured', 'estimated', 'illustrative']),
+      source: z.string().max(2000).optional(),
+      asOf: z.string().max(200).optional(),
+    })
+    .optional(),
+  width: z.enum(['content', 'wide']).optional(),
+  projection: z
+    .strictObject({ title: z.string().max(2000), text: z.string().max(100000) })
+    .optional(),
+})
+export const richDocExhibitBlockSchema = richDocBlock(
+  'exhibit',
+  richDocExhibitDataSchema
+)
+export type RichDocExhibitBlock = z.infer<typeof richDocExhibitBlockSchema>
+
 export const richDocBlockSchema = z.discriminatedUnion('type', [
   richDocParagraphBlockSchema,
   richDocHeadingBlockSchema,
@@ -756,6 +779,7 @@ export const richDocBlockSchema = z.discriminatedUnion('type', [
   richDocUiMockupBlockSchema,
   richDocChangeSummaryBlockSchema,
   richDocInteractiveHtmlBlockSchema,
+  richDocExhibitBlockSchema,
 ])
 export type RichDocBlock = z.infer<typeof richDocBlockSchema>
 
@@ -792,6 +816,7 @@ export const RICHDOC_BLOCK_TYPES = [
   'ui-mockup',
   'change-summary',
   'interactive-html',
+  'exhibit',
 ] as const
 export type RichDocBlockType = (typeof RICHDOC_BLOCK_TYPES)[number]
 

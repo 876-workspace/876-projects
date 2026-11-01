@@ -1,5 +1,7 @@
 import type { RichDoc, RichDocBlock, RichDocRichText } from './schema.js'
 import { isAllowedRichDocUrl } from './urls.js'
+import { resolveExhibit } from '../exhibits/catalog.js'
+import { escapeHtml } from './escape.js'
 
 /**
  * Shared safe static HTML renderer. Output is generated from the validated
@@ -17,14 +19,6 @@ export interface RichDocHtmlOptions {
   /** Make scrollable regions (code, tables) keyboard reachable. Off by
    * default so existing consumers keep byte-identical output. */
   focusableScrollers?: boolean
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 }
 
 function safeUrl(url: unknown, kind: 'link' | 'media'): string | null {
@@ -116,6 +110,26 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
   const tab = options.focusableScrollers ? ' tabindex="0"' : ''
 
   switch (block.type) {
+    case 'exhibit': {
+      const resolved = resolveExhibit(block)
+      const content = resolved
+        ? resolved.definition.toStaticHtml(resolved.data)
+        : `<p>${escapeHtml(block.data.projection?.title ?? 'Exhibit unavailable')}</p><p>${escapeHtml(block.data.projection?.text ?? '')}</p>`
+      const caption = block.data.caption
+        ? `<figcaption>${escapeHtml(block.data.caption)}</figcaption>`
+        : ''
+      const evidence = block.data.evidence
+        ? `<p>${[
+            block.data.evidence.kind,
+            block.data.evidence.source,
+            block.data.evidence.asOf,
+          ]
+            .filter((s): s is string => Boolean(s))
+            .map(escapeHtml)
+            .join(' · ')}</p>`
+        : ''
+      return `${blockOpen(block, 'figure', block.data.width === 'wide' ? 'rd-wide' : '', { 'data-exhibit': block.data.exhibit, 'data-block-id': block.id })}${content}${caption}${evidence}</figure>`
+    }
     case 'paragraph':
       return `${blockOpen(block, 'p')}${inline(data.content)}</p>`
     case 'heading': {

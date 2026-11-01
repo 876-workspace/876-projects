@@ -27,6 +27,7 @@ export type RichDocIssueCode =
   | 'richdoc/comment-block-not-allowed'
   | 'richdoc/comment-reference-not-allowed'
   | 'richdoc/invalid'
+  | 'richdoc/exhibit-limit-exceeded'
 
 export interface RichDocIssue {
   code: RichDocIssueCode
@@ -64,6 +65,7 @@ const RICHDOC_ISSUE_CODES: ReadonlySet<string> = new Set([
   'richdoc/comment-block-not-allowed',
   'richdoc/comment-reference-not-allowed',
   'richdoc/invalid',
+  'richdoc/exhibit-limit-exceeded',
 ])
 
 function blockIdAtPath(
@@ -124,6 +126,16 @@ function prescanBlocks(input: { blocks: unknown }): RichDocIssue[] | null {
       return
     }
     const record = block as { type?: unknown; id?: unknown }
+    if (record.type === 'exhibit') {
+      const value = (block as { data?: { data?: unknown } }).data?.data
+      if (exhibitExceedsBounds(value))
+        issues.push({
+          code: 'richdoc/exhibit-limit-exceeded',
+          message: 'Exhibit data exceeds its structural or byte limits.',
+          path: ['blocks', index, 'data', 'data'],
+          ...(typeof record.id === 'string' ? { blockId: record.id } : {}),
+        })
+    }
     if (!isRichDocBlockType(record.type)) {
       const received =
         typeof record.type === 'string' ? `"${record.type}"` : 'missing'
@@ -150,6 +162,32 @@ function prescanBlocks(input: { blocks: unknown }): RichDocIssue[] | null {
     }
   })
   return issues.length > 0 ? issues : null
+}
+
+function exhibitExceedsBounds(value: unknown): boolean {
+  const pending = [{ value, depth: 0 }]
+  const seen = new Set<object>()
+  let count = 0
+  while (pending.length) {
+    const current = pending.pop()!
+    if (++count > 10000 || current.depth > 20) return true
+    if (typeof current.value === 'bigint') return true
+    if (typeof current.value === 'string' && current.value.length > 20000)
+      return true
+    if (typeof current.value === 'object' && current.value !== null) {
+      if (seen.has(current.value)) return true
+      seen.add(current.value)
+      for (const [key, child] of Object.entries(current.value)) {
+        if (key.length > 20000) return true
+        pending.push({ value: child, depth: current.depth + 1 })
+      }
+    }
+  }
+  const serialized = JSON.stringify(value)
+  return (
+    serialized !== undefined &&
+    new TextEncoder().encode(serialized).length > 100000
+  )
 }
 
 // Bound recursive input before Zod or ID traversal can exhaust the stack.

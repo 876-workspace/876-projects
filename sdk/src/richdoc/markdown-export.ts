@@ -4,6 +4,7 @@ import type {
   RichDocMark,
   RichDocRichText,
 } from './schema.js'
+import { resolveExhibit } from '../exhibits/catalog.js'
 import {
   pushLoss,
   type RichDocLoss,
@@ -176,6 +177,39 @@ function exportBlockProse(
   }
 
   switch (type) {
+    case 'exhibit': {
+      if (block.type !== 'exhibit') return []
+      degraded(
+        'Exhibit exported as a projection; re-import yields plain blocks.'
+      )
+      const resolved = resolveExhibit(block)
+      const content = resolved
+        ? resolved.definition.toMarkdown(resolved.data)
+        : [
+            block.data.projection?.title ?? 'Exhibit unavailable',
+            block.data.projection?.text,
+          ]
+            .filter((s): s is string => Boolean(s))
+            .map(escapeInline)
+            .join('\n\n')
+      return [
+        [
+          content,
+          block.data.caption && escapeInline(block.data.caption),
+          block.data.evidence &&
+            [
+              block.data.evidence.kind,
+              block.data.evidence.source,
+              block.data.evidence.asOf,
+            ]
+              .filter((s): s is string => Boolean(s))
+              .map(escapeInline)
+              .join(' · '),
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      ]
+    }
     case 'paragraph':
       return [text(data.content)]
     case 'heading':
