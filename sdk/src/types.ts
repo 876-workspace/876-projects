@@ -364,6 +364,25 @@ export const cycleSchema = z.object({
 })
 export type Cycle = z.infer<typeof cycleSchema>
 
+export const releaseStatusSchema = z.enum(['planned', 'released', 'archived'])
+export type ReleaseStatus = z.infer<typeof releaseStatusSchema>
+
+export const releaseSchema = z.object({
+  object: z.literal('projects.release'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  status: releaseStatusSchema,
+  startDate: z.number().nullable(),
+  releaseDate: z.number().nullable(),
+  releasedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type Release = z.infer<typeof releaseSchema>
+
 export const workBreakdownIssueSchema = z.object({
   id: z.string(),
   identifier: z.string(),
@@ -621,6 +640,7 @@ export type ProjectOverview = z.infer<typeof projectOverviewSchema>
 export const projectLabelListSchema = createListSchema(labelSchema)
 export interface SetProjectLabelsInput {
   labelIds: string[]
+  expectedRevision?: number
 }
 
 export const issueSchema = z.object({
@@ -646,6 +666,7 @@ export const issueSchema = z.object({
   goal: goalSchema.nullable(),
   taskListId: z.string().nullable(),
   cycleId: z.string().nullable(),
+  releaseId: z.string().nullable().optional(),
   customFields: z.array(customFieldValueSchema),
   priority: issuePrioritySchema,
   assigneeUserId: z.string().nullable(),
@@ -680,6 +701,7 @@ export const DEVELOPMENT_LINK_KINDS = [
   'pull-request',
   'commit',
   'deploy',
+  'deployment',
 ] as const
 export const developmentLinkKindSchema = z.enum(DEVELOPMENT_LINK_KINDS)
 export const DEVELOPMENT_LINK_STATES = [
@@ -1057,6 +1079,9 @@ export type TaskListList = z.infer<typeof taskListListSchema>
 export const cycleListSchema = createListSchema(cycleSchema)
 export type CycleList = z.infer<typeof cycleListSchema>
 
+export const releaseListSchema = createListSchema(releaseSchema)
+export type ReleaseList = z.infer<typeof releaseListSchema>
+
 export const customFieldListSchema = createListSchema(customFieldSchema)
 export type CustomFieldList = z.infer<typeof customFieldListSchema>
 
@@ -1373,6 +1398,8 @@ export interface ListIssuesQuery {
   project?: string
   teamId?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
   workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
@@ -1403,6 +1430,7 @@ export interface CreateIssueInput {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1430,6 +1458,7 @@ export interface UpdateIssueInput {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1739,6 +1768,30 @@ export interface UpdateCycleInput {
 export interface AssignCycleIssuesInput {
   issueIds: string[]
   actorUserId?: string | null
+}
+
+export interface CreateReleaseInput {
+  name: string
+  description?: string | null
+  status?: ReleaseStatus
+  startDate?: number | null
+  releaseDate?: number | null
+  releasedAt?: number | null
+}
+
+export interface UpdateReleaseInput {
+  name?: string
+  description?: string | null
+  status?: ReleaseStatus
+  startDate?: number | null
+  releaseDate?: number | null
+  releasedAt?: number | null
+}
+
+export interface ListReleasesQuery {
+  status?: ReleaseStatus
+  limit?: number
+  startingAfter?: string
 }
 
 export interface CustomFieldOption {

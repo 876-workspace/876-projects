@@ -472,7 +472,8 @@ function LabelsRow({
                 onClick={async () => {
                   const result = await projectOverviewClient.setLabels(
                     project.id,
-                    selected
+                    selected,
+                    project.revision
                   )
                   if (result.error) setMessage(result.error.message)
                   else {
@@ -507,6 +508,7 @@ export type PropertiesProps = {
     name: string
     role: 'lead' | 'contributor'
   }>
+  members?: ReadonlyArray<{ userId: string; role: string }>
   labels: readonly Label[]
   memberCount: number
   settingsHref: string
@@ -533,6 +535,7 @@ export function ProjectProperties({
   canEdit,
   memberLabels,
   teams,
+  members: projectMembers,
   labels,
   memberCount,
   settingsHref,
@@ -647,7 +650,20 @@ export function ProjectProperties({
         ) : null}
       </Row>
       <Row label="Members">
-        {memberCount} {memberCount === 1 ? 'member' : 'members'}{' '}
+        {projectMembers && projectMembers.length > 0 ? (
+          <ul>
+            {projectMembers.map((member) => (
+              <li key={member.userId}>
+                {memberLabels[member.userId] ?? member.userId}{' '}
+                <span className="text-fg-muted">({member.role})</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span>
+            {memberCount} {memberCount === 1 ? 'member' : 'members'}
+          </span>
+        )}{' '}
         {canEdit ? (
           <Link
             className="text-info text-caption underline"

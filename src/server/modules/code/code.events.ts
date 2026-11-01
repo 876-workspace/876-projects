@@ -203,6 +203,8 @@ export const storedDeploymentSchema = z.object({
     state: z.string(),
     provider: z.enum(['vercel', 'netlify', 'cloudflare', 'amplify']).nullable(),
     url: z.string().nullable(),
+    /** Validated https URL kept for development links, preview host or not. */
+    linkUrl: z.string().nullable().optional(),
     updatedAt: z.number().int().nullable(),
   }),
 })
@@ -210,9 +212,23 @@ export type StoredDeployment = z.infer<
   typeof storedDeploymentSchema
 >['deployment']
 
+/** An https URL without credentials, reduced to origin and path (no query or fragment). */
+export function sanitizeDeploymentLinkUrl(value: string): string | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  return url.origin + url.pathname
+}
+
 /**
- * Only recognized preview hosts are kept. An inactive deployment without a URL
- * is kept to retire the matching preview.
+ * Every deployment is kept for development links. Only recognized preview
+ * hosts populate `provider` and `url`, which feed the preview row; any other
+ * valid https environment URL travels as `linkUrl`. An inactive deployment
+ * without a URL is kept to retire the matching preview.
  */
 export function extractDeployment(
   payload: unknown
@@ -223,7 +239,9 @@ export function extractDeployment(
   const preview = status.environment_url
     ? classifyPreviewUrl(status.environment_url)
     : null
-  if (!preview && status.state !== 'inactive') return undefined
+  const linkUrl = status.environment_url
+    ? (preview?.url ?? sanitizeDeploymentLinkUrl(status.environment_url))
+    : null
   return {
     deploymentId: String(deployment.id),
     sha: deployment.sha,
@@ -231,6 +249,7 @@ export function extractDeployment(
     state: status.state,
     provider: preview?.provider ?? null,
     url: preview?.url ?? null,
+    linkUrl,
     updatedAt: status.updated_at ?? status.created_at ?? null,
   }
 }

@@ -67,6 +67,7 @@ import {
   createInitiativesRouter,
   createProjectInitiativesRouter,
 } from '../modules/initiatives/index.js'
+import { createReleasesRouter } from '../modules/releases/index.js'
 import {
   createResourcePinsRouter,
   createSavedViewsRouter,
@@ -204,6 +205,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/resources',
     createResourcePinsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/releases',
+    createReleasesRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives/:projectId/updates',

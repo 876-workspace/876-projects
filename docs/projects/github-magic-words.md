@@ -122,3 +122,34 @@ write permission on the installation.
 A missing permission or a removed installation is a final, audited outcome
 (`issue.github_linkback`, `issue.github_cancel_closes_pull_request`); other
 provider errors retry with the event.
+
+## Smart commits and PR-created Issues
+
+Both are off by default per project (`GitHubProjectConfig.smartCommitsEnabled`
+and `GitHubProjectConfig.teamNewEnabled`).
+
+- **Smart commits** (`PROJ-1 #comment ...`, `#time 2h 30m`, `#done`) execute only
+  on default-branch pushes:
+  - Commands are parsed at webhook receipt after stripping fenced code, inline
+    code, and blockquotes; raw commit messages are never stored in queued receipts.
+  - The commit author is resolved through `GitHubUserLink`
+    (`resolveUserByGitHubId`). Unlinked GitHub authors are ignored (never
+    executed anonymously).
+  - The linked user must have edit permission in the connection's tenant.
+  - Execution is deduplicated per `(tenantId, commitSha, issueId, command)` in
+    `GitHubSmartCommitExecution`, making webhook replays a no-op.
+  - Commands invoke `comments.create`, `time.createTimeEntry`, and
+    `issues.update` as the linked user.
+- **PR-created Issues (`{TEAM}-NEW`)**:
+  - When `teamNewEnabled` is set on the target Team/Project's
+    `GitHubProjectConfig`, a `{TEAM}-NEW` token in a pull request body creates
+    an Issue from the sanitized pull request title and links the pull request as
+    `closing` (`referenceSource: 'team-new'`).
+  - Creation is idempotent per pull request and Team/Project scope.
+
+## Deployment links
+
+`deployment_status` webhooks update or create a `kind: deployment` development
+link on Issues linked to pull requests matching the deployed SHA (`headSha` or
+`mergeCommitSha`), recording `environment`, `status`, and `url` in metadata with
+timestamp ordering so out-of-order and replayed deliveries are safe.

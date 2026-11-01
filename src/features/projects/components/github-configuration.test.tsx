@@ -27,6 +27,9 @@ const config: GitHubProjectConfig = {
   primaryRepositoryId: 'repo1',
   typeMappings: {},
   labelMappings: {},
+  branchFormat: '{identifier}-{slug}',
+  linkbacksEnabled: false,
+  cancelClosesPullRequests: false,
 }
 const props = {
   config,

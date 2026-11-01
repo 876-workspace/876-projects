@@ -67,6 +67,10 @@ const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
   ],
   'call-webhook': [{ key: 'url', label: 'URL', kind: 'text' }],
   'create-sub-item': [{ key: 'title', label: 'Title', kind: 'text' }],
+  'no-action': [],
+  'assign-github-actor': [
+    { key: 'overwrite', label: 'Overwrite existing assignee', kind: 'text' },
+  ],
 }
 
 function domId(...parts: string[]): string {

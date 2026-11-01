@@ -27,6 +27,7 @@ export const pullRequestChangeSchema = z.object({
     title: z.string().optional(),
     body: z.string().nullable().optional(),
     references: referencesSchema.optional(),
+    teamNewKeys: z.array(z.string()).max(20).optional(),
     draft: z.boolean().optional(),
     merged: z.boolean().optional(),
     head: z.object({ ref: z.string(), sha: z.string().optional() }).optional(),

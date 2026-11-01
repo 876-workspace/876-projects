@@ -37,6 +37,7 @@ model Tenant {
   goalComments               GoalComment[]
   goalEvents                 GoalEvent[]
   cycles                          Cycle[]
+  releases                        Release[]
   taskLists                       TaskList[]
   customFields                    CustomField[]
   customFieldValues               CustomFieldValue[]

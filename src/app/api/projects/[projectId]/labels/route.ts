@@ -5,7 +5,10 @@ import { projectsFailure } from '@/app/api/_lib/projects-failure'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 
-const schema = z.strictObject({ labelIds: z.array(z.string().min(1)).max(50) })
+const schema = z.strictObject({
+  labelIds: z.array(z.string().min(1)).max(50),
+  expectedRevision: z.number().int().nonnegative().optional(),
+})
 
 export async function PUT(
   request: Request,

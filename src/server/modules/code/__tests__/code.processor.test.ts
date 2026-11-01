@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   rewrite: vi.fn(),
   attach: vi.fn(),
   link: vi.fn(),
+  linkDeployment: vi.fn(),
+  executeSmart: vi.fn(),
 }))
 vi.mock('../code.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
@@ -50,6 +52,8 @@ vi.mock('../../development-links/index.js', async (original) => ({
   rewriteGitHubLinkUrls: mocks.rewrite,
   attachCodePullRequestToLinks: mocks.attach,
   linkGitHubDevelopmentObject: mocks.link,
+  linkDeploymentToPullRequestIssues: mocks.linkDeployment,
+  executeSmartCommitsForPush: mocks.executeSmart,
   emitPullRequestTriggers: vi.fn().mockResolvedValue(0),
 }))
 
@@ -186,19 +190,91 @@ describe('ingress contract', () => {
     })
   })
 
-  it('keeps deployment URLs only for known preview hosts', async () => {
+  it('keeps non-preview deployments for development links with a validated URL', async () => {
     const deployment = (url: string) => ({
       ...base,
       deployment: { id: 1, sha: 'a'.repeat(40), environment: 'Preview' },
       deployment_status: { state: 'success', environment_url: url },
     })
-    expect(
-      await send('deployment_status', deployment('https://x.vercel.app'))
-    ).toBe(202)
-    expect(
-      await send('deployment_status', deployment('https://evil.example'))
-    ).toBe(204)
-    expect(mocks.enqueue).toHaveBeenCalledTimes(1)
+    const stored = async (url: string) => {
+      mocks.enqueue.mockClear()
+      expect(await send('deployment_status', deployment(url))).toBe(202)
+      return mocks.enqueue.mock.calls[0]?.[4] as {
+        deployment: { provider: string | null; url: string | null; linkUrl: string | null }
+      }
+    }
+    expect((await stored('https://x.vercel.app')).deployment).toMatchObject({
+      provider: 'vercel',
+      url: 'https://x.vercel.app/',
+      linkUrl: 'https://x.vercel.app/',
+    })
+    // Not a preview host: no preview fields, but the link survives. Query strings are dropped.
+    expect((await stored('https://deploy.example.com/app?token=abc')).deployment).toMatchObject({
+      provider: null,
+      url: null,
+      linkUrl: 'https://deploy.example.com/app',
+    })
+    // Plain http and embedded credentials are never stored as a URL.
+    expect((await stored('http://deploy.example.com')).deployment.linkUrl).toBeNull()
+    expect((await stored('https://user:pw@deploy.example.com')).deployment.linkUrl).toBeNull()
+  })
+
+  it('does not touch the preview row for a non-preview deployment, but still links it', async () => {
+    const deployment = {
+      deploymentId: '1',
+      sha: 'a'.repeat(40),
+      environment: 'production',
+      state: 'success',
+      provider: null,
+      url: null,
+      linkUrl: 'https://deploy.example.com/app',
+      updatedAt: 100,
+    }
+    mocks.linkDeployment.mockResolvedValue(1)
+    await process({ eventKind: 'deployment-status', payload: { deployment } })
+    expect(mocks.applyPreview).not.toHaveBeenCalled()
+    expect(mocks.linkDeployment).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ linkUrl: 'https://deploy.example.com/app' })
+    )
+
+    mocks.applyPreview.mockResolvedValue(1)
+    const preview = { ...deployment, provider: 'vercel', url: 'https://x.vercel.app/', linkUrl: 'https://x.vercel.app/' }
+    await process({ eventKind: 'deployment-status', payload: { deployment: preview } })
+    expect(mocks.applyPreview).toHaveBeenCalledTimes(1)
+  })
+
+  it('never lets the pusher stand in for the commit author', async () => {
+    const push = (commit: Record<string, unknown>) => ({
+      ...base,
+      ref: 'refs/heads/main',
+      deleted: false,
+      sender: { id: 555 },
+      commits: [{ id: 'a'.repeat(40), url: 'https://github.com/org/repo/commit/a', message: 'PROJ-1 #done', ...commit }],
+    })
+    const queuedCommit = async (commit: Record<string, unknown>) => {
+      mocks.enqueue.mockClear()
+      expect(await send('push', push(commit))).toBe(202)
+      const payload = mocks.enqueue.mock.calls[0]?.[4] as {
+        commits: Array<Record<string, unknown>>
+        pusherGithubUserId?: string
+      }
+      return { commit: payload.commits[0]!, pusher: payload.pusherGithubUserId }
+    }
+    // No author id and no username: nothing identifies the author.
+    const anonymous = await queuedCommit({ author: { name: 'Bob' } })
+    expect(anonymous.commit.authorGithubUserId).toBeUndefined()
+    expect(anonymous.commit.authorGithubLogin).toBeUndefined()
+    expect(anonymous.pusher).toBe('555')
+    // GitHub normally sends the login, which is carried for link resolution.
+    const byLogin = await queuedCommit({ author: { name: 'Alice', username: 'alice' } })
+    expect(byLogin.commit.authorGithubLogin).toBe('alice')
+    expect(byLogin.commit.authorGithubUserId).toBeUndefined()
+    const byId = await queuedCommit({ author: { id: 7, username: 'alice' } })
+    expect(byId.commit.authorGithubUserId).toBe('7')
+    // A forged field in the delivery is not trusted over the author object.
+    const forged = await queuedCommit({ authorGithubUserId: '999', author: { name: 'x' } })
+    expect(forged.commit.authorGithubUserId).toBeUndefined()
   })
 
   it('stores only ids for PR comments and treats issue comments as receipt-only', async () => {

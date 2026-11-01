@@ -28,7 +28,8 @@ export function getConfig(organizationId: string, projectId: string) {
 export function saveConfig(
   organizationId: string,
   projectId: string,
-  input: GitHubConfigInput
+  input: GitHubConfigInput,
+  actorUserId?: string
 ) {
   return result(async () => {
     const resolved = await getConfig(organizationId, projectId)
@@ -46,7 +47,12 @@ export function saveConfig(
     if (!tenant) return getError('projects/tenant-not-found')
     return serializeConfig(
       resolved.data.projectId,
-      await repository.saveConfig(tenant.id, resolved.data.projectId, input)
+      await repository.saveConfig(
+        tenant.id,
+        resolved.data.projectId,
+        input,
+        actorUserId ?? input.actorUserId
+      )
     )
   })
 }

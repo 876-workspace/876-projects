@@ -224,11 +224,31 @@ export async function setLabels(req: Request, res: Response) {
   const owner = await ownedProject(params.organizationId, params.projectId)
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
-  if (!(await service.projectExists(owner.tenantId, params.projectId)))
+  const project = await service.resolveProject(
+    owner.tenantId,
+    params.projectId
+  )
+  if (!project)
     return sendProjectsResult(res, {
       data: null,
       error: getError('projects/project-not-found'),
     })
+  if (
+    body.expectedRevision !== undefined &&
+    project.revision !== body.expectedRevision
+  ) {
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/project-revision-conflict', {
+        param: 'expectedRevision',
+        description: `Expected revision ${body.expectedRevision} but the current revision is ${project.revision}.`,
+        details: {
+          expectedRevision: body.expectedRevision,
+          currentRevision: project.revision,
+        },
+      }),
+    })
+  }
   const result = await labels.setEntityLabels(
     owner.tenantId,
     'project',

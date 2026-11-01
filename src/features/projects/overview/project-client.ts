@@ -47,11 +47,15 @@ export const projectOverviewClient = {
       body: JSON.stringify(patch),
     })
   },
-  setLabels(projectId: string, labelIds: readonly string[]) {
+  setLabels(
+    projectId: string,
+    labelIds: readonly string[],
+    expectedRevision?: number
+  ) {
     return request<{ data: Label[] }>(`${base(projectId)}/labels`, {
       method: 'PUT',
       headers: json,
-      body: JSON.stringify({ labelIds }),
+      body: JSON.stringify({ labelIds, expectedRevision }),
     })
   },
   postUpdate(projectId: string, input: UpdateContentInput) {

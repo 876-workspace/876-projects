@@ -169,6 +169,9 @@ export const projects = {
   get cycles() {
     return getServiceClient().cycles
   },
+  get releases() {
+    return getServiceClient().releases
+  },
   get events() {
     return getServiceClient().events
   },

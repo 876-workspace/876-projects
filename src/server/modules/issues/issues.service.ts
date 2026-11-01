@@ -19,6 +19,7 @@ import * as collaboration from '../collaboration/index.js'
 import * as labels from '../labels/index.js'
 import * as layouts from '../layouts/index.js'
 import * as projects from '../projects/index.js'
+import * as releases from '../releases/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
@@ -398,6 +399,8 @@ export async function list(
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
+    cycleId: query.cycleId,
+    releaseId: query.releaseId ?? query.release,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -434,6 +437,8 @@ export async function list(
     project: query.project,
     team: query.team ?? query.team_id,
     goalId: query.goalId,
+    cycleId: query.cycleId,
+    releaseId: query.releaseId ?? query.release,
     typeKey: query.typeKey,
     workKind,
     github: query.github,
@@ -570,6 +575,16 @@ export async function create(
   )
     return { data: null, error: getError('projects/cycle-not-found') }
 
+  const release = body.releaseId
+    ? await releases.resolveReleaseById(tenant.id, body.releaseId)
+    : null
+  if (body.releaseId) {
+    if (!release)
+      return { data: null, error: getError('projects/release-not-found') }
+    if (release.projectId && release.projectId !== targetProject?.id)
+      return { data: null, error: getError('projects/release-project-mismatch') }
+  }
+
   const customFieldValidation =
     await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -641,6 +656,7 @@ export async function create(
         goalId: goal?.id ?? null,
         taskListId: taskList?.id ?? null,
         cycleId: cycle?.id ?? null,
+        releaseId: release?.id ?? null,
         priority,
         assigneeUserId: body.assigneeUserId ?? null,
         creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
@@ -982,6 +998,20 @@ export async function update(
   )
     return { data: null, error: getError('projects/cycle-not-found') }
 
+  const targetRelease =
+    body.releaseId === undefined || body.releaseId === null
+      ? null
+      : await releases.resolveReleaseById(tenant.id, body.releaseId)
+  if (
+    body.releaseId !== undefined &&
+    body.releaseId !== null
+  ) {
+    if (!targetRelease)
+      return { data: null, error: getError('projects/release-not-found') }
+    if (targetRelease.projectId && targetRelease.projectId !== targetProjectId)
+      return { data: null, error: getError('projects/release-project-mismatch') }
+  }
+
   if (body.customFields !== undefined || body.typeKey !== undefined) {
     const validation = await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -1102,6 +1132,7 @@ export async function update(
     if (body.goalId === undefined) body = { ...body, goalId: null }
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
+    if (body.releaseId === undefined) body = { ...body, releaseId: null }
   }
 
   if (body.status !== undefined && body.status !== existing.status) {
@@ -1241,6 +1272,17 @@ export async function update(
     })
   }
 
+  if (
+    body.releaseId !== undefined &&
+    (existing.releaseId ?? null) !== (targetRelease?.id ?? null)
+  ) {
+    eventsToWrite.push({
+      type: 'release-changed',
+      fromValue: existing.releaseId ?? null,
+      toValue: targetRelease?.id ?? null,
+    })
+  }
+
   if (resolvedLabelIds !== undefined) {
     const existingLabelIds = existing.labels
       ? existing.labels.map((issueLabel) => issueLabel.label.id)
@@ -1311,6 +1353,8 @@ export async function update(
   if (body.taskListId !== undefined)
     updateParams.taskListId = targetTaskList?.id ?? null
   if (body.cycleId !== undefined) updateParams.cycleId = targetCycle?.id ?? null
+  if (body.releaseId !== undefined)
+    updateParams.releaseId = targetRelease?.id ?? null
   if (body.priority !== undefined) updateParams.priority = body.priority
   if (body.assigneeUserId !== undefined)
     updateParams.assigneeUserId = body.assigneeUserId

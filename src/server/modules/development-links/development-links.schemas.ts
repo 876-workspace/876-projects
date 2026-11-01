@@ -5,6 +5,7 @@ export const developmentLinkKindSchema = z.enum([
   'pull-request',
   'commit',
   'deploy',
+  'deployment',
 ])
 
 export const developmentLinkStateSchema = z.enum([

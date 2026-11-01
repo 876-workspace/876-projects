@@ -113,6 +113,7 @@ export async function ProjectDetailData({
         canEdit={canEdit}
         memberLabels={membersResult.labels}
         teams={overview.teams}
+        members={overview.members}
         labels={overview.labels}
         updates={updatesResult.data?.data ?? []}
         drafts={draftsResult?.data?.data ?? []}

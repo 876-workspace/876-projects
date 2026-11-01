@@ -14,6 +14,7 @@ export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
 export * from './coordination.js'
 export * from './initiatives.js'
+export * from './resources/releases.js'
 export type {
   RunStatus,
   RunStrategy,

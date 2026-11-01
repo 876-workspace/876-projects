@@ -1,10 +1,108 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationEventRow, AutomationRuleRow } from '../../modules/automation/automation.serializers.js'
 import {
+  INTEGRATION_ACTOR,
   processDevelopmentEvent,
   type DevelopmentDeps,
   type RunRecord,
 } from '../development-automation.js'
+
+const {
+  tenantsMock,
+  issuesRepoMock,
+  issueLinksMock,
+  workStructureMock,
+  layoutsMock,
+  workflowsMock,
+  collaborationMock,
+  automationRepoMock,
+  devLinksMock,
+  txMock,
+} = vi.hoisted(() => {
+  const tx = {
+    transactionClient: {},
+    retrieveIssueForUpdate: vi.fn(),
+    updateIssue: vi.fn(),
+    createEvent: vi.fn(),
+  }
+  return {
+    tenantsMock: {
+      resolveTenant: vi.fn(),
+    },
+    issuesRepoMock: {
+      retrieve: vi.fn(),
+      retrieveByIdentifier: vi.fn(),
+      getBatchEnrichment: vi.fn(),
+      getBranchFormat: vi.fn(async () => '{identifier}-{slug}'),
+      transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
+      createIssueTransaction: vi.fn(() => tx),
+    },
+    issueLinksMock: {
+       summarizeLinks: vi.fn(async () => new Map()),
+    },
+    workStructureMock: {
+      listWorkflowStates: vi.fn(),
+      resolveWorkflowStateByKey: vi.fn(),
+      resolveWorkItemTypeByKey: vi.fn(),
+      getIssueStructure: vi.fn(async () => ({
+        goal: null,
+        taskList: null,
+        cycle: null,
+        customFields: {},
+      })),
+      listCustomFields: vi.fn(async () => []),
+      listCustomFieldValues: vi.fn(async () => []),
+      listCustomFieldValuesForTenant: vi.fn(async () => []),
+    },
+    layoutsMock: {
+      enforceLayoutRules: vi.fn(async () => ({ error: null })),
+    },
+    workflowsMock: {
+      checkTransition: vi.fn(async () => ({ error: null })),
+    },
+    collaborationMock: {
+      ensureFollows: vi.fn(async () => undefined),
+      ensureFollowsForTenant: vi.fn(async () => undefined),
+      notifyMentionedUsers: vi.fn(async () => undefined),
+      mentionedUserIds: vi.fn(() => []),
+    },
+    automationRepoMock: {
+      findDevelopmentRun: vi.fn(async () => null),
+      recordRun: vi.fn(async () => undefined),
+      appendOutboxEvent: vi.fn(async () => undefined),
+    },
+    devLinksMock: {
+      listLinkedPullRequests: vi.fn(async () => [] as any[]),
+    },
+    txMock: tx,
+  }
+})
+
+vi.mock('../../modules/tenants/index.js', () => tenantsMock)
+vi.mock('../../modules/issues/issues.repository.js', () => issuesRepoMock)
+vi.mock('../../modules/issues/issue-links.service.js', () => issueLinksMock)
+vi.mock('../../modules/work-structure/index.js', () => workStructureMock)
+vi.mock('../../modules/layouts/index.js', () => layoutsMock)
+vi.mock('../../modules/workflows/index.js', () => workflowsMock)
+vi.mock('../../modules/collaboration/index.js', () => collaborationMock)
+vi.mock('../../modules/automation/index.js', () => ({
+  appendOutboxEvent: automationRepoMock.appendOutboxEvent,
+}))
+vi.mock('../../modules/automation/automation.repository.js', () => ({
+  findDevelopmentRun: automationRepoMock.findDevelopmentRun,
+  recordRun: automationRepoMock.recordRun,
+  computeRetryDelaySeconds: vi.fn(() => 30),
+  MAX_EVENT_ATTEMPTS: 5,
+  recordEventAttempt: vi.fn(),
+  markEventProcessed: vi.fn(),
+  claimEvents: vi.fn(),
+  findRun: vi.fn(),
+  listRules: vi.fn(),
+}))
+vi.mock('../../modules/development-links/index.js', () => devLinksMock)
+
+import { buildDevelopmentDeps } from '../development-automation.deps.js'
+import { executeAutomationAction } from '../automation.js'
 
 const CATEGORY: Record<string, string> = {
   todo: 'unstarted', 'in-progress': 'started', done: 'completed', canceled: 'canceled', backlog: 'backlog',
@@ -193,6 +291,133 @@ describe('processDevelopmentEvent', () => {
       const h = harness()
       await processDevelopmentEvent(branch({ actorUserId: 'usr_9' }), [assignRule], h.deps)
       expect(h.executed[0]!.action).toEqual({ type: 'assign', userId: 'usr_9' })
+    })
+  })
+
+  describe('integration with real Issue service and INTEGRATION_ACTOR', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      tenantsMock.resolveTenant.mockResolvedValue({
+        id: 't1',
+        organizationId: 'org',
+      })
+      const baseIssueRow = {
+        id: 'iss_1',
+        tenantId: 't1',
+        projectId: 'prj',
+        teamId: null,
+        number: 1,
+        identifier: 'PRJ-1',
+        title: 'Ship parity',
+        description: null,
+        contentFormat: 'markdown',
+        contentJson: null,
+        contentSchemaVersion: null,
+        status: 'in-progress',
+        priority: 'medium',
+        typeKey: 'task',
+        workKind: 'deliverable',
+        assigneeUserId: null,
+        creatorUserId: 'usr_1',
+        actorType: 'user',
+        actorId: 'usr_1',
+        parentIssueId: null,
+        goalId: null,
+        taskListId: null,
+        cycleId: null,
+        releaseId: null,
+        estimate: null,
+        sortOrder: 0,
+        subIssueSortOrder: 0,
+        dueDate: null,
+        scheduledStart: null,
+        scheduledEnd: null,
+        scheduleConstraintType: null,
+        scheduleConstraintDate: null,
+        clientVisible: false,
+        revision: 1,
+        startedAt: 1700000000n,
+        completedAt: null,
+        canceledAt: null,
+        archivedAt: null,
+        deletedAt: null,
+        createdAt: 1700000000n,
+        updatedAt: 1700000000n,
+        project: { key: 'PRJ' },
+      }
+      issuesRepoMock.retrieve.mockResolvedValue(baseIssueRow)
+      issuesRepoMock.getBatchEnrichment.mockResolvedValue(
+        new Map([
+          [
+            'iss_1',
+            { labels: [], commentCount: 0, subIssueCount: 0 },
+          ],
+        ])
+      )
+      txMock.retrieveIssueForUpdate.mockResolvedValue(baseIssueRow)
+      txMock.updateIssue.mockResolvedValue({
+        ...baseIssueRow,
+        status: 'done',
+        completedAt: 1700000100n,
+        revision: 2,
+      })
+      workStructureMock.listWorkflowStates.mockResolvedValue({
+        data: [
+          { key: 'in-progress', category: 'started', archivedAt: null },
+          { key: 'done', category: 'completed', archivedAt: null },
+        ],
+        error: null,
+      })
+      workStructureMock.resolveWorkflowStateByKey.mockImplementation(
+        async (_t: string, key: string) =>
+          key === 'done'
+            ? { id: 'wfs_done', key: 'done', category: 'completed' }
+            : { id: 'wfs_ip', key: 'in-progress', category: 'started' }
+      )
+      workStructureMock.resolveWorkItemTypeByKey.mockResolvedValue({
+        id: 'wit_task',
+        key: 'task',
+        hierarchyLevel: 1,
+      })
+      devLinksMock.listLinkedPullRequests.mockResolvedValue([
+        { id: 'pr_a', tier: 'closing', state: 'merged' },
+      ])
+    })
+
+    it('transitions the Issue through the real Issue service using INTEGRATION_ACTOR', async () => {
+      const evt = event()
+      const deps = buildDevelopmentDeps(executeAutomationAction as never, evt)
+      const counts = await processDevelopmentEvent(evt, [rule()], deps)
+
+      expect(counts).toEqual({
+        succeeded: 1,
+        failed: 0,
+        skipped: 0,
+        shadow: 0,
+      })
+      expect(txMock.updateIssue).toHaveBeenCalledWith(
+        'iss_1',
+        expect.objectContaining({
+          status: 'done',
+        })
+      )
+      expect(txMock.createEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          issueId: 'iss_1',
+          type: 'status-changed',
+          fromValue: 'in-progress',
+          toValue: 'done',
+          actorType: INTEGRATION_ACTOR.type,
+          actorId: INTEGRATION_ACTOR.id,
+        })
+      )
+      expect(automationRepoMock.recordRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ruleId: 'rule_1',
+          issueId: 'iss_1',
+          status: 'succeeded',
+        })
+      )
     })
   })
 })

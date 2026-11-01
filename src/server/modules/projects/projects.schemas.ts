@@ -118,6 +118,7 @@ export const addMemberBodySchema = z.strictObject({
 
 export const projectLabelsBodySchema = z.strictObject({
   labelIds: z.array(z.string().trim().min(1)).max(50),
+  expectedRevision: z.number().int().nonnegative().optional(),
 })
 
 export const progressParamsSchema = projectParamsSchema.extend({
