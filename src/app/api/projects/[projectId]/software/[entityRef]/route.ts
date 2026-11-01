@@ -5,7 +5,7 @@ import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { SoftwareEntityInput } from '@876/projects'
 
-type Context = { params: Promise<{ projectId: string; entityId: string }> }
+type Context = { params: Promise<{ projectId: string; entityRef: string }> }
 
 export async function GET(_request: Request, { params }: Context) {
   const auth = await requireApiAccess({
@@ -13,8 +13,12 @@ export async function GET(_request: Request, { params }: Context) {
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
-  const { projectId, entityId } = await params
-  const result = await projects.software.detail(auth.orgId, projectId, entityId)
+  const { projectId, entityRef } = await params
+  const result = await projects.software.detail(
+    auth.orgId,
+    projectId,
+    entityRef
+  )
   if (result.error) return projectsFailure(result.error)
   return apiJson({ data: result.data })
 }
@@ -25,15 +29,26 @@ export async function PATCH(request: Request, { params }: Context) {
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
-  const { projectId, entityId } = await params
-  const body = (await request.json().catch(() => null)) as Partial<SoftwareEntityInput> | null
+  const { projectId, entityRef } = await params
+  const body = (await request
+    .json()
+    .catch(() => null)) as Partial<SoftwareEntityInput> | null
   if (!body) {
     return apiJson({ error: 'Body is required' }, { status: 422 })
   }
   // Retrieve existing to merge
-  const existing = await projects.software.retrieve(auth.orgId, projectId, entityId)
+  const existing = await projects.software.retrieve(
+    auth.orgId,
+    projectId,
+    entityRef
+  )
   if (existing.error || !existing.data) {
-    return projectsFailure(existing.error ?? { code: 'projects/software-entity-not-found', message: 'Entity not found' })
+    return projectsFailure(
+      existing.error ?? {
+        code: 'projects/software-entity-not-found',
+        message: 'Entity not found',
+      }
+    )
   }
   const merged: SoftwareEntityInput = {
     key: existing.data.key,
@@ -42,10 +57,13 @@ export async function PATCH(request: Request, { params }: Context) {
     kind: body.kind ?? existing.data.kind,
     profile: existing.data.profile,
     summary: body.summary !== undefined ? body.summary : existing.data.summary,
-    lifecycle: (body.lifecycle ?? existing.data.lifecycle) as 'planned' | 'active' | 'deprecated' | 'removed',
+    lifecycle: (body.lifecycle ?? existing.data.lifecycle) as
+      'planned' | 'active' | 'deprecated' | 'removed',
     docDepth: existing.data.docDepth,
-    verificationState: (body.verificationState ?? existing.data.verificationState) as any,
-    evidenceSource: (body.evidenceSource ?? existing.data.evidenceSource) as any,
+    verificationState: (body.verificationState ??
+      existing.data.verificationState) as any,
+    evidenceSource: (body.evidenceSource ??
+      existing.data.evidenceSource) as any,
     confidence: (body.confidence ?? existing.data.confidence) as any,
     clientVisible: existing.data.clientVisible,
     expectedRevision: existing.data.revision,
@@ -61,10 +79,19 @@ export async function DELETE(_request: Request, { params }: Context) {
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
-  const { projectId, entityId } = await params
-  const existing = await projects.software.retrieve(auth.orgId, projectId, entityId)
+  const { projectId, entityRef } = await params
+  const existing = await projects.software.retrieve(
+    auth.orgId,
+    projectId,
+    entityRef
+  )
   if (existing.error || !existing.data) {
-    return projectsFailure(existing.error ?? { code: 'projects/software-entity-not-found', message: 'Entity not found' })
+    return projectsFailure(
+      existing.error ?? {
+        code: 'projects/software-entity-not-found',
+        message: 'Entity not found',
+      }
+    )
   }
   // Archive entity
   const result = await projects.software.upsert(auth.orgId, projectId, {
