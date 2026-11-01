@@ -1,5 +1,6 @@
 'use client'
 
+import { BlockEnhancer } from '@/features/exhibits/block-enhancer'
 import { ArtifactEnhancer } from '@/features/artifact/artifact-enhancer'
 import { RichDocReader } from '@/features/richdoc/reader'
 import { ReferenceEnhancer } from '@/features/richdoc/references'
@@ -15,16 +16,19 @@ import {
 /**
  * App-owned rich reader: server-safe static rendering with client-side
  * reference enhancement over the typed retrieve BFFs, plus live artifact
- * embeds when the project scope is known. Unavailable targets keep their
+ * embeds when the project scope is known, and lazy-loaded richer views for
+ * upgradeable blocks (static HTML stays if a view fails). Unavailable targets keep their
  * stored fallback without leaking private data.
  */
 export function RichDocView({
   value,
   headingOffset,
+  headingAnchors,
   projectId,
 }: {
   value: RichDoc
   headingOffset?: 0 | 1 | 2
+  headingAnchors?: boolean
   projectId?: string
 }) {
   const resolve = useMemo(() => createReferenceResolver(), [])
@@ -54,7 +58,13 @@ export function RichDocView({
   )
   const reader = (
     <ReferenceEnhancer value={value} resolve={resolve}>
-      <RichDocReader value={value} headingOffset={headingOffset} />
+      <BlockEnhancer value={value}>
+        <RichDocReader
+          value={value}
+          headingOffset={headingOffset}
+          headingAnchors={headingAnchors}
+        />
+      </BlockEnhancer>
     </ReferenceEnhancer>
   )
   if (!projectId) return reader
