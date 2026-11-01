@@ -6,10 +6,21 @@ import {
   plansQuerySchema,
   planLinksSchema,
   planWorkSchema,
+  planFeedbackCreateSchema,
+  planFeedbackResolveSchema,
+  planFeedbackQuerySchema,
 } from '@876/projects/contracts'
 import { requireInternalKey } from '../../http/internal-auth.js'
+import {
+  requireInternalKeyOrSession,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import { requireModules } from '../../http/module-access.js'
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
 import {
   projectParamsSchema,
   planIdParamsSchema,
@@ -26,6 +37,25 @@ const linksBodySchema = z.strictObject({
   authorUserId: z.string().min(1).optional(),
   authorExecutionId: z.string().min(1).optional(),
 })
+
+/**
+ * Feedback is human-only. A verified session names its own user. The web BFF
+ * authenticates the session itself and attests the user over a service
+ * credential, as other first-party writes do. Agents, delegated workers and
+ * unattested service calls are refused.
+ */
+export function getFeedbackAuthorId(
+  req: Request,
+  res: Response,
+  attestedUserId: string | undefined
+): string | null {
+  if (res.locals.projectsDelegation) return null
+  if (req.header('x-issue-actor-type') === 'agent') return null
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId) return sessionUserId
+  if (res.locals.projectsAuth?.role !== 'service') return null
+  return attestedUserId?.trim() || null
+}
 
 export function createPlansRouter() {
   const router = Router({ mergeParams: true })
@@ -225,6 +255,83 @@ export function createPlansRouter() {
         await service.exportPlan(p.organizationId, p.projectId, p.planId, query)
       )
     }
+  )
+  router.post(
+    '/:planId/feedback',
+    [
+      requireInternalKeyOrSession({
+        permission: 'projects.read',
+        module: 'delivery',
+      }),
+    ],
+    async (req: Request, res: Response) => {
+      const p = planParamsSchema.parse(req.params)
+      const body = planFeedbackCreateSchema.parse(req.body)
+      const humanUserId = getFeedbackAuthorId(req, res, body.authorUserId)
+      if (!humanUserId) {
+        return sendProjectsError(res, 'projects/forbidden')
+      }
+      return sendProjectsResult(
+        res,
+        await service.createFeedback(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          body,
+          humanUserId
+        ),
+        201
+      )
+    }
+  )
+  router.get(
+    '/:planId/feedback',
+    [
+      requireInternalKeyOrSession({
+        permission: 'projects.read',
+        module: 'delivery',
+      }),
+    ],
+    async (req: Request, res: Response) => {
+      const p = planParamsSchema.parse(req.params)
+      const query = planFeedbackQuerySchema.parse(req.query)
+      return sendProjectsList(
+        res,
+        await service.listFeedback(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          query
+        ),
+        `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plans/${p.planId}/feedback`
+      )
+    }
+  )
+
+  const resolveFeedbackHandler = async (req: Request, res: Response) => {
+    const p = projectParamsSchema.parse(req.params)
+    const feedbackId = String(req.params.id)
+    const body = planFeedbackResolveSchema.parse(req.body)
+    return sendProjectsResult(
+      res,
+      await service.resolveFeedback(
+        p.organizationId,
+        p.projectId,
+        feedbackId,
+        body
+      )
+    )
+  }
+
+  router.post(
+    '/feedback/:id/resolve',
+    [
+      requireInternalKeyOrSession({
+        permission: 'projects.edit',
+        module: 'delivery',
+      }),
+    ],
+    resolveFeedbackHandler
   )
   return router
 }

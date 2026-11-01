@@ -9,6 +9,11 @@ import {
   type DocumentLink,
   planCreateSchema,
   planUpdateSchema,
+  planDecisionFeedbackPayloadSchema,
+  type PlanFeedback,
+  type PlanFeedbackCreateInput,
+  type PlanFeedbackResolveInput,
+  type PlanFeedbackQuery,
   planWebUrl,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -38,6 +43,7 @@ import * as reads from './plans.reads.js'
 import {
   isPlanKind,
   serializePlanDetail,
+  serializePlanFeedback,
   serializePlanPageSummary,
   serializePlanRecord,
   serializePlanRevisionRecord,
@@ -1217,6 +1223,213 @@ export async function planLineage(
   )
   return {
     data: { items, hasMore: links.length > 100, totalCount: null },
+    error: null,
+  }
+}
+
+export async function createFeedback(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  input: PlanFeedbackCreateInput,
+  authorUserId: string
+): Promise<ServiceResult<PlanFeedback>> {
+  const resolved = await scope(organizationId, projectRef)
+  if (resolved.error) return resolved
+
+  const { tenantId, projectId } = resolved.data
+  const resolvedPlan = await reads.resolvePlanId(tenantId, projectId, planId)
+  if (!resolvedPlan || !isPlanKind(resolvedPlan.plan.kind)) {
+    return { data: null, error: getError('projects/plan-not-found') }
+  }
+
+  const revision = await repository.findPlanRevision(
+    tenantId,
+    projectId,
+    resolvedPlan.plan.id,
+    input.revisionId
+  )
+  if (!revision) {
+    return { data: null, error: getError('projects/plan-revision-not-found') }
+  }
+
+  const content = revision.contentJson as { blocks?: unknown[] } | null
+  const blocks = Array.isArray(content?.blocks) ? content.blocks : []
+  const block = blocks.find(
+    (b): b is { id: string; type: string; data?: Record<string, unknown> } =>
+      Boolean(b && typeof b === 'object' && 'id' in b && b.id === input.blockId)
+  )
+  if (!block) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'blockId',
+        description: 'Block does not exist in this revision.',
+      }),
+    }
+  }
+
+  let validatedPayload: unknown
+  if (input.kind === 'decision') {
+    if (block.type !== 'decision') {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'blockId',
+          description: 'Target block is not a decision block.',
+        }),
+      }
+    }
+    const parsed = planDecisionFeedbackPayloadSchema.safeParse(input.payload)
+    if (!parsed.success) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'payload',
+          description: 'Decision payload must contain a valid optionId.',
+        }),
+      }
+    }
+    const options = Array.isArray(block.data?.options) ? block.data.options : []
+    const optionExists = options.some((opt): opt is { id: string } =>
+      Boolean(
+        opt &&
+        typeof opt === 'object' &&
+        'id' in opt &&
+        opt.id === parsed.data.optionId
+      )
+    )
+    if (!optionExists) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'payload',
+          description: 'Option does not exist on this decision block.',
+        }),
+      }
+    }
+    validatedPayload = { optionId: parsed.data.optionId }
+  } else if (input.kind === 'comment') {
+    const rawPayload = input.payload
+    const commentInput: collaboration.CommentContentInput =
+      rawPayload && typeof rawPayload === 'object' && 'schema' in rawPayload
+        ? { contentFormat: 'richdoc', content: rawPayload }
+        : typeof rawPayload === 'object' && rawPayload !== null
+          ? (rawPayload as collaboration.CommentContentInput)
+          : { contentFormat: 'markdown', body: String(rawPayload ?? '') }
+
+    const resolvedContent = collaboration.resolveCommentContent(commentInput)
+    if (resolvedContent.error) {
+      return { data: null, error: resolvedContent.error }
+    }
+    validatedPayload = {
+      contentFormat: resolvedContent.data.format,
+      body: resolvedContent.data.body,
+      ...(resolvedContent.data.format === 'richdoc'
+        ? { content: resolvedContent.data.doc }
+        : {}),
+    }
+  } else {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'kind',
+        description: 'Kind must be "decision" or "comment".',
+      }),
+    }
+  }
+
+  const saved = await repository.saveFeedback(tenantId, resolvedPlan.plan.id, {
+    revisionId: input.revisionId,
+    blockId: input.blockId,
+    kind: input.kind,
+    payload:
+      validatedPayload as import('../../db/generated/prisma/client.js').Prisma.InputJsonValue,
+    authorUserId,
+    timestamp: timestamp(),
+  })
+
+  return {
+    data: serializePlanFeedback({ ...saved, projectId }),
+    error: null,
+  }
+}
+
+export async function listFeedback(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  query?: PlanFeedbackQuery
+): Promise<ServiceResult<PlanFeedback[]>> {
+  const resolved = await scope(organizationId, projectRef)
+  if (resolved.error) return resolved
+
+  const { tenantId, projectId } = resolved.data
+  const resolvedPlan = await reads.resolvePlanId(tenantId, projectId, planId)
+  if (!resolvedPlan || !isPlanKind(resolvedPlan.plan.kind)) {
+    return { data: null, error: getError('projects/plan-not-found') }
+  }
+
+  const rows = await repository.listFeedback(
+    tenantId,
+    resolvedPlan.plan.id,
+    query?.revisionId ? { revisionId: query.revisionId } : undefined
+  )
+
+  return {
+    data: rows.map((r) => serializePlanFeedback({ ...r, projectId })),
+    error: null,
+  }
+}
+
+export async function resolveFeedback(
+  organizationId: string,
+  projectRef: string,
+  feedbackId: string,
+  input: PlanFeedbackResolveInput
+): Promise<ServiceResult<PlanFeedback>> {
+  const resolved = await scope(organizationId, projectRef)
+  if (resolved.error) return resolved
+
+  const { tenantId, projectId } = resolved.data
+  const feedback = await repository.findFeedbackById(tenantId, feedbackId)
+  if (!feedback) {
+    return { data: null, error: getError('projects/plan-feedback-not-found') }
+  }
+
+  const resolvedPlan = await reads.resolvePlanId(
+    tenantId,
+    projectId,
+    feedback.planId
+  )
+  if (!resolvedPlan || !isPlanKind(resolvedPlan.plan.kind)) {
+    return { data: null, error: getError('projects/plan-not-found') }
+  }
+
+  const revision = await repository.findPlanRevision(
+    tenantId,
+    projectId,
+    feedback.planId,
+    input.revisionId
+  )
+  if (!revision) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'revisionId',
+        description: 'The revision does not belong to the plan.',
+      }),
+    }
+  }
+
+  const updated = await repository.resolveFeedback(
+    tenantId,
+    feedbackId,
+    input.revisionId
+  )
+
+  return {
+    data: serializePlanFeedback({ ...updated, projectId }),
     error: null,
   }
 }

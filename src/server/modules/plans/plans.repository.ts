@@ -372,3 +372,127 @@ export function transitionPlanStatus(from: PlanStatus, to: PlanStatus) {
     }
   return { ok: true as const }
 }
+
+export type PlanFeedbackRow = {
+  id: string
+  tenantId: string
+  planId: string
+  revisionId: string
+  blockId: string
+  kind: string
+  payload: Prisma.JsonValue
+  authorUserId: string
+  resolvedByRevisionId: string | null
+  createdAt: bigint
+}
+
+export async function findPlanRevision(
+  tenantId: string,
+  projectId: string,
+  planId: string,
+  revisionId: string
+) {
+  return prisma.planRevision.findFirst({
+    where: {
+      id: revisionId,
+      planId,
+      tenantId,
+      projectId,
+    },
+  })
+}
+
+export async function saveFeedback(
+  tenantId: string,
+  planId: string,
+  data: {
+    revisionId: string
+    blockId: string
+    kind: 'decision' | 'comment'
+    payload: Prisma.InputJsonValue
+    authorUserId: string
+    timestamp: bigint
+  }
+): Promise<PlanFeedbackRow> {
+  return prisma.$transaction(async (tx) => {
+    if (data.kind === 'decision') {
+      const existing = await tx.planFeedback.findFirst({
+        where: {
+          tenantId,
+          planId,
+          revisionId: data.revisionId,
+          blockId: data.blockId,
+          authorUserId: data.authorUserId,
+          kind: 'decision',
+        },
+      })
+      if (existing) {
+        return tx.planFeedback.update({
+          where: { id: existing.id },
+          data: {
+            payload: data.payload,
+            createdAt: data.timestamp,
+          },
+        })
+      }
+    }
+    const id = generateId('planFeedback')
+    return tx.planFeedback.create({
+      data: {
+        id,
+        tenantId,
+        planId,
+        revisionId: data.revisionId,
+        blockId: data.blockId,
+        kind: data.kind,
+        payload: data.payload,
+        authorUserId: data.authorUserId,
+        resolvedByRevisionId: null,
+        createdAt: data.timestamp,
+      },
+    })
+  })
+}
+
+export async function listFeedback(
+  tenantId: string,
+  planId: string,
+  query?: { revisionId?: string }
+): Promise<PlanFeedbackRow[]> {
+  const where: Prisma.PlanFeedbackWhereInput = {
+    tenantId,
+    planId,
+  }
+  if (query?.revisionId) {
+    where.revisionId = query.revisionId
+  }
+  return prisma.planFeedback.findMany({
+    where,
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
+export async function findFeedbackById(
+  tenantId: string,
+  id: string
+): Promise<PlanFeedbackRow | null> {
+  return prisma.planFeedback.findFirst({
+    where: {
+      id,
+      tenantId,
+    },
+  })
+}
+
+export async function resolveFeedback(
+  tenantId: string,
+  id: string,
+  resolvedByRevisionId: string
+): Promise<PlanFeedbackRow> {
+  return prisma.planFeedback.update({
+    where: { id },
+    data: {
+      resolvedByRevisionId,
+    },
+  })
+}
