@@ -67,6 +67,9 @@ describe('agent session activity repository', () => {
       },
     })
     expect(closed.data.reportSummary).toBe('Ended because the issue is closed.')
+    // Server-written reasons, so the UI never infers auto-end from summary text.
+    expect(expired.data.terminationReason).toMatch(/^auto-ended: /)
+    expect(closed.data.terminationReason).toMatch(/^auto-ended: /)
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
   })
 })

@@ -1,5 +1,6 @@
 export * from './types/agent-sessions.js'
 import { initiativeSummarySchema } from './initiatives.js'
+import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
   briefKindSchema,
@@ -4780,6 +4781,7 @@ export type UpdateExecutionInput = {
   finishedAt?: number | null
   exitCode?: number | null
   terminationReason?: string | null
+  outcome?: AgentSessionOutcome
 }
 export type SubmitExecutionReportInput = {
   reportMarkdown?: string

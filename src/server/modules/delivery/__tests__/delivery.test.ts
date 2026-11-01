@@ -1401,6 +1401,54 @@ describe('executions', () => {
     }
   )
 
+  it('never overwrites an outcome the worker already recorded', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'completed', sessionOutcome: 'completed' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(executionRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+      outcome: 'failed',
+    })
+    expect(result.error).toBeNull()
+    expect(
+      repository.updateExecutionIfStatus.mock.calls[0]![3]
+    ).not.toHaveProperty('sessionOutcome')
+  })
+  it('records a supervisor outcome when none was set', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'running', sessionOutcome: null })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(executionRow())
+    await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'failed',
+      outcome: 'failed',
+    })
+    expect(repository.updateExecutionIfStatus.mock.calls[0]![3]).toMatchObject({
+      sessionOutcome: 'failed',
+    })
+  })
+  it('sanitizes and caps a termination reason from the supervisor', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(executionRow())
+    await executionService.updateExecution('org_1', 'agex_1', {
+      terminationReason: `crashed: boom sk-abcdefghijklmnopqrstuvwxyz123456 ${'x'.repeat(900)}`,
+    })
+    const reason = repository.updateExecutionIfStatus.mock.calls[0]![3]
+      .terminationReason as string
+    expect(reason).toMatch(/^crashed: boom/)
+    expect(reason).not.toContain('sk-abcdefghijklmnop')
+    expect(reason.length).toBeLessThanOrEqual(160)
+    await executionService.updateExecution('org_1', 'agex_1', {
+      terminationReason: 'auto-ended: forged',
+    })
+    expect(
+      repository.updateExecutionIfStatus.mock.calls[1]![3].terminationReason
+    ).toMatch(/^canceled/)
+  })
   it('automates a missing start timestamp', async () => {
     repository.retrieveExecution.mockResolvedValue(
       executionRow({ status: 'queued', startedAt: null })

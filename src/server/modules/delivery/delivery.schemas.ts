@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AGENT_SESSION_OUTCOMES } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
@@ -859,6 +860,7 @@ export const updateExecutionBodySchema = z
     finishedAt: z.number().int().nullable().optional(),
     exitCode: z.number().int().nullable().optional(),
     terminationReason: optionalText(1000),
+    outcome: z.enum(AGENT_SESSION_OUTCOMES).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one execution field must be provided.',

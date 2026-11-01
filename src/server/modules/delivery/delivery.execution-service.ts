@@ -20,6 +20,7 @@ import {
   assertSemanticGateProvenance,
   isExternalProvenance,
 } from '@876/projects/runtime/trust'
+import { sanitizeTerminationReason } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -757,7 +758,15 @@ export async function updateExecution(
       ),
       ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
       ...(body.terminationReason !== undefined
-        ? { terminationReason: body.terminationReason }
+        ? {
+            terminationReason: sanitizeTerminationReason(
+              body.terminationReason
+            ),
+          }
+        : {}),
+      // The worker's own session_end wins: never overwrite a recorded outcome.
+      ...(body.outcome !== undefined && !existing.sessionOutcome
+        ? { sessionOutcome: body.outcome }
         : {}),
       updatedAt: timestamp,
     },

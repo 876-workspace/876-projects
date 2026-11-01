@@ -1,4 +1,5 @@
 import type { Credentials } from './integration/credentials.js'
+import type { AgentSessionOutcome } from '@876/projects/contracts'
 import { apiVersion } from './api-version.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import {
@@ -38,6 +39,7 @@ export type LaunchExecutionUpdate = {
   status: 'running' | 'completed' | 'failed' | 'canceled'
   exitCode?: number | null
   terminationReason?: string | null
+  outcome?: AgentSessionOutcome
   finishedAt?: number | null
 }
 

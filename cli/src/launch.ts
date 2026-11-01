@@ -10,6 +10,12 @@ import {
   injectWorkerPrompt,
 } from './harnesses/command.js'
 
+import type { AgentSessionOutcome } from '@876/projects/contracts'
+import {
+  classifyWorkerEnd,
+  terminationText,
+  type WorkerEnd,
+} from './end-reason.js'
 import {
   PROJECTS_MCP_SERVER_NAME,
   resolveMcpLaunch,
@@ -543,7 +549,7 @@ export function defaultSpawn(
     ) =>
       source?.on('data', (chunk: Buffer | string) => {
         sink.write(chunk)
-        tail = (tail + String(chunk)).slice(-OUTPUT_TAIL_CHARS * 4)
+        tail = (tail + String(chunk)).slice(-16_000)
       })
     if (options.captureOutput) {
       tee(child.stdout, process.stdout)
@@ -585,7 +591,8 @@ export function defaultSpawn(
         ...(options.captureOutput ? { outputTail: tail } : {}),
       })
     })
-    child.on('exit', (exitCode, signal) => {
+    // Captured output is complete only at 'close'; otherwise resolve on exit.
+    child.on(options.captureOutput ? 'close' : 'exit', (exitCode, signal) => {
       cleanup()
       resolve({
         exitCode,
@@ -688,8 +695,9 @@ async function finalizeLaunch(
   result: SpawnResult,
   terminationReason: string | null,
   warnings: string[],
-  status: 'completed' | 'failed',
-  partial: boolean
+  status: 'completed' | 'failed' | 'canceled',
+  partial: boolean,
+  outcome?: AgentSessionOutcome
 ): Promise<void> {
   const attempt = async (
     label: string,
@@ -710,6 +718,7 @@ async function finalizeLaunch(
         status,
         exitCode: result.exitCode,
         terminationReason,
+        ...(outcome ? { outcome } : {}),
         finishedAt: nowSeconds(),
       })
       if (!response.error) return response
@@ -735,6 +744,8 @@ export async function launchAgent(
     probeVersion?: ProbeVersionFn
     probeMcp?: ProbeMcpFn
     onSpawn?: (pid: number | null, executionId: string | null) => void
+    /** Supervised workers capture output and record why they ended. */
+    supervised?: { startupTimedOut: () => boolean }
   } = {}
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
@@ -1045,9 +1056,10 @@ export async function launchAgent(
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
       captureOutput:
-        request.tracked !== null &&
-        !process.stdout.isTTY &&
-        !process.stderr.isTTY,
+        Boolean(deps.supervised) ||
+        (request.tracked !== null &&
+          !process.stdout.isTTY &&
+          !process.stderr.isTTY),
       ignoreStdin:
         request.harnessId === 'codex' &&
         launchCommand.includes('exec') &&
@@ -1066,7 +1078,9 @@ export async function launchAgent(
     .map(([, value]) => value)
   let status: 'completed' | 'failed' =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
+  let executionStatus: 'completed' | 'failed' | 'canceled' | null = null
   let reportFailure: string | null = null
+  let endOutcome: AgentSessionOutcome | undefined
   if (projects && executionId) {
     let partial = false
     try {
@@ -1084,7 +1098,40 @@ export async function launchAgent(
       status = 'failed'
       reportFailure = error instanceof Error ? error.message : String(error)
     }
+    let supervisedEnd: WorkerEnd | null = null
+    if (deps.supervised) {
+      let reportResult: string | null = null
+      try {
+        reportResult =
+          (await projects.finalReport(executionId)).data?.result ?? null
+      } catch {
+        reportResult = null
+      }
+      supervisedEnd = classifyWorkerEnd({
+        exitCode: spawnError ? null : result.exitCode,
+        signal: result.signal,
+        timedOut: result.timedOut,
+        startupTimedOut: deps.supervised.startupTimedOut(),
+        reportResult,
+        outputTail: result.outputTail ?? '',
+      })
+      // A supervised final completed report is the worker's own word,
+      // whatever the exit code.
+      if (supervisedEnd.reason === 'completed') {
+        status = 'completed'
+        reportFailure = null
+      } else if (supervisedEnd.outcome !== 'completed') status = 'failed'
+      endOutcome = supervisedEnd.outcome
+      // Same mapping as session_end: handed_off is a completed Execution.
+      executionStatus =
+        supervisedEnd.outcome === 'cancelled'
+          ? 'canceled'
+          : supervisedEnd.outcome === 'failed'
+            ? 'failed'
+            : 'completed'
+    }
     const terminationReason =
+      (supervisedEnd && terminationText(supervisedEnd)) ??
       spawnError ??
       reportFailure ??
       (result.timedOut
@@ -1102,8 +1149,9 @@ export async function launchAgent(
       result,
       terminationReason,
       base.warnings,
-      status,
-      partial
+      executionStatus ?? status,
+      partial,
+      endOutcome
     )
   }
 

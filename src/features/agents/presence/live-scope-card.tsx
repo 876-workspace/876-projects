@@ -21,6 +21,7 @@ import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
 import { PlanMap } from './plan-map'
+import { countsSummary, groupRows, quietDisclosureLabel } from './row-status'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel } from './types'
 import './live-delivery.css'
@@ -66,8 +67,8 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
-  const liveCount = children.filter((execution) => execution.live).length
-  const doneCount = children.filter(isFinished).length
+  const grouped = groupRows(children, now)
+  const rollup = countsSummary(grouped.counts)
   const isLive = Boolean(lead?.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
@@ -228,14 +229,13 @@ export function LiveScopeCard({
               className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
             >
               <span className="text-fg text-[13px] font-medium">
-                {children.length} {children.length === 1 ? 'agent' : 'agents'}
+                {rollup || `${children.length} ${children.length === 1 ? 'agent' : 'agents'}, none active`}
               </span>
-              <span className="text-fg-muted ms-auto">
-                <span className={liveCount > 0 ? 'text-good font-medium' : ''}>
-                  {liveCount} live
-                </span>{' '}
-                · {doneCount} done
-              </span>
+              {grouped.counts.quiet ? (
+                <span className="text-fg-muted ms-auto">
+                  {quietDisclosureLabel(grouped.quiet, grouped.statuses)}
+                </span>
+              ) : null}
             </span>
           </div>
         ) : null}
@@ -243,7 +243,6 @@ export function LiveScopeCard({
         <StageTrack
           history={model.stageHistory ?? []}
           terminal={terminal}
-          live={Boolean(lead?.live)}
         />
         <MilestoneBadges
           milestones={model.milestones ?? []}
@@ -328,6 +327,7 @@ export function LiveScopeCard({
                 attempts={model.attempts ?? []}
                 now={now}
                 onSelect={onSelect}
+                accessRequests={model.pendingAccessRequests}
               />
             ) : orchestrated && shape === 'chain' ? (
               <WorkerTimeline

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
-import { toPresenceExecution } from './adapter'
+import { toPresenceCard, toPresenceExecution } from './adapter'
 
 const RUN = 'Resume PROJ restructure: delegate PROJ-61, PROJ-59 to Codex'
 const field = (value: string | null) => ({ value, source: null })
@@ -145,5 +145,52 @@ describe('presence live activity title', () => {
     expect(run({ title: 'real name', currentTask: 'subagent' }).title).toBe(
       'real name'
     )
+  })
+})
+
+describe('presence card rows', () => {
+  const root = (children: AgentSession[]) =>
+    session({
+      id: 'root',
+      parentId: null,
+      title: 'Ship the live view',
+      children,
+    })
+  const worker = (over: Partial<AgentSession>) =>
+    session({
+      id: 'w',
+      title: 'Untitled work',
+      state: 'ended',
+      outcome: 'completed',
+      endedAt: '2026-01-01T00:10:00.000Z',
+      ...over,
+    })
+  const NOW = 1_767_225_600 + 3600
+
+  it('falls back to the Issue title for a nameless worker that did real work', () => {
+    const card = toPresenceCard(
+      root([worker({ taskCounts: { total: 2, done: 2 } })]),
+      NOW
+    )
+    expect(card.executions[1]!.title).toBe('Ship the live view')
+  })
+  it('keeps a nameless worker that did nothing as untitled', () => {
+    const card = toPresenceCard(
+      root([worker({ endedAt: '2026-01-01T00:00:20.000Z' })]),
+      NOW
+    )
+    expect(card.executions[1]!.title).toBe('Untitled work')
+  })
+  it('reads auto-end from the recorded reason, not worker-written summary text', () => {
+    const spoof = worker({
+      outcome: 'cancelled',
+      summary: 'Auto-ended after one hour without server activity.',
+    })
+    expect(toPresenceExecution(spoof, NOW).endReason).toBeNull()
+    const real = worker({
+      outcome: 'cancelled',
+      endReason: { reason: 'auto-ended', detail: 'No server activity.' },
+    })
+    expect(toPresenceExecution(real, NOW).endReason?.reason).toBe('auto-ended')
   })
 })

@@ -672,6 +672,42 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('passes endReason and endDetail through session_end', async () => {
+    const s = await setup()
+    try {
+      await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'child',
+          outcome: 'failed',
+          summary: 'Stopped',
+          endReason: 'permission-denied',
+          endDetail: 'No write access',
+        },
+      })
+      expect(s.end).toHaveBeenLastCalledWith(
+        expect.any(String),
+        'child',
+        expect.objectContaining({
+          outcome: 'failed',
+          endReason: 'permission-denied',
+          endDetail: 'No write access',
+        })
+      )
+      const rejected = await s.client.callTool({
+        name: 'session_end',
+        arguments: {
+          session: 'child',
+          outcome: 'cancelled',
+          summary: 'x',
+          endReason: 'auto-ended',
+        },
+      })
+      expect(rejected.isError).toBe(true)
+    } finally {
+      await s.close()
+    }
+  })
   it('returns concise field validation and missing-session errors', async () => {
     const s = await setup()
     try {

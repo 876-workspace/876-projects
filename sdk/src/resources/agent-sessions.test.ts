@@ -285,6 +285,32 @@ describe('agent session resource', () => {
       )
     }
   )
+  it('sends endReason and endDetail on end and parses a stored end reason', async () => {
+    fetch.mockResolvedValue(
+      response({
+        ...session,
+        outcome: 'failed',
+        endReason: { reason: 'auto-ended', detail: null },
+      })
+    )
+    const result = await client.agentSessions.end('org', 'a', {
+      outcome: 'failed',
+      summary: 'Stopped',
+      endReason: 'usage-limit',
+      endDetail: 'Limit reached',
+    })
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      outcome: 'failed',
+      summary: 'Stopped',
+      endReason: 'usage-limit',
+      endDetail: 'Limit reached',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.endReason).toEqual({
+      reason: 'auto-ended',
+      detail: null,
+    })
+  })
   it('applies the client-level header to other resources', async () => {
     fetch.mockResolvedValue(
       response({
