@@ -1,6 +1,6 @@
 import type { RunMilestone } from '../run-milestones.js'
 import type { Run, RunStep, RunTask } from '../contracts.js'
-import type { AgentEndReason } from '../agent-end-reason.js'
+import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
 import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
 
 export const AGENT_SESSION_STAGES = [
@@ -76,7 +76,7 @@ export interface AgentSession {
   progressStatus?: 'reported' | 'no_progress' | 'telemetry_lost' | 'unknown'
   outcome: AgentSessionOutcome | null
   /** Why the session ended, when the worker or supervisor recorded it. */
-  endReason?: { reason: AgentEndReason; detail: string | null } | null
+  endReason?: { reason: StoredEndReason; detail: string | null } | null
   summary: string | null
   note: string | null
   /** Latest sanitized "doing now" signal; absent when the harness reports none. */

@@ -18,15 +18,26 @@ export const AGENT_END_REASONS = [
 ] as const
 export type AgentEndReason = (typeof AGENT_END_REASONS)[number]
 
+/**
+ * Reasons only the server writes (stale-session and closed-Issue reconcile).
+ * Workers cannot send these, so a worker-written summary cannot pose as one.
+ */
+export const SERVER_END_REASONS = ['auto-ended'] as const
+export const STORED_END_REASONS = [
+  ...AGENT_END_REASONS,
+  ...SERVER_END_REASONS,
+] as const
+export type StoredEndReason = (typeof STORED_END_REASONS)[number]
+
 export type AgentEndReasonRecord = {
-  reason: AgentEndReason
+  reason: StoredEndReason
   detail: string | null
 }
 
 const DETAIL_MAX = 140
 
 export function formatEndReason(
-  reason: AgentEndReason,
+  reason: StoredEndReason,
   detail?: string | null
 ): string {
   const text = sanitizeActivityText(detail ?? '', DETAIL_MAX)
@@ -38,9 +49,30 @@ export function parseEndReason(
 ): AgentEndReasonRecord | null {
   if (!text) return null
   const match = /^([a-z-]+)(?::\s*(.*))?$/s.exec(text.trim())
-  const reason = AGENT_END_REASONS.find((item) => item === match?.[1])
+  const reason = STORED_END_REASONS.find((item) => item === match?.[1])
   if (!reason) return null
-  return { reason, detail: match?.[2]?.trim() || null }
+  // Rows written before the server sanitized this field may hold anything.
+  return { reason, detail: sanitizeActivityText(match?.[2], DETAIL_MAX) }
+}
+
+/**
+ * Canonical, bounded form of a stored termination reason. A recognised
+ * category keeps its category and a sanitized short sentence; any other text
+ * is sanitized and capped.
+ */
+export function sanitizeTerminationReason(
+  text: string | null | undefined,
+  max = 300
+): string | null {
+  if (!text) return null
+  const parsed = parseEndReason(text)
+  if (parsed)
+    return formatEndReason(
+      // A caller-supplied reason can never claim to be a server one.
+      parsed.reason === 'auto-ended' ? 'canceled' : parsed.reason,
+      parsed.detail
+    )
+  return sanitizeActivityText(text, max)
 }
 
 /** Plain-language label and the next step, for the live view. */

@@ -100,10 +100,65 @@ describe('PlanMap', () => {
         attempts={attempts}
       />
     )
-    expect(screen.getByText('attempt 1 · failed').parentElement).toHaveClass(
-      'opacity-60'
-    )
     expect(screen.getByText('attempt 2 · live')).toBeInTheDocument()
+    // The replaced attempt collapses into the disclosure.
+    expect(screen.queryByText('first')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+    expect(screen.getByText('first')).toBeInTheDocument()
+  })
+  it('orders live, attention, done and collapses quiet rows', () => {
+    render(
+      <PlanMap
+        now={10_000}
+        todos={[
+          {
+            id: 'task',
+            title: 'Repair',
+            status: 'in-progress',
+            workerIds: ['dead', 'done', 'bad', 'run'],
+          },
+        ]}
+        workers={[
+          worker('dead', {
+            state: 'ended',
+            live: false,
+            startedAt: 9_000,
+            finishedAt: 9_040,
+          }),
+          worker('done', {
+            state: 'ended',
+            live: false,
+            startedAt: 100,
+            finishedAt: 1_000,
+            outcome: 'completed',
+            report: { title: 'R', status: 'final' },
+          }),
+          worker('bad', {
+            state: 'ended',
+            live: false,
+            startedAt: 100,
+            finishedAt: 1_000,
+            outcome: 'failed',
+            endReason: { reason: 'crashed', detail: null },
+          }),
+          worker('run', { lastActivityAt: 9_990 }),
+        ]}
+        attempts={[]}
+      />
+    )
+    const step = screen.getByText('Repair').closest('li')!
+    const order = ['run', 'bad', 'done'].map((id) => within(step).getByText(id))
+    for (let i = 1; i < order.length; i++)
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    expect(within(step).queryByText('dead')).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button', { name: /stopped early/ })
+    ).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+    expect(screen.getByText('dead')).toBeInTheDocument()
   })
   it('marks a newly filed final report as a handoff', () => {
     const todos = [

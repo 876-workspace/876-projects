@@ -515,7 +515,7 @@ async function finalizeLaunch(
   result: SpawnResult,
   terminationReason: string | null,
   warnings: string[],
-  status: 'completed' | 'failed',
+  status: 'completed' | 'failed' | 'canceled',
   partial: boolean,
   outcome?: AgentSessionOutcome
 ): Promise<void> {
@@ -889,6 +889,7 @@ export async function launchAgent(
 
   let status: 'completed' | 'failed' =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
+  let executionStatus: 'completed' | 'failed' | 'canceled' | null = null
   let reportFailure: string | null = null
   let endOutcome: AgentSessionOutcome | undefined
   if (projects && executionId) {
@@ -912,7 +913,8 @@ export async function launchAgent(
     if (deps.supervised) {
       let reportResult: string | null = null
       try {
-        reportResult = (await projects.finalReport(executionId)).data?.result ?? null
+        reportResult =
+          (await projects.finalReport(executionId)).data?.result ?? null
       } catch {
         reportResult = null
       }
@@ -924,8 +926,20 @@ export async function launchAgent(
         reportResult,
         outputTail: result.outputTail ?? '',
       })
-      if (supervisedEnd.outcome !== 'completed') status = 'failed'
+      // A supervised final completed report is the worker's own word,
+      // whatever the exit code.
+      if (supervisedEnd.reason === 'completed') {
+        status = 'completed'
+        reportFailure = null
+      } else if (supervisedEnd.outcome !== 'completed') status = 'failed'
       endOutcome = supervisedEnd.outcome
+      // Same mapping as session_end: handed_off is a completed Execution.
+      executionStatus =
+        supervisedEnd.outcome === 'cancelled'
+          ? 'canceled'
+          : supervisedEnd.outcome === 'failed'
+            ? 'failed'
+            : 'completed'
     }
     const terminationReason =
       (supervisedEnd && terminationText(supervisedEnd)) ??
@@ -946,7 +960,7 @@ export async function launchAgent(
       result,
       terminationReason,
       base.warnings,
-      status,
+      executionStatus ?? status,
       partial,
       endOutcome
     )

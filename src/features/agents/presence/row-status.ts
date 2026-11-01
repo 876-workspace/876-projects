@@ -1,4 +1,7 @@
-import { END_REASON_COPY, type AgentEndReason } from '@876/projects/agent-end-reason'
+import {
+  END_REASON_COPY,
+  type AgentEndReason,
+} from '@876/projects/agent-end-reason'
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
@@ -70,29 +73,28 @@ export function rowStatus(
   }
   const { outcome, endReason } = execution
   const reason = endReason?.reason ?? null
+  const attentionReason = (value: typeof reason): value is AgentEndReason =>
+    ATTENTION_REASONS.some((item) => item === value)
   const work = didRealWork(execution, now)
   const report = execution.report
   if (execution.supersededBy && outcome !== 'completed')
     return status('superseded', 'Replaced by a later attempt', 'muted')
-  if (outcome === 'completed' && reason !== 'exited-without-report') {
+  if (outcome === 'completed') {
     if (report?.status === 'final') return status('done', 'Done', 'good')
     return work
       ? status('done-no-report', 'Done, no final report', 'muted')
       : status('quiet', 'Stopped early', 'muted')
   }
-  if (outcome === 'handed_off')
-    return status('done', 'Handed off', 'good')
-  if (execution.autoEnded)
-    return status('quiet', 'Discontinued', 'muted')
-  if (reason && ATTENTION_REASONS.includes(reason)) {
+  if (outcome === 'handed_off') return status('done', 'Handed off', 'good')
+  if (reason === 'auto-ended') return status('quiet', 'Discontinued', 'muted')
+  if (attentionReason(reason)) {
     const copy = END_REASON_COPY[reason]
     return status('attention', copy.label, 'bad', { hint: copy.hint })
   }
   if (outcome === 'cancelled' || reason === 'canceled')
     return status('quiet', work ? 'Canceled' : 'Discontinued', 'muted')
   if (!work) return status('quiet', 'Stopped early', 'muted')
-  if (report && report.status === 'final')
-    return status('done', 'Done', 'good')
+  if (report && report.status === 'final') return status('done', 'Done', 'good')
   if (outcome === 'failed')
     return status('attention', 'Failed', 'bad', {
       hint: 'The worker ended with an error. Retry the work or open the session.',
@@ -166,8 +168,7 @@ export function quietDisclosureLabel(
     (row) => statuses.get(row.id)?.kind === 'superseded'
   ).length
   const stopped = rows.length - superseded
-  if (superseded && !stopped)
-    return plural(superseded, 'earlier attempt')
+  if (superseded && !stopped) return plural(superseded, 'earlier attempt')
   if (stopped && !superseded) return `${stopped} stopped early`
   return `${rows.length} earlier or stopped`
 }

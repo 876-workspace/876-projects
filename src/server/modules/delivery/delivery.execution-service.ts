@@ -17,6 +17,7 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import { assertSemanticGateProvenance } from '@876/projects/runtime/trust'
+import { sanitizeTerminationReason } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -728,9 +729,16 @@ export async function updateExecution(
       ),
       ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
       ...(body.terminationReason !== undefined
-        ? { terminationReason: body.terminationReason }
+        ? {
+            terminationReason: sanitizeTerminationReason(
+              body.terminationReason
+            ),
+          }
         : {}),
-      ...(body.outcome !== undefined ? { sessionOutcome: body.outcome } : {}),
+      // The worker's own session_end wins: never overwrite a recorded outcome.
+      ...(body.outcome !== undefined && !existing.sessionOutcome
+        ? { sessionOutcome: body.outcome }
+        : {}),
       updatedAt: timestamp,
     },
     [

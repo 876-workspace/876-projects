@@ -7,8 +7,12 @@ import {
 } from './agent-session.schemas.js'
 describe('agent session input leniency', () => {
   it('accepts a bounded first-prompt display title', () => {
-    expect(updateSchema.parse({ title: '  First prompt  ' })).toEqual({ title: 'First prompt' })
-    expect(updateSchema.safeParse({ title: 'x'.repeat(201) }).success).toBe(false)
+    expect(updateSchema.parse({ title: '  First prompt  ' })).toEqual({
+      title: 'First prompt',
+    })
+    expect(updateSchema.safeParse({ title: 'x'.repeat(201) }).success).toBe(
+      false
+    )
     expect(updateSchema.safeParse({ title: ' ' }).success).toBe(false)
   })
   it('accepts aliases, a single plan step and uppercase stage', () => {
@@ -129,5 +133,26 @@ describe('agent session input leniency', () => {
         .success
     ).toBe(false)
     expect(updateSchema.safeParse({ tasks: 'Work' }).success).toBe(false)
+  })
+})
+describe('end reason input', () => {
+  it('accepts a worker category and detail', () => {
+    expect(
+      endSchema.parse({
+        outcome: 'failed',
+        summary: 'x',
+        endReason: 'usage-limit',
+        endDetail: 'Limit',
+      })
+    ).toMatchObject({ endReason: 'usage-limit', endDetail: 'Limit' })
+  })
+  it('does not let a worker claim the server-only auto-ended reason', () => {
+    expect(
+      endSchema.safeParse({
+        outcome: 'cancelled',
+        summary: 'x',
+        endReason: 'auto-ended',
+      }).success
+    ).toBe(false)
   })
 })

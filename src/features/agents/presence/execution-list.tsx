@@ -227,7 +227,9 @@ export function WorkerRow({
             )}
           >
             {status.kind === 'working' && status.stale
-              ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
+              ? staleLabel(
+                  tick - (execution.activity?.at ?? execution.lastActivityAt)
+                )
               : status.label}
           </span>
           {status.kind === 'working' ? (
@@ -508,9 +510,16 @@ export function WorkerTimeline({
   now: number
   onSelect?: (id: string) => void
 }) {
-  if (!executions.length) return null
-  const ordered = [...executions].sort((a, b) => a.startedAt - b.startedAt)
-  const steps = executionTree(ordered)
+  const grouped = groupRows(executions, now)
+  // Live, needs attention, done; quiet and replaced steps collapse below.
+  const byStart = (list: PresenceExecution[]) =>
+    [...list].sort((a, b) => a.startedAt - b.startedAt)
+  const steps = executionTree([
+    ...byStart(grouped.live),
+    ...byStart(grouped.attention),
+    ...byStart(grouped.done),
+  ])
+  if (!steps.length && !grouped.quiet.length) return null
   return (
     <section
       aria-label="Run timeline"
@@ -565,6 +574,7 @@ export function WorkerTimeline({
           )
         })}
       </ol>
+      <EarlierAgents executions={executions} now={now} onSelect={onSelect} />
     </section>
   )
 }

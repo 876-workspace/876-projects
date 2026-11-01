@@ -565,16 +565,40 @@ it('renders workers that ran one after another as a timeline', () => {
   renderRow({
     ...session,
     children: [
-      ended('a', { endedAt: '2026-10-24T00:00:10Z' }),
+      ended('a', {
+        endedAt: '2026-10-24T00:00:10Z',
+        taskCounts: { total: 1, done: 1 },
+      }),
       worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const steps = screen.getByTestId('worker-timeline').querySelectorAll('li')
   expect(steps).toHaveLength(2)
-  expect(steps[0]).toHaveAttribute('data-state', 'ended')
+  // Live first, then done.
+  expect(steps[0]).toHaveAttribute('data-state', 'live')
+  expect(steps[1]).toHaveAttribute('data-state', 'ended')
   expect(screen.getByText('Worker a')).toBeInTheDocument()
   expect(screen.getByText('Worker b')).toBeInTheDocument()
+})
+it('collapses a quiet chain step into the disclosure the header promises', () => {
+  renderRow({
+    ...session,
+    children: [
+      ended('a', {
+        endedAt: '2026-10-24T00:00:10Z',
+        taskCounts: { total: 0, done: 0 },
+      }),
+      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
+    ],
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(
+    screen.getByTestId('worker-timeline').querySelectorAll('li[data-depth]')
+  ).toHaveLength(1)
+  expect(screen.queryByText('Worker a')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+  expect(screen.getByText('Worker a')).toBeInTheDocument()
 })
 const worked = { taskCounts: { total: 1, done: 1 } }
 it('flags an ended worker that did real work but filed no report', () => {
@@ -614,7 +638,10 @@ it('offers Review for a worker with a final report', () => {
 it('treats a partial report as no final report', () => {
   renderRow({
     ...session,
-    children: [ended('a', { report: report('partial'), ...worked }), worker('b')],
+    children: [
+      ended('a', { report: report('partial'), ...worked }),
+      worker('b'),
+    ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByText('Done, no final report')).toBeInTheDocument()

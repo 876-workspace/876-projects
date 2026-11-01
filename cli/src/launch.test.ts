@@ -1101,6 +1101,123 @@ describe('launchAgent', () => {
   })
 })
 
+describe('launchAgent supervised classification', () => {
+  async function supervise(options: {
+    spawnResult: Awaited<ReturnType<SpawnFn>>
+    report: { result: string } | null
+    startupTimedOut?: boolean
+  }) {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'codex')
+    await mkdir(join(homeDir, '.codex'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.codex', 'config.toml'),
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
+    )
+    const projects = stubProjects()
+    projects.finalReport = vi.fn(async () => ({
+      data: options.report,
+      error: null,
+    })) as unknown as LaunchProjectsClient['finalReport']
+    const spawn: SpawnFn = vi.fn(async () => options.spawnResult)
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'codex',
+        command: ['codex', 'exec', 'do work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      {
+        projects,
+        spawn,
+        supervised: { startupTimedOut: () => options.startupTimedOut ?? false },
+      }
+    )
+    const update = vi
+      .mocked(projects.updateExecution)
+      .mock.calls.map((call) => call[1])
+      .find((input) => (input as { finishedAt?: number }).finishedAt)
+    return { outcome, update, spawn }
+  }
+
+  it('captures output and records a usage limit from plain codex exec stderr', async () => {
+    const { update, spawn } = await supervise({
+      spawnResult: {
+        exitCode: 1,
+        signal: null,
+        timedOut: false,
+        outputTail:
+          "ERROR: You've hit your usage limit. Try again at 9:41 PM.\n",
+      },
+      report: null,
+    })
+    expect(spawn).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ captureOutput: true })
+    )
+    expect(update).toMatchObject({
+      status: 'failed',
+      outcome: 'failed',
+      terminationReason: expect.stringMatching(/^usage-limit: /),
+    })
+  })
+
+  it('records startup-timeout', async () => {
+    const { update } = await supervise({
+      spawnResult: { exitCode: null, signal: 'SIGTERM', timedOut: false },
+      report: null,
+      startupTimedOut: true,
+    })
+    expect(update).toMatchObject({
+      status: 'failed',
+      outcome: 'failed',
+      terminationReason: expect.stringMatching(/^startup-timeout/),
+    })
+  })
+
+  it('does not stamp a clean exit without a report as failed', async () => {
+    const { update } = await supervise({
+      spawnResult: {
+        exitCode: 0,
+        signal: null,
+        timedOut: false,
+        outputTail: '',
+      },
+      report: null,
+    })
+    expect(update).toMatchObject({
+      status: 'completed',
+      outcome: 'completed',
+      terminationReason: expect.stringMatching(/^exited-without-report/),
+    })
+  })
+
+  it('maps a stop signal to a canceled Execution', async () => {
+    const { update } = await supervise({
+      spawnResult: { exitCode: null, signal: 'SIGTERM', timedOut: false },
+      report: null,
+    })
+    expect(update).toMatchObject({ status: 'canceled', outcome: 'cancelled' })
+  })
+
+  it('treats a final completed report as completed whatever the exit code', async () => {
+    const { update } = await supervise({
+      spawnResult: { exitCode: 1, signal: null, timedOut: false },
+      report: { result: 'completed' },
+    })
+    expect(update).toMatchObject({ status: 'completed', outcome: 'completed' })
+  })
+
+  it('maps a partial report to a completed Execution handed off', async () => {
+    const { update } = await supervise({
+      spawnResult: { exitCode: 0, signal: null, timedOut: false },
+      report: { result: 'partial' },
+    })
+    // The worker owns a partial report's state; the launcher stays out.
+    expect(update).toBeUndefined()
+  })
+})
+
 describe('probeHarnessVersion', () => {
   it('probes the Cline CLI version', async () => {
     const { env } = await fixtureHome()

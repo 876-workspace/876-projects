@@ -1,8 +1,8 @@
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
-import { STATE_LABELS, WorkerRow } from './execution-list'
+import { EarlierAgents, STATE_LABELS, WorkerRow } from './execution-list'
 import { activityVerb, PlanStepItem } from './plan-step'
-import { formatElapsed, rowStatus } from './row-status'
+import { formatElapsed, groupRows, rowStatus } from './row-status'
 import type {
   PresenceAccessRequest,
   PresenceExecution,
@@ -34,8 +34,17 @@ export function PlanMap({
       )
       .map((worker) => worker.id)
   )
+  // Live, then needs attention, then done; quiet and replaced rows collapse
+  // into one disclosure below the plan. Order is stable within a group.
+  const grouped = groupRows(workers, now)
+  const shown = [...grouped.live, ...grouped.attention, ...grouped.done]
+  const rank = new Map(shown.map((worker, index) => [worker.id, index]))
+  const byRank = (list: PresenceExecution[]) =>
+    list
+      .filter((worker) => rank.has(worker.id))
+      .sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
   const linked = new Set(todos.flatMap((task) => task.workerIds ?? []))
-  const unlinked = workers.filter((worker) => !linked.has(worker.id))
+  const unlinked = byRank(workers.filter((worker) => !linked.has(worker.id)))
   return (
     <section aria-label="Plan map">
       <ol aria-label="Plan steps">
@@ -45,7 +54,7 @@ export function PlanMap({
             return worker ? [worker] : []
           })
           const groups = new Map<string, PresenceExecution[]>()
-          for (const worker of attached) {
+          for (const worker of byRank(attached)) {
             const attempt = attempts.find(
               (entry) => entry.executionId === worker.id
             )
@@ -119,7 +128,7 @@ export function PlanMap({
                   Worker ended: {lastStatus.label}
                 </p>
               ) : null}
-              {attached.length ? (
+              {groups.size ? (
                 <div className="mt-3 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
                   {[...groups.entries()].map(([key, group]) => (
                     <div key={key} className="min-w-0 space-y-4">
@@ -197,6 +206,9 @@ export function PlanMap({
           ))}
         </div>
       ) : null}
+      <div className="mt-4 empty:hidden">
+        <EarlierAgents executions={workers} now={now} onSelect={onSelect} />
+      </div>
     </section>
   )
 }

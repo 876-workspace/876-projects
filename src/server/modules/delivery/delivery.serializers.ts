@@ -254,6 +254,8 @@ export type ExecutionRow = {
   finishedAt: NullableDbTime
   exitCode: number | null
   terminationReason: string | null
+  /** Set by session_end, server auto-end, or the supervisor; never overwritten. */
+  sessionOutcome?: string | null
   reportMarkdown: string | null
   reportSummary: string | null
   reportResult: string | null
