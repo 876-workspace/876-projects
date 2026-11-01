@@ -1,6 +1,6 @@
 import { defineExhibit } from '../contracts.js'
 import { barChartSchema, groupPieSegments, pieChartSchema } from '../schemas.js'
-import { escapeHtml } from '../../richdoc/escape.js'
+import { escapeHtml, escapeMarkdownInline } from '../../richdoc/escape.js'
 
 function table(rows: string[][]): string {
   const [header, ...body] = rows
@@ -9,7 +9,7 @@ function table(rows: string[][]): string {
 function markdown(rows: string[][]): string {
   const lines = rows.map(
     (row) =>
-      `| ${row.map((cell) => cell.replace(/[|\\\n]/g, ' ')).join(' | ')} |`
+      `| ${row.map((cell) => escapeMarkdownInline(cell.replace(/\s*\n\s*/g, ' ')).replace(/\|/g, '\\|')).join(' | ')} |`
   )
   lines.splice(1, 0, `| ${rows[0].map(() => '---').join(' | ')} |`)
   return lines.join('\n')

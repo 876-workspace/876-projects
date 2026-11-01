@@ -110,7 +110,22 @@ describe('exhibit catalog', () => {
     expect(resolveExhibit(b, { test: definition })?.data).toEqual({
       current: 'value',
     })
+    expect(validateExhibits(doc(b), { test: definition })).toEqual([])
+    b.data.version = 3
+    expect(validateExhibits(doc(b), { test: definition })[0].code).toBe(
+      'exhibit/unsupported-version'
+    )
     expect(b.data.data).toEqual({ old: 'value' })
+  })
+  it('escapes Markdown and HTML in exhibit projections', () => {
+    const b = block()
+    b.data.exhibit = 'chart.bar'
+    b.data.data = {
+      categories: ['<script>|*x*'],
+      series: [{ id: 's', name: 'Count', values: [1] }],
+    }
+    const markdown = exportMarkdown(doc(b)).markdown
+    expect(markdown).toContain('\\<script>\\|\\*x\\*')
   })
   it('bounds exhibit data before recursive parsing', () => {
     const b = block()

@@ -5,6 +5,7 @@ import type {
   RichDocRichText,
 } from './schema.js'
 import { resolveExhibit } from '../exhibits/catalog.js'
+import { escapeMarkdownInline as escapeInline } from './escape.js'
 import {
   pushLoss,
   type RichDocLoss,
@@ -17,10 +18,6 @@ import {
 
 export interface RichDocExportOptions {
   artifactUrl?: (artifactId: string, artifactVersion: number) => string
-}
-
-function escapeInline(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/([`*_{}[\]()<])/g, '\\$1')
 }
 
 function escapeLineStart(line: string): string {

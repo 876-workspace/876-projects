@@ -77,10 +77,15 @@ export interface ExhibitIssue {
   path: (string | number)[]
   blockId: string
 }
-export function validateExhibits(doc: RichDoc): ExhibitIssue[] {
+export function validateExhibits(
+  doc: RichDoc,
+  catalog: Readonly<
+    Record<string, ExhibitDefinition | BlockDefinition>
+  > = exhibitCatalog
+): ExhibitIssue[] {
   return doc.blocks.flatMap((block, index) => {
     if (block.type !== 'exhibit') return []
-    const definition = exhibitCatalog[block.data.exhibit]
+    const definition = catalog[block.data.exhibit]
     const base = ['blocks', index, 'data'] as (string | number)[]
     if (!definition || definition.carrier !== 'exhibit')
       return [
@@ -91,7 +96,7 @@ export function validateExhibits(doc: RichDoc): ExhibitIssue[] {
           blockId: block.id,
         },
       ]
-    if (block.data.version !== definition.version)
+    if (block.data.version < 1 || block.data.version > definition.version)
       return [
         {
           code: 'exhibit/unsupported-version',
@@ -100,7 +105,25 @@ export function validateExhibits(doc: RichDoc): ExhibitIssue[] {
           blockId: block.id,
         },
       ]
-    const result = definition.schema.safeParse(block.data.data)
+    let data: unknown = block.data.data
+    try {
+      for (
+        let version = block.data.version;
+        version < definition.version;
+        version++
+      )
+        data = definition.upcast(data, version)
+    } catch {
+      return [
+        {
+          code: 'exhibit/invalid',
+          message: 'Exhibit data could not be upcast.',
+          path: [...base, 'data'],
+          blockId: block.id,
+        },
+      ]
+    }
+    const result = definition.schema.safeParse(data)
     return result.success
       ? []
       : result.error.issues.map((issue) => ({
@@ -136,8 +159,7 @@ export function normalizeExhibits(doc: RichDoc): RichDoc {
     blocks: doc.blocks.map((block) => {
       if (block.type !== 'exhibit') return block
       const resolved = resolveExhibit(block)
-      if (!resolved || block.data.version !== resolved.definition.version)
-        return block
+      if (!resolved) return block
       return {
         ...block,
         data: {

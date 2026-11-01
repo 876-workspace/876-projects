@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../richdoc/escape.js'
+import { escapeHtml, escapeMarkdownInline } from '../../richdoc/escape.js'
 import { defineExhibit } from '../contracts.js'
 import { fileTreeSchema } from '../schemas.js'
 
@@ -27,10 +27,10 @@ export const fileTree = defineExhibit({
       .join('\n'),
   toMarkdown: (d) =>
     [
-      d.root,
+      d.root && escapeMarkdownInline(d.root),
       ...d.entries.map(
         (e) =>
-          `- ${e.path} (${e.kind}${e.change ? `, ${e.change}` : ''})${e.note ? `: ${e.note}` : ''}`
+          `- ${escapeMarkdownInline(e.path)} (${e.kind}${e.change ? `, ${e.change}` : ''})${e.note ? `: ${escapeMarkdownInline(e.note)}` : ''}`
       ),
     ]
       .filter(Boolean)

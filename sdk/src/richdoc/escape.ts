@@ -6,3 +6,7 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
 }
+
+export function escapeMarkdownInline(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/([`*_{}[\]()<])/g, '\\$1')
+}

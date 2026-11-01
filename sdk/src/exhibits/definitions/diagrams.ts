@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../richdoc/escape.js'
+import { escapeHtml, escapeMarkdownInline } from '../../richdoc/escape.js'
 import { defineExhibit } from '../contracts.js'
 import { flowDiagramSchema } from '../schemas.js'
 
@@ -33,9 +33,13 @@ export const flowDiagram = defineExhibit({
     ].join('\n'),
   toMarkdown: (d) =>
     [
-      ...d.nodes.map((n) => `- ${n.id}: ${n.label}`),
+      ...d.nodes.map(
+        (n) =>
+          `- ${escapeMarkdownInline(n.id)}: ${escapeMarkdownInline(n.label)}`
+      ),
       ...d.edges.map(
-        (e) => `- ${e.from} → ${e.to}${e.label ? `: ${e.label}` : ''}`
+        (e) =>
+          `- ${escapeMarkdownInline(e.from)} → ${escapeMarkdownInline(e.to)}${e.label ? `: ${escapeMarkdownInline(e.label)}` : ''}`
       ),
     ].join('\n'),
   toStaticHtml: (d) =>
