@@ -22,6 +22,7 @@ import { createCustomModulesResource } from './resources/custom-modules.js'
 import { createCustomFieldValuesResource } from './resources/custom-field-values.js'
 import { createIssuesResource } from './resources/issues.js'
 import { createIssueDependenciesResource } from './resources/issue-dependencies.js'
+import { createProjectDependenciesResource } from './resources/project-dependencies.js'
 import { createIssueRelationsResource } from './resources/issue-relations.js'
 import { createLabelsResource } from './resources/labels.js'
 import { createCapturesResource } from './resources/captures.js'
@@ -82,6 +83,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     guidance: createGuidanceResource(runtime),
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
+    projectDependencies: createProjectDependenciesResource(runtime),
     software: createSoftwareResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),

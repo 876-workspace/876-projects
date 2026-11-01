@@ -25,6 +25,7 @@ export type ProjectRow = {
   status: string
   health: string
   priority: string
+  updateCadence?: string | null
   startDate: bigint | number | null
   targetDate: bigint | number | null
   startDatePrecision: string
@@ -64,6 +65,9 @@ export type SerializedProject = {
   status: string
   health: string
   priority: string
+  updateCadence: string
+  updateStale: boolean
+  nextUpdateDue: number | null
   startDate: number | null
   targetDate: number | null
   startDatePrecision: string
@@ -104,7 +108,8 @@ export type SerializedProjectMemberTombstone = {
 export function serializeProject(
   row: ProjectRow,
   memberCount?: number,
-  customFields: SerializedProjectCustomFieldValue[] = []
+  customFields: SerializedProjectCustomFieldValue[] = [],
+  cadenceState?: { updateStale: boolean; nextUpdateDue: number | null }
 ): SerializedProject {
   const count =
     memberCount !== undefined ? memberCount : (row._count?.members ?? 0)
@@ -130,6 +135,9 @@ export function serializeProject(
     status: row.status,
     health: row.health,
     priority: row.priority,
+    updateCadence: row.updateCadence ?? 'off',
+    updateStale: cadenceState?.updateStale ?? false,
+    nextUpdateDue: cadenceState?.nextUpdateDue ?? null,
     startDate: nullableFromDbUnixSeconds(row.startDate),
     targetDate: nullableFromDbUnixSeconds(row.targetDate),
     startDatePrecision: row.startDatePrecision,

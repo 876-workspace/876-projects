@@ -137,6 +137,35 @@ export async function latestPublishedHealthMany(
   return result
 }
 
+/**
+ * The newest published, live Update time per subject, in one grouped query per
+ * 1000 ids. Subjects without one are absent from the map.
+ */
+export async function latestPublishedAtMany(
+  tenantId: string,
+  subjectType: string,
+  subjectIds: readonly string[]
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>()
+  const unique = [...new Set(subjectIds)]
+  for (let start = 0; start < unique.length; start += 1000) {
+    const ids = unique.slice(start, start + 1000)
+    const rows = await prisma.$queryRaw<
+      { subject_id: string; published_at: bigint }[]
+    >`
+      SELECT subject_id, MAX(published_at) AS published_at
+      FROM projects_status_updates
+      WHERE tenant_id = ${tenantId}
+        AND subject_type = ${subjectType}
+        AND subject_id = ANY(${ids}::text[])
+        AND deleted_at IS NULL
+        AND published_at IS NOT NULL
+      GROUP BY subject_id`
+    for (const row of rows) result.set(row.subject_id, Number(row.published_at))
+  }
+  return result
+}
+
 export function listStatusUpdates(
   tenantId: string,
   subjectType: string,

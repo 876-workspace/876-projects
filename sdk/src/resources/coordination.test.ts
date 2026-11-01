@@ -9,6 +9,7 @@ import {
   savedViewSchema,
   statusUpdateListSchema,
   statusUpdateSchema,
+  updateDraftContextSchema,
 } from '../coordination.js'
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
@@ -92,6 +93,20 @@ describe('coordination resources', () => {
         signal: undefined,
       },
       deletedSchema
+    )
+  })
+
+  it('fetches update draft context with an optional since filter', async () => {
+    const updates = createStatusUpdatesResource(runtime)
+    await updates.draftContext('org_1', 'prj_1', { since: 1700000000 })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: `${base}/projects/prj_1/updates/draft-context?since=1700000000`,
+        signal: undefined,
+      },
+      updateDraftContextSchema
     )
   })
 

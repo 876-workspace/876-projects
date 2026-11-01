@@ -5,8 +5,10 @@ import {
   statusUpdateCommentSchema,
   statusUpdateListSchema,
   statusUpdateSchema,
+  updateDraftContextSchema,
   type CreateStatusUpdateCommentInput,
   type CreateStatusUpdateInput,
+  type GetUpdateDraftContextQuery,
   type ListStatusUpdatesQuery,
   type UpdateStatusUpdateInput,
 } from '../coordination.js'
@@ -46,6 +48,25 @@ export function createStatusUpdatesResource(runtime: Runtime) {
           signal,
         },
         statusUpdateListSchema
+      )
+    },
+    draftContext(
+      organizationId: string,
+      projectId: string,
+      query: GetUpdateDraftContextQuery & RequestOptions = {}
+    ) {
+      const { signal, since } = query
+      const search = new URLSearchParams()
+      if (typeof since === 'number') search.set('since', String(since))
+      const suffix = search.toString() ? `?${search.toString()}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/draft-context${suffix}`,
+          signal,
+        },
+        updateDraftContextSchema
       )
     },
     create(

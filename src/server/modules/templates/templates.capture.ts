@@ -15,6 +15,21 @@ export type CaptureProjectInput = {
   health: string
   startDate: number | null
   targetDate: number | null
+  updateCadence?: string | null
+  labelNames?: string[]
+  pinnedResources?: Array<{
+    url: string
+    title?: string
+    position?: number
+  }>
+  defaultSavedViews?: Array<{
+    name: string
+    description?: string | null
+    subjectType?: 'issue' | 'project' | 'initiative'
+    filters?: unknown
+    display?: Record<string, unknown>
+    position?: number
+  }>
   billingMethod?: string | null
   billingCurrency?: string | null
   billingFixedFeeAmount?: number | null
@@ -145,6 +160,21 @@ function toProjectSettings(
     description: project.description,
     status: project.status as TemplateProjectSettings['status'],
     health: project.health as TemplateProjectSettings['health'],
+    ...(project.updateCadence
+      ? {
+          updateCadence:
+            project.updateCadence as TemplateProjectSettings['updateCadence'],
+        }
+      : {}),
+    ...(project.labelNames !== undefined
+      ? { labels: [...project.labelNames].sort() }
+      : {}),
+    ...(project.pinnedResources !== undefined
+      ? { pinnedResources: project.pinnedResources }
+      : {}),
+    ...(project.defaultSavedViews !== undefined
+      ? { defaultSavedViews: project.defaultSavedViews }
+      : {}),
     billingMethod:
       project.billingMethod as TemplateProjectSettings['billingMethod'],
     currency: project.billingCurrency ?? undefined,

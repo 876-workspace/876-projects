@@ -1,0 +1,21 @@
+// ProjectDependency: cross-project dependencies (blocked-by, Project to Project).
+// Enforces tenant isolation via composite tenant foreign keys.
+// Cycle rejection and concurrency safety handled under a tenant pg_advisory_xact_lock.
+
+model ProjectDependency {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  projectId          String  @map("project_id")
+  blockedByProjectId String  @map("blocked_by_project_id")
+  createdAt          BigInt  @map("created_at")
+  createdByUserId    String? @map("created_by_user_id")
+
+  tenant           Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project          Project @relation("ProjectDependencies", fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  blockedByProject Project @relation("ProjectBlockedBy", fields: [tenantId, blockedByProjectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, blockedByProjectId], map: "projects_project_dependencies_unique")
+  @@index([tenantId, projectId])
+  @@index([tenantId, blockedByProjectId])
+  @@map("projects_project_dependencies")
+}

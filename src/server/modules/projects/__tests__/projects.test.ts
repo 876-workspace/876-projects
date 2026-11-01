@@ -214,7 +214,10 @@ vi.mock(
   '../../custom-fields/project-custom-fields.repository.js',
   () => projectCustomFieldsRepo
 )
-vi.mock('../../coordination/index.js', () => ({ removeSubjectRows: vi.fn() }))
+vi.mock('../../coordination/index.js', () => ({
+  removeSubjectRows: vi.fn(),
+  getSubjectCadenceStatesMany: vi.fn(async () => new Map()),
+}))
 const coordination = await import('../../coordination/index.js')
 const service = await import('../projects.service.js')
 const schemas = await import('../projects.schemas.js')

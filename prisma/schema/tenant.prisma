@@ -22,6 +22,7 @@ model Tenant {
   updatedAt           BigInt               @map("updated_at")
 
   projects                        Project[]
+  projectDependencies             ProjectDependency[]
   issues                          Issue[]
   issueRelations                  IssueRelation[]
   issueDependencies               IssueDependency[]

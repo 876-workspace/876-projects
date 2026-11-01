@@ -12,6 +12,7 @@ model Initiative {
   status              String  @default("proposed") // proposed|planned|active|completed|canceled
   health              String  @default("no-signal") // no-signal|on-track|at-risk|off-track
   priority            String  @default("none") // none|low|medium|high|urgent
+  updateCadence       String  @default("off") @map("update_cadence") // off|weekly|biweekly|monthly
   ownerUserId         String? @map("owner_user_id") // opaque Core user id; stays readable once deactivated
   leadTeamId          String? @map("lead_team_id")
   startDate           BigInt? @map("start_date")

@@ -43,6 +43,10 @@ export const config = api
           path: '/internal/agent-artifact-retention',
           schedule: '0 8 * * *',
         },
+        {
+          path: '/internal/updates/reminders',
+          schedule: '0 8 * * *',
+        },
       ],
     }
   : { framework: 'nextjs', buildCommand: 'pnpm build:next' }

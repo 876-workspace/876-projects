@@ -159,6 +159,7 @@ export async function create(params: {
   status: string
   health: string
   priority?: string
+  updateCadence?: string
   startDate?: bigint | null
   targetDate?: bigint | null
   startDatePrecision?: string
@@ -240,6 +241,7 @@ export async function update(
     status?: string
     health?: string
     priority?: string
+    updateCadence?: string
     startDate?: bigint | null
     targetDate?: bigint | null
     startDatePrecision?: string

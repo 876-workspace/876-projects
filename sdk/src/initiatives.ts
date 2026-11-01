@@ -53,6 +53,11 @@ export const initiativeSchema = z.object({
   status: initiativeStatusSchema,
   health: initiativeHealthSchema,
   priority: initiativePrioritySchema,
+  updateCadence: z
+    .enum(['off', 'weekly', 'biweekly', 'monthly'])
+    .default('off'),
+  updateStale: z.boolean().default(false),
+  nextUpdateDue: z.number().nullable().default(null),
   /** Opaque user id; stays readable after the person is deactivated. */
   ownerUserId: z.string().nullable(),
   leadTeamId: z.string().nullable(),

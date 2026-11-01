@@ -85,9 +85,7 @@ describe('templateDefinitionSchema', () => {
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
-        budgetDefaults: [
-          { scope: 'project', hours: 2, goalRef: 'goal-a' },
-        ],
+        budgetDefaults: [{ scope: 'project', hours: 2, goalRef: 'goal-a' }],
       }).success
     ).toBe(false)
   })
@@ -105,6 +103,105 @@ describe('templateDefinitionSchema', () => {
         project: { billingMethod: 'fixed-fee', fixedFeeAmount: 1000 },
       }).success
     ).toBe(true)
+  })
+
+  it('accepts updateCadence, labels, pinnedResources, and defaultSavedViews while preserving v1 compatibility', () => {
+    const parsed = templateDefinitionSchema.safeParse({
+      schemaVersion: 1,
+      project: {
+        updateCadence: 'biweekly',
+        labels: ['platform', 'q4'],
+        pinnedResources: [
+          {
+            kind: 'external-link',
+            url: 'https://docs.example.com/runbook',
+            title: 'Runbook',
+          },
+        ],
+        defaultSavedViews: [
+          {
+            name: 'Active blockers',
+            description: 'Blocked issues',
+            subjectType: 'issue',
+            display: { layout: 'board' },
+          },
+        ],
+      },
+    })
+    expect(parsed.success).toBe(true)
+    expect(
+      templateDefinitionSchema.safeParse({
+        schemaVersion: 1,
+        project: { updateCadence: 'hourly' },
+      }).success
+    ).toBe(false)
+  })
+})
+
+describe('template pinned resources and saved views', () => {
+  const withPin = (url: string) => ({
+    schemaVersion: 1,
+    project: { pinnedResources: [{ url }] },
+  })
+
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,<script>1</script>',
+    'ftp://example.com/file',
+    'https://user:pw@example.com/private',
+    'not a url',
+  ])('rejects pinned resource URL %s', (url) => {
+    expect(templateDefinitionSchema.safeParse(withPin(url)).success).toBe(false)
+    expect(
+      templateDefinitionSchema.safeParse({
+        schemaVersion: 1,
+        pinnedResources: [{ url }],
+      }).success
+    ).toBe(false)
+  })
+
+  it('rejects a credentialed pin in a create-template body', () => {
+    expect(
+      createTemplateBodySchema.safeParse({
+        key: 'pack',
+        name: 'Pack',
+        definition: withPin('https://user:pw@host.example/x'),
+      }).success
+    ).toBe(false)
+  })
+
+  it('accepts a plain https pinned resource', () => {
+    expect(
+      templateDefinitionSchema.safeParse(withPin('https://example.com/a'))
+        .success
+    ).toBe(true)
+  })
+
+  it('rejects saved view filters that the live saved-view schema rejects', () => {
+    for (const filters of [
+      'not-filters',
+      { v: 1, root: { kind: 'bogus' } },
+      { v: 99 },
+    ])
+      expect(
+        templateDefinitionSchema.safeParse({
+          schemaVersion: 1,
+          defaultSavedViews: [{ name: 'Bad', subjectType: 'issue', filters }],
+        }).success
+      ).toBe(false)
+  })
+
+  it('rejects saved view display that the live saved-view schema rejects', () => {
+    expect(
+      templateDefinitionSchema.safeParse({
+        schemaVersion: 1,
+        project: {
+          defaultSavedViews: [
+            { name: 'Bad', display: { layout: 'not-a-layout' } },
+          ],
+        },
+      }).success
+    ).toBe(false)
   })
 })
 

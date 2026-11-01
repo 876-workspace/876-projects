@@ -21,6 +21,7 @@ export const OVERVIEW_LIMITS = {
   labels: 20,
   recentActivity: 10,
   initiatives: 10,
+  blockers: 20,
 } as const
 
 export type ProjectOverview = {
@@ -46,6 +47,20 @@ export type ProjectOverview = {
     health: string
     parentInitiativeId: string | null
   }[]
+  blockers: {
+    id: string
+    projectId: string
+    blockedByProjectId: string
+    createdAt: number
+    blockedBy: {
+      id: string
+      key: string
+      name: string
+      slug: string
+      status: string
+      health: string
+    }
+  }[]
   recentActivity: {
     id: string
     eventType: string
@@ -62,6 +77,7 @@ export type ProjectOverview = {
     initiatives: number
     /** Open Issues held up by a blocker that is not done, one count query. */
     blockedIssues: number
+    blockers: number
   }
 }
 
@@ -95,6 +111,8 @@ export async function getProjectOverview(
     progress,
     memberOf,
     blockedIssues,
+    blockers,
+    blockerTotal,
   ] = await Promise.all([
     customFields.listCustomFieldValuesForTenant(tenantId, row.id),
     prisma.projectTeam.findMany({
@@ -151,13 +169,41 @@ export async function getProjectOverview(
     prisma.issue.count({
       where: openBlockedProjectIssuesWhere(tenantId, row.id),
     }),
+    prisma.projectDependency.findMany({
+      where: { tenantId, projectId: row.id },
+      include: {
+        blockedByProject: {
+          select: {
+            id: true,
+            key: true,
+            name: true,
+            slug: true,
+            status: true,
+            health: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: OVERVIEW_LIMITS.blockers,
+    }),
+    prisma.projectDependency.count({
+      where: { tenantId, projectId: row.id },
+    }),
   ])
+
+  // Dynamic import: coordination depends on this module.
+  const coordination = await import('../coordination/index.js')
+  const cadence = await coordination.getSubjectCadenceStatesMany(
+    tenantId,
+    'project',
+    [row]
+  )
 
   return {
     data: {
       object: 'projects.project-overview',
       schemaVersion: 1,
-      project: serializeProject(row, undefined, values),
+      project: serializeProject(row, undefined, values, cadence.get(row.id)),
       teams: teams.map((entry) => ({
         teamId: entry.teamId,
         key: entry.team.key,
@@ -169,6 +215,13 @@ export async function getProjectOverview(
       labels: entityLabels.labels,
       progress: progress!,
       initiatives: memberOf.items,
+      blockers: blockers.map((entry) => ({
+        id: entry.id,
+        projectId: entry.projectId,
+        blockedByProjectId: entry.blockedByProjectId,
+        createdAt: fromDbUnixSeconds(entry.createdAt),
+        blockedBy: entry.blockedByProject,
+      })),
       recentActivity: activity.map((event) => ({
         id: event.id,
         eventType: event.eventType,
@@ -184,6 +237,7 @@ export async function getProjectOverview(
         labels: entityLabels.total,
         initiatives: memberOf.total,
         blockedIssues,
+        blockers: blockerTotal,
       },
     } satisfies ProjectOverview,
     error: null,

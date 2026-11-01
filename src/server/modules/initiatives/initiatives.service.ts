@@ -183,9 +183,13 @@ export async function list(
     startingAfter: query.starting_after,
   })
   const hasMore = rows.length > limit
+  const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const cadence = await cadenceStatesFor(tenantId, pagedRows)
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeInitiative),
+      items: pagedRows.map((row) =>
+        serializeInitiative(row, cadence.get(row.id))
+      ),
       hasMore,
       totalCount: await repository.count(tenantId, filters),
     },
@@ -240,6 +244,7 @@ export async function create(
           description: body.description ?? null,
           status: body.status ?? 'proposed',
           priority: body.priority ?? 'none',
+          updateCadence: body.updateCadence ?? 'off',
           ownerUserId: body.ownerUserId ?? null,
           leadTeamId: body.leadTeamId ?? null,
           startDate: nullableToDbUnixSeconds(body.startDate),
@@ -270,6 +275,19 @@ export async function create(
   throw new Error('Could not allocate a unique Initiative slug.')
 }
 
+async function cadenceStatesFor(
+  tenantId: string,
+  rows: readonly {
+    id: string
+    updateCadence?: string | null
+    createdAt: bigint | number
+  }[]
+) {
+  // Dynamic import: coordination depends on this module.
+  const coordination = await import('../coordination/index.js')
+  return coordination.getSubjectCadenceStatesMany(tenantId, 'initiative', rows)
+}
+
 export async function retrieve(
   organizationId: string,
   ref: string
@@ -279,7 +297,8 @@ export async function retrieve(
   const row = await resolveInitiative(tenant.tenantId, ref)
   if (!row)
     return { data: null, error: getError('projects/initiative-not-found') }
-  return { data: serializeInitiative(row), error: null }
+  const cadence = await cadenceStatesFor(tenant.tenantId, [row])
+  return { data: serializeInitiative(row, cadence.get(row.id)), error: null }
 }
 
 function revisionConflict(
@@ -323,6 +342,7 @@ export async function update(
   if (body.description !== undefined) data.description = body.description
   if (body.status !== undefined) data.status = body.status
   if (body.priority !== undefined) data.priority = body.priority
+  if (body.updateCadence !== undefined) data.updateCadence = body.updateCadence
   if (body.ownerUserId !== undefined) data.ownerUserId = body.ownerUserId
   if (body.leadTeamId !== undefined) data.leadTeamId = body.leadTeamId
   if (body.startDate !== undefined)
@@ -420,7 +440,9 @@ export async function listChildren(
   const hasMore = rows.length > limit
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeInitiative),
+      items: (hasMore ? rows.slice(0, limit) : rows).map((row) =>
+        serializeInitiative(row)
+      ),
       hasMore,
       totalCount: null,
     },

@@ -7,7 +7,9 @@ import {
   statusUpdateSchema,
   resourcePinListSchema,
   type CreateStatusUpdateCommentInput,
+  updateDraftContextSchema,
   type CreateStatusUpdateInput,
+  type GetUpdateDraftContextQuery,
   type ListStatusUpdatesQuery,
 } from '../coordination.js'
 import {
@@ -442,6 +444,24 @@ export function createInitiativesResource(runtime: Runtime) {
             signal: options.signal,
           },
           statusUpdateSchema
+        )
+      },
+      draftContext(
+        organizationId: string,
+        initiativeId: string,
+        query: GetUpdateDraftContextQuery & RequestOptions = {}
+      ) {
+        const { signal, since } = query
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${one(organizationId, initiativeId)}/updates/draft-context${qs({
+              since,
+            })}`,
+            signal,
+          },
+          updateDraftContextSchema
         )
       },
     },

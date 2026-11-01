@@ -13,6 +13,8 @@ export const PROJECT_EVENT_TYPES = [
   'team_removed',
   'member_added',
   'member_removed',
+  'dependency_added',
+  'dependency_removed',
   'archived',
   'restored',
 ] as const

@@ -32,6 +32,7 @@ export function createStatusUpdatesRouter(
   router.use(subjectType(type))
   router.get('/', view, controller.listUpdates)
   router.post('/', edit, controller.createUpdate)
+  router.get('/draft-context', view, controller.getDraftContext)
   router.get('/:updateId', view, controller.retrieveUpdate)
   router.patch('/:updateId', edit, controller.editUpdate)
   router.post('/:updateId/publish', edit, controller.publishUpdate)

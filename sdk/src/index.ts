@@ -185,6 +185,10 @@ export {
   reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
+  projectDependencySchema,
+  projectDependencyListSchema,
+  projectDependencySummarySchema,
+  addProjectDependencyInputSchema,
   scheduleConstraintSchema,
   scheduleSuggestionSchema,
   GANTT_ZOOMS,
@@ -482,6 +486,10 @@ export type {
   IssueRelationList,
   IssueDependency,
   IssueDependencyView,
+  ProjectDependency,
+  ProjectDependencyList,
+  ProjectDependencySummary,
+  AddProjectDependencyInput,
   ScheduleConstraint,
   ScheduleSuggestion,
   GanttZoom,
@@ -755,6 +763,7 @@ export type {
 export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './plans.js'
+export { createProjectDependenciesResource } from './resources/project-dependencies.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'
 export * from './work-intake.js'
