@@ -45,6 +45,67 @@ export function createVisualPlanFixture(
   })
 
   const blocks: Record<string, unknown>[] = [
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'chart.line',
+        version: 1,
+        data: {
+          xAxis: { type: 'number' },
+          yAxis: {},
+          series: [
+            {
+              id: 'exports',
+              name: 'Exports',
+              points: [
+                { x: 1, y: 12 },
+                { x: 2, y: 20 },
+                { x: 3, y: 28 },
+              ],
+            },
+          ],
+        },
+        projection: { title: 'Exports', text: 'Exports over time' },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'metric.row',
+        version: 1,
+        data: { metrics: [{ label: 'Exports', value: 28, delta: 8 }] },
+        projection: { title: 'Metrics', text: 'Exports: 28' },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'diagram.states',
+        version: 1,
+        data: {
+          states: [
+            { id: 'queued', label: 'Queued' },
+            { id: 'done', label: 'Done', terminal: true },
+          ],
+          transitions: [{ from: 'queued', to: 'done', event: 'Complete' }],
+          initial: 'queued',
+        },
+        projection: { title: 'States', text: 'Queued to done' },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'code.diff',
+        version: 1,
+        data: { file: 'export.ts', before: 'run()', after: 'enqueue()' },
+        projection: { title: 'Change', text: 'Queue exports' },
+      },
+    },
     p(
       'Report exports currently run inside the web request. Anything over ',
       text('40 MB', 'bold'),
@@ -155,6 +216,10 @@ export function createVisualPlanFixture(
         content: rich(
           'Raising it hides the problem for large exports and costs capacity for every other route.'
         ),
+        options: [
+          { id: 'keep', label: 'Keep 60 seconds' },
+          { id: 'raise', label: 'Raise the timeout' },
+        ],
       },
     },
 

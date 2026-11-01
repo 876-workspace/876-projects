@@ -409,6 +409,15 @@ function exportBlockProse(
         `**Decision (${data.status as string}):** ${single(data.title)}`,
         text(data.content),
       ]
+      if (Array.isArray(data.options))
+        parts.push(
+          (data.options as { label: string; description?: string }[])
+            .map(
+              (o) =>
+                `- ${escapeInline(o.label)}${o.description ? `: ${escapeInline(o.description)}` : ''}`
+            )
+            .join('\n')
+        )
       if (data.decidedBy !== undefined || data.decidedAt !== undefined) {
         const when =
           typeof data.decidedAt === 'number'

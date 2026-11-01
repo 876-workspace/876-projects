@@ -350,13 +350,35 @@ export const richDocReferenceBlockSchema = richDocBlock(
   richDocReferenceDataSchema
 )
 
-export const richDocDecisionDataSchema = z.strictObject({
-  title: richDocRichTextSchema,
-  status: z.enum(['proposed', 'accepted', 'rejected', 'superseded']),
-  content: richDocRichTextSchema,
-  decidedBy: z.string().trim().min(1).max(200).optional(),
-  decidedAt: z.number().int().min(0).optional(),
-})
+export const richDocDecisionDataSchema = z
+  .strictObject({
+    title: richDocRichTextSchema,
+    status: z.enum(['proposed', 'accepted', 'rejected', 'superseded']),
+    content: richDocRichTextSchema,
+    decidedBy: z.string().trim().min(1).max(200).optional(),
+    decidedAt: z.number().int().min(0).optional(),
+    options: z
+      .array(
+        z.strictObject({
+          id: z.string().trim().min(1).max(64),
+          label: z.string().trim().min(1).max(200),
+          description: z.string().max(2000).optional(),
+        })
+      )
+      .max(6)
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.options &&
+      new Set(data.options.map((o) => o.id)).size !== data.options.length
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Option IDs must be unique.',
+      })
+  })
 export type RichDocDecisionData = z.infer<typeof richDocDecisionDataSchema>
 export const richDocDecisionBlockSchema = richDocBlock(
   'decision',

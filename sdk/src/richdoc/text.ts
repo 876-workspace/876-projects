@@ -151,9 +151,14 @@ function blockText(block: RichDocBlock): string[] {
       ]
     }
     case 'decision':
-      return [text(data.title), text(data.content)].filter(
-        (line) => line.length > 0
-      )
+      return [
+        text(data.title),
+        text(data.content),
+        ...(
+          (data.options as
+            { label: string; description?: string }[] | undefined) ?? []
+        ).map((o) => `${o.label}${o.description ? `: ${o.description}` : ''}`),
+      ].filter((line) => line.length > 0)
     case 'risk': {
       const lines = [text(data.title), text(data.content)]
       if (data.mitigation !== undefined) lines.push(text(data.mitigation))

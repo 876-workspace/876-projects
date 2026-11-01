@@ -275,7 +275,15 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         typeof data.decidedBy === 'string'
           ? ` <span>by ${escapeHtml(data.decidedBy)}</span>`
           : ''
-      return `${blockOpen(block, 'section')}<p><strong>${inline(data.title)}</strong> <span class="rd-status" data-status="${escapeHtml(data.status as string)}">${escapeHtml(data.status as string)}</span>${by}${when}</p><p>${inline(data.content)}</p></section>`
+      const options = (
+        data.options as { label: string; description?: string }[] | undefined
+      )
+        ?.map(
+          (o) =>
+            `<li>${escapeHtml(o.label)}${o.description ? `: ${escapeHtml(o.description)}` : ''}</li>`
+        )
+        .join('')
+      return `${blockOpen(block, 'section')}<p><strong>${inline(data.title)}</strong> <span class="rd-status" data-status="${escapeHtml(data.status as string)}">${escapeHtml(data.status as string)}</span>${by}${when}</p><p>${inline(data.content)}</p>${options ? `<ul>${options}</ul>` : ''}</section>`
     }
     case 'risk': {
       const mitigation =
