@@ -10,7 +10,81 @@ import { RichDocView } from '../src/features/collaboration/components/richdoc-vi
 import { isUpgradeable } from '../src/features/exhibits/registry.js'
 
 vi.mock('@/lib/client/references', () => ({
-  createReferenceResolver: () => undefined,
+  createReferenceResolver: () => async (type: string, id: string) => {
+    if (type === 'issue') {
+      return {
+        title: `PROJ-${id.slice(-4)} · Implemented item`,
+        identifier: `PROJ-${id.slice(-4)}`,
+        status: 'in-progress',
+        url: `/issues/${id}`,
+        assignee: 'Ada',
+      }
+    }
+    return null
+  },
+}))
+vi.mock('@/lib/client/code', () => ({
+  codeClient: {
+    projectPullRequest: vi.fn(
+      async (_projectId: string, pullRequestId: string) => ({
+        data: {
+          id: pullRequestId,
+          number: 104,
+          title: 'Background export queue and worker pipeline',
+          state: 'open',
+          url: 'https://github.com/example/repo/pull/104',
+          repositoryName: 'projects',
+          headBranch: 'feat/export-queue',
+          baseBranch: 'main',
+          authorLogin: 'ada',
+          reviewState: 'APPROVED',
+          checksState: 'PASSING',
+          checks: { total: 4, pending: 0, failed: 0, state: 'PASSING' },
+          reviewers: [{ login: 'grace', state: 'APPROVED', bot: false }],
+          previews: [],
+          createdAt: '2026-11-01T12:00:00Z',
+          updatedAt: '2026-11-01T12:00:00Z',
+        },
+        error: null,
+      })
+    ),
+  },
+}))
+vi.mock('@/lib/client/delivery', () => ({
+  deliveryClient: {
+    retrieveRun: vi.fn(async (runId: string) => ({
+      data: {
+        id: runId,
+        number: 42,
+        title: 'Worker pipeline verification',
+        status: 'implementing',
+        branch: 'feat/export-queue',
+        tasksTotal: 3,
+        tasksCompleted: 1,
+        startedAt: '2026-11-01T12:00:00Z',
+      },
+      error: null,
+    })),
+    listTasks: vi.fn(async () => ({
+      data: [
+        { id: 'task_1', title: 'Export queue and schema', status: 'completed' },
+        { id: 'task_2', title: 'Worker retry logic', status: 'in-progress' },
+        { id: 'task_3', title: 'E2E smoke test', status: 'pending' },
+      ],
+      error: null,
+    })),
+    listExecutions: vi.fn(async () => ({
+      data: [
+        {
+          id: 'exec_1',
+          status: 'running',
+          agent: 'agent-42',
+          summary: 'Running worker retry tests',
+        },
+      ],
+      error: null,
+    })),
+  },
 }))
 vi.mock('@/lib/client/plan-artifacts', () => ({
   artifactContentUrl: () => '',
@@ -104,6 +178,10 @@ it('renders exhibits and opens chart data by keyboard', async () => {
     'metric.row',
     'diagram.states',
     'code.diff',
+    'work.issues',
+    'work.dependencies',
+    'pr.status',
+    'run.progress',
   ]) {
     expect(
       document
@@ -116,6 +194,30 @@ it('renders exhibits and opens chart data by keyboard', async () => {
   await userEvent.keyboard('{Enter}')
   expect(button.getAttribute('aria-expanded')).toBe('true')
   expect(button.parentElement?.querySelector('table')).not.toBeNull()
+})
+
+it('navigates to work records by keyboard links', async () => {
+  await mountPlan(1280, 'light')
+  const issueLink = document.querySelector<HTMLAnchorElement>(
+    'a[href="/issues/iss_exports_1"]'
+  )!
+  expect(issueLink).not.toBeNull()
+  issueLink.focus()
+  expect(document.activeElement).toBe(issueLink)
+
+  const prLink = document.querySelector<HTMLAnchorElement>(
+    'a[href="https://github.com/example/repo/pull/104"]'
+  )!
+  expect(prLink).not.toBeNull()
+  prLink.focus()
+  expect(document.activeElement).toBe(prLink)
+
+  const runLink = document.querySelector<HTMLAnchorElement>(
+    'a[href="/delivery/runs/run_exports_pipeline"]'
+  )!
+  expect(runLink).not.toBeNull()
+  runLink.focus()
+  expect(document.activeElement).toBe(runLink)
 })
 
 it('selects a decision option with the keyboard', async () => {

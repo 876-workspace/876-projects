@@ -8,6 +8,8 @@ export interface ResolvedReference {
   title: string
   url?: string
   status?: string
+  identifier?: string
+  assignee?: string | null
 }
 
 /**

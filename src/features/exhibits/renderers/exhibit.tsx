@@ -13,6 +13,10 @@ const views: Record<
   'metric.row': lazy(() => import('./metric.js')),
   'diagram.states': lazy(() => import('./states.js')),
   'code.diff': lazy(() => import('./diff.js')),
+  'work.issues': lazy(() => import('./work-issues.js')),
+  'work.dependencies': lazy(() => import('./work-dependencies.js')),
+  'pr.status': lazy(() => import('./pr-status.js')),
+  'run.progress': lazy(() => import('./run-progress.js')),
 }
 
 export default function Exhibit({

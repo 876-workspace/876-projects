@@ -31,6 +31,33 @@ describe('exhibit static HTML', () => {
           entries: [{ path: 'src/file.ts', kind: 'file', note: hostile }],
         },
       },
+      {
+        exhibit: 'work.issues',
+        data: {
+          issues: [{ id: 'iss_1', label: hostile }],
+        },
+      },
+      {
+        exhibit: 'work.dependencies',
+        data: {
+          issues: [{ id: 'iss_1', label: hostile }],
+          edges: [],
+        },
+      },
+      {
+        exhibit: 'pr.status',
+        data: {
+          id: 'pr_1',
+          label: hostile,
+        },
+      },
+      {
+        exhibit: 'run.progress',
+        data: {
+          id: 'run_1',
+          label: hostile,
+        },
+      },
     ]
     for (const [index, sample] of samples.entries()) {
       const doc = {
