@@ -62,3 +62,42 @@ describe('webhook receipts', () => {
     })
   })
 })
+
+describe('persisted pull request transition', () => {
+  it('stores the derived triggers on first derivation and returns them unchanged on retry', async () => {
+    const tx = {
+      gitHubWebhookReceipt: {
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+    }
+    tx.gitHubWebhookReceipt.findUnique.mockResolvedValueOnce({
+      payload: { action: 'closed' },
+    })
+    const first = await repository.persistDerivedTriggers(tx as never, 'd1', [
+      'development.pull-request.merged',
+    ])
+    expect(first).toEqual(['development.pull-request.merged'])
+    expect(tx.gitHubWebhookReceipt.update).toHaveBeenCalledWith({
+      where: { deliveryId: 'd1' },
+      data: {
+        payload: {
+          action: 'closed',
+          derivedTriggers: ['development.pull-request.merged'],
+        },
+      },
+    })
+
+    // The retry derives nothing (state already committed) but gets the stored list.
+    tx.gitHubWebhookReceipt.update.mockClear()
+    tx.gitHubWebhookReceipt.findUnique.mockResolvedValueOnce({
+      payload: {
+        action: 'closed',
+        derivedTriggers: ['development.pull-request.merged'],
+      },
+    })
+    const retry = await repository.persistDerivedTriggers(tx as never, 'd1', [])
+    expect(retry).toEqual(['development.pull-request.merged'])
+    expect(tx.gitHubWebhookReceipt.update).not.toHaveBeenCalled()
+  })
+})

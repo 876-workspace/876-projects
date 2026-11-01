@@ -7,6 +7,7 @@ import {
 } from '../../platform/team-identity.js'
 import {
   canCommentTeamIssue,
+  canCreateIssueForTeam,
   canEditTeamIssue,
   canReadTeamIssue,
 } from '../teams/index.js'
@@ -79,4 +80,20 @@ export async function canRunSmartCommit(
     return canCommentTeamIssue(access.principal, issue.teamId)
   if (action === 'done') return canEditTeamIssue(access.principal, issue.teamId)
   return true
+}
+
+/**
+ * Permission plus Team access for creating an Issue on a user's behalf from a
+ * pull request. Mirrors canRunSmartCommit: under Team enforcement the target
+ * Team must exist and the user must be allowed to read it and create in it.
+ */
+export async function canCreateIssueFromPullRequest(
+  access: LinkedUserAccess,
+  target: { teamId: string | null }
+): Promise<boolean> {
+  if (!access.permissions.includes('issues.create')) return false
+  if (!access.enforceTeams) return true
+  if (!target.teamId) return false
+  if (!(await canReadTeamIssue(access.principal, target.teamId))) return false
+  return canCreateIssueForTeam(access.principal, target.teamId)
 }

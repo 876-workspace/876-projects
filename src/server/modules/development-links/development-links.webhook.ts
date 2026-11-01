@@ -14,6 +14,7 @@ import {
   type DevelopmentReference,
 } from './magic-words.js'
 import {
+  canCreateIssueFromPullRequest,
   canRunSmartCommit,
   resolveLinkedUserAccess,
 } from './smart-commit-access.js'
@@ -105,6 +106,21 @@ export async function linkGitHubDevelopmentObject(
     }
     if (suppressed.has(issue.id)) continue
     const now = toDbUnixSeconds(nowUnixSeconds())
+    const buildEvent = (link: { id: string }) => ({
+      trigger: object.triggerOnCreate!,
+      payload: {
+        issueId: issue.id,
+        projectId: issue.projectId,
+        teamId: issue.teamId,
+        repositoryId: connection.repositoryId,
+        developmentLinkId: link.id,
+        url: object.url,
+        tier: reference.tier,
+        sourceBranch: object.branch ?? null,
+        deliveryId: object.deliveryId ?? null,
+        actorUserId: object.actorUserId ?? null,
+      },
+    })
     await repository.upsertGitHub(
       {
         id: generateId('developmentLink'),
@@ -131,26 +147,12 @@ export async function linkGitHubDevelopmentObject(
         updatedAt: now,
       },
       organizationId,
-      {
-        onCreate: (link) =>
-          object.triggerOnCreate
-            ? {
-                trigger: object.triggerOnCreate,
-                payload: {
-                  issueId: issue.id,
-                  projectId: issue.projectId,
-                  teamId: issue.teamId,
-                  repositoryId: connection.repositoryId,
-                  developmentLinkId: link.id,
-                  url: object.url,
-                  tier: reference.tier,
-                  sourceBranch: object.branch ?? null,
-                  deliveryId: object.deliveryId ?? null,
-                  actorUserId: object.actorUserId ?? null,
-                },
-              }
-            : undefined,
-      }
+      object.triggerOnCreate === 'development.commit.default-branch'
+        ? { onFirst: { key: 'defaultBranchSeen', event: buildEvent } }
+        : {
+            onCreate: (link) =>
+              object.triggerOnCreate ? buildEvent(link) : undefined,
+          }
     )
     linked++
   }
@@ -259,8 +261,16 @@ export async function emitPullRequestTriggers(
       },
     }))
   )
-  await repository.appendDevelopmentEvents(connection.tenantId, events)
-  return events.length
+  // A retried delivery must not enqueue what its earlier attempt already did.
+  const fresh = options.deliveryId
+    ? await repository.withoutDeliveredEvents(
+        connection.tenantId,
+        options.deliveryId,
+        events
+      )
+    : events
+  await repository.appendDevelopmentEvents(connection.tenantId, fresh)
+  return fresh.length
 }
 
 /** The "branch copied" signal: one event per click, so a rule can start the Issue. */
@@ -560,7 +570,7 @@ export async function processTeamNewForPullRequest(
     connection.tenantId,
     authorUserId
   )
-  if (!access?.permissions.includes('issues.create')) return 0
+  if (!access) return 0
 
   let target: { projectId: string; teamId: string | null } | null = null
   for (const rawKey of keys) {
@@ -574,6 +584,17 @@ export async function processTeamNewForPullRequest(
       scope.projectId
     )
     if (!config?.teamNewEnabled) continue
+    // Same gates as a smart commit: the repository must belong to the
+    // Project, and the author must be allowed to create in its Team.
+    if (
+      !(await repository.isRepositoryInProject(
+        connection.tenantId,
+        scope.projectId,
+        connection.repositoryId
+      ))
+    )
+      continue
+    if (!(await canCreateIssueFromPullRequest(access, scope))) continue
     target = scope
     break
   }
@@ -655,7 +676,8 @@ export async function processTeamNewForPullRequest(
   } catch (error) {
     // Before an Issue exists the claim is released so a retry can create it;
     // afterwards it stays, and the retry only re-links.
-    if (!issueId) await repository.releaseTeamNewClaim(connection, pullRequest.number)
+    if (!issueId)
+      await repository.releaseTeamNewClaim(connection, pullRequest.number)
     throw error
   }
   return createdNow ? 1 : 0

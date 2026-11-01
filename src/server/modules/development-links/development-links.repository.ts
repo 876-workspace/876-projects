@@ -244,6 +244,9 @@ export async function upsert(
   return toRow(row as PrismaDevelopmentLinkRow)
 }
 
+/** Metadata keys recording that a once-per-link event has fired. */
+const ONCE_MARKS = ['defaultBranchSeen']
+
 export type DevelopmentEventInput = {
   trigger: string
   payload: Record<string, unknown>
@@ -259,6 +262,15 @@ export async function upsertGitHub(
   organizationId: string,
   options: {
     onCreate?: (link: DevelopmentLinkRow) => DevelopmentEventInput | undefined
+    /**
+     * Fires once per link, the first time this key is seen, whether that is on
+     * creation or a later call. The mark lives in the link metadata, so a
+     * commit that reached a feature branch first still fires on the default branch.
+     */
+    onFirst?: {
+      key: string
+      event: (link: DevelopmentLinkRow) => DevelopmentEventInput
+    }
   } = {}
 ): Promise<{ row: DevelopmentLinkRow; created: boolean }> {
   return prisma.$transaction(async (tx) => {
@@ -271,9 +283,28 @@ export async function upsertGitHub(
       where: { workItemId_kind_externalId: key },
     })
     const keepManual = existing?.referenceSource === 'manual'
+    const previousMetadata =
+      existing?.metadata &&
+      typeof existing.metadata === 'object' &&
+      !Array.isArray(existing.metadata)
+        ? (existing.metadata as Record<string, unknown>)
+        : {}
+    const markKey = options.onFirst?.key
+    // A mark set by an earlier call survives later, unrelated calls.
+    const preserved = Object.fromEntries(
+      Object.entries(previousMetadata).filter(([name]) =>
+        ONCE_MARKS.includes(name)
+      )
+    )
+    const alreadyMarked = Boolean(markKey && previousMetadata[markKey])
+    const metadata = {
+      ...params.metadata,
+      ...preserved,
+      ...(markKey ? { [markKey]: true } : {}),
+    }
     const row = await tx.workItemDevelopmentLink.upsert({
       where: { workItemId_kind_externalId: key },
-      create: { ...params, metadata: toInputJson(params.metadata) },
+      create: { ...params, metadata: toInputJson(metadata) },
       update: {
         url: params.url,
         label: params.label,
@@ -284,13 +315,21 @@ export async function upsertGitHub(
           : {}),
         ...(keepManual
           ? {}
-          : { tier: params.tier ?? null, referenceSource: params.referenceSource ?? null }),
-        metadata: toInputJson(params.metadata),
+          : {
+              tier: params.tier ?? null,
+              referenceSource: params.referenceSource ?? null,
+            }),
+        metadata: toInputJson(metadata),
         updatedAt: params.updatedAt,
       },
     })
     const serialized = toRow(row as PrismaDevelopmentLinkRow)
-    const event = existing ? undefined : options.onCreate?.(serialized)
+    const event = existing
+      ? options.onFirst && !alreadyMarked
+        ? options.onFirst.event(serialized)
+        : undefined
+      : (options.onCreate?.(serialized) ??
+        (options.onFirst ? options.onFirst.event(serialized) : undefined))
     if (event)
       await appendOutboxEvent(tx, {
         tenantId: params.tenantId,
@@ -444,7 +483,12 @@ export async function listLinkedPullRequests(
   workItemId: string
 ): Promise<LinkedPullRequestRow[]> {
   const links = await prisma.workItemDevelopmentLink.findMany({
-    where: { tenantId, workItemId, kind: 'pull-request', codePullRequestId: { not: null } },
+    where: {
+      tenantId,
+      workItemId,
+      kind: 'pull-request',
+      codePullRequestId: { not: null },
+    },
     select: {
       tier: true,
       codePullRequest: { select: { id: true, state: true } },
@@ -453,7 +497,13 @@ export async function listLinkedPullRequests(
   })
   return links.flatMap((link) =>
     link.codePullRequest
-      ? [{ id: link.codePullRequest.id, tier: link.tier, state: link.codePullRequest.state }]
+      ? [
+          {
+            id: link.codePullRequest.id,
+            tier: link.tier,
+            state: link.codePullRequest.state,
+          },
+        ]
       : []
   )
 }
@@ -512,6 +562,29 @@ export async function listPullRequestIssueLinks(
     take: 100,
   })
   return links
+}
+
+/**
+ * Drops events a delivery already enqueued, matched by trigger, work item and
+ * delivery id, so a retried receipt emits each trigger exactly once.
+ */
+export async function withoutDeliveredEvents<
+  T extends { trigger: string; workItemId: string },
+>(tenantId: string, deliveryId: string, events: readonly T[]): Promise<T[]> {
+  if (events.length === 0) return []
+  const existing = await prisma.automationEvent.findMany({
+    where: {
+      tenantId,
+      type: { in: [...new Set(events.map((event) => event.trigger))] },
+      subjectId: { in: [...new Set(events.map((event) => event.workItemId))] },
+      payload: { path: ['deliveryId'], equals: deliveryId },
+    },
+    select: { type: true, subjectId: true },
+  })
+  const seen = new Set(existing.map((row) => `${row.type}:${row.subjectId}`))
+  return events.filter(
+    (event) => !seen.has(`${event.trigger}:${event.workItemId}`)
+  )
 }
 
 export function appendDevelopmentEvents(
@@ -778,7 +851,9 @@ export async function upsertDeploymentLinksForSha(params: {
       const metadata = {
         environment: params.environment,
         status: params.state,
-        url: params.url ?? (typeof existingMeta?.url === 'string' ? existingMeta.url : null),
+        url:
+          params.url ??
+          (typeof existingMeta?.url === 'string' ? existingMeta.url : null),
         sha: params.sha,
         deploymentId: params.deploymentId,
         provider: params.provider,
@@ -887,7 +962,10 @@ export async function findAuthorLinkByGitHubLogin(
   githubLogin: string
 ): Promise<{ userId: string; githubUserId: string } | null> {
   const links = await prisma.gitHubUserLink.findMany({
-    where: { tenantId, githubLogin: { equals: githubLogin, mode: 'insensitive' } },
+    where: {
+      tenantId,
+      githubLogin: { equals: githubLogin, mode: 'insensitive' },
+    },
     select: { userId: true, githubUserId: true },
     take: 2,
   })
@@ -971,7 +1049,8 @@ export async function claimTeamNewPullRequest(params: {
     pullRequestNumber: params.pullRequestNumber,
   }
   const existing = await prisma.gitHubTeamNewClaim.findFirst({ where })
-  if (existing?.issueId) return { status: 'existing', issueId: existing.issueId }
+  if (existing?.issueId)
+    return { status: 'existing', issueId: existing.issueId }
   const taken = await prisma.gitHubTeamNewClaim.updateMany({
     where: { ...where, issueId: null, claimedAt: { lt: params.staleBefore } },
     data: { claimedAt: params.now },

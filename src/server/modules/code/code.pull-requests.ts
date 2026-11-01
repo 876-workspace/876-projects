@@ -59,14 +59,20 @@ export async function recordPullRequest(
     fullName = await applyRepositoryName(connection, observed)
     if (fullName !== observed) throw new SignedMergeRepositoryMismatchError()
   }
-  const { row, applied, before } = await repository.upsertPullRequest(
+  const { row, applied, before, triggers } = await repository.upsertPullRequest(
     connection.tenantId,
     connection.repositoryId,
-    snapshot
+    snapshot,
+    ...(options.deliveryId ? [{ deliveryId: options.deliveryId }] : [])
   )
   const linkable = { ...connection, fullName }
   await attachCodePullRequestToLinks(linkable, row.url, row.id)
-  if (applied && options.link !== false)
+  // A retry after a partial failure reads back the transition persisted with
+  // the state, because the stored state alone no longer shows it.
+  const pending =
+    triggers ?? (applied ? derivePullRequestTriggers(before, row) : [])
+  const deliver = options.link !== false && (applied || pending.length > 0)
+  if (deliver)
     await linkGitHubDevelopmentObject(linkable, {
       kind: 'pull-request',
       url: row.url,
@@ -79,13 +85,12 @@ export async function recordPullRequest(
       draft: row.draft,
       codePullRequestId: row.id,
     })
-  if (applied && options.link !== false) {
-    const triggers = derivePullRequestTriggers(before, row)
-    await emitPullRequestTriggers(linkable, row, triggers, {
+  if (deliver) {
+    await emitPullRequestTriggers(linkable, row, pending, {
       deliveryId: options.deliveryId,
       actor: { githubUserId: snapshot.authorGithubUserId ?? null },
     })
-    await notifyPullRequestEvents(linkable, row, triggers)
+    await notifyPullRequestEvents(linkable, row, pending)
   }
   return { row, applied }
 }
@@ -107,14 +112,18 @@ export async function recordReview(
         event.pullRequestNumber
       )
   if (!pullRequest) return null
-  const row = await repository.applyReview(connection.tenantId, pullRequest.id, {
-    login: event.review.login,
-    githubUserId: event.review.githubUserId,
-    bot: event.review.bot,
-    state: event.review.state,
-    reviewId: event.review.id,
-    at: event.review.submittedAt ?? nowUnixSeconds(),
-  })
+  const row = await repository.applyReview(
+    connection.tenantId,
+    pullRequest.id,
+    {
+      login: event.review.login,
+      githubUserId: event.review.githubUserId,
+      bot: event.review.bot,
+      state: event.review.state,
+      reviewId: event.review.id,
+      at: event.review.submittedAt ?? nowUnixSeconds(),
+    }
+  )
   const triggers = derivePullRequestTriggers(row.previous, row)
   await emitPullRequestTriggers(connection, row, triggers, {
     deliveryId: options.deliveryId,

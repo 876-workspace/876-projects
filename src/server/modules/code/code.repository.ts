@@ -3,6 +3,8 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { PullRequestSnapshot } from './code.events.js'
+import type { PullRequestTrigger } from '../development-links/index.js'
+import { derivePullRequestTriggers } from './code.triggers.js'
 import { computeChecksRollup, computeReviewRollup } from './code.rollup.js'
 
 const now = () => BigInt(nowUnixSeconds())
@@ -322,7 +324,8 @@ async function syncRequestedReviewers(
 export async function upsertPullRequest(
   tenantId: string,
   repositoryId: string,
-  snapshot: PullRequestSnapshot
+  snapshot: PullRequestSnapshot,
+  options: { deliveryId?: string } = {}
 ) {
   return prisma.$transaction(async (tx) => {
     const stamp = now()
@@ -409,8 +412,45 @@ export async function upsertPullRequest(
         at
       )
     const row = await recomputeRollup(tx, locked.id)
-    return { row, applied, before }
+    // The transition is persisted with the state it describes. After a partial
+    // failure the retry reads it back: its own `before` already equals `after`.
+    const triggers = options.deliveryId
+      ? await persistDerivedTriggers(
+          tx,
+          options.deliveryId,
+          applied ? derivePullRequestTriggers(before, row) : []
+        )
+      : undefined
+    return { row, applied, before, triggers }
   })
+}
+
+export async function persistDerivedTriggers(
+  tx: Prisma.TransactionClient,
+  deliveryId: string,
+  derived: PullRequestTrigger[]
+): Promise<PullRequestTrigger[]> {
+  const receipt = await tx.gitHubWebhookReceipt.findUnique({
+    where: { deliveryId },
+    select: { payload: true },
+  })
+  if (!receipt) return derived
+  const payload =
+    receipt.payload &&
+    typeof receipt.payload === 'object' &&
+    !Array.isArray(receipt.payload)
+      ? receipt.payload
+      : {}
+  const stored = (payload as { derivedTriggers?: unknown }).derivedTriggers
+  if (Array.isArray(stored))
+    return stored.filter(
+      (item): item is PullRequestTrigger => typeof item === 'string'
+    )
+  await tx.gitHubWebhookReceipt.update({
+    where: { deliveryId },
+    data: { payload: { ...payload, derivedTriggers: derived } },
+  })
+  return derived
 }
 
 const bigintOrNull = (value: number | null) =>
@@ -776,7 +816,11 @@ export const saveLinkback = (data: {
         pullRequestId: data.pullRequestId,
       },
     },
-    create: { id: generateId('developmentLinkback'), ...data, createdAt: now() },
+    create: {
+      id: generateId('developmentLinkback'),
+      ...data,
+      createdAt: now(),
+    },
     update: {},
   })
 

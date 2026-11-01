@@ -168,7 +168,8 @@ describe('reconcilePullRequest', () => {
     expect(mocks.upsert).toHaveBeenCalledWith(
       't1',
       'repo1',
-      expect.objectContaining({ number: 9 })
+      expect.objectContaining({ number: 9 }),
+      { deliveryId: expect.stringMatching(/^reconcile-\d+-9$/) }
     )
     expect(mocks.link).toHaveBeenCalledWith(
       expect.objectContaining({ fullName: 'org/repo' }),
