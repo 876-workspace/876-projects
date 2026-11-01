@@ -113,6 +113,23 @@ describe('verification trust enforcement', () => {
     )
   })
 
+  it('refuses to move or relabel external GitHub evidence', async () => {
+    mocks.retrieveCheck.mockResolvedValue(
+      checkRow({ status: 'failed', evidenceProvenance: 'external' })
+    )
+    for (const body of [
+      { status: 'passed' as const },
+      { evidenceProvenance: 'manual' as const },
+    ]) {
+      const result = await service.updateCheck('org_1', 'verchk_1', body)
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe(
+        'projects/verification-provenance-invalid'
+      )
+    }
+    expect(mocks.updateCheck).not.toHaveBeenCalled()
+  })
+
   it('rejects runtime-only provenance on update', async () => {
     mocks.retrieveCheck.mockResolvedValue(checkRow())
 

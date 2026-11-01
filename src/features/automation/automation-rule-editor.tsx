@@ -77,7 +77,7 @@ const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
   'create-sub-item': [{ key: 'title', label: 'Title', kind: 'text' }],
   'no-action': [],
   'assign-github-actor': [
-    { key: 'overwrite', label: 'Overwrite existing assignee', kind: 'text' },
+    { key: 'overwrite', label: 'Overwrite', kind: 'checkbox' },
   ],
 }
 

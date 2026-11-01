@@ -16,7 +16,10 @@ import {
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
-import { assertSemanticGateProvenance } from '@876/projects/runtime/trust'
+import {
+  assertSemanticGateProvenance,
+  isExternalProvenance,
+} from '@876/projects/runtime/trust'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -1079,6 +1082,18 @@ export async function updateCheck(
   }
   const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
   if (!provenance.ok)
+    return {
+      data: null,
+      error: getError('projects/verification-provenance-invalid'),
+    }
+  // GitHub evidence is owned by the provider sync. This API can neither move
+  // its status nor relabel it as 876 proof.
+  if (
+    isExternalProvenance(existing.evidenceProvenance) &&
+    ((body.status !== undefined && body.status !== existing.status) ||
+      (body.evidenceProvenance !== undefined &&
+        body.evidenceProvenance !== existing.evidenceProvenance))
+  )
     return {
       data: null,
       error: getError('projects/verification-provenance-invalid'),

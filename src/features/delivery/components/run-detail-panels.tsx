@@ -719,6 +719,14 @@ export function RunVerificationPanel({
                   <li key={check.id} className="pt-3 first:pt-0">
                     <p className="text-fg text-small font-medium">
                       {check.name} · {check.status}
+                      {(check as { evidenceProvenance?: string | null })
+                        .evidenceProvenance === 'external' ||
+                      (check as { kind?: string }).kind === 'github-checks' ||
+                      check.name.toLowerCase().includes('github') ? (
+                        <span className="bg-surface-muted text-fg-muted ml-2 rounded px-1.5 py-0.5 text-tiny font-medium">
+                          GitHub evidence
+                        </span>
+                      ) : null}
                     </p>
                     {check.command ? (
                       <code className="text-fg text-caption block overflow-x-auto">
@@ -761,58 +769,153 @@ export function RunVerificationPanel({
 export function RunDevelopmentPanel({
   detail,
 }: {
-  detail: Pick<DeliveryRunDetail, 'run' | 'development' | 'executions'>
+  detail: Pick<DeliveryRunDetail, 'run' | 'development' | 'executions'> & {
+    checks?: DeliveryRunDetail['checks']
+  }
 }) {
-  const { run, development, executions } = detail
+  const { run, development, executions, checks } = detail
   return (
     <div className="flex flex-col gap-4">
       <ResultRegion
         result={development}
         title="Development evidence could not be loaded"
       >
-        {(data) => (
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Development evidence" />
-            <ul className="text-fg text-small flex flex-col gap-2">
-              {data.data
-                .filter(
-                  (link) =>
-                    link.runId === run.id ||
-                    executions.data?.data.some((e) => e.id === link.executionId)
-                )
-                .map((link) => {
-                  const href = safeDevelopmentUrl(link.url)
-                  return (
-                    <li key={link.id}>
-                      {href ? (
-                        <a
-                          className={linkClass}
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {link.label ?? link.kind}
-                        </a>
+        {(data) => {
+          const runLinks = data.data.filter(
+            (link) =>
+              link.runId === run.id ||
+              executions.data?.data.some((e) => e.id === link.executionId)
+          )
+          const prLinks = runLinks.filter((l) => l.kind === 'pull-request')
+          const branchLinks = runLinks.filter((l) => l.kind === 'branch')
+
+          const repoName =
+            (prLinks[0]?.metadata?.repoFullName as string) ??
+            (branchLinks[0]?.metadata?.repoFullName as string) ??
+            (prLinks[0]?.label?.includes('#')
+              ? prLinks[0].label.split('#')[0]
+              : null)
+
+          const branchName =
+            branchLinks[0]?.label ??
+            (branchLinks[0]?.metadata?.branchName as string) ??
+            null
+
+          const checksSummary =
+            (prLinks[0]?.metadata?.checkSummary as string) ??
+            (checks?.data?.data?.length
+              ? `${checks.data.data.filter((c) => c.status === 'passed').length}/${checks.data.data.length} checks passed`
+              : null)
+
+          const mergedPr = prLinks.find((l) => l.state === 'merged')
+          const mergeStatus = mergedPr
+            ? `Merged${mergedPr.metadata?.mergeCommitSha ? ` (${String(mergedPr.metadata.mergeCommitSha).slice(0, 7)})` : ''}`
+            : prLinks[0]?.state === 'open'
+              ? 'Open'
+              : null
+
+          return (
+            <div className="flex flex-col gap-4">
+              {/* Compact Run Provenance */}
+              <ProjectsCard>
+                <ProjectsSectionHeading
+                  title="Run provenance"
+                  detail="Repository, branch, pull requests, checks, and merge state for this run."
+                />
+                <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                  <div>
+                    <span className="text-fg-muted text-tiny block">Repository</span>
+                    <span className="text-fg font-medium">
+                      {repoName ?? 'Not recorded'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-fg-muted text-tiny block">Branch</span>
+                    <span className="text-fg font-medium">
+                      {branchName ?? 'Not recorded'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-fg-muted text-tiny block">Pull requests</span>
+                    <div className="flex flex-col gap-1">
+                      {prLinks.length ? (
+                        prLinks.map((pr) => {
+                          const href = safeDevelopmentUrl(pr.url)
+                          return href ? (
+                            <a
+                              key={pr.id}
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-info inline-flex min-h-[44px] items-center gap-1 font-medium hover:underline"
+                            >
+                              <span>{pr.label ?? `#${pr.externalId}`}</span>
+                              <span className="text-fg-muted text-tiny">
+                                [{pr.state ?? 'unknown'}]
+                              </span>
+                            </a>
+                          ) : (
+                            <span key={pr.id} className="text-fg-muted min-h-[44px] flex items-center">
+                              {pr.label ?? `#${pr.externalId}`}
+                            </span>
+                          )
+                        })
                       ) : (
-                        <span>
-                          {link.label ?? link.kind} · Link unavailable
-                        </span>
+                        <span className="text-fg-muted min-h-[44px] flex items-center">None</span>
                       )}
-                      {link.state ? ` · ${link.state}` : ''}
-                      {link.executionId ? (
-                        <Link
-                          href={`/runs/executions/${link.executionId}`}
-                          className={`${linkClass} ml-3`}
-                        >
-                          Execution
-                        </Link>
-                      ) : null}
-                    </li>
-                  )
-                })}
-            </ul>
-          </ProjectsCard>
-        )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-fg-muted text-tiny block">Checks & Merge</span>
+                    <span className="text-fg font-medium block">
+                      {checksSummary ?? 'No checks'}
+                    </span>
+                    {mergeStatus ? (
+                      <span className="text-fg-muted text-tiny block">{mergeStatus}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </ProjectsCard>
+
+              {/* Development Evidence Links */}
+              <ProjectsCard>
+                <ProjectsSectionHeading title="Development evidence" />
+                <ul className="text-fg text-small flex flex-col gap-2">
+                  {runLinks.map((link) => {
+                    const href = safeDevelopmentUrl(link.url)
+                    return (
+                      <li key={link.id} className="flex min-h-[44px] items-center gap-2">
+                        {href ? (
+                          <a
+                            className={linkClass}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {link.label ?? link.kind}
+                          </a>
+                        ) : (
+                          <span>
+                            {link.label ?? link.kind} · Link unavailable
+                          </span>
+                        )}
+                        {link.state ? ` · ${link.state}` : ''}
+                        {link.executionId ? (
+                          <Link
+                            href={`/runs/executions/${link.executionId}`}
+                            className={`${linkClass} ml-3`}
+                          >
+                            Execution
+                          </Link>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </ProjectsCard>
+            </div>
+          )
+        }}
       </ResultRegion>
     </div>
   )

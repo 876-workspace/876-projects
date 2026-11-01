@@ -1,5 +1,6 @@
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { rewriteGitHubLinkUrls } from '../development-links/index.js'
+import { notifyIntegrationDisconnected } from './code.notifications.js'
 import * as repository from './code.repository.js'
 import type {
   StoredInstallationEvent,
@@ -60,19 +61,33 @@ export async function applyInstallationEvent(
       await repository.updateInstallation(installationId, grants)
       return
     case 'suspend':
+      if (installation.state === 'suspended') return
       await repository.updateInstallation(installationId, {
         ...grants,
         state: 'suspended',
         suspendedAt: BigInt(event.suspendedAt ?? nowUnixSeconds()),
       })
+      await notifyIntegrationDisconnected({
+        tenantId: installation.tenantId,
+        installationId,
+        state: 'suspended',
+        at: Number(at),
+      })
       return
     case 'deleted':
+      if (installation.state === 'removed') return
       // History, links and pull requests are kept; only provider writes stop.
       await repository.updateInstallation(installationId, {
         state: 'removed',
         removedAt: at,
       })
       await repository.disableInstallationConnections(installationId, at)
+      await notifyIntegrationDisconnected({
+        tenantId: installation.tenantId,
+        installationId,
+        state: 'removed',
+        at: Number(at),
+      })
       return
   }
 }

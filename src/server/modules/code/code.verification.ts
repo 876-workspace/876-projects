@@ -1,4 +1,7 @@
-import { isRuntimeOnlyProvenance } from '@876/projects/runtime/trust'
+import {
+  isExternalProvenance,
+  isRuntimeOnlyProvenance,
+} from '@876/projects/runtime/trust'
 import { prisma } from '../../db/index.js'
 import type { VerificationState } from './code.readiness.js'
 
@@ -14,7 +17,9 @@ export function deriveVerification(input: {
 }): VerificationState {
   if (!input.required) return 'not_required'
   const proofs = input.verifications.filter(
-    (v) => !isRuntimeOnlyProvenance(v.provenance)
+    (v) =>
+      !isRuntimeOnlyProvenance(v.provenance) &&
+      !isExternalProvenance(v.provenance)
   )
   if (
     input.criteria.includes('failed') ||

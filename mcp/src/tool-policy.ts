@@ -92,6 +92,11 @@ function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  code_pull_request_get: withAgent(read('issue.read')),
+  code_branch_name_get: withAgent(read('issue.read')),
+  github_repositories_list: withAgent(read('projects.read')),
+  code_branch_create: orchestratorWrite('issue.update', 'Issue branch'),
+  code_reconcile: orchestratorWrite('run.update', 'Pull request'),
   agent_routing_get: orchestratorRead('execution.delegate'),
   agent_routing_config: orchestratorWrite(
     'policy.manage',

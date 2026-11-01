@@ -20,6 +20,7 @@ import {
   type AutomationRuleRow,
 } from '../modules/automation/automation.serializers.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
+import { countCodeMetric } from '../platform/code-metrics.js'
 import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
 import { runProviderSideEffects } from './development-provider.js'
 import { buildDevelopmentDeps } from './development-automation.deps.js'
@@ -513,6 +514,17 @@ export async function processAutomationEvent(
     counts.succeeded += result.succeeded
     counts.failed += result.failed + (provider.failed ? 1 : 0)
     counts.skipped += result.skipped + result.shadow
+    for (const [metric, count] of [
+      ['automation.applied', result.succeeded],
+      ['automation.skipped', result.skipped + result.shadow],
+      ['automation.failed', result.failed],
+    ] as const)
+      if (count > 0)
+        countCodeMetric(metric, {
+          tenantId: event.tenantId,
+          count,
+          event: event.type,
+        })
     const finishedAt = toDbUnixSeconds(nowUnixSeconds())
     if (counts.failed > 0 && attempt < MAX_EVENT_ATTEMPTS)
       await recordEventAttempt(

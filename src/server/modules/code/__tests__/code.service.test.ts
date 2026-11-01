@@ -14,6 +14,17 @@ const mocks = vi.hoisted(() => ({
   createUserLink: vi.fn(),
   findLink: vi.fn(),
   rewrite: vi.fn(),
+  metric: vi.fn(),
+}))
+vi.mock('../code.notifications.js', () => ({
+  notifyPullRequestEvents: vi.fn(),
+  notifyIntegrationDisconnected: vi.fn(),
+}))
+vi.mock('../../../platform/code-metrics.js', () => ({
+  countCodeMetric: mocks.metric,
+}))
+vi.mock('../code.check-evidence.js', () => ({
+  recordCheckEvidence: vi.fn(),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
@@ -172,6 +183,22 @@ describe('reconcilePullRequest', () => {
       'repo1',
       [9],
       expect.objectContaining({ name: 'build', state: 'PASSING' })
+    )
+  })
+
+  it('counts reconcile.repaired only when stored state changed', async () => {
+    const stored = await mocks.detail()
+    mocks.detail.mockResolvedValue({ ...stored, updatedAt: 200n })
+    await reconcilePullRequest('org1', 'repo1', 9)
+    expect(mocks.metric).not.toHaveBeenCalled()
+
+    mocks.detail
+      .mockResolvedValueOnce(stored)
+      .mockResolvedValueOnce({ ...stored, checksState: 'FAILING' })
+    await reconcilePullRequest('org1', 'repo1', 9)
+    expect(mocks.metric).toHaveBeenCalledWith(
+      'reconcile.repaired',
+      expect.any(Object)
     )
   })
 

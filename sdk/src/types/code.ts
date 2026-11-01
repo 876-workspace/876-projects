@@ -173,3 +173,156 @@ export type MergePullRequestInput = z.infer<typeof mergePullRequestInputSchema>
 export type MergePullRequestResult = z.infer<
   typeof mergePullRequestResultSchema
 >
+
+export const githubOverviewConnectionSchema = z.object({
+  state: z.string(),
+  accountLogin: z.string().nullable(),
+  installationId: z.string().nullable(),
+  suspendedAt: z.number().nullable(),
+  removedAt: z.number().nullable(),
+  missingPermissions: z.array(z.string()),
+  missingEvents: z.array(z.string()),
+  advice: z.string().nullable(),
+})
+
+export const githubOverviewRepositorySchema = z.object({
+  repositoryId: z.string(),
+  fullName: z.string(),
+  defaultBranch: z.string().nullable(),
+  isPrivate: z.boolean().nullable(),
+  isArchived: z.boolean(),
+  enabled: z.boolean(),
+  access: z.string(),
+  projects: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      teamIds: z.array(z.string()),
+    })
+  ),
+})
+
+export const githubOverviewHealthSchema = z.object({
+  lastWebhookAt: z.number().nullable(),
+  lastReconcileAt: z.number().nullable(),
+  pendingWebhooks: z.number(),
+  recentFailures: z.array(
+    z.object({
+      eventKind: z.string(),
+      attempts: z.number(),
+      at: z.number(),
+    })
+  ),
+  missingPermissions: z.array(z.string()),
+  missingEvents: z.array(z.string()),
+})
+
+export const githubOverviewProjectOptionSchema = z.object({
+  projectId: z.string(),
+  projectName: z.string(),
+  configured: z.boolean(),
+  publicationPolicy: z.string(),
+  primaryRepositoryId: z.string().nullable(),
+  branchFormat: z.string(),
+  linkbacksEnabled: z.boolean(),
+  cancelClosesPullRequests: z.boolean(),
+  allowMergeFromProjects: z.boolean(),
+  requireVerificationForMerge: z.boolean(),
+})
+
+export const githubOverviewAutomationRuleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  trigger: z.string(),
+  mode: z.string(),
+  priority: z.number(),
+  enabled: z.boolean(),
+  scope: z.enum(['workspace', 'project', 'team']),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  teamId: z.string().nullable(),
+  targetBranch: z.string().nullable(),
+  targetBranchRegex: z.string().nullable(),
+  actions: z.array(z.string()),
+  precedenceRank: z.number(),
+  precedenceLabel: z.string(),
+})
+
+export const githubOverviewSchema = z.object({
+  object: z.literal('github-overview'),
+  connection: githubOverviewConnectionSchema,
+  repositories: z.array(githubOverviewRepositorySchema),
+  health: githubOverviewHealthSchema,
+  projectOptions: z.array(githubOverviewProjectOptionSchema),
+  automationRules: z.array(githubOverviewAutomationRuleSchema).optional().default([]),
+})
+
+export const shadowResultSchema = z.object({
+  id: z.string(),
+  ruleId: z.string(),
+  ruleName: z.string(),
+  trigger: z.string(),
+  issueId: z.string().nullable(),
+  wouldChange: z.boolean(),
+  reason: z.string(),
+  at: z.number(),
+})
+export const shadowResultListSchema = z.array(shadowResultSchema)
+
+export const projectCodeOverviewSchema = z.object({
+  object: z.literal('project-code-overview'),
+  projectId: z.string(),
+  repositories: z.array(
+    z.object({
+      repositoryId: z.string(),
+      name: z.string(),
+      fullName: z.string().nullable(),
+      defaultBranch: z.string().nullable(),
+      isPrivate: z.boolean().nullable(),
+      enabled: z.boolean(),
+      access: z.string(),
+    })
+  ),
+  activePullRequests: z.array(pullRequestSummarySchema),
+  recentMerges: z.array(pullRequestSummarySchema),
+  failingChecks: z.array(
+    z.object({
+      pullRequestId: z.string(),
+      number: z.number().int(),
+      title: z.string().nullable(),
+      repositoryName: z.string(),
+      checksFailed: z.number().int(),
+      checksTotal: z.number().int(),
+      headSha: z.string().nullable(),
+    })
+  ),
+  automationScope: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      trigger: z.string(),
+      mode: z.string(),
+      priority: z.number(),
+      scope: z.enum(['project', 'tenant']),
+    })
+  ),
+})
+
+export const githubUserLinkSchema = z.object({
+  object: z.literal('github-user-link'),
+  id: z.string(),
+  userId: z.string(),
+  githubUserId: z.string(),
+  githubLogin: z.string(),
+  createdBy: z.string(),
+  createdAt: z.number(),
+})
+export const githubUserLinkListSchema = createListSchema(githubUserLinkSchema)
+export type GitHubUserLink = z.infer<typeof githubUserLinkSchema>
+
+export type GitHubOverview = z.infer<typeof githubOverviewSchema>
+export type GitHubOverviewAutomationRule = z.infer<
+  typeof githubOverviewAutomationRuleSchema
+>
+export type ShadowResult = z.infer<typeof shadowResultSchema>
+export type ProjectCodeOverview = z.infer<typeof projectCodeOverviewSchema>

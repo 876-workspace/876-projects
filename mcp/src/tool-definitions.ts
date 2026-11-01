@@ -6,6 +6,7 @@ import { registerCoordinationTools } from './coordination-tools.js'
 import { registerInitiativeTools } from './initiative-tools.js'
 import { registerDiscussionTools } from './discussions-tools.js'
 import { registerGitHubTools } from './github-tools.js'
+import { registerCodeTools } from './code-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
@@ -352,6 +353,7 @@ export function registerProjectTools(
 ): void {
   registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
+  registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)
   registerPlanningTools(server, client, config)
   registerGoalWriteTools(server, client, config)

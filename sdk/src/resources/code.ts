@@ -8,6 +8,11 @@ import {
   type MergePullRequestInput,
   codePullRequestSchema,
   codeRepositoryListSchema,
+  githubOverviewSchema,
+  projectCodeOverviewSchema,
+  shadowResultListSchema,
+  githubUserLinkSchema,
+  githubUserLinkListSchema,
 } from '../types/code.js'
 import { z } from 'zod'
 import type { RequestOptions } from '../types.js'
@@ -94,6 +99,23 @@ export function createCodeResource(runtime: Runtime) {
         codeRepositoryListSchema
       )
     },
+    /** Stored pull request only: never calls GitHub or writes. */
+    pullRequest(
+      organizationId: string,
+      repositoryId: string,
+      number: number,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/repositories/${encodeURIComponent(repositoryId)}/pull-requests/${number}`,
+          signal: options.signal,
+        },
+        codePullRequestSchema
+      )
+    },
     /** Fetch current provider state and write it through the webhook writers. */
     reconcilePullRequest(
       organizationId: string,
@@ -145,6 +167,123 @@ export function createCodeResource(runtime: Runtime) {
           signal: options.signal,
         },
         mergePullRequestResultSchema
+      )
+    },
+    /** Complete GitHub settings overview (connection, repositories, health, options). */
+    getOverview(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/overview`,
+          signal: options.signal,
+        },
+        githubOverviewSchema
+      )
+    },
+    /** Enable or disable an active GitHub repository connection. */
+    setRepositoryEnabled(
+      organizationId: string,
+      repositoryId: string,
+      enabled: boolean,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/code/repositories/${encodeURIComponent(repositoryId)}/enabled`,
+          body: { enabled },
+          signal: options.signal,
+        },
+        z.object({ repositoryId: z.string(), enabled: z.boolean() })
+      )
+    },
+    /** Recent shadow automation results: what rules would have changed and why not. */
+    listShadowResults(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/automation/shadow-results`,
+          signal: options.signal,
+        },
+        shadowResultListSchema
+      )
+    },
+    /** Create the suggested default automation rules in shadow mode. */
+    applySuggestedRules(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/code/automation/suggested-rules`,
+          signal: options.signal,
+        },
+        z.object({ created: z.number(), existing: z.number() })
+      )
+    },
+    /** Bounded Project Code tab summary (repositories, active PRs, recent merges, failing checks). */
+    getProjectCodeOverview(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/projects/${encodeURIComponent(projectId)}/code/overview`,
+          signal: options.signal,
+        },
+        projectCodeOverviewSchema
+      )
+    },
+    listUserLinks(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/code/github-user-links`,
+          signal: options.signal,
+        },
+        githubUserLinkListSchema
+      )
+    },
+    createUserLink(
+      organizationId: string,
+      input: {
+        userId: string
+        githubUserId: string
+        githubLogin: string
+        actorUserId?: string
+      },
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/code/github-user-links`,
+          body: input,
+          signal: options.signal,
+        },
+        githubUserLinkSchema
+      )
+    },
+    deleteUserLink(
+      organizationId: string,
+      id: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'DELETE',
+          path: `${root(organizationId)}/code/github-user-links/${encodeURIComponent(id)}`,
+          signal: options.signal,
+        },
+        z.object({ id: z.string(), deleted: z.literal(true) })
       )
     },
   }

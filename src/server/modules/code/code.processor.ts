@@ -14,6 +14,7 @@ import {
   refreshLinkedIssuesFromWebhook,
   refreshLinkedPullRequestChangeSets,
 } from '../external-work-items/index.js'
+import { countCodeMetric } from '../../platform/code-metrics.js'
 import { pushEventSchema } from './code.ingress.js'
 import {
   pullRequestSnapshotSchema,
@@ -364,6 +365,13 @@ export async function processPendingWebhooks() {
       processed++
     } catch (error) {
       await repository.retryWebhook(receipt.deliveryId, receipt.attempts + 1)
+      const rateLimited =
+        error instanceof GitHubProviderError &&
+        error.code === 'projects/github-rate-limited'
+      countCodeMetric(rateLimited ? 'rate-limit.pressure' : 'webhook.failed', {
+        event: receipt.eventKind,
+        code: error instanceof GitHubProviderError ? error.code : 'internal',
+      })
       if (!(error instanceof GitHubProviderError)) throw error
     }
   }

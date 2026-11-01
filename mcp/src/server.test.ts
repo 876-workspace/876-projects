@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(187)
+    expect(toolsRes.tools.length).toBe(191)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'access_request',
@@ -137,6 +137,10 @@ describe('server', () => {
         'cycle_get',
         'cycles_list',
         'change_tour_get',
+        'code_branch_create',
+        'code_branch_name_get',
+        'code_pull_request_get',
+        'code_reconcile',
         'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
@@ -168,6 +172,7 @@ describe('server', () => {
         'github_issue_refresh',
         'github_issue_unlink',
         'github_issue_update',
+        'github_repositories_list',
         'brief_context',
         'briefs_create',
         'briefs_delete',
@@ -483,8 +488,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(187)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(187)
+    expect(toolsRes.tools.length).toBe(191)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(191)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

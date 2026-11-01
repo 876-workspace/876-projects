@@ -80,3 +80,32 @@ describe('GitHub approval is not 876 verification', () => {
     ])
   })
 })
+
+describe('GitHub check evidence', () => {
+  it('external evidence never satisfies deriveVerification', () => {
+    const passedExternal = [{ status: 'passed', provenance: 'external' }]
+    expect(
+      deriveVerification({
+        required: true,
+        criteria: [],
+        verifications: passedExternal,
+      })
+    ).toBe('pending')
+    expect(
+      deriveVerification({
+        required: true,
+        criteria: [],
+        verifications: [{ status: 'failed', provenance: 'external' }],
+      })
+    ).toBe('pending')
+  })
+  it('keys evidence by run and head sha', async () => {
+    const { checkEvidenceId } = await import('../code.check-evidence.js')
+    expect(checkEvidenceId('run_1', 'a'.repeat(40))).toBe(
+      checkEvidenceId('run_1', 'a'.repeat(40))
+    )
+    expect(checkEvidenceId('run_1', 'a'.repeat(40))).not.toBe(
+      checkEvidenceId('run_1', 'b'.repeat(40))
+    )
+  })
+})

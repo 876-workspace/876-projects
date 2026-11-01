@@ -7,6 +7,7 @@ import * as developmentLinks from '../development-links/index.js'
 import * as issues from '../issues/index.js'
 import * as runTaskService from '../run-tasks/index.js'
 import * as tenants from '../tenants/index.js'
+import { gateChecks } from './delivery.completion.js'
 import * as repository from './delivery.repository.js'
 import {
   requireDeliveryEnabled,
@@ -75,7 +76,10 @@ export async function getIssueDeliveryProjection(
       .filter((link) => link.kind === 'pull-request')
       .map((link) => ({ url: link.url, state: link.state })),
     checks: perRun.flatMap(({ checks }) =>
-      checks.map((check) => ({ name: check.name, status: check.status }))
+      gateChecks(checks).map((check) => ({
+        name: check.name,
+        status: check.status,
+      }))
     ),
     tasks: tasksResult.data.map((task) => ({
       status: task.status,

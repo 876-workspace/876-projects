@@ -1383,6 +1383,7 @@ export const notificationSchema = z.object({
   id: z.string(),
   userId: z.string(),
   kind: z.string(),
+  category: z.enum(['code', 'activity']).optional(),
   title: z.string(),
   subjectType: z.string().nullable(),
   subjectId: z.string().nullable(),

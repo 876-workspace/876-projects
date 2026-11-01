@@ -47,6 +47,7 @@ export function buildProjectTabs(
     { label: 'Time', href: `${base}/time`, overflow: true },
     { label: 'Clients', href: `${base}/clients`, overflow: true },
     { label: 'Finance', href: `${base}/finance`, overflow: true },
+    { label: 'Code', href: `${base}/code`, overflow: true },
     ...modules.map((module) => ({
       label: module.pluralName,
       href: `${base}/m/${encodeURIComponent(module.key)}`,

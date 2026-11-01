@@ -17,6 +17,8 @@ import type {
 } from './code.events.js'
 import { applyRepositoryName } from './code.lifecycle.js'
 import { derivePullRequestTriggers } from './code.triggers.js'
+import { recordCheckEvidence } from './code.check-evidence.js'
+import { notifyPullRequestEvents } from './code.notifications.js'
 import * as repository from './code.repository.js'
 
 export type PullRequestConnection = {
@@ -77,16 +79,14 @@ export async function recordPullRequest(
       draft: row.draft,
       codePullRequestId: row.id,
     })
-  if (applied && options.link !== false)
-    await emitPullRequestTriggers(
-      linkable,
-      row,
-      derivePullRequestTriggers(before, row),
-      {
-        deliveryId: options.deliveryId,
-        actor: { githubUserId: snapshot.authorGithubUserId ?? null },
-      }
-    )
+  if (applied && options.link !== false) {
+    const triggers = derivePullRequestTriggers(before, row)
+    await emitPullRequestTriggers(linkable, row, triggers, {
+      deliveryId: options.deliveryId,
+      actor: { githubUserId: snapshot.authorGithubUserId ?? null },
+    })
+    await notifyPullRequestEvents(linkable, row, triggers)
+  }
   return { row, applied }
 }
 
@@ -115,12 +115,11 @@ export async function recordReview(
     reviewId: event.review.id,
     at: event.review.submittedAt ?? nowUnixSeconds(),
   })
-  await emitPullRequestTriggers(
-    connection,
-    row,
-    derivePullRequestTriggers(row.previous, row),
-    { deliveryId: options.deliveryId }
-  )
+  const triggers = derivePullRequestTriggers(row.previous, row)
+  await emitPullRequestTriggers(connection, row, triggers, {
+    deliveryId: options.deliveryId,
+  })
+  await notifyPullRequestEvents(connection, row, triggers)
   return row
 }
 
@@ -143,13 +142,14 @@ export async function recordCheck(
       observedAt: check.observedAt ?? nowUnixSeconds(),
     }
   )
-  for (const row of rows)
-    await emitPullRequestTriggers(
-      connection,
-      row,
-      derivePullRequestTriggers(row.previous, row),
-      { deliveryId: options.deliveryId }
-    )
+  for (const row of rows) {
+    const triggers = derivePullRequestTriggers(row.previous, row)
+    await emitPullRequestTriggers(connection, row, triggers, {
+      deliveryId: options.deliveryId,
+    })
+    await notifyPullRequestEvents(connection, row, triggers)
+    await recordCheckEvidence(row)
+  }
   return rows
 }
 
