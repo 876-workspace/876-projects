@@ -12,6 +12,7 @@ describe('richDocOutline', () => {
       'Design',
       'Delivery',
       'Risks and open questions',
+      'Explanations and choices',
       'Acceptance and verification',
     ])
     expect(outline.every((item) => item.id.startsWith('rd-'))).toBe(true)
