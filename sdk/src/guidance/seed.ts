@@ -30,6 +30,46 @@ Workers with Projects access update, report and end their assigned session thems
 Inspect sessions_list(root=main session id, state="all") for the session tree and execution_reports_list(executionId=session id), then execution_report_get(report=report id) for reports. Aggregate results on the main session. A requested release or orchestration report belongs there via execution_report_submit, never issue_create, issue_comment or Docs. Complete the assigned issue only when its work is complete. Before finishing, run docs_check then docs_write once over the paths of code you changed; keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers write docs only when their brief requests it. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
   },
   {
+    slug: 'projects/planning-exhibits',
+    name: 'Visual Plan representation',
+    summary: 'Choose representations that support the claims in a plan.',
+    body: `Your planning rules decide what the plan contains and how it is organized. This guide only decides how information can be shown. Never drop, rename or reorder a required section to fit an exhibit, and never add content your rules forbid.
+
+Harness plan mode is separate from a Projects Plan. Create a Projects Plan only when asked or when your rules say to. An interactive, visual or HTML plan means a Visual Plan unless a file is explicitly requested. Plain Markdown means no exhibits.
+
+Choose the simplest representation that proves each claim:
+
+| Claim | Representation |
+| --- | --- |
+| Prose is sufficient | Prose |
+| Exact values across items | table or comparison |
+| Magnitude or ranking | chart.bar |
+| Share of a whole | chart.pie |
+| Steps, routing or dependencies | diagram.flow |
+| Implementation surface | code.file-tree |
+| A choice | decision |
+| Milestones | timeline |
+| Components and relationships | architecture |
+| Ordered implementation work | implementation-sequence |
+| Risks or assumptions | risk or assumption |
+| Acceptance or test evidence | acceptance-criteria or verification |
+| What changed | change-summary or before-after |
+| API example or exact code | api-sample or code |
+
+Do not use a chart with fewer than three values or an exhibit that repeats adjacent prose. Mark invented numbers illustrative, distinguish current from proposed state, and omit empty sections instead of padding them. Sandboxed artifacts are generated code: use them only for mechanisms no exhibit can show. Exhibits are data rendered by 876.
+
+Optional recipes: an implementation plan may use milestones, flow and risks; an option comparison may show tradeoffs; a status refresh may report only newly gathered changes. These recipes never override planning rules.
+
+If needed, become orchestrator with session_update. Read planning_capabilities_get, call plan_exhibit_describe only for chosen IDs, inspect the repository, write with dryRun: true, fix all issues, then write and give the user the page URL.
+
+Source is Markdown with JSON in typed fences, for example:
+
+\`\`\`exhibit chart.pie
+{ "segments": [{ "label": "A", "value": 1 }, { "label": "B", "value": 2 }, { "label": "C", "value": 3 }] }
+\`\`\`
+`,
+  },
+  {
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
     summary:
@@ -67,7 +107,7 @@ const cards = [
     name: 'Planning',
     summary:
       'Several issues toward one result may need a goal or a parent issue.',
-    rules: [],
+    rules: ['For Visual Plan representation, see projects/planning-exhibits.'],
   },
 ]
 
