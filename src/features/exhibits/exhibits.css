@@ -715,3 +715,36 @@
     background: #fff;
   }
 }
+.exhibit-steps-print {
+  display: none;
+}
+
+.exhibit-frame select,
+.exhibit-steps-screen button {
+  border: 1px solid var(--projects-border);
+  border-radius: 0.375rem;
+  background: var(--projects-surface);
+  color: inherit;
+  padding: 0.35rem 0.6rem;
+}
+
+.exhibit-frame table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.exhibit-frame th,
+.exhibit-frame td {
+  border-bottom: 1px solid var(--projects-border);
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+@media print {
+  .exhibit-steps-screen {
+    display: none;
+  }
+  .exhibit-steps-print {
+    display: block;
+  }
+}

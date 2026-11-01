@@ -17,6 +17,11 @@ const views: Record<
   'work.dependencies': lazy(() => import('./work-dependencies.js')),
   'pr.status': lazy(() => import('./pr-status.js')),
   'run.progress': lazy(() => import('./run-progress.js')),
+  'model.scenarios': lazy(() => import('./scenarios.js')),
+  'explainer.steps': lazy(() => import('./steps.js')),
+  'decision.tradeoffs': lazy(() => import('./tradeoffs.js')),
+  'diagram.sequence': lazy(() => import('./sequence.js')),
+  'data.schema': lazy(() => import('./data-schema.js')),
 }
 
 export default function Exhibit({

@@ -182,6 +182,11 @@ it('renders exhibits and opens chart data by keyboard', async () => {
     'work.dependencies',
     'pr.status',
     'run.progress',
+    'model.scenarios',
+    'explainer.steps',
+    'decision.tradeoffs',
+    'diagram.sequence',
+    'data.schema',
   ]) {
     expect(
       document
@@ -194,6 +199,24 @@ it('renders exhibits and opens chart data by keyboard', async () => {
   await userEvent.keyboard('{Enter}')
   expect(button.getAttribute('aria-expanded')).toBe('true')
   expect(button.parentElement?.querySelector('table')).not.toBeNull()
+  const scenario = document.querySelector(
+    '[data-exhibit="model.scenarios"]'
+  )!.nextElementSibling!
+  await expect.poll(() => scenario.querySelector('select')).not.toBeNull()
+  const select = scenario.querySelector('select')!
+  select.focus()
+  await userEvent.selectOptions(select, 'large')
+  expect(scenario.textContent).toContain('Long')
+  const steps = document.querySelector(
+    '[data-exhibit="explainer.steps"]'
+  )!.nextElementSibling!
+  await expect.poll(() => steps.querySelector('button')).not.toBeNull()
+  const next = Array.from(steps.querySelectorAll('button')).find(
+    (b) => b.textContent === 'Next'
+  )!
+  next.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(steps.textContent).toContain('Step 2 of 2')
 })
 
 it('navigates to work records by keyboard links', async () => {
