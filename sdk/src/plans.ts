@@ -424,3 +424,73 @@ export function normalizePlanTitle(title: string): string {
   }
   return normalized.length > 0 ? normalized : trimmed
 }
+
+export const planFeedbackKindSchema = z.enum(['decision', 'comment'])
+export type PlanFeedbackKind = z.infer<typeof planFeedbackKindSchema>
+
+export const planDecisionFeedbackPayloadSchema = z.strictObject({
+  optionId: z.string().trim().min(1),
+})
+export type PlanDecisionFeedbackPayload = z.infer<
+  typeof planDecisionFeedbackPayloadSchema
+>
+export const planFeedbackDecisionPayloadSchema =
+  planDecisionFeedbackPayloadSchema
+export type PlanFeedbackDecisionPayload = PlanDecisionFeedbackPayload
+
+export const planCommentFeedbackPayloadSchema = z.union([
+  z.strictObject({
+    body: z.string().trim().min(1).max(10000).optional(),
+    contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+    content: z.unknown().optional(),
+  }),
+  z.record(z.string(), z.unknown()),
+])
+export type PlanCommentFeedbackPayload = z.infer<
+  typeof planCommentFeedbackPayloadSchema
+>
+export const planFeedbackCommentPayloadSchema = planCommentFeedbackPayloadSchema
+export type PlanFeedbackCommentPayload = PlanCommentFeedbackPayload
+
+export const planFeedbackPayloadSchema = z.union([
+  planDecisionFeedbackPayloadSchema,
+  planCommentFeedbackPayloadSchema,
+])
+export type PlanFeedbackPayload = z.infer<typeof planFeedbackPayloadSchema>
+
+export const planFeedbackCreateSchema = z.strictObject({
+  revisionId: z.string().trim().min(1),
+  blockId: z.string().trim().min(1),
+  kind: planFeedbackKindSchema,
+  payload: z.unknown(),
+  authorUserId: z.string().optional(),
+})
+export type PlanFeedbackCreateInput = z.infer<typeof planFeedbackCreateSchema>
+
+export const planFeedbackResolveSchema = z.strictObject({
+  revisionId: z.string().trim().min(1),
+})
+export type PlanFeedbackResolveInput = z.infer<typeof planFeedbackResolveSchema>
+
+export const planFeedbackQuerySchema = z.strictObject({
+  revisionId: z.string().trim().min(1).optional(),
+})
+export type PlanFeedbackQuery = z.infer<typeof planFeedbackQuerySchema>
+
+export const planFeedbackSchema = z.object({
+  object: z.literal('projects.plan-feedback'),
+  id: z.string(),
+  tenantId: z.string().optional(),
+  projectId: z.string().optional(),
+  planId: z.string(),
+  revisionId: z.string(),
+  blockId: z.string(),
+  kind: planFeedbackKindSchema,
+  payload: z.unknown(),
+  authorUserId: z.string(),
+  resolvedByRevisionId: z.string().nullable().optional(),
+  createdAt: z.number().int(),
+})
+export type PlanFeedback = z.infer<typeof planFeedbackSchema>
+export const planFeedbackListSchema = createListSchema(planFeedbackSchema)
+export type PlanFeedbackList = z.infer<typeof planFeedbackListSchema>

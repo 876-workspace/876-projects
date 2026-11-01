@@ -14,6 +14,11 @@ import {
   planRevisionListSchema,
   planSchema,
   planDryRunSchema,
+  planFeedbackSchema,
+  planFeedbackListSchema,
+  type PlanFeedbackCreateInput,
+  type PlanFeedbackResolveInput,
+  type PlanFeedbackQuery,
   type PlanDryRun,
   type Plan,
   type CreatePlanInput,
@@ -279,6 +284,118 @@ export function createPlansResource(runtime: Runtime) {
         },
         planPageSummaryListSchema
       )
+    },
+    createFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      input: PlanFeedbackCreateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, planId)}/feedback`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    listFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      query: PlanFeedbackQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.revisionId) search.set('revisionId', query.revisionId)
+      const suffix = search.size > 0 ? `?${search}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, planId)}/feedback${suffix}`,
+          signal: query.signal,
+        },
+        planFeedbackListSchema
+      )
+    },
+    resolveFeedback(
+      org: string,
+      project: string,
+      feedbackId: string,
+      input: PlanFeedbackResolveInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    feedback: {
+      create(
+        org: string,
+        project: string,
+        planId: string,
+        input: PlanFeedbackCreateInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${item(org, project, planId)}/feedback`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
+      list(
+        org: string,
+        project: string,
+        planId: string,
+        query: PlanFeedbackQuery & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.revisionId) search.set('revisionId', query.revisionId)
+        const suffix = search.size > 0 ? `?${search}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${item(org, project, planId)}/feedback${suffix}`,
+            signal: query.signal,
+          },
+          planFeedbackListSchema
+        )
+      },
+      resolve(
+        org: string,
+        project: string,
+        feedbackId: string,
+        input: PlanFeedbackResolveInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
     },
   }
 }

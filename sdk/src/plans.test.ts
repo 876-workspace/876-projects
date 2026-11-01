@@ -5,6 +5,12 @@ import {
   planUpdateSchema,
   planWorkSchema,
   planSummarySchema,
+  planFeedbackKindSchema,
+  planDecisionFeedbackPayloadSchema,
+  planCommentFeedbackPayloadSchema,
+  planFeedbackCreateSchema,
+  planFeedbackResolveSchema,
+  planFeedbackSchema,
   planningCapabilities,
   normalizePlanTitle,
 } from './plans.js'
@@ -229,5 +235,58 @@ describe('planning contracts', () => {
     'Plan',
   ])('preserves genuine title %s', (title) => {
     expect(normalizePlanTitle(title)).toBe(title)
+  })
+
+  it('validates plan feedback schemas', () => {
+    expect(planFeedbackKindSchema.safeParse('decision').success).toBe(true)
+    expect(planFeedbackKindSchema.safeParse('comment').success).toBe(true)
+    expect(planFeedbackKindSchema.safeParse('review').success).toBe(false)
+
+    expect(
+      planDecisionFeedbackPayloadSchema.safeParse({ optionId: 'opt_1' }).success
+    ).toBe(true)
+    expect(
+      planDecisionFeedbackPayloadSchema.safeParse({ optionId: '' }).success
+    ).toBe(false)
+    expect(
+      planDecisionFeedbackPayloadSchema.safeParse({ wrong: 'prop' }).success
+    ).toBe(false)
+
+    expect(
+      planCommentFeedbackPayloadSchema.safeParse({
+        contentFormat: 'richdoc',
+        content: { schema: '876.richdoc', version: 1, blocks: [] },
+      }).success
+    ).toBe(true)
+
+    expect(
+      planFeedbackCreateSchema.safeParse({
+        revisionId: 'wrv_1',
+        blockId: 'blk_1',
+        kind: 'decision',
+        payload: { optionId: 'opt_1' },
+      }).success
+    ).toBe(true)
+
+    expect(
+      planFeedbackResolveSchema.safeParse({ revisionId: 'wrv_2' }).success
+    ).toBe(true)
+    expect(
+      planFeedbackResolveSchema.safeParse({ revisionId: '' }).success
+    ).toBe(false)
+
+    expect(
+      planFeedbackSchema.safeParse({
+        object: 'projects.plan-feedback',
+        id: 'pfb_1',
+        planId: 'plan_1',
+        revisionId: 'wrv_1',
+        blockId: 'blk_1',
+        kind: 'decision',
+        payload: { optionId: 'opt_1' },
+        authorUserId: 'usr_1',
+        createdAt: 1700000000,
+      }).success
+    ).toBe(true)
   })
 })

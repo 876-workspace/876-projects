@@ -9,6 +9,8 @@ import {
   planListSchema,
   planRevisionListSchema,
   planSchema,
+  planFeedbackSchema,
+  planFeedbackListSchema,
 } from '../plans.js'
 
 const resource = createPlansResource(
@@ -159,6 +161,90 @@ describe('Plan transport', () => {
         signal: undefined,
       },
       planRevisionListSchema
+    )
+  })
+  it('creates, lists and resolves plan feedback', async () => {
+    const feedbackInput = {
+      revisionId: 'wrv_1',
+      blockId: 'blk_1',
+      kind: 'decision' as const,
+      payload: { optionId: 'opt_a' },
+    }
+    await resource.createFeedback('org_1', 'prj_1', 'plan_1', feedbackInput)
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/feedback',
+        body: feedbackInput,
+        signal: undefined,
+      },
+      planFeedbackSchema
+    )
+
+    await resource.listFeedback('org_1', 'prj_1', 'plan_1', {
+      revisionId: 'wrv_1',
+    })
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/feedback?revisionId=wrv_1',
+        signal: undefined,
+      },
+      planFeedbackListSchema
+    )
+
+    await resource.resolveFeedback('org_1', 'prj_1', 'pfb_1', {
+      revisionId: 'wrv_2',
+    })
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/feedback/pfb_1/resolve',
+        body: { revisionId: 'wrv_2' },
+        signal: undefined,
+      },
+      planFeedbackSchema
+    )
+
+    // Test nested feedback object
+    await resource.feedback.create('org_1', 'prj_1', 'plan_1', feedbackInput)
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/feedback',
+        body: feedbackInput,
+        signal: undefined,
+      },
+      planFeedbackSchema
+    )
+
+    await resource.feedback.list('org_1', 'prj_1', 'plan_1')
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1/feedback',
+        signal: undefined,
+      },
+      planFeedbackListSchema
+    )
+
+    await resource.feedback.resolve('org_1', 'prj_1', 'pfb_1', {
+      revisionId: 'wrv_2',
+    })
+    expect(mock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/plans/feedback/pfb_1/resolve',
+        body: { revisionId: 'wrv_2' },
+        signal: undefined,
+      },
+      planFeedbackSchema
     )
   })
 })
