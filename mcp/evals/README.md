@@ -1,7 +1,7 @@
 # Projects vocabulary agent evals
 
 Provider-neutral graded scenarios for the generated Projects vocabulary
-instructions (`agentVocabularyBlock`, vocabulary v4). Root pastes the
+instructions (`agentVocabularyBlock`, vocabulary v5). Root pastes the
 read-only eval prompt into two CLI harnesses (Muse, OpenCode) and grades the
 returned JSON answers against the rubric in `vocabulary-cases.json`.
 
