@@ -165,7 +165,8 @@ vi.mock('../_components/project-breadcrumb.js', () => ({
   ProjectBreadcrumb: () => <div>Breadcrumb</div>,
 }))
 
-const { default: ProjectCodePage, ProjectCodeData } = await import('./page.js')
+const { default: ProjectCodePage } = await import('./page.js')
+const { ProjectCodeData } = await import('./_components/project-code-data.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -186,7 +187,9 @@ describe('ProjectCodePage', () => {
     expect(screen.getAllByText(/active/i).length).toBeGreaterThan(0)
     expect(screen.getByText(/feat: add overview tabs/i)).toBeInTheDocument()
     expect(screen.getByText(/#99 feat: initial setup/i)).toBeInTheDocument()
-    expect(screen.getByText('Move to In progress on PR open')).toBeInTheDocument()
+    expect(
+      screen.getByText('Move to In progress on PR open')
+    ).toBeInTheDocument()
     expect(screen.getByText(/shadow/i)).toBeInTheDocument()
   })
 })

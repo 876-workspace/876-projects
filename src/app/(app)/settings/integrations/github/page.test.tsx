@@ -28,7 +28,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }))
 
-const { default: Page, GitHubIntegrationData } = await import('./page.js')
+const { default: Page } = await import('./page.js')
+const { GitHubIntegrationData } =
+  await import('./_components/github-integration-data.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -89,7 +91,9 @@ describe('Settings GitHub Integration Page', () => {
     render(content)
 
     expect(mocks.getOverview).toHaveBeenCalledWith('org_1')
-    expect(screen.getByRole('region', { name: 'Connection' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Connection' })
+    ).toBeInTheDocument()
     expect(screen.getByText(/acme-org/)).toBeInTheDocument()
   })
 })
