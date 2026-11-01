@@ -11,6 +11,7 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { recordEntityEvent } from '../projects/project-activity.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import {
@@ -300,6 +301,18 @@ export async function createNumberedRun(
         },
       })
     }
+    await recordEntityEvent(tx, {
+      tenantId: run.tenantId,
+      entityType: 'run',
+      entityId: run.id,
+      actor: run.createdByUserId
+        ? { type: 'user', id: run.createdByUserId }
+        : { type: 'system', id: null },
+      createdAt: run.createdAt,
+      type: 'created',
+      to: run.status,
+      metadata: { number: run.number },
+    })
     return run
   }
   const row = transaction
@@ -378,10 +391,24 @@ export async function updateRun(
         },
       })
     }
-    return tx.run.update({
+    const updated = await tx.run.update({
       where: { tenantId, id },
       data: fields,
     })
+    if (updated.status !== run.status)
+      await recordEntityEvent(tx, {
+        tenantId,
+        entityType: 'run',
+        entityId: id,
+        actor: executionId
+          ? { type: 'agent', id: executionId }
+          : { type: 'system', id: null },
+        createdAt: params.updatedAt,
+        type: 'status_changed',
+        from: run.status,
+        to: updated.status,
+      })
+    return updated
   })
 }
 

@@ -3,16 +3,10 @@ import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 
 export type DocReadinessState =
-  | 'current'
-  | 'needs-update'
-  | 'missing'
-  | 'under-review'
+  'current' | 'needs-update' | 'missing' | 'under-review'
 
 export type DocReadinessFriendlyLabel =
-  | 'Current'
-  | 'Needs update'
-  | 'Missing'
-  | 'Under review'
+  'Current' | 'Needs update' | 'Missing' | 'Under review'
 
 export type DocProvenance = {
   plan: { id: string; title: string } | null
@@ -43,6 +37,8 @@ export type ProjectDocsReadinessData = {
     underReview: number
     pendingTotal: number
   }
+  /** True when counts exceed the rows shown. Counts never come from rows. */
+  truncated: boolean
   rows: ProjectDocReadinessRow[]
   byReadiness: {
     current: ProjectDocReadinessRow[]
@@ -51,6 +47,9 @@ export type ProjectDocsReadinessData = {
     underReview: ProjectDocReadinessRow[]
   }
 }
+
+/** Rows shown per source; counts are computed over the full scope. */
+export const PROJECT_DOCS_ROW_LIMIT = 250
 
 export function toFriendlyDocReadiness(
   state: DocReadinessState
@@ -89,23 +88,35 @@ export async function getProjectDocsReadiness(
     return { data: null, error: getError('projects/project-not-found') }
   }
 
-  const [obligations, pages] = await Promise.all([
+  const pageScope = {
+    tenantId,
+    projectId,
+    lifecycle: 'active',
+    unitKind: { not: null },
+  }
+  const obligationScope = {
+    tenantId,
+    projectId,
+    status: { in: ['fulfilled', 'pending', 'rejected'] },
+  }
+  const [pageGroups, obligationGroups, obligations, pages] = await Promise.all([
+    prisma.docsPage.groupBy({
+      by: ['unitStatus'],
+      where: pageScope,
+      _count: { _all: true },
+    }),
+    prisma.reconciliationObligation.groupBy({
+      by: ['status'],
+      where: obligationScope,
+      _count: { _all: true },
+    }),
     prisma.reconciliationObligation.findMany({
-      where: {
-        tenantId,
-        projectId,
-        status: { in: ['fulfilled', 'pending', 'rejected'] },
-      },
+      where: obligationScope,
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: 250,
+      take: PROJECT_DOCS_ROW_LIMIT,
     }),
     prisma.docsPage.findMany({
-      where: {
-        tenantId,
-        projectId,
-        lifecycle: 'active',
-        unitKind: { not: null },
-      },
+      where: pageScope,
       include: {
         entity: {
           select: { id: true, key: true, name: true },
@@ -131,7 +142,7 @@ export async function getProjectDocsReadiness(
         },
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: 250,
+      take: PROJECT_DOCS_ROW_LIMIT,
     }),
   ])
 
@@ -164,7 +175,14 @@ export async function getProjectDocsReadiness(
             title: true,
             issueId: true,
             planId: true,
-            issue: { select: { id: true, identifier: true, title: true } },
+            issue: {
+              select: {
+                id: true,
+                identifier: true,
+                title: true,
+                deletedAt: true,
+              },
+            },
             plan: { select: { id: true, title: true } },
             executions: {
               orderBy: { createdAt: 'desc' },
@@ -200,7 +218,8 @@ export async function getProjectDocsReadiness(
   const planById = new Map(directPlans.map((p) => [p.id, p]))
 
   for (const r of runs) {
-    if (r.issue) issueById.set(r.issue.id, r.issue)
+    if (r.issue && r.issue.deletedAt === null)
+      issueById.set(r.issue.id, r.issue)
     if (r.plan) planById.set(r.plan.id, r.plan)
   }
 
@@ -214,7 +233,9 @@ export async function getProjectDocsReadiness(
     const latestRevision = page.revisions[0] ?? null
 
     const resolvedRunId = runLink?.targetId ?? latestRevision?.runId ?? null
-    const runRecord = resolvedRunId ? (runById.get(resolvedRunId) ?? null) : null
+    const runRecord = resolvedRunId
+      ? (runById.get(resolvedRunId) ?? null)
+      : null
 
     const resolvedIssueId = issueLink?.targetId ?? runRecord?.issueId ?? null
     const issueRecord = resolvedIssueId
@@ -285,7 +306,9 @@ export async function getProjectDocsReadiness(
     const readiness: DocReadinessState =
       ob.status === 'fulfilled' ? 'current' : 'needs-update'
     const runRecord = runById.get(ob.runId) ?? null
-    const issueRecord = runRecord?.issue ?? null
+    const issueRecord = runRecord?.issue
+      ? (issueById.get(runRecord.issue.id) ?? null)
+      : null
     const planRecord = runRecord?.plan ?? null
 
     let reportRecord: DocProvenance['report'] = null
@@ -342,16 +365,29 @@ export async function getProjectDocsReadiness(
   const missing = rows.filter((r) => r.readiness === 'missing')
   const underReview = rows.filter((r) => r.readiness === 'under-review')
 
+  const totals = { current: 0, needsUpdate: 0, missing: 0, underReview: 0 }
+  const bucketKey = {
+    current: 'current',
+    'needs-update': 'needsUpdate',
+    missing: 'missing',
+    'under-review': 'underReview',
+  } as const
+  for (const group of pageGroups)
+    totals[bucketKey[classifyUnitReadiness(group.unitStatus)]] +=
+      group._count._all
+  for (const group of obligationGroups)
+    totals[group.status === 'fulfilled' ? 'current' : 'needsUpdate'] +=
+      group._count._all
+  const scoped =
+    totals.current + totals.needsUpdate + totals.missing + totals.underReview
+
   return {
     data: {
       counts: {
-        current: current.length,
-        needsUpdate: needsUpdate.length,
-        missing: missing.length,
-        underReview: underReview.length,
-        pendingTotal:
-          needsUpdate.length + missing.length + underReview.length,
+        ...totals,
+        pendingTotal: totals.needsUpdate + totals.missing + totals.underReview,
       },
+      truncated: rows.length < scoped,
       rows,
       byReadiness: {
         current,

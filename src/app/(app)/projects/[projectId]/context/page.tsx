@@ -54,22 +54,18 @@ export default async function ProjectContextPage({
     )
   }
 
-  const pinnedTargetIds = new Set(
+  const pinIdByEntity = new Map(
     (pinsResult.data?.data ?? [])
-      .filter((p) => p.kind === 'internal' && (p.target?.type as string) === 'software-entity')
-      .map((p) => p.target!.id)
+      .filter(
+        (pin) =>
+          pin.kind === 'internal' && pin.target?.type === 'software-entity'
+      )
+      .map((pin) => [pin.target!.id, pin.id] as const)
   )
 
-  const entityList = entitiesResult.data?.data ?? []
-  const detailedEntities: EntityWithDetail[] = await Promise.all(
-    entityList.map(async (entity) => {
-      const detailResult = await projects.software.detail(orgId, projectId, entity.id)
-      return {
-        entity,
-        detail: detailResult.data ?? undefined,
-        isPinned: pinnedTargetIds.has(entity.id),
-      }
-    })
+  // Details load on expand in the browser; the page makes no per-entity call.
+  const entities: EntityWithDetail[] = (entitiesResult.data?.data ?? []).map(
+    (entity) => ({ entity, pinId: pinIdByEntity.get(entity.id) ?? null })
   )
 
   const sources = (sourcesResult.data ?? []).map((entry) => ({
@@ -91,7 +87,7 @@ export default async function ProjectContextPage({
       <div className="mt-4">
         <ProjectContextView
           projectId={projectId}
-          entities={detailedEntities}
+          entities={entities}
           sources={sources}
           canEdit={canAccess(access, 'projects.edit')}
         />

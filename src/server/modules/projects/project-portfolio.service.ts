@@ -42,9 +42,14 @@ export type PortfolioListResult = {
   availableTeams: { id: string; key: string; name: string }[]
   availableCustomers: string[]
   appliedFilters: ProjectViewFilter
+  /** True when matching Projects may exist beyond `items`; use `nextCursor`. */
+  truncated: boolean
+  nextCursor: string | null
 }
 
-const PORTFOLIO_MAX_PROJECTS = 250
+/** Projects returned per page, candidates read per batch, and scan ceiling. */
+export const PORTFOLIO_PAGE_LIMIT = 250
+const PORTFOLIO_SCAN_CEILING = 1000
 
 export function parsePortfolioFilters(
   raw: Partial<ProjectViewFilter> | Record<string, unknown> | undefined
@@ -81,7 +86,8 @@ export function parsePortfolioFilters(
  */
 export async function listPortfolioProjects(
   organizationId: string,
-  rawFilters?: Partial<ProjectViewFilter> | Record<string, unknown>
+  rawFilters?: Partial<ProjectViewFilter> | Record<string, unknown>,
+  options: { cursor?: string } = {}
 ): Promise<
   | { data: PortfolioListResult; error: null }
   | { data: null; error: ProjectsError }
@@ -104,7 +110,11 @@ export async function listPortfolioProjects(
     archivedAt: null,
   }
 
-  if (filters.status && filters.status.length > 0 && !filters.status.includes('all')) {
+  if (
+    filters.status &&
+    filters.status.length > 0 &&
+    !filters.status.includes('all')
+  ) {
     where.status = { in: filters.status }
   }
 
@@ -121,10 +131,13 @@ export async function listPortfolioProjects(
   }
 
   if (filters.teamId && filters.teamId.length > 0) {
+    // Only open Teams can be filtered on, so a private Team's Projects are
+    // never revealed by passing its id.
     where.teams = {
       some: {
         tenantId,
         teamId: { in: filters.teamId },
+        team: { is: { accessMode: 'open' } },
       },
     }
   }
@@ -175,33 +188,99 @@ export async function listPortfolioProjects(
     }
   }
 
-  const [projectRows, allOpenTeams] = await Promise.all([
-    prisma.project.findMany({
+  const allOpenTeams = await prisma.team.findMany({
+    where: { tenantId, accessMode: 'open', retiredAt: null },
+    select: { id: true, key: true, name: true },
+    orderBy: { name: 'asc' },
+    take: 100,
+  })
+
+  // Roll-up filters need progress, so candidates are paged: read a batch,
+  // evaluate it, and keep reading until the page is full, candidates run out,
+  // or the scan ceiling is hit. `truncated` says whether more may exist.
+  const hasRollupFilter =
+    filters.maxUpdateAgeDays !== undefined ||
+    filters.blocked !== undefined ||
+    filters.activeRun !== undefined ||
+    filters.failedRun !== undefined ||
+    filters.verificationPending !== undefined ||
+    filters.docsPending !== undefined
+  const parsedCursor = Number.parseInt(options.cursor ?? '0', 10)
+  let offset =
+    Number.isInteger(parsedCursor) && parsedCursor > 0 ? parsedCursor : 0
+  let scanned = 0
+  let more = false
+  const items: PortfolioProjectItem[] = []
+  const availableCustomersSet = new Set<string>()
+
+  while (items.length < PORTFOLIO_PAGE_LIMIT) {
+    const batchSize = hasRollupFilter
+      ? PORTFOLIO_PAGE_LIMIT
+      : PORTFOLIO_PAGE_LIMIT - items.length
+    const fetched = await prisma.project.findMany({
       where,
       include: { _count: { select: { members: true } } },
       orderBy: [{ position: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
-      take: PORTFOLIO_MAX_PROJECTS,
-    }),
-    prisma.team.findMany({
-      where: { tenantId, accessMode: 'open', retiredAt: null },
-      select: { id: true, key: true, name: true },
-      orderBy: { name: 'asc' },
-      take: 100,
-    }),
-  ])
+      skip: offset,
+      take: batchSize + 1,
+    })
+    const projectRows = fetched.slice(0, batchSize)
+    more = fetched.length > batchSize
+    if (projectRows.length === 0) break
 
-  if (projectRows.length === 0) {
-    return {
-      data: {
-        items: [],
-        availableTeams: allOpenTeams,
-        availableCustomers: [],
-        appliedFilters: filters,
-      },
-      error: null,
+    const batch = await evaluatePortfolioBatch(
+      tenantId,
+      projectRows,
+      filters,
+      nowSec,
+      PORTFOLIO_PAGE_LIMIT - items.length
+    )
+    for (const customer of batch.customers) availableCustomersSet.add(customer)
+    items.push(...batch.items)
+    offset += batch.consumed
+    scanned += batch.consumed
+    if (batch.consumed < projectRows.length) {
+      // The page filled inside this batch; the rest is still unread.
+      more = true
+      break
     }
+    if (!more) break
+    if (scanned >= PORTFOLIO_SCAN_CEILING) break
   }
 
+  return {
+    data: {
+      items,
+      availableTeams: allOpenTeams,
+      availableCustomers: [...availableCustomersSet].sort(),
+      appliedFilters: filters,
+      truncated: more,
+      nextCursor: more ? String(offset) : null,
+    },
+    error: null,
+  }
+}
+
+type ProjectRowWithCount = Prisma.ProjectGetPayload<{
+  include: { _count: { select: { members: true } } }
+}>
+
+/**
+ * Bulk evaluation of one candidate batch: fixed query count regardless of
+ * batch size. Returns the matching items (at most `room`) and how many
+ * candidates were consumed, so the caller can resume exactly after them.
+ */
+async function evaluatePortfolioBatch(
+  tenantId: string,
+  projectRows: ProjectRowWithCount[],
+  filters: ProjectViewFilter,
+  nowSec: number,
+  room: number
+): Promise<{
+  items: PortfolioProjectItem[]
+  consumed: number
+  customers: string[]
+}> {
   const projectIds = projectRows.map((r) => r.id)
   const sampleBlockedWhere = openBlockedProjectIssuesWhere(
     tenantId,
@@ -294,12 +373,15 @@ export async function listPortfolioProjects(
     }
   }
 
-  const availableCustomersSet = new Set<string>()
+  const customers = new Set<string>()
   const items: PortfolioProjectItem[] = []
+  let consumed = 0
 
   for (const row of projectRows) {
+    if (items.length >= room) break
+    consumed += 1
     if (row.customerId) {
-      availableCustomersSet.add(row.customerId)
+      customers.add(row.customerId)
     }
     const serialized = serializeProject(
       row,
@@ -369,13 +451,5 @@ export async function listPortfolioProjects(
     })
   }
 
-  return {
-    data: {
-      items,
-      availableTeams: allOpenTeams,
-      availableCustomers: [...availableCustomersSet].sort(),
-      appliedFilters: filters,
-    },
-    error: null,
-  }
+  return { items, consumed, customers: [...customers] }
 }

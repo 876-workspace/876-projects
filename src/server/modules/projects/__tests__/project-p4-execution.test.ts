@@ -15,6 +15,7 @@ const mockPrisma = vi.hoisted(() => ({
     groupBy: vi.fn(),
   },
   docsPage: {
+    groupBy: vi.fn(),
     findMany: vi.fn(),
     findFirst: vi.fn(),
   },
@@ -198,6 +199,22 @@ describe('P4 Project Execution Services', () => {
           return { rows: filtered, total: filtered.length }
         }
       )
+      mockPrisma.docsPage.groupBy.mockResolvedValue([
+        { unitStatus: 'verified', _count: { _all: 1 } },
+        { unitStatus: 'stale', _count: { _all: 1 } },
+        { unitStatus: 'stub', _count: { _all: 1 } },
+      ])
+      mockPrisma.reconciliationObligation.groupBy.mockImplementation(
+        async () => {
+          const counts = new Map<string, number>()
+          for (const o of obligations)
+            counts.set(o.status, (counts.get(o.status) ?? 0) + 1)
+          return [...counts].map(([status, n]) => ({
+            status,
+            _count: { _all: n },
+          }))
+        }
+      )
       mockPrisma.docsPage.findMany.mockResolvedValue([
         {
           id: 'doc_1',
@@ -329,6 +346,11 @@ describe('P4 Project Execution Services', () => {
       ])
       mockPrisma.run.findMany.mockResolvedValue([
         { id: 'run_1', number: 7, title: 'Run Seven' },
+      ])
+      mockPrisma.$queryRaw.mockResolvedValueOnce([
+        { id: 'act_3' },
+        { id: 'act_2' },
+        { id: 'act_1' },
       ])
       mockPrisma.activityEvent.findMany.mockResolvedValue([
         {

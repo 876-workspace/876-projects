@@ -11,7 +11,6 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectRunsView } from '@/features/projects/runs/project-runs-view'
-import { getProjectRunsRollup } from '@/server/modules/projects/project-runs.service'
 
 export async function generateMetadata({
   params,
@@ -52,12 +51,9 @@ export default async function ProjectRunsPage({
     )
   }
 
-  // Tenant ID from retrieved project
-  const tenantId = (projectResult.data as any).tenantId ?? orgId
-
-  const rollup = await getProjectRunsRollup(tenantId, projectResult.data.id, {
-    teamId: search.team,
-    issueId: search.issue,
+  const rollup = await projects.projects.runs(orgId, projectResult.data.id, {
+    team: search.team,
+    issue: search.issue,
     agent: search.agent,
   })
 

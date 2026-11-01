@@ -9,6 +9,8 @@ const { tenantsMod, projectsMod, portalMod, repository } = vi.hoisted(() => ({
     createResourcePin: vi.fn(),
     retrieveSavedView: vi.fn(),
     createSavedView: vi.fn(),
+    nextSavedViewPosition: vi.fn(async () => 0),
+    moveSavedView: vi.fn(),
     updateSavedView: vi.fn(),
     deleteSavedView: vi.fn(),
     listSavedViews: vi.fn(),

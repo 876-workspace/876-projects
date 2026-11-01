@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProjectVerificationView } from './project-verification-view.js'
-import type { ProjectVerificationData } from '@/server/modules/projects/project-verification.service'
+import type { ProjectVerificationData } from '@876/projects'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -11,6 +11,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 const MOCK_DATA: ProjectVerificationData = {
+  object: 'projects.project-verification',
+  truncated: false,
   counts: {
     verified: 2,
     pending: 1,
@@ -42,6 +44,7 @@ const MOCK_DATA: ProjectVerificationData = {
         status: 'completed',
       },
       check: null,
+      runTrace: 'approximate',
       updatedAt: 1700000000,
     },
     {
@@ -70,6 +73,7 @@ const MOCK_DATA: ProjectVerificationData = {
         command: 'pnpm test:auth',
         durationMs: 3400,
       },
+      runTrace: 'exact',
       updatedAt: 1700000000,
     },
   ],
@@ -99,6 +103,7 @@ const MOCK_DATA: ProjectVerificationData = {
           status: 'completed',
         },
         check: null,
+        runTrace: 'approximate',
         updatedAt: 1700000000,
       },
     ],
@@ -130,6 +135,7 @@ const MOCK_DATA: ProjectVerificationData = {
           command: 'pnpm test:auth',
           durationMs: 3400,
         },
+        runTrace: 'exact',
         updatedAt: 1700000000,
       },
     ],
@@ -154,7 +160,9 @@ describe('ProjectVerificationView', () => {
     // Trace elements
     expect(screen.getAllByText('AUTH-101').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Run #12/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(
+      0
+    )
   })
 
   it('filters rows when tab is switched', () => {
@@ -165,15 +173,26 @@ describe('ProjectVerificationView', () => {
     expect(
       screen.getByText('Must support OAuth2 refresh tokens')
     ).toBeInTheDocument()
-    expect(
-      screen.queryByText('Jest auth test suite')
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Jest auth test suite')).not.toBeInTheDocument()
 
     // Switch to Failed tab
     fireEvent.click(screen.getByRole('button', { name: /Failed/ }))
-    expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(
+      0
+    )
     expect(
       screen.queryByText('Must support OAuth2 refresh tokens')
     ).not.toBeInTheDocument()
+  })
+
+  it('says when rows are truncated and that criterion Runs are approximate', () => {
+    render(
+      <ProjectVerificationView
+        projectId="proj_1"
+        data={{ ...MOCK_DATA, truncated: true }}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(/Counts cover every/)
+    expect(screen.getByText(/approximate trace/)).toBeInTheDocument()
   })
 })

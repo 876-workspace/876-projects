@@ -49,4 +49,13 @@ describe('buildProjectTabs', () => {
       href: '/projects/p1/verification',
     })
   })
+
+  it('hides Runs and Verification when the delivery module is off', () => {
+    const labels = buildProjectTabs('p1', [], { delivery: false }).map(
+      (tab) => tab.label
+    )
+    expect(labels).not.toContain('Runs')
+    expect(labels).not.toContain('Verification')
+    expect(labels).toContain('Docs')
+  })
 })

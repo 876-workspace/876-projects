@@ -128,13 +128,19 @@ async function progressChunk(
       }),
       prisma.run.groupBy({
         by: ['projectId', 'status'],
-        where: { tenantId, projectId: { in: projectIds } },
+        // Runs of deleted Issues are out of scope, like the Issues themselves.
+        where: {
+          tenantId,
+          projectId: { in: projectIds },
+          issue: { is: { deletedAt: null } },
+        },
         _count: { _all: true },
       }),
       prisma.$queryRaw<EvidenceRow[]>`
         SELECT r.project_id, v.status, count(*)::int AS n
         FROM projects_verifications v
         JOIN projects_runs r ON r.id = v.run_id
+        JOIN projects_issues ri ON ri.id = r.issue_id AND ri.deleted_at IS NULL
         WHERE v.tenant_id = ${tenantId}
           AND r.tenant_id = ${tenantId}
           AND r.project_id = ANY(${projectIds}::text[])
@@ -170,7 +176,7 @@ async function progressChunk(
     if (!target) continue
     const bucket = workBucket(category.get(row.workflowStateId))
     const n = row._count._all
-    const estimate = row._sum?.estimate ?? 0
+    const estimate = row._sum.estimate ?? 0
     target.work[bucket] += n
     if (bucket === 'canceled') continue
     target.work.total += n
@@ -357,7 +363,12 @@ export async function getProjectProgressDrilldown(
     const statuses = bucket
       ? RUN_BUCKET_STATUSES[bucket as keyof typeof RUN_BUCKET_STATUSES]
       : Object.values(RUN_BUCKET_STATUSES).flat()
-    const where = { tenantId, projectId, status: { in: [...statuses] } }
+    const where = {
+      tenantId,
+      projectId,
+      status: { in: [...statuses] },
+      issue: { is: { deletedAt: null } },
+    }
     const [rows, total] = await Promise.all([
       prisma.run.findMany({
         where,
@@ -391,7 +402,14 @@ export async function getProjectProgressDrilldown(
     const checkWhere: Prisma.VerificationWhereInput = {
       tenantId,
       status: { in: [...statuses] },
-      run: { is: { tenantId, projectId, status: { not: 'canceled' } } },
+      run: {
+        is: {
+          tenantId,
+          projectId,
+          status: { not: 'canceled' },
+          issue: { is: { deletedAt: null } },
+        },
+      },
     }
     const criterionWhere: Prisma.IssueAcceptanceCriterionWhereInput = {
       tenantId,
@@ -475,10 +493,8 @@ export async function getProjectProgressDrilldown(
       prisma.reconciliationObligation.count({ where: obligationWhere }),
       listActiveUnits(tenantId, projectId, pageUnit, take),
     ])
-    const pages = Array.isArray(units) ? units : (units?.rows ?? [])
-    count =
-      obligationTotal +
-      (Array.isArray(units) ? units.length : (units?.total ?? 0))
+    const pages = units.rows
+    count = obligationTotal + units.total
     items = [
       ...obligations.map((row): ProgressDrilldownItem => ({
         kind: 'reconciliation-obligation',

@@ -5,10 +5,12 @@ const mockPrisma = vi.hoisted(() => ({
     findFirst: vi.fn(),
   },
   issueAcceptanceCriterion: {
+    groupBy: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
   },
   verification: {
+    groupBy: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
   },
@@ -192,6 +194,17 @@ describe('getProjectVerificationRollup', () => {
       }
     )
 
+    const grouped = (rows: Array<{ status: string }>) => async () => {
+      const counts = new Map<string, number>()
+      for (const row of rows)
+        counts.set(row.status, (counts.get(row.status) ?? 0) + 1)
+      return [...counts].map(([status, n]) => ({ status, _count: { _all: n } }))
+    }
+    mockPrisma.issueAcceptanceCriterion.groupBy.mockImplementation(
+      grouped(mockCriteria)
+    )
+    mockPrisma.verification.groupBy.mockImplementation(grouped(mockChecks))
+
     mockPrisma.verification.findMany.mockImplementation(async (args: any) => {
       const statuses = args?.where?.status?.in
       if (statuses) {
@@ -214,9 +227,24 @@ describe('getProjectVerificationRollup', () => {
     // Query drilldown for each bucket
     const [drilldownVerified, drilldownPending, drilldownFailed] =
       await Promise.all([
-        getProjectProgressDrilldown(tenantId, projectId, 'verification', 'verified'),
-        getProjectProgressDrilldown(tenantId, projectId, 'verification', 'pending'),
-        getProjectProgressDrilldown(tenantId, projectId, 'verification', 'failed'),
+        getProjectProgressDrilldown(
+          tenantId,
+          projectId,
+          'verification',
+          'verified'
+        ),
+        getProjectProgressDrilldown(
+          tenantId,
+          projectId,
+          'verification',
+          'pending'
+        ),
+        getProjectProgressDrilldown(
+          tenantId,
+          projectId,
+          'verification',
+          'failed'
+        ),
       ])
 
     // Verified: 2 criteria (passed + waived) + 1 check (passed) = 3

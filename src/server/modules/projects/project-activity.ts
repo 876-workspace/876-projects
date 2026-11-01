@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -63,6 +63,44 @@ export async function recordProjectEvents(
       },
       createdAt: params.createdAt,
     })),
+  })
+}
+
+/**
+ * Appends Plan or Run events to the canonical `ActivityEvent` log inside the
+ * caller's transaction, so the mutation and its event commit together. The
+ * Project activity union reads these rows by entity id.
+ */
+export async function recordEntityEvent(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string
+    entityType: 'plan' | 'run'
+    entityId: string
+    actor: ProjectActor
+    createdAt: bigint
+    type: string
+    from?: string | null
+    to?: string | null
+    metadata?: Record<string, string | number | boolean | null>
+  }
+): Promise<void> {
+  await tx.activityEvent.create({
+    data: {
+      id: generateId('activityEvent'),
+      tenantId: params.tenantId,
+      actorType: params.actor.type,
+      actorId: params.actor.id,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      eventType: `${params.entityType}.${params.type}`,
+      metadata: {
+        ...params.metadata,
+        from: params.from?.slice(0, 500) ?? null,
+        to: params.to?.slice(0, 500) ?? null,
+      },
+      createdAt: params.createdAt,
+    },
   })
 }
 
@@ -193,13 +231,14 @@ export function normalizeActivityActorKind(
   return 'system'
 }
 
-const ENTITY_ID_CAP = 500
-
 /**
  * Union of canonical events through a bounded cursor query over `ActivityEvent`
- * for a Project and its Issues, Plans, and Runs. Uses the composite index
+ * for a Project and its Issues, Plans, and Runs. Membership is decided in SQL
+ * by sub-selecting on `project_id`, so events for old entities are never lost
+ * to a cap on entity ids. Uses the composite index
  * `projects_activity_entity_cursor_idx (tenant_id, entity_type, entity_id, created_at, id)`
- * with no copied rows.
+ * with no copied rows. History is kept for archived and deleted entities: the
+ * feed is an audit trail, so it is not filtered by `deletedAt` or `archivedAt`.
  */
 export async function listProjectActivityUnion(
   tenantId: string,
@@ -221,81 +260,69 @@ export async function listProjectActivityUnion(
   const bound = options.cursor
     ? decodeProjectActivityCursor(options.cursor)
     : null
+  const cursorSql = bound
+    ? Prisma.sql`AND (e.created_at < ${bound.createdAt} OR (e.created_at = ${bound.createdAt} AND e.id < ${bound.id}))`
+    : Prisma.empty
 
+  const ids = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT e.id
+    FROM projects_activity_events e
+    WHERE e.tenant_id = ${tenantId}
+      AND (
+        (e.entity_type = 'project' AND e.entity_id = ${projectId})
+        OR (e.entity_type = 'issue' AND e.entity_id IN (
+          SELECT i.id FROM projects_issues i
+          WHERE i.tenant_id = ${tenantId} AND i.project_id = ${projectId}))
+        OR (e.entity_type = 'plan' AND e.entity_id IN (
+          SELECT p.id FROM projects_plans p
+          WHERE p.tenant_id = ${tenantId} AND p.project_id = ${projectId}))
+        OR (e.entity_type = 'run' AND e.entity_id IN (
+          SELECT r.id FROM projects_runs r
+          WHERE r.tenant_id = ${tenantId} AND r.project_id = ${projectId}))
+      )
+      ${cursorSql}
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT ${limit + 1}
+  `)
+  const rows = ids.length
+    ? await prisma.activityEvent.findMany({
+        where: { tenantId, id: { in: ids.map((row) => row.id) } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })
+    : []
+
+  // Labels only for the entities on this page.
+  const pageIds = (type: string) => [
+    ...new Set(
+      rows.filter((row) => row.entityType === type).map((row) => row.entityId)
+    ),
+  ]
   const [issues, plans, runs] = await Promise.all([
     prisma.issue.findMany({
-      where: { tenantId, projectId, deletedAt: null },
+      where: { tenantId, projectId, id: { in: pageIds('issue') } },
       select: { id: true, identifier: true, title: true },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: ENTITY_ID_CAP,
     }),
     prisma.plan.findMany({
-      where: { tenantId, projectId },
+      where: { tenantId, projectId, id: { in: pageIds('plan') } },
       select: { id: true, title: true, key: true },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: ENTITY_ID_CAP,
     }),
     prisma.run.findMany({
-      where: { tenantId, projectId },
+      where: { tenantId, projectId, id: { in: pageIds('run') } },
       select: { id: true, number: true, title: true },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      take: ENTITY_ID_CAP,
     }),
   ])
-
   const issueById = new Map(issues.map((i) => [i.id, i]))
   const planById = new Map(plans.map((p) => [p.id, p]))
   const runById = new Map(runs.map((r) => [r.id, r]))
-
-  const entityBranches: Prisma.ActivityEventWhereInput[] = [
-    { entityType: 'project', entityId: projectId },
-  ]
-  if (issues.length > 0) {
-    entityBranches.push({
-      entityType: 'issue',
-      entityId: { in: issues.map((i) => i.id) },
-    })
-  }
-  if (plans.length > 0) {
-    entityBranches.push({
-      entityType: 'plan',
-      entityId: { in: plans.map((p) => p.id) },
-    })
-  }
-  if (runs.length > 0) {
-    entityBranches.push({
-      entityType: 'run',
-      entityId: { in: runs.map((r) => r.id) },
-    })
-  }
-
-  const rows = await prisma.activityEvent.findMany({
-    where: {
-      tenantId,
-      AND: [
-        { OR: entityBranches },
-        ...(bound
-          ? [
-              {
-                OR: [
-                  { createdAt: { lt: bound.createdAt } },
-                  { createdAt: bound.createdAt, id: { lt: bound.id } },
-                ],
-              },
-            ]
-          : []),
-      ],
-    },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: limit + 1,
-  })
 
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
 
   const items: ProjectActivityUnionItem[] = paged.map((row) => {
     const metadata =
-      row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+      row.metadata &&
+      typeof row.metadata === 'object' &&
+      !Array.isArray(row.metadata)
         ? (row.metadata as Record<string, unknown>)
         : {}
     const fromValue =
@@ -354,8 +381,7 @@ export async function listProjectActivityUnion(
       object: 'projects.project-activity-union',
       projectId,
       items,
-      nextCursor:
-        hasMore && last ? encodeProjectActivityCursor(last) : null,
+      nextCursor: hasMore && last ? encodeProjectActivityCursor(last) : null,
       hasMore,
     },
     error: null,

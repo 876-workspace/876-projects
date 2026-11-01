@@ -3,6 +3,7 @@ import type { planCreateSchema } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { recordEntityEvent } from '../projects/project-activity.js'
 import {
   associationRows,
   validateAssociationTargets,
@@ -83,6 +84,15 @@ export type ResolvedPlanContent = {
   contentFormat: string
   contentJson: unknown
   contentSchemaVersion: number | null
+}
+
+function planActor(
+  userId?: string | null,
+  executionId?: string | null
+): { type: 'user' | 'agent' | 'system'; id: string | null } {
+  if (executionId) return { type: 'agent', id: executionId }
+  if (userId) return { type: 'user', id: userId }
+  return { type: 'system', id: null }
 }
 
 export async function createPlan(
@@ -210,6 +220,16 @@ export async function createPlan(
         input.authorExecutionId
       ),
     })
+    await recordEntityEvent(tx, {
+      tenantId,
+      entityType: 'plan',
+      entityId: id,
+      actor: planActor(input.authorUserId, input.authorExecutionId),
+      createdAt: timestamp,
+      type: 'created',
+      to: input.status,
+      metadata: { kind: input.kind },
+    })
     return { error: null, planId: id }
   })
 }
@@ -314,6 +334,17 @@ export async function updatePlan(
     await tx.plan.update({
       where: { id: planId },
       data: { currentRevisionId: revisionId },
+    })
+    await recordEntityEvent(tx, {
+      tenantId,
+      entityType: 'plan',
+      entityId: planId,
+      actor: planActor(input.authorUserId, input.authorExecutionId),
+      createdAt: timestamp,
+      type: planStatus !== plan.status ? 'status_changed' : 'revised',
+      from: planStatus,
+      to: plan.status,
+      metadata: { revision: number },
     })
     return { status: 'ok' } as const
   })

@@ -205,11 +205,84 @@ export function createRelation(
   })
 }
 
+const LINK_PAGE_LIMIT = 100
+
 export function listLinks(tenantId: string, entityId: string) {
   return prisma.softwareEntityLink.findMany({
     where: { tenantId, entityId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: LINK_PAGE_LIMIT,
   })
+}
+
+/** Active Docs pages attached to one entity, bounded. */
+export function listEntityDocs(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docPageId: string | null
+) {
+  return prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      lifecycle: 'active',
+      OR: [{ entityId }, ...(docPageId ? [{ id: docPageId }] : [])],
+    },
+    select: { id: true, key: true, title: true },
+    orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    take: 25,
+  })
+}
+
+/**
+ * Resolves display titles for linked subjects in at most one query per
+ * subject type, scoped to the Project. Unknown or foreign subjects stay
+ * unresolved so a link never leaks another Project's title.
+ */
+export async function resolveLinkTitles(
+  tenantId: string,
+  projectId: string,
+  links: readonly { subjectType: string; subjectId: string }[]
+): Promise<Map<string, string>> {
+  const ids = (type: string) => [
+    ...new Set(
+      links.filter((l) => l.subjectType === type).map((l) => l.subjectId)
+    ),
+  ]
+  const titles = new Map<string, string>()
+  const [issues, runs, goals, pages] = await Promise.all([
+    ids('issue').length
+      ? prisma.issue.findMany({
+          where: { tenantId, projectId, id: { in: ids('issue') } },
+          select: { id: true, identifier: true, title: true },
+        })
+      : [],
+    ids('run').length
+      ? prisma.run.findMany({
+          where: { tenantId, projectId, id: { in: ids('run') } },
+          select: { id: true, number: true, title: true },
+        })
+      : [],
+    ids('goal').length
+      ? prisma.goal.findMany({
+          where: { tenantId, projectId, id: { in: ids('goal') } },
+          select: { id: true, name: true },
+        })
+      : [],
+    ids('docs-page').length
+      ? prisma.docsPage.findMany({
+          where: { tenantId, projectId, id: { in: ids('docs-page') } },
+          select: { id: true, title: true },
+        })
+      : [],
+  ])
+  for (const i of issues)
+    titles.set(`issue:${i.id}`, `${i.identifier} ${i.title}`)
+  for (const r of runs) titles.set(`run:${r.id}`, `Run #${r.number} ${r.title}`)
+  for (const g of goals) titles.set(`goal:${g.id}`, g.name)
+  for (const d of pages) titles.set(`docs-page:${d.id}`, d.title)
+  return titles
 }
 
 export function createLink(

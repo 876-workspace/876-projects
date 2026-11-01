@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { SavedView } from '@876/projects/contracts'
+import { createIssueFilter, type IssueFilter } from '@876/projects/contracts'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -15,7 +16,13 @@ import {
 } from '@/design-system/primitives/projects-menu'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { MoreHorizontalIcon, Plus, CheckCircleIcon, Globe, Lock } from '@/components/ui/icons'
+import {
+  MoreHorizontalIcon,
+  Plus,
+  CheckCircleIcon,
+  Globe,
+  Lock,
+} from '@/components/ui/icons'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -29,7 +36,7 @@ export type ProjectWorkTabsProps = {
   savedViews: SavedView[]
   participatingTeams: ParticipatingTeam[]
   selectedTeamId?: string
-  currentFilters?: Record<string, unknown>
+  currentFilters?: IssueFilter
   canEdit: boolean
 }
 
@@ -55,7 +62,9 @@ export function ProjectWorkTabs({
 
   const [isCreating, setIsCreating] = useState(false)
   const [newViewName, setNewViewName] = useState('')
-  const [newViewVisibility, setNewViewVisibility] = useState<'personal' | 'shared'>('personal')
+  const [newViewVisibility, setNewViewVisibility] = useState<
+    'personal' | 'shared'
+  >('personal')
   const [editingViewId, setEditingViewId] = useState<string | null>(null)
   const [renamedTitle, setRenamedTitle] = useState('')
   const [busy, setBusy] = useState(false)
@@ -89,7 +98,7 @@ export function ProjectWorkTabs({
           scopeId: projectId,
           name: newViewName.trim(),
           visibility: newViewVisibility,
-          filters: currentFilters ?? { version: 1, root: { op: 'and', children: [] } },
+          filters: currentFilters ?? createIssueFilter(),
           display: { layout: 'list' },
         }),
       })
@@ -113,11 +122,14 @@ export function ProjectWorkTabs({
     if (!renamedTitle.trim()) return
     setBusy(true)
     try {
-      const res = await fetch(`/api/saved-views/${encodeURIComponent(viewId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: renamedTitle.trim() }),
-      })
+      const res = await fetch(
+        `/api/saved-views/${encodeURIComponent(viewId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: renamedTitle.trim() }),
+        }
+      )
       if (!res.ok) throw new Error('Failed to rename view')
       setEditingViewId(null)
       router.refresh()
@@ -132,11 +144,14 @@ export function ProjectWorkTabs({
     setBusy(true)
     try {
       const nextVis = view.visibility === 'shared' ? 'personal' : 'shared'
-      const res = await fetch(`/api/saved-views/${encodeURIComponent(view.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visibility: nextVis }),
-      })
+      const res = await fetch(
+        `/api/saved-views/${encodeURIComponent(view.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visibility: nextVis }),
+        }
+      )
       if (!res.ok) throw new Error('Failed to update visibility')
       router.refresh()
     } catch (err) {
@@ -149,11 +164,14 @@ export function ProjectWorkTabs({
   async function handleReorder(viewId: string, newPosition: number) {
     setBusy(true)
     try {
-      const res = await fetch(`/api/saved-views/${encodeURIComponent(viewId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ position: newPosition }),
-      })
+      const res = await fetch(
+        `/api/saved-views/${encodeURIComponent(viewId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ position: newPosition }),
+        }
+      )
       if (!res.ok) throw new Error('Failed to reorder view')
       router.refresh()
     } catch (err) {
@@ -166,9 +184,12 @@ export function ProjectWorkTabs({
   async function handleDelete(viewId: string) {
     setBusy(true)
     try {
-      const res = await fetch(`/api/saved-views/${encodeURIComponent(viewId)}`, {
-        method: 'DELETE',
-      })
+      const res = await fetch(
+        `/api/saved-views/${encodeURIComponent(viewId)}`,
+        {
+          method: 'DELETE',
+        }
+      )
       if (!res.ok) throw new Error('Failed to delete view')
       if (currentView === viewId) {
         router.push(buildHref('all'))
@@ -184,8 +205,11 @@ export function ProjectWorkTabs({
   return (
     <div className="flex flex-col gap-3">
       {/* SavedView / System view tab rail */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1">
-        <nav aria-label="Work views" className="flex flex-wrap items-center gap-1">
+      <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-1">
+        <nav
+          aria-label="Work views"
+          className="flex flex-wrap items-center gap-1"
+        >
           {SYSTEM_VIEWS.map((tab) => {
             const isActive = currentView === tab.id
             return (
@@ -195,7 +219,7 @@ export function ProjectWorkTabs({
                 aria-current={isActive ? 'page' : undefined}
                 className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-surface text-fg shadow-xs border-b-2 border-info font-semibold'
+                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
                     : 'text-fg-muted hover:text-fg hover:bg-surface-2'
                 }`}
               >
@@ -210,7 +234,10 @@ export function ProjectWorkTabs({
 
             if (isEditing) {
               return (
-                <div key={view.id} className="inline-flex min-h-[44px] items-center gap-1.5 px-2">
+                <div
+                  key={view.id}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2"
+                >
                   <ProjectsInput
                     value={renamedTitle}
                     onChange={(e) => setRenamedTitle(e.target.value)}
@@ -241,7 +268,7 @@ export function ProjectWorkTabs({
                 key={view.id}
                 className={`inline-flex min-h-[44px] items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-surface text-fg shadow-xs border-b-2 border-info font-semibold'
+                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
                     : 'text-fg-muted hover:text-fg hover:bg-surface-2'
                 }`}
               >
@@ -251,9 +278,15 @@ export function ProjectWorkTabs({
                   className="inline-flex items-center gap-1.5"
                 >
                   {view.visibility === 'shared' ? (
-                    <Globe className="size-3 text-fg-muted" aria-label="Shared view" />
+                    <Globe
+                      className="text-fg-muted size-3"
+                      aria-label="Shared view"
+                    />
                   ) : (
-                    <Lock className="size-3 text-fg-muted" aria-label="Personal view" />
+                    <Lock
+                      className="text-fg-muted size-3"
+                      aria-label="Personal view"
+                    />
                   )}
                   <span>{view.name}</span>
                 </Link>
@@ -261,7 +294,7 @@ export function ProjectWorkTabs({
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger
                     aria-label={`Actions for view ${view.name}`}
-                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2"
+                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-11 items-center justify-center rounded-sm focus-visible:outline-2"
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </DropdownMenuTrigger>
@@ -276,17 +309,25 @@ export function ProjectWorkTabs({
                         Rename
                       </ProjectsMenuItem>
                       {index > 0 && (
-                        <ProjectsMenuItem onClick={() => handleReorder(view.id, index - 1)}>
+                        <ProjectsMenuItem
+                          onClick={() => handleReorder(view.id, index - 1)}
+                        >
                           Move left
                         </ProjectsMenuItem>
                       )}
                       {index < savedViews.length - 1 && (
-                        <ProjectsMenuItem onClick={() => handleReorder(view.id, index + 2)}>
+                        <ProjectsMenuItem
+                          onClick={() => handleReorder(view.id, index + 1)}
+                        >
                           Move right
                         </ProjectsMenuItem>
                       )}
-                      <ProjectsMenuItem onClick={() => handleToggleVisibility(view)}>
-                        {view.visibility === 'shared' ? 'Make personal' : 'Share with team'}
+                      <ProjectsMenuItem
+                        onClick={() => handleToggleVisibility(view)}
+                      >
+                        {view.visibility === 'shared'
+                          ? 'Make personal'
+                          : 'Share with team'}
                       </ProjectsMenuItem>
                       <ProjectsMenuItem
                         className="text-danger focus:text-danger"
@@ -344,7 +385,9 @@ export function ProjectWorkTabs({
             <select
               id="view-vis"
               value={newViewVisibility}
-              onChange={(e) => setNewViewVisibility(e.target.value as 'personal' | 'shared')}
+              onChange={(e) =>
+                setNewViewVisibility(e.target.value as 'personal' | 'shared')
+              }
               className="border-line bg-surface text-fg h-9 rounded-sm border px-2 text-sm"
             >
               <option value="personal">Personal (only me)</option>
@@ -352,7 +395,11 @@ export function ProjectWorkTabs({
             </select>
           </div>
           <div className="flex items-end gap-2 pt-5">
-            <ProjectsButton type="submit" size="sm" disabled={busy || !newViewName.trim()}>
+            <ProjectsButton
+              type="submit"
+              size="sm"
+              disabled={busy || !newViewName.trim()}
+            >
               Save
             </ProjectsButton>
             <ProjectsButton
@@ -371,7 +418,9 @@ export function ProjectWorkTabs({
       {/* Participating Teams filter chips */}
       {participatingTeams.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-caption text-fg-muted mr-1 font-medium">Teams:</span>
+          <span className="text-caption text-fg-muted mr-1 font-medium">
+            Teams:
+          </span>
           {participatingTeams.map((team) => {
             const isSelected = selectedTeamId === team.teamId
             return (
@@ -383,7 +432,7 @@ export function ProjectWorkTabs({
                   router.push(buildHref(currentView, nextTeam))
                 }}
                 data-active={isSelected}
-                className={`focus-visible:outline-info inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
+                className={`focus-visible:outline-info inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
                   isSelected
                     ? 'border-info bg-info/10 text-fg font-semibold'
                     : 'border-line bg-surface text-fg-muted hover:border-line-hover hover:text-fg'
@@ -391,7 +440,9 @@ export function ProjectWorkTabs({
               >
                 <span>{team.name}</span>
                 <span className="text-fg-subtle text-[10px]">({team.key})</span>
-                {isSelected && <span className="text-info ml-1 font-bold">×</span>}
+                {isSelected && (
+                  <span className="text-info ml-1 font-bold">×</span>
+                )}
               </button>
             )
           })}

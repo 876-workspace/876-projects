@@ -117,14 +117,36 @@ describe('ProjectsData', () => {
       })
     )
 
-    expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
-      v: 1,
-      status: ['active'],
-      blocked: true,
-      activeRun: true,
-    })
+    expect(mocks.listPortfolio).toHaveBeenCalledWith(
+      'org_1',
+      { v: 1, status: ['active'], blocked: true, activeRun: true },
+      { cursor: undefined }
+    )
     expect(markup).toContain('Alpha')
     expect(markup).toContain('ALP')
+  })
+
+  it('says when more Projects match and links to the next set', async () => {
+    mocks.listPortfolio.mockResolvedValue({
+      data: {
+        items: [ALPHA_ITEM],
+        availableTeams: [],
+        availableCustomers: [],
+        appliedFilters: { status: ['active'] },
+        truncated: true,
+        nextCursor: '250',
+      },
+      error: null,
+    })
+    const markup = renderToStaticMarkup(
+      await ProjectsData({
+        status: 'active',
+        queryParams: { activeRun: 'true' },
+      })
+    )
+    expect(markup).toContain('More Projects match')
+    expect(markup).toContain('cursor=250')
+    expect(markup).toContain('activeRun=true')
   })
 
   it('keeps a failed portfolio query visible as an error notice', async () => {

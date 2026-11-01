@@ -12,6 +12,7 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { buildSaveableIssueFilter } from '@/features/projects/saved-views/work-filter'
 import { ProjectWorkTabs } from '@/features/projects/saved-views/project-work-tabs'
 import type { ListIssuesQuery } from '@876/projects/contracts'
 
@@ -71,7 +72,7 @@ export default async function ProjectIssuesPage({
     project: projectResult.data.id,
     limit: 25,
     startingAfter: search.cursor,
-    ...(selectedTeamId ? { team: selectedTeamId } : {}),
+    ...(selectedTeamId ? { teamId: selectedTeamId } : {}),
   }
 
   let query: ListIssuesQuery = { ...baseQuery }
@@ -129,7 +130,8 @@ export default async function ProjectIssuesPage({
   }
 
   const pagingParams = new URLSearchParams()
-  if (currentView && currentView !== 'all') pagingParams.set('view', currentView)
+  if (currentView && currentView !== 'all')
+    pagingParams.set('view', currentView)
   if (selectedTeamId) pagingParams.set('team', selectedTeamId)
   const paginationHref = `/projects/${encodeURIComponent(
     projectResult.data.id
@@ -160,7 +162,11 @@ export default async function ProjectIssuesPage({
           savedViews={savedViews}
           participatingTeams={participatingTeams}
           selectedTeamId={selectedTeamId}
-          currentFilters={query.filter as Record<string, unknown> | undefined}
+          currentFilters={buildSaveableIssueFilter({
+            filter: query.filter,
+            assignee: query.assignee,
+            team: query.teamId,
+          })}
           canEdit={canAccess(access, 'issues.create')}
         />
 

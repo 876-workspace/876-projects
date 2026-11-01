@@ -16,6 +16,21 @@ vi.mock('../_components/project-breadcrumb.js', async () => {
   }
 })
 
+// ProjectTabs is an async server component (it reads module access); the
+// page tests render client-side, so it is replaced by the same strip.
+vi.mock('../_components/project-tabs.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../_components/project-tabs.js')>()
+  const { ProjectsTabStrip } =
+    await import('@/design-system/layout/projects-tab-strip')
+  return {
+    ...actual,
+    ProjectTabs: ({ projectId }: { projectId: string }) => (
+      <ProjectsTabStrip tabs={actual.buildProjectTabs(projectId, [])} />
+    ),
+  }
+})
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/projects/prj_1/gantt',
   useRouter: () => ({ refresh: vi.fn() }),

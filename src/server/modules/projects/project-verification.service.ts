@@ -1,14 +1,14 @@
 import { prisma } from '../../db/index.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { getProjectProgressDrilldown } from './project-progress.service.js'
 
 export type VerificationTraceRow = {
   id: string
   kind: 'criterion' | 'check'
   title: string
   status: 'passed' | 'pending' | 'failed' | 'waived' | 'skipped'
-  friendlyStatus: 'Verified' | 'Pending' | 'Failed' | 'Waived' | 'Not applicable'
+  friendlyStatus:
+    'Verified' | 'Pending' | 'Failed' | 'Waived' | 'Not applicable'
   isGitHubEvidence: boolean
   externalUrl: string | null
   criterion: {
@@ -32,8 +32,17 @@ export type VerificationTraceRow = {
     command: string | null
     durationMs: number | null
   } | null
+  /**
+   * Criteria carry no Run link, so the Run shown is the Issue's newest
+   * non-canceled Run: an approximation, never the Run that produced evidence.
+   * Checks belong to their Run exactly.
+   */
+  runTrace: 'approximate' | 'exact' | 'none'
   updatedAt: number
 }
+
+/** Rows shown per kind; counts are never derived from these capped rows. */
+export const PROJECT_VERIFICATION_ROW_LIMIT = 250
 
 export type ProjectVerificationData = {
   counts: {
@@ -42,6 +51,8 @@ export type ProjectVerificationData = {
     failed: number
     waived: number
   }
+  /** True when counts exceed the rows shown (criteria or checks were cut). */
+  truncated: boolean
   rows: VerificationTraceRow[]
   byBucket: {
     verified: VerificationTraceRow[]
@@ -51,7 +62,9 @@ export type ProjectVerificationData = {
   }
 }
 
-function toFriendlyStatus(status: string): 'Verified' | 'Pending' | 'Failed' | 'Waived' | 'Not applicable' {
+function toFriendlyStatus(
+  status: string
+): 'Verified' | 'Pending' | 'Failed' | 'Waived' | 'Not applicable' {
   switch (status) {
     case 'passed':
       return 'Verified'
@@ -70,7 +83,10 @@ function toFriendlyStatus(status: string): 'Verified' | 'Pending' | 'Failed' | '
 export async function getProjectVerificationRollup(
   tenantId: string,
   projectId: string
-): Promise<{ data: ProjectVerificationData | null; error: ProjectsError | null }> {
+): Promise<{
+  data: ProjectVerificationData | null
+  error: ProjectsError | null
+}> {
   const project = await prisma.project.findFirst({
     where: { tenantId, id: projectId },
     select: { id: true },
@@ -79,67 +95,103 @@ export async function getProjectVerificationRollup(
     return { data: null, error: getError('projects/project-not-found') }
   }
 
-  // Acceptance criteria from issues of this project (excluding deleted issues and canceled states)
-  const criteria = await prisma.issueAcceptanceCriterion.findMany({
-    where: {
-      tenantId,
-      issue: {
-        is: {
-          tenantId,
-          projectId,
-          deletedAt: null,
-          workflowState: { is: { category: { not: 'canceled' } } },
-        },
+  // The same scope as `progress.drilldown`: criteria of non-deleted, non-canceled
+  // Issues; checks of non-canceled Runs of non-deleted Issues.
+  const criterionWhere = {
+    tenantId,
+    issue: {
+      is: {
+        tenantId,
+        projectId,
+        deletedAt: null,
+        workflowState: { is: { category: { not: 'canceled' as const } } },
       },
     },
-    include: {
-      issue: {
-        select: {
-          id: true,
-          identifier: true,
-          title: true,
-          runs: {
-            where: { tenantId, status: { not: 'canceled' } },
-            orderBy: { updatedAt: 'desc' },
-            take: 1,
-            select: { id: true, number: true, title: true, status: true },
+  }
+  const checkWhere = {
+    tenantId,
+    run: {
+      is: {
+        tenantId,
+        projectId,
+        status: { not: 'canceled' as const },
+        issue: { is: { deletedAt: null } },
+      },
+    },
+  }
+
+  // Counts come from grouped counts over the full scope; only rows are capped.
+  const [criterionCounts, checkCounts, criteria, checks] = await Promise.all([
+    prisma.issueAcceptanceCriterion.groupBy({
+      by: ['status'],
+      where: criterionWhere,
+      _count: { _all: true },
+    }),
+    prisma.verification.groupBy({
+      by: ['status'],
+      where: checkWhere,
+      _count: { _all: true },
+    }),
+    prisma.issueAcceptanceCriterion.findMany({
+      where: criterionWhere,
+      include: {
+        issue: {
+          select: {
+            id: true,
+            identifier: true,
+            title: true,
+            runs: {
+              where: { tenantId, status: { not: 'canceled' } },
+              orderBy: [{ number: 'desc' }],
+              take: 1,
+              select: { id: true, number: true, title: true, status: true },
+            },
           },
         },
       },
-    },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-    take: 500,
-  })
-
-  // Verification checks from runs of this project (excluding canceled runs)
-  const checks = await prisma.verification.findMany({
-    where: {
-      tenantId,
-      run: { is: { tenantId, projectId, status: { not: 'canceled' } } },
-    },
-    include: {
-      run: {
-        select: {
-          id: true,
-          number: true,
-          title: true,
-          status: true,
-          issue: { select: { id: true, identifier: true, title: true } },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      take: PROJECT_VERIFICATION_ROW_LIMIT,
+    }),
+    prisma.verification.findMany({
+      where: checkWhere,
+      include: {
+        run: {
+          select: {
+            id: true,
+            number: true,
+            title: true,
+            status: true,
+            issue: { select: { id: true, identifier: true, title: true } },
+          },
         },
       },
-    },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-    take: 500,
-  })
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      take: PROJECT_VERIFICATION_ROW_LIMIT,
+    }),
+  ])
+
+  const statusTotals = new Map<string, number>()
+  for (const group of [...criterionCounts, ...checkCounts])
+    statusTotals.set(
+      group.status,
+      (statusTotals.get(group.status) ?? 0) + group._count._all
+    )
+  const total = (...statuses: string[]) =>
+    statuses.reduce((sum, status) => sum + (statusTotals.get(status) ?? 0), 0)
+  const rowTotal =
+    criterionCounts.reduce((sum, g) => sum + g._count._all, 0) +
+    checkCounts.reduce((sum, g) => sum + g._count._all, 0)
 
   const rows: VerificationTraceRow[] = []
 
   // Map criteria to trace rows
   for (const c of criteria) {
     const isWaived = c.status === 'waived'
-    const status = (['passed', 'pending', 'failed', 'waived'].includes(c.status)
-      ? c.status
-      : 'pending') as VerificationTraceRow['status']
+    const status = (
+      ['passed', 'pending', 'failed', 'waived'].includes(c.status)
+        ? c.status
+        : 'pending'
+    ) as VerificationTraceRow['status']
     const run = c.issue.runs[0] ?? null
 
     rows.push({
@@ -157,9 +209,15 @@ export async function getProjectVerificationRollup(
         title: c.issue.title,
       },
       run: run
-        ? { id: run.id, number: run.number, title: run.title, status: run.status }
+        ? {
+            id: run.id,
+            number: run.number,
+            title: run.title,
+            status: run.status,
+          }
         : null,
       check: null,
+      runTrace: run ? 'approximate' : 'none',
       updatedAt: fromDbUnixSeconds(c.updatedAt),
     })
   }
@@ -170,11 +228,11 @@ export async function getProjectVerificationRollup(
       chk.evidenceProvenance === 'github' ||
       chk.kind === 'github-check' ||
       Boolean(chk.externalUrl?.includes('github.com'))
-    const status = (['passed', 'pending', 'failed', 'waived', 'skipped'].includes(
-      chk.status
-    )
-      ? chk.status
-      : 'pending') as VerificationTraceRow['status']
+    const status = (
+      ['passed', 'pending', 'failed', 'waived', 'skipped'].includes(chk.status)
+        ? chk.status
+        : 'pending'
+    ) as VerificationTraceRow['status']
 
     rows.push({
       id: chk.id,
@@ -204,13 +262,15 @@ export async function getProjectVerificationRollup(
         command: chk.command || null,
         durationMs: chk.durationMs,
       },
+      runTrace: 'exact',
       updatedAt: fromDbUnixSeconds(chk.updatedAt),
     })
   }
 
-  // Count exactly matching progress buckets
-  // In project-progress: verified = passed + waived
-  const verifiedRows = rows.filter((r) => r.status === 'passed' || r.status === 'waived')
+  // Buckets mirror `progress.drilldown`: verified = passed + waived.
+  const verifiedRows = rows.filter(
+    (r) => r.status === 'passed' || r.status === 'waived'
+  )
   const pendingRows = rows.filter((r) => r.status === 'pending')
   const failedRows = rows.filter((r) => r.status === 'failed')
   const waivedRows = rows.filter((r) => r.status === 'waived')
@@ -218,11 +278,12 @@ export async function getProjectVerificationRollup(
   return {
     data: {
       counts: {
-        verified: verifiedRows.length,
-        pending: pendingRows.length,
-        failed: failedRows.length,
-        waived: waivedRows.length,
+        verified: total('passed', 'waived'),
+        pending: total('pending'),
+        failed: total('failed'),
+        waived: total('waived'),
       },
+      truncated: rows.length < rowTotal,
       rows,
       byBucket: {
         verified: verifiedRows,

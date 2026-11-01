@@ -47,7 +47,14 @@ export type ProjectRunItem = {
   failedVerificationsCount: number
 }
 
+/** Rows read before grouping; `truncated` is set when older Runs were cut. */
+export const PROJECT_RUNS_LIMIT = 200
+const PROJECT_RUN_DEVELOPMENT_LINK_LIMIT = 500
+const PROJECT_RUN_PULL_REQUEST_LIMIT = 10
+
 export type ProjectRunsGrouped = {
+  /** True when more Runs exist than were read; groups show the newest ones. */
+  truncated: boolean
   active: ProjectRunItem[]
   needsAttention: ProjectRunItem[]
   completed: ProjectRunItem[]
@@ -69,14 +76,20 @@ export async function getProjectRunsRollup(
     return { data: null, error: getError('projects/project-not-found') }
   }
 
-  // 1. Query runs bounded to 100
-  const runs = await prisma.run.findMany({
+  // 1. Query the newest runs, bounded; one extra row detects truncation.
+  // Runs of deleted Issues are excluded, matching progress counts.
+  const allRuns = await prisma.run.findMany({
     where: {
       tenantId,
       projectId,
       status: { not: 'canceled' },
       ...(filters.issueId ? { issueId: filters.issueId } : {}),
-      ...(filters.teamId ? { issue: { teamId: filters.teamId } } : {}),
+      issue: {
+        is: {
+          deletedAt: null,
+          ...(filters.teamId ? { teamId: filters.teamId } : {}),
+        },
+      },
       ...(filters.agent
         ? {
             executions: {
@@ -124,8 +137,10 @@ export async function getProjectRunsRollup(
       },
     },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-    take: 100,
+    take: PROJECT_RUNS_LIMIT + 1,
   })
+  const truncated = allRuns.length > PROJECT_RUNS_LIMIT
+  const runs = truncated ? allRuns.slice(0, PROJECT_RUNS_LIMIT) : allRuns
 
   // 2. Query development links for PRs
   const runIds = runs.map((r) => r.id)
@@ -139,10 +154,14 @@ export async function getProjectRunsRollup(
             tenantId,
             OR: [
               { runId: { in: runIds } },
-              { workItemId: { in: issueIds } },
+              // Issue-level links carry no Run; Run-bound links belong to
+              // their own Run and never to a sibling.
+              { runId: null, workItemId: { in: issueIds } },
             ],
             codePullRequestId: { not: null },
           },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+          take: PROJECT_RUN_DEVELOPMENT_LINK_LIMIT,
           include: {
             codePullRequest: {
               select: {
@@ -180,12 +199,19 @@ export async function getProjectRunsRollup(
       const list = prsByRunId.get(link.runId) ?? []
       if (!list.some((p) => p.id === pr.id)) list.push(pr)
       prsByRunId.set(link.runId, list)
-    }
-    if (link.workItemId) {
+    } else {
       const list = prsByIssueId.get(link.workItemId) ?? []
       if (!list.some((p) => p.id === pr.id)) list.push(pr)
       prsByIssueId.set(link.workItemId, list)
     }
+  }
+
+  // Issue-level links are attributed to the Issue's newest Run only.
+  const newestRunByIssue = new Map<string, { id: string; number: number }>()
+  for (const run of runs) {
+    const current = newestRunByIssue.get(run.issueId)
+    if (!current || run.number > current.number)
+      newestRunByIssue.set(run.issueId, { id: run.id, number: run.number })
   }
 
   // 3. Assemble items and groups
@@ -195,7 +221,10 @@ export async function getProjectRunsRollup(
 
   const teamsMap = new Map<string, { id: string; key: string; name: string }>()
   const agentsSet = new Set<string>()
-  const issuesMap = new Map<string, { id: string; identifier: string; title: string }>()
+  const issuesMap = new Map<
+    string,
+    { id: string; identifier: string; title: string }
+  >()
 
   for (const run of runs) {
     if (run.issue.team) {
@@ -228,11 +257,14 @@ export async function getProjectRunsRollup(
 
     const runPRs = [
       ...(prsByRunId.get(run.id) ?? []),
-      ...(prsByIssueId.get(run.issueId) ?? []),
+      ...(newestRunByIssue.get(run.issueId)?.id === run.id
+        ? (prsByIssueId.get(run.issueId) ?? [])
+        : []),
     ]
-    const dedupePRs = [
-      ...new Map(runPRs.map((p) => [p.id, p])).values(),
-    ]
+    const dedupePRs = [...new Map(runPRs.map((p) => [p.id, p])).values()].slice(
+      0,
+      PROJECT_RUN_PULL_REQUEST_LIMIT
+    )
 
     const failedVerifications = run.verifications.filter(
       (v) => v.status === 'failed'
@@ -280,6 +312,7 @@ export async function getProjectRunsRollup(
 
   return {
     data: {
+      truncated,
       active,
       needsAttention,
       completed,

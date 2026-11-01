@@ -127,6 +127,14 @@ const OVERVIEW = {
   labels: [],
   progress: {},
   recentActivity: [],
+  totals: {
+    teams: 0,
+    members: 0,
+    collaborators: 0,
+    labels: 0,
+    initiatives: 0,
+    blockedIssues: 2,
+  },
 }
 
 async function render(canEdit: boolean) {

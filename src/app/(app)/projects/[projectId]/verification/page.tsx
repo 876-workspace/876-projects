@@ -11,7 +11,6 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectVerificationView } from '@/features/projects/verification/project-verification-view'
-import { getProjectVerificationRollup } from '@/server/modules/projects/project-verification.service'
 
 export async function generateMetadata({
   params,
@@ -45,8 +44,10 @@ export default async function ProjectVerificationPage({
     )
   }
 
-  const tenantId = (projectResult.data as any).tenantId ?? orgId
-  const rollup = await getProjectVerificationRollup(tenantId, projectResult.data.id)
+  const rollup = await projects.projects.verification(
+    orgId,
+    projectResult.data.id
+  )
 
   if (rollup.error || !rollup.data) {
     return (
@@ -67,10 +68,7 @@ export default async function ProjectVerificationPage({
       />
 
       <div className="mt-4">
-        <ProjectVerificationView
-          projectId={projectId}
-          data={rollup.data}
-        />
+        <ProjectVerificationView projectId={projectId} data={rollup.data} />
       </div>
     </div>
   )

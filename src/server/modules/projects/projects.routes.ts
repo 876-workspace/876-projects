@@ -59,6 +59,22 @@ export function createProjectsRouter(): Router {
     controller.overview
   )
   router.get(
+    '/:projectId/runs',
+    requireInternalKeyOrSession({
+      module: 'delivery',
+      permission: 'projects.view',
+    }),
+    controller.runsRollup
+  )
+  router.get(
+    '/:projectId/verification',
+    requireInternalKeyOrSession({
+      module: 'delivery',
+      permission: 'projects.view',
+    }),
+    controller.verificationRollup
+  )
+  router.get(
     '/:projectId/progress',
     requireInternalKeyOrSession({
       module: 'projects',

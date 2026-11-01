@@ -186,8 +186,13 @@ export const softwareEntityDetailSchema = z.object({
       subjectType: softwareLinkSubjectSchema,
       subjectId: z.string(),
       relation: softwareLinkRoleSchema,
+      verificationState: z.enum(['inferred', 'confirmed']),
+      title: z.string().nullable(),
       createdAt: z.number(),
     })
+  ),
+  docs: z.array(
+    z.object({ id: z.string(), key: z.string(), title: z.string() })
   ),
   bindings: z.array(
     z.object({

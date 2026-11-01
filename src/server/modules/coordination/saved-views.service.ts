@@ -190,7 +190,14 @@ export async function createView(
     description: body.description ?? null,
     filters: filters.filters,
     display: body.display ?? {},
-    position: body.position ?? 0,
+    position:
+      body.position ??
+      (await repository.nextSavedViewPosition({
+        tenantId: tenant.tenantId,
+        subjectType: body.subjectType,
+        scopeType: body.scopeType,
+        scopeId: scope.scopeId,
+      })),
     visibility,
     ownerUserId: viewer.userId,
     createdAt: now(),
@@ -237,6 +244,13 @@ export async function updateView(
     if (checked.error) return { data: null, error: checked.error }
     filters = checked.filters
   }
+  if (body.position !== undefined)
+    await repository.moveSavedView(
+      existing,
+      viewer.userId,
+      body.position,
+      now()
+    )
   const row = await repository.updateSavedView(existing.id, {
     ...(body.name !== undefined ? { name: body.name } : {}),
     ...(body.description !== undefined
@@ -244,7 +258,6 @@ export async function updateView(
       : {}),
     ...(filters !== undefined ? { filters } : {}),
     ...(body.display !== undefined ? { display: body.display } : {}),
-    ...(body.position !== undefined ? { position: body.position } : {}),
     ...(body.visibility !== undefined ? { visibility: body.visibility } : {}),
     updatedAt: now(),
   })

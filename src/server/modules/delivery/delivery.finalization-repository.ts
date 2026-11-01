@@ -11,6 +11,7 @@ import {
   type IssueTransaction,
 } from '../issues/index.js'
 import { appendOutboxEvent } from '../automation/index.js'
+import { recordEntityEvent } from '../projects/project-activity.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { withRunTransaction } from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
@@ -454,6 +455,19 @@ export function withRunCompletionWrite<T>(
               waitReason: null,
               waitExpectedUntil: null,
             },
+          })
+          await recordEntityEvent(tx, {
+            tenantId,
+            entityType: 'run',
+            entityId: runId,
+            actor: patch?.humanUserId
+              ? { type: 'user', id: patch.humanUserId }
+              : { type: 'system', id: null },
+            createdAt: timestamp,
+            type: 'status_changed',
+            from: run.status,
+            to: 'completed',
+            metadata: { result: patch?.result ?? run.result ?? null },
           })
           const event = deliveryEventData(
             tenantId,

@@ -120,6 +120,7 @@ export const RESOURCE_PIN_INTERNAL_TARGET_TYPES = [
   'goal',
   'project',
   'plan',
+  'software-entity',
 ] as const
 export const resourcePinInternalTargetTypeSchema = z.enum(
   RESOURCE_PIN_INTERNAL_TARGET_TYPES

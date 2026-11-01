@@ -39,6 +39,7 @@ export type PortfolioQueryParams = {
   q?: string
   layout?: string
   groupBy?: string
+  cursor?: string
 }
 
 function splitCsv(val?: string): string[] | undefined {
@@ -149,7 +150,9 @@ export async function ProjectsData({
     }
   }
 
-  const portfolioResult = await listPortfolioProjects(orgId, rawFilters)
+  const portfolioResult = await listPortfolioProjects(orgId, rawFilters, {
+    cursor: queryParams.cursor,
+  })
   if (portfolioResult.error || !portfolioResult.data) {
     return (
       <ProjectsNotice
@@ -172,19 +175,41 @@ export async function ProjectsData({
     activeViewId = 'all'
   }
 
+  const nextCursor = portfolioResult.data.nextCursor
+  const nextParams = new URLSearchParams(
+    Object.entries(queryParams).filter(
+      (entry): entry is [string, string] =>
+        entry[0] !== 'cursor' && typeof entry[1] === 'string' && entry[1] !== ''
+    )
+  )
+  if (nextCursor) nextParams.set('cursor', nextCursor)
+
   return (
-    <ProjectsPortfolioView
-      items={portfolioResult.data.items}
-      people={members.labels}
-      availableTeams={portfolioResult.data.availableTeams}
-      availableCustomers={portfolioResult.data.availableCustomers}
-      savedViews={savedViews}
-      activeViewId={activeViewId}
-      appliedFilters={portfolioResult.data.appliedFilters}
-      initialLayout={initialLayout}
-      initialGroupBy={initialGroupBy}
-      initialColumns={initialColumns}
-      canEdit={canEdit}
-    />
+    <>
+      <ProjectsPortfolioView
+        items={portfolioResult.data.items}
+        people={members.labels}
+        availableTeams={portfolioResult.data.availableTeams}
+        availableCustomers={portfolioResult.data.availableCustomers}
+        savedViews={savedViews}
+        activeViewId={activeViewId}
+        appliedFilters={portfolioResult.data.appliedFilters}
+        initialLayout={initialLayout}
+        initialGroupBy={initialGroupBy}
+        initialColumns={initialColumns}
+        canEdit={canEdit}
+      />
+      {portfolioResult.data.truncated && nextCursor ? (
+        <p className="text-fg-muted mt-3 text-sm" role="status">
+          More Projects match these filters than are shown.{' '}
+          <a
+            href={`?${nextParams.toString()}`}
+            className="text-info inline-flex min-h-11 items-center underline"
+          >
+            Show the next set
+          </a>
+        </p>
+      ) : null}
+    </>
   )
 }

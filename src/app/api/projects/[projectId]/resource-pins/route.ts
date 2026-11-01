@@ -13,7 +13,7 @@ const createSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('internal'),
-    targetType: z.enum(['issue', 'goal', 'project']),
+    targetType: z.enum(['issue', 'goal', 'project', 'plan', 'software-entity']),
     targetId: z.string().min(1),
     title: z.string().trim().min(1).max(200).optional(),
   }),
