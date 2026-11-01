@@ -514,6 +514,7 @@
 
 .exhibit-frame {
   min-width: 0;
+  margin: 0;
 }
 .exhibit-scroll {
   overflow-x: auto;
@@ -530,6 +531,28 @@
 .exhibit-evidence {
   color: var(--projects-fg-muted);
   font-size: 0.875rem;
+}
+.exhibit-evidence strong {
+  font-weight: 600;
+}
+.exhibit-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+}
+.exhibit-metrics li {
+  flex: 1 1 8rem;
+}
+.exhibit-metrics strong {
+  display: block;
+}
+[data-diff='added'] {
+  background: color-mix(in oklab, var(--projects-exhibit-4) 12%, transparent);
+}
+[data-diff='removed'] {
+  background: color-mix(in oklab, var(--projects-exhibit-3) 12%, transparent);
 }
 .exhibit-toggle {
   margin-block: 0.5rem;

@@ -307,6 +307,11 @@ export async function PlanData({
               headingOffset={1}
               headingAnchors
               projectId={projectId}
+              planContext={{
+                planId: plan.id,
+                title: plan.title,
+                revision: plan.page.revisionCount,
+              }}
             />
           </>
         ) : (

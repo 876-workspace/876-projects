@@ -22,7 +22,11 @@ export default function BarExhibit({ data }: { data: unknown }) {
   }))
   return (
     <div>
-      <div className="exhibit-chart" aria-hidden="true">
+      <p className="ex-sr-only">
+        Bar chart comparing {chart.series.map((s) => s.name).join(', ')} across{' '}
+        {chart.categories.length} categories.
+      </p>
+      <div className="exhibit-chart" aria-hidden="true" inert>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             accessibilityLayer={false}
@@ -31,7 +35,11 @@ export default function BarExhibit({ data }: { data: unknown }) {
               chart.orientation === 'horizontal' ? 'vertical' : 'horizontal'
             }
           >
-            <CartesianGrid strokeDasharray="3 3" />
+            <CartesianGrid
+              stroke="var(--projects-border)"
+              strokeOpacity={0.45}
+              strokeDasharray="3 3"
+            />
             <XAxis
               stroke="var(--projects-fg-muted)"
               dataKey={
@@ -55,6 +63,7 @@ export default function BarExhibit({ data }: { data: unknown }) {
                 name={series.name}
                 fill={`var(--projects-exhibit-${i + 1})`}
                 stackId={chart.stacked ? 'stack' : undefined}
+                isAnimationActive={false}
               />
             ))}
           </BarChart>

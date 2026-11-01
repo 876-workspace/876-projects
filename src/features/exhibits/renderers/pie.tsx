@@ -8,11 +8,11 @@ export default function PieExhibit({ data }: { data: unknown }) {
   const [show, setShow] = useState(false)
   return (
     <div>
-      <div
-        className="exhibit-chart"
-        role="img"
-        aria-label="Pie chart; values are listed below"
-      >
+      <p className="ex-sr-only">
+        Pie chart showing{' '}
+        {segments.map((s) => `${s.label}: ${s.value}`).join(', ')}.
+      </p>
+      <div className="exhibit-chart" aria-hidden="true" inert>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart accessibilityLayer={false}>
             <Pie
@@ -20,6 +20,8 @@ export default function PieExhibit({ data }: { data: unknown }) {
               dataKey="value"
               nameKey="label"
               outerRadius="80%"
+              paddingAngle={1}
+              isAnimationActive={false}
             >
               {segments.map((_, i) => (
                 <Cell key={i} fill={`var(--projects-exhibit-${i + 1})`} />

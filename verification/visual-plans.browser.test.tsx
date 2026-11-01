@@ -33,7 +33,16 @@ function PlanPage() {
           <h1 className="projects-page-title mb-3">Queue report exports</h1>
           <p className="text-fg-muted text-small mb-6">Updated 1 Nov 2026</p>
           <PlanSectionNav doc={doc} placement="inline" />
-          <RichDocView value={doc} headingOffset={1} headingAnchors />
+          <RichDocView
+            value={doc}
+            headingOffset={1}
+            headingAnchors
+            planContext={{
+              planId: 'plan_fixture',
+              title: 'Queue report exports',
+              revision: 1,
+            }}
+          />
         </article>
         <aside
           className="border-line text-small flex flex-col gap-6 border-t pt-6 lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pl-6"
@@ -91,6 +100,10 @@ it('renders exhibits and opens chart data by keyboard', async () => {
     'chart.pie',
     'diagram.flow',
     'code.file-tree',
+    'chart.line',
+    'metric.row',
+    'diagram.states',
+    'code.diff',
   ]) {
     expect(
       document
@@ -103,6 +116,33 @@ it('renders exhibits and opens chart data by keyboard', async () => {
   await userEvent.keyboard('{Enter}')
   expect(button.getAttribute('aria-expanded')).toBe('true')
   expect(button.parentElement?.querySelector('table')).not.toBeNull()
+})
+
+it('selects a decision option with the keyboard', async () => {
+  await mountPlan(1280, 'light')
+  const option = document.querySelector<HTMLInputElement>(
+    'input[data-decision-option-label="Keep 60 seconds"]'
+  )!
+  option.focus()
+  await userEvent.keyboard(' ')
+  expect(option.checked).toBe(true)
+  expect(document.body.textContent).toContain('Copy as prompt')
+})
+
+it('selects a state with the keyboard and highlights its outgoing transition', async () => {
+  await mountPlan(1280, 'light')
+  const stateHost = document.querySelector(
+    '[data-exhibit="diagram.states"]'
+  )!.nextElementSibling!
+  const queued = stateHost.querySelector<SVGElement>(
+    '[role="button"][aria-label^="Queued"]'
+  )!
+  queued.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(queued.getAttribute('aria-pressed')).toBe('true')
+  expect(stateHost.querySelector('.fl-edge')?.getAttribute('data-dim')).toBe(
+    'false'
+  )
 })
 
 let root: Root | undefined

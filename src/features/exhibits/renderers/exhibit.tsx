@@ -9,6 +9,10 @@ const views: Record<
   'chart.pie': lazy(() => import('./pie.js')),
   'diagram.flow': lazy(() => import('./flow.js')),
   'code.file-tree': lazy(() => import('./file-tree.js')),
+  'chart.line': lazy(() => import('./line.js')),
+  'metric.row': lazy(() => import('./metric.js')),
+  'diagram.states': lazy(() => import('./states.js')),
+  'code.diff': lazy(() => import('./diff.js')),
 }
 
 export default function Exhibit({
@@ -28,7 +32,9 @@ export default function Exhibit({
       {data.caption && <figcaption>{data.caption}</figcaption>}
       {data.evidence && (
         <p className="exhibit-evidence">
-          {data.evidence.kind[0].toUpperCase() + data.evidence.kind.slice(1)}
+          <strong>
+            {data.evidence.kind[0].toUpperCase() + data.evidence.kind.slice(1)}
+          </strong>
           {data.evidence.source ? ` · ${data.evidence.source}` : ''}
           {data.evidence.asOf ? ` · ${data.evidence.asOf}` : ''}
         </p>

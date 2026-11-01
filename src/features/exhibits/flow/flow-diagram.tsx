@@ -95,10 +95,14 @@ export function FlowDiagram({
   title,
   nodes,
   edges,
+  selectable = false,
+  initial,
 }: {
   title: string
   nodes: FlowNodeInput[]
   edges: FlowEdgeInput[]
+  selectable?: boolean
+  initial?: string
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const containerWidth = useContainerWidth(wrapRef)
@@ -107,15 +111,19 @@ export function FlowDiagram({
     [nodes, edges, containerWidth]
   )
   const [focusKey, setActiveKey] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(initial ?? null)
   // A key that no longer exists (data changed while focused) counts as none.
-  const activeKey = nodes.some((node) => node.key === focusKey)
-    ? focusKey
+  const currentKey = selectable ? selectedKey : focusKey
+  const activeKey = nodes.some((node) => node.key === currentKey)
+    ? currentKey
     : null
   const markerId = useId().replace(/:/g, '')
 
   const labels = new Map(nodes.map((node) => [node.key, node.label]))
   const connected = (from: string, to: string) =>
-    activeKey === null || from === activeKey || to === activeKey
+    activeKey === null ||
+    from === activeKey ||
+    (!selectable && to === activeKey)
 
   return (
     <div className="fl-wrap" ref={wrapRef}>
@@ -199,7 +207,9 @@ export function FlowDiagram({
               !edges.some(
                 (edge) =>
                   (edge.from === activeKey && edge.to === node.key) ||
-                  (edge.to === activeKey && edge.from === node.key)
+                  (!selectable &&
+                    edge.to === activeKey &&
+                    edge.from === node.key)
               )
             return (
               <g
@@ -209,12 +219,34 @@ export function FlowDiagram({
                 data-dim={dim}
                 transform={`translate(${node.x} ${node.y})`}
                 tabIndex={0}
-                role="img"
+                role={selectable ? 'button' : 'img'}
                 aria-label={aria}
-                onFocus={() => setActiveKey(node.key)}
-                onBlur={() => setActiveKey(null)}
-                onMouseEnter={() => setActiveKey(node.key)}
-                onMouseLeave={() => setActiveKey(null)}
+                aria-pressed={selectable ? on : undefined}
+                onClick={
+                  selectable ? () => setSelectedKey(node.key) : undefined
+                }
+                onKeyDown={
+                  selectable
+                    ? (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSelectedKey(node.key)
+                        }
+                      }
+                    : undefined
+                }
+                onFocus={() => {
+                  if (!selectable) setActiveKey(node.key)
+                }}
+                onBlur={() => {
+                  if (!selectable) setActiveKey(null)
+                }}
+                onMouseEnter={() => {
+                  if (!selectable) setActiveKey(node.key)
+                }}
+                onMouseLeave={() => {
+                  if (!selectable) setActiveKey(null)
+                }}
               >
                 <NodeShape node={node} active={on} />
                 {node.kind ? (

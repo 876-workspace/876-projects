@@ -3,6 +3,7 @@ import type {
   RichDocDecisionData,
   RichDocRiskData,
 } from '@876/projects/richdoc'
+import { useId, useState } from 'react'
 
 import { formatPointInTime } from '../time.js'
 import {
@@ -14,6 +15,8 @@ import {
 } from '../rich-text.js'
 
 export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
+  const name = useId()
+  const [selected, setSelected] = useState('')
   const when =
     data.decidedAt === undefined ? null : formatPointInTime(data.decidedAt)
   return (
@@ -44,6 +47,25 @@ export function DecisionBlock({ data }: { data: RichDocDecisionData }) {
       <p>
         <RichText value={data.content} />
       </p>
+      {data.options && (
+        <fieldset>
+          <legend>Options</legend>
+          {data.options.map((option) => (
+            <label key={option.id} style={{ display: 'block' }}>
+              <input
+                type="radio"
+                name={name}
+                value={option.id}
+                checked={selected === option.id}
+                onChange={() => setSelected(option.id)}
+                data-decision-option-label={option.label}
+              />{' '}
+              {option.label}
+              {option.description ? ` — ${option.description}` : ''}
+            </label>
+          ))}
+        </fieldset>
+      )}
     </div>
   )
 }

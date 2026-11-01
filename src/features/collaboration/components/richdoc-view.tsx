@@ -5,7 +5,8 @@ import { ArtifactEnhancer } from '@/features/artifact/artifact-enhancer'
 import { RichDocReader } from '@/features/richdoc/reader'
 import { ReferenceEnhancer } from '@/features/richdoc/references'
 import type { RichDoc } from '@876/projects/richdoc'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { richDocToPlainText } from '@876/projects/richdoc'
 
 import { createReferenceResolver } from '@/lib/client/references'
 import {
@@ -25,12 +26,54 @@ export function RichDocView({
   headingOffset,
   headingAnchors,
   projectId,
+  planContext,
 }: {
   value: RichDoc
   headingOffset?: 0 | 1 | 2
   headingAnchors?: boolean
   projectId?: string
+  planContext?: { planId: string; title: string; revision: number }
 }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [copyStatus, setCopyStatus] = useState('')
+  const decisions = value.blocks.filter(
+    (block) => block.type === 'decision' && block.data.options?.length
+  )
+  const copyPrompt = async () => {
+    const lines = decisions.map((block) => {
+      if (block.type !== 'decision') return ''
+      const mount = [
+        ...(container.current?.querySelectorAll<HTMLElement>(
+          '[data-upgrade-for]'
+        ) ?? []),
+      ].find((element) => element.dataset.upgradeFor === `rd-${block.id}`)
+      const selected = mount?.querySelector<HTMLInputElement>('input:checked')
+      const title = richDocToPlainText({
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'title',
+            type: 'paragraph',
+            data: { content: block.data.title },
+          },
+        ],
+      })
+      return `${title}: ${selected?.dataset.decisionOptionLabel ?? 'No option selected'}`
+    })
+    try {
+      await navigator.clipboard.writeText(
+        [
+          `Plan: ${planContext?.title} (${planContext?.planId})`,
+          `Revision: ${planContext?.revision}`,
+          ...lines,
+        ].join('\n')
+      )
+      setCopyStatus('Copied')
+    } catch {
+      setCopyStatus('Clipboard unavailable')
+    }
+  }
   const resolve = useMemo(() => createReferenceResolver(), [])
   // Stable identities: the enhancer remounts live frames whenever these
   // change, so inline closures would thrash embeds on every render.
@@ -67,14 +110,27 @@ export function RichDocView({
       </BlockEnhancer>
     </ReferenceEnhancer>
   )
-  if (!projectId) return reader
+  const content = (
+    <div ref={container}>
+      {planContext && decisions.length > 0 && (
+        <>
+          <button type="button" onClick={copyPrompt}>
+            Copy as prompt
+          </button>
+          <span role="status">{copyStatus}</span>
+        </>
+      )}
+      {reader}
+    </div>
+  )
+  if (!projectId) return content
   return (
     <ArtifactEnhancer
       value={value}
       resolve={resolveArtifact}
       embedUrl={embedUrl}
     >
-      {reader}
+      {content}
     </ArtifactEnhancer>
   )
 }

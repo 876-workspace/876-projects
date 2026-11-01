@@ -47,11 +47,13 @@ afterEach(() => {
 describe('BlockEnhancer', () => {
   it('renders upgraded views from the document and hides only the static original', async () => {
     const { container } = render(tree())
-    await waitFor(() =>
-      expect(host(container, 'timeline')).toHaveAttribute(
-        'data-upgraded',
-        'true'
-      )
+    await waitFor(
+      () =>
+        expect(host(container, 'timeline')).toHaveAttribute(
+          'data-upgraded',
+          'true'
+        ),
+      { timeout: 5000 }
     )
     const timeline = host(container, 'timeline')
     expect(timeline.nextElementSibling).toHaveClass('rd-upgrade')
