@@ -55,6 +55,11 @@ Choose the simplest representation that proves each claim:
 | Work item dependencies or blocker relationships | work.dependencies |
 | Pull request status, review and checks | pr.status |
 | Delivery run progress, tasks and execution | run.progress |
+| How authored choices change an outcome | model.scenarios |
+| How a mechanism unfolds in stages | explainer.steps |
+| How options compare across criteria | decision.tradeoffs |
+| How actors exchange messages over time | diagram.sequence |
+| How data models relate | data.schema |
 | A choice | decision |
 | Milestones | timeline |
 | Components and relationships | architecture |
@@ -64,7 +69,11 @@ Choose the simplest representation that proves each claim:
 | What changed | change-summary or before-after |
 | API example or exact code | api-sample or code |
 
-Do not use a chart with fewer than three values or an exhibit that repeats adjacent prose. Mark invented numbers illustrative, distinguish current from proposed state, and omit empty sections instead of padding them. Sandboxed artifacts are generated code: use them only for mechanisms no exhibit can show. Exhibits are data rendered by 876.
+Do not use a chart with fewer than three values or an exhibit that repeats adjacent prose. Mark invented numbers illustrative, distinguish current from proposed state, and omit empty sections instead of padding them. Exhibits are data rendered by 876.
+
+Escalate to a sandboxed artifact only when no exhibit can show the mechanism and interaction changes understanding, with a user request or clear need. Put truth first: derive all numbers from one shared model. Stop motion offscreen and under reduced motion, support keyboard use, and provide meaningful fallback text. Capture and read desktop and 390px screenshots before finishing. Source is limited to 1 MiB; use plan_artifact_create, plan_artifact_upload and plan_artifact_publish.
+
+Optional: use [Anatomy](https://skills.wheresryan.sh/anatomy) with its own kit only when an invented physical object helps explain the mechanism. It takes real time.
 
 Optional recipes: an implementation plan may use milestones, flow and risks; an option comparison may show tradeoffs; a status refresh may report only newly gathered changes. These recipes never override planning rules.
 

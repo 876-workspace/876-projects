@@ -16,6 +16,13 @@ import {
   runProgress,
 } from './definitions/work.js'
 import { createVisualPlanFixture } from '../richdoc/visual-plan-fixture.js'
+import {
+  scenarios,
+  steps,
+  tradeoffs,
+  sequence,
+  dataSchema,
+} from './definitions/explanation.js'
 
 const blockSchemas = {
   timeline: schema.richDocTimelineDataSchema,
@@ -142,6 +149,11 @@ export const exhibitCatalog: Readonly<
     workDependencies,
     prStatus,
     runProgress,
+    scenarios,
+    steps,
+    tradeoffs,
+    sequence,
+    dataSchema,
   ].map((entry) => [entry.id, entry])
 )
 
@@ -226,6 +238,20 @@ export function validateExhibits(
       ]
     }
     const result = definition.schema.safeParse(data)
+    if (
+      result.success &&
+      block.data.exhibit === 'model.scenarios' &&
+      !block.data.evidence &&
+      scenariosHaveNumbers(result.data)
+    )
+      return [
+        {
+          code: 'exhibit/evidence-required',
+          message: 'Numeric scenarios require evidence.',
+          path: [...base, 'evidence'],
+          blockId: block.id,
+        },
+      ]
     return result.success
       ? []
       : result.error.issues.map((issue) => ({
@@ -241,6 +267,15 @@ export function validateExhibits(
           blockId: block.id,
         }))
   })
+}
+
+function scenariosHaveNumbers(data: unknown): boolean {
+  const parsed = scenarios.schema.safeParse(data)
+  if (!parsed.success) return false
+  const value = parsed.data as { outcomes: { metrics: { value: unknown }[] }[] }
+  return value.outcomes.some((outcome) =>
+    outcome.metrics.some((metric) => typeof metric.value === 'number')
+  )
 }
 
 function canonical(

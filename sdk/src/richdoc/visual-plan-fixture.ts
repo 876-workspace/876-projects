@@ -722,6 +722,110 @@ export function createVisualPlanFixture(
       },
     },
 
+    h(2, 'Explanations and choices'),
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'model.scenarios',
+        version: 1,
+        data: {
+          inputs: [
+            {
+              id: 'size',
+              label: 'Export size',
+              options: [
+                { id: 'small', label: 'Small' },
+                { id: 'large', label: 'Large' },
+              ],
+            },
+          ],
+          outcomes: [
+            {
+              when: { size: 'small' },
+              metrics: [{ label: 'Queue', value: 'Short' }],
+            },
+            {
+              when: { size: 'large' },
+              metrics: [{ label: 'Queue', value: 'Long' }],
+            },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'explainer.steps',
+        version: 1,
+        data: {
+          steps: [
+            { title: 'Queue', body: 'Create the export job.' },
+            { title: 'Run', body: 'Process the export.' },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'decision.tradeoffs',
+        version: 1,
+        data: {
+          criteria: [{ id: 'cost', label: 'Cost' }],
+          options: [
+            {
+              label: 'Queue',
+              ratings: [{ criterion: 'cost', rating: 'strong' }],
+            },
+            {
+              label: 'Inline',
+              ratings: [{ criterion: 'cost', rating: 'weak' }],
+            },
+          ],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'diagram.sequence',
+        version: 1,
+        data: {
+          actors: [
+            { id: 'client', label: 'Client' },
+            { id: 'worker', label: 'Worker' },
+          ],
+          messages: [{ from: 'client', to: 'worker', label: 'Start export' }],
+        },
+      },
+    },
+    {
+      id: createId(),
+      type: 'exhibit',
+      data: {
+        exhibit: 'data.schema',
+        version: 1,
+        data: {
+          models: [
+            {
+              id: 'job',
+              label: 'Job',
+              fields: [{ name: 'id', type: 'string', key: true }],
+            },
+            {
+              id: 'file',
+              label: 'File',
+              fields: [{ name: 'jobId', type: 'string' }],
+            },
+          ],
+          relationships: [{ from: 'job', to: 'file', label: 'produces' }],
+        },
+      },
+    },
     h(2, 'Acceptance and verification'),
     {
       id: createId(),

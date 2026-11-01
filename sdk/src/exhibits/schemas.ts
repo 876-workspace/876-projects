@@ -346,3 +346,203 @@ export const runProgressSchema = z.strictObject({
   kind: z.literal('run').optional(),
 })
 export type RunProgressData = z.infer<typeof runProgressSchema>
+
+export const scenariosSchema = z
+  .strictObject({
+    inputs: z
+      .array(
+        z.strictObject({
+          id,
+          label,
+          options: z.array(z.strictObject({ id, label })).min(1).max(6),
+        })
+      )
+      .min(1)
+      .max(4),
+    outcomes: z
+      .array(
+        z.strictObject({
+          when: z.record(z.string(), z.string()),
+          metrics: z
+            .array(
+              z.strictObject({
+                label,
+                value: z.union([z.string().max(200), z.number().finite()]),
+                unit: label.optional(),
+              })
+            )
+            .min(1)
+            .max(12),
+          note: z.string().max(2000).optional(),
+        })
+      )
+      .min(1)
+      .max(100),
+  })
+  .superRefine((data, ctx) => {
+    const ids = new Set(data.inputs.map((input) => input.id))
+    if (
+      ids.size !== data.inputs.length ||
+      data.inputs.some(
+        (input) =>
+          new Set(input.options.map((option) => option.id)).size !==
+          input.options.length
+      )
+    )
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Input and option IDs must be unique.',
+      })
+    const combinations = data.inputs.reduce(
+      (count, input) => count * input.options.length,
+      1
+    )
+    const seen = new Set<string>()
+    data.outcomes.forEach((outcome, index) => {
+      const valid =
+        Object.keys(outcome.when).length === data.inputs.length &&
+        data.inputs.every((input) =>
+          input.options.some((option) => option.id === outcome.when[input.id])
+        )
+      const key = JSON.stringify(
+        data.inputs.map((input) => outcome.when[input.id])
+      )
+      if (!valid || seen.has(key))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['outcomes', index, 'when'],
+          message: 'Each outcome must match a distinct complete combination.',
+        })
+      seen.add(key)
+    })
+    if (combinations !== data.outcomes.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['outcomes'],
+        message: 'Every combination requires exactly one outcome.',
+      })
+  })
+
+export const stepsSchema = z.strictObject({
+  steps: z
+    .array(
+      z.strictObject({
+        title: label,
+        body: z.string().min(1).max(4000),
+        diagram: flowDiagramSchema.optional(),
+      })
+    )
+    .min(1)
+    .max(12),
+})
+export const tradeoffsSchema = z
+  .strictObject({
+    criteria: z.array(z.strictObject({ id, label })).min(1).max(12),
+    options: z
+      .array(
+        z.strictObject({
+          label,
+          ratings: z
+            .array(
+              z.strictObject({
+                criterion: id,
+                rating: z.enum(['strong', 'ok', 'weak']),
+                note: z.string().max(2000).optional(),
+              })
+            )
+            .min(1)
+            .max(12),
+        })
+      )
+      .min(1)
+      .max(12),
+  })
+  .superRefine((data, ctx) => {
+    const ids = new Set(data.criteria.map((c) => c.id))
+    if (ids.size !== data.criteria.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['criteria'],
+        message: 'Criterion IDs must be unique.',
+      })
+    data.options.forEach((option, index) => {
+      if (
+        option.ratings.length !== ids.size ||
+        new Set(option.ratings.map((r) => r.criterion)).size !== ids.size ||
+        option.ratings.some((r) => !ids.has(r.criterion))
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options', index, 'ratings'],
+          message: 'Provide one rating per criterion.',
+        })
+    })
+  })
+export const sequenceSchema = z
+  .strictObject({
+    actors: z.array(z.strictObject({ id, label })).min(1).max(12),
+    messages: z
+      .array(z.strictObject({ from: id, to: id, label }))
+      .min(1)
+      .max(80),
+  })
+  .superRefine((data, ctx) => {
+    const ids = new Set(data.actors.map((a) => a.id))
+    if (ids.size !== data.actors.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['actors'],
+        message: 'Actor IDs must be unique.',
+      })
+    data.messages.forEach((message, index) => {
+      if (!ids.has(message.from) || !ids.has(message.to))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['messages', index],
+          message: 'Message actors must exist.',
+        })
+    })
+  })
+export const dataSchemaSchema = z
+  .strictObject({
+    models: z
+      .array(
+        z.strictObject({
+          id,
+          label,
+          fields: z
+            .array(
+              z.strictObject({
+                name: label,
+                type: label,
+                note: z.string().max(2000).optional(),
+                key: z.boolean().optional(),
+              })
+            )
+            .min(1)
+            .max(40),
+        })
+      )
+      .min(1)
+      .max(40),
+    relationships: z
+      .array(z.strictObject({ from: id, to: id, label: label.optional() }))
+      .max(80),
+  })
+  .superRefine((data, ctx) => {
+    const ids = new Set(data.models.map((model) => model.id))
+    if (ids.size !== data.models.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['models'],
+        message: 'Model IDs must be unique.',
+      })
+    data.relationships.forEach((relationship, index) => {
+      if (!ids.has(relationship.from) || !ids.has(relationship.to))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['relationships', index],
+          message: 'Relationship models must exist.',
+        })
+    })
+  })
