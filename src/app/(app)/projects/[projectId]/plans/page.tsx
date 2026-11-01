@@ -1,23 +1,21 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { Suspense } from 'react'
-import { plansQuerySchema } from '@876/projects/contracts'
-import { PlanFilterBar } from '@/features/collaboration/components/plan-filter-bar'
-import {
-  PlansData,
-  plansListHref,
-} from '@/features/collaboration/components/plans-data'
+import { notFound } from 'next/navigation'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import {
+  ProjectPlanTabView,
+  type LineageItem,
+} from '@/features/projects/plans/project-plan-tab-view'
+import type { Plan } from '@876/projects/contracts'
 
 export async function generateMetadata({
   params,
@@ -26,18 +24,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   return projectMetadata(params, 'Plans')
 }
+
 export default async function PlansPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ projectId: string }>
-  searchParams: Promise<{
-    status?: string
-    kind?: string
-    starting_after?: string
-    goalId?: string
-    limit?: string
-  }>
 }) {
   const access = await requireAppAccess({
     module: 'delivery',
@@ -45,51 +36,84 @@ export default async function PlansPage({
   })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
-  const search = await searchParams
-  const status = plansQuerySchema.shape.status.safeParse(search.status)
-  const kind = plansQuerySchema.shape.kind.safeParse(search.kind)
-  const limit = plansQuerySchema.shape.limit.safeParse(search.limit)
-  const query = {
-    ...(status.success && status.data ? { status: status.data } : {}),
-    ...(kind.success && kind.data ? { kind: kind.data } : {}),
-    ...(search.starting_after ? { starting_after: search.starting_after } : {}),
-    ...(search.goalId ? { goalId: search.goalId } : {}),
-    ...(search.limit && limit.success ? { limit: limit.data } : {}),
+
+  const [projectResult, plansListResult] = await Promise.all([
+    projects.projects.retrieve(orgId, projectId),
+    projects.plans.list(orgId, projectId, { limit: 100 }),
+  ])
+
+  if (projectResult.error?.code === 'projects/project-not-found') notFound()
+  if (projectResult.error || !projectResult.data) {
+    return (
+      <ProjectsNotice
+        title="Project could not be loaded"
+        description={projectResult.error?.message ?? 'Please try again.'}
+      />
+    )
   }
-  const base = `/projects/${encodeURIComponent(projectId)}/plans`
+
+  const summaries = plansListResult.data?.data ?? []
+  const detailedPlans: Plan[] = (
+    await Promise.all(
+      summaries.map(async (summary) => {
+        const res = await projects.plans.retrieve(orgId, projectId, summary.id)
+        return res.data ?? null
+      })
+    )
+  ).filter((p): p is Plan => p !== null)
+
+  // Primary plan identified from PlanAssociation
+  const primary = detailedPlans.find((p) =>
+    p.associations.some(
+      (a) =>
+        a.targetType === 'project' &&
+        a.targetId === projectId &&
+        a.relation === 'primary_plan'
+    )
+  )
+
+  let primaryWithLineage: { plan: Plan; lineage: LineageItem[] } | null = null
+  if (primary) {
+    const lineageRes = await projects.plans.lineage(orgId, projectId, primary.id)
+    const lineageData = (lineageRes.data?.data ?? []).map((l) => ({
+      id: l.id,
+      successorId: l.successorId,
+      predecessorIds: l.predecessorIds,
+      reason: l.reason,
+      createdAt: l.createdAt,
+    }))
+    primaryWithLineage = { plan: primary, lineage: lineageData }
+  }
+
+  const issuePlans = detailedPlans.filter(
+    (p) =>
+      p.id !== primary?.id &&
+      p.associations.some((a) => a.targetType === 'issue')
+  )
+
+  const supportingPlans = detailedPlans.filter(
+    (p) => p.id !== primary?.id && !issuePlans.some((ip) => ip.id === p.id)
+  )
+
   return (
     <div className="projects-page">
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <ProjectsPageHeader
-        title="Plans"
-        actions={
-          canAccess(access, 'projects.edit') ? (
-            <ProjectsButton href={`${base}/new`}>New plan</ProjectsButton>
-          ) : undefined
-        }
+        title={`${projectResult.data.name} Plans`}
+        description="Project plans, lineage history, and issue delivery plans."
       />
-      <ProjectsTableCard
-        ariaLabel="Project plans"
-        description="Plans and their current revisions."
-        toolbar={
-          <PlanFilterBar
-            base={base}
-            status={search.status ?? 'all'}
-            kind={search.kind ?? 'all'}
-            goalId={search.goalId}
-            limit={search.limit}
-            clearHref={plansListHref(base, {
-              ...(query.goalId ? { goalId: query.goalId } : {}),
-              ...(query.limit ? { limit: query.limit } : {}),
-            })}
-          />
-        }
-      >
-        <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-          <PlansData orgId={orgId} projectId={projectId} query={query} />
-        </Suspense>
-      </ProjectsTableCard>
+
+      <div className="mt-4">
+        <ProjectPlanTabView
+          projectId={projectId}
+          primaryPlan={primaryWithLineage}
+          supportingPlans={supportingPlans}
+          issuePlans={issuePlans}
+          allCandidates={summaries}
+          canEdit={canAccess(access, 'projects.edit')}
+        />
+      </div>
     </div>
   )
 }

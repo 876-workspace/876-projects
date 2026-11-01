@@ -11,6 +11,8 @@ export const TRIGGER_LABELS: Record<AutomationTrigger, string> = {
 }
 
 export const ACTION_LABELS: Record<AutomationActionType, string> = {
+  'no-action': 'Do nothing',
+  'assign-github-actor': 'Assign GitHub actor',
   'set-field': 'Set field',
   assign: 'Assign',
   'add-label': 'Add label',
@@ -28,6 +30,7 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   succeeded: 'Succeeded',
   failed: 'Failed',
   skipped: 'Skipped',
+  SHADOW_ONLY: 'Shadow only',
 }
 
 export function triggerLabel(trigger: AutomationTrigger): string {

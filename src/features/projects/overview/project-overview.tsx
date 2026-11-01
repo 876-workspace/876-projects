@@ -57,6 +57,8 @@ export type ProjectOverviewProps = {
   recentActivity: ProjectOverviewPayload['recentActivity']
   activeIssues: readonly ActiveIssue[]
   now: number
+  /** Open Issues held up by a blocker that is not done. */
+  blockedIssues?: number
   /** Follow and the actions menu, supplied by the server page. */
   actions?: ReactNode
 }
@@ -68,16 +70,22 @@ function AttentionPanel({
   progress,
   latest,
   now,
+  blockedIssues,
 }: {
   project: Project
   progress: ProjectProgress
   latest: StatusUpdate | null
   now: number
+  blockedIssues: number
 }) {
   const deltas = sinceLastUpdate(latest, progress)
   const items: string[] = []
   if (project.health === 'at-risk') items.push('Health is At risk.')
   if (project.health === 'off-track') items.push('Health is Off track.')
+  if (blockedIssues > 0)
+    items.push(
+      `${blockedIssues} blocked ${blockedIssues === 1 ? 'issue' : 'issues'}.`
+    )
   if (progress.runs.failed > 0)
     items.push(`${progress.runs.failed} failed Runs.`)
   if (progress.verification.failed > 0)
@@ -268,6 +276,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             progress={props.progress}
             latest={latest}
             now={now}
+            blockedIssues={props.blockedIssues ?? 0}
           />
           <section aria-label="Active work" className="flex flex-col gap-2">
             <h2 className="text-fg text-small font-semibold">Active work</h2>

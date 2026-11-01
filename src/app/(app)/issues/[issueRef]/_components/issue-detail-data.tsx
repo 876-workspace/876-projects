@@ -23,6 +23,7 @@ import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-
 import { IssueStatusSelect } from '@/features/projects/components/issue-status-select'
 import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
+import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
@@ -372,6 +373,17 @@ export async function IssueDetailData({
                   </Suspense>
                 }
               />
+              {issue.projectId ? (
+                <Suspense fallback={null}>
+                  <div className="mt-4">
+                    <IssueTracesToData
+                      orgId={orgId}
+                      issueId={issue.id}
+                      projectId={issue.projectId}
+                    />
+                  </div>
+                </Suspense>
+              ) : null}
               <div className="mt-6">
                 <IssueCommentsLoader
                   orgId={orgId}

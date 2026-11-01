@@ -13,6 +13,7 @@ import {
   getProjectProgressDrilldown,
   getProjectProgressHistory,
 } from './project-progress.service.js'
+import { projectRunsRollupQuerySchema } from '@876/projects/project-execution'
 import {
   addMemberBodySchema,
   createProjectBodySchema,
@@ -26,6 +27,8 @@ import {
   projectParamsSchema,
   updateProjectBodySchema,
 } from './projects.schemas.js'
+import { getProjectRunsRollup } from './project-runs.service.js'
+import { getProjectVerificationRollup } from './project-verification.service.js'
 import * as service from './projects.service.js'
 import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
 
@@ -142,6 +145,51 @@ export async function overview(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await getProjectOverview(params.organizationId, params.projectId)
+  )
+}
+
+export async function runsRollup(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = projectRunsRollupQuerySchema.parse(req.query)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  const result = await getProjectRunsRollup(owner.tenantId, params.projectId, {
+    teamId: query.team,
+    issueId: query.issue,
+    agent: query.agent,
+  })
+  return sendProjectsResult(
+    res,
+    result.data
+      ? {
+          data: { object: 'projects.project-runs' as const, ...result.data },
+          error: null,
+        }
+      : { data: null, error: result.error }
+  )
+}
+
+export async function verificationRollup(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const owner = await ownedProject(params.organizationId, params.projectId)
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
+  const result = await getProjectVerificationRollup(
+    owner.tenantId,
+    params.projectId
+  )
+  return sendProjectsResult(
+    res,
+    result.data
+      ? {
+          data: {
+            object: 'projects.project-verification' as const,
+            ...result.data,
+          },
+          error: null,
+        }
+      : { data: null, error: result.error }
   )
 }
 

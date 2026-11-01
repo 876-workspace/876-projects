@@ -71,7 +71,8 @@ export function serializeResourcePin(row: ResourcePin) {
     target:
       row.targetType && row.targetId
         ? {
-            type: row.targetType as 'issue' | 'goal' | 'project',
+            type: row.targetType as
+              'issue' | 'goal' | 'project' | 'plan' | 'software-entity',
             id: row.targetId,
           }
         : null,

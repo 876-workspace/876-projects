@@ -27,6 +27,8 @@ type AutomationTrigger =
   | 'budget.threshold-reached'
 
 type AutomationActionType =
+  | 'no-action'
+  | 'assign-github-actor'
   | 'set-field'
   | 'assign'
   | 'add-label'

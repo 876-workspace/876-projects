@@ -74,6 +74,13 @@ export function uiActionToService(
 ): AutomationActionInput {
   const params = action.params
   switch (action.type) {
+    case 'no-action':
+      return { type: 'no-action' }
+    case 'assign-github-actor':
+      return {
+        type: 'assign-github-actor',
+        ...(params['overwrite'] === true ? { overwrite: true } : {}),
+      }
     case 'set-field':
       return {
         type: 'set-field',

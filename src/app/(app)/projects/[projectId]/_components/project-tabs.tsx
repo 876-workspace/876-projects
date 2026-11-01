@@ -1,4 +1,9 @@
 import {
+  canAccessModule,
+  resolveAccessContext,
+} from '@/lib/auth/access-context'
+import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
   callerRoleKeys,
   projectScopeModules,
 } from '@/lib/custom-modules/module-access'
@@ -16,15 +21,23 @@ export type ProjectModuleTab = { key: string; pluralName: string }
  */
 export function buildProjectTabs(
   projectId: string,
-  modules: readonly ProjectModuleTab[]
+  modules: readonly ProjectModuleTab[],
+  options: { delivery?: boolean } = {}
 ): ProjectsTab[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
-  // Context, Runs and Verification belong to slice P4 and are left out until
-  // those pages exist rather than linking to empty routes.
+  // Runs and Verification read the `delivery` module; hide them when it is off.
+  const delivery = options.delivery ?? true
   return [
     { label: 'Overview', href: base, exact: true },
     { label: 'Work', href: `${base}/issues` },
     { label: 'Plan', href: `${base}/plans` },
+    { label: 'Context', href: `${base}/context` },
+    ...(delivery
+      ? [
+          { label: 'Runs', href: `${base}/runs` },
+          { label: 'Verification', href: `${base}/verification` },
+        ]
+      : []),
     { label: 'Docs', href: `${base}/docs` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },
     { label: 'Releases', href: `${base}/releases`, overflow: true },
@@ -44,17 +57,25 @@ export function buildProjectTabs(
 }
 
 /**
- * Static project tabs. Synchronous on purpose: every project subsystem page
- * renders these without fetching.
+ * Project tabs. The only lookup is the per-request cached access context, so
+ * pages can render this without fetching anything else.
  */
-export function ProjectTabs({
+export async function ProjectTabs({
   projectId,
   modules = [],
 }: {
   projectId: string
   modules?: readonly ProjectModuleTab[]
 }) {
-  return <ProjectsTabStrip tabs={buildProjectTabs(projectId, modules)} />
+  const { userId, orgId } = await requireProjectsContext()
+  const access = await resolveAccessContext(userId, orgId)
+  const delivery =
+    access.status === 'ok' && canAccessModule(access.context, 'delivery')
+  return (
+    <ProjectsTabStrip
+      tabs={buildProjectTabs(projectId, modules, { delivery })}
+    />
+  )
 }
 
 /**

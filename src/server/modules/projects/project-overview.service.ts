@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import * as customFields from '../custom-fields/index.js'
+import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
 import { getProjectProgress } from './project-progress.service.js'
@@ -59,6 +60,8 @@ export type ProjectOverview = {
     collaborators: number
     labels: number
     initiatives: number
+    /** Open Issues held up by a blocker that is not done, one count query. */
+    blockedIssues: number
   }
 }
 
@@ -91,6 +94,7 @@ export async function getProjectOverview(
     activity,
     progress,
     memberOf,
+    blockedIssues,
   ] = await Promise.all([
     customFields.listCustomFieldValuesForTenant(tenantId, row.id),
     prisma.projectTeam.findMany({
@@ -144,6 +148,9 @@ export async function getProjectOverview(
         OVERVIEW_LIMITS.initiatives
       )
     ),
+    prisma.issue.count({
+      where: openBlockedProjectIssuesWhere(tenantId, row.id),
+    }),
   ])
 
   return {
@@ -176,6 +183,7 @@ export async function getProjectOverview(
         collaborators: collaboratorTotal,
         labels: entityLabels.total,
         initiatives: memberOf.total,
+        blockedIssues,
       },
     } satisfies ProjectOverview,
     error: null,

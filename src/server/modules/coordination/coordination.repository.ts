@@ -374,6 +374,69 @@ export function createSavedView(row: {
   })
 }
 
+/** Next free tail position among the views sharing a scope. */
+export async function nextSavedViewPosition(scope: {
+  tenantId: string
+  subjectType: string
+  scopeType: string
+  scopeId: string | null
+}) {
+  const max = await prisma.savedView.aggregate({
+    where: scope,
+    _max: { position: true },
+  })
+  return max._max.position === null || max._max.position === undefined
+    ? 0
+    : max._max.position + 1
+}
+
+/**
+ * Moves one view to a 0-based index within the views the viewer can see in the
+ * same scope and renumbers that whole list to 0..n-1, so neighbours shift and
+ * positions stay distinct. Runs in one transaction.
+ */
+export function moveSavedView(
+  view: {
+    id: string
+    tenantId: string
+    subjectType: string
+    scopeType: string
+    scopeId: string | null
+  },
+  viewerUserId: string | null,
+  index: number,
+  updatedAt: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.savedView.findMany({
+      where: {
+        tenantId: view.tenantId,
+        subjectType: view.subjectType,
+        scopeType: view.scopeType,
+        scopeId: view.scopeId,
+        OR: [
+          { visibility: 'shared' },
+          ...(viewerUserId ? [{ ownerUserId: viewerUserId }] : []),
+        ],
+      },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, position: true },
+    })
+    const ordered = rows.filter((row) => row.id !== view.id)
+    ordered.splice(Math.min(Math.max(index, 0), ordered.length), 0, {
+      id: view.id,
+      position: -1,
+    })
+    for (const [position, row] of ordered.entries()) {
+      if (row.position !== position)
+        await tx.savedView.update({
+          where: { id: row.id },
+          data: { position, ...(row.id === view.id ? { updatedAt } : {}) },
+        })
+    }
+  })
+}
+
 export function retrieveSavedView(tenantId: string, id: string) {
   return prisma.savedView.findFirst({ where: { id, tenantId } })
 }

@@ -7,7 +7,7 @@ describe('buildProjectTabs', () => {
     const tabs = buildProjectTabs('p1', [])
 
     expect(tabs.filter((tab) => !tab.overflow).map((tab) => tab.label)).toEqual(
-      ['Overview', 'Work', 'Plan', 'Docs']
+      ['Overview', 'Work', 'Plan', 'Context', 'Runs', 'Verification', 'Docs']
     )
     expect(tabs.filter((tab) => tab.overflow).map((tab) => tab.label)).toEqual([
       'Updates',
@@ -35,9 +35,28 @@ describe('buildProjectTabs', () => {
     })
   })
 
-  it('leaves out Context, Runs and Verification until slice P4 adds them', () => {
-    const labels = buildProjectTabs('p1', []).map((tab) => tab.label)
-    for (const label of ['Context', 'Runs', 'Verification'])
-      expect(labels).not.toContain(label)
+  it('links Context, Runs and Verification to their P4 routes', () => {
+    const tabs = buildProjectTabs('p1', [])
+    expect(tabs.find((tab) => tab.label === 'Context')).toEqual({
+      label: 'Context',
+      href: '/projects/p1/context',
+    })
+    expect(tabs.find((tab) => tab.label === 'Runs')).toEqual({
+      label: 'Runs',
+      href: '/projects/p1/runs',
+    })
+    expect(tabs.find((tab) => tab.label === 'Verification')).toEqual({
+      label: 'Verification',
+      href: '/projects/p1/verification',
+    })
+  })
+
+  it('hides Runs and Verification when the delivery module is off', () => {
+    const labels = buildProjectTabs('p1', [], { delivery: false }).map(
+      (tab) => tab.label
+    )
+    expect(labels).not.toContain('Runs')
+    expect(labels).not.toContain('Verification')
+    expect(labels).toContain('Docs')
   })
 })

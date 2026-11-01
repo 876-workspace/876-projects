@@ -17,6 +17,10 @@ import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline.js'
 import { ExecutionTree } from './execution-tree.js'
 import { RunSummary } from './run-summary.js'
+import {
+  TracesToSection,
+  type TraceLinkItem,
+} from '@/features/projects/traces/traces-to-section'
 
 export const DELIVERY_RUN_SECTIONS = [
   'Overview',
@@ -119,6 +123,49 @@ export function RunOverviewPanel({
   userLabels?: Readonly<Record<string, string>>
 }) {
   const { run, issue, project, executions, checks, criteria, reports } = detail
+  const traceItems: TraceLinkItem[] = [
+    ...(issue.data
+      ? [
+          {
+            id: issue.data.id,
+            kind: 'issue' as const,
+            label: issue.data.identifier,
+            meta: issue.data.title,
+            href: `/issues/${encodeURIComponent(issue.data.identifier)}`,
+          },
+        ]
+      : []),
+    ...(run.planRevisionId
+      ? [
+          {
+            id: run.planRevisionId,
+            kind: 'plan' as const,
+            label: `Plan rev ${run.planRevisionId.slice(0, 8)}`,
+            href: pageHref(run.id, {}, 'plan'),
+          },
+        ]
+      : []),
+    ...(checks.data?.data.length
+      ? [
+          {
+            id: `checks:${run.id}`,
+            kind: 'verification' as const,
+            label: `${checks.data.data.length} ${checks.data.data.length === 1 ? 'check' : 'checks'}`,
+            href: pageHref(run.id, {}, 'verification'),
+          },
+        ]
+      : []),
+    ...(reports.data?.data.length
+      ? [
+          {
+            id: `reports:${run.id}`,
+            kind: 'report' as const,
+            label: `${reports.data.data.length} ${reports.data.data.length === 1 ? 'report' : 'reports'}`,
+            href: pageHref(run.id, {}, 'reports'),
+          },
+        ]
+      : []),
+  ]
   return (
     <div className="flex flex-col gap-4">
       {issue.error ? (
@@ -140,6 +187,7 @@ export function RunOverviewPanel({
           </Link>
         )}
       </ResultRegion>
+      <TracesToSection items={traceItems} title="Traces to" />
       <RunSummary
         run={run}
         issue={issue.data}

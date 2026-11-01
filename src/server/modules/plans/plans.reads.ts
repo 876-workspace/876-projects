@@ -23,6 +23,14 @@ export async function resolvePlanId(
   return { plan }
 }
 
+/** Resolves a Plan by id alone, for callers that check Project scope themselves. */
+export async function resolvePlanById(
+  tenantId: string,
+  planId: string
+): Promise<Plan | null> {
+  return prisma.plan.findFirst({ where: { tenantId, id: planId } })
+}
+
 export async function listPlansByIssue(
   tenantId: string,
   projectId: string,

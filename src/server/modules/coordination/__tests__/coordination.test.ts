@@ -9,6 +9,8 @@ const { tenantsMod, projectsMod, portalMod, repository } = vi.hoisted(() => ({
     createResourcePin: vi.fn(),
     retrieveSavedView: vi.fn(),
     createSavedView: vi.fn(),
+    nextSavedViewPosition: vi.fn(async () => 0),
+    moveSavedView: vi.fn(),
     updateSavedView: vi.fn(),
     deleteSavedView: vi.fn(),
     listSavedViews: vi.fn(),
@@ -26,6 +28,15 @@ vi.mock('../../initiatives/index.js', () => ({
   recordUpdatePublished: vi.fn(),
   getInitiativeRollup: vi.fn(),
   isProjectAttached: vi.fn(),
+}))
+vi.mock('../../plans/index.js', () => ({
+  resolvePlanById: vi.fn(async (_tenantId: string, id: string) =>
+    id === 'pln_a'
+      ? { id: 'pln_a', projectId: 'prj_a', title: 'Rollout plan' }
+      : id === 'pln_other'
+        ? { id: 'pln_other', projectId: 'prj_b', title: 'Other' }
+        : null
+  ),
 }))
 vi.mock('../../issues/index.js', () => ({ resolveIssue: vi.fn() }))
 vi.mock('../../work-structure/index.js', () => ({ resolveGoalById: vi.fn() }))
@@ -78,6 +89,45 @@ describe('validateExternalUrl', () => {
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(repository.createResourcePin).not.toHaveBeenCalled()
   })
+})
+
+describe('plan pins', () => {
+  it('pins a Plan that belongs to the Project', async () => {
+    repository.createResourcePin.mockImplementation(async (row) => ({
+      ...row,
+      createdAt: row.createdAt,
+      updatedAt: row.createdAt,
+    }))
+    const result = await pins.createResource(
+      'org_a',
+      'prj_a',
+      { kind: 'internal', targetType: 'plan', targetId: 'pln_a' },
+      'usr_alice'
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createResourcePin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetType: 'plan',
+        targetId: 'pln_a',
+        title: 'Rollout plan',
+      })
+    )
+  })
+
+  it.each(['pln_other', 'pln_missing'])(
+    'rejects %s: other Project or unknown',
+    async (targetId) => {
+      repository.createResourcePin.mockClear()
+      const result = await pins.createResource(
+        'org_a',
+        'prj_a',
+        { kind: 'internal', targetType: 'plan', targetId },
+        'usr_alice'
+      )
+      expect(result.error?.code).toBe('projects/plan-not-found')
+      expect(repository.createResourcePin).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('resolveSubject', () => {

@@ -32,6 +32,8 @@ export const ISSUE_FILTER_FIELDS = [
   'blocked',
   'archived',
   'hasDevelopmentLink',
+  'agentActive',
+  'needsVerification',
 ] as const
 
 export type IssueFilterField = (typeof ISSUE_FILTER_FIELDS)[number]
@@ -115,6 +117,8 @@ export const ISSUE_FILTER_OPERATORS_BY_FIELD: Readonly<
   blocked: BOOLEAN_OPERATORS,
   archived: BOOLEAN_OPERATORS,
   hasDevelopmentLink: BOOLEAN_OPERATORS,
+  agentActive: BOOLEAN_OPERATORS,
+  needsVerification: BOOLEAN_OPERATORS,
 }
 
 export const ISSUE_FILTER_FIELD_LABELS: Readonly<
@@ -139,6 +143,8 @@ export const ISSUE_FILTER_FIELD_LABELS: Readonly<
   blocked: 'Blocked',
   archived: 'Archived',
   hasDevelopmentLink: 'Development link',
+  agentActive: 'Agent active',
+  needsVerification: 'Needs verification',
 }
 
 export const ISSUE_FILTER_OPERATOR_LABELS: Readonly<

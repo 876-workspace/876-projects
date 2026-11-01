@@ -232,6 +232,22 @@ describe('permission gating', () => {
   })
 })
 
+describe('blocked issues under Needs attention', () => {
+  it('names the blocked issue count in words', () => {
+    renderOverview({ blockedIssues: 3 })
+    const panel = screen.getByRole('region', { name: 'Needs attention' })
+    expect(within(panel).getByText('3 blocked issues.')).toBeInTheDocument()
+  })
+
+  it('uses the singular for one and shows nothing for none', () => {
+    const view = renderOverview({ blockedIssues: 1 })
+    expect(screen.getByText('1 blocked issue.')).toBeInTheDocument()
+    view.unmount()
+    renderOverview({ blockedIssues: 0 })
+    expect(screen.queryByText(/blocked issue/)).toBeNull()
+  })
+})
+
 describe('health through the composer', () => {
   it('opens the Update composer preselected and saves nothing until posting', async () => {
     mocks.postUpdate.mockResolvedValue({ data: update({}), error: null })

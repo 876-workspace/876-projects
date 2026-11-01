@@ -633,6 +633,7 @@ export const projectOverviewSchema = z.object({
     collaborators: z.number(),
     labels: z.number(),
     initiatives: z.number().default(0),
+    blockedIssues: z.number().default(0),
   }),
 })
 export type ProjectOverview = z.infer<typeof projectOverviewSchema>

@@ -13,8 +13,10 @@ export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
 export * from './coordination.js'
+export * from './project-execution.js'
 export * from './initiatives.js'
 export * from './resources/releases.js'
+export * from './types/software.js'
 export type {
   RunStatus,
   RunStrategy,

@@ -17,6 +17,12 @@ function targetHref(pin: ResourcePin): string | null {
   const id = encodeURIComponent(pin.target.id)
   if (pin.target.type === 'issue') return `/issues/${id}`
   if (pin.target.type === 'goal') return `/goals/${id}`
+  if (pin.target.type === 'plan')
+    return pin.subjectType === 'project'
+      ? `/projects/${encodeURIComponent(pin.subjectId)}/plans/${id}`
+      : null
+  if (pin.target.type === 'software-entity')
+    return `/projects/${encodeURIComponent(pin.subjectId)}/context`
   return `/projects/${id}`
 }
 
@@ -33,9 +39,9 @@ export function ResourcesPanel({
   const router = useRouter()
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
-  const [targetType, setTargetType] = useState<'issue' | 'goal' | 'project'>(
-    'issue'
-  )
+  const [targetType, setTargetType] = useState<
+    'issue' | 'goal' | 'project' | 'plan' | 'software-entity'
+  >('issue')
   const [targetId, setTargetId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const ordered = [...pins].sort((a, b) => a.position - b.position)
@@ -232,6 +238,8 @@ export function ResourcesPanel({
                 <option value="issue">Issue</option>
                 <option value="goal">Goal</option>
                 <option value="project">Project</option>
+                <option value="plan">Plan</option>
+                <option value="software-entity">Software entity</option>
               </ProjectsNativeSelect>
             </label>
             <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">

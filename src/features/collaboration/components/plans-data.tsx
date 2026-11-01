@@ -16,6 +16,10 @@ import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form.js'
 import { PlanActions } from './plan-actions.js'
 import { PlanLineageData } from './plan-lineage-data.js'
+import {
+  TracesToSection,
+  type TraceLinkItem,
+} from '@/features/projects/traces/traces-to-section'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@/features/projects/format-date'
 import { RichDocView } from './richdoc-view.js'
@@ -228,6 +232,49 @@ export async function PlanData({
     plan.page.contentFormat === 'richdoc'
       ? parseStoredRichDoc(plan.page.content)
       : null
+  const traceItems: TraceLinkItem[] = [
+    ...plan.associations.flatMap((assoc): TraceLinkItem[] => {
+      if (assoc.targetType === 'software-entity') {
+        return [
+          {
+            id: assoc.targetId,
+            kind: 'context',
+            label: assoc.title ?? assoc.targetId,
+            href: `/projects/${encodeURIComponent(projectId)}/context`,
+          },
+        ]
+      }
+      if (assoc.targetType === 'issue') {
+        return [
+          {
+            id: assoc.targetId,
+            kind: 'issue',
+            label: assoc.title ?? assoc.targetId,
+            href: `/issues/${encodeURIComponent(assoc.targetId)}`,
+          },
+        ]
+      }
+      if (assoc.targetType === 'run') {
+        return [
+          {
+            id: assoc.targetId,
+            kind: 'run',
+            label: assoc.title ?? `Run ${assoc.targetId.slice(0, 8)}`,
+            href: `/runs/${encodeURIComponent(assoc.targetId)}`,
+          },
+        ]
+      }
+      return []
+    }),
+    ...plan.pinnedRuns.map(
+      (run): TraceLinkItem => ({
+        id: run.id,
+        kind: 'run',
+        label: `Run ${run.id.slice(0, 8)}`,
+        href: `/runs/${encodeURIComponent(run.id)}`,
+      })
+    ),
+  ]
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
@@ -248,6 +295,11 @@ export async function PlanData({
             Updated {formatDateTime(plan.updatedAt)}
           </p>
         </div>
+        {traceItems.length > 0 ? (
+          <div className="mb-6">
+            <TracesToSection items={traceItems} title="Traces to" />
+          </div>
+        ) : null}
         {richdoc ? (
           <RichDocView
             value={richdoc}

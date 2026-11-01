@@ -9,6 +9,11 @@ import {
   projectProgressSchema,
   type ProgressDimension,
 } from '../project-progress.js'
+import {
+  projectRunsRollupSchema,
+  projectVerificationRollupSchema,
+  type ProjectRunsRollupQuery,
+} from '../project-execution.js'
 import type { Runtime } from '../runtime.js'
 import {
   deletedSchema,
@@ -193,6 +198,41 @@ export function createProjectsResource(runtime: Runtime) {
           signal: options.signal,
         },
         projectOverviewSchema
+      )
+    },
+    runs(
+      organizationId: string,
+      projectId: string,
+      query: ProjectRunsRollupQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.team) search.set('team', query.team)
+      if (query.issue) search.set('issue', query.issue)
+      if (query.agent) search.set('agent', query.agent)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/runs${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectRunsRollupSchema
+      )
+    },
+    verification(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/verification`,
+          signal: options.signal,
+        },
+        projectVerificationRollupSchema
       )
     },
     progress: {
