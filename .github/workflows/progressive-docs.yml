@@ -36,13 +36,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Validate and apply schema to isolated Postgres
         run: |
-          pnpm exec prisma validate
+          pnpm --filter @876/projects-api exec prisma validate
           pnpm db:deploy
           pnpm generate
       - name: API types and Docs tests
         run: |
           pnpm typecheck
-          pnpm exec vitest run --config src/server/vitest.config.ts src/server/modules/docs --maxWorkers=2
+          pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts src/modules/docs --maxWorkers=2
           pnpm test:api:docs-db
       - name: SDK contracts
         run: |

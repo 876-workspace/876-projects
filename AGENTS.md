@@ -6,7 +6,7 @@ work is authorized here. Core identity and Billing services remain owned by the
 876 monorepo and are consumed through typed, bounded clients; local shared
 packages do not transfer ownership of those services.
 
-Projects owns `.` (Next.js), `src/server` (Express),
+Projects owns `.` (Next.js), `apps/api` (Express),
 `mcp`, `cli`, and the publishable SDK at `sdk/`.
 Read package READMEs and `package.json` for commands; `pnpm dev` starts the app
 and API, and `pnpm dev:mcp` starts MCP.
@@ -38,7 +38,7 @@ Follow the server instructions and retrieve further guidance from 876.
   [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md).
   Retired Live views/native checklists must not return as a parallel model.
 - Projects business rules, authorization, persistence, and provider integrations
-  belong in `src/server`; Next.js and MCP are adapters.
+  belong in `apps/api`; Next.js and MCP are adapters.
 - Core owns identity, app assignments, shared access catalogs, flags, and
   entitlements. Billing owns money, rates, priced snapshots, and invoices.
   Reference external records by opaque IDs; no cross-service database joins or FKs.
