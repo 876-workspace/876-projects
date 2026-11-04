@@ -341,6 +341,26 @@ beforeEach(() => {
 })
 
 describe('Runs', () => {
+  it('allows operator inspection of disabled delivery without enabling it or changing product behavior', async () => {
+    const run = runRow()
+    repository.getModuleState.mockResolvedValue({ isEnabled: false })
+    repository.retrieveRun.mockResolvedValue(run)
+    repository.listRunsByIssue.mockResolvedValue([run])
+    expect((await service.retrieveRun('org_1', run.id)).error?.code).toBe(
+      'projects/delivery-disabled'
+    )
+    expect((await service.listRuns('org_1', issue.id)).error?.code).toBe(
+      'projects/delivery-disabled'
+    )
+    expect(
+      (await service.retrieveRun('org_1', run.id, 'operator')).data?.id
+    ).toBe(run.id)
+    expect(
+      (await service.listRuns('org_1', issue.id, 'operator')).data?.[0]?.id
+    ).toBe(run.id)
+    expect(repository.getModuleState).toHaveBeenCalledTimes(2)
+    expect(repository.retrieveRun).toHaveBeenCalledWith(tenant.id, run.id)
+  })
   it('projects earned milestones on Run retrieval and list reads', async () => {
     const run = runRow()
     const milestones = [

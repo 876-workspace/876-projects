@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { isOperatorRead } from '../../http/authority.js'
 import { z } from 'zod'
 import { workflowTemplateSchema } from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
@@ -266,9 +267,26 @@ export async function unlinkProjectRepository(req: Request, res: Response) {
 
 export async function listRuns(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
+  const { limit } = z
+    .object({ limit: z.coerce.number().int().min(1).max(100).optional() })
+    .parse(req.query)
+  const result = await service.listRuns(
+    params.organizationId,
+    params.issueRef,
+    isOperatorRead(req, res) ? 'operator' : 'product',
+    limit === undefined ? undefined : limit + 1
+  )
   return sendProjectsList(
     res,
-    await service.listRuns(params.organizationId, params.issueRef),
+    result.error || limit === undefined
+      ? result
+      : {
+          data: {
+            items: result.data.slice(0, limit),
+            hasMore: result.data.length > limit,
+          },
+          error: null,
+        },
     `/v1/organizations/${params.organizationId}/delivery/issues/${params.issueRef}/runs`
   )
 }
@@ -303,7 +321,11 @@ export async function retrieveRun(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveRun(params.organizationId, params.runId)
+    await service.retrieveRun(
+      params.organizationId,
+      params.runId,
+      isOperatorRead(req, res) ? 'operator' : 'product'
+    )
   )
 }
 

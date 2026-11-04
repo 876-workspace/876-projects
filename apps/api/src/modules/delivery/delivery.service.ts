@@ -407,13 +407,17 @@ export async function unlinkProjectRepository(
 
 export async function listRuns(
   organizationId: string,
-  issueRef: string
+  issueRef: string,
+  readAuthority: 'product' | 'operator' = 'product',
+  limit?: number
 ): Promise<ServiceResult<SerializedRun[]>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await (
+    readAuthority === 'operator' ? resolveTenant : resolveEnabledTenant
+  )(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const issue = await resolveIssue(organizationId, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
-  const rows = await repository.listRunsByIssue(resolved.data.id, issue.id)
+  const rows = await repository.listRunsByIssue(resolved.data.id, issue.id, limit)
   const milestones = await readRunMilestones(
     resolved.data.id,
     rows.map((row) => row.id)
@@ -603,9 +607,12 @@ export async function createRun(
 
 export async function retrieveRun(
   organizationId: string,
-  runId: string
+  runId: string,
+  readAuthority: 'product' | 'operator' = 'product'
 ): Promise<ServiceResult<SerializedRun>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await (
+    readAuthority === 'operator' ? resolveTenant : resolveEnabledTenant
+  )(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run

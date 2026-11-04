@@ -10,6 +10,11 @@ vi.mock('./delivery.plan-doc-service.js', () => planService)
 vi.mock('../../http/internal-auth.js', () => ({
   requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
     next(),
+  requireOperatorReadOrInternal: (
+    _req: unknown,
+    _res: unknown,
+    next: () => void
+  ) => next(),
 }))
 vi.mock('../../http/module-access.js', () => ({
   requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>

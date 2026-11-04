@@ -178,10 +178,12 @@ export async function deleteProjectRepository(id: string): Promise<void> {
 
 export async function listRunsByIssue(
   tenantId: string,
-  issueId: string
+  issueId: string,
+  limit?: number
 ): Promise<RunRow[]> {
   const rows = await prisma.run.findMany({
     where: { tenantId, issueId },
+    ...(limit === undefined ? {} : { take: limit }),
     orderBy: [{ number: 'asc' }],
   })
   return rows as RunRow[]

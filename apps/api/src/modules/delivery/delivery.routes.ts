@@ -1,7 +1,10 @@
 import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
-import { requireInternalKey } from '../../http/internal-auth.js'
+import {
+  requireInternalKey,
+  requireOperatorReadOrInternal,
+} from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
@@ -139,7 +142,7 @@ export function createDeliveryRouter(): Router {
 
   router.get(
     '/delivery/issues/:issueRef/runs',
-    [requireInternalKey, requireModules('delivery')],
+    [requireOperatorReadOrInternal, requireModules('delivery')],
     controller.listRuns
   )
   router.post(
@@ -154,7 +157,7 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/runs/:runId',
-    [requireInternalKey, requireModules('delivery')],
+    [requireOperatorReadOrInternal, requireModules('delivery')],
     controller.retrieveRun
   )
   router.get(
