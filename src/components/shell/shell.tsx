@@ -71,6 +71,9 @@ export async function Shell({
           createActions={createActions}
           quickCreateEnabled={canCreateIssue}
           defaultCollapsed={defaultCollapsed}
+          headerActions={
+            <HostedExtensions location="workspace-header-actions" />
+          }
         />
       }
       mobileBar={
