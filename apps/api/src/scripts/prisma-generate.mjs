@@ -35,7 +35,7 @@ try {
   cli = require.resolve('prisma/build/index.js')
 } catch {
   console.error(
-    'Could not resolve the Prisma CLI. Run `pnpm install` in src/server first.'
+    'Could not resolve the Prisma CLI. Run `pnpm install` at the repository root first.'
   )
   process.exit(1)
 }
