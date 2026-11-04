@@ -1,8 +1,8 @@
-import { PROJECTS_MODULE_REGISTRY } from './shared/core/modules.js'
+import { PROJECTS_MODULES } from './product/modules.js'
 import { defineModuleCatalog } from './shared/core/settings/index.js'
 
 export const PROJECTS_MODULE_CATALOG = defineModuleCatalog(
-  PROJECTS_MODULE_REGISTRY.modules.map((module) => ({
+  Object.values(PROJECTS_MODULES).map((module) => ({
     ...module,
     optional: module.key !== 'projects' && module.key !== 'issues',
     enabledByDefault: true,
