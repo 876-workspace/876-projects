@@ -13,6 +13,7 @@ import { ProjectsFrame } from '@/design-system/layout/projects-frame'
 import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { HostedExtensions } from '@/app-host/extensions'
 
 import { FloatingGlobalAdd } from './global-add.js'
 import { MobileNav } from './mobile-nav.js'
@@ -100,6 +101,7 @@ export async function Shell({
                           quickCreateEnabled={canCreateIssue}
                         />
                       ) : null}
+                      <HostedExtensions location="workspace-header-actions" />
                       <UserMenu
                         user={user}
                         showThemeSwitcher={uiFeatures.themeSwitcher}

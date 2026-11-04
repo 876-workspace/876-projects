@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveCustomModuleNavEntries } from '@/lib/custom-modules/module-access'
 
-import { navConfig } from './nav-config.js'
+import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 
 describe('custom module navigation binding', () => {
   it('adds one sidebar entry per org-scope module', () => {
