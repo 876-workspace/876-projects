@@ -23,6 +23,23 @@ function sourceFiles(dir: string): string[] {
 const files = sourceFiles(MODULES_DIR)
 
 describe('module boundaries', () => {
+  it('never imports hosted provider implementations or hosted credential construction into product modules', () => {
+    const forbidden =
+      /\b(?:from\s*|import\()\s*['"][^'"]*(?:providers\/[^'"]*\/876(?:\.js)?|platform\/service-credential(?:\.js)?)/
+    expect(
+      forbidden.test("import {identity} from '../../providers/identity/876.js'")
+    ).toBe(true)
+    expect(
+      forbidden.test("import('../../platform/service-credential.js')")
+    ).toBe(true)
+    const production = files.filter(
+      (file) => !/\.(?:test|spec)\.ts$/.test(file)
+    )
+    expect(production.length).toBeGreaterThan(100)
+    expect(
+      production.filter((file) => forbidden.test(readFileSync(file, 'utf8')))
+    ).toEqual([])
+  })
   it('finds the module sources it is meant to police', () => {
     expect(files.length).toBeGreaterThan(20)
   })

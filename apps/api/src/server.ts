@@ -1,6 +1,8 @@
+import './configuration/startup.js'
 import { createApp } from './application.js'
 import { disconnectDb } from './db/index.js'
 import { configureLogging, getLogger } from './platform/logger.js'
+import { initializeProviders } from './providers/index.js'
 
 configureLogging({
   environment: process.env.ENVIRONMENT ?? 'development',
@@ -9,6 +11,7 @@ configureLogging({
 
 const log = getLogger('server')
 const port = Number(process.env.PORT ?? 4030)
+initializeProviders()
 const app = createApp()
 const server = app.listen(port, '0.0.0.0', () => {
   log.info({ port }, 'server_started')

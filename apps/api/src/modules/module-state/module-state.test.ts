@@ -167,7 +167,9 @@ describe('module-state service', () => {
   })
 
   it('fails closed when commercial entitlement cannot be resolved', async () => {
-    vi.mocked(entitlements.resolveCommercialModules).mockResolvedValueOnce(null)
+    vi.mocked(entitlements.resolveModuleEntitlements).mockResolvedValueOnce(
+      null
+    )
     const states = await service.listModuleStates('org_1')
     expect(states.data).toBeNull()
     expect(states.error?.code).toBe('projects/identity-unavailable')

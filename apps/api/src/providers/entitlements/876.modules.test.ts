@@ -1,16 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ subscription: vi.fn(), modules: vi.fn() }))
-vi.mock('../providers/workspace/service.js', () => ({
+vi.mock('../workspace/service.js', () => ({
   create876WorkspaceServiceClient: () => ({
     apps: { entitlements: { retrieve: mocks.subscription } },
     modules: { entitlements: { list: mocks.modules } },
   }),
 }))
-vi.mock('./service-credential.js', () => ({ serviceCredential: vi.fn() }))
-const { resolveCommercialModules } = await vi.importActual<
-  typeof import('./module-entitlements.js')
->('./module-entitlements.js')
+import { resolveHostedModules } from './876.js'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -25,8 +22,25 @@ beforeEach(() => {
 })
 
 describe('commercial module resolution', () => {
+  it('translates the persisted milestone grant without adding commercial capabilities', async () => {
+    mocks.modules.mockResolvedValueOnce({
+      data: { data: [{ key: 'milestones' }, { key: 'issues' }] },
+      error: null,
+    })
+    expect(await resolveHostedModules('org_1')).toEqual(['goals', 'issues'])
+  })
+  it('translates a fresh verified identity snapshot without mutating it or repeating Core reads', async () => {
+    const verified = Object.freeze(['milestones', 'goals', 'issues'])
+    expect(await resolveHostedModules('org_1', verified)).toEqual([
+      'goals',
+      'issues',
+    ])
+    expect(verified).toEqual(['milestones', 'goals', 'issues'])
+    expect(mocks.subscription).not.toHaveBeenCalled()
+    expect(mocks.modules).not.toHaveBeenCalled()
+  })
   it('resolves the owning app grant through bounded Core resources', async () => {
-    expect(await resolveCommercialModules('org_1')).toEqual(['cycles'])
+    expect(await resolveHostedModules('org_1')).toEqual(['cycles'])
     expect(mocks.subscription).toHaveBeenCalledWith({
       organizationId: 'org_1',
       appSlug: '876-projects',
@@ -38,12 +52,12 @@ describe('commercial module resolution', () => {
       data: null,
       error: { code: 'subscription/not-found' },
     })
-    expect(await resolveCommercialModules('org_1')).toEqual([])
+    expect(await resolveHostedModules('org_1')).toEqual([])
     mocks.subscription.mockResolvedValueOnce({
       data: null,
       error: { code: 'network/offline' },
     })
-    expect(await resolveCommercialModules('org_1')).toBeNull()
+    expect(await resolveHostedModules('org_1')).toBeNull()
     expect(mocks.modules).not.toHaveBeenCalled()
   })
   it('fails closed on module lookup failure', async () => {
@@ -51,6 +65,6 @@ describe('commercial module resolution', () => {
       data: null,
       error: { code: 'network/offline' },
     })
-    expect(await resolveCommercialModules('org_1')).toBeNull()
+    expect(await resolveHostedModules('org_1')).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { create876PlatformClient } from '../core/platform/index.js'
 import type { TeamFlag } from '@876/projects/teams'
-import { serviceCredential } from '../../platform/service-credential.js'
+import { serviceCredential } from '../identity/876.js'
 import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
 import type { FlagsProvider } from './types.js'
 import { getLogger } from '../../platform/logger.js'

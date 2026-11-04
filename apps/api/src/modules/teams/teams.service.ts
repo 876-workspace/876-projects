@@ -31,7 +31,7 @@ import {
   type TeamTransaction,
 } from './teams.repository.js'
 import { serializeTeam } from './teams.serializers.js'
-import type { TeamEntitlements } from './team-entitlements.js'
+import type { TeamEntitlements } from '@876/projects/providers'
 
 export class TeamOperationError extends Error {
   constructor(

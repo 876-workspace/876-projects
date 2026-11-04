@@ -10,6 +10,7 @@ import {
 import { errorHandler } from './error-handler.js'
 import {
   requireInternalKey,
+  requireOperatorReadOrInternal,
   requireInternalKeyOrCron,
   workerRoutePattern,
 } from './internal-auth.js'
@@ -19,6 +20,8 @@ const PLATFORM_TOKEN = 'scoped-platform-token'
 const PLATFORM_KEY = 'scoped-platform-key'
 const OTHER_TOKEN = 'scoped-other-token'
 const ORG_TOKEN = 'scoped-org-token'
+const READ_TOKEN = 'scoped-operator-read-token'
+const ORG_READ_TOKEN = 'scoped-org-read-token'
 
 function buildApp() {
   const app = express()
@@ -28,6 +31,12 @@ function buildApp() {
   app.get('/cron', requireInternalKeyOrCron, (_req, res) => {
     res.status(200).json({ data: { object: 'probe' }, error: null })
   })
+  app.get('/inspection', requireOperatorReadOrInternal, (_req, res) =>
+    res.json({ role: res.locals.projectsAuth.role })
+  )
+  app.post('/inspection', requireOperatorReadOrInternal, (_req, res) =>
+    res.sendStatus(204)
+  )
   app.use(errorHandler)
   return app
 }
@@ -42,6 +51,12 @@ beforeEach(() => {
       }),
       [PLATFORM_KEY]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
       [OTHER_TOKEN]: fakePrincipal({ scopes: ['projects.unrelated'] }),
+      [READ_TOKEN]: fakePrincipal({ scopes: ['projects.platform.read'] }),
+      [ORG_READ_TOKEN]: fakePrincipal({
+        scopes: ['projects.platform.read'],
+        boundary: 'organization',
+        organizationId: 'org_a',
+      }),
       [ORG_TOKEN]: fakePrincipal({
         scopes: ['projects.platform.manage'],
         boundary: 'organization',
@@ -57,6 +72,39 @@ afterEach(() => {
 })
 
 describe('requireInternalKey', () => {
+  it('accepts platform inspection only on opt-in reads, with no management or cron authority', async () => {
+    const app = buildApp()
+    const response = await request(app)
+      .get('/inspection')
+      .set('x-876-service-token', READ_TOKEN)
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ role: 'operator-read' })
+    expect(
+      (
+        await request(app)
+          .post('/inspection')
+          .set('x-876-service-token', READ_TOKEN)
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get('/protected')
+          .set('x-876-service-token', READ_TOKEN)
+      ).status
+    ).toBe(403)
+    expect(
+      (await request(app).get('/cron').set('x-876-service-token', READ_TOKEN))
+        .status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get('/inspection')
+          .set('x-876-service-token', ORG_READ_TOKEN)
+      ).status
+    ).toBe(403)
+  })
   it('passes a scoped token holding projects.platform.manage', async () => {
     const response = await request(buildApp())
       .get('/protected')

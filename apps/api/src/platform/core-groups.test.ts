@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionIdentityUnavailable } from './session-verifier.js'
 
 const { coreTeamGet } = vi.hoisted(() => ({ coreTeamGet: vi.fn() }))
-vi.mock('./team-identity.js', () => ({ coreTeamGet }))
+vi.mock('./team-identity.js', () => ({
+  coreTeamGet,
+  loadCoreTeamPeople: vi.fn(),
+}))
 
 import { readCoreGroupSnapshot } from './core-groups.js'
 

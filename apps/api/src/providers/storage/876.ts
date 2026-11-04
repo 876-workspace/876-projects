@@ -1,6 +1,6 @@
 import type { StorageProvider } from './types.js'
 import { create876StorageServiceClient } from './service.js'
-import { serviceCredential } from '../../platform/service-credential.js'
+import { serviceCredential } from '../identity/876.js'
 export const storage876: StorageProvider = {
   createClient: () =>
     create876StorageServiceClient({

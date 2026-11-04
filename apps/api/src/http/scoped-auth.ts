@@ -8,11 +8,13 @@ import {
 } from '../providers/core/service-auth/scoped.js'
 import type { ServiceAuthDecision } from '../providers/core/service-auth/authenticate.js'
 import { localServiceAuthenticator } from '../providers/identity/local-service.js'
+import { providerSelections } from '../configuration/providers.js'
 
 export type ProjectsServiceAuthenticator = ScopedServiceAuthenticator
 
 export function getServiceAuthenticator(): ProjectsServiceAuthenticator {
-  if (process.env.IDENTITY_PROVIDER === 'local') return localServiceAuthenticator
+  if (providerSelections().identity === 'local')
+    return localServiceAuthenticator
   return getScopedAuthenticator('projects')
 }
 

@@ -25,18 +25,11 @@ const membershipSchema = z
   })
   .passthrough()
 
-export type SessionAccess = {
-  userId: string
-  organizationId: string
-  appId: string
-  modules: string[]
-  permissions: string[]
-}
-
-export type SessionAccessResult =
-  | { status: 'ok'; access: SessionAccess }
-  | { status: 'denied' }
-  | { status: 'unavailable' }
+export type {
+  SessionAccess,
+  SessionAccessResult,
+} from '@876/projects/providers'
+import type { SessionAccessResult } from '@876/projects/providers'
 
 export type SessionAccessDeps = {
   coreBaseUrl?: string

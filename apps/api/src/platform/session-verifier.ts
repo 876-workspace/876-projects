@@ -19,11 +19,8 @@ export type SessionClaims = JWTPayload & {
   org_id?: string
 }
 
-export type VerifiedSession = {
-  userId: string
-  organizationId: string
-  realm: string
-}
+export type { VerifiedSession } from '@876/projects/providers'
+import type { VerifiedSession } from '@876/projects/providers'
 
 /**
  * Thrown when the identity plane cannot be reached or is misconfigured.

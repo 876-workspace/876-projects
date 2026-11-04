@@ -10,7 +10,10 @@ import {
   serviceTokenClaimsSchema,
   type ServicePrincipal,
 } from '@876/projects/shared/core/service-auth/claims'
-import { currentApiKeyEnvironment, type ApiKeyEnvironment } from '@876/projects/shared/core/service-auth/key-format'
+import {
+  currentApiKeyEnvironment,
+  type ApiKeyEnvironment,
+} from '@876/projects/shared/core/service-auth/key-format'
 
 const remoteKeySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
 // Injected transports must not inherit another caller's fetch or trust material.
@@ -36,7 +39,8 @@ export function createServiceTokenVerifier(options: {
     (apiUrl
       ? `${apiUrl.replace(/\/$/, '')}${SERVICE_TOKEN_JWKS_PATH}`
       : undefined)
-  const environment = options.environment ?? currentApiKeyEnvironment()
+  const environment =
+    options.environment ?? currentApiKeyEnvironment(process.env)
   return {
     async verify(token) {
       try {

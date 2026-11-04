@@ -5,7 +5,7 @@ import {
 import type { ProjectModuleState } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { resolveCommercialModules } from '../../platform/module-entitlements.js'
+import { resolveModuleEntitlements } from '../../platform/module-entitlements.js'
 import { resolveTenant } from '../tenants/index.js'
 import * as repository from './module-state.repository.js'
 
@@ -17,7 +17,7 @@ export async function listModuleStates(
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
   const entitled =
-    entitledModules ?? (await resolveCommercialModules(organizationId))
+    entitledModules ?? (await resolveModuleEntitlements(organizationId))
   if (entitled === null)
     return { data: null, error: getError('projects/identity-unavailable') }
   const rows = await repository.list(tenant.id)
@@ -79,7 +79,7 @@ export async function updateModuleState(
     updatedBy,
     entry.enabledByDefault
   )
-  const entitled = await resolveCommercialModules(organizationId)
+  const entitled = await resolveModuleEntitlements(organizationId)
   if (entitled === null)
     return { data: null, error: getError('projects/identity-unavailable') }
   const isEntitled = entitled.includes(module)

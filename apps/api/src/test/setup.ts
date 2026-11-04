@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest'
-import { PROJECTS_MODULE_REGISTRY } from '@876/projects/shared/core/modules'
+import { PROJECTS_PRODUCT_MANIFEST } from '@876/projects/product'
 
 import {
   createFakeServiceAuthenticator,
@@ -16,8 +16,8 @@ vi.mock('../platform/workspace-membership.js', () => ({
 // Domain route tests start with the product's enabled default capability set.
 // Module-access HTTP tests replace these external-read fixtures to prove denial.
 vi.mock('../platform/module-entitlements.js', () => ({
-  resolveCommercialModules: vi.fn(async () =>
-    PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)
+  resolveModuleEntitlements: vi.fn(async () =>
+    PROJECTS_PRODUCT_MANIFEST.modules.map((module) => module.key)
   ),
 }))
 vi.mock('../modules/module-state/module-state.repository.js', async () => {
@@ -42,6 +42,8 @@ beforeEach(() => {
   )
 })
 
-afterEach(() => {
+afterEach(async () => {
   setServiceAuthenticatorForTests(null)
+  const { setProvidersForTest } = await import('../providers/index.js')
+  setProvidersForTest()
 })

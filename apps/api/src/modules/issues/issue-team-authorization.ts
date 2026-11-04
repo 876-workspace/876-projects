@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { getSessionPrincipal } from '../../http/session-auth.js'
+import { isOperatorRead } from '../../http/authority.js'
 import { sendProjectsError } from '../../http/result.js'
 import { prisma } from '../../db/index.js'
 import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
@@ -36,7 +37,9 @@ export async function canBulkEditIssue(
   identity: IssueTeamIdentity,
   issue: { teamId?: string | null }
 ): Promise<boolean> {
-  return Boolean(issue.teamId && await canEditTeamIssue(identity.principal, issue.teamId))
+  return Boolean(
+    issue.teamId && (await canEditTeamIssue(identity.principal, issue.teamId))
+  )
 }
 
 export function bulkIssueTeamAuthorization(): RequestHandler {
@@ -64,6 +67,7 @@ export async function resolveIssueTeamIdentity(
   req: Request,
   res: Response
 ): Promise<IssueTeamIdentity | null> {
+  if (isOperatorRead(req, res)) return null
   const organizationId = routeParam(req.params.organizationId)
   if (!organizationId) return null
   const flags = await resolveTeamFlags(organizationId)

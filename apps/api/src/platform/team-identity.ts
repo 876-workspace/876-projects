@@ -27,15 +27,8 @@ const assignment = z.object({
 })
 const pageSchema = <T extends z.ZodType>(item: T) =>
   z.object({ data: z.array(item), has_more: z.boolean() })
-export type CoreTeamPerson = {
-  membershipId: string
-  userId: string
-  organizationRole: string
-  status: string
-  memberType: 'member' | 'guest' | 'unknown'
-  projectsAccess: boolean
-  permissions: string[]
-}
+export type { CoreTeamPerson } from '@876/projects/providers'
+import type { CoreTeamPerson } from '@876/projects/providers'
 
 /** A deliberately read-only Core adapter; there is no assignment-write capability here. */
 export async function coreTeamGet(

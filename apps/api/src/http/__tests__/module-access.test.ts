@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { requireInternalKey } from '../internal-auth.js'
 import { requestModules, requireModules } from '../module-access.js'
 import { errorHandler } from '../error-handler.js'
-import { resolveCommercialModules } from '../../platform/module-entitlements.js'
+import { resolveModuleEntitlements } from '../../platform/module-entitlements.js'
 import * as states from '../../modules/module-state/module-state.repository.js'
 
 vi.mock('../../modules/tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant_1' }),
 }))
-const commercial = vi.mocked(resolveCommercialModules)
+const commercial = vi.mocked(resolveModuleEntitlements)
 const overrides = vi.mocked(states.list)
 
 const app = express()

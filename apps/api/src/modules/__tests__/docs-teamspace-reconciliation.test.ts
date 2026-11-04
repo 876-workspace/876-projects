@@ -32,6 +32,7 @@ vi.mock('../docs/docs.teamspace-membership-sync.js', () => ({
 vi.mock('../../platform/team-identity.js', () => ({
   resolveTeamFlags: mocks.flags,
   loadCoreTeamPeople: mocks.people,
+  coreTeamGet: vi.fn(),
 }))
 vi.mock('../../platform/core-groups.js', () => ({
   readCoreGroupSnapshot: mocks.snapshot,

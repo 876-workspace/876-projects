@@ -149,19 +149,17 @@ export async function requireInternalKey(
         }))
       if (!permitted) {
         if (res.locals.delegationDenial)
-          return res
-            .status(403)
-            .json({
-              data: null,
-              error: {
-                code: 'projects/forbidden',
-                message:
-                  'The delegated credential cannot perform this operation.',
-                details: res.locals.delegationDenial,
-                nextAction:
-                  'Call access_request with the associated issue and continue other work.',
-              },
-            })
+          return res.status(403).json({
+            data: null,
+            error: {
+              code: 'projects/forbidden',
+              message:
+                'The delegated credential cannot perform this operation.',
+              details: res.locals.delegationDenial,
+              nextAction:
+                'Call access_request with the associated issue and continue other work.',
+            },
+          })
         return sendProjectsError(res, 'projects/forbidden')
       }
       return agentSessionActivity(req, res, next)
@@ -185,6 +183,29 @@ export async function requireInternalKey(
 }
 
 export const requireInternal = requireInternalKey
+
+/** Opt-in on bounded inspection routes; cron/admin GETs keep their existing guard. */
+export async function requireOperatorReadOrInternal(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    if (req.method === 'GET') {
+      const decision = await authorizeProjectsScope(
+        req,
+        'projects.platform.read'
+      )
+      if (decision.ok) {
+        res.locals.projectsAuth = { userId: null, role: 'operator-read' }
+        return next()
+      }
+    }
+    return requireInternalKey(req, res, next)
+  } catch (error) {
+    next(error)
+  }
+}
 
 /**
  * Vercel Cron calls with `Authorization: Bearer $CRON_SECRET` and cannot set

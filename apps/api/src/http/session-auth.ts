@@ -1,17 +1,20 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
-import {
-  SessionIdentityUnavailable,
-} from '../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../platform/session-verifier.js'
 import { providers } from '../providers/index.js'
+import { providerSelections } from '../configuration/providers.js'
 
-import { requireInternalKey } from './internal-auth.js'
+import {
+  requireInternalKey,
+  requireOperatorReadOrInternal,
+} from './internal-auth.js'
 import { sendProjectsError } from './result.js'
 import { effectiveModules } from '../modules/module-state/index.js'
 import { requireModules } from './module-access.js'
 
 export type SessionRequirement = {
+  operatorRead?: boolean
   permission?: string
   module?: string
   anyPermission?: readonly string[]
@@ -85,7 +88,16 @@ export function requireSessionAccess(
         return sendProjectsError(res, 'projects/forbidden')
 
       const { access } = result
-      const effective = await effectiveModules(organizationId, access.modules)
+      const selection = providerSelections()
+      const entitled = await providers.entitlements.resolveModules(
+        organizationId,
+        selection.identity === selection.entitlements
+          ? access.modules
+          : undefined
+      )
+      if (entitled === null)
+        return sendProjectsError(res, 'projects/identity-unavailable')
+      const effective = await effectiveModules(organizationId, entitled)
       if (effective.error)
         return sendProjectsError(res, 'projects/identity-unavailable')
       const modules = effective.data
@@ -140,7 +152,11 @@ export function requireInternalKeyOrSession(
     ].some((name) => req.header(name)?.trim())
 
     if (presentsServiceCredential || readBearerToken(req)?.startsWith('pjdt_'))
-      return requireInternalKey(req, res, (error?: unknown) => {
+      return (
+        requirement.operatorRead
+          ? requireOperatorReadOrInternal
+          : requireInternalKey
+      )(req, res, (error?: unknown) => {
         if (error) return next(error)
         if (!requirement.module) return next()
         void requireModules(requirement.module)(req, res, next).catch(next)

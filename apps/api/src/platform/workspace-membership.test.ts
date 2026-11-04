@@ -6,6 +6,7 @@ vi.mock('../providers/index.js', () => ({
   providers: {
     identity: { createPlatformClient: () => ({ memberships: { list } }) },
   },
+  setProvidersForTest: vi.fn(),
 }))
 vi.mock('./service-credential.js', () => ({ serviceCredential: () => ({}) }))
 const { isWorkspaceAdmin } = await import('./workspace-membership.js')

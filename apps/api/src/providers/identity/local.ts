@@ -23,6 +23,7 @@ const options = () => ({
   fetch: localDirectoryFetch,
 })
 export const identityLocal: IdentityProvider = {
+  appSlug: '876-projects',
   // Local authentication is exposed by /local/auth, not the hosted cookie bridge.
   proxyAuth: async () =>
     Response.json(
@@ -108,9 +109,5 @@ export const identityLocal: IdentityProvider = {
     const response = await localDirectoryFetch(url)
     if (!response.ok) return null
     return ((await response.json()) as { data: unknown }).data
-  },
-  async resolveCommercialModules(organizationId) {
-    if (!(await repository.organization(organizationId))?.active) return []
-    return (await repository.modules(organizationId)).map((row) => row.key)
   },
 }
