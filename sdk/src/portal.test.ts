@@ -4,7 +4,7 @@ import { testCredential } from './test-credential.js'
 vi.mock('./request.js', () => ({ request: vi.fn() }))
 
 import {
-  create876ProjectsPortalClient,
+  createProjectsPortalClient,
   portalDiscussionPostSchema,
 } from './portal.js'
 import { request } from './request.js'
@@ -19,7 +19,8 @@ import {
 } from './types.js'
 
 describe('portal client', () => {
-  const client = create876ProjectsPortalClient({
+  const client = createProjectsPortalClient({
+    baseUrl: 'http://localhost:4030',
     credential: testCredential().credential,
     actingUserId: 'usr_client',
   })

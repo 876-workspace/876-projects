@@ -12,7 +12,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('my-work resource', () => {
   const resource = createMyWorkResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

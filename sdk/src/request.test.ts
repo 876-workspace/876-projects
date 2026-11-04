@@ -58,7 +58,11 @@ describe('client error envelopes', () => {
         )
     )
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       { method: 'PATCH', path: '/plans/plan_1' },
       dataSchema
     )
@@ -76,7 +80,11 @@ describe('client error envelopes', () => {
         )
     )
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'GET',
         path: '/delivery/harness-sessions/hses_1/authorization?token=private',
@@ -95,7 +103,11 @@ describe('client error envelopes', () => {
   it('preserves conflict details through the service request path', async () => {
     const fetch = conflictFetch()
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'PATCH',
         path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1',
@@ -113,6 +125,7 @@ describe('client error envelopes', () => {
     const fetch = conflictFetch()
     const result = await integrationRequest(
       buildIntegrationRuntime({
+        baseUrl: 'http://localhost:4030',
         credential: testCredential().credential,
         fetch,
       }),
@@ -144,7 +157,11 @@ describe('client error envelopes', () => {
         )
     )
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       { method: 'POST', path: '/issues' },
       dataSchema
     )
@@ -166,7 +183,11 @@ describe('client error envelopes', () => {
       })
     })
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'GET',
         path: '/v1/organizations/org_1/projects/prj_1/docs/pages/nope',

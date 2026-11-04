@@ -70,21 +70,44 @@ export type EnsureResult =
   | { data: TenantSerialized; isNew: boolean; error: null }
   | { data: null; isNew: false; error: ProjectsError }
 
-export async function ensure(organizationId: string): Promise<EnsureResult> {
+async function completeOnboarding(tenant: TenantRow): Promise<TenantRow> {
+  // Seed missing defaults without replacing operator edits, including tenants
+  // originally created by a bare ensure or by a concurrent request.
+  await seedWorkStructurePreset(
+    tenant.id,
+    tenant.presetKey ?? 'software-development'
+  )
+  return repository.ensureTriageProject(
+    tenant.id,
+    toDbUnixSeconds(nowUnixSeconds())
+  )
+}
+
+/**
+ * Creates or returns an organization's tenant.
+ *
+ * The mandatory tenant row is the only record a bare ensure creates. The
+ * Triage project and work-structure preset are onboarding defaults: they are
+ * created only when `options.onboarding` is requested, and re-requesting them
+ * for an existing tenant upserts without clobbering edits.
+ */
+export async function ensure(
+  organizationId: string,
+  options: { onboarding?: boolean } = {}
+): Promise<EnsureResult> {
   const existing = await repository.retrieveByOrganization(organizationId)
   if (existing) {
-    // Tenants provisioned before the work-structure migration have no
-    // WorkflowState/WorkItemType rows yet, and `presetKey` defaults to
-    // `software-development` at the column level even for those — it is not
-    // a reliable "already seeded" flag. `seedMissing` upserts (never
-    // clobbers an edit), so re-running it on every `ensure` is a cheap,
-    // idempotent backfill rather than a conditional migration step.
-    await seedWorkStructurePreset(
-      existing.id,
-      existing.presetKey ?? 'software-development'
-    )
+    let ready = existing
+    if (options.onboarding) {
+      // Tenants provisioned before the work-structure migration have no
+      // WorkflowState/WorkItemType rows yet, and `presetKey` defaults to
+      // `software-development` at the column level even for those — it is not
+      // a reliable "already seeded" flag. `seedMissing` upserts (never
+      // clobbers an edit), so re-running it is a cheap, idempotent backfill.
+      ready = await completeOnboarding(existing)
+    }
     return {
-      data: serializeTenant(existing),
+      data: serializeTenant(ready),
       isNew: false,
       error: null,
     }
@@ -92,20 +115,30 @@ export async function ensure(organizationId: string): Promise<EnsureResult> {
 
   const now = toDbUnixSeconds(nowUnixSeconds())
   const tenantId = generateId('tenant')
-  const triageProjectId = generateId('project')
-  const preset = getWorkStructurePreset('software-development')
-  if (!preset) throw new Error('The default work structure preset is missing.')
 
   try {
-    const created = await repository.createWithTriageProject({
-      tenantId,
-      organizationId,
-      triageProjectId,
-      triageProjectKey: 'TRI',
-      triageProjectSlug: 'triage',
-      now,
-      preset,
-    })
+    let created: TenantRow
+    if (options.onboarding) {
+      const triageProjectId = generateId('project')
+      const preset = getWorkStructurePreset('software-development')
+      if (!preset)
+        throw new Error('The default work structure preset is missing.')
+      created = await repository.createWithTriageProject({
+        tenantId,
+        organizationId,
+        triageProjectId,
+        triageProjectKey: 'TRI',
+        triageProjectSlug: 'triage',
+        now,
+        preset,
+      })
+    } else {
+      created = await repository.createTenant({
+        tenantId,
+        organizationId,
+        now,
+      })
+    }
 
     return {
       data: serializeTenant(created),
@@ -122,8 +155,11 @@ export async function ensure(organizationId: string): Promise<EnsureResult> {
     ) {
       const winner = await repository.retrieveByOrganization(organizationId)
       if (winner) {
+        const ready = options.onboarding
+          ? await completeOnboarding(winner)
+          : winner
         return {
-          data: serializeTenant(winner),
+          data: serializeTenant(ready),
           isNew: false,
           error: null,
         }

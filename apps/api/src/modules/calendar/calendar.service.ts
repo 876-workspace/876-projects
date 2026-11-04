@@ -7,15 +7,27 @@ import type {
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { toClientError } from '../../http/result.js'
-import { PROJECTS_SYSTEM_ACTOR } from '../../providers/work/876.js'
 import { providers } from '../../providers/index.js'
-const projectsEventWorkContext = (...args: Parameters<typeof providers.work.projectsEventWorkContext>) => providers.work.projectsEventWorkContext(...args)
-const projectsIssueWorkContext = (...args: Parameters<typeof providers.work.projectsIssueWorkContext>) => providers.work.projectsIssueWorkContext(...args)
-const projectsGoalWorkContext = (...args: Parameters<typeof providers.work.projectsGoalWorkContext>) => providers.work.projectsGoalWorkContext(...args)
-const projectsProjectWorkContext = (...args: Parameters<typeof providers.work.projectsProjectWorkContext>) => providers.work.projectsProjectWorkContext(...args)
-const resolveProjectsCalendarId = (...args: Parameters<typeof providers.work.resolveProjectsCalendarId>) => providers.work.resolveProjectsCalendarId(...args)
-const workClient = (...args: Parameters<typeof providers.work.workClient>) => providers.work.workClient(...args)
-const workErrorToProjects = (...args: Parameters<typeof providers.work.workErrorToProjects>) => providers.work.workErrorToProjects(...args)
+const projectsEventWorkContext = (
+  ...args: Parameters<typeof providers.work.projectsEventWorkContext>
+) => providers.work.projectsEventWorkContext(...args)
+const projectsIssueWorkContext = (
+  ...args: Parameters<typeof providers.work.projectsIssueWorkContext>
+) => providers.work.projectsIssueWorkContext(...args)
+const projectsGoalWorkContext = (
+  ...args: Parameters<typeof providers.work.projectsGoalWorkContext>
+) => providers.work.projectsGoalWorkContext(...args)
+const projectsProjectWorkContext = (
+  ...args: Parameters<typeof providers.work.projectsProjectWorkContext>
+) => providers.work.projectsProjectWorkContext(...args)
+const resolveProjectsCalendarId = (
+  ...args: Parameters<typeof providers.work.resolveProjectsCalendarId>
+) => providers.work.resolveProjectsCalendarId(...args)
+const workClient = (...args: Parameters<typeof providers.work.workClient>) =>
+  providers.work.workClient(...args)
+const workErrorToProjects = (
+  ...args: Parameters<typeof providers.work.workErrorToProjects>
+) => providers.work.workErrorToProjects(...args)
 import {
   nowUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -123,8 +135,7 @@ function workContextForTarget(target: {
   eventId?: string | null
 }) {
   if (target.issueId) return projectsIssueWorkContext(target.issueId)
-  if (target.goalId)
-    return projectsGoalWorkContext(target.goalId)
+  if (target.goalId) return projectsGoalWorkContext(target.goalId)
   if (target.eventId) return projectsEventWorkContext(target.eventId)
   return undefined
 }
@@ -388,7 +399,7 @@ export async function createEvent(
   )
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const createdBy = body.createdBy ?? PROJECTS_SYSTEM_ACTOR
+  const createdBy = body.createdBy ?? 'system'
   const calendarId = await resolveProjectsCalendarId(organizationId, createdBy)
   if (typeof calendarId !== 'string') return { data: null, error: calendarId }
   const created = await workClient().events.create(organizationId, {
@@ -883,10 +894,7 @@ async function resolveWorkReminderTargetDueAt(
     }
   }
   if (target.goalId) {
-    const due = await repository.retrieveGoalTargetDate(
-      tenantId,
-      target.goalId
-    )
+    const due = await repository.retrieveGoalTargetDate(tenantId, target.goalId)
     return {
       dueAt: nullableFromDbUnixSeconds(due?.targetDate ?? null),
       error: null,
@@ -1133,10 +1141,7 @@ export async function getCalendar(
   }
 
   if (wanted('goal')) {
-    const rows = await repository.listCalendarGoals(
-      tenantId,
-      query.projectId
-    )
+    const rows = await repository.listCalendarGoals(tenantId, query.projectId)
     for (const row of rows) {
       const start = nullableFromDbUnixSeconds(row.startDate)
       const end = nullableFromDbUnixSeconds(row.targetDate)

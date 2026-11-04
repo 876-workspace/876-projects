@@ -29,11 +29,31 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/delivery', destination: '/runs', permanent: true },
-      { source: '/delivery/runs/:runId', destination: '/runs/:runId', permanent: true },
-      { source: '/delivery/:path*', destination: '/runs/:path*', permanent: true },
-      { source: '/reports/delivery', destination: '/reports/runs', permanent: true },
-      { source: '/reports/delivery/:path*', destination: '/reports/runs/:path*', permanent: true },
-      { source: '/issues/:issueRef/delivery', destination: '/issues/:issueRef/runs', permanent: true },
+      {
+        source: '/delivery/runs/:runId',
+        destination: '/runs/:runId',
+        permanent: true,
+      },
+      {
+        source: '/delivery/:path*',
+        destination: '/runs/:path*',
+        permanent: true,
+      },
+      {
+        source: '/reports/delivery',
+        destination: '/reports/runs',
+        permanent: true,
+      },
+      {
+        source: '/reports/delivery/:path*',
+        destination: '/reports/runs/:path*',
+        permanent: true,
+      },
+      {
+        source: '/issues/:issueRef/delivery',
+        destination: '/issues/:issueRef/runs',
+        permanent: true,
+      },
     ]
   },
   async headers() {
@@ -60,7 +80,7 @@ const nextConfig: NextConfig = {
     ]
   },
   transpilePackages: ['@876/projects'],
-  webpack(config) {
+  webpack(config, { webpack }) {
     config.resolve.conditionNames = [
       'projects-source',
       ...config.resolve.conditionNames,
@@ -70,6 +90,20 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js'],
       '.mjs': ['.mts', '.mjs'],
       '.cjs': ['.cts', '.cjs'],
+    }
+    const hostedExtensionsEntry = process.env.PROJECTS_EXTENSIONS_ENTRY?.trim()
+    if (hostedExtensionsEntry) {
+      // A hosted distribution substitutes the reviewed extension entrypoint
+      // with its private implementation at build time. The replacement
+      // happens after resolution, so Next's tsconfig-path handling cannot
+      // shadow it; a private module is never referenced by source.
+      const { NormalModuleReplacementPlugin } = webpack
+      config.plugins.push(
+        new NormalModuleReplacementPlugin(
+          /[\\/]app-host[\\/]extensions(?:\.[cm]?[jt]sx?)?$/,
+          path.resolve(__dirname, hostedExtensionsEntry)
+        )
+      )
     }
     return config
   },

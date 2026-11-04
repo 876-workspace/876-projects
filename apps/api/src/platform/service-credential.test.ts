@@ -1,12 +1,10 @@
+import { resetServiceCredentialForTest } from '../providers/identity/876.js'
 import { create876BillingIntegrationClient } from '../providers/billing/integration/index.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { workClient } from '../providers/work/876.js'
-import {
-  resetServiceCredentialForTest,
-  serviceCredential,
-} from './service-credential.js'
+import { serviceCredential } from './service-credential.js'
 
 function fakeCredential(headers: Record<string, string>) {
   const headersFor = vi.fn(
@@ -54,7 +52,20 @@ describe('projects service credential', () => {
 
   afterEach(() => {
     delete process.env.WORK_API_URL
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  })
+
+  it('keeps a selected hosted Work provider credential independent of local identity', async () => {
+    vi.stubEnv('IDENTITY_PROVIDER', 'local')
+    const { credential, headersFor } = fakeCredential({
+      'x-876-service-token': 'tok_work',
+    })
+    resetServiceCredentialForTest(credential)
+    await workClient().calendars.list('org_1', { limit: 1 })
+    expect(headersFor).toHaveBeenCalledExactlyOnceWith('work')
+    expect(sentHeaders().get('x-876-service-token')).toBe('tok_work')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('sends exactly the credential headers on a Work request with no legacy key', async () => {

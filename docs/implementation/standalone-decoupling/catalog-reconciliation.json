@@ -1,0 +1,49 @@
+{
+  "productOwner": "876-workspace/876-projects",
+  "hostedOwner": "@876/projects-hosted",
+  "identityPolicy": "Preserve existing commercial row IDs, role/permission keys and plan associations.",
+  "changes": [
+    {
+      "productKey": "goals",
+      "hostedKey": "milestones",
+      "action": "Project the existing hosted capability to the canonical product key; do not rename stored rows implicitly.",
+      "evidence": [
+        "docs/projects/domain-model.md",
+        "prisma/migrations/20261026130000_rename_milestones_to_goals/migration.sql"
+      ],
+      "commercialDecision": "Preserve existing milestones grants; expose them as goals only at the hosted provider boundary."
+    },
+    {
+      "productKey": "teams",
+      "hostedKey": "teams",
+      "action": "Declare capability and permissions; commercial release is an explicit control-plane decision.",
+      "evidence": [
+        "sdk/src/product/modules.ts",
+        "sdk/src/product/permissions.ts"
+      ],
+      "commercialDecision": "No automatic new plan grant or administrator assignment."
+    }
+  ],
+  "unchangedModuleKeys": [
+    "projects",
+    "issues",
+    "cycles",
+    "calendar",
+    "time-tracking",
+    "reports",
+    "delivery",
+    "automation",
+    "integrations",
+    "documentation",
+    "project-finance",
+    "client-portal",
+    "custom-data"
+  ],
+  "permissionPolicy": "Keep existing persisted keys; new Teams permissions follow existing dangerous-action metadata and standard role policy.",
+  "cutoverProofRequired": [
+    "Existing plan and add-on grants retain IDs and effective access.",
+    "Operator archive, sold and explicit removal choices survive repeat materialization.",
+    "Pinned-package upgrade and rollback preserve permission identity and grants.",
+    "No live database inspection or mutation is implied by source reconciliation."
+  ]
+}

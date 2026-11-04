@@ -27,7 +27,12 @@ import {
 import { createCustomModulesResource } from './custom-modules.js'
 
 describe('custom modules resource', () => {
-  const resource = createCustomModulesResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createCustomModulesResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -43,7 +48,11 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules',
+        signal: undefined,
+      },
       customModuleListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -52,7 +61,12 @@ describe('custom modules resource', () => {
       {
         method: 'POST',
         path: '/v1/organizations/org%201/custom-modules',
-        body: { scope: 'org', key: 'risk-log', singularName: 'Risk', pluralName: 'Risks' },
+        body: {
+          scope: 'org',
+          key: 'risk-log',
+          singularName: 'Risk',
+          pluralName: 'Risks',
+        },
         signal: undefined,
       },
       customModuleSchema
@@ -66,7 +80,11 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod%2F1', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod%2F1',
+        signal: undefined,
+      },
       customModuleSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -83,20 +101,34 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       3,
       expect.anything(),
-      { method: 'DELETE', path: '/v1/organizations/org%201/custom-modules/cmod%2F1', signal: undefined },
+      {
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/custom-modules/cmod%2F1',
+        signal: undefined,
+      },
       deletedSchema
     )
   })
 
   it('manages fields', async () => {
     await resource.listFields('org 1', 'cmod_1')
-    await resource.createField('org 1', 'cmod_1', { key: 'owner', label: 'Owner', fieldType: 'text' })
-    await resource.updateField('org 1', 'cmod_1', 'cmodf_1', { label: 'Owner 2' })
+    await resource.createField('org 1', 'cmod_1', {
+      key: 'owner',
+      label: 'Owner',
+      fieldType: 'text',
+    })
+    await resource.updateField('org 1', 'cmod_1', 'cmodf_1', {
+      label: 'Owner 2',
+    })
     await resource.deleteField('org 1', 'cmod_1', 'cmodf_1')
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod_1/fields', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/fields',
+        signal: undefined,
+      },
       customModuleFieldListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -121,19 +153,34 @@ describe('custom modules resource', () => {
       },
       customModuleFieldSchema
     )
-    expect(requestMock).toHaveBeenNthCalledWith(4, expect.anything(), expect.objectContaining({ method: 'DELETE' }), deletedSchema)
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' }),
+      deletedSchema
+    )
   })
 
   it('manages statuses including reorder', async () => {
     await resource.listStatuses('org 1', 'cmod_1')
-    await resource.createStatus('org 1', 'cmod_1', { key: 'triage', label: 'Triage', category: 'open' })
-    await resource.updateStatus('org 1', 'cmod_1', 'cmods_1', { label: 'Triage 2' })
+    await resource.createStatus('org 1', 'cmod_1', {
+      key: 'triage',
+      label: 'Triage',
+      category: 'open',
+    })
+    await resource.updateStatus('org 1', 'cmod_1', 'cmods_1', {
+      label: 'Triage 2',
+    })
     await resource.reorderStatuses('org 1', 'cmod_1', ['cmods_2', 'cmods_1'])
     await resource.deleteStatus('org 1', 'cmod_1', 'cmods_1')
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod_1/statuses', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/statuses',
+        signal: undefined,
+      },
       customModuleStatusListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -158,11 +205,22 @@ describe('custom modules resource', () => {
       },
       customModuleStatusListSchema
     )
-    expect(requestMock).toHaveBeenNthCalledWith(5, expect.anything(), expect.objectContaining({ method: 'DELETE' }), deletedSchema)
+    expect(requestMock).toHaveBeenNthCalledWith(
+      5,
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' }),
+      deletedSchema
+    )
   })
 
   it('lists records with filters encoded', async () => {
-    await resource.listRecords('org 1', 'cmod_1', { limit: 10, status: 'triage', q: 'risk', fieldKey: 'severity', fieldValue: 'high' })
+    await resource.listRecords('org 1', 'cmod_1', {
+      limit: 10,
+      status: 'triage',
+      q: 'risk',
+      fieldKey: 'severity',
+      fieldValue: 'high',
+    })
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
       {
@@ -177,7 +235,9 @@ describe('custom modules resource', () => {
   it('creates, retrieves, updates, and deletes records', async () => {
     await resource.createRecord('org 1', 'cmod_1', { title: 'Risk one' })
     await resource.retrieveRecord('org 1', 'cmod_1', 'cmodr_1')
-    await resource.updateRecord('org 1', 'cmod_1', 'cmodr_1', { title: 'Risk two' })
+    await resource.updateRecord('org 1', 'cmod_1', 'cmodr_1', {
+      title: 'Risk two',
+    })
     await resource.deleteRecord('org 1', 'cmod_1', 'cmodr_1')
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
@@ -193,7 +253,11 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       2,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod_1/records/cmodr_1', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/records/cmodr_1',
+        signal: undefined,
+      },
       customRecordSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -207,17 +271,30 @@ describe('custom modules resource', () => {
       },
       customRecordSchema
     )
-    expect(requestMock).toHaveBeenNthCalledWith(4, expect.anything(), expect.objectContaining({ method: 'DELETE' }), deletedSchema)
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' }),
+      deletedSchema
+    )
   })
 
   it('manages links', async () => {
     await resource.listLinks('org 1', 'cmod_1', 'cmodr_1')
-    await resource.createLink('org 1', 'cmod_1', 'cmodr_1', { targetType: 'work-item', targetId: 'iss_1', relation: 'relates-to' })
+    await resource.createLink('org 1', 'cmod_1', 'cmodr_1', {
+      targetType: 'work-item',
+      targetId: 'iss_1',
+      relation: 'relates-to',
+    })
     await resource.deleteLink('org 1', 'cmod_1', 'cmodr_1', 'cmodl_1')
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod_1/records/cmodr_1/links', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/records/cmodr_1/links',
+        signal: undefined,
+      },
       customModuleLinkListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -226,12 +303,21 @@ describe('custom modules resource', () => {
       {
         method: 'POST',
         path: '/v1/organizations/org%201/custom-modules/cmod_1/records/cmodr_1/links',
-        body: { targetType: 'work-item', targetId: 'iss_1', relation: 'relates-to' },
+        body: {
+          targetType: 'work-item',
+          targetId: 'iss_1',
+          relation: 'relates-to',
+        },
         signal: undefined,
       },
       customModuleLinkSchema
     )
-    expect(requestMock).toHaveBeenNthCalledWith(3, expect.anything(), expect.objectContaining({ method: 'DELETE' }), deletedSchema)
+    expect(requestMock).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' }),
+      deletedSchema
+    )
   })
 
   it('fetches reports', async () => {
@@ -241,7 +327,11 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/custom-modules/cmod_1/reports/by-status', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/reports/by-status',
+        signal: undefined,
+      },
       customModuleStatusReportSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -267,11 +357,15 @@ describe('custom modules resource', () => {
   })
 
   it('fetches a module report as CSV text through fetch', async () => {
-    const fetchMock = vi.fn(async () =>
-      new Response('status,label,count\r\n', { status: 200 })
+    const fetchMock = vi.fn(
+      async () => new Response('status,label,count\r\n', { status: 200 })
     )
     const csvResource = createCustomModulesResource(
-      buildRuntime({ credential: testCredential().credential, fetch: fetchMock })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch: fetchMock,
+      })
     )
     const result = await csvResource.statusReport('org 1', 'cmod_1', {
       format: 'csv',
@@ -291,13 +385,20 @@ describe('custom modules resource', () => {
 
   it('manages dashboard widgets', async () => {
     await resource.listWidgets('org 1', { moduleId: 'cmod_1' })
-    await resource.createWidget('org 1', { kind: 'record-count', moduleId: 'cmod_1' })
+    await resource.createWidget('org 1', {
+      kind: 'record-count',
+      moduleId: 'cmod_1',
+    })
     await resource.updateWidget('org 1', 'dshw_1', { position: 2 })
     await resource.deleteWidget('org 1', 'dshw_1')
     expect(requestMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      { method: 'GET', path: '/v1/organizations/org%201/dashboard-widgets?moduleId=cmod_1', signal: undefined },
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/dashboard-widgets?moduleId=cmod_1',
+        signal: undefined,
+      },
       dashboardWidgetListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -314,9 +415,19 @@ describe('custom modules resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       3,
       expect.anything(),
-      { method: 'PATCH', path: '/v1/organizations/org%201/dashboard-widgets/dshw_1', body: { position: 2 }, signal: undefined },
+      {
+        method: 'PATCH',
+        path: '/v1/organizations/org%201/dashboard-widgets/dshw_1',
+        body: { position: 2 },
+        signal: undefined,
+      },
       dashboardWidgetSchema
     )
-    expect(requestMock).toHaveBeenNthCalledWith(4, expect.anything(), expect.objectContaining({ method: 'DELETE' }), deletedSchema)
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({ method: 'DELETE' }),
+      deletedSchema
+    )
   })
 })

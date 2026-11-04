@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 const emptyField = { value: null, source: null }
 const session = {
   id: 'session',
@@ -39,7 +39,7 @@ const response = (data: unknown) =>
   })
 describe('agent session resource', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,
@@ -178,7 +178,7 @@ describe('agent session resource', () => {
   })
   it('lists with filters and reads a getter session on every request', async () => {
     const current: string | undefined = 'worker'
-    const switching = create876ProjectsClient({
+    const switching = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       fetch,

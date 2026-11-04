@@ -69,7 +69,7 @@ import { createReleasesResource } from './resources/releases.js'
 import { buildRuntime } from './runtime.js'
 import type { ClientOptions } from './types.js'
 
-export function create876ProjectsClient(options: ClientOptions) {
+export function createProjectsClient(options: ClientOptions) {
   const runtime = buildRuntime(options)
   return {
     auth: createProjectsAuthResource(runtime),
@@ -143,4 +143,4 @@ export function create876ProjectsClient(options: ClientOptions) {
   }
 }
 
-export type ProjectsClient = ReturnType<typeof create876ProjectsClient>
+export type ProjectsClient = ReturnType<typeof createProjectsClient>

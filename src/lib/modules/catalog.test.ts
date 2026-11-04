@@ -1,5 +1,5 @@
-import { projectsPermissionCatalog } from '@876/projects/shared/core/access/catalogs'
-import { PROJECTS_MODULES } from '@876/projects/shared/core/modules'
+import { PROJECTS_PERMISSION_CATALOG } from '@876/projects/product'
+import { PROJECTS_MODULES } from '@876/projects/product'
 import { describe, expect, it } from 'vitest'
 
 import { PROJECTS_SURFACES } from './catalog.js'
@@ -18,7 +18,7 @@ describe('Projects surface catalog', () => {
 
   it('matches the permission catalog surface keys without treating them all as modules', () => {
     expect(PROJECTS_SURFACES.map((entry) => entry.key).toSorted()).toEqual(
-      projectsPermissionCatalog.modules.map((entry) => entry.key).toSorted()
+      PROJECTS_PERMISSION_CATALOG.modules.map((entry) => entry.key).toSorted()
     )
     expect(Object.values(PROJECTS_MODULES).map((entry) => entry.key)).toEqual([
       'projects',

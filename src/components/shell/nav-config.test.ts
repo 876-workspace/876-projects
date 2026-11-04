@@ -1,12 +1,16 @@
-import { can, resolveNavigation, type AccessContext } from '@876/projects/shared/core/access/index'
-import { projectsPermissionCatalog } from '@876/projects/shared/core/access/catalogs'
+import {
+  can,
+  resolveNavigation,
+  type AccessContext,
+} from '@876/projects/shared/core/access/index'
+import { PROJECTS_PERMISSION_CATALOG } from '@876/projects/product'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { navConfig } from './nav-config.js'
+import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { NAV_ICONS } from './nav-icons.js'
 import { MobileNav } from './mobile-nav.js'
 
@@ -109,7 +113,7 @@ describe('Projects navigation access binding', () => {
     expect(
       resolveNavigation(
         navConfig,
-        context(projectsPermissionCatalog.permissions.map(({ key }) => key))
+        context(PROJECTS_PERMISSION_CATALOG.permissions.map(({ key }) => key))
       ).flatMap((group) => group.entries.map(({ href }) => href))
     ).toEqual([
       '/',
@@ -283,7 +287,7 @@ describe('Projects navigation access binding', () => {
   })
 
   it('requires only permissions granted by a seeded role template', () => {
-    const superAdminPermissions = projectsPermissionCatalog.permissions.map(
+    const superAdminPermissions = PROJECTS_PERMISSION_CATALOG.permissions.map(
       ({ key }) => key
     )
     for (const entry of navConfig.flatMap((group) => group.entries)) {
@@ -304,7 +308,7 @@ describe('Projects navigation access binding', () => {
   it('lists every navigation entry by label in the mobile navigation sheet', async () => {
     const navigation = resolveNavigation(
       navConfig,
-      context(projectsPermissionCatalog.permissions.map(({ key }) => key))
+      context(PROJECTS_PERMISSION_CATALOG.permissions.map(({ key }) => key))
     )
 
     render(

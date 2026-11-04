@@ -1,4 +1,6 @@
 import { Router } from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { providerSelections } from '../../configuration/providers.js'
 import cors from 'cors'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
@@ -19,8 +21,7 @@ import {
 } from '../../platform/read-bounded-stream.js'
 import { sendProjectsError } from '../../http/result.js'
 
-const diskEnabled = () =>
-  ['local', 'disk'].includes(process.env.STORAGE_PROVIDER ?? '876')
+const diskEnabled = () => providerSelections().storage === 'local'
 const credentialsSchema = z.strictObject({
   email: z.email(),
   password: z.string().min(1).max(1024),
@@ -29,8 +30,21 @@ const credentialsSchema = z.strictObject({
 
 export function createLocalAuthRouter() {
   const router = Router()
-  router.post('/local/auth/login', async (req, res) => {
-    if (process.env.IDENTITY_PROVIDER !== 'local') return res.sendStatus(404)
+  const loginLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      data: null,
+      error: {
+        code: 'projects/login-rate-limited',
+        message: 'Too many sign-in attempts. Try again later.',
+      },
+    },
+  })
+  router.post('/local/auth/login', loginLimit, async (req, res) => {
+    if (providerSelections().identity !== 'local') return res.sendStatus(404)
     const input = credentialsSchema.safeParse(req.body)
     if (!input.success)
       return sendProjectsError(res, 'projects/invalid-request')
@@ -44,12 +58,47 @@ export function createLocalAuthRouter() {
     return res.json({ data: session, error: null })
   })
   router.post('/local/auth/logout', async (req, res) => {
-    if (process.env.IDENTITY_PROVIDER !== 'local') return res.sendStatus(404)
+    if (providerSelections().identity !== 'local') return res.sendStatus(404)
     const token = req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
     const session = await verifyLocalSession(token)
     if (!session) return sendProjectsError(res, 'projects/unauthorized')
     await localIdentityRepository.revokeSession(session.sessionId)
     return res.json({ data: { revoked: true }, error: null })
+  })
+  router.get('/local/auth/session', async (req, res) => {
+    if (providerSelections().identity !== 'local') return res.sendStatus(404)
+    const token = req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
+    const session = await verifyLocalSession(token)
+    if (!session) return sendProjectsError(res, 'projects/unauthorized')
+    const [user, organization, membership] = await Promise.all([
+      localIdentityRepository.user(session.userId),
+      localIdentityRepository.organization(session.organizationId),
+      localIdentityRepository.membership(
+        session.organizationId,
+        session.userId
+      ),
+    ])
+    if (!user || !organization || !membership)
+      return sendProjectsError(res, 'projects/unauthorized')
+    res.setHeader('Cache-Control', 'no-store')
+    return res.json({
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.name,
+          lastName: null,
+          avatar: null,
+        },
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          role: membership.role,
+        },
+      },
+      error: null,
+    })
   })
   return router
 }

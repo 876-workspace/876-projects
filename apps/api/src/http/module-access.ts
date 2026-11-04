@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from 'express'
-import { resolveCommercialModules } from '../platform/module-entitlements.js'
+import { resolveModuleEntitlements } from '../platform/module-entitlements.js'
 import { effectiveModules } from '../modules/module-state/index.js'
 import { sendProjectsError } from './result.js'
+import { isOperatorRead } from './authority.js'
 
 const resolutions = new WeakMap<Request, Promise<string[] | null>>()
 
@@ -11,7 +12,7 @@ export function requestModules(req: Request): Promise<string[] | null> {
     pending = (async () => {
       const organizationId = req.params.organizationId
       if (typeof organizationId !== 'string') return null
-      const entitled = await resolveCommercialModules(organizationId)
+      const entitled = await resolveModuleEntitlements(organizationId)
       if (!entitled) return null
       if (entitled.length === 0) return []
       const result = await effectiveModules(organizationId, entitled)
@@ -24,6 +25,7 @@ export function requestModules(req: Request): Promise<string[] | null> {
 
 export function requireModules(...modules: string[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    if (isOperatorRead(req, res)) return next()
     const effective = await requestModules(req)
     if (!effective)
       return sendProjectsError(res, 'projects/identity-unavailable')

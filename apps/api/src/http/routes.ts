@@ -89,10 +89,8 @@ import {
 } from '../modules/portal/index.js'
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
-import {
-  createTeamsRouter,
-  type TeamEntitlementResolver,
-} from '../modules/teams/index.js'
+import { createTeamsRouter } from '../modules/teams/index.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
 
 export function buildRoutes(

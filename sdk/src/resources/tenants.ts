@@ -1,19 +1,19 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import {
-  tenantSchema,
-  type RequestOptions,
-} from '../types.js'
+import { tenantSchema, type RequestOptions } from '../types.js'
 
 export function createTenantsResource(runtime: Runtime) {
   return {
-    ensure(organizationId: string, options: RequestOptions = {}) {
+    ensure(
+      organizationId: string,
+      options: RequestOptions & { onboarding?: boolean } = {}
+    ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: '/v1/tenants/ensure',
-          body: { organizationId },
+          body: { organizationId, onboarding: options.onboarding ?? false },
           signal: options.signal,
         },
         tenantSchema

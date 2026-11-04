@@ -58,10 +58,12 @@ const person = {
   permissions: ['issues.view'],
 }
 
-function appFor() {
+function appFor(operatorRead = false) {
   const app = express()
   app.use(express.json())
   app.use((req, res, next) => {
+    if (operatorRead)
+      res.locals.projectsAuth = { userId: null, role: 'operator-read' }
     res.locals.session = {
       userId: 'u1',
       organizationId: 'org1',
@@ -108,6 +110,24 @@ beforeEach(() => {
 })
 
 describe('Issue Team authorization middleware', () => {
+  it('inspects existing issue data without creating a customer membership for an operator', async () => {
+    mocks.people.mockRejectedValue(
+      new Error('Customer directory must not be consulted for inspection')
+    )
+    await request(appFor(true))
+      .get('/v1/organizations/org1/issues/ISS-1')
+      .expect(200)
+    expect(mocks.people).not.toHaveBeenCalled()
+    expect(mocks.principal).not.toHaveBeenCalled()
+    expect(mocks.flags).not.toHaveBeenCalled()
+  })
+  it('does not trust a caller header claiming operator authority', async () => {
+    mocks.canRead.mockResolvedValue(false)
+    await request(appFor())
+      .get('/v1/organizations/org1/issues/ISS-1')
+      .set('x-projects-auth-role', 'operator-read')
+      .expect(404)
+  })
   it('resolves the readable Team scope for list queries', async () => {
     const response = await request(appFor())
       .get('/v1/organizations/org1/issues')

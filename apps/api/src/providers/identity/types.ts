@@ -27,6 +27,8 @@ type ProjectsWorkspaceClient = {
   }
 }
 export interface IdentityProvider {
+  /** Host identity of this product; generic consumers never hardcode a distribution slug. */
+  readonly appSlug: string
   proxyAuth: typeof import('./auth.js').proxyIdentityAuth
   exchangeProjectsServiceToken(
     secretKey: string,
@@ -69,5 +71,4 @@ export interface IdentityProvider {
   ): Promise<boolean | null>
   loadCoreTeamPeople(organizationId: string): Promise<CoreTeamPerson[]>
   coreTeamGet(path: string, organizationId: string): Promise<unknown>
-  resolveCommercialModules(organizationId: string): Promise<string[] | null>
 }

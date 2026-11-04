@@ -3,7 +3,7 @@ import 'server-only'
 import { getServiceCredential } from './credential.js'
 
 import {
-  create876ProjectsIntegrationClient,
+  createProjectsIntegrationClient,
   type ProjectsIntegrationClient,
 } from '@876/projects/integration'
 import type {
@@ -35,7 +35,7 @@ function baseUrl(): string {
 
 function getIntegrationClient(): ProjectsIntegrationClient {
   if (integrationClient) return integrationClient
-  integrationClient = create876ProjectsIntegrationClient({
+  integrationClient = createProjectsIntegrationClient({
     baseUrl: baseUrl(),
     credential: getServiceCredential(),
   })

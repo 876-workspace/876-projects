@@ -8,10 +8,10 @@ import {
 
 import { errorHandler } from '../error-handler.js'
 import { setServiceAuthenticatorForTests } from '../scoped-auth.js'
+import { setProvidersForTest } from '../../providers/index.js'
 
-class Unavailable extends Error {}
-
-const { verifier, access } = vi.hoisted(() => ({
+const { verifier, access, Unavailable } = vi.hoisted(() => ({
+  Unavailable: class Unavailable extends Error {},
   verifier: { verifySessionToken: vi.fn() },
   access: { resolveSessionAccess: vi.fn() },
 }))
@@ -140,6 +140,8 @@ function allowSession(
 
 afterEach(() => {
   setServiceAuthenticatorForTests(null)
+  setProvidersForTest()
+  vi.unstubAllEnvs()
 })
 
 beforeEach(() => {
@@ -177,6 +179,43 @@ beforeEach(() => {
 })
 
 describe('session tier', () => {
+  it('lets a platform inspector read retained issue data without a customer session or module grant', async () => {
+    setServiceAuthenticatorForTests(
+      createFakeServiceAuthenticator({
+        inspector: fakePrincipal({ scopes: ['projects.platform.read'] }),
+      })
+    )
+    moduleState.effectiveModules.mockImplementation(async () => {
+      throw new Error('Inspection must not resolve customer entitlement state')
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      { 'x-876-service-token': 'inspector' }
+    )
+    expect(response.status).toBe(200)
+    expect(issuesService.list).toHaveBeenCalled()
+    expect(verifier.verifySessionToken).not.toHaveBeenCalled()
+    expect(access.resolveSessionAccess).not.toHaveBeenCalled()
+    expect(moduleState.effectiveModules).not.toHaveBeenCalled()
+  })
+  it('does not allow an inspection credential to create issues', async () => {
+    setServiceAuthenticatorForTests(
+      createFakeServiceAuthenticator({
+        inspector: fakePrincipal({ scopes: ['projects.platform.read'] }),
+      })
+    )
+    const response = await requestJson(
+      'POST',
+      `/v1/organizations/${ORG}/issues`,
+      { title: 'Unauthorized write' },
+      { 'x-876-service-token': 'inspector' }
+    )
+    expect(response.status).toBe(403)
+    expect(issuesService.create).not.toHaveBeenCalled()
+    expect(verifier.verifySessionToken).not.toHaveBeenCalled()
+  })
   it('rejects requests with no credential', async () => {
     const response = await requestJson('GET', `/v1/organizations/${ORG}/issues`)
     expect(response.status).toBe(401)
@@ -334,6 +373,66 @@ describe('session tier', () => {
     )
     expect(response.status).toBe(200)
     expect(issuesService.list).toHaveBeenCalled()
+  })
+
+  it('passes only freshly verified modules to the matching entitlement provider', async () => {
+    allowSession()
+    const resolveModules = vi.fn(async () => ['issues'])
+    setProvidersForTest({
+      entitlements: {
+        resolveModules,
+        resolveTeamEntitlements: async () => null,
+      },
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      { ...sessionHeaders(), 'x-actor-modules': 'delivery,projects' }
+    )
+    expect(response.status).toBe(200)
+    expect(resolveModules).toHaveBeenCalledExactlyOnceWith(ORG, ['issues'])
+  })
+
+  it('resolves independently selected entitlements without trusting identity module grants', async () => {
+    allowSession()
+    vi.stubEnv('IDENTITY_PROVIDER', '876')
+    vi.stubEnv('ENTITLEMENTS_PROVIDER', 'local')
+    const resolveModules = vi.fn(async () => [])
+    setProvidersForTest({
+      entitlements: {
+        resolveModules,
+        resolveTeamEntitlements: async () => null,
+      },
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      { ...sessionHeaders(), 'x-actor-modules': 'issues' }
+    )
+    expect(response.status).toBe(403)
+    expect(resolveModules).toHaveBeenCalledExactlyOnceWith(ORG, undefined)
+    expect(issuesService.list).not.toHaveBeenCalled()
+  })
+
+  it('reports an entitlement-provider outage without granting session access', async () => {
+    allowSession()
+    setProvidersForTest({
+      entitlements: {
+        resolveModules: async () => null,
+        resolveTeamEntitlements: async () => null,
+      },
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(response.status).toBe(503)
+    expect(response.json.error?.code).toBe('projects/identity-unavailable')
+    expect(issuesService.list).not.toHaveBeenCalled()
   })
 
   it('binds issue authorship to the token subject, not the request body', async () => {

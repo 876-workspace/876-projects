@@ -10,6 +10,24 @@ import { verifySession876 } from './session-cookie.js'
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? '876-session'
 
+import { isLocalIdentity } from '@/lib/configuration'
+import { getLocalSession, LOCAL_SESSION_COOKIE } from './local-session.js'
+
+async function resolveLocalSession(
+  token: string
+): Promise<Signed876Session | null> {
+  const session = await getLocalSession(token)
+  if (!session) return null
+  return {
+    user: {
+      ...session.user,
+      accountType: 'individual',
+      orgId: session.organization.id,
+    },
+    accessToken: token,
+  }
+}
+
 export async function getAuthSession(options?: {
   ensureSignedIn?: boolean
 }): Promise<Current876Session> {
@@ -20,6 +38,21 @@ const getCachedSession = cache(async function getCachedSession(
   ensureSignedIn?: boolean
 ): Promise<Current876Session> {
   const cookieStore = await cookies()
+
+  if (isLocalIdentity()) {
+    const localCookie = cookieStore.get(LOCAL_SESSION_COOKIE)
+    if (!localCookie?.value) {
+      if (ensureSignedIn) redirect('/login')
+      return { user: null }
+    }
+    const local = await resolveLocalSession(localCookie.value)
+    if (!local) {
+      if (ensureSignedIn) redirect('/login')
+      return { user: null }
+    }
+    return local
+  }
+
   const cookie = cookieStore.get(COOKIE_NAME)
 
   if (!cookie?.value) {

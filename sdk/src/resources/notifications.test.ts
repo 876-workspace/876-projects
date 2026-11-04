@@ -11,7 +11,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('notifications resource', () => {
   const resource = createNotificationsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

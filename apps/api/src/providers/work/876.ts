@@ -3,18 +3,13 @@ import { create876WorkServiceClient } from './service.js'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
-import { serviceCredential } from '../../platform/service-credential.js'
+import { serviceCredential } from '../identity/876.js'
 import type { WorkProvider } from './types.js'
 
 const log = getLogger('providers.work')
 const projectsCalendarIds = new Map<string, Promise<string | ProjectsError>>()
 const projectsCalendarName = (organizationId: string) =>
   `Projects — ${organizationId}`
-
-// Work requires an actor for calendars and events while legacy Projects events
-// permitted a null createdBy. This stable service actor preserves that input
-// shape without manufacturing a user identity.
-export const PROJECTS_SYSTEM_ACTOR = 'system'
 
 export function workClient() {
   return create876WorkServiceClient({

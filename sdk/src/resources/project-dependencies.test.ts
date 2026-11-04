@@ -15,7 +15,10 @@ import { createProjectDependenciesResource } from './project-dependencies.js'
 
 describe('project-dependencies resource', () => {
   const resource = createProjectDependenciesResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

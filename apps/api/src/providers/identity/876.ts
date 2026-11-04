@@ -7,7 +7,6 @@ import {
   coreTeamGet,
   loadCoreTeamPeople,
 } from '../../platform/team-identity.js'
-import { resolveCommercialModules } from '../../platform/module-entitlements.js'
 import type { IdentityProvider } from './types.js'
 import {
   create876PlatformClient,
@@ -47,6 +46,7 @@ function sessionFetch(requestId?: string): typeof fetch {
 }
 
 export const identity876: IdentityProvider = {
+  appSlug: '876-projects',
   proxyAuth: proxyIdentityAuth,
   exchangeProjectsServiceToken,
   createHostPlatformClient: (requestId) =>
@@ -81,7 +81,6 @@ export const identity876: IdentityProvider = {
   isWorkspaceMember,
   loadCoreTeamPeople,
   coreTeamGet,
-  resolveCommercialModules,
 }
 
 export { create876WorkspaceServiceClient, appResourceEntitlementsSchema }

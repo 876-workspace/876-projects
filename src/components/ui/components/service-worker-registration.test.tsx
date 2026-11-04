@@ -12,6 +12,7 @@ function installServiceWorkerMock() {
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
+      controller: null,
       register,
       getRegistrations,
       addEventListener,
@@ -46,6 +47,21 @@ afterEach(() => {
 })
 
 describe('ServiceWorkerRegistration', () => {
+  it('keeps the current page when the first worker takes control', () => {
+    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
+    const worker = installServiceWorkerMock()
+    render(<ServiceWorkerRegistration />)
+    const handler = worker.addEventListener.mock.calls[0]?.[1] as () => void
+    Object.defineProperty(navigator.serviceWorker, 'controller', {
+      configurable: true,
+      value: {},
+    })
+    // jsdom reports location.reload as an error. Initial installation must
+    // leave an in-progress form on this page without attempting navigation.
+    const errors = vi.spyOn(console, 'error')
+    handler()
+    expect(errors).not.toHaveBeenCalled()
+  })
   it('registers the shared worker at root scope in PWA test mode', () => {
     // ARRANGE
     vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
@@ -57,7 +73,9 @@ describe('ServiceWorkerRegistration', () => {
 
     // ASSERT
     expect(serviceWorker.register).toHaveBeenCalledTimes(1)
-    expect(serviceWorker.register).toHaveBeenCalledWith('/sw.js', { scope: '/' })
+    expect(serviceWorker.register).toHaveBeenCalledWith('/sw.js', {
+      scope: '/',
+    })
     expect(serviceWorker.getRegistrations).not.toHaveBeenCalled()
     expect(serviceWorker.addEventListener).toHaveBeenCalledTimes(1)
     expect(serviceWorker.addEventListener).toHaveBeenCalledWith(

@@ -7,7 +7,7 @@ const connectionString = process.env.PROJECTS_DATABASE_URL
 if (!connectionString)
   throw new Error('PROJECTS_DATABASE_URL is not configured.')
 
-const pool = new Pool({ connectionString })
+const pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 })
 export const prisma = new PrismaClient({ adapter: new PrismaPg(pool) })
 
 export async function disconnectDb() {

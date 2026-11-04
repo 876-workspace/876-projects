@@ -10,7 +10,12 @@ import { createWorkflowsResource } from './workflows.js'
 import { testCredential } from '../test-credential.js'
 
 describe('workflows resource', () => {
-  const resource = createWorkflowsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createWorkflowsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -31,9 +36,7 @@ describe('workflows resource', () => {
 
   it('replaces blueprints by type', async () => {
     const input = {
-      transitions: [
-        { fromStateKey: 'todo', toStateKey: 'done', name: 'Ship' },
-      ],
+      transitions: [{ fromStateKey: 'todo', toStateKey: 'done', name: 'Ship' }],
     }
     await resource.putBlueprint('org 1', 'wit/1', input)
 

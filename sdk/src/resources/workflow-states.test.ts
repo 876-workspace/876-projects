@@ -11,7 +11,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('workflow states resource', () => {
   const resource = createWorkflowStatesResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

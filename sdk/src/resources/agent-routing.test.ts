@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 it('reads and updates organization routing policy through the Projects API', async () => {
   const policy = {
@@ -17,7 +17,7 @@ it('reads and updates organization routing policy through the Projects API', asy
       })
     )
     .mockResolvedValueOnce(Response.json({ data: policy, error: null }))
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,

@@ -4,12 +4,12 @@ import { loadConfig } from './config.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import {
   createFeatureAwareMcpServer,
-  createProjectsOperatorClient,
+  buildProjectsOperatorClient,
 } from './server.js'
 
 async function main() {
   const config = loadConfig()
-  const client = createProjectsOperatorClient(config)
+  const client = buildProjectsOperatorClient(config)
   try {
     const principal = await resolveDelegationPrincipal(client, config)
     if (principal) config.principal = principal

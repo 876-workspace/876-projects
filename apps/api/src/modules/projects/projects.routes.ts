@@ -16,6 +16,7 @@ export function createProjectsRouter(): Router {
   router.get(
     '/',
     requireInternalKeyOrSession({
+      operatorRead: true,
       module: 'projects',
       permission: 'projects.view',
     }),
@@ -46,6 +47,7 @@ export function createProjectsRouter(): Router {
   router.get(
     '/:projectId',
     requireInternalKeyOrSession({
+      operatorRead: true,
       module: 'projects',
       permission: 'projects.view',
     }),

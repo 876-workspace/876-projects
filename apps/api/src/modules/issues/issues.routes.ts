@@ -46,6 +46,7 @@ export function createIssuesRouter(
   router.get(
     '/',
     requireInternalKeyOrSession({
+      operatorRead: true,
       module: 'issues',
       permission: 'issues.view',
     }),
@@ -73,6 +74,7 @@ export function createIssuesRouter(
   router.get(
     '/:issueRef',
     requireInternalKeyOrSession({
+      operatorRead: true,
       module: 'issues',
       permission: 'issues.view',
     }),

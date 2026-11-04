@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 import { cn } from '../../lib/utils.js'
 import {
@@ -14,7 +14,10 @@ import {
   PanelLeftIcon,
   Sun,
 } from '@/components/ui/icons'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '@/components/ui/components/dropdown-menu'
 import { useTheme } from '@/components/ui/components/theme'
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
 import { openQuickCreateIssue } from '@/lib/quick-create'
@@ -71,6 +74,7 @@ export function ProjectsSidebar({
   createActions,
   quickCreateEnabled = false,
   defaultCollapsed = false,
+  headerActions,
 }: {
   navigation: NavGroupDefinition[]
   user: { name: string; email: string; avatar: string | null }
@@ -82,6 +86,7 @@ export function ProjectsSidebar({
   createActions: CreateAction[]
   quickCreateEnabled?: boolean
   defaultCollapsed?: boolean
+  headerActions?: ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -183,6 +188,7 @@ export function ProjectsSidebar({
         </button>
       </div>
 
+      {!collapsed ? headerActions : null}
       {!collapsed && uiFeatures.searchBar ? (
         <div className="mt-4">
           <ProjectsCommandMenu

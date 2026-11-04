@@ -363,13 +363,14 @@ export function createDeliveryResource(
     list(
       organizationId: string,
       issueRef: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { limit?: number } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/runs`,
+          query: { limit: options.limit },
           signal: options.signal,
         },
         runListSchema

@@ -76,6 +76,12 @@ function renderSidebar(props = {}) {
 afterEach(cleanup)
 
 describe('ProjectsSidebar', () => {
+  it('renders the host header action in the expanded desktop sidebar', () => {
+    renderSidebar({ headerActions: <span>Hosted tools</span> })
+    expect(screen.getByText('Hosted tools')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(screen.queryByText('Hosted tools')).not.toBeInTheDocument()
+  })
   it('renders every entry with its label and href', () => {
     renderSidebar()
 

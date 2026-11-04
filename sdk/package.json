@@ -94,12 +94,6 @@
       "import": "./dist/document-quality.js",
       "default": "./dist/document-quality.js"
     },
-    "./primary-development-link": {
-      "projects-source": "./src/primary-development-link.ts",
-      "types": "./dist/primary-development-link.d.ts",
-      "import": "./dist/primary-development-link.js",
-      "default": "./dist/primary-development-link.js"
-    },
     "./project-execution": {
       "projects-source": "./src/project-execution.ts",
       "types": "./dist/project-execution.d.ts",
@@ -427,6 +421,12 @@
       "types": "./dist/product.d.ts",
       "import": "./dist/product.js",
       "default": "./dist/product.js"
+    },
+    "./providers": {
+      "projects-source": "./src/providers.ts",
+      "types": "./dist/providers.d.ts",
+      "import": "./dist/providers.js",
+      "default": "./dist/providers.js"
     }
   },
   "scripts": {
@@ -446,8 +446,21 @@
     "vitest": "4.1.11"
   },
   "files": [
-    "dist",
-    "src",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/**/*.json",
+    "src/**/*.ts",
+    "src/**/*.json",
+    "!**/*.test.*",
+    "!**/*.spec.*",
+    "!**/__tests__/**",
+    "!**/__fixtures__/**",
+    "!**/fixtures/**",
+    "!**/test/**",
+    "!**/test-credential.*",
+    "!**/test-helpers.*",
+    "!**/testing.*",
+    "public-exports.json",
     "README.md",
     "LICENSE"
   ],

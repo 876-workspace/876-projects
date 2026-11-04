@@ -15,10 +15,8 @@ import {
   loadCoreTeamPeople,
 } from '../../platform/team-identity.js'
 import * as tenants from '../tenants/index.js'
-import {
-  resolveCoreTeamEntitlements,
-  type TeamEntitlementResolver,
-} from '../teams/team-entitlements.js'
+import { resolveTeamEntitlements } from '../teams/team-entitlements.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 import {
   createDocsTeamspaceSchema,
   updateDocsTeamspaceSchema,
@@ -238,7 +236,7 @@ router.post(
     if (actor.memberType === 'unknown')
       return sendProjectsError(res, 'projects/team-membership-type-unavailable')
     if (input.accessMode === 'private') {
-      const ent = await resolveCoreTeamEntitlements(organizationId)
+      const ent = await resolveTeamEntitlements(organizationId)
       if (!ent)
         return sendProjectsError(
           res,
@@ -350,7 +348,7 @@ router.patch(
     if (!actor.permissions.includes('docs.maintain'))
       return sendProjectsError(res, 'projects/forbidden')
     if (input.accessMode === 'private') {
-      const ent = await resolveCoreTeamEntitlements(organizationId)
+      const ent = await resolveTeamEntitlements(organizationId)
       if (!ent)
         return sendProjectsError(
           res,
@@ -941,7 +939,7 @@ router.delete(
   })
 )
 export function createDocsTeamspacesRouter(
-  _resolve: TeamEntitlementResolver = resolveCoreTeamEntitlements
+  _resolve: TeamEntitlementResolver = resolveTeamEntitlements
 ) {
   return router
 }

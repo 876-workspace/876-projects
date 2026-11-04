@@ -16,7 +16,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('issue-relations resource', () => {
   const resource = createIssueRelationsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 
@@ -103,8 +106,11 @@ describe('issue-relations resource', () => {
   })
 
   it('is reachable from the shared client', async () => {
-    const { create876ProjectsClient } = await import('../client.js')
-    const client = create876ProjectsClient({ credential: testCredential().credential })
+    const { createProjectsClient } = await import('../client.js')
+    const client = createProjectsClient({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
 
     await client.issueRelations.list('org_1', 'iss_1')
 

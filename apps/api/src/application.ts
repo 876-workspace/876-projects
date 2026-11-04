@@ -7,15 +7,17 @@ import { createAuthRouter } from './modules/host-services/auth.routes.js'
 import { errorHandler, notFoundHandler } from './http/error-handler.js'
 import { requestContext } from './http/middleware/request-context.js'
 import { buildRoutes } from './http/routes.js'
-import type { TeamEntitlementResolver } from './modules/teams/index.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createLocalStorageRouter } from './modules/local-access/index.js'
+import { trustedProxyHops } from './configuration/http.js'
+import { createReadinessRouter } from './modules/health/index.js'
 
 export function createApp(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
 ): Express {
   const app = express()
   app.disable('x-powered-by')
-  app.set('trust proxy', true)
+  app.set('trust proxy', trustedProxyHops())
   app.use(helmet())
   app.use(cors({ origin: false }))
   app.use('/auth', createAuthRouter())
@@ -57,6 +59,7 @@ export function createApp(
       },
     })
   )
+  app.use(createReadinessRouter())
   app.use(buildRoutes(options))
   app.use(notFoundHandler)
   app.use(errorHandler)

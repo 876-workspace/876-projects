@@ -1,3 +1,4 @@
+import { entitlementsLocal } from '../entitlements/local.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { repository } = vi.hoisted(() => ({
   repository: {
@@ -305,7 +306,7 @@ describe('local identity', () => {
     expect(
       await identityLocal.isWorkspaceMember('org_local', 'user_local')
     ).toBe(true)
-    expect(await identityLocal.resolveCommercialModules('org_local')).toEqual([
+    expect(await entitlementsLocal.resolveModules('org_local')).toEqual([
       'projects',
     ])
     expect(

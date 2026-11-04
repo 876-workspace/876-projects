@@ -2,7 +2,7 @@ import {
   NETWORK_OFFLINE_ERROR,
   sendClientRequest,
   type ClientRequestInit,
-} from './shared/core/client/index.js'
+} from './http.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
 
@@ -21,7 +21,7 @@ export interface IntegrationRuntime {
 }
 
 export interface IntegrationClientOptions {
-  baseUrl?: string
+  baseUrl: string
   /** First-party service credential for the `projects` audience. Server-only. */
   credential: ServiceCredential
   /** External integration token (`<clientId>.<secret>`) for `/v1/integration`. */

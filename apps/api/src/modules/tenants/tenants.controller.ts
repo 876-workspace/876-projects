@@ -8,8 +8,8 @@ import {
 import * as service from './tenants.service.js'
 
 export async function ensureTenant(req: Request, res: Response) {
-  const { organizationId } = ensureTenantBodySchema.parse(req.body)
-  const result = await service.ensure(organizationId)
+  const { organizationId, onboarding } = ensureTenantBodySchema.parse(req.body)
+  const result = await service.ensure(organizationId, { onboarding })
   if (result.error !== null) {
     return sendProjectsError(res, result.error.code)
   }

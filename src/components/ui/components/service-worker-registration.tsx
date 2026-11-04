@@ -13,8 +13,13 @@ export function ServiceWorkerRegistration() {
 
     if ('serviceWorker' in navigator && shouldRegister) {
       let reloadedForWorkerUpdate = false
+      let previousController = navigator.serviceWorker.controller
       const reloadForWorkerUpdate = () => {
-        if (reloadedForWorkerUpdate) return
+        const controller = navigator.serviceWorker.controller
+        const replaced =
+          previousController !== null && previousController !== controller
+        previousController = controller
+        if (!replaced || reloadedForWorkerUpdate) return
 
         reloadedForWorkerUpdate = true
         window.location.reload()

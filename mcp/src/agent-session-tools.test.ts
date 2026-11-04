@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
 import {
   buildProjectsMcpServer,
-  createProjectsOperatorClient,
+  buildProjectsOperatorClient,
 } from './server.js'
 import {
   AGENT_INSTRUCTIONS,
@@ -852,7 +852,7 @@ describe('agent sessions', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = createProjectsOperatorClient({
+    const client = buildProjectsOperatorClient({
       ...config,
       delegationToken: 'test',
     })

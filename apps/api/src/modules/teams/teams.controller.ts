@@ -30,7 +30,7 @@ import {
   teamHierarchyPreviewSchema,
   teamHierarchyChangeSchema,
 } from './teams.schemas.js'
-import type { TeamEntitlementResolver } from './team-entitlements.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { readCoreGroupSnapshot } from '../../platform/core-groups.js'
 
 type TeamContext = {

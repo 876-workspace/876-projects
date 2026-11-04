@@ -1,13 +1,11 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './teams.controller.js'
-import {
-  resolveCoreTeamEntitlements,
-  type TeamEntitlementResolver,
-} from './team-entitlements.js'
+import { resolveTeamEntitlements } from './team-entitlements.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 
 export function createTeamsRouter(
-  resolveEntitlements: TeamEntitlementResolver = resolveCoreTeamEntitlements
+  resolveEntitlements: TeamEntitlementResolver = resolveTeamEntitlements
 ): Router {
   const router = Router({ mergeParams: true })
   router.use(

@@ -10,7 +10,12 @@ import { createActivityResource } from './activity.js'
 import { testCredential } from '../test-credential.js'
 
 describe('activity resource', () => {
-  const resource = createActivityResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createActivityResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

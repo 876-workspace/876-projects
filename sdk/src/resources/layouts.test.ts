@@ -10,7 +10,12 @@ import { createLayoutsResource } from './layouts.js'
 import { testCredential } from '../test-credential.js'
 
 describe('layouts resource', () => {
-  const resource = createLayoutsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createLayoutsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -100,7 +105,10 @@ describe('layouts resource', () => {
   })
 
   it('serializes list filters into the query string', async () => {
-    await resource.list('org 1', { entity: 'work-item', workItemTypeId: 'wit 1' })
+    await resource.list('org 1', {
+      entity: 'work-item',
+      workItemTypeId: 'wit 1',
+    })
 
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
