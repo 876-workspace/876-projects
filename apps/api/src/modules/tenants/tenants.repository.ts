@@ -25,6 +25,55 @@ export async function updatePresetKey(
   return prisma.tenant.update({ where: { id }, data: { presetKey, updatedAt } })
 }
 
+export async function createTenant(params: {
+  tenantId: string
+  organizationId: string
+  now: bigint
+}): Promise<TenantRow> {
+  return prisma.tenant.create({
+    data: {
+      id: params.tenantId,
+      organizationId: params.organizationId,
+      triageProjectId: null,
+      createdAt: params.now,
+      updatedAt: params.now,
+    },
+  })
+}
+
+/** Onboarding may follow an earlier bare ensure; serialize it per tenant. */
+export async function ensureTriageProject(
+  tenantId: string,
+  now: bigint
+): Promise<TenantRow> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM projects_tenants WHERE id = ${tenantId} FOR UPDATE`
+    const tenant = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+    })
+    if (tenant.triageProjectId) return tenant
+    const project = await tx.project.create({
+      data: {
+        id: generateId('project'),
+        tenantId,
+        name: 'Triage',
+        key: 'TRI',
+        slug: 'triage',
+        status: 'active',
+        health: 'no-signal',
+        nextIssueNumber: 1,
+        position: 0,
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    return tx.tenant.update({
+      where: { id: tenantId },
+      data: { triageProjectId: project.id, updatedAt: now },
+    })
+  })
+}
+
 export async function createWithTriageProject(params: {
   tenantId: string
   organizationId: string

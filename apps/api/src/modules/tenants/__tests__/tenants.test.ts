@@ -41,6 +41,8 @@ const {
   repository: {
     retrieveByOrganization: vi.fn(),
     retrieveById: vi.fn(),
+    createTenant: vi.fn(),
+    ensureTriageProject: vi.fn(),
     createWithTriageProject: vi.fn(),
   },
   // `tenants.service.ts` calls `work-structure.service.ts`'s `seedPreset` to
@@ -167,10 +169,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../projects/projects.repository.js', () => projectsRepo)
@@ -241,6 +240,7 @@ async function requestJson(
 }
 
 beforeEach(() => {
+  repository.ensureTriageProject.mockResolvedValue(existingTenantRow)
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
@@ -255,7 +255,7 @@ describe('tenants module', () => {
     repository.retrieveByOrganization.mockResolvedValue(null)
     repository.createWithTriageProject.mockResolvedValue(createdTenantRow)
 
-    const result = await service.ensure('org_new')
+    const result = await service.ensure('org_new', { onboarding: true })
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
@@ -279,6 +279,38 @@ describe('tenants module', () => {
     )
   })
 
+  it('a bare ensure creates only the mandatory tenant row with no onboarding content', async () => {
+    repository.retrieveByOrganization.mockResolvedValue(null)
+    repository.createTenant.mockImplementation(
+      async (params: {
+        tenantId: string
+        organizationId: string
+        now: bigint
+      }) => ({
+        id: params.tenantId,
+        organizationId: params.organizationId,
+        triageProjectId: null,
+        createdAt: params.now,
+        updatedAt: params.now,
+      })
+    )
+
+    const result = await service.ensure('org_bare')
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      organizationId: 'org_bare',
+      triageProjectId: null,
+    })
+    expect(repository.createTenant).toHaveBeenCalledWith({
+      tenantId: expect.stringMatching(/^prjten_/),
+      organizationId: 'org_bare',
+      now: expect.any(BigInt),
+    })
+    expect(repository.createWithTriageProject).not.toHaveBeenCalled()
+    expect(workStructureRepo.seedPreset).not.toHaveBeenCalled()
+  })
+
   it('ensure is idempotent — an existing tenant is returned unchanged and nothing is created', async () => {
     repository.retrieveByOrganization.mockResolvedValue(existingTenantRow)
 
@@ -295,18 +327,38 @@ describe('tenants module', () => {
     })
     expect(repository.retrieveByOrganization).toHaveBeenCalledWith('org_1')
     expect(repository.createWithTriageProject).not.toHaveBeenCalled()
+    expect(repository.createTenant).not.toHaveBeenCalled()
   })
 
-  it('ensure backfills the work-structure preset for a tenant provisioned before it existed', async () => {
+  it('ensure backfills the work-structure preset only when onboarding is requested', async () => {
     repository.retrieveByOrganization.mockResolvedValue(existingTenantRow)
 
     await service.ensure('org_1')
+    expect(workStructureRepo.seedPreset).not.toHaveBeenCalled()
+
+    await service.ensure('org_1', { onboarding: true })
 
     expect(workStructureRepo.seedPreset).toHaveBeenCalledTimes(1)
     expect(workStructureRepo.seedPreset).toHaveBeenCalledWith(
       existingTenantRow.id,
       expect.objectContaining({ key: 'software-development' })
     )
+    expect(repository.ensureTriageProject).toHaveBeenCalledExactlyOnceWith(
+      existingTenantRow.id,
+      expect.any(BigInt)
+    )
+  })
+
+  it('onboards a previously empty tenant and returns its new Triage identity', async () => {
+    repository.retrieveByOrganization.mockResolvedValue({
+      ...existingTenantRow,
+      triageProjectId: null,
+    })
+    repository.ensureTriageProject.mockResolvedValue(existingTenantRow)
+    const result = await service.ensure('org_1', { onboarding: true })
+    expect(result.data?.triageProjectId).toBe(existingTenantRow.triageProjectId)
+    expect(repository.createTenant).not.toHaveBeenCalled()
+    expect(repository.createWithTriageProject).not.toHaveBeenCalled()
   })
 
   it("ensure sets triageProjectId to the created Triage project's id", async () => {
@@ -330,7 +382,9 @@ describe('tenants module', () => {
       }
     )
 
-    const result = await service.ensure('org_custom_triage')
+    const result = await service.ensure('org_custom_triage', {
+      onboarding: true,
+    })
 
     expect(result.error).toBeNull()
     expect(result.data?.triageProjectId).toBe(assignedTriageId)
@@ -407,7 +461,7 @@ describe('tenants module', () => {
       .mockResolvedValueOnce(existingTenantRow)
     repository.createWithTriageProject.mockRejectedValue({ code: 'P2002' })
 
-    const result = await service.ensure('org_1')
+    const result = await service.ensure('org_1', { onboarding: true })
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
@@ -426,6 +480,7 @@ describe('tenants module', () => {
 
     const responseCreate = await requestJson('POST', '/v1/tenants/ensure', {
       organizationId: 'org_new',
+      onboarding: true,
     })
     expect(responseCreate.status).toBe(201)
     expect(responseCreate.body).toEqual({
