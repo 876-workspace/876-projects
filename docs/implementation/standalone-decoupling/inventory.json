@@ -3060,12 +3060,16 @@
       "digest": "16fa74c53cfb4c2ac360ea8a8c70850b550194a5f603f0d2e684159ab0f107bd"
     },
     {
+      "path": "apps/api/src/modules/health/health.routes.ts",
+      "digest": "3f9dcd6d04e2b8bc632629f5773392ffe1f7b6afcad84699c885a523383de08d"
+    },
+    {
       "path": "apps/api/src/modules/health/health.test.ts",
       "digest": "f56ef185e06143d5f8b1755f42a3343a3594052e206bd077fc4f003decffde1b"
     },
     {
       "path": "apps/api/src/modules/health/index.ts",
-      "digest": "3f9dcd6d04e2b8bc632629f5773392ffe1f7b6afcad84699c885a523383de08d"
+      "digest": "caa3c11775662717471ddca34ab17b3ccb673a47f5d74858825d83f0d771419e"
     },
     {
       "path": "apps/api/src/modules/home-dashboard/home-dashboard.controller.ts",
