@@ -1,3 +1,4 @@
+import { definePermissionCatalog } from '../../../permission-catalog.js'
 import type {
   AppPermission,
   AppPermissionCatalog,
@@ -25,106 +26,27 @@ export {
   navRequirementPasses,
   resolveNavigation,
 } from './navigation.js'
-export type { NavEntry, NavGroupDefinition, NavRequirement } from './navigation.js'
+export type {
+  NavEntry,
+  NavGroupDefinition,
+  NavRequirement,
+} from './navigation.js'
 export {
   resolveAppAssignmentRole,
   type AppAssignmentRoleCandidate,
   type AppAssignmentRoleResolution,
 } from './app-assignment-role.js'
 
-// Bounded on purpose: a permission key is a stable, persisted identifier, so an
-// unbounded one is both a storage hazard and an unusable UI label.
-const KEY_PART = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const APP_SLUG = /^876-[a-z][a-z0-9-]{0,63}$/
 
-function assertKeyPart(value: string, field: string): void {
-  if (value.length > 64 || !KEY_PART.test(value))
-    throw new TypeError(
-      `${field} must be at most 64 characters in lowercase kebab-case.`
-    )
-}
-
-function assertLabel(value: string, field: string): void {
-  const length = value.trim().length
-  if (length < 1 || length > 120 || value.includes('\u0000'))
-    throw new TypeError(`${field} must be a safe non-empty label.`)
-}
-
-function permissionRows(
-  definition: AppPermissionCatalogDefinition
-): AppPermission[] {
-  const rows: AppPermission[] = []
-  const seen = new Set<string>()
-
-  for (const module of definition.modules) {
-    assertKeyPart(module.key, 'Module key')
-    assertLabel(module.label, 'Module label')
-
-    for (const permission of module.permissions) {
-      assertKeyPart(permission.action, 'Permission action')
-      assertLabel(permission.label, 'Permission label')
-      const key = `${module.key}.${permission.action}`
-      if (seen.has(key))
-        throw new TypeError(`Duplicate app permission: ${key}.`)
-      seen.add(key)
-      rows.push({
-        key,
-        moduleKey: module.key,
-        action: permission.action,
-        label: permission.label.trim(),
-        description: permission.description?.trim() || null,
-        isDangerous: permission.isDangerous ?? false,
-        position: permission.position ?? 0,
-      })
-    }
-  }
-
-  return rows
-}
-
-/** Defines and validates a product app's stable permission catalog. */
+/** Bind a product permission catalog to a hosted application identity. */
 export function defineAppPermissionCatalog(
   definition: AppPermissionCatalogDefinition
 ): AppPermissionCatalog {
   if (!APP_SLUG.test(definition.app))
     throw new TypeError('App must be a stable 876 app slug.')
 
-  const moduleKeys = new Set<string>()
-  for (const module of definition.modules) {
-    if (moduleKeys.has(module.key))
-      throw new TypeError(`Duplicate app permission module: ${module.key}.`)
-    moduleKeys.add(module.key)
-  }
-
-  const permissions = permissionRows(definition)
-  const byModule = new Map<string, AppPermission[]>()
-  for (const permission of permissions) {
-    const rows = byModule.get(permission.moduleKey) ?? []
-    rows.push(permission)
-    byModule.set(permission.moduleKey, rows)
-  }
-
-  return {
-    app: definition.app,
-    modules: definition.modules
-      .map((module) => ({
-        key: module.key,
-        label: module.label.trim(),
-        position: module.position ?? 0,
-        permissions: [...(byModule.get(module.key) ?? [])].sort(
-          (left, right) =>
-            (left.position ?? 0) - (right.position ?? 0) ||
-            left.key.localeCompare(right.key)
-        ),
-      }))
-      .sort(
-        (left, right) =>
-          left.position - right.position || left.key.localeCompare(right.key)
-      ),
-    permissions: [...permissions].sort((left, right) =>
-      left.key.localeCompare(right.key)
-    ),
-  }
+  return { app: definition.app, ...definePermissionCatalog(definition) }
 }
 
 function stringSet(value: unknown): Set<string> {

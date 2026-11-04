@@ -421,6 +421,12 @@
     "./shared/core/countries.json": {
       "projects-source": "./src/shared/core/countries.json",
       "default": "./dist/shared/core/countries.json"
+    },
+    "./product": {
+      "projects-source": "./src/product.ts",
+      "types": "./dist/product.d.ts",
+      "import": "./dist/product.js",
+      "default": "./dist/product.js"
     }
   },
   "scripts": {

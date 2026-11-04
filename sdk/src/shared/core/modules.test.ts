@@ -19,9 +19,9 @@ import {
   INVOICE_MODULE_REGISTRY,
   PROJECTS_COMMERCIAL_MODULE_KEYS,
   PROJECTS_MODULE_REGISTRY,
-  PROJECTS_MODULES,
   SHARED_APP_MODULES,
 } from './modules.js'
+import { PROJECTS_MODULES } from '../../product/modules.js'
 
 const KEY_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -98,7 +98,23 @@ describe('canonical application module registry', () => {
   it('registers Projects around product capabilities rather than every permission domain', () => {
     const keys = PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)
 
-    expect(keys).toEqual(['projects', 'issues', 'teams', 'goals', 'cycles', 'calendar', 'time-tracking', 'reports', 'delivery', 'automation', 'integrations', 'documentation', 'project-finance', 'client-portal', 'custom-data'])
+    expect(keys).toEqual([
+      'projects',
+      'issues',
+      'teams',
+      'goals',
+      'cycles',
+      'calendar',
+      'time-tracking',
+      'reports',
+      'delivery',
+      'automation',
+      'integrations',
+      'documentation',
+      'project-finance',
+      'client-portal',
+      'custom-data',
+    ])
     for (const key of [
       'dashboard',
       'comments',

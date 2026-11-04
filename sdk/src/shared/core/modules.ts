@@ -1,3 +1,4 @@
+import { PROJECTS_MODULES } from '../../product/modules.js'
 import type { AppModuleDefinition, AppModuleRegistry } from './types/modules.js'
 
 export type {
@@ -139,84 +140,6 @@ export const FINANCE_MODULES = {
 } as const satisfies Record<string, AppModuleDefinition>
 
 /** Stable product capability identity for 876 Projects. */
-export const PROJECTS_MODULES = {
-  projects: {
-    key: 'projects',
-    label: 'Projects',
-    description: 'Plan and manage projects and their work streams.',
-  },
-  issues: {
-    key: 'issues',
-    label: 'Issues',
-    description: 'Track project issues, status, priority, and delivery work.',
-  },
-  teams: {
-    key: 'teams',
-    label: 'Teams',
-    description: 'Organize work ownership and Team membership.',
-  },
-  goals: {
-    key: 'goals',
-    label: 'Goals',
-    description: 'Plan goals, acceptance criteria, and goal lifecycle.',
-  },
-  cycles: {
-    key: 'cycles',
-    label: 'Cycles',
-    description: 'Plan recurring execution periods and cycle work.',
-  },
-  calendar: {
-    key: 'calendar',
-    label: 'Calendar',
-    description: 'Manage calendar events and visualize project schedules.',
-  },
-  timeTracking: {
-    key: 'time-tracking',
-    label: 'Time Tracking',
-    description: 'Track timers, time entries, timesheets, and worked time.',
-  },
-  reports: {
-    key: 'reports',
-    label: 'Reports',
-    description: 'Review project delivery, throughput, and progress reporting.',
-  },
-  delivery: {
-    key: 'delivery',
-    label: 'Delivery',
-    description:
-      'Plan implementation runs, dispatch agent briefs, and verify delivery work.',
-  },
-  automation: {
-    key: 'automation',
-    label: 'Automation',
-    description: 'Configure automation rules and workflow-triggered actions.',
-  },
-  integrations: {
-    key: 'integrations',
-    label: 'Integrations',
-    description: 'Connect external providers and synchronize project work.',
-  },
-  documentation: {
-    key: 'documentation',
-    label: 'Documentation',
-    description: 'Maintain project knowledge, Docs revisions, and software documentation.',
-  },
-  projectFinance: {
-    key: 'project-finance',
-    label: 'Project Finance',
-    description: 'Plan project budgets, costs, and contextual financial analysis.',
-  },
-  clientPortal: {
-    key: 'client-portal',
-    label: 'Client Portal',
-    description: 'Control external project access and client-visible resources.',
-  },
-  customData: {
-    key: 'custom-data',
-    label: 'Custom Data',
-    description: 'Create organization-owned Custom Modules, records, and layouts.',
-  },
-} as const satisfies Record<string, AppModuleDefinition>
 
 /** Stable product capability identity for 876 Couriers. */
 export const COURIERS_MODULES = {
