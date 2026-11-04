@@ -11,6 +11,8 @@ import {
 import type { NextRequest } from 'next/server'
 
 import { getRequestOrigin } from '@/lib/auth/request-origin'
+import { isLocalIdentity } from '@/lib/configuration'
+import { POST as localAuthPost } from '@/app/api/local/auth/[...path]/route'
 
 export const runtime = 'nodejs'
 
@@ -23,6 +25,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  if (isLocalIdentity()) return localAuthPost(request, context)
   return proxyAuthRequest(request, context)
 }
 

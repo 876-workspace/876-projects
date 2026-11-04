@@ -111,7 +111,9 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const tenant = await projects.tenants.ensure(organizationId)
+  const tenant = await projects.tenants.ensure(organizationId, {
+    onboarding: true,
+  })
 
   if (tenant.error) {
     Sentry.captureMessage('Projects onboarding: tenant provisioning failed', {
