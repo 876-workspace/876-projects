@@ -1,4 +1,4 @@
-import { create876ProjectsServiceClient } from '@876/projects/service'
+import { createProjectsServiceClient } from '@876/projects/service'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { TimeOperations } from '@876/projects/host-contracts/time'
 
@@ -16,7 +16,7 @@ export async function getTimeOperatorClient(
 } | null> {
   const client =
     suppliedClient ??
-    create876ProjectsServiceClient({
+    createProjectsServiceClient({
       baseUrl: config.apiUrl,
       credential: serviceCredential(config.secretKey, config.apiUrl),
     })

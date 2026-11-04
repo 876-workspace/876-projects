@@ -14,7 +14,7 @@ import { instructionsForProfile } from './agent-instructions.js'
 const buildServerInstructions = () => instructionsForProfile('full')
 import {
   buildProjectsMcpServer,
-  createProjectsOperatorClient,
+  buildProjectsOperatorClient,
 } from './server.js'
 
 describe('server', () => {
@@ -45,7 +45,7 @@ describe('server', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = createProjectsOperatorClient({
+    const client = buildProjectsOperatorClient({
       ...config,
       delegationToken: 'pjdt_test',
       principal: {

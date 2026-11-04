@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import { createProjectsServiceCredential } from '@876/projects/service'
 
 import { ConfigError, hasWriteScope, validateConfig } from './config.js'
@@ -78,7 +78,7 @@ async function defaultRetrieveTenant(
   organizationId: string,
   secretKey: string
 ): Promise<TenantProbe> {
-  const client = create876ProjectsOperatorClient({
+  const client = createProjectsOperatorClient({
     baseUrl: apiUrl,
     credential: createProjectsServiceCredential({
       secretKey,
@@ -179,7 +179,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       const probeAuthorizationRoute =
         deps.probeAuthorizationRoute ??
         (async () => {
-          const client = create876ProjectsOperatorClient({
+          const client = createProjectsOperatorClient({
             baseUrl: config.apiUrl,
             credential: createProjectsServiceCredential({
               secretKey: config.secretKey,

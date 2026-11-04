@@ -1,7 +1,7 @@
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createProjectsOperatorClient } from './server.js'
+import { buildProjectsOperatorClient } from './server.js'
 import {
   resetServiceCredentialForTest,
   serviceCredential,
@@ -125,7 +125,7 @@ describe('projects-mcp service credential', () => {
     })
     resetServiceCredentialForTest(credential)
 
-    await createProjectsOperatorClient(config).projects.list('org_test_123')
+    await buildProjectsOperatorClient(config).projects.list('org_test_123')
 
     expect(headersFor).toHaveBeenCalledWith('projects')
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -140,7 +140,7 @@ describe('projects-mcp service credential', () => {
     resetServiceCredentialForTest(credential)
 
     const result =
-      await createProjectsOperatorClient(config).projects.list('org_test_123')
+      await buildProjectsOperatorClient(config).projects.list('org_test_123')
 
     expect(result).toEqual({
       data: null,

@@ -1,6 +1,6 @@
 import { createProjectsServiceCredential } from '@876/projects/service'
 import {
-  create876ProjectsOperatorClient,
+  createProjectsOperatorClient,
   type ProjectsOperatorClient,
 } from '@876/projects/operator'
 import { McpServer } from '@modelcontextprotocol/server'
@@ -30,10 +30,10 @@ import {
  * Builds and returns a configured McpServer instance for 876 Projects.
  * Separated from transport connection to allow server creation in tests and stdio runners.
  */
-export function createProjectsOperatorClient(
+export function buildProjectsOperatorClient(
   config: Config
 ): ProjectsOperatorClient {
-  return create876ProjectsOperatorClient({
+  return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     agentSessionId: getRequestSession,
     fetch: (url, options) => {
@@ -57,10 +57,10 @@ export function createProjectsOperatorClient(
 }
 
 /** Capture runtime client; its key is granted capture-specific scopes only. */
-export function createCaptureProjectsOperatorClient(
+export function buildCaptureProjectsOperatorClient(
   config: Config
 ): ProjectsOperatorClient {
-  return create876ProjectsOperatorClient({
+  return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     fetch: (url, options) => {
       const headers = new Headers(options?.headers)
@@ -86,7 +86,7 @@ export function buildProjectsMcpServer(
     onChange: (update: (features: AgentFeatures) => void) => void
   }
 ): McpServer {
-  const client = customClient ?? createProjectsOperatorClient(config)
+  const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
   const initialProfile =
     (config.profile ?? 'agent') === 'agent' &&
@@ -154,7 +154,7 @@ export function buildProjectsMcpServer(
 /** Resolve configuration before discovery, then refresh it for this connection. */
 export async function createFeatureAwareMcpServer(
   config: Config,
-  client = createProjectsOperatorClient(config)
+  client = buildProjectsOperatorClient(config)
 ): Promise<McpServer> {
   const cache = createFeatureCache(client, config.organizationId)
   let current = await cache.read()
