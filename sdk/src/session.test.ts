@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { create876ProjectsSessionClient } from './session.js'
+import { createProjectsSessionClient } from './session.js'
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -20,11 +20,17 @@ describe('session client', () => {
   it('sends the user bearer and never the internal credential', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        data: { object: 'list', data: [], has_more: false, url: '', total_count: null },
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          url: '',
+          total_count: null,
+        },
         error: null,
       })
     )
-    const client = create876ProjectsSessionClient({
+    const client = createProjectsSessionClient({
       baseUrl: 'https://projects.example',
       accessToken: 'mobile-token',
       fetch: fetchMock as unknown as typeof fetch,
@@ -33,13 +39,16 @@ describe('session client', () => {
     await client.issues.list('org_1')
 
     expect(fetchMock).toHaveBeenCalledOnce()
-    const [, init] = fetchMock.mock.calls[0] as [unknown, RequestInit & { headers: Record<string, string> }]
+    const [, init] = fetchMock.mock.calls[0] as [
+      unknown,
+      RequestInit & { headers: Record<string, string> },
+    ]
     expect(init.headers.authorization).toBe('Bearer mobile-token')
     expect(init.headers).not.toHaveProperty('x-internal-key')
   })
 
   it('reports not-configured when no bearer is present', async () => {
-    const client = create876ProjectsSessionClient({
+    const client = createProjectsSessionClient({
       baseUrl: 'https://projects.example',
       fetch: fetchMock as unknown as typeof fetch,
     })
@@ -51,9 +60,19 @@ describe('session client', () => {
   })
 
   it('exposes the session-opened resources', () => {
-    const client = create876ProjectsSessionClient({ accessToken: 'token' })
+    const client = createProjectsSessionClient({
+      baseUrl: 'http://localhost:4030',
+      accessToken: 'token',
+    })
     expect(Object.keys(client).sort()).toEqual(
-      ['comments', 'issues', 'myWork', 'notifications', 'projects', 'teams'].sort()
+      [
+        'comments',
+        'issues',
+        'myWork',
+        'notifications',
+        'projects',
+        'teams',
+      ].sort()
     )
   })
 })

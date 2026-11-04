@@ -16,7 +16,12 @@ import { createRemindersResource } from './reminders.js'
 import { testCredential } from '../test-credential.js'
 
 describe('reminders resource', () => {
-  const resource = createRemindersResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createRemindersResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

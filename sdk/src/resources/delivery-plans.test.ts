@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 import { testCredential } from '../test-credential.js'
 
 describe('issue plan SDK', () => {
@@ -18,7 +18,7 @@ describe('issue plan SDK', () => {
           { status: 200 }
         )
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       fetch,
@@ -62,7 +62,7 @@ describe('issue plan SDK', () => {
           { status: 400 }
         )
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       fetch,

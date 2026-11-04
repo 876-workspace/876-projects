@@ -17,7 +17,12 @@ import { createDiscussionsResource } from './discussions.js'
 import { testCredential } from '../test-credential.js'
 
 describe('discussions resource', () => {
-  const resource = createDiscussionsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createDiscussionsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

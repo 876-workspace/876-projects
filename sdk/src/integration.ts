@@ -1,4 +1,4 @@
-import { resolveClientBaseUrl } from './shared/core/client/index.js'
+import { requireProjectsBaseUrl } from './base-url.js'
 
 import {
   type IntegrationClientOptions,
@@ -16,25 +16,11 @@ export type {
 } from './integration-request.js'
 export * from './integration-schemas.js'
 
-const BaseUrlEnvKeys = [
-  'NEXT_PUBLIC_PROJECTS_API_URL',
-  'PROJECTS_API_URL',
-  'NEXT_PUBLIC_PROJECTS_URL',
-  'PROJECTS_URL',
-] as const
-
-function resolveBaseUrl(baseUrl?: string): string {
-  const configured = resolveClientBaseUrl(baseUrl, BaseUrlEnvKeys)
-  if (configured) return configured.replace(/\/$/, '')
-
-  return 'http://localhost:4030'
-}
-
 export function buildIntegrationRuntime(
   options: IntegrationClientOptions
 ): IntegrationRuntime {
   return {
-    baseUrl: resolveBaseUrl(options.baseUrl),
+    baseUrl: requireProjectsBaseUrl(options.baseUrl),
     credential: options.credential,
     token: options.token,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
@@ -51,7 +37,7 @@ export function buildIntegrationRuntime(
  * service-level import, export, metrics, and client-management routes. Each
  * resource documents the credential it sends.
  */
-export function create876ProjectsIntegrationClient(
+export function createProjectsIntegrationClient(
   options: IntegrationClientOptions
 ) {
   const runtime = buildIntegrationRuntime(options)
@@ -65,5 +51,5 @@ export function create876ProjectsIntegrationClient(
 }
 
 export type ProjectsIntegrationClient = ReturnType<
-  typeof create876ProjectsIntegrationClient
+  typeof createProjectsIntegrationClient
 >

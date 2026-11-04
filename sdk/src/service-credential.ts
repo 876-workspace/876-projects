@@ -1,3 +1,4 @@
+import { requireProjectsBaseUrl } from './base-url.js'
 import { createServiceCredential } from './shared/core/service-auth/client.js'
 
 /** Exchange credentials only with Projects; the API owns the identity provider. */
@@ -8,7 +9,8 @@ export function createProjectsServiceCredential(options: {
 }) {
   return createServiceCredential({
     secretKey: options.secretKey,
-    apiUrl: options.baseUrl,
+    apiUrl: requireProjectsBaseUrl(options.baseUrl),
+    validateSecretKey: (key) => key.trim().length > 0,
     fetch: options.fetch,
   })
 }

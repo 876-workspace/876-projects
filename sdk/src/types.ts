@@ -88,7 +88,7 @@ export type Result<T> =
   { data: T; error: null } | { data: null; error: ClientError }
 
 export interface ClientOptions {
-  baseUrl?: string
+  baseUrl: string
   /** First-party service credential for the `projects` audience. Server-only. */
   credential?: ServiceCredential
   fetch?: typeof fetch
@@ -3458,7 +3458,7 @@ export const portalInvoiceArraySchema = z.array(portalInvoiceSchema)
 export type PortalInvoiceArray = z.infer<typeof portalInvoiceArraySchema>
 
 export interface PortalClientOptions {
-  baseUrl?: string
+  baseUrl: string
   /** First-party service credential for the `projects` audience. Server-only. */
   credential: ServiceCredential
   actingUserId: string

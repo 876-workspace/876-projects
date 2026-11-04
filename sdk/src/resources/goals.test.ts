@@ -25,7 +25,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('goals resource', () => {
   const resource = createGoalsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

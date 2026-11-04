@@ -3,10 +3,10 @@ import { failingCredential, testCredential } from './test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from './client.js'
-import { create876ProjectsOperatorClient } from './operator.js'
+import { createProjectsClient } from './client.js'
+import { createProjectsOperatorClient } from './operator.js'
 import { buildRuntime } from './runtime.js'
-import { create876ProjectsServiceClient } from './service-client.js'
+import { createProjectsServiceClient } from './service-client.js'
 
 describe('client / runtime', () => {
   it('exposes Runs alongside the compatible delivery namespace', async () => {
@@ -22,7 +22,7 @@ describe('client / runtime', () => {
         }
       )
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch: mockFetch,
@@ -56,7 +56,7 @@ describe('client / runtime', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch: mockFetch,
@@ -83,7 +83,7 @@ describe('client / runtime', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch: mockFetch,
@@ -148,7 +148,7 @@ describe('client / runtime', () => {
         { status: 200, headers: { 'content-type': 'application/json' } }
       )
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch: mockFetch,
@@ -174,8 +174,8 @@ describe('client / runtime', () => {
     process.env = originalEnv
   })
 
-  it('create876ProjectsClient exposes all resource namespaces', () => {
-    const client = create876ProjectsClient({
+  it('createProjectsClient exposes all resource namespaces', () => {
+    const client = createProjectsClient({
       baseUrl: 'http://test.api',
       credential: testCredential().credential,
     })
@@ -252,7 +252,7 @@ describe('client / runtime', () => {
   })
 
   it('exposes the workflow automation namespaces', () => {
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://test.api',
       credential: testCredential().credential,
     })
@@ -284,10 +284,14 @@ describe('client / runtime', () => {
     expect(Object.keys(client.issues)).toContain('traces')
   })
 
-  it('the runtime falls back to PROJECTS_API_URL when baseUrl is absent', () => {
+  it('requires explicit configuration even when deployment environment is present', () => {
     process.env.PROJECTS_API_URL = 'http://env-api.test'
-    const runtime = buildRuntime({ credential: testCredential().credential })
-    expect(runtime.baseUrl).toBe('http://env-api.test')
+    expect(() =>
+      buildRuntime({
+        baseUrl: '',
+        credential: testCredential().credential,
+      })
+    ).toThrow('Projects baseUrl is required.')
   })
 
   it('an explicit baseUrl overrides the environment variable', () => {
@@ -299,9 +303,13 @@ describe('client / runtime', () => {
     expect(runtime.baseUrl).toBe('http://explicit-api.test')
   })
 
-  it('the runtime falls back to localhost:4030 when both baseUrl and env are absent', () => {
-    const runtime = buildRuntime({ credential: testCredential().credential })
-    expect(runtime.baseUrl).toBe('http://localhost:4030')
+  it('requires an explicit URL instead of assuming a local deployment', () => {
+    expect(() =>
+      buildRuntime({
+        baseUrl: '',
+        credential: testCredential().credential,
+      })
+    ).toThrow('Projects baseUrl is required.')
   })
 
   it('the request sends the service token headers', async () => {
@@ -322,7 +330,7 @@ describe('client / runtime', () => {
       )
     )
 
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       requestId: 'req_xyz',
@@ -354,11 +362,11 @@ describe('client / runtime', () => {
   })
 
   it('gives the operator the service surface plus platform administration resources', () => {
-    const operatorClient = create876ProjectsOperatorClient({
+    const operatorClient = createProjectsOperatorClient({
       baseUrl: 'http://test.api',
       credential: testCredential().credential,
     })
-    const serviceClient = create876ProjectsServiceClient({
+    const serviceClient = createProjectsServiceClient({
       baseUrl: 'http://test.api',
       credential: testCredential().credential,
     })
@@ -378,7 +386,7 @@ describe('client / runtime', () => {
   })
 
   it('returns projects/not-configured when the credential rejects', async () => {
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: failingCredential().credential,
     })
@@ -410,7 +418,7 @@ describe('client / runtime', () => {
       )
     )
 
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       fetch: mockFetch,
@@ -435,8 +443,42 @@ describe('client / runtime', () => {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
         },
-        body: JSON.stringify({ organizationId: 'org_99' }),
+        body: JSON.stringify({ organizationId: 'org_99', onboarding: false }),
       }
+    )
+  })
+
+  it('tenants.ensure forwards an onboarding request in the body', async () => {
+    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            object: 'projects.tenant',
+            id: 'ten_1',
+            organizationId: 'org_99',
+            triageProjectId: 'prj_triage',
+            createdAt: 100,
+            updatedAt: 100,
+          },
+          error: null,
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    const client = createProjectsClient({
+      baseUrl: 'http://projects.test',
+      credential: testCredential().credential,
+      fetch: mockFetch,
+    })
+
+    await client.tenants.ensure('org_99', { onboarding: true })
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/tenants/ensure',
+      expect.objectContaining({
+        body: JSON.stringify({ organizationId: 'org_99', onboarding: true }),
+      })
     )
   })
 })

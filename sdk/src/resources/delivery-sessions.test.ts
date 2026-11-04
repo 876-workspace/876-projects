@@ -3,7 +3,7 @@ import { testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 const sampleSession = {
   object: 'projects.harness-session' as const,
@@ -37,7 +37,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 describe('resources — delivery sessions and catalog', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,

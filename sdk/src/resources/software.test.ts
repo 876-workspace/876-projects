@@ -10,7 +10,10 @@ import {
 } from '../types/software.js'
 
 const resource = createSoftwareResource(
-  buildRuntime({ credential: testCredential().credential })
+  buildRuntime({
+    baseUrl: 'http://localhost:4030',
+    credential: testCredential().credential,
+  })
 )
 const mock = vi.mocked(request)
 

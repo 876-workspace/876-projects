@@ -23,7 +23,10 @@ describe('reports resource', () => {
 
   it('exposes each AI aggregate with tenant, period and project filters', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     const operations = {
       overview: resource.aiDelivery.overview,
@@ -51,7 +54,10 @@ describe('reports resource', () => {
 
   it('fetches the work report with period and project filters', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.work('org 1', {
       projectId: 'prj_1',
@@ -71,7 +77,10 @@ describe('reports resource', () => {
 
   it('attests the acting Membership on scoped work report requests', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.work('org 1', {
       from: 1000,
@@ -93,6 +102,7 @@ describe('reports resource', () => {
     )
     const resource = createReportsResource(
       buildRuntime({
+        baseUrl: 'http://localhost:4030',
         credential: testCredential().credential,
         fetch: fetchMock,
       })
@@ -115,7 +125,10 @@ describe('reports resource', () => {
 
   it('fetches the health report', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.health('org 1')
     expect(requestMock).toHaveBeenCalledWith(
@@ -131,7 +144,10 @@ describe('reports resource', () => {
 
   it('fetches the time report with grouping and filters', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.time('org 1', {
       groupBy: 'user',
@@ -152,7 +168,10 @@ describe('reports resource', () => {
 
   it('fetches the budget variance report', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.budgetVariance('org 1', { from: 1000, to: 2000 })
     expect(requestMock).toHaveBeenCalledWith(
@@ -168,7 +187,10 @@ describe('reports resource', () => {
 
   it('fetches the workload report', async () => {
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential })
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
     )
     await resource.workload('org 1', { from: 1000, to: 2000 })
     expect(requestMock).toHaveBeenCalledWith(
@@ -195,6 +217,7 @@ describe('reports resource', () => {
     )
     const resource = createReportsResource(
       buildRuntime({
+        baseUrl: 'http://localhost:4030',
         credential: testCredential().credential,
         fetch: fetchMock,
       })

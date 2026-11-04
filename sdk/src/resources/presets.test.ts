@@ -10,7 +10,12 @@ import { createPresetsResource } from './presets.js'
 import { testCredential } from '../test-credential.js'
 
 describe('presets resource', () => {
-  const resource = createPresetsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createPresetsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

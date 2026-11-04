@@ -14,7 +14,10 @@ import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
 import { createInitiativesResource } from './initiatives.js'
 
-const runtime = buildRuntime({ credential: testCredential().credential })
+const runtime = buildRuntime({
+  baseUrl: 'http://localhost:4030',
+  credential: testCredential().credential,
+})
 const requestMock = vi.mocked(request)
 const base = '/v1/organizations/org_1/initiatives'
 

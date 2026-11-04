@@ -17,7 +17,12 @@ import { createTimeEntriesResource } from './time-entries.js'
 import { testCredential } from '../test-credential.js'
 
 describe('time entries resource', () => {
-  const resource = createTimeEntriesResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createTimeEntriesResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

@@ -16,7 +16,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('project custom fields resource', () => {
   const resource = createProjectCustomFieldsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 
@@ -106,7 +109,10 @@ describe('project custom fields resource', () => {
   })
 
   it('passes request errors through unchanged', async () => {
-    const error = { code: 'projects/custom-field-not-found', message: 'Missing.' }
+    const error = {
+      code: 'projects/custom-field-not-found',
+      message: 'Missing.',
+    }
     requestMock.mockResolvedValueOnce({ data: null, error })
     await expect(resource.list('org_1')).resolves.toEqual({ data: null, error })
   })

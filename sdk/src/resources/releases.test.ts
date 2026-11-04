@@ -5,16 +5,15 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
-import {
-  deletedSchema,
-  releaseListSchema,
-  releaseSchema,
-} from '../types.js'
+import { deletedSchema, releaseListSchema, releaseSchema } from '../types.js'
 import { createReleasesResource } from './releases.js'
 
 describe('releases resource', () => {
   const resource = createReleasesResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

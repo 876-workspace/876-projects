@@ -3,7 +3,7 @@ import { testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 import type { Issue, IssueEvent } from '../types.js'
 
 const sampleType = {
@@ -111,7 +111,7 @@ function errorResponse(code: string, message: string, status = 404) {
 
 describe('resources — issues', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,

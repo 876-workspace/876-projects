@@ -4,13 +4,22 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { followerListSchema, followerSchema, unfollowResultSchema } from '../types.js'
+import {
+  followerListSchema,
+  followerSchema,
+  unfollowResultSchema,
+} from '../types.js'
 import { createFollowersResource } from './followers.js'
 
 import { testCredential } from '../test-credential.js'
 
 describe('followers resource', () => {
-  const resource = createFollowersResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createFollowersResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
