@@ -9,7 +9,7 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest'
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
 import type { Project, WorkflowState } from '@876/projects/contracts'
 
-import type { IssueBrowserContext } from '../../../server/modules/issues/__tests__/issue-browser-context.js'
+import type { IssueBrowserContext } from '../../../../apps/api/src/modules/issues/__tests__/issue-browser-context.js'
 declare module 'vitest' {
   export interface ProvidedContext {
     issuesBrowser: IssueBrowserContext

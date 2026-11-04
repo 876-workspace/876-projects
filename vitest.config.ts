@@ -27,7 +27,7 @@ export default defineConfig({
   test: {
     server: { deps: { inline: [/^@876\/projects(?:\/|$)/] } },
     clearMocks: true,
-    exclude: ['src/**/*.browser.test.tsx', 'src/server/**'],
+    exclude: ['src/**/*.browser.test.tsx', 'apps/api/**'],
     environment: 'jsdom',
     globals: true,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
