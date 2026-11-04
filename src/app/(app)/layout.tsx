@@ -16,9 +16,10 @@ import {
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
-import { navConfig } from '@/components/shell/nav-config'
+import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
+import { isLocalIdentity } from '@/lib/configuration'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
@@ -95,7 +96,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
       currentOrg={currentOrg}
       orgs={orgs}
-      apps={buildAppsDirectory({ current: 'projects' })}
+      apps={
+        isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
+      }
       uiFeatures={uiFeatures}
       navigation={
         access.status === 'ok'

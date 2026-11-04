@@ -3,7 +3,7 @@ import 'server-only'
 import { getServiceCredential } from './credential.js'
 
 import {
-  create876ProjectsPortalClient,
+  createProjectsPortalClient,
   type ProjectsPortalClient,
 } from '@876/projects/portal'
 
@@ -26,7 +26,7 @@ function resolveBaseUrl(): string {
  * `app/api/portal/**`.
  */
 export function getPortalClient(actingUserId: string): ProjectsPortalClient {
-  return create876ProjectsPortalClient({
+  return createProjectsPortalClient({
     baseUrl: resolveBaseUrl(),
     credential: getServiceCredential(),
     actingUserId,

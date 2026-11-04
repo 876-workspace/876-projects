@@ -3,7 +3,7 @@ import { testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify({ data, error: null }), {
@@ -29,7 +29,7 @@ const provenance = {
 
 describe('resources — Project read views', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,

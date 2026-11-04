@@ -2,7 +2,7 @@ import {
   NETWORK_OFFLINE_ERROR,
   sendClientRequest,
   type ClientRequestInit,
-} from './shared/core/client/index.js'
+} from './http.js'
 import { z } from 'zod'
 
 import { credentialHeaders } from './credential-headers.js'

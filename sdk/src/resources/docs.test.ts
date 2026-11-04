@@ -41,7 +41,10 @@ describe('docs resource', () => {
     )
   })
   const resource = createDocsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 
@@ -140,7 +143,10 @@ describe('docs resource', () => {
 
 describe('documentation unit resource', () => {
   const resource = createDocsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   beforeEach(() => vi.mocked(request).mockReset())
   it('checks coverage through the organization-scoped docs route', async () => {

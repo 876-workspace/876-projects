@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/functions'
 import { expressFunction } from '../../express-function.mjs'
-import app from '../../../../dist/server/index.js'
+import app from '../../../../apps/api/dist/index.js'
 
 export default expressFunction(app)
 

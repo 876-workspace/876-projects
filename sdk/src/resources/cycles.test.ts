@@ -10,7 +10,12 @@ import { createCyclesResource } from './cycles.js'
 import { testCredential } from '../test-credential.js'
 
 describe('cycles resource', () => {
-  const resource = createCyclesResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createCyclesResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

@@ -15,7 +15,12 @@ import { createTimesheetsResource } from './timesheets.js'
 import { testCredential } from '../test-credential.js'
 
 describe('timesheets resource', () => {
-  const resource = createTimesheetsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createTimesheetsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

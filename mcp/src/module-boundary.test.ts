@@ -24,7 +24,7 @@
  * is covered here.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import {
   handleCustomModulesList,
@@ -95,7 +95,7 @@ function serviceFetch(status: number, code: string) {
 }
 
 function operatorClient(fetchImpl: ReturnType<typeof serviceFetch>) {
-  return create876ProjectsOperatorClient({
+  return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     credential: {
       headersFor: async () => ({ data: {}, error: null }),

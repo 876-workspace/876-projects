@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { formalIssueDocumentSchema } from '../formal-issue.js'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 const document = formalIssueDocumentSchema.parse({
   type: 'feature',
   title: 'Add exports',
@@ -40,7 +40,7 @@ function setup(data: unknown) {
       headers: { 'content-type': 'application/json' },
     })
   )
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'https://projects.test',
     credential: testCredential().credential,
     fetch,

@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from './client.js'
-import { create876ProjectsIntegrationClient } from './integration.js'
-import { create876ProjectsOperatorClient } from './operator.js'
+import { createProjectsClient } from './client.js'
+import { createProjectsIntegrationClient } from './integration.js'
+import { createProjectsOperatorClient } from './operator.js'
 import { failingCredential, testCredential } from './test-credential.js'
 
 const BASE = 'https://projects.example.test'
@@ -62,7 +62,7 @@ describe('projects service credential', () => {
       'x-876-service-token': 'tok_exact',
     })
     const fetchMock = listResponse()
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: BASE,
       credential,
       fetch: fetchMock,
@@ -84,11 +84,11 @@ describe('projects service credential', () => {
       credential: testCredential().credential,
     } as const
 
-    await create876ProjectsClient({
+    await createProjectsClient({
       ...options,
       fetch: serviceFetch,
     }).projects.list('org_1')
-    await create876ProjectsOperatorClient({
+    await createProjectsOperatorClient({
       ...options,
       fetch: operatorFetch,
     }).projects.list('org_1')
@@ -107,12 +107,12 @@ describe('projects service credential', () => {
   it('maps a credential failure to projects/not-configured without fetching', async () => {
     const serviceFetch = vi.fn<typeof fetch>()
     const operatorFetch = vi.fn<typeof fetch>()
-    const service = create876ProjectsClient({
+    const service = createProjectsClient({
       baseUrl: BASE,
       credential: failingCredential().credential,
       fetch: serviceFetch,
     })
-    const operator = create876ProjectsOperatorClient({
+    const operator = createProjectsOperatorClient({
       baseUrl: BASE,
       credential: failingCredential().credential,
       fetch: operatorFetch,
@@ -137,7 +137,7 @@ describe('projects service credential', () => {
   it('requests headers for the projects audience on every request', async () => {
     const { credential, headersFor } = testCredential()
     const fetchMock = listResponse()
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: BASE,
       credential,
       fetch: fetchMock,
@@ -158,7 +158,7 @@ describe('projects service credential', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = create876ProjectsIntegrationClient({
+    const client = createProjectsIntegrationClient({
       baseUrl: BASE,
       credential,
       token: 'intc_1.secret',

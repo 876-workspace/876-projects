@@ -10,7 +10,7 @@ import type {
   WorkItemType,
 } from '@876/projects/contracts'
 import type { GoalDetail } from '@876/projects/contracts'
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import { vi } from 'vitest'
 
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
@@ -33,7 +33,7 @@ const fixtureCredential: ServiceCredential = {
 
 export function createClient() {
   const fetchMock = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsOperatorClient({
+  const client = createProjectsOperatorClient({
     baseUrl: 'http://localhost:4030',
     credential: fixtureCredential,
     fetch: (input, init) =>

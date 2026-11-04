@@ -3,7 +3,7 @@ import { failingCredential, testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsIntegrationClient } from '../integration.js'
+import { createProjectsIntegrationClient } from '../integration.js'
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify({ data, error: null }), {
@@ -98,7 +98,7 @@ const sampleSummary = {
 
 describe('integration client', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsIntegrationClient({
+  const client = createProjectsIntegrationClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     token: 'intc_1.secret',
@@ -389,7 +389,7 @@ describe('integration client', () => {
   })
 
   it('requires configuration before sending', async () => {
-    const unconfigured = create876ProjectsIntegrationClient({
+    const unconfigured = createProjectsIntegrationClient({
       baseUrl: 'http://projects.test',
       credential: failingCredential().credential,
       fetch,
@@ -423,7 +423,7 @@ describe('integration client', () => {
   })
 
   it('forwards request ids', async () => {
-    const traced = create876ProjectsIntegrationClient({
+    const traced = createProjectsIntegrationClient({
       baseUrl: 'http://projects.test',
       credential: testCredential().credential,
       token: 'intc_1.secret',

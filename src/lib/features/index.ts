@@ -9,6 +9,7 @@ import {
 import { getPlatformClient } from '@/lib/clients/platform'
 import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
 import type { ProjectsFeatures, ProjectsUiFeatures } from '@/types/features'
+import { isLocalIdentity } from '@/lib/configuration'
 
 /**
  * Shell affordances are always available. Delivery rollout is evaluated
@@ -51,7 +52,7 @@ export const resolveEnabledFeatures = cache(
 )
 
 export async function getFeatures(): Promise<ProjectsFeatures> {
-  return { uiFeatures: UI_FEATURES }
+  return { uiFeatures: { ...UI_FEATURES, appSwitcher: !isLocalIdentity() } }
 }
 
 const getExperimentDecisions = cache(

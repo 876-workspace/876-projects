@@ -1,4 +1,5 @@
 import 'server-only'
+import { projectsApiUrl } from '@/lib/configuration'
 
 import { getServiceCredential } from './credential.js'
 import { getProjectsApiContext } from '@/lib/auth/api-context'
@@ -6,7 +7,7 @@ import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { createActorAttestedFetch } from './actor-attested-fetch.js'
 
 import {
-  create876ProjectsServiceClient,
+  createProjectsServiceClient,
   type ProjectsServiceClient,
 } from '@876/projects/service'
 
@@ -15,11 +16,8 @@ let serviceClient: ProjectsServiceClient | undefined
 function getServiceClient() {
   if (serviceClient) return serviceClient
 
-  const baseUrl =
-    process.env.PROJECTS_API_URL?.trim() ||
-    process.env.NEXT_PUBLIC_PROJECTS_API_URL?.trim() ||
-    'http://localhost:4030'
-  serviceClient = create876ProjectsServiceClient({
+  const baseUrl = projectsApiUrl()
+  serviceClient = createProjectsServiceClient({
     baseUrl,
     credential: getServiceCredential(),
     fetch: createActorAttestedFetch(async () => {

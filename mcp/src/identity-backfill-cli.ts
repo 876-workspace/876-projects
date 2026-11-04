@@ -1,4 +1,4 @@
-import { createProjectsOperatorClient } from './server.js'
+import { buildProjectsOperatorClient } from './server.js'
 import { validateConfig } from './config.js'
 
 async function main() {
@@ -6,7 +6,7 @@ async function main() {
   if (args.some((arg) => arg !== '--apply'))
     throw new Error('Usage: identity:backfill [--apply]')
   const config = validateConfig(process.env)
-  const client = createProjectsOperatorClient(config)
+  const client = buildProjectsOperatorClient(config)
   const apply = args.includes('--apply')
   let cursor: string | undefined
   const totals = { updated: 0, wouldUpdate: 0, unchanged: 0, skipped: 0 }

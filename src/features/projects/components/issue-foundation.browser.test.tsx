@@ -6,10 +6,10 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, describe, expect, inject, it, vi } from 'vitest'
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import type { Project, WorkflowState } from '@876/projects/contracts'
 
-import type { IssueBrowserContext } from '../../../server/modules/issues/__tests__/issue-browser-context.js'
+import type { IssueBrowserContext } from '../../../../apps/api/src/modules/issues/__tests__/issue-browser-context.js'
 declare module 'vitest' {
   export interface ProvidedContext {
     issuesBrowser: IssueBrowserContext
@@ -18,11 +18,11 @@ declare module 'vitest' {
 const navigation = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }))
 vi.mock('@/lib/client', async () => {
-  const { create876ProjectsOperatorClient } =
+  const { createProjectsOperatorClient } =
     await import('@876/projects/operator')
   const { inject } = await import('vitest')
   const config = inject('issuesBrowser')
-  const sdk = create876ProjectsOperatorClient({
+  const sdk = createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     credential: {
       headersFor: async () => ({
@@ -47,7 +47,7 @@ import { IssuesTable } from '@/design-system/data/issues-table'
 import { IssueActivityTimeline } from '@/app/(app)/issues/[issueRef]/_components/issue-activity'
 
 const config = inject('issuesBrowser')
-const sdk = create876ProjectsOperatorClient({
+const sdk = createProjectsOperatorClient({
   baseUrl: config.apiUrl,
   credential: {
     headersFor: async () => ({

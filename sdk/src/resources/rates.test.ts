@@ -11,7 +11,12 @@ import { createRatesResource } from './rates.js'
 import { testCredential } from '../test-credential.js'
 
 describe('rates resource', () => {
-  const resource = createRatesResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createRatesResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

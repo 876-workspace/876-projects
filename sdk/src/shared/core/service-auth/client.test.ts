@@ -229,7 +229,7 @@ describe('createServiceCredential', () => {
     ).toEqual(failure('service-auth/not-configured'))
     expect(s.fetch).toHaveBeenCalledTimes(0)
   })
-  it('uses API_URL by default', async () => {
+  it('does not use API_URL implicitly', async () => {
     const s = setup()
     vi.stubEnv('API_URL', s.options.apiUrl)
     expect(
@@ -237,12 +237,10 @@ describe('createServiceCredential', () => {
         ...s.options,
         apiUrl: undefined,
       }).headersFor('billing')
-    ).toEqual(success)
-    expect(s.fetch.mock.calls[0]?.[0]).toBe(
-      'https://core.example/service-tokens'
-    )
+    ).toEqual(failure('service-auth/not-configured'))
+    expect(s.fetch).not.toHaveBeenCalled()
   })
-  it('uses NEXT_PUBLIC_API_URL as fallback', async () => {
+  it('does not use NEXT_PUBLIC_API_URL implicitly', async () => {
     const s = setup()
     vi.stubEnv('NEXT_PUBLIC_API_URL', s.options.apiUrl)
     expect(
@@ -250,10 +248,8 @@ describe('createServiceCredential', () => {
         ...s.options,
         apiUrl: undefined,
       }).headersFor('billing')
-    ).toEqual(success)
-    expect(s.fetch.mock.calls[0]?.[0]).toBe(
-      'https://core.example/service-tokens'
-    )
+    ).toEqual(failure('service-auth/not-configured'))
+    expect(s.fetch).not.toHaveBeenCalled()
   })
   it('maps network exceptions without exposing their message', async () => {
     const s = setup()

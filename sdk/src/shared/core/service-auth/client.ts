@@ -1,6 +1,5 @@
 import type { ApiService } from '../access/api-scopes.js'
 import { sendClientRequest } from '../client/request.js'
-import { resolveClientBaseUrl } from '../client/runtime.js'
 import { getError, isErrorCode, toAppError } from '../lib/errors/helpers.js'
 import type { AppError } from '../types/errors.js'
 import {
@@ -29,11 +28,9 @@ export function createServiceCredential(options: {
   apiUrl?: string
   fetch?: typeof fetch
   now?: () => number
+  validateSecretKey?: (key: string) => boolean
 }): ServiceCredential {
-  const apiUrl = resolveClientBaseUrl(options.apiUrl, [
-    'API_URL',
-    'NEXT_PUBLIC_API_URL',
-  ])
+  const apiUrl = options.apiUrl?.trim()
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
   const cache = new Map<string, ServiceToken>()
   const pending = new Map<string, Promise<HeaderResult>>()
@@ -114,7 +111,11 @@ export function createServiceCredential(options: {
   return {
     async headersFor(audience, requestOptions) {
       const secretKey = options.secretKey
-      if (!secretKey || !isSecretKey(secretKey) || !apiUrl)
+      if (
+        !secretKey ||
+        !(options.validateSecretKey ?? isSecretKey)(secretKey) ||
+        !apiUrl
+      )
         return failure('service-auth/not-configured')
       if (audience === 'core')
         return { data: { [API_KEY_HEADER]: secretKey }, error: null }

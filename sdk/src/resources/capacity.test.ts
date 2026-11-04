@@ -15,7 +15,12 @@ import { createCapacityResource } from './capacity.js'
 import { testCredential } from '../test-credential.js'
 
 describe('capacity resource', () => {
-  const resource = createCapacityResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createCapacityResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

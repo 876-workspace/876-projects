@@ -4,7 +4,7 @@ import { appendFile, stat } from 'node:fs/promises'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import { ConfigError, loadCaptureConfig } from './config.js'
-import { createCaptureProjectsOperatorClient } from './server.js'
+import { buildCaptureProjectsOperatorClient } from './server.js'
 import {
   createCaptureState,
   loadCaptureState,
@@ -769,7 +769,7 @@ function scheduleRecovery() {
 
 async function runRecovery(command: 'flush' | 'recover') {
   const config = loadCaptureConfig()
-  const client = createCaptureProjectsOperatorClient(config)
+  const client = buildCaptureProjectsOperatorClient(config)
   const states = (await listCaptureStates()).filter(
     (state) => state.organizationId === config.organizationId
   )
@@ -822,7 +822,7 @@ async function runCaptureHook() {
     if (event) {
       if (event.event === 'session-start') scheduleRecovery()
       const config = loadCaptureConfig()
-      const client = createCaptureProjectsOperatorClient(config)
+      const client = buildCaptureProjectsOperatorClient(config)
       await handleEvent(client, config, event)
     }
     writeSafeResponse(true)

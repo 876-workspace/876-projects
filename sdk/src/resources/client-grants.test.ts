@@ -10,7 +10,12 @@ import { createClientGrantsResource } from './client-grants.js'
 import { testCredential } from '../test-credential.js'
 
 describe('client grants resource', () => {
-  const resource = createClientGrantsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createClientGrantsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

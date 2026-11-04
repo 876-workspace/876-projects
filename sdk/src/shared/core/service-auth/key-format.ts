@@ -17,7 +17,7 @@ export function isSecretKey(value: string): boolean {
 }
 
 export function currentApiKeyEnvironment(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined>
 ): ApiKeyEnvironment {
   return env.VERCEL_ENV === 'production' ||
     env.DEPLOY_ENVIRONMENT === 'production'

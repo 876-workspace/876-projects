@@ -29,12 +29,45 @@ function isUsable(membership: PlatformRoutingMembership): boolean {
   )
 }
 
+import { isLocalIdentity } from '@/lib/configuration'
+import { getLocalSession } from './local-session.js'
+
+async function resolveLocalContext(
+  token: string,
+  userId: string
+): Promise<ProjectsContext | null> {
+  const session = await getLocalSession(token)
+  if (!session || session.user.id !== userId) return null
+  const organization = {
+    ...session.organization,
+    role: normalizeOrgRole(session.organization.role),
+  }
+  return {
+    userId,
+    orgId: organization.id,
+    orgName: organization.name,
+    orgSlug: organization.slug,
+    role: organization.role,
+    organizations: [organization],
+    accessStatus: 'active',
+  }
+}
+
 export const getProjectsContextResult = cache(
   async function getProjectsContextResult(): Promise<CrmContextResult> {
     const session = await getAuthSession()
     if (!isSignedSession(session)) return { status: 'signed-out' }
     if (!(await isAccountUsable(session.user.id)))
       return { status: 'signed-out' }
+
+    if (isLocalIdentity()) {
+      const context = await resolveLocalContext(
+        session.accessToken ?? '',
+        session.user.id
+      )
+      if (!context) return { status: 'unavailable' }
+      return { status: 'ok', context }
+    }
 
     const platform = await getPlatformClient()
     const membershipsResult = await platform.memberships.listRouting({

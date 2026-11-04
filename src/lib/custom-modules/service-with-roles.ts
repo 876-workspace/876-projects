@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { create876ProjectsServiceClient } from '@876/projects/service'
+import { createProjectsServiceClient } from '@876/projects/service'
 
 import { getServiceCredential } from '@/lib/clients/credential'
 
@@ -28,7 +28,7 @@ export function serviceWithRoleKeys(roleKeys: readonly string[]) {
     headers.set('x-app-role-keys', headerValue)
     return baseFetch(input, { ...init, headers })
   }
-  return create876ProjectsServiceClient({
+  return createProjectsServiceClient({
     baseUrl: serviceBaseUrl(),
     credential: getServiceCredential(),
     fetch: fetchWithRoles,

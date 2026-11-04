@@ -19,7 +19,10 @@ import { createResourcePinsResource } from './resource-pins.js'
 import { createSavedViewsResource } from './saved-views.js'
 import { createStatusUpdatesResource } from './status-updates.js'
 
-const runtime = buildRuntime({ credential: testCredential().credential })
+const runtime = buildRuntime({
+  baseUrl: 'http://localhost:4030',
+  credential: testCredential().credential,
+})
 const requestMock = vi.mocked(request)
 const base = '/v1/organizations/org_1'
 

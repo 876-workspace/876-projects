@@ -3,7 +3,7 @@ import { testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify({ data, error: null }), {
@@ -14,7 +14,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 describe('resources — modules', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,
@@ -29,7 +29,16 @@ describe('resources — modules', () => {
       jsonResponse({
         object: 'list',
         data: [
-          { object: 'project-module-state', module: 'cycles', isEnabled: false, entitled: true, effective: false, optional: true, updatedBy: 'usr_1', updatedAt: 1700000000 },
+          {
+            object: 'project-module-state',
+            module: 'cycles',
+            isEnabled: false,
+            entitled: true,
+            effective: false,
+            optional: true,
+            updatedBy: 'usr_1',
+            updatedAt: 1700000000,
+          },
         ],
         has_more: false,
         total_count: 1,
@@ -42,7 +51,16 @@ describe('resources — modules', () => {
     expect(result.data).toEqual({
       object: 'list',
       data: [
-        { object: 'project-module-state', module: 'cycles', isEnabled: false, entitled: true, effective: false, optional: true, updatedBy: 'usr_1', updatedAt: 1700000000 },
+        {
+          object: 'project-module-state',
+          module: 'cycles',
+          isEnabled: false,
+          entitled: true,
+          effective: false,
+          optional: true,
+          updatedBy: 'usr_1',
+          updatedAt: 1700000000,
+        },
       ],
       has_more: false,
       total_count: 1,
@@ -56,10 +74,24 @@ describe('resources — modules', () => {
 
   it('update PATCHes one module and forwards the actor header', async () => {
     fetch.mockResolvedValueOnce(
-      jsonResponse({ object: 'project-module-state', module: 'cycles', isEnabled: false, entitled: true, effective: false, optional: true, updatedBy: 'usr_9', updatedAt: 1700000001 })
+      jsonResponse({
+        object: 'project-module-state',
+        module: 'cycles',
+        isEnabled: false,
+        entitled: true,
+        effective: false,
+        optional: true,
+        updatedBy: 'usr_9',
+        updatedAt: 1700000001,
+      })
     )
 
-    const result = await client.modules.update('org_1', 'cycles', { isEnabled: false }, { actorUserId: 'usr_9' })
+    const result = await client.modules.update(
+      'org_1',
+      'cycles',
+      { isEnabled: false },
+      { actorUserId: 'usr_9' }
+    )
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({ module: 'cycles', isEnabled: false })
     expect(fetch).toHaveBeenCalledWith(

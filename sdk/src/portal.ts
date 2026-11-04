@@ -1,4 +1,4 @@
-import type { ClientRequestInit } from './shared/core/client/index.js'
+import type { ClientRequestInit } from './http.js'
 import type { z } from 'zod'
 
 import { request } from './request.js'
@@ -66,7 +66,7 @@ function portalRequest<T>(
 export const portalDiscussionPostSchema =
   portalDiscussionDetailSchema.shape.posts.element
 
-export function create876ProjectsPortalClient(options: PortalClientOptions) {
+export function createProjectsPortalClient(options: PortalClientOptions) {
   const portal: PortalRuntime = {
     runtime: buildRuntime(options),
     actingUserId: options.actingUserId,
@@ -321,8 +321,6 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
   }
 }
 
-export type ProjectsPortalClient = ReturnType<
-  typeof create876ProjectsPortalClient
->
+export type ProjectsPortalClient = ReturnType<typeof createProjectsPortalClient>
 
 export type { PortalDiscussionList, PortalDiscussionDetail } from './types.js'

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 const row = {
   object: 'development-link',
@@ -29,7 +29,7 @@ function setup(data: unknown) {
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockResolvedValue(response(data))
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'https://projects.test',
     credential: testCredential().credential,
     fetch,

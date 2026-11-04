@@ -10,6 +10,9 @@ import { isAccountUsable } from '@/lib/auth/account-validity'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 
 import { EmbeddedAuth } from './_components/embedded-auth.js'
+import { Auth } from './_components/auth.js'
+
+import { isLocalIdentity } from '@/lib/configuration'
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -38,5 +41,9 @@ export default async function LoginPage({
   if (isSignedSession(session) && (await isAccountUsable(session.user.id)))
     redirect(returnTo)
 
-  return <EmbeddedAuth returnTo={returnTo} authError={authError} />
+  return isLocalIdentity() ? (
+    <Auth returnTo={returnTo} authError={authError} />
+  ) : (
+    <EmbeddedAuth returnTo={returnTo} authError={authError} />
+  )
 }

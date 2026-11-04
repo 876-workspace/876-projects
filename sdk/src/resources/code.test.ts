@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 const pullRequest = {
   object: 'code-pull-request',
@@ -58,7 +58,7 @@ function setup(data: unknown) {
       headers: { 'content-type': 'application/json' },
     })
   )
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'https://projects.test',
     credential: testCredential().credential,
     fetch,
@@ -198,13 +198,24 @@ describe('code resource', () => {
       url: 'https://github.com/org/repo/tree/proj-1-fix',
       repositoryId: 'repo_1',
     })
-    const branch = await created.client.code.createBranch('org', 'PROJ-1', { repositoryId: 'repo_1' })
+    const branch = await created.client.code.createBranch('org', 'PROJ-1', {
+      repositoryId: 'repo_1',
+    })
     expect(branch.data?.name).toBe('proj-1-fix')
     const [url, init] = created.fetch.mock.calls[0] ?? []
-    expect(String(url)).toBe('https://projects.test/v1/organizations/org/issues/PROJ-1/code/branch')
+    expect(String(url)).toBe(
+      'https://projects.test/v1/organizations/org/issues/PROJ-1/code/branch'
+    )
     expect(init?.method).toBe('POST')
-    const copied = setup({ object: 'projects.issue-branch-copied', name: 'proj-1-fix' })
-    expect((await copied.client.code.branchCopied('org', 'PROJ-1')).data?.name).toBe('proj-1-fix')
-    expect(String(copied.fetch.mock.calls[0]?.[0])).toContain('/code/branch-copied')
+    const copied = setup({
+      object: 'projects.issue-branch-copied',
+      name: 'proj-1-fix',
+    })
+    expect(
+      (await copied.client.code.branchCopied('org', 'PROJ-1')).data?.name
+    ).toBe('proj-1-fix')
+    expect(String(copied.fetch.mock.calls[0]?.[0])).toContain(
+      '/code/branch-copied'
+    )
   })
 })

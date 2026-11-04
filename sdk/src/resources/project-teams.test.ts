@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
 
@@ -46,7 +46,7 @@ describe('Project Team resource', () => {
         error: null,
       })
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -68,10 +68,10 @@ describe('Project Team resource', () => {
   })
 
   it('uses an explicit lead role when attaching a Team', async () => {
-    const transport = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({ data: row, error: null })
-    )
-    const client = create876ProjectsClient({
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ data: row, error: null }))
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,

@@ -4,9 +4,16 @@ import { cache } from 'react'
 
 import { getPlatformClient } from '@/lib/clients/platform'
 
+import { isLocalIdentity } from '@/lib/configuration'
+
 export const isAccountUsable = cache(async function isAccountUsable(
   userId: string
 ): Promise<boolean> {
+  if (isLocalIdentity()) {
+    // The local session endpoint already checks user/organization/membership
+    // activity; this per-request lookup only guards hosted account state.
+    return true
+  }
   const platform = await getPlatformClient()
   const { data, error } = await platform.users.retrieve({ id: userId })
 
