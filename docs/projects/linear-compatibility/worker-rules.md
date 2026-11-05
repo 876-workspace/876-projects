@@ -39,11 +39,11 @@ after investigating.
 - Never run `next build`, `pnpm build`, the root `pnpm typecheck`, or an
   unfiltered test suite.
 - Wrap heavy commands in the shared lock with a heap cap:
-  `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=3072 <cmd>`
+  `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=5120 <cmd>`
 - Prisma client: `flock /tmp/876-lc.lock pnpm generate`
-- API types: `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=3072 pnpm --filter @876/projects-api typecheck`
+- API types: `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=5120 pnpm --filter @876/projects-api typecheck`
 - SDK types: `pnpm --filter @876/projects typecheck`. MCP: `pnpm --filter @876/projects-mcp typecheck`.
-  App types (UI issues only): `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=3072 pnpm exec tsc --noEmit`.
+  App types (UI issues only): `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=5120 pnpm exec tsc --noEmit`.
 - Tests by path only: API `pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts <paths>`;
   web `pnpm exec vitest run --config vitest.config.ts <paths>`; SDK and MCP from their package with paths.
 - DB-backed tests and migration checks: only if a local Postgres answers on
