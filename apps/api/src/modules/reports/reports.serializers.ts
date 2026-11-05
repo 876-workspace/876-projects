@@ -302,8 +302,13 @@ function isPlainNumberText(value: string): boolean {
 
 export function guardCsvCell(value: string): string {
   if (value.length === 0) return value
-  const lead = value.charAt(0)
-  if (!CSV_FORMULA_LEAD.has(lead) || isPlainNumberText(value)) return value
+  const trimmed = value.trimStart()
+  const unsafeControl = /^[\t\r\n]/.test(value)
+  if (
+    !unsafeControl &&
+    (!CSV_FORMULA_LEAD.has(trimmed.charAt(0)) || isPlainNumberText(value))
+  )
+    return value
   return `'${value}`
 }
 

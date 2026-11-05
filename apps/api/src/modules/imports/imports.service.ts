@@ -12,6 +12,10 @@ import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { resolveUserByGitHubId } from '../code/index.js'
 import * as repository from './imports.repository.js'
+import {
+  resolveLinearWorkflowState,
+  resolveVerifiedUserByEmail,
+} from './linear-resolve.js'
 import type {
   CreateImportJobBody,
   ListImportJobsQuery,
@@ -177,6 +181,17 @@ export async function createJob(
   if (resolved.error) return { data: null, error: resolved.error }
   if (Buffer.byteLength(body.content, 'utf8') > MAX_IMPORT_BYTES)
     return { data: null, error: getError('projects/import-too-large') }
+  const contentHash = createHash('sha256')
+    .update(body.content, 'utf8')
+    .digest('hex')
+  if (body.source === 'linear-csv') {
+    const existing = await repository.findLinearFileJob(
+      resolved.tenant.id,
+      body.projectId ?? null,
+      contentHash
+    )
+    if (existing) return { data: serializeImportJob(existing), error: null }
+  }
   const mapper = MAPPERS[body.source]
   let mapped: MapperResult
   try {
@@ -197,6 +212,23 @@ export async function createJob(
     }
   } catch {
     return { data: null, error: getError('projects/import-parse-failed') }
+  }
+  let unmatched: LinearUnmatched | null = null
+  if (body.source === 'linear-csv') {
+    unmatched = await summarizeLinearUnmatched(
+      organizationId,
+      resolved.tenant.id,
+      mapped.bundle.rows
+    )
+    for (const [label, entries] of [
+      ['Team', unmatched.teams],
+      ['workflow state', unmatched.states],
+      ['person', unmatched.people],
+    ] as const)
+      for (const entry of entries)
+        mapped.notes.push(
+          `Unmatched ${label} '${entry.value}': ${entry.count} row(s).`
+        )
   }
   const bundle: ImportBundle = mapped.bundle
   const errorByRow = new Map<number, string[]>()
@@ -221,11 +253,13 @@ export async function createJob(
     projectId: body.projectId ?? null,
     status: 'preview',
     rowCount: bundle.rows.length,
-    contentHash: createHash('sha256')
-      .update(body.content, 'utf8')
-      .digest('hex'),
+    contentHash,
     bundle: { rows: bundle.rows },
-    preview: { rows: preview, notes: mapped.notes },
+    preview: {
+      rows: preview,
+      notes: mapped.notes,
+      ...(unmatched ? { unmatched } : {}),
+    },
     unmappedFields: mapped.unmappedFields,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -323,8 +357,9 @@ export async function commitJob(
   })
   const persistedRows = await repository.listJobRows(job.id)
   const bundleRows = storedRows(job.bundle)
-  let successCount = job.successCount
-  let failureCount = job.failureCount
+  let successCount = persistedRows.filter((row) => row.status === 'succeeded').length
+  let failureCount = 0
+  const importedIds = new Map<number, string>()
   const committable = persistedRows.filter(
     (row) => row.status === 'pending' || row.status === 'failed'
   )
@@ -367,13 +402,40 @@ export async function commitJob(
         })
       } else {
         successCount += 1
+        importedIds.set(persisted.rowIndex, committed.createdId)
         await repository.updateJobRow(persisted.id, {
           status: 'succeeded',
           createdId: committed.createdId,
-          error: null,
+          error: committed.warnings?.length
+            ? {
+                code: 'projects/import-row-warning',
+                message: committed.warnings.join(' '),
+              }
+            : null,
           updatedAt: toDbUnixSeconds(nowUnixSeconds()),
         })
       }
+    }
+  }
+  // Parent rows may appear after their children. Resolve them only after every
+  // issue has had an opportunity to be created.
+  for (const persisted of persistedRows) {
+    const input = bundleRows[persisted.rowIndex]
+    const createdId = importedIds.get(persisted.rowIndex)
+    if (!createdId || input?.kind !== 'work-item' || !input.workItem.linear?.parentRef)
+      continue
+    const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
+    const result = parent
+      ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
+      : { error: getError('projects/issue-not-found') }
+    if (result.error) {
+      successCount -= 1
+      failureCount += 1
+      await repository.updateJobRow(persisted.id, {
+        status: 'failed', createdId,
+        error: { code: result.error.code, message: result.error.message },
+        updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+      })
     }
   }
   const updated = await repository.updateJob(job.id, {
@@ -422,6 +484,91 @@ async function resolveOrCreateGoalForMilestone(
   } catch {
     return null
   }
+}
+
+type UnmatchedEntry = { value: string; count: number }
+export type LinearUnmatched = {
+  teams: UnmatchedEntry[]
+  states: UnmatchedEntry[]
+  people: UnmatchedEntry[]
+}
+
+function tally(values: Array<string | null | undefined>): UnmatchedEntry[] {
+  const counts = new Map<string, number>()
+  for (const value of values)
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return [...counts].map(([value, count]) => ({ value, count }))
+}
+
+/** Counts, per distinct value, the rows whose Team, state or person has no match. */
+async function summarizeLinearUnmatched(
+  organizationId: string,
+  tenantId: string,
+  rows: ImportRowInput[]
+): Promise<LinearUnmatched> {
+  const items = rows.flatMap((row) =>
+    row.kind === 'work-item' && row.workItem.linear ? [row.workItem.linear] : []
+  )
+  const teams: UnmatchedEntry[] = []
+  for (const entry of tally(items.map((item) => item.teamKey))) {
+    const team = await prisma.team.findFirst({
+      where: { tenantId, key: entry.value, status: 'active' },
+      select: { id: true },
+    })
+    if (!team) teams.push(entry)
+  }
+  const states: UnmatchedEntry[] = []
+  for (const entry of tally(items.map((item) => item.stateName))) {
+    if (!(await resolveLinearWorkflowState(tenantId, entry.value)))
+      states.push(entry)
+  }
+  const people: UnmatchedEntry[] = []
+  for (const entry of tally(
+    items.flatMap((item) => [item.assignee, item.creator])
+  )) {
+    if (!(await resolveVerifiedUserByEmail(organizationId, entry.value)))
+      people.push(entry)
+  }
+  return { teams, states, people }
+}
+
+async function resolveOrCreateLinearCycle(
+  organizationId: string,
+  tenantId: string,
+  projectId: string | null,
+  linear: NonNullable<ImportWorkItem['linear']>
+): Promise<
+  { id: string; error: null } | { id: null; error: ProjectsError }
+> {
+  const name = linear.cycleName || `Cycle ${linear.cycleNumber}`
+  const startsAt = linear.cycleStart
+  const endsAt = linear.cycleEnd
+  const existing = await prisma.cycle.findFirst({
+    where: {
+      tenantId,
+      deletedAt: null,
+      name,
+      ...(startsAt ? { startsAt: toDbUnixSeconds(startsAt) } : {}),
+    },
+    select: { id: true },
+  })
+  if (existing) return { id: existing.id, error: null }
+  if (!startsAt || !endsAt)
+    return {
+      id: null,
+      error: getError('projects/invalid-request', {
+        description: `Cycle '${name}' has no start and end date.`,
+      }),
+    }
+  // Linear numbers cycles per team; Projects numbers them per workspace.
+  const created = await workStructure.cycles.createCycle(organizationId, {
+    name,
+    startsAt,
+    endsAt,
+    ...(projectId ? { projectId } : {}),
+  })
+  if (created.error) return { id: null, error: created.error }
+  return { id: created.data.id, error: null }
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -530,10 +677,28 @@ async function commitRow(
   jobProjectId: string | null,
   input: ImportRowInput
 ): Promise<
-  { createdId: string; error: null } | { createdId: null; error: ProjectsError }
+  | { createdId: string; error: null; warnings?: string[] }
+  | { createdId: null; error: ProjectsError }
 > {
+  const warnings: string[] = []
   if (input.kind === 'work-item') {
     const item = input.workItem
+
+    let teamId: string | undefined
+    if (item.linear?.teamKey) {
+      const team = await prisma.team.findFirst({
+        where: { tenantId, key: item.linear.teamKey, status: 'active' },
+        select: { id: true },
+      })
+      if (!team)
+        return {
+          createdId: null,
+          error: getError('projects/invalid-request', {
+            description: `No active Team matches '${item.linear.teamKey}'.`,
+          }),
+        }
+      teamId = team.id
+    }
 
     // Idempotency guard: the unique key (tenantId, provider, externalId) on the
     // link. Re-import never overwrites local edits.
@@ -543,9 +708,84 @@ async function commitRow(
       })
       if (existingLink) return reimportExisting(tenantId, existingLink, item)
     }
+    if (item.linear && item.externalRef) {
+      const existingLink = await prisma.externalWorkItemLink.findFirst({
+        where: { tenantId, externalId: item.externalRef, provider: 'linear' },
+      })
+      if (existingLink) return { createdId: existingLink.workItemId, error: null }
+      const occupied = await issues.resolveIssue(tenantId, item.externalRef)
+      if (occupied)
+        return {
+          createdId: null,
+          error: getError('projects/invalid-request', {
+            description: `Issue identifier '${item.externalRef}' is already in use.`,
+          }),
+        }
+    }
 
-    const targetProjectId =
+    let targetProjectId =
       item.projectId ?? item.projectKey ?? jobProjectId ?? undefined
+    let linearStatus: string | undefined
+    let linearAssignee: string | undefined
+    let linearCreator: string | undefined
+    let linearCycleId: string | undefined
+    if (item.linear) {
+      const linear = item.linear
+      if (!targetProjectId && linear.projectName) {
+        const project = await prisma.project.findFirst({
+          where: {
+            tenantId,
+            name: { equals: linear.projectName, mode: 'insensitive' },
+          },
+          select: { id: true },
+        })
+        if (!project)
+          return {
+            createdId: null,
+            error: getError('projects/invalid-request', {
+              description: `No Project matches '${linear.projectName}'.`,
+            }),
+          }
+        targetProjectId = project.id
+      }
+      if (linear.stateName) {
+        const state = await resolveLinearWorkflowState(
+          tenantId,
+          linear.stateName
+        )
+        if (state) linearStatus = state.key
+        else
+          return {
+            createdId: null,
+            error: getError('projects/invalid-request', {
+              description: `No workflow state matches '${linear.stateName}'.`,
+            }),
+          }
+      }
+      for (const [role, value] of [
+        ['assignee', linear.assignee],
+        ['creator', linear.creator],
+      ] as const) {
+        if (!value) continue
+        const userId = await resolveVerifiedUserByEmail(organizationId, value)
+        if (!userId)
+          warnings.push(
+            `Unmatched ${role} '${value}': no verified member has this email.`
+          )
+        else if (role === 'assignee') linearAssignee = userId
+        else linearCreator = userId
+      }
+      if (linear.cycleName || linear.cycleNumber) {
+        const cycle = await resolveOrCreateLinearCycle(
+          organizationId,
+          tenantId,
+          targetProjectId ?? null,
+          linear
+        )
+        if (cycle.error) return { createdId: null, error: cycle.error }
+        linearCycleId = cycle.id
+      }
+    }
     let goalId = item.goalId
     if (!goalId && item.milestoneTitle && targetProjectId) {
       goalId = await resolveOrCreateGoalForMilestone(
@@ -565,7 +805,9 @@ async function commitRow(
     }
 
     const assigneeUserId =
-      item.assigneeUserId ?? (await resolveAssignee(tenantId, item))
+      item.assigneeUserId ??
+      linearAssignee ??
+      (await resolveAssignee(tenantId, item))
 
     const externalState = importedExternalState(item.status)
     let result: Awaited<ReturnType<typeof issues.create>>
@@ -574,11 +816,17 @@ async function commitRow(
         organizationId,
         {
           projectId: targetProjectId,
+          ...(teamId ? { teamId } : {}),
           title: item.title,
           ...(item.description !== null && item.description !== undefined
             ? { description: item.description }
             : {}),
-          ...(item.status ? { status: item.status } : {}),
+          ...(linearStatus
+            ? { status: linearStatus }
+            : item.status
+              ? { status: item.status }
+              : {}),
+          ...(linearCycleId ? { cycleId: linearCycleId } : {}),
           ...(item.priority ? { priority: item.priority } : {}),
           ...(item.typeKey ? { typeKey: item.typeKey } : {}),
           ...(assigneeUserId ? { assigneeUserId } : {}),
@@ -593,13 +841,66 @@ async function commitRow(
             ? { labelIds: item.labels }
             : {}),
         },
-        item.githubIssueId
+        item.githubIssueId || (item.linear && item.externalRef)
           ? {
               descriptionProvenance: 'untrusted-external' as const,
               // The link is written in the Issue's transaction: a crash leaves
               // neither or both, and a concurrent import loses on the unique key.
               inCreateTransaction: async (tx, created) => {
                 const timestamp = toDbUnixSeconds(nowUnixSeconds())
+                if (item.linear && item.externalRef) {
+                  // The issues service stamps creation with the import time and
+                  // the importing actor; restore the Linear history here, in the
+                  // same transaction.
+                  const history = {
+                    ...(item.linear.createdAt
+                      ? { createdAt: toDbUnixSeconds(item.linear.createdAt) }
+                      : {}),
+                    ...(item.linear.startedAt
+                      ? { startedAt: toDbUnixSeconds(item.linear.startedAt) }
+                      : {}),
+                    ...(item.linear.completedAt
+                      ? { completedAt: toDbUnixSeconds(item.linear.completedAt) }
+                      : {}),
+                    ...(item.linear.canceledAt
+                      ? { canceledAt: toDbUnixSeconds(item.linear.canceledAt) }
+                      : {}),
+                    ...(linearCreator
+                      ? {
+                          creatorUserId: linearCreator,
+                          creatorActorType: 'user',
+                          creatorActorId: linearCreator,
+                        }
+                      : {}),
+                  }
+                  if (Object.keys(history).length > 0)
+                    await tx.transactionClient.issue.update({
+                      where: { id: created.id },
+                      data: history,
+                    })
+                  await tx.transactionClient.issueIdentifierAlias.create({
+                    data: {
+                      id: generateId('issueIdentifierAlias'),
+                      tenantId,
+                      issueId: created.id,
+                      identifier: item.externalRef,
+                      createdAt: timestamp,
+                    },
+                  })
+                  await tx.transactionClient.externalWorkItemLink.create({
+                    data: {
+                      id: generateId('externalWorkItem'), tenantId,
+                      workItemId: created.id, provider: 'linear', kind: 'issue',
+                      externalId: item.externalRef,
+                      url: item.linear.sourceUrl || `https://linear.app/issue/${encodeURIComponent(item.externalRef)}`,
+                      titleSnapshot: item.title, externalState, origin: 'import',
+                      availability: 'available', syncDirection: 'off',
+                      externalUpdatedAt: timestamp, lastSyncedAt: timestamp,
+                      createdAt: timestamp, updatedAt: timestamp,
+                    },
+                  })
+                  return
+                }
                 await tx.transactionClient.externalWorkItemLink.create({
                   data: {
                     id: generateId('externalWorkItem'),
@@ -627,6 +928,18 @@ async function commitRow(
           : undefined
       )
     } catch (error) {
+      if (item.linear && item.externalRef && isUniqueViolation(error)) {
+        const winner = await prisma.externalWorkItemLink.findFirst({
+          where: { tenantId, externalId: item.externalRef, provider: 'linear' },
+        })
+        if (winner) return { createdId: winner.workItemId, error: null }
+        return {
+          createdId: null,
+          error: getError('projects/invalid-request', {
+            description: `Issue identifier '${item.externalRef}' is already in use.`,
+          }),
+        }
+      }
       // A concurrent import won the unique key and this transaction rolled back.
       if (item.githubIssueId && isUniqueViolation(error)) {
         const winner = await prisma.externalWorkItemLink.findFirst({
@@ -644,7 +957,11 @@ async function commitRow(
 
     await importMissingComments(tenantId, result.data.id, item.comments)
 
-    return { createdId: result.data.id, error: null }
+    return {
+      createdId: result.data.id,
+      error: null,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    }
   }
   const entry = input.timeEntry
   let issueId: string | null = null

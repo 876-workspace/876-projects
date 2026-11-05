@@ -14,6 +14,26 @@ export type ImportWorkItem = {
   dueDate?: number | null
   labels?: string[] | null
   externalRef?: string | null
+  /** Linear source values retained for matching and subsequent import phases. */
+  linear?: {
+    teamKey: string | null
+    sourceUrl?: string | null
+    stateName: string | null
+    projectId: string | null
+    projectName: string | null
+    milestoneId: string | null
+    cycleNumber: string | null
+    cycleName: string | null
+    cycleStart: number | null
+    cycleEnd: number | null
+    parentRef: string | null
+    creator: string | null
+    assignee: string | null
+    createdAt: number | null
+    startedAt: number | null
+    completedAt: number | null
+    canceledAt: number | null
+  } | null
   githubIssueId?: string | null
   githubIssueNumber?: number | null
   githubIssueUrl?: string | null

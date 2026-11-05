@@ -43,6 +43,25 @@ export async function retrieveJob(
   return row as unknown as ImportJobRow | null
 }
 
+/** Reuse only completed jobs; an interrupted preview may have missing rows. */
+export async function findLinearFileJob(
+  tenantId: string,
+  projectId: string | null,
+  contentHash: string
+): Promise<ImportJobRow | null> {
+  const row = await prisma.importJob.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      source: 'linear-csv',
+      contentHash,
+      status: 'committed',
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+  return row as unknown as ImportJobRow | null
+}
+
 export async function createJob(data: CreateJobData): Promise<ImportJobRow> {
   const row = await prisma.importJob.create({
     data: {

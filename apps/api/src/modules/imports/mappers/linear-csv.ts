@@ -12,13 +12,14 @@ import {
   splitList,
 } from './normalize.js'
 
-// Unverified Linear CSV export column list: ID, Team, Title, Description,
+// Linear workspace and issue-view export columns: ID, Team, Title, Description,
 // Status, Estimate, Priority, Project ID, Project, Project Milestone ID,
 // Project Milestone, Creator, Assignee, Labels, Cycle Number, Cycle Name,
 // Cycle Start, Cycle End, Created, Updated, Started, Triaged, Completed,
 // Canceled, Archived, Due Date, Parent issue, Initiatives, SLA Status.
 const KNOWN = new Set([
   'id',
+  'url',
   'team',
   'title',
   'description',
@@ -101,8 +102,10 @@ export function mapLinearCsv(text: string): MapperResult {
   const rows: ImportRowInput[] = []
   const rowErrors: ImportRowError[] = []
   const notes: string[] = [
-    'Linear issue IDs are preserved as externalRef; the importer does not reuse Linear identifiers.',
+    'Linear issue IDs are preserved as external references.',
     'Linear project milestones map to 876 Goals, found or created by name in the target Project (goalName).',
+    'CSV does not contain issue comments, attachments, or history.',
+    'Updated, triaged, archived, initiatives, and SLA status are not imported.',
   ]
   table.rows.forEach((sourceRow, rowIndex) => {
     const raw = rowToRecord(table.headers, sourceRow)
@@ -110,9 +113,11 @@ export function mapLinearCsv(text: string): MapperResult {
     for (const [key, value] of Object.entries(raw))
       record[canonical(key)] = value
     const title = record.title ?? ''
+    if (!record.id?.trim()) {
+      rowErrors.push({ rowIndex, message: 'Linear issue ID is required.' })
+    }
     if (title === '') {
       rowErrors.push({ rowIndex, message: 'Title is required.' })
-      return
     }
     const rawPriority = record.priority ?? ''
     const priority =
@@ -134,12 +139,34 @@ export function mapLinearCsv(text: string): MapperResult {
         description: record.description || null,
         status: record.status ? normalizeStatus(record.status) : null,
         priority,
-        projectKey: record.team || null,
         goalName: goalName !== '' ? goalName : null,
         dueDate: record.duedate ? parseUnixDate(record.duedate) : null,
         estimate: estimateRaw !== '' ? parseInteger(estimateRaw) : null,
         labels: record.labels ? splitList(record.labels) : null,
         externalRef: record.id || null,
+        linear: {
+          teamKey: record.team || null,
+          sourceUrl: record.url || null,
+          stateName: record.status || null,
+          projectId: record.projectid || null,
+          projectName: record.project || null,
+          milestoneId: record.projectmilestoneid || record.milestoneid || null,
+          cycleNumber: record.cyclenumber || null,
+          cycleName: record.cyclename || null,
+          cycleStart: record.cyclestart
+            ? parseUnixDate(record.cyclestart)
+            : null,
+          cycleEnd: record.cycleend ? parseUnixDate(record.cycleend) : null,
+          parentRef: record.parentissue || null,
+          creator: record.creator || null,
+          assignee: record.assignee || null,
+          createdAt: record.created ? parseUnixDate(record.created) : null,
+          startedAt: record.started ? parseUnixDate(record.started) : null,
+          completedAt: record.completed
+            ? parseUnixDate(record.completed)
+            : null,
+          canceledAt: record.canceled ? parseUnixDate(record.canceled) : null,
+        },
       },
     })
   })

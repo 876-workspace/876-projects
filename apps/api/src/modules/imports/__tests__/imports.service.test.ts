@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenants, repository, issues, time, db, comments, code } = vi.hoisted(
+const { tenants, repository, issues, time, db, comments, code, linear, structure } = vi.hoisted(
   () => ({
     db: {
       prisma: {
@@ -8,14 +8,20 @@ const { tenants, repository, issues, time, db, comments, code } = vi.hoisted(
         externalCommentLink: { findFirst: vi.fn() },
         goal: { findFirst: vi.fn(), create: vi.fn() },
         gitHubUserLink: { findMany: vi.fn() },
+        team: { findFirst: vi.fn() },
+        project: { findFirst: vi.fn() },
+        cycle: { findFirst: vi.fn() },
       },
     },
+    linear: { resolveLinearWorkflowState: vi.fn(), resolveVerifiedUserByEmail: vi.fn() },
+    structure: { findOrCreateGoalByName: vi.fn(), cycles: { createCycle: vi.fn() } },
     comments: { createImportedCommentWithLink: vi.fn() },
     code: { resolveUserByGitHubId: vi.fn() },
     tenants: { resolveTenant: vi.fn() },
     repository: {
       listJobs: vi.fn(),
       retrieveJob: vi.fn(),
+      findLinearFileJob: vi.fn(),
       createJob: vi.fn(),
       updateJob: vi.fn(),
       createJobRows: vi.fn(),
@@ -24,6 +30,7 @@ const { tenants, repository, issues, time, db, comments, code } = vi.hoisted(
     },
     issues: {
       create: vi.fn(),
+      update: vi.fn(),
       resolveIssue: vi.fn(),
       retrieveIssueForIntegration: vi.fn(),
       updateIssueForIntegration: vi.fn(),
@@ -39,6 +46,8 @@ vi.mock('../../time/index.js', () => time)
 vi.mock('../../../db/index.js', () => db)
 vi.mock('../../comments/index.js', () => comments)
 vi.mock('../../code/index.js', () => code)
+vi.mock('../linear-resolve.js', () => linear)
+vi.mock('../../work-structure/index.js', () => structure)
 
 const service = await import('../imports.service.js')
 
@@ -87,6 +96,34 @@ beforeEach(() => {
 })
 
 describe('createJob', () => {
+  it('reports the number of rows for each unmatched Linear Team', async () => {
+    repository.findLinearFileJob.mockResolvedValueOnce(null)
+    db.prisma.team.findFirst.mockResolvedValueOnce(null)
+    repository.createJob.mockImplementationOnce(async (data: { preview: unknown }) => jobRow({ preview: data.preview }))
+    const result = await service.createJob('org_1', {
+      source: 'linear-csv', content: 'ID,Team,Title\nENG-1,ENG,One\nENG-2,ENG,Two\n',
+    })
+    expect(result.data?.notes).toContain("Unmatched Team 'ENG': 2 row(s).")
+  })
+
+  it('returns the existing job when a Linear file is uploaded again', async () => {
+    const existing = jobRow({ source: 'linear-csv', status: 'committed' })
+    repository.findLinearFileJob.mockResolvedValueOnce(existing)
+    const result = await service.createJob('org_1', {
+      source: 'linear-csv',
+      content: 'ID,Title\nENG-1,Ship\n',
+      projectId: 'prj_1',
+    })
+    expect(result.data?.id).toBe(existing.id)
+    expect(result.data?.status).toBe('committed')
+    expect(repository.findLinearFileJob).toHaveBeenCalledWith(
+      tenant.id,
+      'prj_1',
+      expect.stringMatching(/^[a-f0-9]{64}$/)
+    )
+    expect(repository.createJob).not.toHaveBeenCalled()
+  })
+
   it('returns tenant-not-found for unknown organizations', async () => {
     tenants.resolveTenant.mockResolvedValueOnce(null)
     const result = await service.createJob('org_missing', {
@@ -340,6 +377,113 @@ describe('commitJob', () => {
   })
 })
 
+describe('commitJob Linear Team matching', () => {
+  function arrangeJob() {
+    repository.retrieveJob.mockResolvedValueOnce(
+      jobRow({
+        source: 'linear-csv',
+        bundle: {
+          rows: [
+            { kind: 'work-item', workItem: { title: 'Ship', linear: { teamKey: 'ENG' } } },
+          ],
+        },
+      })
+    )
+    repository.listJobRows.mockResolvedValueOnce([persistedRow()])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) =>
+      jobRow(data)
+    )
+  }
+
+  it('passes a matched active Team to issue creation', async () => {
+    arrangeJob()
+    db.prisma.team.findFirst.mockResolvedValueOnce({ id: 'team_eng' })
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_new' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ teamId: 'team_eng' }),
+      undefined
+    )
+  })
+
+  it('reports an unmatched Team rather than assigning a different Team', async () => {
+    arrangeJob()
+    db.prisma.team.findFirst.mockResolvedValueOnce(null)
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).not.toHaveBeenCalled()
+    expect(repository.updateJobRow).toHaveBeenCalledWith(
+      'impr_1',
+      expect.objectContaining({ status: 'failed' })
+    )
+  })
+})
+
+describe('commitJob Linear source identity', () => {
+  function arrangeLinear() {
+    repository.retrieveJob.mockResolvedValueOnce(jobRow({
+      source: 'linear-csv',
+      bundle: { rows: [{ kind: 'work-item', workItem: {
+        title: 'Ship', externalRef: 'ENG-42',
+        linear: { teamKey: null, sourceUrl: 'https://linear.app/acme/issue/ENG-42' },
+      } }] },
+    }))
+    repository.listJobRows.mockResolvedValueOnce([persistedRow()])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+  }
+
+  it('creates the identifier alias and source link in the issue transaction', async () => {
+    arrangeLinear()
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValueOnce(null)
+    issues.resolveIssue.mockResolvedValueOnce(null)
+    const aliasCreate = vi.fn()
+    const linkCreate = vi.fn()
+    issues.create.mockImplementationOnce(async (_org, _body, context) => {
+      await context.inCreateTransaction({ transactionClient: {
+        issueIdentifierAlias: { create: aliasCreate },
+        externalWorkItemLink: { create: linkCreate },
+      } }, { id: 'iss_new' })
+      return { data: { id: 'iss_new' }, error: null }
+    })
+    await service.commitJob('org_1', 'impj_1')
+    expect(aliasCreate).toHaveBeenCalledWith({ data: expect.objectContaining({
+      tenantId: tenant.id, issueId: 'iss_new', identifier: 'ENG-42',
+    }) })
+    expect(linkCreate).toHaveBeenCalledWith({ data: expect.objectContaining({
+      provider: 'linear', externalId: 'ENG-42', workItemId: 'iss_new',
+      url: 'https://linear.app/acme/issue/ENG-42',
+    }) })
+  })
+
+  it('reuses an imported issue when a row is retried', async () => {
+    arrangeLinear()
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValueOnce({ workItemId: 'iss_existing' })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).not.toHaveBeenCalled()
+    expect(repository.updateJobRow).toHaveBeenCalledWith('impr_1', expect.objectContaining({
+      status: 'succeeded', createdId: 'iss_existing',
+    }))
+  })
+
+  it('links a child after the parent row has been created', async () => {
+    const row = (title: string, externalRef: string, parentRef: string | null) => ({
+      kind: 'work-item', workItem: { title, externalRef, linear: { teamKey: null, parentRef } },
+    })
+    repository.retrieveJob.mockResolvedValueOnce(jobRow({ source: 'linear-csv',
+      bundle: { rows: [row('Child', 'ENG-2', 'ENG-1'), row('Parent', 'ENG-1', null)] },
+    }))
+    repository.listJobRows.mockResolvedValueOnce([persistedRow(), persistedRow({ id: 'impr_2', rowIndex: 1 })])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue(null)
+    issues.resolveIssue.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'iss_parent' })
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_child' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'iss_parent' }, error: null })
+    issues.update.mockResolvedValueOnce({ data: { id: 'iss_child' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.update).toHaveBeenCalledWith('org_1', 'iss_child', { parentIssueId: 'iss_parent' })
+  })
+})
+
 describe('commitJob GitHub re-import', () => {
   const githubBundle = (workItem: object) => ({
     rows: [
@@ -488,5 +632,110 @@ describe('commitJob GitHub re-import', () => {
       expect.objectContaining({ assigneeUserId: 'usr_mapped' }),
       expect.anything()
     )
+  })
+})
+
+describe('createJob Linear unmatched summary', () => {
+  it('lists unmatched states and people with row counts', async () => {
+    repository.findLinearFileJob.mockResolvedValueOnce(null)
+    db.prisma.team.findFirst.mockResolvedValue({ id: 'team_eng' })
+    linear.resolveLinearWorkflowState.mockImplementation(async (_t: string, name: string) =>
+      name === 'Todo' ? { key: 'todo', matchedBy: 'name' } : null)
+    linear.resolveVerifiedUserByEmail.mockImplementation(async (_o: string, email: string) =>
+      email === 'ann@x.io' ? 'usr_ann' : null)
+    repository.createJob.mockImplementationOnce(async (data: { preview: unknown }) => jobRow({ preview: data.preview }))
+    const result = await service.createJob('org_1', {
+      source: 'linear-csv',
+      content: 'ID,Team,Title,Status,Assignee\nENG-1,ENG,A,Todo,ann@x.io\nENG-2,ENG,B,Odd,bob@x.io\nENG-3,ENG,C,Odd,bob@x.io\n',
+    })
+    expect(result.data?.notes).toContain("Unmatched workflow state 'Odd': 2 row(s).")
+    expect(result.data?.notes).toContain("Unmatched person 'bob@x.io': 2 row(s).")
+    expect(result.data?.notes.join('\n')).not.toContain('ann@x.io')
+  })
+})
+
+describe('commitJob Linear field resolution', () => {
+  const cycleFields = { cycleName: 'Cycle 1', cycleNumber: '1', cycleStart: 1000, cycleEnd: 2000 }
+  function arrange(linearFields: object) {
+    repository.retrieveJob.mockResolvedValueOnce(jobRow({ source: 'linear-csv', projectId: 'prj_1',
+      bundle: { rows: [{ kind: 'work-item', workItem: {
+        title: 'Ship', externalRef: 'ENG-9', milestoneTitle: null, goalName: 'M1',
+        linear: { teamKey: null, ...linearFields },
+      } }] },
+    }))
+    repository.listJobRows.mockResolvedValueOnce([persistedRow()])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue(null)
+    issues.resolveIssue.mockResolvedValue(null)
+    structure.findOrCreateGoalByName.mockResolvedValue({ data: { id: 'goal_1' }, error: null })
+  }
+
+  it('resolves state, assignee, cycle and milestone goal through existing services', async () => {
+    arrange({ stateName: 'In Review', assignee: 'ann@x.io', ...cycleFields })
+    linear.resolveLinearWorkflowState.mockResolvedValueOnce({ key: 'in-review', matchedBy: 'type' })
+    linear.resolveVerifiedUserByEmail.mockResolvedValueOnce('usr_ann')
+    db.prisma.cycle.findFirst.mockResolvedValueOnce(null)
+    structure.cycles.createCycle.mockResolvedValueOnce({ data: { id: 'cyc_1' }, error: null })
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    expect(structure.cycles.createCycle).toHaveBeenCalledWith('org_1', expect.objectContaining({
+      name: 'Cycle 1', startsAt: 1000, endsAt: 2000, projectId: 'prj_1' }))
+    expect(issues.create).toHaveBeenCalledWith('org_1', expect.objectContaining({
+      status: 'in-review', assigneeUserId: 'usr_ann', cycleId: 'cyc_1', goalId: 'goal_1' }), expect.anything())
+  })
+
+  it('reuses an existing cycle with the same name and start', async () => {
+    arrange({ ...cycleFields })
+    db.prisma.cycle.findFirst.mockResolvedValueOnce({ id: 'cyc_old' })
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    expect(structure.cycles.createCycle).not.toHaveBeenCalled()
+    expect(issues.create).toHaveBeenCalledWith('org_1', expect.objectContaining({ cycleId: 'cyc_old' }), expect.anything())
+  })
+
+  it('reports an unmatched person as a row problem and never creates a user', async () => {
+    arrange({ assignee: 'nobody@x.io' })
+    linear.resolveVerifiedUserByEmail.mockResolvedValueOnce(null)
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    const body = issues.create.mock.calls[0]![1]
+    expect(body).not.toHaveProperty('assigneeUserId')
+    expect(repository.updateJobRow).toHaveBeenCalledWith('impr_1', expect.objectContaining({
+      status: 'succeeded',
+      error: expect.objectContaining({ message: expect.stringContaining("Unmatched assignee 'nobody@x.io'") }),
+    }))
+  })
+
+  it('fails the row when no workflow state matches', async () => {
+    arrange({ stateName: 'Mystery' })
+    linear.resolveLinearWorkflowState.mockResolvedValueOnce(null)
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).not.toHaveBeenCalled()
+    expect(repository.updateJobRow).toHaveBeenCalledWith('impr_1', expect.objectContaining({ status: 'failed' }))
+  })
+
+  it('restores creator and Linear dates inside the create transaction', async () => {
+    arrange({ creator: 'ann@x.io', createdAt: 100, startedAt: 200, completedAt: 300, canceledAt: null })
+    linear.resolveVerifiedUserByEmail.mockResolvedValueOnce('usr_ann')
+    const issueUpdate = vi.fn()
+    issues.create.mockImplementationOnce(async (_o, _b, context) => {
+      await context.inCreateTransaction({ transactionClient: {
+        issue: { update: issueUpdate },
+        issueIdentifierAlias: { create: vi.fn() },
+        externalWorkItemLink: { create: vi.fn() },
+      } }, { id: 'iss_1' })
+      return { data: { id: 'iss_1' }, error: null }
+    })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issueUpdate).toHaveBeenCalledWith({ where: { id: 'iss_1' }, data: expect.objectContaining({
+      createdAt: 100n, startedAt: 200n, completedAt: 300n, creatorUserId: 'usr_ann' }) })
+    expect(issueUpdate.mock.calls[0]![0].data).not.toHaveProperty('canceledAt')
+  })
+
+  it('re-running a committed row creates no second issue', async () => {
+    arrange({})
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue({ workItemId: 'iss_1' })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).not.toHaveBeenCalled()
   })
 })
