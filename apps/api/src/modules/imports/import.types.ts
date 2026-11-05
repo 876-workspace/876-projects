@@ -96,6 +96,7 @@ export const IMPORT_SOURCES = [
   'asana-csv',
   'zoho-csv',
   'github-issues',
+  'linear-api',
 ] as const
 
 export type ImportSource = (typeof IMPORT_SOURCES)[number]

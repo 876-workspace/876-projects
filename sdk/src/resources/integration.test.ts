@@ -298,6 +298,37 @@ describe('integration client', () => {
     expect(lastCall().url).toContain('/impj_1/resume')
   })
 
+  it('starts a Linear import, resumes it and never expects the token back', async () => {
+    const paused = {
+      ...sampleJob,
+      source: 'linear-api',
+      fetchStatus: 'paused',
+      pausedUntil: 1700000600,
+    }
+    fetch.mockResolvedValueOnce(jsonResponse(paused, 201))
+    const started = await client.importJobs.startLinear('org_1', {
+      token: 'lin_api_secret_value',
+      linearWorkspaceSlug: 'acme',
+    })
+    expect(started.data?.fetchStatus).toBe('paused')
+    expect(lastCall().url).toBe(
+      'http://projects.test/v1/organizations/org_1/import-jobs/linear'
+    )
+    expect(lastCall().init.method).toBe('POST')
+    expect(JSON.stringify(started)).not.toContain('lin_api_secret_value')
+
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ ...paused, fetchStatus: 'complete', pausedUntil: null })
+    )
+    const resumed = await client.importJobs.resumeLinear('org_1', 'impj_1')
+    expect(resumed.data?.fetchStatus).toBe('complete')
+    expect(lastCall().url).toContain('/impj_1/linear/resume')
+
+    fetch.mockResolvedValueOnce(jsonResponse(paused))
+    const progress = await client.importJobs.retrieve('org_1', 'impj_1')
+    expect(progress.data?.pausedUntil).toBe(1700000600)
+  })
+
   it('lists import jobs as an envelope', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(listEnvelope([sampleJob], '/x')))
     const result = await client.importJobs.list('org_1')

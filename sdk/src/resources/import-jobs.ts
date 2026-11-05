@@ -8,6 +8,7 @@ import {
   importJobSchema,
   type CreateImportJobInput,
   type StartGitHubImportInput,
+  type StartLinearImportInput,
   type IntegrationRequestOptions,
 } from '../integration-schemas.js'
 
@@ -64,6 +65,44 @@ export function createImportJobsResource(runtime: IntegrationRuntime) {
         {
           method: 'POST',
           path: `${root(organizationId)}/${encodeURIComponent(jobId)}/resume`,
+          signal: options.signal,
+        },
+        importJobSchema
+      )
+    },
+    /**
+     * Starts a Linear API import. The token is sent once, sealed server-side
+     * and never returned. Read progress with retrieve (fetchStatus, pausedUntil).
+     */
+    startLinear(
+      organizationId: string,
+      input: StartLinearImportInput,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/linear`,
+          body: input,
+          signal: options.signal,
+        },
+        importJobSchema
+      )
+    },
+    /** Continues a paused or partially fetched Linear import on the same job. */
+    resumeLinear(
+      organizationId: string,
+      jobId: string,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(jobId)}/linear/resume`,
           signal: options.signal,
         },
         importJobSchema

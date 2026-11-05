@@ -61,6 +61,10 @@ const MAPPERS: Record<ImportSource, (text: string) => MapperResult> = {
   'asana-csv': mapAsanaCsv,
   'zoho-csv': mapZohoCsv,
   'github-issues': mapGitHubIssues,
+  // Fetched through linear-import-provider, never parsed from an upload.
+  'linear-api': () => {
+    throw new Error('linear-api jobs are created by the Linear provider')
+  },
 }
 
 type TenantResolution =
@@ -169,6 +173,29 @@ export function buildPreviewRows(
   })
 }
 
+/**
+ * ExternalWorkItemLink.url is required, but a CSV without a workspace slug has
+ * no real Linear URL. This non-http form is stored instead of an invented
+ * https URL; consumers must only render http(s) URLs as links.
+ */
+export function linearIdentifierOnlyUrl(identifier: string): string {
+  return `linear://issue/${encodeURIComponent(identifier)}`
+}
+
+/** Builds https://linear.app/<slug>/issue/<ID> for rows that carry no URL. */
+export function applyLinearWorkspaceSlug(
+  rows: ImportRowInput[],
+  slug: string | null | undefined
+): void {
+  if (!slug) return
+  for (const row of rows) {
+    if (row.kind !== 'work-item') continue
+    const item = row.workItem
+    if (!item.externalRef || !item.linear || item.linear.sourceUrl) continue
+    item.linear.sourceUrl = `https://linear.app/${encodeURIComponent(slug)}/issue/${encodeURIComponent(item.externalRef)}`
+  }
+}
+
 export function importRowExternalRef(row: ImportRowInput): string | null {
   return rowExternalRef(row)
 }
@@ -215,6 +242,7 @@ export async function createJob(
   }
   let unmatched: LinearUnmatched | null = null
   if (body.source === 'linear-csv') {
+    applyLinearWorkspaceSlug(mapped.bundle.rows, body.linearWorkspaceSlug)
     unmatched = await summarizeLinearUnmatched(
       organizationId,
       resolved.tenant.id,
@@ -892,7 +920,7 @@ async function commitRow(
                       id: generateId('externalWorkItem'), tenantId,
                       workItemId: created.id, provider: 'linear', kind: 'issue',
                       externalId: item.externalRef,
-                      url: item.linear.sourceUrl || `https://linear.app/issue/${encodeURIComponent(item.externalRef)}`,
+                      url: item.linear.sourceUrl || linearIdentifierOnlyUrl(item.externalRef),
                       titleSnapshot: item.title, externalState, origin: 'import',
                       availability: 'available', syncDirection: 'off',
                       externalUpdatedAt: timestamp, lastSyncedAt: timestamp,

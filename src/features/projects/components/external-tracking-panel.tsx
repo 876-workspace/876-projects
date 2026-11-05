@@ -347,14 +347,20 @@ export function ExternalTrackingPanel({
         <div className="space-y-1.5">
           {links.map((link) => (
             <div key={link.id} className="flex min-w-0 items-center gap-1.5">
-              <a
-                className="focus-visible:outline-info min-w-0 flex-1 truncate rounded-sm font-mono text-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {link.repository} #{link.externalNumber}
-              </a>
+              {/^https?:\/\//i.test(link.url) ? (
+                <a
+                  className="focus-visible:outline-info min-w-0 flex-1 truncate rounded-sm font-mono text-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {link.repository} #{link.externalNumber}
+                </a>
+              ) : (
+                <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                  {link.repository} #{link.externalNumber}
+                </span>
+              )}
               <StatusDot
                 tone={link.externalState === 'closed' ? 'positive' : 'neutral'}
                 className="text-tiny shrink-0 capitalize"

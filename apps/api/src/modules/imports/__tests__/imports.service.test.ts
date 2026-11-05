@@ -654,6 +654,33 @@ describe('createJob Linear unmatched summary', () => {
   })
 })
 
+describe('Linear workspace slug', () => {
+  const csv = 'ID,Team,Title\nENG-1,ENG,A\n'
+  async function stored(slug?: string) {
+    repository.findLinearFileJob.mockResolvedValueOnce(null)
+    db.prisma.team.findFirst.mockResolvedValue({ id: 'team_eng' })
+    repository.createJob.mockImplementationOnce(async (data: { preview: unknown }) => jobRow({ preview: data.preview }))
+    await service.createJob('org_1', {
+      source: 'linear-csv',
+      content: csv,
+      ...(slug ? { linearWorkspaceSlug: slug } : {}),
+    })
+    const call = repository.createJob.mock.calls.at(-1)![0] as {
+      bundle: { rows: Array<{ workItem: { linear: { sourceUrl: string | null } } }> }
+    }
+    return call.bundle.rows[0]!.workItem.linear.sourceUrl
+  }
+
+  it('builds a real Linear URL from the slug', async () => {
+    expect(await stored('acme')).toBe('https://linear.app/acme/issue/ENG-1')
+  })
+
+  it('does not fabricate an https URL without a slug', async () => {
+    expect(await stored()).toBeNull()
+    expect(service.linearIdentifierOnlyUrl('ENG-1')).toBe('linear://issue/ENG-1')
+  })
+})
+
 describe('commitJob Linear field resolution', () => {
   const cycleFields = { cycleName: 'Cycle 1', cycleNumber: '1', cycleStart: 1000, cycleEnd: 2000 }
   function arrange(linearFields: object) {

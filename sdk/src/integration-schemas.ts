@@ -155,6 +155,7 @@ export const IMPORT_SOURCES = [
   'csv',
   'jira-csv',
   'jira-json',
+  'linear-csv',
   'trello-json',
   'asana-csv',
   'zoho-csv',
@@ -197,7 +198,17 @@ export interface CreateImportJobInput {
   source: ImportSource
   projectId?: string | null
   filename?: string | null
+  /** Linear workspace slug; builds https://linear.app/<slug>/issue/<ID> for CSV rows. */
+  linearWorkspaceSlug?: string | null
   content: string
+}
+
+export interface StartLinearImportInput {
+  /** Read-only Linear API key or OAuth token. Never returned by the API. */
+  token: string
+  tokenType?: 'api-key' | 'oauth'
+  projectId?: string | null
+  linearWorkspaceSlug?: string | null
 }
 
 export interface StartGitHubImportInput {

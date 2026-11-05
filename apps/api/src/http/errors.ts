@@ -963,6 +963,14 @@ export const PROJECTS_ERRORS = {
     message: 'The import job is not ready for that operation.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/linear-unavailable': {
+    message: 'Linear could not be reached or returned an unexpected response.',
+    httpStatus: 502 as HttpStatusCode,
+  },
+  'projects/linear-unauthorized': {
+    message: 'Linear rejected the API key or token.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/import-too-large': {
     message: 'The import payload exceeds the 5 MB limit.',
     httpStatus: 413 as HttpStatusCode,

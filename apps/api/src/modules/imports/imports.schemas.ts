@@ -9,6 +9,13 @@ export const createImportJobBodySchema = z.strictObject({
   projectId: z.string().trim().min(1).nullable().optional(),
   repositoryId: z.string().trim().min(1).nullable().optional(),
   filename: z.string().trim().max(255).nullable().optional(),
+  /** Linear workspace URL slug, used to build issue URLs for CSV rows. */
+  linearWorkspaceSlug: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+    .nullable()
+    .optional(),
   content: z.string().min(1),
 })
 
@@ -34,3 +41,18 @@ export const startGitHubImportBodySchema = z.strictObject({
 })
 
 export type StartGitHubImportBody = z.infer<typeof startGitHubImportBodySchema>
+
+export const startLinearImportBodySchema = z.strictObject({
+  /** Read-only Linear API key or OAuth access token. Sealed before storage. */
+  token: z.string().trim().min(8).max(512),
+  tokenType: z.enum(['api-key', 'oauth']).default('api-key'),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  linearWorkspaceSlug: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+    .nullable()
+    .optional(),
+})
+
+export type StartLinearImportBody = z.infer<typeof startLinearImportBodySchema>
