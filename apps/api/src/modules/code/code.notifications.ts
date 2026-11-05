@@ -35,7 +35,20 @@ const label = (c: Connection, pr: NotifiablePullRequest) =>
 
 async function emit(tenantId: string, notices: Notice[]) {
   const seen = new Set<string>()
+  const enabled = new Map<string, Set<string>>()
+  for (const kind of new Set(notices.map((n) => n.kind)))
+    enabled.set(
+      kind,
+      new Set(
+        await automation.filterEnabledRecipients(
+          tenantId,
+          kind,
+          notices.filter((n) => n.kind === kind).map((n) => n.userId)
+        )
+      )
+    )
   for (const n of notices) {
+    if (!enabled.get(n.kind)?.has(n.userId)) continue
     const dedupeKey = `${tenantId}:${n.key}:${n.userId}`
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
@@ -47,6 +60,7 @@ async function emit(tenantId: string, notices: Notice[]) {
         subjectType: n.subjectType,
         subjectId: n.subjectId,
         dedupeKey,
+        preferenceChecked: true,
       })
     } catch (error) {
       // An Inbox failure must never fail webhook processing.

@@ -39,6 +39,8 @@ const {
 
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../automation.repository.js', () => repository)
+const prefs = vi.hoisted(() => ({ findUsersDisabling: vi.fn() }))
+vi.mock('../notification-preferences.repository.js', () => prefs)
 vi.mock('../../../platform/secure-field.js', () => secureField)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../projects/index.js', () => projects)
@@ -552,5 +554,25 @@ describe('appendOutboxEvent', () => {
       client,
       expect.objectContaining({ causationDepth: 2 })
     )
+  })
+})
+
+describe('createNotificationRecord preferences', () => {
+  const input = { userId: 'usr_ada', kind: 'mention', title: 'Hi' }
+
+  it('creates the Inbox item when the kind is enabled', async () => {
+    prefs.findUsersDisabling.mockResolvedValue([])
+    repository.createNotification.mockResolvedValue({ id: 'ntf_1' })
+    expect(await service.createNotificationRecord('ten_1', input)).toEqual({
+      id: 'ntf_1',
+    })
+    expect(repository.createNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips the Inbox item when the user disabled the kind', async () => {
+    repository.createNotification.mockClear()
+    prefs.findUsersDisabling.mockResolvedValue(['usr_ada'])
+    expect(await service.createNotificationRecord('ten_1', input)).toBeNull()
+    expect(repository.createNotification).not.toHaveBeenCalled()
   })
 })

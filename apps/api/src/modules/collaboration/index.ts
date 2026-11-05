@@ -14,6 +14,9 @@ export {
   list,
   mentionedUserIds,
   notifyMentionedUsers,
+  subscribe,
+  subscriptionStatus,
+  unsubscribe as unsubscribeSelf,
   unfollow,
   type PaginatedFollowers,
 } from './followers.service.js'

@@ -125,3 +125,22 @@ export async function upsertTenantFollows(params: {
 }): Promise<void> {
   await upsertFollows(prisma, params)
 }
+
+export async function findFollow(
+  tenantId: string,
+  subjectType: string,
+  subjectId: string,
+  userId: string
+): Promise<{ unsubscribed: boolean } | null> {
+  return prisma.follower.findUnique({
+    where: {
+      tenantId_subjectType_subjectId_userId: {
+        tenantId,
+        subjectType,
+        subjectId,
+        userId,
+      },
+    },
+    select: { unsubscribed: true },
+  })
+}

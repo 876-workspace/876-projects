@@ -8,7 +8,11 @@ import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import * as repository from './followers.repository.js'
 import type { FollowClient, FollowSeed } from './followers.repository.js'
-import type { FollowBody, ListFollowersQuery } from './followers.schemas.js'
+import type {
+  FollowBody,
+  ListFollowersQuery,
+  SubscriptionSubject,
+} from './followers.schemas.js'
 import {
   serializeFollower,
   type SerializedFollower,
@@ -156,9 +160,15 @@ export async function notifyMentionedUsers(params: {
   subjectId: string
   title: string
 }): Promise<void> {
-  for (const userId of params.userIds) {
+  const recipients = await automation.filterEnabledRecipients(
+    params.tenantId,
+    'mention',
+    params.userIds
+  )
+  for (const userId of recipients) {
     await automation.createNotificationRecord(params.tenantId, {
       userId,
+      preferenceChecked: true,
       kind: 'mention',
       title: params.title,
       subjectType: params.subjectType,
@@ -190,4 +200,138 @@ export async function ensureFollowsForTenant(
     follows: wanted,
     createdAt: now(),
   })
+}
+
+/** Read authorization owned by the Issues module (Team access), supplied by the caller. */
+export type IssueReadAccess = (issueId: string) => Promise<boolean>
+
+export type SerializedSubscription = {
+  object: 'projects.subscription'
+  subjectType: SubscriptionSubject['subjectType']
+  subjectId: string
+  userId: string
+  subscribed: boolean
+  /** True when the user explicitly unsubscribed; automatic follows respect it. */
+  optedOut: boolean
+}
+
+async function resolveReadableSubject(
+  tenantId: string,
+  subject: SubscriptionSubject,
+  canReadIssue: IssueReadAccess
+): Promise<{ id: string; error: null } | { id: null; error: ProjectsError }> {
+  const resolved = await resolveSubject(
+    tenantId,
+    subject.subjectType,
+    subject.subjectId
+  )
+  if (resolved.error) return resolved
+  if (
+    subject.subjectType === 'work-item' &&
+    !(await canReadIssue(resolved.id))
+  )
+    return { id: null, error: getError('projects/issue-not-found') }
+  return resolved
+}
+
+async function withReadableSubject<T>(
+  organizationId: string,
+  subject: SubscriptionSubject,
+  canReadIssue: IssueReadAccess,
+  run: (tenantId: string, subjectId: string) => Promise<T>
+): Promise<ServiceResult<T>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const resolved = await resolveReadableSubject(tenant.id, subject, canReadIssue)
+  if (resolved.error) return { data: null, error: resolved.error }
+  return { data: await run(tenant.id, resolved.id), error: null }
+}
+
+function subscription(
+  subject: SubscriptionSubject,
+  subjectId: string,
+  userId: string,
+  row: { unsubscribed: boolean } | null
+): SerializedSubscription {
+  return {
+    object: 'projects.subscription',
+    subjectType: subject.subjectType,
+    subjectId,
+    userId,
+    subscribed: row !== null && !row.unsubscribed,
+    optedOut: row?.unsubscribed === true,
+  }
+}
+
+export function subscriptionStatus(
+  organizationId: string,
+  subject: SubscriptionSubject,
+  userId: string,
+  canReadIssue: IssueReadAccess
+) {
+  return withReadableSubject(
+    organizationId,
+    subject,
+    canReadIssue,
+    async (tenantId, subjectId) =>
+      subscription(
+        subject,
+        subjectId,
+        userId,
+        await repository.findFollow(
+          tenantId,
+          subject.subjectType,
+          subjectId,
+          userId
+        )
+      )
+  )
+}
+
+export function subscribe(
+  organizationId: string,
+  subject: SubscriptionSubject,
+  userId: string,
+  canReadIssue: IssueReadAccess
+) {
+  return withReadableSubject(
+    organizationId,
+    subject,
+    canReadIssue,
+    async (tenantId, subjectId) => {
+      await repository.followOne(tenantId, {
+        id: generateId('follower'),
+        subjectType: subject.subjectType,
+        subjectId,
+        userId,
+        createdAt: now(),
+      })
+      return subscription(subject, subjectId, userId, { unsubscribed: false })
+    }
+  )
+}
+
+export function unsubscribe(
+  organizationId: string,
+  subject: SubscriptionSubject,
+  userId: string,
+  canReadIssue: IssueReadAccess
+) {
+  return withReadableSubject(
+    organizationId,
+    subject,
+    canReadIssue,
+    async (tenantId, subjectId) => {
+      await repository.removeFollow(
+        tenantId,
+        subject.subjectType,
+        subjectId,
+        userId,
+        generateId('follower'),
+        now()
+      )
+      return subscription(subject, subjectId, userId, { unsubscribed: true })
+    }
+  )
 }

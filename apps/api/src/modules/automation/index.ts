@@ -7,3 +7,9 @@ export * from './automation.serializers.js'
 export * from './webhook.js'
 export * from './automation.development.js'
 export * from './safe-regex.js'
+export * from './notification-preferences.schemas.js'
+export {
+  filterEnabledRecipients,
+  isNotificationEnabled,
+  type SerializedNotificationPreferences,
+} from './notification-preferences.service.js'

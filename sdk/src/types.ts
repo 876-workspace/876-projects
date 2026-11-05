@@ -3475,6 +3475,50 @@ export const unfollowResultSchema = z.object({
 })
 export type UnfollowResult = z.infer<typeof unfollowResultSchema>
 
+export type SubscriptionSubjectType = 'project' | 'work-item'
+
+export interface SubscriptionSubject {
+  subjectType: SubscriptionSubjectType
+  subjectId: string
+}
+
+export const subscriptionSchema = z.object({
+  object: z.literal('projects.subscription'),
+  subjectType: z.enum(['project', 'work-item']),
+  subjectId: z.string(),
+  userId: z.string(),
+  subscribed: z.boolean(),
+  optedOut: z.boolean(),
+})
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'client-grant-invite',
+  'code.review-requested',
+  'code.changes-requested',
+  'code.checks-failed',
+  'code.merged',
+  'code.integration-disconnected',
+  'update_reminder',
+  'github_sync_conflict',
+  'automation',
+] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+export const notificationPreferencesSchema = z.object({
+  object: z.literal('projects.notification-preferences'),
+  userId: z.string(),
+  kinds: z.array(z.object({ kind: z.string(), enabled: z.boolean() })),
+})
+export type NotificationPreferences = z.infer<
+  typeof notificationPreferencesSchema
+>
+
+export interface UpdateNotificationPreferencesInput {
+  kinds: Partial<Record<NotificationKind, boolean>>
+}
+
 export interface ListActivityQuery {
   limit?: number
   cursor?: string

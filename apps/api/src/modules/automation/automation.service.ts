@@ -17,6 +17,7 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './automation.repository.js'
+import { isNotificationEnabled } from './notification-preferences.service.js'
 import type { OutboxWriter } from './automation.repository.js'
 import {
   serializeAutomationRule,
@@ -476,8 +477,15 @@ export async function createNotificationRecord(
     subjectType?: string | null
     subjectId?: string | null
     dedupeKey?: string | null
+    /** Set when the caller already filtered recipients with `filterEnabledRecipients`. */
+    preferenceChecked?: boolean
   }
-): Promise<NotificationRow> {
+): Promise<NotificationRow | null> {
+  if (
+    !input.preferenceChecked &&
+    !(await isNotificationEnabled(tenantId, input.userId, input.kind))
+  )
+    return null
   return repository.createNotification({
     id: generateId('notification'),
     tenantId,

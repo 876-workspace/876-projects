@@ -1,0 +1,15 @@
+// Per user per tenant Inbox preferences. A row lists the Notification kinds the
+// user switched off; no row (or an unlisted kind) means enabled.
+
+model NotificationPreference {
+  id            String   @id
+  tenantId      String   @map("tenant_id")
+  userId        String   @map("user_id")
+  disabledKinds String[] @map("disabled_kinds")
+  updatedAt     BigInt   @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId], map: "projects_notification_preferences_user_key")
+  @@map("projects_notification_preferences")
+}

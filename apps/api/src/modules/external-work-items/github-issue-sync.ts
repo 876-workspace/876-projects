@@ -14,6 +14,7 @@ import type {
   ExternalIssueProvider,
 } from '../../types/external-issue-provider.js'
 import { resolveUserByGitHubId } from '../development-links/index.js'
+import * as automation from '../automation/index.js'
 import * as comments from '../comments/index.js'
 import * as issuesApi from '../issues/index.js'
 import * as labels from '../labels/index.js'
@@ -631,7 +632,14 @@ export async function syncIssueInbound(
       )
       const notifyUser =
         internalIssue.assigneeUserId ?? internalIssue.creatorUserId
-      if (notifyUser) {
+      if (
+        notifyUser &&
+        (await automation.isNotificationEnabled(
+          link.tenantId,
+          notifyUser,
+          'github_sync_conflict'
+        ))
+      ) {
         try {
           await prisma.notification.create({
             data: {

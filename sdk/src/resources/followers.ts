@@ -3,6 +3,8 @@ import type { Runtime } from '../runtime.js'
 import {
   followerListSchema,
   followerSchema,
+  subscriptionSchema,
+  type SubscriptionSubject,
   unfollowResultSchema,
   type FollowInput,
   type ListFollowersQuery,
@@ -29,6 +31,13 @@ function toUnfollowQueryString(params: UnfollowInput): string {
   search.set('subjectType', params.subjectType)
   search.set('subjectId', params.subjectId)
   search.set('userId', params.userId)
+  return `?${search.toString()}`
+}
+
+function subjectQuery(subject: SubscriptionSubject): string {
+  const search = new URLSearchParams()
+  search.set('subjectType', subject.subjectType)
+  search.set('subjectId', subject.subjectId)
   return `?${search.toString()}`
 }
 
@@ -63,6 +72,55 @@ export function createFollowersResource(runtime: Runtime) {
           signal: options.signal,
         },
         followerSchema
+      )
+    },
+    /** The acting user's subscription to an Issue or Project. */
+    subscription(
+      organizationId: string,
+      subject: SubscriptionSubject,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/subscription${subjectQuery(subject)}`,
+          signal: options.signal,
+        },
+        subscriptionSchema
+      )
+    },
+    /** Subscribes the acting user; clears an earlier explicit opt-out. */
+    subscribe(
+      organizationId: string,
+      subject: SubscriptionSubject,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${root(organizationId)}/subscription`,
+          body: subject,
+          signal: options.signal,
+        },
+        subscriptionSchema
+      )
+    },
+    /** Unsubscribes the acting user; the opt-out sticks against automatic follows. */
+    unsubscribe(
+      organizationId: string,
+      subject: SubscriptionSubject,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'DELETE',
+          path: `${root(organizationId)}/subscription${subjectQuery(subject)}`,
+          signal: options.signal,
+        },
+        subscriptionSchema
       )
     },
     unfollow(
