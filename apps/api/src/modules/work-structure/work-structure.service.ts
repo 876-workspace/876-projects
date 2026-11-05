@@ -232,6 +232,15 @@ export async function listWorkflowStates(
   }
 }
 
+/** Team-owned states when the Team customized its workflow, else the tenant defaults. */
+export async function listEffectiveWorkflowStates(tenantId: string, teamId?: string | null) {
+  if (teamId) {
+    const states = await repository.listWorkflowStates(tenantId, teamId)
+    if (states.length) return states
+  }
+  return repository.listWorkflowStates(tenantId)
+}
+
 export async function resolveWorkflowStateByKey(tenantId: string, key: string, teamId?: string | null) {
   if (teamId) {
     const states = await repository.listWorkflowStates(tenantId, teamId)

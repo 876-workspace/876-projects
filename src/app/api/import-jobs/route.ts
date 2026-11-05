@@ -60,6 +60,9 @@ export async function POST(request: NextRequest) {
     ...(parsed.data.filename !== undefined
       ? { filename: parsed.data.filename }
       : {}),
+    ...(parsed.data.linearWorkspaceSlug !== undefined
+      ? { linearWorkspaceSlug: parsed.data.linearWorkspaceSlug }
+      : {}),
     content: parsed.data.content,
   })
   if (result.error || !result.data)

@@ -18,7 +18,11 @@ import {
   type PreviewRow,
   type SerializedImportJob,
 } from './imports.serializers.js'
-import { buildPreviewRows, importRowExternalRef } from './imports.service.js'
+import {
+  buildPreviewRows,
+  importRowExternalRef,
+  summarizeLinearUnmatched,
+} from './imports.service.js'
 import { normalizeStatus, parseUnixDate } from './mappers/normalize.js'
 
 const log = getLogger('linear-import')
@@ -342,7 +346,7 @@ export async function startLinearImport(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  return advanceFetch(tenant.id, job)
+  return advanceFetch(organizationId, tenant.id, job)
 }
 
 /** Continues a fetching or paused job; inside the rate-limit window it is a no-op. */
@@ -365,7 +369,7 @@ export async function resumeLinearImport(
     Number(job.pausedUntil) > nowUnixSeconds()
   )
     return { data: serializeImportJob(job), error: null }
-  return advanceFetch(tenant.id, job)
+  return advanceFetch(organizationId, tenant.id, job)
 }
 
 async function failJob(
@@ -382,6 +386,7 @@ async function failJob(
 }
 
 async function advanceFetch(
+  organizationId: string,
   tenantId: string,
   initial: ImportJobRow
 ): Promise<ServiceResult<SerializedImportJob>> {
@@ -485,6 +490,23 @@ async function advanceFetch(
       notes.push(
         `Fetched from Linear: ${LINEAR_PHASES.map((name) => `${counts[name] ?? 0} ${name}`).join(', ')}.`
       )
+    let unmatched: Awaited<ReturnType<typeof summarizeLinearUnmatched>> | null =
+      null
+    if (allDone) {
+      unmatched = await summarizeLinearUnmatched(organizationId, tenantId, [
+        ...existing,
+        ...fresh,
+      ])
+      for (const [label, entries] of [
+        ['Team', unmatched.teams],
+        ['workflow state', unmatched.states],
+        ['person', unmatched.people],
+      ] as const)
+        for (const entry of entries)
+          notes.push(
+            `Unmatched ${label} '${entry.value}': ${entry.count} row(s).`
+          )
+    }
     const startIndex = existing.length
     const previewRows = buildPreviewRows(fresh, startIndex, job.projectId)
     const timestamp = toDbUnixSeconds(nowUnixSeconds())
@@ -505,6 +527,7 @@ async function advanceFetch(
         preview: {
           rows: [...previous.rows, ...previewRows],
           notes: [...new Set(notes)],
+          ...(unmatched ? { unmatched } : {}),
         },
         unmappedFields: [],
         rows: fresh.map((row, offset) => ({

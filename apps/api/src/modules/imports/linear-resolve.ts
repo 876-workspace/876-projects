@@ -1,5 +1,5 @@
-import { prisma } from '../../db/index.js'
 import { z } from 'zod'
+import * as workStructure from '../work-structure/index.js'
 import { coreTeamGet } from '../../platform/team-identity.js'
 import { isWorkspaceMember } from '../../platform/workspace-membership.js'
 
@@ -66,15 +66,19 @@ export function linearStateCategory(name: string): string | null {
   return null
 }
 
-/** State names first (name or key), then the state type, within the tenant's workflow states. */
+/**
+ * State names first (name or key), then the state type, within the issue's Team
+ * states (Team-owned when customized, else tenant defaults).
+ */
 export async function resolveLinearWorkflowState(
   tenantId: string,
-  stateName: string
+  stateName: string,
+  teamId?: string | null
 ): Promise<{ key: string; matchedBy: 'name' | 'type' } | null> {
-  const states = await prisma.workflowState.findMany({
-    where: { tenantId, archivedAt: null },
-    orderBy: [{ position: 'asc' }, { key: 'asc' }],
-  })
+  const states = await workStructure.listEffectiveWorkflowStates(
+    tenantId,
+    teamId
+  )
   const wanted = stateName.trim().toLowerCase()
   const byName = states.find(
     (state) =>

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
-  prisma: { workflowState: { findMany: vi.fn() } },
+  listEffective: vi.fn(),
   coreTeamGet: vi.fn(),
   isWorkspaceMember: vi.fn(),
 }))
 
-vi.mock('../../../db/index.js', () => ({ prisma: h.prisma }))
+vi.mock('../../work-structure/index.js', () => ({
+  listEffectiveWorkflowStates: h.listEffective,
+}))
 vi.mock('../../../platform/team-identity.js', async (original) => ({
   ...(await original<object>()),
   coreTeamGet: h.coreTeamGet,
@@ -94,7 +96,7 @@ describe('resolveLinearWorkflowState', () => {
     { key: 'doing', name: 'Doing', category: 'started' },
     { key: 'ready-for-qa', name: 'Ready for QA', category: 'started' },
   ]
-  beforeEach(() => h.prisma.workflowState.findMany.mockResolvedValue(states))
+  beforeEach(() => h.listEffective.mockResolvedValue(states))
 
   it('matches by name before type', async () => {
     expect(await resolveLinearWorkflowState('ten_1', 'doing')).toEqual({
@@ -117,11 +119,19 @@ describe('resolveLinearWorkflowState', () => {
     })
   })
 
-  it('returns null when nothing matches and scopes the query to the tenant', async () => {
+  it('returns null when nothing matches', async () => {
     expect(await resolveLinearWorkflowState('ten_1', 'Zzz')).toBeNull()
     expect(await resolveLinearWorkflowState('ten_1', 'Done')).toBeNull()
-    expect(h.prisma.workflowState.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { tenantId: 'ten_1', archivedAt: null } })
-    )
+  })
+
+  it('resolves within the issue Team states via the work-structure rule', async () => {
+    h.listEffective.mockResolvedValueOnce([
+      { key: 'qa', name: 'QA', category: 'started' },
+    ])
+    expect(await resolveLinearWorkflowState('ten_1', 'In Review', 'team_1')).toEqual({
+      key: 'qa',
+      matchedBy: 'type',
+    })
+    expect(h.listEffective).toHaveBeenCalledWith('ten_1', 'team_1')
   })
 })

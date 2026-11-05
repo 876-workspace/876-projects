@@ -67,6 +67,11 @@ vi.mock('../imports.service.js', () => ({
       errors: [],
     })),
   importRowExternalRef: (row: any) => row.workItem?.externalRef ?? null,
+  summarizeLinearUnmatched: vi.fn(async (_org: string, _tenant: string, rows: any[]) => ({
+    teams: [{ value: 'ENG', count: rows.length }],
+    states: [],
+    people: [{ value: 'ann@x.io', count: rows.length }],
+  })),
 }))
 vi.mock('../../../platform/logger.js', () => {
   const sink = (...args: unknown[]) => h.logs.push(args)
@@ -175,7 +180,13 @@ describe('Linear import fetch', () => {
     expect(done.data?.fetchStatus).toBe('complete')
     expect(done.data?.rowCount).toBe(2)
     expect(h.state.job!.fetchCursor).toBeNull()
-    expect(done.data?.notes.at(-1)).toContain('2 issues')
+    expect(done.data?.notes.join('\n')).toContain('2 issues')
+    expect((h.state.job!.preview as any).unmatched).toEqual({
+      teams: [{ value: 'ENG', count: 2 }],
+      states: [],
+      people: [{ value: 'ann@x.io', count: 2 }],
+    })
+    expect(done.data?.notes).toContain("Unmatched Team 'ENG': 2 row(s).")
     const rows = (h.state.job!.bundle as any).rows
     expect(rows[1].workItem).toMatchObject({
       title: 'Issue 2',

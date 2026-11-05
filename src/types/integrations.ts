@@ -83,6 +83,7 @@ export const importSourceSchema = z.enum([
   'trello-json',
   'asana-csv',
   'zoho-csv',
+  'linear-csv',
 ])
 
 export type ImportSourceInput = z.infer<typeof importSourceSchema>
@@ -95,6 +96,7 @@ export const createImportJobInputSchema = z.strictObject({
   source: importSourceSchema,
   projectId: z.string().trim().min(1).nullable().optional(),
   filename: z.string().trim().max(255).nullable().optional(),
+  linearWorkspaceSlug: z.string().trim().min(1).max(100).nullable().optional(),
   content: z.string().min(1).refine(withinImportLimit, {
     message: 'Import files must be 5 MB or smaller.',
   }),
@@ -153,8 +155,24 @@ export interface ListEndpointDeliveriesParams {
 
 export interface CreateImportJobParams {
   source:
-    'csv' | 'jira-csv' | 'jira-json' | 'trello-json' | 'asana-csv' | 'zoho-csv'
+    | 'csv'
+    | 'jira-csv'
+    | 'jira-json'
+    | 'trello-json'
+    | 'asana-csv'
+    | 'zoho-csv'
+    | 'linear-csv'
   projectId?: string | null
   filename?: string | null
+  linearWorkspaceSlug?: string | null
   content: string
 }
+
+export const startLinearImportInputSchema = z.strictObject({
+  token: z.string().trim().min(1).max(500),
+  tokenType: z.enum(['api-key', 'oauth']).optional(),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  linearWorkspaceSlug: z.string().trim().min(1).max(100).nullable().optional(),
+})
+
+export type StartLinearImportBody = z.infer<typeof startLinearImportInputSchema>

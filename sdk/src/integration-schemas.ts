@@ -99,6 +99,15 @@ export const importJobSchema = z.object({
   notes: z.array(z.string()),
   fetchStatus: z.string().nullable().optional(),
   pausedUntil: z.number().nullable().optional(),
+  /** Linear imports: Teams, states and people with no match, with row counts. */
+  unmatched: z
+    .object({
+      teams: z.array(z.object({ value: z.string(), count: z.number() })),
+      states: z.array(z.object({ value: z.string(), count: z.number() })),
+      people: z.array(z.object({ value: z.string(), count: z.number() })),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })

@@ -19,6 +19,7 @@ import type {
   CreateImportJobParams,
   CreateIntegrationClientParams,
   CreateWebhookEndpointParams,
+  StartLinearImportBody,
   ListEndpointDeliveriesParams,
   UpdateWebhookEndpointParams,
 } from '@/types/integrations'
@@ -109,6 +110,18 @@ export const importJobsClient = {
   listRows(jobId: string) {
     return request<ImportJobRowList>(
       `/api/import-jobs/${encodeURIComponent(jobId)}/rows`
+    )
+  },
+  startLinear(params: StartLinearImportBody) {
+    return request<ImportJob>(
+      '/api/import-jobs/linear',
+      jsonInit('POST', params)
+    )
+  },
+  resumeLinear(jobId: string) {
+    return request<ImportJob>(
+      `/api/import-jobs/${encodeURIComponent(jobId)}/linear/resume`,
+      jsonInit('POST')
     )
   },
   commit(jobId: string) {

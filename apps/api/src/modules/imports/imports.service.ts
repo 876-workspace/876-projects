@@ -529,7 +529,7 @@ function tally(values: Array<string | null | undefined>): UnmatchedEntry[] {
 }
 
 /** Counts, per distinct value, the rows whose Team, state or person has no match. */
-async function summarizeLinearUnmatched(
+export async function summarizeLinearUnmatched(
   organizationId: string,
   tenantId: string,
   rows: ImportRowInput[]
@@ -538,18 +538,37 @@ async function summarizeLinearUnmatched(
     row.kind === 'work-item' && row.workItem.linear ? [row.workItem.linear] : []
   )
   const teams: UnmatchedEntry[] = []
+  const teamIds = new Map<string, string | null>()
   for (const entry of tally(items.map((item) => item.teamKey))) {
     const team = await prisma.team.findFirst({
       where: { tenantId, key: entry.value, status: 'active' },
       select: { id: true },
     })
+    teamIds.set(entry.value, team?.id ?? null)
     if (!team) teams.push(entry)
   }
-  const states: UnmatchedEntry[] = []
-  for (const entry of tally(items.map((item) => item.stateName))) {
-    if (!(await resolveLinearWorkflowState(tenantId, entry.value)))
-      states.push(entry)
+  const stateMatches = new Map<string, boolean>()
+  const unmatchedStates = new Map<string, number>()
+  for (const item of items) {
+    if (!item.stateName) continue
+    const teamId = item.teamKey ? (teamIds.get(item.teamKey) ?? null) : null
+    const cacheKey = `${teamId ?? ''}\u0000${item.stateName}`
+    let matched = stateMatches.get(cacheKey)
+    if (matched === undefined) {
+      matched = Boolean(
+        await resolveLinearWorkflowState(tenantId, item.stateName, teamId)
+      )
+      stateMatches.set(cacheKey, matched)
+    }
+    if (!matched)
+      unmatchedStates.set(
+        item.stateName,
+        (unmatchedStates.get(item.stateName) ?? 0) + 1
+      )
   }
+  const states: UnmatchedEntry[] = [...unmatchedStates].map(
+    ([value, count]) => ({ value, count })
+  )
   const people: UnmatchedEntry[] = []
   for (const entry of tally(
     items.flatMap((item) => [item.assignee, item.creator])
@@ -779,7 +798,8 @@ async function commitRow(
       if (linear.stateName) {
         const state = await resolveLinearWorkflowState(
           tenantId,
-          linear.stateName
+          linear.stateName,
+          teamId
         )
         if (state) linearStatus = state.key
         else

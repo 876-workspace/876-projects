@@ -9,6 +9,7 @@ import {
 import type {
   CreateImportJobInput,
   StartGitHubImportInput,
+  StartLinearImportInput,
   CreateIntegrationClientInput,
   CreateWebhookEndpointInput,
   IntegrationRequestOptions,
@@ -222,6 +223,28 @@ export const integration = {
     options: IntegrationRequestOptions = {}
   ) {
     return getIntegrationClient().importJobs.resumeGitHub(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  startLinearImport(
+    organizationId: string,
+    input: StartLinearImportInput,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.startLinear(
+      organizationId,
+      input,
+      options
+    )
+  },
+  resumeLinearImport(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.resumeLinear(
       organizationId,
       jobId,
       options
