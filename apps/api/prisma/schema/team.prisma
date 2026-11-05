@@ -31,6 +31,7 @@ model Team {
   groupBindings         TeamGroupBinding[]
   docsTeamspaceBindings DocsTeamspaceTeamBinding[]
   issues                Issue[]
+  workflowStates        WorkflowState[]
   leadInitiatives       Initiative[]
   auditEvents           TeamAuditEvent[]
 

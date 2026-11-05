@@ -13,7 +13,6 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   const { orgId } = await requireProjectsContext()
   const [
     types,
-    states,
     projectList,
     fields,
     labels,
@@ -23,7 +22,6 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
     parentIssue,
   ] = await Promise.all([
     projects.workItemTypes.list(orgId),
-    projects.workflowStates.list(orgId),
     projects.projects.list(orgId, { limit: 100 }),
     projects.customFields.list(orgId),
     projects.labels.list(orgId),
@@ -34,6 +32,9 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
       ? projects.issues.retrieve(orgId, parentRef)
       : Promise.resolve({ data: null, error: null }),
   ])
+  const states = await projects.workflowStates.list(orgId, {
+    teamId: parentIssue.data?.teamId ?? undefined,
+  })
   const projectItems = projectList.data?.data ?? []
   const defaultTypeId = (types.data?.data ?? []).find(
     (type) => type.isDefault

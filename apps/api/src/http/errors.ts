@@ -635,6 +635,22 @@ export const PROJECTS_ERRORS = {
     message: 'The workflow state could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/workflow-state-invalid-for-team': {
+    message: 'The workflow state is not available for this Team.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/team-workflow-not-customized': {
+    message: 'This Team uses the default workflow. Customize it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workflow-state-replacement-required': {
+    message: 'Choose a replacement state for the Issues in this state.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workflow-state-replacement-invalid': {
+    message: 'The replacement state must be another active state of this Team.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/workflow-state-key-taken': {
     message: 'Another workflow state already uses that key.',
     httpStatus: 409 as HttpStatusCode,

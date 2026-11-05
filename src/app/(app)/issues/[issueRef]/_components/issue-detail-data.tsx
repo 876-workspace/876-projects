@@ -76,7 +76,6 @@ export async function IssueDetailData({
   })
   const fieldsPromise = projects.customFields.list(orgId)
   const membersPromise = loadMemberLabels(orgId)
-  const statesPromise = projects.workflowStates.list(orgId)
   const issueResult = await issuePromise
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
@@ -90,6 +89,9 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
+  const statesPromise = projects.workflowStates.list(orgId, {
+    teamId: issue.teamId ?? undefined,
+  })
   const canUseDelivery = canViewDelivery && issue.projectId !== null
   if (section === 'delivery' && !canUseDelivery)
     redirect(`/issues/${encodeURIComponent(issue.identifier)}`)
