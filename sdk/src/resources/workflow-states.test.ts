@@ -137,4 +137,22 @@ describe('workflow states resource', () => {
     ])
     expect(requestMock.mock.calls[5][2]).toBe(archivedTeamWorkflowStateSchema)
   })
+
+  it('sends the actor Membership header on every Team workflow call', async () => {
+    requestMock.mockClear()
+    const opts = { actorMembershipId: 'm1' }
+    await resource.listTeamStates('o', 't', opts)
+    await resource.customizeTeam('o', 't', opts)
+    await resource.createTeamState('o', 't', { key: 'k', name: 'K', category: 'started', color: '#fff' }, opts)
+    await resource.updateTeamState('o', 't', 's', { name: 'Q' }, opts)
+    await resource.reorderTeamStates('o', 't', ['a'], opts)
+    await resource.archiveTeamState('o', 't', 's', {}, opts)
+    for (const call of requestMock.mock.calls) {
+      expect((call[1] as { headers?: unknown }).headers).toEqual({ 'x-actor-membership-id': 'm1' })
+    }
+    expect(requestMock.mock.calls).toHaveLength(6)
+    requestMock.mockClear()
+    await resource.listTeamStates('o', 't')
+    expect((requestMock.mock.calls[0][1] as { headers?: unknown }).headers).toBeUndefined()
+  })
 })
