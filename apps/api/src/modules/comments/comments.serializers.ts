@@ -1,4 +1,5 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import type { ReactionSummary } from '../reactions/reactions.serializers.js'
 
 export type CommentRow = {
   id: string
@@ -29,6 +30,7 @@ export type SerializedComment = {
   contentFormat: string
   content: unknown
   contentSchemaVersion: number | null
+  reactions: ReactionSummary[]
   createdAt: number
   updatedAt: number
 }
@@ -39,7 +41,10 @@ export type SerializedCommentTombstone = {
   deleted: true
 }
 
-export function serializeComment(row: CommentRow): SerializedComment {
+export function serializeComment(
+  row: CommentRow,
+  reactions: ReactionSummary[] = []
+): SerializedComment {
   return {
     object: 'projects.comment',
     id: row.id,
@@ -52,6 +57,7 @@ export function serializeComment(row: CommentRow): SerializedComment {
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,
     contentSchemaVersion: row.contentSchemaVersion ?? null,
+    reactions,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

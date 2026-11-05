@@ -158,7 +158,21 @@ export async function softDeleteDiscussion(
 }
 
 export async function hardDeleteDiscussion(id: string): Promise<void> {
-  await prisma.discussion.delete({ where: { id } })
+  await prisma.$transaction(async (tx) => {
+    const posts = await tx.discussionPost.findMany({
+      where: { discussionId: id },
+      select: { id: true, tenantId: true },
+    })
+    if (posts.length > 0)
+      await tx.reaction.deleteMany({
+        where: {
+          tenantId: posts[0].tenantId,
+          subjectType: 'discussion_post',
+          subjectId: { in: posts.map((post) => post.id) },
+        },
+      })
+    await tx.discussion.delete({ where: { id } })
+  })
 }
 
 export async function countPosts(discussionId: string): Promise<number> {

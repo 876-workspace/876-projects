@@ -1,0 +1,19 @@
+// Emoji reactions. Polymorphic by subjectType/subjectId (the StatusUpdate,
+// ResourcePin and Notification precedent), so there is no foreign key to the
+// subject; the owning services remove rows when a subject is deleted.
+
+model Reaction {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  subjectType String @map("subject_type") // issue_comment|status_update|status_update_comment|discussion_post
+  subjectId   String @map("subject_id")
+  emoji       String // short code (":thumbsup:") or unicode, max 32 chars
+  userId      String @map("user_id")
+  createdAt   BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, subjectType, subjectId, userId, emoji], map: "projects_reactions_subject_user_emoji_key")
+  @@index([tenantId, subjectType, subjectId], map: "projects_reactions_subject_idx")
+  @@map("projects_reactions")
+}

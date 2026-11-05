@@ -36,6 +36,12 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
   })
 )
 
+const reactionsMod = vi.hoisted(() => ({
+  summariesFor: vi.fn(async () => new Map()),
+  removeForSubjects: vi.fn(async () => undefined),
+  viewerUserId: vi.fn(() => null),
+}))
+vi.mock('../../reactions/index.js', () => reactionsMod)
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../collaboration/index.js', async () => {
@@ -459,6 +465,7 @@ describe('discussion post routes', () => {
     expect(body.data).toMatchObject({
       object: 'projects.discussion-post',
       id: 'dpt_1',
+      reactions: [],
     })
   })
 

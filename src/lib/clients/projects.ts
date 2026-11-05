@@ -140,6 +140,9 @@ export const projects = {
   get notifications() {
     return getServiceClient().notifications
   },
+  get reactions() {
+    return getServiceClient().reactions
+  },
   get followers() {
     return getServiceClient().followers
   },

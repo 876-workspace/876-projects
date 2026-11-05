@@ -5,6 +5,7 @@ model Follower {
   subjectId   String @map("subject_id")
   userId      String @map("user_id")
   createdAt   BigInt @map("created_at")
+  unsubscribed Boolean @default(false)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 

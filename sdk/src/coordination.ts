@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { createListSchema } from './list-schema.js'
 import { issueFilterSchema } from './issue-filters.js'
+import { reactionsFieldSchema } from './reactions.js'
 
 export const COORDINATION_SUBJECT_TYPES = ['project', 'initiative'] as const
 export const coordinationSubjectTypeSchema = z.enum(COORDINATION_SUBJECT_TYPES)
@@ -53,6 +54,7 @@ export const statusUpdateSchema = z.object({
   publishedByUserId: z.string().nullable(),
   revision: z.number().int(),
   editedAt: z.number().nullable(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -70,6 +72,7 @@ export const statusUpdateCommentSchema = z.object({
   content: z.unknown().nullable(),
   actor: actorSchema,
   authorUserId: z.string().nullable(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
