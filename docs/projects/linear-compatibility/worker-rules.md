@@ -22,6 +22,7 @@ after investigating.
   repository, routes, schemas, serializers, `__tests__`). Next.js (`src/`) and MCP
   (`mcp/`) are adapters. SDK resources live in `sdk/src/resources` with tests.
   New MCP tools must pass `MCP_TOOL_POLICY` and the module-boundary test.
+- Issue rows (and Issue-owned rows such as labels links and events) are written only through the Issues repository/service. Add a narrow repository function if needed; `apps/api/src/modules/issues/__tests__/issue-write-boundary.test.ts` must pass. Notification producers filter recipients with `filterEnabledRecipients`.
 - No new Core permissions or feature flags: use `projects.view` / `projects.edit`
   with `requireModules`.
 - Prisma schema lives in `apps/api/prisma/schema/*.prisma`. Put new models in a
@@ -45,6 +46,7 @@ after investigating.
 - SDK types: `pnpm --filter @876/projects typecheck`. MCP: `pnpm --filter @876/projects-mcp typecheck`.
   App types (UI issues only): `flock /tmp/876-lc.lock env NODE_OPTIONS=--max-old-space-size=5120 pnpm exec tsc --noEmit`.
 - Tests by path only: API `pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts <paths>`;
+  always include `src/modules/module-boundaries.test.ts` and `src/modules/issues/__tests__/issue-write-boundary.test.ts`;
   web `pnpm exec vitest run --config vitest.config.ts <paths>`; SDK and MCP from their package with paths.
 - DB-backed tests and migration checks: only if a local Postgres answers on
   `127.0.0.1:55438`, using a database named `lc_<issue>` that you drop afterwards.
