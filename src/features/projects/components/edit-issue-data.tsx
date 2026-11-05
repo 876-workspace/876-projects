@@ -19,7 +19,6 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   const [
     issueResult,
     types,
-    states,
     projectList,
     fields,
     labels,
@@ -30,7 +29,6 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   ] = await Promise.all([
     projects.issues.retrieve(orgId, decodedIssueRef),
     projects.workItemTypes.list(orgId),
-    projects.workflowStates.list(orgId),
     projects.projects.list(orgId, { limit: 100 }),
     projects.customFields.list(orgId),
     projects.labels.list(orgId),
@@ -53,6 +51,16 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       />
     )
 
+  const states = await projects.workflowStates.list(orgId, {
+    teamId: issueResult.data.teamId ?? undefined,
+  })
+  const teamStateResults = await Promise.all(
+    (teams.data?.data ?? []).map(async (team) => ({
+      teamId: team.id,
+      result: await projects.workflowStates.list(orgId, { teamId: team.id }),
+    }))
+  )
+
   const projectItems = projectList.data?.data ?? []
   const editingTypeId = (types.data?.data ?? []).find(
     (type) => type.key === issueResult.data.typeKey
@@ -66,12 +74,14 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   const loadError = [
     types.error,
     states.error,
+    ...teamStateResults.map(({ result }) => result.error),
     projectList.error,
     fields.error,
     labels.error,
     issueList.error,
     members.error,
     cycles.error,
+    teams.error,
     ...goalResults.map((result) => result.error),
     ...taskListResults.map((result) => result.error),
   ].find(Boolean)
@@ -105,6 +115,9 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       layout={layoutResult.data ?? null}
       workItemTypes={types.data?.data ?? []}
       workflowStates={states.data?.data ?? []}
+      workflowStatesByTeam={Object.fromEntries(
+        teamStateResults.map(({ teamId, result }) => [teamId, result.data?.data ?? []])
+      )}
       projects={projectItems}
       goals={goalResults.flatMap((result) => result.data?.data ?? [])}
       taskLists={taskListResults.flatMap((result) => result.data?.data ?? [])}

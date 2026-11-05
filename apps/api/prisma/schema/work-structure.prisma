@@ -25,6 +25,7 @@ model WorkItemType {
 model WorkflowState {
   id          String  @id
   tenantId    String  @map("tenant_id")
+  teamId      String? @map("team_id")
   key         String
   name        String
   category    String
@@ -37,10 +38,11 @@ model WorkflowState {
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team   Team?   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   issues Issue[]
 
   @@unique([id, tenantId])
-  @@unique([tenantId, key])
+  @@unique([tenantId, teamId, key])
   @@index([tenantId, category])
   @@map("projects_workflow_states")
 }

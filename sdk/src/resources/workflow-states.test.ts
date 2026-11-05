@@ -4,7 +4,11 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { workflowStateListSchema, workflowStateSchema } from '../types.js'
+import {
+  archivedTeamWorkflowStateSchema,
+  workflowStateListSchema,
+  workflowStateSchema,
+} from '../types.js'
 import { createWorkflowStatesResource } from './workflow-states.js'
 
 import { testCredential } from '../test-credential.js'
@@ -91,5 +95,46 @@ describe('workflow states resource', () => {
     const error = { code: 'projects/tenant-not-found', message: 'Missing.' }
     requestMock.mockResolvedValueOnce({ data: null, error })
     await expect(resource.list('org_1')).resolves.toEqual({ data: null, error })
+  })
+
+  it('filters workflow states by Team', async () => {
+    await resource.list('org_1', { teamId: 'team /1' })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/workflow-states?teamId=team%20%2F1',
+        signal: undefined,
+      },
+      workflowStateListSchema
+    )
+  })
+
+  it('uses the Team workflow endpoints and schemas', async () => {
+    await resource.listTeamStates('org 1', 'team/1')
+    await resource.customizeTeam('org 1', 'team/1')
+    await resource.createTeamState('org 1', 'team/1', {
+      key: 'review', name: 'Review', category: 'started', color: '#fff',
+    })
+    await resource.updateTeamState('org 1', 'team/1', 'wfs/1', { name: 'QA' })
+    await resource.reorderTeamStates('org 1', 'team/1', ['b', 'a'])
+    await resource.archiveTeamState('org 1', 'team/1', 'wfs/1', {
+      replacementStateId: 'wfs_2',
+    })
+    const base = '/v1/organizations/org%201/teams/team%2F1/workflow-states'
+    const calls = requestMock.mock.calls.map((call) => [
+      (call[1] as { method: string }).method,
+      (call[1] as { path: string }).path,
+      (call[1] as { body?: unknown }).body,
+    ])
+    expect(calls).toEqual([
+      ['GET', base, undefined],
+      ['POST', `${base}/customize`, undefined],
+      ['POST', base, { key: 'review', name: 'Review', category: 'started', color: '#fff' }],
+      ['PATCH', `${base}/wfs%2F1`, { name: 'QA' }],
+      ['POST', `${base}/reorder`, { stateIds: ['b', 'a'] }],
+      ['POST', `${base}/wfs%2F1/archive`, { replacementStateId: 'wfs_2' }],
+    ])
+    expect(requestMock.mock.calls[5][2]).toBe(archivedTeamWorkflowStateSchema)
   })
 })

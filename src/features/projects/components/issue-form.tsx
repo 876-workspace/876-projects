@@ -54,6 +54,7 @@ type MemberOption = { userId: string; label: string }
 type Props = {
   workItemTypes: WorkItemType[]
   workflowStates: WorkflowState[]
+  workflowStatesByTeam?: Record<string, WorkflowState[]>
   projects: Project[]
   teams?: SerializedTeam[]
   goals: Goal[]
@@ -213,7 +214,8 @@ function offerProjectMoveUndo(
 
 function IssueForm({
   workItemTypes,
-  workflowStates,
+  workflowStates: initialWorkflowStates,
+  workflowStatesByTeam = {},
   projects,
   teams = [],
   goals,
@@ -234,6 +236,7 @@ function IssueForm({
   const [description, setDescription] = useState(issue?.description ?? '')
   const [projectId, setProjectId] = useState(issue?.projectId ?? '')
   const [teamId, setTeamId] = useState(issue?.teamId ?? '')
+  const workflowStates = workflowStatesByTeam[teamId] ?? initialWorkflowStates
   const [typeKey, setTypeKey] = useState(
     issue?.typeKey ?? workItemTypes.find((type) => type.isDefault)?.key ?? ''
   )
@@ -241,6 +244,16 @@ function IssueForm({
   const [status, setStatus] = useState(
     issue?.status ?? workflowStates.find((state) => state.isDefault)?.key ?? ''
   )
+  function changeTeam(nextTeamId: string) {
+    const nextStates = workflowStatesByTeam[nextTeamId] ?? initialWorkflowStates
+    const currentCategory = workflowStates.find((state) => state.key === status)?.category
+    const next = nextStates.find((state) => state.key === status)
+      ?? nextStates.find((state) => state.category === currentCategory && state.isDefault)
+      ?? nextStates.find((state) => state.category === currentCategory)
+      ?? nextStates.find((state) => state.isDefault)
+    setTeamId(nextTeamId)
+    setStatus(next?.key ?? '')
+  }
   const [goalId, setGoalId] = useState(issue?.goal?.id ?? '')
   const [taskListId, setTaskListId] = useState(issue?.taskListId ?? '')
   const [cycleId, setCycleId] = useState(issue?.cycleId ?? '')
@@ -469,7 +482,10 @@ function IssueForm({
       ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
       description: system.description,
       typeKey: typeKey || issue?.typeKey,
-      status: system.status ?? issue?.status,
+      status:
+        issue && teamId !== (issue.teamId ?? '') && system.status === issue.status
+          ? undefined
+          : (system.status ?? issue?.status),
       goalId: system.goalId,
       parentIssueId: parentIssueId || null,
       ...(issue && cycleId !== (issue.cycleId ?? '')
@@ -570,7 +586,11 @@ function IssueForm({
       description: description.trim() || null,
       typeKey: typeKey || issue?.typeKey,
       workKind: workKind || null,
-      status: status || issue?.status,
+      status:
+        issue && teamId !== (issue.teamId ?? '') && status === issue.status
+          ? undefined
+          : (status || issue?.status),
+      ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
       goalId: goalId || null,
       priority,
       assigneeUserId: assigneeUserId || null,
@@ -695,7 +715,7 @@ function IssueForm({
             <ProjectsNativeSelect
               id="issue-team"
               value={teamId}
-              onChange={(event) => setTeamId(event.target.value)}
+              onChange={(event) => changeTeam(event.target.value)}
               className="w-full"
             >
               {!issue?.teamId ? (
@@ -788,6 +808,10 @@ function IssueForm({
           layout={layout}
           fields={layoutDescriptors}
           values={layoutSeed}
+          controlledValues={{ state: status }}
+          onValueChange={(key, value) => {
+            if (key === 'state' && typeof value === 'string') setStatus(value)
+          }}
         />
         <ProjectsFormRow label="Summary" htmlFor="issue-summary">
           <ProjectsInput
@@ -876,6 +900,24 @@ function IssueForm({
           ))}
         </ProjectsNativeSelect>
       </ProjectsFormRow>
+      {editing && teams.length > 0 ? (
+        <ProjectsFormRow label="Owning Team" htmlFor="issue-team">
+          <ProjectsNativeSelect
+            id="issue-team"
+            value={teamId}
+            onChange={(event) => changeTeam(event.target.value)}
+            className="w-full"
+          >
+            {!issue?.teamId ? <option value="">Leave unassigned</option> :
+              !teams.some((team) => team.id === issue.teamId) ? (
+                <option value={issue.teamId}>Current Team ({issue.teamId})</option>
+              ) : null}
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>{team.name} ({team.key})</option>
+            ))}
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+      ) : null}
       <ProjectsFormRow label="Type" htmlFor="type">
         <ProjectsNativeSelect
           id="type"

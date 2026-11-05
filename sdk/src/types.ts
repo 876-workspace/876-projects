@@ -1744,6 +1744,25 @@ export interface UpdateWorkflowStateInput {
   position?: number
 }
 
+export type CreateTeamWorkflowStateInput = CreateWorkflowStateInput
+export type UpdateTeamWorkflowStateInput = Omit<
+  UpdateWorkflowStateInput,
+  'category'
+>
+export interface ArchiveTeamWorkflowStateInput {
+  /** Required when Issues still hold the state; they move to it in one transaction. */
+  replacementStateId?: string
+}
+export const archivedTeamWorkflowStateSchema = z.object({
+  object: z.literal('projects.workflow-state'),
+  id: z.string(),
+  archived: z.literal(true),
+  movedIssueCount: z.number().int(),
+})
+export type ArchivedTeamWorkflowState = z.infer<
+  typeof archivedTeamWorkflowStateSchema
+>
+
 export interface CreateGoalInput {
   projectId: string
   key: string

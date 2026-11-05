@@ -83,6 +83,9 @@ export const createWorkflowStateBodySchema = z.strictObject({
   isDefault: z.boolean().optional(),
   position: z.number().int().optional(),
 })
+export const workflowStateListQuerySchema = z.strictObject({
+  teamId: z.string().trim().min(1).optional(),
+})
 export const updateWorkflowStateBodySchema = createWorkflowStateBodySchema
   .omit({ key: true })
   .partial()
@@ -227,3 +230,20 @@ export const goalVisibilityBodySchema = z.strictObject({
 export type GoalVisibilityBody = z.infer<
   typeof goalVisibilityBodySchema
 >
+
+export const createTeamWorkflowStateBodySchema = createWorkflowStateBodySchema
+export const updateTeamWorkflowStateBodySchema = z
+  .strictObject({
+    name: createWorkflowStateBodySchema.shape.name.optional(),
+    color: createWorkflowStateBodySchema.shape.color.optional(),
+    description: createWorkflowStateBodySchema.shape.description,
+    isDefault: z.boolean().optional(),
+    position: z.number().int().optional(),
+  })
+  .refine(nonEmptyUpdate)
+export const reorderTeamWorkflowStatesBodySchema = z.strictObject({
+  stateIds: z.array(z.string().trim().min(1)).min(1).max(100),
+})
+export const archiveTeamWorkflowStateBodySchema = z.strictObject({
+  replacementStateId: z.string().trim().min(1).optional(),
+})
