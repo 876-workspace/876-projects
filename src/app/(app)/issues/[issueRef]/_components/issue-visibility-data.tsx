@@ -1,33 +1,21 @@
-import { FollowButton } from '@/features/collaboration/components/follow-button'
+import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 
 /**
- * Personal follow action for the issue header.
- *
- * State is loaded by the parent server component and passed as plain
- * values, so this component stays synchronous: the toggle writes through
- * the permission-checked visibility route.
+ * Personal Subscribe action for the issue header. The button loads and
+ * writes the acting user's subscription through the permission-checked
+ * subscription route.
  */
 export function IssueVisibilityData({
   issueRef,
-  following,
   className,
 }: {
   issueRef: string
-  following: boolean | null
   className?: string
 }) {
-  if (following === null)
-    return (
-      <span role="alert" className={className}>
-        Could not load follow status.
-      </span>
-    )
-
   return (
-    <FollowButton
+    <SubscribeButton
       subjectType="work-item"
       subjectId={issueRef}
-      initialFollowing={following}
       className={className}
     />
   )

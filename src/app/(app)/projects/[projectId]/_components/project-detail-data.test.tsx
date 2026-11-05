@@ -63,8 +63,8 @@ vi.mock('./project-tabs.js', () => ({
   ProjectTabsData: () => <div>Project tabs</div>,
 }))
 
-vi.mock('@/features/collaboration/components/follow-data', () => ({
-  FollowData: () => <div>Follow</div>,
+vi.mock('@/features/collaboration/components/subscribe-button', () => ({
+  SubscribeButton: () => <div>Subscribe</div>,
 }))
 
 import { ProjectDetailData } from './project-detail-data.js'

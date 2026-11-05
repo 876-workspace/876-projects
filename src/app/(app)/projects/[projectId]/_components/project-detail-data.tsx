@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { isIssueStarted } from '@876/projects/issue-state'
 
-import { FollowData } from '@/features/collaboration/components/follow-data'
+import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ProjectCustomFieldsPanel } from '@/features/projects/components/project-custom-fields-panel'
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
@@ -126,12 +126,7 @@ export async function ProjectDetailData({
         blockedIssues={overview.totals.blockedIssues}
         actions={
           <>
-            <FollowData
-              orgId={orgId}
-              userId={userId}
-              subjectType="project"
-              subjectId={project.id}
-            />
+            <SubscribeButton subjectType="project" subjectId={project.id} />
             {canEdit ? <ProjectActionsMenu project={project} /> : null}
           </>
         }

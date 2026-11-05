@@ -8,6 +8,7 @@ import {
   unfollowResultSchema,
   type FollowInput,
   type ListFollowersQuery,
+  type ActorRequestOptions,
   type RequestOptions,
   type UnfollowInput,
 } from '../types.js'
@@ -32,6 +33,12 @@ function toUnfollowQueryString(params: UnfollowInput): string {
   search.set('subjectId', params.subjectId)
   search.set('userId', params.userId)
   return `?${search.toString()}`
+}
+
+function actorHeaders(options: ActorRequestOptions) {
+  return options.actorUserId
+    ? { 'x-actor-user-id': options.actorUserId }
+    : undefined
 }
 
 function subjectQuery(subject: SubscriptionSubject): string {
@@ -78,7 +85,7 @@ export function createFollowersResource(runtime: Runtime) {
     subscription(
       organizationId: string,
       subject: SubscriptionSubject,
-      options: RequestOptions = {}
+      options: ActorRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -86,6 +93,7 @@ export function createFollowersResource(runtime: Runtime) {
           method: 'GET',
           path: `${root(organizationId)}/subscription${subjectQuery(subject)}`,
           signal: options.signal,
+          headers: actorHeaders(options),
         },
         subscriptionSchema
       )
@@ -94,7 +102,7 @@ export function createFollowersResource(runtime: Runtime) {
     subscribe(
       organizationId: string,
       subject: SubscriptionSubject,
-      options: RequestOptions = {}
+      options: ActorRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -103,6 +111,7 @@ export function createFollowersResource(runtime: Runtime) {
           path: `${root(organizationId)}/subscription`,
           body: subject,
           signal: options.signal,
+          headers: actorHeaders(options),
         },
         subscriptionSchema
       )
@@ -111,7 +120,7 @@ export function createFollowersResource(runtime: Runtime) {
     unsubscribe(
       organizationId: string,
       subject: SubscriptionSubject,
-      options: RequestOptions = {}
+      options: ActorRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -119,6 +128,7 @@ export function createFollowersResource(runtime: Runtime) {
           method: 'DELETE',
           path: `${root(organizationId)}/subscription${subjectQuery(subject)}`,
           signal: options.signal,
+          headers: actorHeaders(options),
         },
         subscriptionSchema
       )

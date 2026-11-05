@@ -13,7 +13,7 @@ import { Suspense } from 'react'
 
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
-import { FollowButton } from '@/features/collaboration/components/follow-button'
+import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
 import { IssueAgentActions } from '@/features/projects/components/issue-agent-actions'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
@@ -69,12 +69,6 @@ export async function IssueDetailData({
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
-  const followPromise = projects.followers.list(orgId, {
-    subjectType: 'work-item',
-    subjectId: decodedIssueRef,
-    userId,
-    limit: 1,
-  })
   const fieldsPromise = projects.customFields.list(orgId)
   const membersPromise = loadMemberLabels(orgId)
   const statesPromise = projects.workflowStates.list(orgId)
@@ -119,7 +113,6 @@ export async function IssueDetailData({
     subIssuesResult,
     parentResult,
     statesResult,
-    followResult,
     visible,
     commentsResult,
     timelineEventsResult,
@@ -129,14 +122,10 @@ export async function IssueDetailData({
     subIssuesPromise,
     parentPromise,
     statesPromise,
-    followPromise,
     visibilityPromise,
     commentsPromise,
     timelineEventsPromise,
   ])
-  const following = followResult.data
-    ? followResult.data.data.some((follower) => follower.userId === userId)
-    : null
   const executionIds = [
     ...new Set(
       (timelineEventsResult?.data?.data ?? [])
@@ -235,7 +224,6 @@ export async function IssueDetailData({
             <>
               <IssueVisibilityData
                 issueRef={issue.identifier}
-                following={following}
                 className="hidden sm:inline-flex"
               />
               <Suspense fallback={null}>
@@ -307,15 +295,12 @@ export async function IssueDetailData({
           }
         />
         <ProjectsMenuContent align="end" className="w-64">
-          {following === null ? null : (
-            <FollowButton
-              subjectType="work-item"
-              subjectId={issue.identifier}
-              initialFollowing={following}
-              menuItem
-              className="sm:hidden"
-            />
-          )}
+          <SubscribeButton
+            subjectType="work-item"
+            subjectId={issue.identifier}
+            menuItem
+            className="sm:hidden"
+          />
           {canToggleVisibility && visible !== null ? (
             <ClientVisibleToggle
               endpoint={`/api/issues/${encodeURIComponent(issue.identifier)}/visibility`}

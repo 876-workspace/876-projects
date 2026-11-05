@@ -105,6 +105,11 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+/** Service callers attest the acting user; the API rejects a missing one. */
+export interface ActorRequestOptions extends RequestOptions {
+  actorUserId?: string
+}
+
 export const ISSUE_STATUSES = [
   'backlog',
   'todo',

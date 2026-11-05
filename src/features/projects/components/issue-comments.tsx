@@ -24,6 +24,8 @@ import { Markdown } from '@/components/ui/components/markdown'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
 
+import { ReactionBar } from '@/features/collaboration/components/reaction-bar'
+
 import {
   ProjectsDialog,
   ProjectsDialogClose,
@@ -207,6 +209,8 @@ export function IssueComments({
                     : 'Unknown member'
                 }
                 members={members}
+                userLabels={userLabels}
+                currentUserId={currentUserId}
                 onUpdateComment={onUpdateComment}
                 onDeleteComment={onDeleteComment}
                 onUpdated={replaceComment}
@@ -295,6 +299,8 @@ function CommentItem({
   canModify,
   authorLabel,
   members,
+  userLabels,
+  currentUserId,
   onUpdateComment,
   onDeleteComment,
   onUpdated,
@@ -306,6 +312,8 @@ function CommentItem({
   canModify: boolean
   authorLabel: string
   members: readonly RichDocEditorMember[]
+  userLabels: Readonly<Record<string, string>>
+  currentUserId?: string | null
   onUpdateComment?: (
     commentId: string,
     input: IssueCommentInput
@@ -550,7 +558,16 @@ function CommentItem({
           </div>
         </section>
       ) : (
-        <CommentBody comment={comment} resolveReference={resolveReference} />
+        <>
+          <CommentBody comment={comment} resolveReference={resolveReference} />
+          <ReactionBar
+            subjectType="issue_comment"
+            subjectId={comment.id}
+            reactions={comment.reactions}
+            userLabels={userLabels}
+            currentUserId={currentUserId}
+          />
+        </>
       )}
     </article>
   )

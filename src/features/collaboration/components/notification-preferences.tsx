@@ -1,0 +1,184 @@
+'use client'
+
+import { NOTIFICATION_KINDS, type NotificationKind } from '@876/projects'
+import { useCallback, useEffect, useState } from 'react'
+
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { notificationPreferencesClient } from '@/lib/client/collaboration'
+
+export const NOTIFICATION_KIND_LABELS: Record<
+  NotificationKind,
+  { name: string; description: string }
+> = {
+  mention: {
+    name: 'Mentions',
+    description: 'Someone mentions you in a comment, update or post.',
+  },
+  'client-grant-invite': {
+    name: 'Client access invitations',
+    description: 'You are invited to a client portal.',
+  },
+  'code.review-requested': {
+    name: 'Review requested',
+    description: 'Your review is requested on a pull request.',
+  },
+  'code.changes-requested': {
+    name: 'Changes requested',
+    description: 'A reviewer requests changes on your pull request.',
+  },
+  'code.checks-failed': {
+    name: 'Checks failed',
+    description: 'Checks fail on your pull request.',
+  },
+  'code.merged': {
+    name: 'Pull request merged',
+    description: 'A pull request you follow is merged.',
+  },
+  'code.integration-disconnected': {
+    name: 'Code integration disconnected',
+    description: 'A connected code integration stops working.',
+  },
+  update_reminder: {
+    name: 'Update reminders',
+    description: 'A Status Update is due.',
+  },
+  github_sync_conflict: {
+    name: 'GitHub sync conflicts',
+    description: 'A GitHub issue sync needs your attention.',
+  },
+  automation: {
+    name: 'Automation',
+    description: 'An automation rule notifies you.',
+  },
+}
+
+type State =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; enabled: Record<string, boolean> }
+
+/**
+ * One labelled switch per Inbox notification kind. Each change saves
+ * immediately and rolls back with a message if the service rejects it.
+ */
+export function NotificationPreferences() {
+  const [state, setState] = useState<State>({ status: 'loading' })
+  const [saving, setSaving] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setState({ status: 'loading' })
+    const result = await notificationPreferencesClient.get()
+    if (result.error || !result.data) {
+      setState({
+        status: 'error',
+        message:
+          result.error?.message ?? 'Notification preferences could not be loaded.',
+      })
+      return
+    }
+    setState({
+      status: 'ready',
+      enabled: Object.fromEntries(
+        result.data.kinds.map((item) => [item.kind, item.enabled])
+      ),
+    })
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  async function change(kind: NotificationKind, enabled: boolean) {
+    if (state.status !== 'ready' || saving) return
+    const previous = state.enabled
+    setState({ status: 'ready', enabled: { ...previous, [kind]: enabled } })
+    setSaving(kind)
+    setError(null)
+    setSaved(null)
+    const result = await notificationPreferencesClient.update({
+      [kind]: enabled,
+    })
+    setSaving(null)
+    if (result.error || !result.data) {
+      setState({ status: 'ready', enabled: previous })
+      setError(
+        result.error?.message ?? 'Notification preferences could not be saved.'
+      )
+      return
+    }
+    setState({
+      status: 'ready',
+      enabled: Object.fromEntries(
+        result.data.kinds.map((item) => [item.kind, item.enabled])
+      ),
+    })
+    setSaved(`${NOTIFICATION_KIND_LABELS[kind].name} saved.`)
+  }
+
+  if (state.status === 'loading')
+    return (
+      <p role="status" className="text-fg-muted text-small">
+        Loading notification preferences…
+      </p>
+    )
+
+  if (state.status === 'error')
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <ProjectsNotice
+          title="Preferences could not be loaded"
+          description={state.message}
+        />
+        <ProjectsButton variant="secondary" onClick={() => void load()}>
+          Try again
+        </ProjectsButton>
+      </div>
+    )
+
+  return (
+    <section aria-label="Notification preferences" className="flex flex-col gap-3">
+      <ul className="divide-line divide-y">
+        {NOTIFICATION_KINDS.map((kind) => {
+          const label = NOTIFICATION_KIND_LABELS[kind]
+          const enabled = state.enabled[kind] ?? true
+          return (
+            <li key={kind} className="flex items-center justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <p id={`pref-${kind}`} className="text-fg text-small font-medium">
+                  {label.name}
+                </p>
+                <p id={`pref-${kind}-hint`} className="text-fg-muted text-caption">
+                  {label.description}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-fg-muted text-caption w-6 text-right">
+                  {enabled ? 'On' : 'Off'}
+                </span>
+                <ProjectsSwitch
+                  checked={enabled}
+                  disabled={saving !== null}
+                  aria-labelledby={`pref-${kind}`}
+                  aria-describedby={`pref-${kind}-hint`}
+                  onCheckedChange={(next) => void change(kind, next)}
+                />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {error ? (
+        <p role="alert" className="text-bad text-small">
+          {error}
+        </p>
+      ) : null}
+      <p role="status" className="text-fg-muted text-caption">
+        {saving ? 'Saving…' : (saved ?? '')}
+      </p>
+    </section>
+  )
+}
