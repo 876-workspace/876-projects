@@ -20,6 +20,7 @@ import { mapDiscussionPost } from '../mappers.js'
 import { stripMentionTokens } from '../mentions.js'
 import { PostReplyBody } from './post-body.js'
 import { createReferenceResolver } from '@/lib/client/references'
+import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
 
 type Scope = {
@@ -581,6 +582,13 @@ export function PostThread({
               <PostReplyBody
                 post={mapDiscussionPost(reply, scope.labels)}
                 resolve={resolve}
+              />
+              <ReactionBar
+                subjectType="discussion_post"
+                subjectId={reply.id}
+                reactions={reply.reactions}
+                userLabels={scope.labels}
+                currentUserId={scope.userId}
               />
             </div>
           </article>

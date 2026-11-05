@@ -12,13 +12,17 @@ const {
   projectsMod: { resolveProject: vi.fn() },
   issuesMod: { resolveIssue: vi.fn() },
   workStructureMod: { resolveGoalById: vi.fn() },
-  automationMod: { createNotificationRecord: vi.fn() },
+  automationMod: {
+    createNotificationRecord: vi.fn(),
+    filterEnabledRecipients: vi.fn(),
+  },
   repository: {
     upsertFollows: vi.fn(),
     upsertTenantFollows: vi.fn(),
     followOne: vi.fn(),
     removeFollow: vi.fn(),
     listForSubject: vi.fn(),
+    findFollow: vi.fn(),
   },
 }))
 
@@ -47,6 +51,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
+  automationMod.filterEnabledRecipients.mockImplementation(
+    async (_t: string, _k: string, ids: string[]) => ids
+  )
 })
 
 describe('followers service', () => {
@@ -88,6 +95,32 @@ describe('followers service', () => {
     expect(result.error?.code).toBe('projects/issue-not-found')
   })
 
+  it('stores the canonical issue id when following by identifier', async () => {
+    issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+    repository.followOne.mockResolvedValue({ ...followerRow, subjectType: 'work-item', subjectId: 'iss_1' })
+
+    const result = await service.follow('org_1', {
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.followOne).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ subjectId: 'iss_1' }))
+  })
+
+  it('uses the canonical issue id and user filter when listing followers', async () => {
+    issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+    repository.listForSubject.mockResolvedValue([])
+
+    const result = await service.list('org_1', {
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada', limit: 1,
+    })
+
+    expect(result).toEqual({ data: { items: [], hasMore: false, totalCount: null }, error: null })
+    expect(repository.listForSubject).toHaveBeenCalledWith(tenant.id, 'work-item', 'iss_1', {
+      limit: 1, startingAfter: undefined, userId: 'usr_ada',
+    })
+  })
+
   it('unfollows and reports whether a row was removed', async () => {
     repository.removeFollow.mockResolvedValue(true)
 
@@ -104,7 +137,9 @@ describe('followers service', () => {
       tenant.id,
       'project',
       project.id,
-      'usr_ada'
+      'usr_ada',
+      expect.any(String),
+      expect.any(BigInt)
     )
   })
 
@@ -150,5 +185,81 @@ describe('followers service', () => {
         'usr_me'
       )
     ).toEqual(['usr_ada'])
+  })
+
+  describe('subscriptions', () => {
+    const issueSubject = { subjectType: 'work-item', subjectId: 'PROJ-1' } as const
+
+    it('answers not-found for an Issue the viewer cannot read', async () => {
+      issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+      const canRead = vi.fn().mockResolvedValue(false)
+
+      for (const run of [
+        service.subscriptionStatus,
+        service.subscribe,
+        service.unsubscribe,
+      ]) {
+        const result = await run('org_1', issueSubject, 'usr_ada', canRead)
+        expect(result.data).toBeNull()
+        expect(result.error?.code).toBe('projects/issue-not-found')
+      }
+      expect(canRead).toHaveBeenCalledWith('iss_1')
+      expect(repository.followOne).not.toHaveBeenCalled()
+      expect(repository.removeFollow).not.toHaveBeenCalled()
+    })
+
+    it('subscribes and unsubscribes a readable Issue by canonical id', async () => {
+      issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+      const canRead = vi.fn().mockResolvedValue(true)
+
+      const on = await service.subscribe('org_1', issueSubject, 'usr_ada', canRead)
+      expect(on.data).toMatchObject({ subjectId: 'iss_1', subscribed: true, optedOut: false })
+      expect(repository.followOne).toHaveBeenCalledWith(
+        tenant.id,
+        expect.objectContaining({ subjectId: 'iss_1', userId: 'usr_ada' })
+      )
+
+      const off = await service.unsubscribe('org_1', issueSubject, 'usr_ada', canRead)
+      expect(off.data).toMatchObject({ subscribed: false, optedOut: true })
+    })
+
+    it('reports status including an explicit opt-out for a Project', async () => {
+      const canRead = vi.fn()
+      repository.findFollow.mockResolvedValue({ unsubscribed: true })
+      const result = await service.subscriptionStatus(
+        'org_1',
+        { subjectType: 'project', subjectId: project.id },
+        'usr_ada',
+        canRead
+      )
+      expect(result.data).toMatchObject({ subscribed: false, optedOut: true })
+      expect(canRead).not.toHaveBeenCalled()
+
+      repository.findFollow.mockResolvedValue(null)
+      const none = await service.subscriptionStatus(
+        'org_1',
+        { subjectType: 'project', subjectId: project.id },
+        'usr_ada',
+        canRead
+      )
+      expect(none.data).toMatchObject({ subscribed: false, optedOut: false })
+    })
+  })
+
+  it('skips mention notifications for users who disabled them', async () => {
+    automationMod.filterEnabledRecipients.mockResolvedValue(['usr_bob'])
+    await service.notifyMentionedUsers({
+      tenantId: tenant.id,
+      userIds: ['usr_ada', 'usr_bob'],
+      subjectType: 'work-item',
+      subjectId: 'iss_1',
+      title: 'Mentioned',
+    })
+    expect(automationMod.filterEnabledRecipients).toHaveBeenCalledTimes(1)
+    expect(automationMod.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(automationMod.createNotificationRecord).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ userId: 'usr_bob', preferenceChecked: true })
+    )
   })
 })

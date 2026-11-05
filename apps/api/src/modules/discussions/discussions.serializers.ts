@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { postActorSchema } from '@876/projects'
+import type { ReactionSummary } from '../reactions/reactions.serializers.js'
 type PostActor = z.infer<typeof postActorSchema>
 import {
   fromDbUnixSeconds,
@@ -83,6 +84,7 @@ export type SerializedDiscussionPost = {
   content: unknown
   contentSchemaVersion: number | null
   editCount: number
+  reactions: ReactionSummary[]
   createdAt: number
   updatedAt: number
 }
@@ -137,7 +139,8 @@ export function serializeDiscussion(
 
 export function serializeDiscussionPost(
   row: DiscussionPostRow,
-  editCount = 0
+  editCount = 0,
+  reactions: ReactionSummary[] = []
 ): SerializedDiscussionPost {
   return {
     object: 'projects.discussion-post',
@@ -151,6 +154,7 @@ export function serializeDiscussionPost(
     content: (row.contentJson as unknown) ?? null,
     contentSchemaVersion: row.contentSchemaVersion ?? null,
     editCount,
+    reactions,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

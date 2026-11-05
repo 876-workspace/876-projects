@@ -62,6 +62,7 @@ import { createMetricsInternalRouter } from '../modules/metrics/index.js'
 import { createWebhooksInternalRouter } from '../modules/webhooks/index.js'
 import { createWorkflowsRouter } from '../modules/workflows/workflows.routes.js'
 import { createActivityRouter } from '../modules/collaboration/activity.routes.js'
+import { createReactionsRouter } from '../modules/reactions/reactions.routes.js'
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import {
@@ -197,6 +198,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/followers',
     createFollowersRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/reactions',
+    createReactionsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects',

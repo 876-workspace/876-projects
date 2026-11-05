@@ -231,6 +231,7 @@ describe('portal discussion serializer hardening', () => {
       content: null,
       contentSchemaVersion: null,
       editCount: 4,
+      reactions: [],
       createdAt: 1787767200,
       updatedAt: 1787767300,
     })

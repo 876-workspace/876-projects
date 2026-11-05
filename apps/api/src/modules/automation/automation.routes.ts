@@ -64,6 +64,20 @@ export function createAutomationRouter(): Router {
     }),
     controller.readNotification
   )
+  const preferenceGuard = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  router.get(
+    '/notification-preferences',
+    preferenceGuard,
+    controller.getNotificationPreferences
+  )
+  router.put(
+    '/notification-preferences',
+    preferenceGuard,
+    controller.updateNotificationPreferences
+  )
 
   return router
 }

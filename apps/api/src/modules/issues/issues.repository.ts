@@ -526,8 +526,20 @@ export async function deleteIssueWithActivity(
       type: 'deleted',
       createdAt: timestamp,
     })
-    if (hard) await tx.issue.delete({ where: { id } })
-    else
+    if (hard) {
+      const comments = await tx.comment.findMany({
+        where: { tenantId, issueId: id },
+        select: { id: true },
+      })
+      await tx.reaction.deleteMany({
+        where: {
+          tenantId,
+          subjectType: 'issue_comment',
+          subjectId: { in: comments.map((comment) => comment.id) },
+        },
+      })
+      await tx.issue.delete({ where: { id } })
+    } else
       await tx.issue.update({
         where: { id },
         data: {
@@ -911,6 +923,44 @@ export async function clearIssueRelease(
     },
     data: { releaseId: null, updatedAt: input.now },
   })
+}
+
+/** Restore imported source history (timestamps, creator) on a just-created Issue. */
+export async function restoreImportedHistory(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
+}
+
+/** Re-point a Team's Issues from one workflow state to another. */
+export async function reassignWorkflowState(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    teamId: string
+    fromStateId: string
+    toStateId: string
+  }
+): Promise<void> {
+  await tx.issue.updateMany({
+    where: {
+      tenantId: input.tenantId,
+      teamId: input.teamId,
+      workflowStateId: input.fromStateId,
+    },
+    data: { workflowStateId: input.toStateId },
+  })
+}
+
+/** Move one Issue to a workflow state with the given derived field updates. */
+export async function applyWorkflowStateMove(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
 }
 
 /** Tenant-scoped read for integrations that reconcile external state. */

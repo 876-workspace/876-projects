@@ -922,10 +922,11 @@ async function commitRow(
                       : {}),
                   }
                   if (Object.keys(history).length > 0)
-                    await tx.transactionClient.issue.update({
-                      where: { id: created.id },
-                      data: history,
-                    })
+                    await issues.restoreImportedHistory(
+                      tx.transactionClient,
+                      created.id,
+                      history
+                    )
                   await tx.transactionClient.issueIdentifierAlias.create({
                     data: {
                       id: generateId('issueIdentifierAlias'),

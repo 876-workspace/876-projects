@@ -1,5 +1,6 @@
 export * from './types/agent-sessions.js'
 import { initiativeSummarySchema } from './initiatives.js'
+import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
@@ -102,6 +103,11 @@ export interface ClientOptions {
 
 export interface RequestOptions {
   signal?: AbortSignal
+}
+
+/** Service callers attest the acting user; the API rejects a missing one. */
+export interface ActorRequestOptions extends RequestOptions {
+  actorUserId?: string
 }
 
 export const ISSUE_STATUSES = [
@@ -1028,6 +1034,7 @@ export const commentSchema = z.object({
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3182,6 +3189,7 @@ export const discussionPostSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   editCount: z.number(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3243,6 +3251,7 @@ export interface FollowInput {
 export interface ListFollowersQuery {
   subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
+  userId?: string
   limit?: number
   startingAfter?: string
 }
@@ -3503,6 +3512,50 @@ export const unfollowResultSchema = z.object({
   unfollowed: z.boolean(),
 })
 export type UnfollowResult = z.infer<typeof unfollowResultSchema>
+
+export type SubscriptionSubjectType = 'project' | 'work-item'
+
+export interface SubscriptionSubject {
+  subjectType: SubscriptionSubjectType
+  subjectId: string
+}
+
+export const subscriptionSchema = z.object({
+  object: z.literal('projects.subscription'),
+  subjectType: z.enum(['project', 'work-item']),
+  subjectId: z.string(),
+  userId: z.string(),
+  subscribed: z.boolean(),
+  optedOut: z.boolean(),
+})
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'client-grant-invite',
+  'code.review-requested',
+  'code.changes-requested',
+  'code.checks-failed',
+  'code.merged',
+  'code.integration-disconnected',
+  'update_reminder',
+  'github_sync_conflict',
+  'automation',
+] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+export const notificationPreferencesSchema = z.object({
+  object: z.literal('projects.notification-preferences'),
+  userId: z.string(),
+  kinds: z.array(z.object({ kind: z.string(), enabled: z.boolean() })),
+})
+export type NotificationPreferences = z.infer<
+  typeof notificationPreferencesSchema
+>
+
+export interface UpdateNotificationPreferencesInput {
+  kinds: Partial<Record<NotificationKind, boolean>>
+}
 
 export interface ListActivityQuery {
   limit?: number

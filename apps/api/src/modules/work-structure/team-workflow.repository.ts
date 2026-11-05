@@ -1,7 +1,12 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import { issueLifecycle, recordIssueActivity } from '../issues/index.js'
+import {
+  applyWorkflowStateMove,
+  issueLifecycle,
+  reassignWorkflowState,
+  recordIssueActivity,
+} from '../issues/index.js'
 
 export type WorkflowActor = {
   type: 'user' | 'agent' | 'system'
@@ -69,13 +74,11 @@ export async function customizeTeamStates(
       }))
       await tx.workflowState.createMany({ data: copies, skipDuplicates: true })
       for (const [index, copy] of copies.entries()) {
-        await tx.issue.updateMany({
-          where: {
-            tenantId,
-            teamId,
-            workflowStateId: defaults[index].id,
-          },
-          data: { workflowStateId: copy.id },
+        await reassignWorkflowState(tx, {
+          tenantId,
+          teamId,
+          fromStateId: defaults[index].id,
+          toStateId: copy.id,
         })
       }
     }
@@ -220,9 +223,7 @@ export async function archiveTeamState(
       if (!replacement || replacement.id === id)
         throw new TeamWorkflowError('replacement-invalid')
       for (const issue of issues) {
-        await tx.issue.update({
-          where: { id: issue.id },
-          data: {
+        await applyWorkflowStateMove(tx, issue.id, {
             workflowStateId: replacement.id,
             status: replacement.key,
             ...issueLifecycle(replacement.category, timestamp),
@@ -231,7 +232,6 @@ export async function archiveTeamState(
               : {}),
             updatedAt: timestamp,
             revision: { increment: 1 },
-          },
         })
         await recordIssueActivity(tx, {
           id: generateId('issueEvent'),

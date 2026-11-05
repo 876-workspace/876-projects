@@ -78,7 +78,11 @@ const {
     seedPreset: vi.fn(),
     transaction: vi.fn(),
   },
-  automation: { appendOutboxEvent: vi.fn() },
+  automation: {
+      appendOutboxEvent: vi.fn(),
+      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      isNotificationEnabled: async () => true,
+    },
   goalPlanning: {
     retrieveGoalPlanning: vi.fn(),
     createGoalSection: vi.fn(),

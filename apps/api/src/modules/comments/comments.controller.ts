@@ -11,6 +11,7 @@ import {
   listCommentsQuerySchema,
   updateCommentBodySchema,
 } from './comments.schemas.js'
+import { viewerUserId } from '../reactions/index.js'
 import * as service from './comments.service.js'
 
 export async function list(req: Request, res: Response) {
@@ -19,7 +20,8 @@ export async function list(req: Request, res: Response) {
   const result = await service.list(
     params.organizationId,
     params.issueRef,
-    query
+    query,
+    viewerUserId(req, res)
   )
   return sendProjectsList(
     res,
@@ -35,7 +37,8 @@ export async function retrieve(req: Request, res: Response) {
     await service.retrieve(
       params.organizationId,
       params.issueRef,
-      params.commentId
+      params.commentId,
+      viewerUserId(req, res)
     )
   )
 }

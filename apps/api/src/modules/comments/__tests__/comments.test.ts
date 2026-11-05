@@ -25,6 +25,12 @@ const { tenantsRepo, issuesRepo, repository, collaboration } = vi.hoisted(
   })
 )
 
+const reactionsMod = vi.hoisted(() => ({
+  summariesFor: vi.fn(async () => new Map()),
+  removeForSubjects: vi.fn(async () => undefined),
+  viewerUserId: vi.fn(() => null),
+}))
+vi.mock('../../reactions/index.js', () => reactionsMod)
 vi.mock('../../tenants/index.js', () => tenantsRepo)
 vi.mock('../../collaboration/index.js', async () => {
   const content = await import('../../collaboration/comment-content.js')
@@ -212,6 +218,13 @@ describe('comments module', () => {
 
     expect(result.error).toBeNull()
     expect(result.data?.items[0]?.id).toBe(mockCommentRow.id)
+    expect(reactionsMod.summariesFor).toHaveBeenCalledTimes(1)
+    expect(reactionsMod.summariesFor).toHaveBeenCalledWith(
+      tenant.id,
+      'issue_comment',
+      [mockCommentRow.id],
+      null
+    )
     expect(repository.list).toHaveBeenCalledWith(mockIssueRow.id, {
       limit: 25,
       startingAfter: undefined,
@@ -498,6 +511,11 @@ describe('comments module', () => {
       mockCommentRow.id
     )
     expect(soft.data?.deleted).toBe(true)
+    expect(reactionsMod.removeForSubjects).toHaveBeenCalledWith(
+      tenant.id,
+      'issue_comment',
+      [mockCommentRow.id]
+    )
     expect(repository.softDelete).toHaveBeenCalledWith(
       mockCommentRow.id,
       expect.any(BigInt)

@@ -60,6 +60,7 @@ import { createSavedViewsResource } from './resources/saved-views.js'
 import { createInitiativesResource } from './resources/initiatives.js'
 import { createStatusUpdatesResource } from './resources/status-updates.js'
 import { createFollowersResource } from './resources/followers.js'
+import { createReactionsResource } from './resources/reactions.js'
 import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
@@ -108,6 +109,7 @@ export function createProjectsClient(options: ClientOptions) {
     automationRules: createAutomationRulesResource(runtime),
     notifications: createNotificationsResource(runtime),
     followers: createFollowersResource(runtime),
+    reactions: createReactionsResource(runtime),
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
     initiatives: createInitiativesResource(runtime),

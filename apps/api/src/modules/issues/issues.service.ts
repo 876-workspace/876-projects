@@ -2771,3 +2771,21 @@ export function clearIssueRelease(
 ) {
   return repository.clearIssueRelease(...args)
 }
+
+export function restoreImportedHistory(
+  ...args: Parameters<typeof repository.restoreImportedHistory>
+) {
+  return repository.restoreImportedHistory(...args)
+}
+
+export function reassignWorkflowState(
+  ...args: Parameters<typeof repository.reassignWorkflowState>
+) {
+  return repository.reassignWorkflowState(...args)
+}
+
+export function applyWorkflowStateMove(
+  ...args: Parameters<typeof repository.applyWorkflowStateMove>
+) {
+  return repository.applyWorkflowStateMove(...args)
+}

@@ -31,7 +31,11 @@ const {
     labels: { resolveLabel: vi.fn() },
     layouts: { enforceLayoutRules: vi.fn() },
     workflows: { checkTransition: vi.fn() },
-    automation: { appendOutboxEvent: vi.fn() },
+    automation: {
+      appendOutboxEvent: vi.fn(),
+      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      isNotificationEnabled: async () => true,
+    },
     workStructure: {
       resolveWorkItemTypeById: vi.fn(),
       resolveWorkflowStateByKey: vi.fn(),

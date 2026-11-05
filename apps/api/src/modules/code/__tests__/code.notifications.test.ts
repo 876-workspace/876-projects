@@ -10,9 +10,11 @@ const db = vi.hoisted(() => ({
   },
 }))
 const create = vi.hoisted(() => vi.fn())
+const filterEnabled = vi.hoisted(() => vi.fn())
 vi.mock('../../../db/index.js', () => db)
 vi.mock('../../automation/index.js', () => ({
   createNotificationRecord: create,
+  filterEnabledRecipients: filterEnabled,
 }))
 
 import {
@@ -34,6 +36,9 @@ const pr = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  filterEnabled.mockImplementation(
+    async (_t: string, _k: string, ids: string[]) => ids
+  )
   db.prisma.codePullRequestReviewer.findMany.mockResolvedValue([])
   db.prisma.gitHubUserLink.findMany.mockResolvedValue([])
   db.prisma.gitHubUserLink.findFirst.mockResolvedValue(null)
@@ -41,6 +46,21 @@ beforeEach(() => {
 })
 
 describe('code notifications', () => {
+  it('skips users who disabled the kind', async () => {
+    db.prisma.gitHubUserLink.findFirst.mockResolvedValue({ userId: 'u2' })
+    filterEnabled.mockImplementation(
+      async (_t: string, kind: string, ids: string[]) =>
+        kind === 'code.checks-failed' ? [] : ids
+    )
+    await notifyPullRequestEvents(conn, pr, [
+      'development.pull-request.changes-requested',
+      'development.pull-request.checks-failed',
+    ])
+    expect(create.mock.calls.map((c) => c[1].kind)).toEqual([
+      'code.changes-requested',
+    ])
+  })
+
   it('notifies a linked reviewer once, keyed without the delivery', async () => {
     db.prisma.codePullRequestReviewer.findMany.mockResolvedValue([
       { githubUserId: '9', stateAt: BigInt(Math.floor(Date.now() / 1000)) },

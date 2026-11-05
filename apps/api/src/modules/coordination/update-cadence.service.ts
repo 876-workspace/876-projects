@@ -1,6 +1,7 @@
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as automation from '../automation/index.js'
 import * as repository from './coordination.repository.js'
 
 export type UpdateCadence = 'off' | 'weekly' | 'biweekly' | 'monthly'
@@ -206,7 +207,15 @@ export async function processCadenceReminders(
       nowSec
     )
 
-    if (state.updateStale && state.nextUpdateDue) {
+    if (
+      state.updateStale &&
+      state.nextUpdateDue &&
+      (await automation.isNotificationEnabled(
+        project.tenantId,
+        project.leadUserId,
+        'update_reminder'
+      ))
+    ) {
       const dedupeKey = `update-reminder:project:${project.id}:${state.nextUpdateDue}`
       try {
         await prisma.notification.create({
@@ -248,7 +257,15 @@ export async function processCadenceReminders(
       nowSec
     )
 
-    if (state.updateStale && state.nextUpdateDue) {
+    if (
+      state.updateStale &&
+      state.nextUpdateDue &&
+      (await automation.isNotificationEnabled(
+        initiative.tenantId,
+        initiative.ownerUserId,
+        'update_reminder'
+      ))
+    ) {
       const dedupeKey = `update-reminder:initiative:${initiative.id}:${state.nextUpdateDue}`
       try {
         await prisma.notification.create({

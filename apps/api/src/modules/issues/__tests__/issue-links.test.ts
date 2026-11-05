@@ -169,7 +169,11 @@ const {
       listDependenciesForIssues: vi.fn(),
       listIssueStatuses: vi.fn(),
     },
-    automation: { appendOutboxEvent: vi.fn() },
+    automation: {
+      appendOutboxEvent: vi.fn(),
+      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      isNotificationEnabled: async () => true,
+    },
     workflows: { checkTransition: vi.fn() },
     txMock: tx,
     ganttRepo: {
