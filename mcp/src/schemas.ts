@@ -918,7 +918,9 @@ export const capturePromoteSchema = z
 
 export const workItemTypesListSchema = z.object({}).strict()
 
-export const workflowStatesListSchema = z.object({}).strict()
+export const workflowStatesListSchema = z.object({
+  teamId: z.string().trim().min(1).optional().describe('Team ID whose effective workflow states should be listed.'),
+}).strict()
 
 export const goalsListSchema = z
   .object({

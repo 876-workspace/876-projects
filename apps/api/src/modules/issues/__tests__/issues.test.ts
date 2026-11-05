@@ -484,6 +484,7 @@ beforeEach(() => {
           }
   )
   workStructureRepo.retrieveDefaultWorkflowState.mockResolvedValue(todoState)
+  workStructureRepo.listWorkflowStates.mockResolvedValue([])
   workStructureRepo.retrieveWorkItemType.mockResolvedValue(taskType)
   workStructureRepo.retrieveWorkItemTypeByKey.mockImplementation(
     async (_tenantId: string, key: string) => ({ ...taskType, key })
@@ -670,6 +671,23 @@ describe('issues module', () => {
         identifier: 'CONSOLE-1',
       })
     )
+  })
+
+  it('uses the allocated lead Team workflow when no Team was specified', async () => {
+    const state = { ...todoState, id: 'wfs_team', key: 'ready' }
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: mockProjectRow.id, teamId: 'team_lead', key: 'LEAD', number: 1,
+    })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([state])
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Team workflow',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      teamId: 'team_lead', workflowStateId: state.id, status: state.key,
+    }))
   })
 
   it('takes the issue number from the allocation, never from a project row read outside the transaction', async () => {
@@ -1211,6 +1229,36 @@ describe('issues module', () => {
     })
   })
 
+  it('rejects a tenant status that is absent from a customized Team workflow', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_1' })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([
+      { ...todoState, id: 'wfs_review', key: 'review' },
+    ])
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      status: 'todo',
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/workflow-state-invalid-for-team',
+      param: 'status',
+      httpStatus: 400,
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('returns a 400 for a status outside the Team workflow', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_1' })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([
+      { ...todoState, id: 'wfs_review', key: 'review' },
+    ])
+    const response = await requestJson(
+      'PATCH',
+      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}`,
+      { status: 'todo' }
+    )
+    expect(response.status).toBe(400)
+    expect(response.body.error.code).toBe('projects/workflow-state-invalid-for-team')
+  })
+
   it('update to done sets completedAt and clears canceledAt', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1333,6 +1381,7 @@ describe('issues module', () => {
   })
 
   it('moves an Issue between attached Teams without changing its identifier', async () => {
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) => teamId ? [] : [todoState])
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
       teamId: 'team_source',
@@ -1363,6 +1412,9 @@ describe('issues module', () => {
           toTeamId: 'team_destination',
           statusBefore: mockIssueRow.status,
           statusAfter: mockIssueRow.status,
+          workflowStateIdBefore: mockIssueRow.workflowStateId,
+          workflowStateIdAfter: todoState.id,
+          workflowStateMapping: 'same-key',
           projectBefore: mockIssueRow.projectId,
           projectAfter: mockIssueRow.projectId,
           removedLabels: [],
@@ -1372,6 +1424,7 @@ describe('issues module', () => {
   })
 
   it('rejects a move when the destination Team is not attached to the Project', async () => {
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) => teamId ? [] : [todoState])
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
       teamId: 'team_source',
@@ -1382,6 +1435,92 @@ describe('issues module', () => {
     })
     expect(result.error?.code).toBe('projects/team-not-in-project')
     expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('maps a transferred Issue to a state in the same category', async () => {
+    const source = { ...todoState, id: 'wfs_source', key: 'todo' }
+    const destination = { ...todoState, id: 'wfs_target', key: 'ready' }
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+      teamId === 'team_source' ? [source] : teamId === 'team_destination' ? [destination] : [todoState]
+    )
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      workflowStateId: source.id,
+      teamId: 'team_source',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: destination.id,
+      status: destination.key,
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({
+        workflowStateIdBefore: source.id,
+        workflowStateIdAfter: destination.id,
+        statusBefore: source.key,
+        statusAfter: destination.key,
+      }),
+    }))
+  })
+
+  it('falls back to the category default, then the target default, on transfer', async () => {
+    const started = { ...todoState, id: 'wfs_src_started', key: 'doing', category: 'started', isDefault: false }
+    const targetBacklog = { ...todoState, id: 'wfs_t_backlog', key: 'backlog', category: 'backlog', isDefault: true }
+    const targetStarted = { ...todoState, id: 'wfs_t_started', key: 'building', category: 'started', isDefault: true }
+    const run = async (target: typeof targetBacklog[]) => {
+      txMock.updateIssue.mockClear()
+      txMock.createEvent.mockClear()
+      workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+        teamId === 'team_source' ? [started] : teamId === 'team_destination' ? target : [todoState]
+      )
+      repository.retrieve.mockResolvedValue({
+        ...mockIssueRow, status: 'doing', workflowStateId: started.id, teamId: 'team_source',
+      })
+      return service.update('org_test_1', mockIssueRow.id, { teamId: 'team_destination' })
+    }
+    expect((await run([targetBacklog, targetStarted])).error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: targetStarted.id, status: 'building',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({ workflowStateMapping: 'same-category' }),
+    }))
+    expect((await run([targetBacklog])).error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: targetBacklog.id, status: 'backlog',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({ workflowStateMapping: 'target-default' }),
+    }))
+  })
+
+  it('records the state ID mapping even when the status key is unchanged', async () => {
+    const source = { ...todoState, id: 'wfs_source' }
+    const destination = { ...todoState, id: 'wfs_destination' }
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+      teamId === 'team_source' ? [source] : teamId === 'team_destination' ? [destination] : [todoState]
+    )
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow, workflowStateId: source.id, teamId: 'team_source',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({
+        workflowStateIdBefore: source.id,
+        workflowStateIdAfter: destination.id,
+      }),
+    }))
   })
 
   it('update persists custom field values through the same transaction', async () => {

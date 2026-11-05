@@ -18,6 +18,7 @@ import {
   updateGoalBodySchema,
   updateWorkItemTypeBodySchema,
   updateWorkflowStateBodySchema,
+  workflowStateListQuerySchema,
 } from './work-structure.schemas.js'
 import * as service from './work-structure.service.js'
 
@@ -68,9 +69,10 @@ export async function removeWorkItemType(req: Request, res: Response) {
 
 export async function listWorkflowStates(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
+  const { teamId } = workflowStateListQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.listWorkflowStates(organizationId),
+    await service.listWorkflowStates(organizationId, teamId),
     `/v1/organizations/${organizationId}/workflow-states`
   )
 }

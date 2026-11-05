@@ -26,3 +26,4 @@ export { openBlockedProjectIssuesWhere } from './issue-filter-query.js'
 
 export type { IssueActor } from './issue-authorization.js'
 export type { IssueStatusCategory } from './issue-lifecycle.js'
+export { issueLifecycle } from './issue-lifecycle.js'

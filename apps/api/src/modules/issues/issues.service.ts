@@ -289,10 +289,10 @@ async function validateParentHierarchy(
   return null
 }
 
-async function resolveCreateState(tenantId: string, status?: string) {
+async function resolveCreateState(tenantId: string, status?: string, teamId?: string | null) {
   return status
-    ? workStructure.resolveWorkflowStateByKey(tenantId, status)
-    : workStructure.resolveDefaultWorkflowState(tenantId)
+    ? workStructure.resolveWorkflowStateByKey(tenantId, status, teamId)
+    : workStructure.resolveDefaultWorkflowState(tenantId, teamId)
 }
 
 async function resolveCreateType(
@@ -540,11 +540,6 @@ export async function create(
   if (body.labelIds && body.labelIds.length > 0)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
 
-  const state = await resolveCreateState(tenant.id, body.status)
-  if (!state)
-    return { data: null, error: getError('projects/workflow-state-not-found') }
-  const status = state.key
-
   const workItemType = await resolveCreateType(
     tenant.id,
     targetProject?.defaultWorkItemTypeId,
@@ -629,10 +624,6 @@ export async function create(
 
   const priority = body.priority ?? 'none'
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  let startedAt: bigint | null = null
-  const { completedAt, canceledAt } = issueLifecycle(state.category, timestamp)
-  if (state.category === 'started') startedAt = timestamp
-
   const issueId = generateId('issue')
   let createdRow: IssueRow
   const createdMentionedUserIds = body.description
@@ -651,6 +642,19 @@ export async function create(
         : await tx.allocateWorkspaceIssueNumber(tenant.id)
       if (!allocation)
         throw new IssueMutationError(getError('projects/team-not-in-project'))
+      const state = await resolveCreateState(tenant.id, body.status, allocation.teamId)
+      if (!state)
+        throw new IssueMutationError(
+          getError(
+            allocation.teamId
+              ? 'projects/workflow-state-invalid-for-team'
+              : 'projects/workflow-state-not-found',
+            { param: 'status' }
+          )
+        )
+      const status = state.key
+      const startedAt = state.category === 'started' ? timestamp : null
+      const { completedAt, canceledAt } = issueLifecycle(state.category, timestamp)
       const identifier = `${allocation.key}-${allocation.number}`
       const issue = await tx.createIssue({
         id: issueId,
@@ -964,16 +968,43 @@ async function updateWithoutOutbound(
     (existing.parentIssueId || (existing._count?.children ?? 0) > 0)
   )
     return { data: null, error: getError('projects/invalid-request') }
+  let stateMappingRule: string | null = null
+  if (teamChanged && body.status === undefined) {
+    const sourceState = await workStructure.resolveWorkflowStateByKey(
+      tenant.id,
+      existing.status,
+      existing.teamId
+    )
+    const destination = await workStructure.listWorkflowStates(organizationId, targetTeamId)
+    if (destination.error) return { data: null, error: destination.error }
+    const sameKey = destination.data.find((state) => state.key === existing.status)
+    const categoryDefault = destination.data.find(
+      (state) => state.category === sourceState?.category && state.isDefault
+    )
+    const sameCategory = destination.data.find(
+      (state) => state.category === sourceState?.category
+    )
+    const targetDefault = destination.data.find((state) => state.isDefault)
+    const mapped = sameKey ?? categoryDefault ?? sameCategory ?? targetDefault
+    stateMappingRule = sameKey
+      ? 'same-key'
+      : categoryDefault || sameCategory
+        ? 'same-category'
+        : 'target-default'
+    if (!mapped)
+      return { data: null, error: getError('projects/workflow-state-not-found') }
+    body = { ...body, status: mapped.key }
+  }
   const targetStatus =
     body.status === undefined
       ? null
-      : await workStructure.resolveWorkflowStateByKey(tenant.id, body.status)
+      : await workStructure.resolveWorkflowStateByKey(tenant.id, body.status, targetTeamId)
   if (body.status !== undefined && !targetStatus) {
-    const states = await workStructure.listWorkflowStates(organizationId)
+    const states = await workStructure.listWorkflowStates(organizationId, targetTeamId)
     const keys = states.data?.map((state) => state.key).join(', ')
     return {
       data: null,
-      error: getError('projects/workflow-state-not-found', {
+      error: getError(targetTeamId ? 'projects/workflow-state-invalid-for-team' : 'projects/workflow-state-not-found', {
         param: 'status',
         description: keys
           ? `Unknown status. Configured workflow-state keys: ${keys}.`
@@ -1194,7 +1225,8 @@ async function updateWithoutOutbound(
     }
     const existingState = await workStructure.resolveWorkflowStateByKey(
       tenant.id,
-      existing.status
+      existing.status,
+      existing.teamId
     )
     if (
       (existingState?.category === 'completed' ||
@@ -1266,6 +1298,9 @@ async function updateWithoutOutbound(
         toTeamId: body.teamId,
         statusBefore: existing.status,
         statusAfter: body.status ?? existing.status,
+        workflowStateIdBefore: existing.workflowStateId,
+        workflowStateIdAfter: targetStatus?.id ?? existing.workflowStateId,
+        workflowStateMapping: stateMappingRule,
         cycleBefore: existing.cycleId ?? null,
         cycleAfter:
           body.cycleId === undefined

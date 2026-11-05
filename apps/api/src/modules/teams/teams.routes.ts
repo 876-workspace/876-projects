@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './teams.controller.js'
+import * as workflow from '../work-structure/team-workflow.controller.js'
 import { resolveTeamEntitlements } from './team-entitlements.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 
@@ -33,6 +34,20 @@ export function createTeamsRouter(
   router.put('/:teamId/parent', controller.changeParent(resolveEntitlements))
   router.post('/:teamId/retire', controller.retire(true))
   router.post('/:teamId/restore', controller.retire(false))
+  const edit = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.edit',
+  })
+  router.get('/:teamId/workflow-states', workflow.list)
+  router.post('/:teamId/workflow-states/customize', edit, workflow.customize)
+  router.post('/:teamId/workflow-states/reorder', edit, workflow.reorder)
+  router.post('/:teamId/workflow-states', edit, workflow.create)
+  router.patch('/:teamId/workflow-states/:stateId', edit, workflow.update)
+  router.post(
+    '/:teamId/workflow-states/:stateId/archive',
+    edit,
+    workflow.archive
+  )
   router.get('/:teamId/members', controller.listMembers)
   router.post('/:teamId/members', controller.addMember)
   router.patch('/:teamId/members/:membershipId', controller.updateMemberRole)

@@ -181,6 +181,11 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
+  it('loads workflow states for the Issue Team', async () => {
+    await renderDetail(makeIssue({ teamId: 'team_1' }))
+    expect(mocks.listStates).toHaveBeenCalledWith('org_1', { teamId: 'team_1' })
+  })
+
   it('shows Issue-linked documentation only with Projects read access', async () => {
     const restricted = await renderDetail(makeIssue())
     expect(mocks.documentsData).not.toHaveBeenCalled()

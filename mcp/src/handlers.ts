@@ -1455,7 +1455,7 @@ export async function handleWorkflowStatesList(
         .join(', '),
     })
 
-  const result = await client.workflowStates.list(config.organizationId)
+  const result = await client.workflowStates.list(config.organizationId, parsed.data.teamId ? { teamId: parsed.data.teamId } : {})
   if (result.error !== null) return toolError(result.error)
 
   const activeStates = result.data.data.filter(

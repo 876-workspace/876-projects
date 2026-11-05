@@ -244,6 +244,35 @@ function renderEditForm(issue: Issue) {
 }
 
 describe('EditIssueForm', () => {
+  it('offers the destination Team status when moving an Issue', async () => {
+    render(
+      <EditIssueForm
+        issue={makeIssue({ teamId: 'team_old' })}
+        workItemTypes={[workItemType]}
+        workflowStates={[workflowState]}
+        workflowStatesByTeam={{ team_new: [{ ...workflowState, key: 'review', name: 'Review' }] }}
+        projects={[project]}
+        goals={[goal]}
+        customFields={[environmentField]}
+        labels={[label]}
+        issues={[parentIssue, makeIssue()]}
+        teams={[{
+          object: 'projects.team', id: 'team_new', tenantId: 'tenant_1',
+          name: 'New Team', key: 'NEW', slug: 'new', description: null,
+          icon: null, color: null, accessMode: 'open', nonMemberAccess: 'contribute',
+          allowGuests: false, status: 'active', timezone: null, retiredAt: null,
+          createdAt: 1, updatedAt: 1,
+        }]}
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Owning Team'), { target: { value: 'team_new' } })
+    expect(screen.getByLabelText('Status')).toHaveValue('review')
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.updateIssue).toHaveBeenCalledWith(
+      'CONSOLE-2', expect.objectContaining({ teamId: 'team_new', status: 'review' })
+    ))
+  })
+
   it('initializes the complete editable issue state', () => {
     render(
       <EditIssueForm
