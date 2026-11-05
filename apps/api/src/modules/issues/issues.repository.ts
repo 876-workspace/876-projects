@@ -1,3 +1,4 @@
+import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
@@ -311,9 +312,7 @@ export function buildWhereClause(
 
   if (options.label && options.label.length > 0) {
     const labelOrConditions = options.label.map((term) =>
-      term.startsWith('lbl_')
-        ? { labelId: term }
-        : { label: { name: { equals: term, mode: 'insensitive' } } }
+      issueLabelTermWhere(term)
     )
     andConditions.push({
       labels: {

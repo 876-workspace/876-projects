@@ -171,7 +171,12 @@ export async function initiativeIdsWithLabel(
   labelId: string
 ): Promise<string[]> {
   const rows = await prisma.entityLabel.findMany({
-    where: { tenantId, subjectType: 'initiative', labelId },
+    where: {
+      tenantId,
+      subjectType: 'initiative',
+      // A label group matches any of its children.
+      label: { OR: [{ id: labelId }, { parentId: labelId }] },
+    },
     select: { subjectId: true },
     take: 5000,
   })

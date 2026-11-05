@@ -495,6 +495,7 @@ export type {
   UpdateIssueDependencyInput,
   CreateLabelInput,
   UpdateLabelInput,
+  UpdateLabelOptions,
   ListCommentsQuery,
   CreateCommentInput,
   UpdateCommentInput,

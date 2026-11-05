@@ -418,10 +418,20 @@ export function formatLabelList(list: LabelList): string {
   }
   const count = list.data.length
   const header = `${count} label${count === 1 ? '' : 's'}:`
-  const lines = list.data.map((label) => {
+  const line = (label: Label, indent: string) => {
     const desc = label.description ? ` - ${label.description}` : ''
-    return `${label.name.padEnd(20)} ${label.color}${desc}`
-  })
+    const kind = label.isGroup ? ' [group]' : ''
+    return `${indent}${label.name.padEnd(20)} ${label.color}${kind}${desc}`
+  }
+  const ids = new Set(list.data.map((label) => label.id))
+  const lines: string[] = []
+  for (const label of list.data) {
+    if (label.parentId && ids.has(label.parentId)) continue
+    lines.push(line(label, ''))
+    if (label.isGroup)
+      for (const child of list.data)
+        if (child.parentId === label.id) lines.push(line(child, '  '))
+  }
   return [header, ...lines].join('\n')
 }
 

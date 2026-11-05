@@ -216,6 +216,10 @@ export const labelSchema = z.object({
   name: z.string(),
   color: z.string(),
   description: z.string().nullable(),
+  /** The group this label belongs to; null for top-level labels and groups. */
+  parentId: z.string().nullable().optional(),
+  /** Groups hold child labels, cannot be applied to items themselves. */
+  isGroup: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -1657,12 +1661,22 @@ export interface CreateLabelInput {
   name: string
   color?: string
   description?: string | null
+  parentId?: string | null
+  isGroup?: boolean
 }
 
 export interface UpdateLabelInput {
   name?: string
   color?: string
   description?: string | null
+  /** Move into a group (or out with null). 409 when items would carry two children. */
+  parentId?: string | null
+  isGroup?: boolean
+}
+
+export interface UpdateLabelOptions extends RequestOptions {
+  /** `keep-latest` removes older duplicate group children, with events. */
+  resolve?: 'keep-latest'
 }
 
 export interface CreateCaptureInput {
