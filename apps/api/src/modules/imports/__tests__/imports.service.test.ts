@@ -31,6 +31,8 @@ const { tenants, repository, issues, time, db, comments, code, linear, structure
     issues: {
       create: vi.fn(),
       update: vi.fn(),
+      restoreImportedHistory: (tx: any, id: string, data: unknown) =>
+        tx.issue.update({ where: { id }, data }),
       resolveIssue: vi.fn(),
       retrieveIssueForIntegration: vi.fn(),
       updateIssueForIntegration: vi.fn(),

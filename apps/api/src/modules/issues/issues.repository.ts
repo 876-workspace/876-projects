@@ -926,6 +926,44 @@ export async function clearIssueRelease(
   })
 }
 
+/** Restore imported source history (timestamps, creator) on a just-created Issue. */
+export async function restoreImportedHistory(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
+}
+
+/** Re-point a Team's Issues from one workflow state to another. */
+export async function reassignWorkflowState(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    teamId: string
+    fromStateId: string
+    toStateId: string
+  }
+): Promise<void> {
+  await tx.issue.updateMany({
+    where: {
+      tenantId: input.tenantId,
+      teamId: input.teamId,
+      workflowStateId: input.fromStateId,
+    },
+    data: { workflowStateId: input.toStateId },
+  })
+}
+
+/** Move one Issue to a workflow state with the given derived field updates. */
+export async function applyWorkflowStateMove(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
+}
+
 /** Tenant-scoped read for integrations that reconcile external state. */
 export function retrieveForIntegration(tenantId: string, id: string) {
   return prisma.issue.findFirst({

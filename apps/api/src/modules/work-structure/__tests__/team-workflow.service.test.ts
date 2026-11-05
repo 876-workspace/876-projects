@@ -27,6 +27,17 @@ vi.mock('../../issues/index.js', () => ({
     canceledAt: category === 'canceled' ? timestamp : null,
   }),
   recordIssueActivity,
+  reassignWorkflowState: (tx: any, i: any) =>
+    tx.issue.updateMany({
+      where: {
+        tenantId: i.tenantId,
+        teamId: i.teamId,
+        workflowStateId: i.fromStateId,
+      },
+      data: { workflowStateId: i.toStateId },
+    }),
+  applyWorkflowStateMove: (tx: any, id: string, data: unknown) =>
+    tx.issue.update({ where: { id }, data }),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 't1' }),
