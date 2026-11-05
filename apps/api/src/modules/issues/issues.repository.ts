@@ -527,8 +527,20 @@ export async function deleteIssueWithActivity(
       type: 'deleted',
       createdAt: timestamp,
     })
-    if (hard) await tx.issue.delete({ where: { id } })
-    else
+    if (hard) {
+      const comments = await tx.comment.findMany({
+        where: { tenantId, issueId: id },
+        select: { id: true },
+      })
+      await tx.reaction.deleteMany({
+        where: {
+          tenantId,
+          subjectType: 'issue_comment',
+          subjectId: { in: comments.map((comment) => comment.id) },
+        },
+      })
+      await tx.issue.delete({ where: { id } })
+    } else
       await tx.issue.update({
         where: { id },
         data: {

@@ -181,3 +181,21 @@ export function issueTeamAuthorization(): RequestHandler {
     }
   }
 }
+
+/**
+ * Read check for an Issue's nested resources (for example Comment reactions)
+ * outside the Issue router: the same Team read policy `issueTeamAuthorization`
+ * applies to GET requests. Throws SessionIdentityUnavailable or
+ * TeamOperationError like the middleware; callers map them.
+ */
+export async function canReadIssueForRequest(
+  req: Request,
+  res: Response,
+  issueId: string
+): Promise<boolean> {
+  const identity = await resolveIssueTeamIdentity(req, res)
+  if (!identity) return true
+  const issue = await issues.resolveIssue(identity.tenantId, issueId)
+  if (!issue || !issue.teamId) return false
+  return canReadTeamIssue(identity.principal, issue.teamId)
+}

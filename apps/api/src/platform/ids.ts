@@ -81,6 +81,7 @@ export const ENTITY_PREFIXES = {
   automationRun: 'arn_',
   notification: 'ntf_',
   follower: 'flw_',
+  reaction: 'rxn_',
   discussion: 'dsc_',
   discussionPost: 'dpt_',
   discussionPostEdit: 'dpe_',

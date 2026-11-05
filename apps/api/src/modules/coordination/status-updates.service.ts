@@ -4,6 +4,7 @@ import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
+import * as reactions from '../reactions/index.js'
 import type {
   CreateStatusUpdateBody,
   CreateStatusUpdateCommentBody,
@@ -121,9 +122,18 @@ export async function listUpdates(
     { limit, startingAfter: query.starting_after, drafts }
   )
   const hasMore = rows.length > limit
+  const paged = hasMore ? rows.slice(0, limit) : rows
+  const summaries = await reactions.summariesFor(
+    ctx.tenantId,
+    'status_update',
+    paged.map((row) => row.id),
+    viewer.userId
+  )
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(serializeStatusUpdate),
+      items: paged.map((row) =>
+        serializeStatusUpdate(row, summaries.get(row.id))
+      ),
       hasMore,
       totalCount: null,
     },
@@ -135,7 +145,8 @@ export async function retrieveUpdate(
   organizationId: string,
   projectRef: string,
   updateId: string,
-  type: CoordinationSubjectType = 'project'
+  type: CoordinationSubjectType = 'project',
+  viewerUserId: string | null = null
 ): Promise<ServiceResult<SerializedStatusUpdate>> {
   const ctx = await resolveProjectSubject(organizationId, projectRef, type)
   if (ctx.error) return { data: null, error: ctx.error }
@@ -147,7 +158,16 @@ export async function retrieveUpdate(
   )
   if (!row)
     return { data: null, error: getError('projects/status-update-not-found') }
-  return { data: serializeStatusUpdate(row), error: null }
+  const summaries = await reactions.summariesFor(
+    ctx.tenantId,
+    'status_update',
+    [row.id],
+    viewerUserId
+  )
+  return {
+    data: serializeStatusUpdate(row, summaries.get(row.id)),
+    error: null,
+  }
 }
 
 export async function createUpdate(
@@ -386,6 +406,15 @@ export async function removeUpdate(
   })
   if (!removed)
     return { data: null, error: getError('projects/status-update-not-found') }
+  const targets = await repository.statusUpdateReactionTargets(tenantId, {
+    updateId,
+  })
+  await reactions.removeForSubjects(tenantId, 'status_update', [updateId])
+  await reactions.removeForSubjects(
+    tenantId,
+    'status_update_comment',
+    targets.commentIds
+  )
   return {
     data: { object: 'projects.status-update', id: updateId, deleted: true },
     error: null,
@@ -417,7 +446,8 @@ export async function listComments(
   projectRef: string,
   updateId: string,
   query: ListPageQuery,
-  type: CoordinationSubjectType = 'project'
+  type: CoordinationSubjectType = 'project',
+  viewerUserId: string | null = null
 ): Promise<ServiceResult<Page<SerializedStatusUpdateComment>>> {
   const found = await retrieveUpdate(organizationId, projectRef, updateId, type)
   if (found.error) return { data: null, error: found.error }
@@ -428,10 +458,17 @@ export async function listComments(
     { limit, startingAfter: query.starting_after }
   )
   const hasMore = rows.length > limit
+  const paged = hasMore ? rows.slice(0, limit) : rows
+  const summaries = await reactions.summariesFor(
+    found.data.tenantId,
+    'status_update_comment',
+    paged.map((row) => row.id),
+    viewerUserId
+  )
   return {
     data: {
-      items: (hasMore ? rows.slice(0, limit) : rows).map(
-        serializeStatusUpdateComment
+      items: paged.map((row) =>
+        serializeStatusUpdateComment(row, summaries.get(row.id))
       ),
       hasMore,
       totalCount: null,
@@ -523,6 +560,11 @@ export async function removeComment(
       error: getError('projects/status-update-comment-not-found'),
     }
   await repository.softDeleteStatusUpdateComment(comment.id, now())
+  await reactions.removeForSubjects(
+    found.data.tenantId,
+    'status_update_comment',
+    [comment.id]
+  )
   return {
     data: {
       object: 'projects.status-update-comment',

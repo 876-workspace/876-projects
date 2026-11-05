@@ -32,22 +32,23 @@ async function resolveSubject(
   tenantId: string,
   subjectType: string,
   subjectId: string
-): Promise<ProjectsError | null> {
+): Promise<{ id: string; error: null } | { id: null; error: ProjectsError }> {
   if (subjectType === 'project') {
     const project = await projects.resolveProject(tenantId, subjectId)
-    return project ? null : getError('projects/project-not-found')
+    return project
+      ? { id: project.id, error: null }
+      : { id: null, error: getError('projects/project-not-found') }
   }
   if (subjectType === 'work-item') {
     const issue = await issues.resolveIssue(tenantId, subjectId)
     return issue && issue.deletedAt === null
-      ? null
-      : getError('projects/issue-not-found')
+      ? { id: issue.id, error: null }
+      : { id: null, error: getError('projects/issue-not-found') }
   }
-  const goal = await workStructure.resolveGoalById(
-    tenantId,
-    subjectId
-  )
-  return goal ? null : getError('projects/goal-not-found')
+  const goal = await workStructure.resolveGoalById(tenantId, subjectId)
+  return goal
+    ? { id: goal.id, error: null }
+    : { id: null, error: getError('projects/goal-not-found') }
 }
 
 /**
@@ -77,17 +78,17 @@ export async function follow(
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
-  const subjectError = await resolveSubject(
+  const subject = await resolveSubject(
     tenant.id,
     body.subjectType,
     body.subjectId
   )
-  if (subjectError) return { data: null, error: subjectError }
+  if (subject.error) return { data: null, error: subject.error }
 
   const created = await repository.followOne(tenant.id, {
     id: generateId('follower'),
     subjectType: body.subjectType,
-    subjectId: body.subjectId,
+    subjectId: subject.id,
     userId: body.userId,
     createdAt: now(),
   })
@@ -103,11 +104,15 @@ export async function unfollow(
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
+  const subject = await resolveSubject(tenant.id, subjectType, subjectId)
+  if (subject.error) return { data: null, error: subject.error }
   const removed = await repository.removeFollow(
     tenant.id,
     subjectType,
-    subjectId,
-    userId
+    subject.id,
+    userId,
+    generateId('follower'),
+    now()
   )
   return { data: { unfollowed: removed }, error: null }
 }
@@ -119,12 +124,18 @@ export async function list(
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
+  const subject = await resolveSubject(
+    tenant.id,
+    query.subjectType,
+    query.subjectId
+  )
+  if (subject.error) return { data: null, error: subject.error }
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listForSubject(
     tenant.id,
     query.subjectType,
-    query.subjectId,
-    { limit, startingAfter: query.starting_after }
+    subject.id,
+    { limit, startingAfter: query.starting_after, userId: query.userId }
   )
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows

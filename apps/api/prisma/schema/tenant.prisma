@@ -66,6 +66,7 @@ model Tenant {
   projectTemplateVersions         ProjectTemplateVersion[]
   projectTemplateInstantiations   ProjectTemplateInstantiation[]
   followers                       Follower[]
+  reactions                       Reaction[]
   discussions                     Discussion[]
   discussionIssueLinks            DiscussionIssueLink[]
   discussionPosts                 DiscussionPost[]

@@ -5,6 +5,7 @@ import type {
   StatusUpdateComment,
 } from '../../db/generated/prisma/client.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import type { ReactionSummary } from '../reactions/reactions.serializers.js'
 import type { SerializedAttachmentLink } from '../portal/attachment-links.serializers.js'
 
 const asRecord = (value: unknown) =>
@@ -12,7 +13,10 @@ const asRecord = (value: unknown) =>
     ? (value as Record<string, unknown>)
     : null
 
-export function serializeStatusUpdate(row: StatusUpdate) {
+export function serializeStatusUpdate(
+  row: StatusUpdate,
+  reactions: ReactionSummary[] = []
+) {
   return {
     object: 'projects.status-update' as const,
     id: row.id,
@@ -33,13 +37,17 @@ export function serializeStatusUpdate(row: StatusUpdate) {
     publishedByUserId: row.publishedByUserId,
     revision: row.revision,
     editedAt: row.editedAt === null ? null : fromDbUnixSeconds(row.editedAt),
+    reactions,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
 }
 export type SerializedStatusUpdate = ReturnType<typeof serializeStatusUpdate>
 
-export function serializeStatusUpdateComment(row: StatusUpdateComment) {
+export function serializeStatusUpdateComment(
+  row: StatusUpdateComment,
+  reactions: ReactionSummary[] = []
+) {
   return {
     object: 'projects.status-update-comment' as const,
     id: row.id,
@@ -50,6 +58,7 @@ export function serializeStatusUpdateComment(row: StatusUpdateComment) {
     content: row.contentJson ?? null,
     actor: asRecord(row.actor),
     authorUserId: row.authorUserId,
+    reactions,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

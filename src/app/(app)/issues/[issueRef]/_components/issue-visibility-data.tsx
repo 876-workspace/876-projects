@@ -13,9 +13,16 @@ export function IssueVisibilityData({
   className,
 }: {
   issueRef: string
-  following: boolean
+  following: boolean | null
   className?: string
 }) {
+  if (following === null)
+    return (
+      <span role="alert" className={className}>
+        Could not load follow status.
+      </span>
+    )
+
   return (
     <FollowButton
       subjectType="work-item"

@@ -1,5 +1,6 @@
 export * from './types/agent-sessions.js'
 import { initiativeSummarySchema } from './initiatives.js'
+import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
@@ -1024,6 +1025,7 @@ export const commentSchema = z.object({
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3149,6 +3151,7 @@ export const discussionPostSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   editCount: z.number(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3210,6 +3213,7 @@ export interface FollowInput {
 export interface ListFollowersQuery {
   subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
+  userId?: string
   limit?: number
   startingAfter?: string
 }

@@ -88,6 +88,32 @@ describe('followers service', () => {
     expect(result.error?.code).toBe('projects/issue-not-found')
   })
 
+  it('stores the canonical issue id when following by identifier', async () => {
+    issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+    repository.followOne.mockResolvedValue({ ...followerRow, subjectType: 'work-item', subjectId: 'iss_1' })
+
+    const result = await service.follow('org_1', {
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.followOne).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ subjectId: 'iss_1' }))
+  })
+
+  it('uses the canonical issue id and user filter when listing followers', async () => {
+    issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
+    repository.listForSubject.mockResolvedValue([])
+
+    const result = await service.list('org_1', {
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada', limit: 1,
+    })
+
+    expect(result).toEqual({ data: { items: [], hasMore: false, totalCount: null }, error: null })
+    expect(repository.listForSubject).toHaveBeenCalledWith(tenant.id, 'work-item', 'iss_1', {
+      limit: 1, startingAfter: undefined, userId: 'usr_ada',
+    })
+  })
+
   it('unfollows and reports whether a row was removed', async () => {
     repository.removeFollow.mockResolvedValue(true)
 
@@ -104,7 +130,9 @@ describe('followers service', () => {
       tenant.id,
       'project',
       project.id,
-      'usr_ada'
+      'usr_ada',
+      expect.any(String),
+      expect.any(BigInt)
     )
   })
 

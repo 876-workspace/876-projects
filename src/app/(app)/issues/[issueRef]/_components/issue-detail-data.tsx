@@ -72,7 +72,8 @@ export async function IssueDetailData({
   const followPromise = projects.followers.list(orgId, {
     subjectType: 'work-item',
     subjectId: decodedIssueRef,
-    limit: 100,
+    userId,
+    limit: 1,
   })
   const fieldsPromise = projects.customFields.list(orgId)
   const membersPromise = loadMemberLabels(orgId)
@@ -135,7 +136,7 @@ export async function IssueDetailData({
   ])
   const following = followResult.data
     ? followResult.data.data.some((follower) => follower.userId === userId)
-    : false
+    : null
   const executionIds = [
     ...new Set(
       (timelineEventsResult?.data?.data ?? [])
@@ -306,13 +307,15 @@ export async function IssueDetailData({
           }
         />
         <ProjectsMenuContent align="end" className="w-64">
-          <FollowButton
-            subjectType="work-item"
-            subjectId={issue.identifier}
-            initialFollowing={following}
-            menuItem
-            className="sm:hidden"
-          />
+          {following === null ? null : (
+            <FollowButton
+              subjectType="work-item"
+              subjectId={issue.identifier}
+              initialFollowing={following}
+              menuItem
+              className="sm:hidden"
+            />
+          )}
           {canToggleVisibility && visible !== null ? (
             <ClientVisibleToggle
               endpoint={`/api/issues/${encodeURIComponent(issue.identifier)}/visibility`}

@@ -14,6 +14,7 @@ import {
   updatePostBodySchema,
   visibilityBodySchema,
 } from './discussions.schemas.js'
+import { viewerUserId } from '../reactions/index.js'
 import * as service from './discussions.service.js'
 
 export async function setIssueLink(req: Request, res: Response) {
@@ -118,7 +119,8 @@ export async function listPosts(req: Request, res: Response) {
     params.organizationId,
     params.projectId,
     params.discussionId,
-    query
+    query,
+    viewerUserId(req, res)
   )
   return sendProjectsList(
     res,

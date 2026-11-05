@@ -18,6 +18,7 @@ function toQueryString(params: ListFollowersQuery): string {
   const search = new URLSearchParams()
   search.set('subjectType', params.subjectType)
   search.set('subjectId', params.subjectId)
+  if (params.userId) search.set('userId', params.userId)
   if (typeof params.limit === 'number') search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   return `?${search.toString()}`

@@ -49,10 +49,16 @@ export async function listForSubject(
   tenantId: string,
   subjectType: string,
   subjectId: string,
-  options: { limit: number; startingAfter?: string }
+  options: { limit: number; startingAfter?: string; userId?: string }
 ): Promise<FollowerRow[]> {
   const rows = await prisma.follower.findMany({
-    where: { tenantId, subjectType, subjectId },
+    where: {
+      tenantId,
+      subjectType,
+      subjectId,
+      unsubscribed: false,
+      ...(options.userId ? { userId: options.userId } : {}),
+    },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
@@ -65,21 +71,24 @@ export async function removeFollow(
   tenantId: string,
   subjectType: string,
   subjectId: string,
-  userId: string
+  userId: string,
+  id: string,
+  createdAt: bigint
 ): Promise<boolean> {
+  const key = { tenantId, subjectType, subjectId, userId }
   const existing = await prisma.follower.findUnique({
-    where: {
-      tenantId_subjectType_subjectId_userId: {
-        tenantId,
-        subjectType,
-        subjectId,
-        userId,
-      },
-    },
+    where: { tenantId_subjectType_subjectId_userId: key },
   })
-  if (!existing) return false
-  await prisma.follower.delete({ where: { id: existing.id } })
-  return true
+  await prisma.follower.upsert({
+    where: {
+      tenantId_subjectType_subjectId_userId: key,
+    },
+    create: {
+      id, tenantId, subjectType, subjectId, userId, createdAt, unsubscribed: true,
+    },
+    update: { unsubscribed: true },
+  })
+  return existing !== null && !existing.unsubscribed
 }
 
 export async function followOne(
@@ -103,7 +112,7 @@ export async function followOne(
       userId: params.userId,
       createdAt: params.createdAt,
     },
-    update: {},
+    update: { unsubscribed: false },
   })
   return row as FollowerRow
 }

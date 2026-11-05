@@ -25,6 +25,7 @@ export const unfollowQuerySchema = z.strictObject({
 export const listFollowersQuerySchema = z.strictObject({
   subjectType: followSubjectTypeSchema,
   subjectId: z.string().trim().min(1),
+  userId: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),
 })
