@@ -1,5 +1,6 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
+import type { TeamRequestOptions } from './teams.js'
 import {
   archivedTeamWorkflowStateSchema,
   workflowStateListSchema,
@@ -18,6 +19,15 @@ function root(organizationId: string) {
 
 function teamRoot(organizationId: string, teamId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/teams/${encodeURIComponent(teamId)}/workflow-states`
+}
+
+function teamContext(options: TeamRequestOptions) {
+  return {
+    signal: options.signal,
+    headers: options.actorMembershipId
+      ? { 'x-actor-membership-id': options.actorMembershipId }
+      : undefined,
+  }
 }
 
 export function createWorkflowStatesResource(runtime: Runtime) {
@@ -77,14 +87,14 @@ export function createWorkflowStatesResource(runtime: Runtime) {
     listTeamStates(
       organizationId: string,
       teamId: string,
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: teamRoot(organizationId, teamId),
-          signal: options.signal,
+          ...teamContext(options),
         },
         workflowStateListSchema
       )
@@ -93,14 +103,14 @@ export function createWorkflowStatesResource(runtime: Runtime) {
     customizeTeam(
       organizationId: string,
       teamId: string,
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: `${teamRoot(organizationId, teamId)}/customize`,
-          signal: options.signal,
+          ...teamContext(options),
         },
         workflowStateListSchema
       )
@@ -109,7 +119,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
       organizationId: string,
       teamId: string,
       input: CreateTeamWorkflowStateInput,
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -117,7 +127,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'POST',
           path: teamRoot(organizationId, teamId),
           body: input,
-          signal: options.signal,
+          ...teamContext(options),
         },
         workflowStateSchema
       )
@@ -127,7 +137,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
       teamId: string,
       stateId: string,
       input: UpdateTeamWorkflowStateInput,
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -135,7 +145,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'PATCH',
           path: `${teamRoot(organizationId, teamId)}/${encodeURIComponent(stateId)}`,
           body: input,
-          signal: options.signal,
+          ...teamContext(options),
         },
         workflowStateSchema
       )
@@ -144,7 +154,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
       organizationId: string,
       teamId: string,
       stateIds: string[],
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -152,7 +162,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'POST',
           path: `${teamRoot(organizationId, teamId)}/reorder`,
           body: { stateIds },
-          signal: options.signal,
+          ...teamContext(options),
         },
         workflowStateListSchema
       )
@@ -162,7 +172,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
       teamId: string,
       stateId: string,
       input: ArchiveTeamWorkflowStateInput = {},
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -170,7 +180,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           method: 'POST',
           path: `${teamRoot(organizationId, teamId)}/${encodeURIComponent(stateId)}/archive`,
           body: input,
-          signal: options.signal,
+          ...teamContext(options),
         },
         archivedTeamWorkflowStateSchema
       )
