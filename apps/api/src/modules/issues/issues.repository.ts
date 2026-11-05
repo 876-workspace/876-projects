@@ -1057,3 +1057,31 @@ export function listEventsSince(
     orderBy: { createdAt: 'desc' },
   })
 }
+
+/** Drop losing labels from an Issue for label-group keep-latest resolution. */
+export async function removeLabelsForGroupKeepLatest(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    issueId: string
+    labelIds: string[]
+    createdAt: bigint
+  }
+): Promise<void> {
+  await tx.issueLabel.deleteMany({
+    where: { issueId: input.issueId, labelId: { in: input.labelIds } },
+  })
+  await tx.issueEvent.createMany({
+    data: input.labelIds.map((id) => ({
+      id: generateId('issueEvent'),
+      tenantId: input.tenantId,
+      issueId: input.issueId,
+      actorType: 'system',
+      type: 'unlabeled',
+      fromValue: id,
+      toValue: null,
+      metadata: { reason: 'label-group-keep-latest' },
+      createdAt: input.createdAt,
+    })),
+  })
+}

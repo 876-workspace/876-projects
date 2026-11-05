@@ -1,7 +1,7 @@
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { generateId } from '../../platform/ids.js'
+import { removeLabelsForGroupKeepLatest } from '../issues/index.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import type { LabelRow } from './labels.serializers.js'
 
@@ -216,21 +216,11 @@ async function keepLatest(
       if (stamp(c, id) > stamp(c, winner)) winner = id
     const losers = candidates.filter((id) => id !== winner)
     if (c.kind === 'issue') {
-      await tx.issueLabel.deleteMany({
-        where: { issueId: c.subjectId, labelId: { in: losers } },
-      })
-      await tx.issueEvent.createMany({
-        data: losers.map((id) => ({
-          id: generateId('issueEvent'),
-          tenantId,
-          issueId: c.subjectId,
-          actorType: 'system',
-          type: 'unlabeled',
-          fromValue: id,
-          toValue: null,
-          metadata: { reason: 'label-group-keep-latest' },
-          createdAt: now,
-        })),
+      await removeLabelsForGroupKeepLatest(tx, {
+        tenantId,
+        issueId: c.subjectId,
+        labelIds: losers,
+        createdAt: now,
       })
     } else {
       await tx.entityLabel.deleteMany({

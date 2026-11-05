@@ -214,9 +214,20 @@ describe('moveIntoGroup conflicts', () => {
     expect(state.issueLabels.filter((x) => x.issueId === 'i1')).toEqual([
       { issueId: 'i1', labelId: 'a' },
     ])
-    expect(state.events).toMatchObject([
-      { type: 'unlabeled', issueId: 'i1', fromValue: 'solo' },
+    expect(state.events).toEqual([
+      {
+        id: expect.any(String),
+        tenantId: T,
+        issueId: 'i1',
+        actorType: 'system',
+        type: 'unlabeled',
+        fromValue: 'solo',
+        toValue: null,
+        metadata: { reason: 'label-group-keep-latest' },
+        createdAt: expect.any(BigInt),
+      },
     ])
+    expect(state.issueLabels).toContainEqual({ issueId: 'i2', labelId: 'solo' })
     // project: b is newer than solo, so solo is removed
     expect(state.entityLabels.map((e) => e.labelId)).toEqual(['b'])
   })

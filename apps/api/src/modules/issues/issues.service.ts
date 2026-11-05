@@ -2789,3 +2789,9 @@ export function applyWorkflowStateMove(
 ) {
   return repository.applyWorkflowStateMove(...args)
 }
+
+export function removeLabelsForGroupKeepLatest(
+  ...args: Parameters<typeof repository.removeLabelsForGroupKeepLatest>
+) {
+  return repository.removeLabelsForGroupKeepLatest(...args)
+}
