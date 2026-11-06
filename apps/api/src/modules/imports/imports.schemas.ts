@@ -21,7 +21,7 @@ export const createImportJobBodySchema = z.strictObject({
 
 export type CreateImportJobBody = z.infer<typeof createImportJobBodySchema>
 
-export const importJobParamsSchema = z.strictObject({
+export const importJobParamsSchema = z.object({
   id: z.string().trim().min(1),
 })
 
