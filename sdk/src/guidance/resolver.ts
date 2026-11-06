@@ -4,11 +4,42 @@ import type {
   GuidanceResolveResult,
 } from '../types/guidance.js'
 
+export type GuidanceScopes = { organizationId?: string; projectId?: string }
+
+// Preferences are keyed by their first two slug segments
+// (preferences/<key>[/<scope-suffix>]), so a scoped artifact overrides the
+// default with the same key. Narrower scope wins: project > organization >
+// organization default (null scopeId).
+const preferenceKey = (slug: string) => slug.split('/').slice(0, 2).join('/')
+
+function scopeRank(
+  artifact: GuidanceEntry['artifact'],
+  scopes: GuidanceScopes
+): number | null {
+  if (artifact.scopeType === 'system') return 0
+  if (artifact.kind !== 'preference') return null
+  if (artifact.scopeType === 'organization') {
+    if (artifact.scopeId === null) return 1
+    return artifact.scopeId === scopes.organizationId ? 2 : null
+  }
+  return artifact.scopeId !== null && artifact.scopeId === scopes.projectId
+    ? 3
+    : null
+}
+
 // Execution identity must be resolved by the API before entering this pure function.
 export function resolveGuidance(
   entries: GuidanceEntry[],
-  input: GuidanceResolveInput
+  input: GuidanceResolveInput,
+  scopes: GuidanceScopes = {}
 ): GuidanceResolveResult {
+  const winners = new Map<string, number>()
+  for (const { artifact } of entries) {
+    const rank = scopeRank(artifact, scopes)
+    if (rank === null || artifact.kind !== 'preference') continue
+    const key = preferenceKey(artifact.slug)
+    winners.set(key, Math.max(winners.get(key) ?? 0, rank))
+  }
   const result: GuidanceResolveResult = {
     compliance: { tasks: 'unknown', evidence: 'unknown' },
     required: [],
@@ -35,6 +66,13 @@ export function resolveGuidance(
         ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
         : artifact.stableRevisionId
     if (revision.id !== selected) continue
+    const rank = scopeRank(artifact, scopes)
+    if (rank === null) continue
+    if (
+      artifact.kind === 'preference' &&
+      winners.get(preferenceKey(artifact.slug)) !== rank
+    )
+      continue
     if (artifact.slug === 'projects-core')
       result.coreVersion = revision.revision
     const a = revision.applicability
@@ -63,8 +101,9 @@ export function resolveGuidance(
       digest: revision.checksum,
       enforcement: revision.enforcement,
       card: revision.card,
-      scopeType: 'system' as const,
-      trustTier: 'system' as const,
+      scopeType: artifact.scopeType,
+      scopeId: artifact.scopeId,
+      trustTier: artifact.scopeType,
       fetchWith: 'guidance_get' as const,
     }
     const key =

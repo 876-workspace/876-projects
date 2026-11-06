@@ -29,6 +29,14 @@ describe('vocabulary resource (agents-docs v2)', () => {
       ])
         expect(text).toContain(action)
       expect(text).toContain('Keep Issues product-level')
+      for (const phrase of [
+        '"Phase 1", "Phase 2"',
+        'brief_context',
+        'docs_check',
+        'docs_write',
+        'never provider, quota or usage notices',
+      ])
+        expect(text).toContain(phrase)
       expect(text).not.toContain('pre-create each delegated unit')
     }
   })
@@ -58,7 +66,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('You own commits, branches')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Name each Brief')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('A plan is optional.')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Write one Plan per Goal')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'do not start a competing worker'
     )

@@ -8,6 +8,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import * as repository from './delivery.repository.js'
 import {
+  docsAssessmentWarning,
   resolveFinalizationReadiness,
   resolveResultCompletionBlockers,
   resolveEffectiveRunTrackingPolicy,
@@ -305,6 +306,10 @@ export async function completeRun(
         previousIssueState: store.issue.status,
         finalIssueState: store.issue.status,
         issueCategory: null,
+      }
+      if (body.result === 'completed') {
+        const warning = docsAssessmentWarning(completionState)
+        if (warning) finalization.warnings = [warning]
       }
       if (body.supersededByRunId) {
         const successor = transaction
