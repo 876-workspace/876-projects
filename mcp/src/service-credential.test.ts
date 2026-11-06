@@ -144,7 +144,10 @@ describe('projects-mcp service credential', () => {
 
     expect(result).toEqual({
       data: null,
-      error: { code: 'projects/not-configured', message: expect.any(String) },
+      error: expect.objectContaining({
+        code: 'projects/not-configured',
+        message: expect.stringContaining('service-auth/not-configured'),
+      }),
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -216,7 +219,10 @@ describe('projects-mcp service credential', () => {
 
     expect(await result!.entries.list('org_test_123')).toEqual({
       data: null,
-      error: { code: 'projects/not-configured', message: expect.any(String) },
+      error: expect.objectContaining({
+        code: 'projects/not-configured',
+        message: expect.stringContaining('service-auth/not-configured'),
+      }),
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })

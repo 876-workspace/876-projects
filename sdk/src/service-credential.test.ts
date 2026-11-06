@@ -126,12 +126,40 @@ describe('projects service credential', () => {
         data: null,
         error: {
           code: 'projects/not-configured',
-          message: 'The Projects client is not configured.',
+          message:
+            'The Projects client is not configured. Credential failure: service-auth/not-configured.',
+          details: { credentialError: 'service-auth/not-configured' },
         },
       })
     }
     expect(serviceFetch).not.toHaveBeenCalled()
     expect(operatorFetch).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a sanitized exchange cause without leaking secrets', async () => {
+    const headersFor = vi.fn(async () => ({
+      data: null,
+      error: {
+        code: 'service-auth/unavailable',
+        message: 'Service authentication is temporarily unavailable.',
+        details: { cause: 'token exchange failed with status 503' },
+      },
+    }))
+    const client = createProjectsClient({
+      baseUrl: BASE,
+      credential: { headersFor } as never,
+      fetch: vi.fn<typeof fetch>(),
+    })
+    const result = await client.projects.list('org_1')
+    expect(result.error).toEqual({
+      code: 'projects/not-configured',
+      message:
+        'The Projects client is not configured. Credential failure: service-auth/unavailable: token exchange failed with status 503.',
+      details: {
+        credentialError: 'service-auth/unavailable',
+        cause: 'token exchange failed with status 503',
+      },
+    })
   })
 
   it('requests headers for the projects audience on every request', async () => {

@@ -50,6 +50,31 @@ function projectsClientError(
   }
 }
 
+/**
+ * Keeps the `projects/not-configured` code but names the sanitized cause.
+ * Only the registered credential code and the credential's own cause string
+ * are surfaced; no key, token, header or response body is ever included.
+ */
+function credentialFailure(
+  error: { code: string; details?: unknown } | null
+): ClientError {
+  const base = projectsClientError('projects/not-configured')
+  if (!error) return base
+  const cause =
+    typeof error.details === 'object' &&
+    error.details !== null &&
+    'cause' in error.details &&
+    typeof error.details.cause === 'string'
+      ? error.details.cause
+      : undefined
+  const reason = cause ? `${error.code}: ${cause}` : error.code
+  return {
+    ...base,
+    message: `${base.message} Credential failure: ${reason}.`,
+    details: { credentialError: error.code, ...(cause ? { cause } : {}) },
+  }
+}
+
 function agentSessionHeader(runtime: Runtime): Record<string, string> {
   const id =
     typeof runtime.agentSessionId === 'function'
@@ -85,7 +110,10 @@ async function requestInternal<T>(
     ? await credentialHeaders(runtime)
     : { data: {}, error: null }
   if (!credential || credential.error !== null)
-    return { data: null, error: projectsClientError('projects/not-configured') }
+    return {
+      data: null,
+      error: credentialFailure(credential ? credential.error : null),
+    }
 
   const response = await sendClientRequest(
     { baseUrl: runtime.baseUrl, fetch: runtime.fetch },
