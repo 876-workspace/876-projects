@@ -1,4 +1,10 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  readPeople,
+  type LinearPerson,
+  type ReconciliationReport,
+} from './linear-import.types.js'
+import { parseReport } from './linear-report.js'
 
 export type ImportJobRow = {
   id: string
@@ -56,6 +62,10 @@ export type SerializedImportJob = {
     states: UnmatchedEntry[]
     people: UnmatchedEntry[]
   } | null
+  /** Linear imports: Linear users and the 876 members they map to. */
+  people: LinearPerson[]
+  /** Linear imports: per entity reconciliation, present once a commit has run. */
+  report: ReconciliationReport | null
   createdAt: number
   updatedAt: number
 }
@@ -120,6 +130,8 @@ export function serializeImportJob(row: ImportJobRow): SerializedImportJob {
         ? null
         : fromDbUnixSeconds(row.pausedUntil),
     unmatched: preview.unmatched,
+    people: readPeople(row.preview),
+    report: parseReport((row.preview as { report?: unknown } | null)?.report),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

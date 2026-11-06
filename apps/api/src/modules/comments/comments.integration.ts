@@ -30,3 +30,9 @@ export function createImportedCommentWithLink(
 ) {
   return repository.createWithExternalLink(params)
 }
+
+export function createImportedAttributedComment(
+  params: Parameters<typeof repository.createWithImportAttribution>[0]
+) {
+  return repository.createWithImportAttribution(params)
+}

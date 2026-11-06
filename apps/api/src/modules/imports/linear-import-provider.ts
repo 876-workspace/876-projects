@@ -12,6 +12,8 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as tenants from '../tenants/index.js'
 import type { ImportRowInput, ImportWorkItem } from './import.types.js'
 import * as repository from './imports.repository.js'
+import { emptyLinearRefs, type LinearRefs } from './linear-import.types.js'
+import { buildPeople } from './linear-people.js'
 import {
   serializeImportJob,
   type ImportJobRow,
@@ -51,6 +53,7 @@ export const LINEAR_PHASES = [
   'users',
   'issueLabels',
   'projects',
+  'initiatives',
   'projectMilestones',
   'cycles',
   'issues',
@@ -95,13 +98,16 @@ type GraphQlPayload = {
 }
 
 const CONNECTION = `pageInfo { hasNextPage endCursor }`
+const COMMENT_FIELDS = 'id body createdAt user { id name email }'
+const ATTACHMENT_FIELDS = 'id title url'
 const QUERIES: Record<LinearPhase, string> = {
-  teams: `nodes { id key name } ${CONNECTION}`,
+  teams: `nodes { id key name private } ${CONNECTION}`,
   workflowStates: `nodes { id name type team { key } } ${CONNECTION}`,
   users: `nodes { id name email active } ${CONNECTION}`,
   issueLabels: `nodes { id name } ${CONNECTION}`,
-  projects: `nodes { id name } ${CONNECTION}`,
-  projectMilestones: `nodes { id name project { id } } ${CONNECTION}`,
+  projects: `nodes { id name teams { nodes { key } } } ${CONNECTION}`,
+  initiatives: `nodes { id name description status targetDate projects { nodes { id } } } ${CONNECTION}`,
+  projectMilestones: `nodes { id name description targetDate project { id } } ${CONNECTION}`,
   cycles: `nodes { id number name startsAt endsAt team { key } } ${CONNECTION}`,
   issues: `nodes {
     id identifier title description priority estimate dueDate url
@@ -109,6 +115,10 @@ const QUERIES: Record<LinearPhase, string> = {
     team { key } state { name type }
     assignee { id name email } creator { id name email }
     parent { id identifier }
+    relations(first: 50) { nodes { type relatedIssue { identifier } } ${CONNECTION} }
+    inverseRelations(first: 50) { nodes { type issue { identifier } } ${CONNECTION} }
+    comments(first: 25) { nodes { ${COMMENT_FIELDS} } ${CONNECTION} }
+    attachments(first: 10) { nodes { ${ATTACHMENT_FIELDS} } ${CONNECTION} }
     labels { nodes { name } }
     project { id name } projectMilestone { id name }
     cycle { id number name startsAt endsAt }
@@ -200,6 +210,39 @@ type Connection = {
   pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }
 }
 
+const COMPLETED_FIELDS: Record<string, string> = {
+  relations: 'type relatedIssue { identifier }',
+  inverseRelations: 'type issue { identifier }',
+  comments: COMMENT_FIELDS,
+  attachments: ATTACHMENT_FIELDS,
+}
+
+/** Pages every nested connection of each issue to the end before the issue is saved. */
+async function completeIssueConnections(nodes: Array<Record<string, any>>, authorization: string) {
+  for (const node of nodes) {
+    for (const [field, selection] of Object.entries(COMPLETED_FIELDS)) {
+      const connection = node[field] as Connection | undefined
+      if (!connection) continue
+      const seen = new Set<string>()
+      while (connection.pageInfo?.hasNextPage) {
+        const after = connection.pageInfo.endCursor
+        if (!after || seen.has(after) || typeof node.id !== 'string')
+          throw new LinearProviderError('projects/linear-unavailable')
+        seen.add(after)
+        const payload = await linearRequest(
+          `query ImportConnection($id: String!, $first: Int!, $after: String) { issue(id: $id) { ${field}(first: $first, after: $after) { nodes { ${selection} } ${CONNECTION} } } }`,
+          { id: node.id, first: LINEAR_IMPORT_PAGE_SIZE, after }, authorization
+        )
+        const page = (payload.data?.issue as Record<string, unknown> | undefined)?.[field] as Connection | undefined
+        if (payload.errors?.length || !page || !Array.isArray(page.nodes) || !page.pageInfo)
+          throw new LinearProviderError('projects/linear-unavailable')
+        connection.nodes.push(...page.nodes)
+        connection.pageInfo = page.pageInfo
+      }
+    }
+  }
+}
+
 function toSeconds(value: unknown): number | null {
   return typeof value === 'string' && value !== '' ? parseUnixDate(value) : null
 }
@@ -256,14 +299,47 @@ export function linearIssueToWorkItem(
       cycleStart: toSeconds(node.cycle?.startsAt),
       cycleEnd: toSeconds(node.cycle?.endsAt),
       parentRef: node.parent?.identifier ?? null,
+      relations: [
+        ...(node.relations?.nodes ?? []).map((relation: any) => ({
+          type: relation.type,
+          targetRef: relation.relatedIssue?.identifier,
+        })),
+        ...(node.inverseRelations?.nodes ?? []).map((relation: any) => ({
+          type: relation.type === 'blocks' ? 'blocked-by' :
+            relation.type === 'duplicate' ? 'duplicated-by' : relation.type,
+          targetRef: relation.issue?.identifier,
+        })),
+      ].filter((relation) => typeof relation.type === 'string' && typeof relation.targetRef === 'string'),
       // Only a verified email can resolve a person at commit.
       creator: node.creator?.email ?? null,
       assignee: node.assignee?.email ?? null,
+      creatorId: node.creator?.id ?? null,
+      assigneeId: node.assignee?.id ?? null,
+      comments: (node.comments?.nodes ?? []).flatMap((comment: any) =>
+        typeof comment?.id === 'string' && typeof comment.body === 'string'
+          ? [{
+              id: comment.id,
+              body: comment.body,
+              createdAt: toSeconds(comment.createdAt),
+              authorId: comment.user?.id ?? null,
+              authorName: comment.user?.name ?? null,
+              authorEmail: comment.user?.email ?? null,
+            }]
+          : []
+      ),
+      attachments: (node.attachments?.nodes ?? []).flatMap((attachment: any) =>
+        typeof attachment?.id === 'string' && typeof attachment.url === 'string'
+          ? [{ id: attachment.id, title: attachment.title ?? null, url: attachment.url }]
+          : []
+      ),
       createdAt: toSeconds(node.createdAt),
       startedAt: toSeconds(node.startedAt),
       completedAt: toSeconds(node.completedAt),
       canceledAt: toSeconds(node.canceledAt),
     },
+    warnings: node.relations?.pageInfo?.hasNextPage || node.inverseRelations?.pageInfo?.hasNextPage
+      ? ['Some Linear relations were not fetched because the relation page was truncated.']
+      : null,
   }
 }
 
@@ -285,6 +361,62 @@ function readCursor(value: unknown): FetchCursor | null {
     workspaceSlug: cursor.workspaceSlug ?? null,
     counts: cursor.counts ?? {},
   }
+}
+
+function readRefs(job: ImportJobRow): LinearRefs {
+  const stored = (job.bundle as { linear?: Partial<LinearRefs> } | null)?.linear
+  return { ...emptyLinearRefs(), ...(stored ?? {}) }
+}
+
+function addUnique<T extends { id: string }>(list: T[], entries: T[]): T[] {
+  const known = new Set(list.map((entry) => entry.id))
+  return [...list, ...entries.filter((entry) => !known.has(entry.id))]
+}
+
+/** Keeps the reference data later passes need; issues contribute the people they mention. */
+export function collectRefs(
+  refs: LinearRefs,
+  phase: LinearPhase,
+  nodes: Array<Record<string, any>>
+): LinearRefs {
+  const text = (value: unknown) => (typeof value === 'string' ? value : null)
+  const person = (user: any) =>
+    typeof user?.id === 'string'
+      ? [{ id: user.id as string, name: text(user.name), email: text(user.email) }]
+      : []
+  const next = { ...refs }
+  if (phase === 'teams')
+    next.teams = addUnique(refs.teams, nodes.flatMap((node) =>
+      typeof node.id === 'string' && typeof node.key === 'string'
+        ? [{ id: node.id, key: node.key, name: text(node.name) ?? node.key, private: node.private === true }]
+        : []))
+  if (phase === 'projects')
+    next.projects = addUnique(refs.projects, nodes.flatMap((node) =>
+      typeof node.id === 'string' && typeof node.name === 'string'
+        ? [{ id: node.id, name: node.name,
+            teamKeys: (node.teams?.nodes ?? []).flatMap((team: any) => (typeof team?.key === 'string' ? [team.key] : [])) }]
+        : []))
+  if (phase === 'initiatives')
+    next.initiatives = addUnique(refs.initiatives, nodes.flatMap((node) =>
+      typeof node.id === 'string' && typeof node.name === 'string'
+        ? [{ id: node.id, name: node.name, description: text(node.description),
+            status: text(node.status), targetDate: toSeconds(node.targetDate),
+            projectIds: (node.projects?.nodes ?? []).flatMap((project: any) => (typeof project?.id === 'string' ? [project.id] : [])) }]
+        : []))
+  if (phase === 'projectMilestones')
+    next.milestones = addUnique(refs.milestones, nodes.flatMap((node) =>
+      typeof node.id === 'string' && typeof node.name === 'string'
+        ? [{ id: node.id, name: node.name, projectId: text(node.project?.id),
+            description: text(node.description), targetDate: toSeconds(node.targetDate) }]
+        : []))
+  if (phase === 'users')
+    next.users = addUnique(refs.users, nodes.flatMap(person))
+  if (phase === 'issues')
+    next.users = addUnique(refs.users, nodes.flatMap((node) => [
+      ...person(node.assignee), ...person(node.creator),
+      ...(node.comments?.nodes ?? []).flatMap((comment: any) => person(comment?.user)),
+    ]))
+  return next
 }
 
 function bundleRows(job: ImportJobRow): ImportRowInput[] {
@@ -412,6 +544,11 @@ async function advanceFetch(
         { first: LINEAR_IMPORT_PAGE_SIZE, after: cursor.after },
         authorization
       )
+      if (cursor.phase === 'issues') {
+        const connection = payload.data?.issues as Connection | undefined
+        if (Array.isArray(connection?.nodes))
+          await completeIssueConnections(connection.nodes, authorization)
+      }
     } catch (error) {
       const now = nowUnixSeconds()
       if (error instanceof LinearRateLimitedError) {
@@ -454,6 +591,7 @@ async function advanceFetch(
     const endCursor = connection?.pageInfo?.endCursor ?? null
     const existing = bundleRows(job)
     const previous = previewParts(job)
+    const refs = collectRefs(readRefs(job), phase, nodes)
     let fresh: ImportRowInput[] = []
     if (phase === 'issues') {
       const known = new Set(
@@ -492,7 +630,9 @@ async function advanceFetch(
       )
     let unmatched: Awaited<ReturnType<typeof summarizeLinearUnmatched>> | null =
       null
+    let people: Awaited<ReturnType<typeof buildPeople>> | null = null
     if (allDone) {
+      people = await buildPeople(organizationId, refs.users)
       unmatched = await summarizeLinearUnmatched(organizationId, tenantId, [
         ...existing,
         ...fresh,
@@ -523,11 +663,12 @@ async function advanceFetch(
       job.id,
       {
         rowCount: startIndex + fresh.length,
-        bundle: { rows: [...existing, ...fresh] },
+        bundle: { rows: [...existing, ...fresh], linear: refs },
         preview: {
           rows: [...previous.rows, ...previewRows],
           notes: [...new Set(notes)],
           ...(unmatched ? { unmatched } : {}),
+          ...(people ? { people } : {}),
         },
         unmappedFields: [],
         rows: fresh.map((row, offset) => ({

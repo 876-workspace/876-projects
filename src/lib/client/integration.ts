@@ -5,6 +5,7 @@ import type {
   ImportJobList,
   ImportJobRowList,
   IntegrationClient,
+  LinearPerson,
   MetricsSummary,
   WebhookDelivery,
   WebhookDeliveryList,
@@ -24,7 +25,7 @@ import type {
   UpdateWebhookEndpointParams,
 } from '@/types/integrations'
 
-function jsonInit(method: 'POST' | 'PATCH', payload?: unknown): RequestInit {
+function jsonInit(method: 'POST' | 'PATCH' | 'PUT', payload?: unknown): RequestInit {
   return {
     method,
     headers: { 'content-type': 'application/json' },
@@ -122,6 +123,12 @@ export const importJobsClient = {
     return request<ImportJob>(
       `/api/import-jobs/${encodeURIComponent(jobId)}/linear/resume`,
       jsonInit('POST')
+    )
+  },
+  mapLinearPerson(jobId: string, linearId: string, userId: string | null) {
+    return request<LinearPerson[]>(
+      `/api/import-jobs/${encodeURIComponent(jobId)}/linear/people/${encodeURIComponent(linearId)}`,
+      jsonInit('PUT', { userId })
     )
   },
   commit(jobId: string) {

@@ -12,3 +12,7 @@ export {
   TeamOperationError,
 } from './teams.service.js'
 export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'
+export {
+  importProjectTeamMembership,
+  listTeamAccessModes,
+} from './teams.integration.js'

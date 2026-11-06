@@ -1,0 +1,19 @@
+/// Idempotency and edit-detection record for non-Issue entities imported from Linear
+/// (initiatives, milestones, comments, attachments, memberships). Issues use ExternalWorkItemLink.
+model ExternalImportLink {
+  id         String @id
+  tenantId   String @map("tenant_id")
+  provider   String
+  kind       String // initiative|initiative-project|milestone|comment|attachment|project-team
+  externalId String @map("external_id")
+  entityId   String @map("entity_id")
+  /// Unix seconds of the last import write; a later local edit makes the record a conflict.
+  importedAt BigInt @map("imported_at")
+  createdAt  BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider, kind, externalId])
+  @@index([tenantId, entityId])
+  @@map("projects_external_import_links")
+}

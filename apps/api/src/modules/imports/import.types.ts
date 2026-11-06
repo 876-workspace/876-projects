@@ -1,3 +1,5 @@
+import type { LinearAttachment, LinearComment } from './linear-import.types.js'
+
 export type ImportWorkItem = {
   title: string
   description?: string | null
@@ -27,8 +29,13 @@ export type ImportWorkItem = {
     cycleStart: number | null
     cycleEnd: number | null
     parentRef: string | null
+    relations?: Array<{ type: string; targetRef: string }>
     creator: string | null
     assignee: string | null
+    creatorId?: string | null
+    assigneeId?: string | null
+    comments?: LinearComment[]
+    attachments?: LinearAttachment[]
     createdAt: number | null
     startedAt: number | null
     completedAt: number | null

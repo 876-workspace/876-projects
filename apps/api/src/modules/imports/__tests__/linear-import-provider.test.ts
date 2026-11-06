@@ -57,6 +57,17 @@ vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'ten_1' })),
 }))
 vi.mock('../imports.repository.js', () => h.repository)
+vi.mock('../linear-people.js', () => ({
+  buildPeople: vi.fn(async (_org: string, users: any[]) =>
+    users.map((user) => ({
+      linearId: user.id,
+      name: user.name,
+      email: user.email,
+      userId: user.email === 'ann@x.io' ? 'user_ann' : null,
+      matchedBy: user.email === 'ann@x.io' ? 'email' : null,
+    }))
+  ),
+}))
 vi.mock('../imports.service.js', () => ({
   buildPreviewRows: (rows: unknown[], start: number) =>
     rows.map((_row, i) => ({
@@ -80,7 +91,7 @@ vi.mock('../../../platform/logger.js', () => {
   }
 })
 
-const { startLinearImport, resumeLinearImport } = await import(
+const { startLinearImport, resumeLinearImport, linearIssueToWorkItem } = await import(
   '../linear-import-provider.js'
 )
 const { serializeImportJob } = await import('../imports.serializers.js')
@@ -156,6 +167,51 @@ const calls = (entity: string) =>
     .filter((body) => body.query.includes(`${entity}(first`))
 
 describe('Linear import fetch', () => {
+  it('retains both directions of relations', () => {
+    const item = linearIssueToWorkItem(issueNode(1, {
+      relations: { nodes: [{ type: 'blocks', relatedIssue: { identifier: 'ENG-2' } }] },
+      inverseRelations: { nodes: [
+        { type: 'blocks', issue: { identifier: 'ENG-3' } },
+        { type: 'duplicate', issue: { identifier: 'ENG-4' } },
+      ], pageInfo: { hasNextPage: true } },
+    }), null)
+    expect(item.linear?.relations).toEqual([
+      { type: 'blocks', targetRef: 'ENG-2' },
+      { type: 'blocked-by', targetRef: 'ENG-3' },
+      { type: 'duplicated-by', targetRef: 'ENG-4' },
+    ])
+    expect(item.warnings?.[0]).toContain('truncated')
+  })
+  it('fetches all forward and inverse relation pages before saving the issue', async () => {
+    route({ issues: { null: () => json(page('issues', [issueNode(1, {
+      relations: { nodes: [{ type: 'blocks', relatedIssue: { identifier: 'ENG-2' } }], pageInfo: { hasNextPage: true, endCursor: 'forward' } },
+      inverseRelations: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'inverse' } },
+    })])) } })
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      const { query, variables } = JSON.parse(init.body)
+      if (query.includes('query ImportConnection')) {
+        const field = query.includes('inverseRelations(') ? 'inverseRelations' : 'relations'
+        expect(variables.id).toBe('id_1')
+        return json({ data: { issue: { [field]: {
+          nodes: field === 'relations'
+            ? [{ type: 'related', relatedIssue: { identifier: 'ENG-3' } }]
+            : [{ type: 'blocks', issue: { identifier: 'ENG-4' } }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        } } } })
+      }
+      return base(url, init)
+    })
+    const started = await startLinearImport('org_1', { token: TOKEN })
+    await resumeLinearImport('org_1', started.data!.id)
+    const item = h.state.job!.bundle.rows[0].workItem
+    expect(item.linear.relations).toEqual([
+      { type: 'blocks', targetRef: 'ENG-2' },
+      { type: 'related', targetRef: 'ENG-3' },
+      { type: 'blocked-by', targetRef: 'ENG-4' },
+    ])
+    expect(item.warnings).toBeNull()
+  })
   it('paginates references then issues, and converts to import work items', async () => {
     route({
       issues: {
@@ -170,7 +226,7 @@ describe('Linear import fetch', () => {
     // 5 pages per call: five reference entities, then the job is still fetching.
     expect(started.data?.fetchStatus).toBe('fetching')
     expect(fetchMock).toHaveBeenCalledTimes(5)
-    expect((h.state.job!.fetchCursor as any).phase).toBe('projectMilestones')
+    expect((h.state.job!.fetchCursor as any).phase).toBe('initiatives')
 
     const done = await resumeLinearImport('org_1', started.data!.id)
     expect(calls('issues').map((body) => body.variables)).toEqual([
@@ -204,6 +260,63 @@ describe('Linear import fetch', () => {
     const request = fetchMock.mock.calls[0]!
     expect(request[0]).toBe('https://api.linear.app/graphql')
     expect(request[1].headers.authorization).toBe(TOKEN)
+  })
+
+  it('keeps teams, projects, initiatives, milestones and people as reference data and maps comments and attachments', async () => {
+    route({
+      teams: { null: () => json(page('teams', [{ id: 't1', key: 'ENG', name: 'Eng', private: true }])) },
+      projects: { null: () => json(page('projects', [{ id: 'p1', name: 'Alpha', teams: { nodes: [{ key: 'ENG' }] } }])) },
+      initiatives: { null: () => json(page('initiatives', [{ id: 'i1', name: 'Growth', description: 'd', status: 'Active', targetDate: '2026-06-30', projects: { nodes: [{ id: 'p1' }] } }])) },
+      projectMilestones: { null: () => json(page('projectMilestones', [{ id: 'm1', name: 'Beta', description: null, targetDate: null, project: { id: 'p1' } }])) },
+      users: { null: () => json(page('users', [{ id: 'u1', name: 'Ann', email: 'ann@x.io' }])) },
+      issues: { null: () => json(page('issues', [issueNode(1, {
+        assignee: { id: 'u1', email: 'ann@x.io', name: 'Ann' },
+        comments: { nodes: [{ id: 'c1', body: 'hello', createdAt: '2026-02-01T00:00:00Z', user: { id: 'u2', name: 'Bob', email: 'bob@x.io' } }], pageInfo: { hasNextPage: false } },
+        attachments: { nodes: [{ id: 'a1', title: 'Spec', url: 'https://example.com/spec.pdf' }], pageInfo: { hasNextPage: false } },
+      })])) },
+    })
+    const started = await startLinearImport('org_1', { token: TOKEN })
+    await resumeLinearImport('org_1', started.data!.id)
+    const refs = (h.state.job!.bundle as any).linear
+    expect(refs.teams).toEqual([{ id: 't1', key: 'ENG', name: 'Eng', private: true }])
+    expect(refs.projects).toEqual([{ id: 'p1', name: 'Alpha', teamKeys: ['ENG'] }])
+    expect(refs.initiatives[0]).toMatchObject({ id: 'i1', status: 'Active', projectIds: ['p1'] })
+    expect(refs.milestones[0]).toMatchObject({ id: 'm1', projectId: 'p1' })
+    // Users also come from issue assignees and comment authors.
+    expect(refs.users.map((user: any) => user.id).sort()).toEqual(['u1', 'u2'])
+    const item = (h.state.job!.bundle as any).rows[0].workItem
+    expect(item.linear.comments).toEqual([
+      { id: 'c1', body: 'hello', createdAt: expect.any(Number), authorId: 'u2', authorName: 'Bob', authorEmail: 'bob@x.io' },
+    ])
+    expect(item.linear.attachments).toEqual([{ id: 'a1', title: 'Spec', url: 'https://example.com/spec.pdf' }])
+    expect(item.linear.assigneeId).toBe('u1')
+    const people = (h.state.job!.preview as any).people
+    expect(people.find((person: any) => person.linearId === 'u1')).toMatchObject({ userId: 'user_ann', matchedBy: 'email' })
+    expect(people.find((person: any) => person.linearId === 'u2')).toMatchObject({ userId: null, matchedBy: null })
+  })
+
+  it('pages comments and attachments to the end before saving the issue', async () => {
+    route({ issues: { null: () => json(page('issues', [issueNode(1, {
+      comments: { nodes: [{ id: 'c1', body: 'one', user: null }], pageInfo: { hasNextPage: true, endCursor: 'cc' } },
+      attachments: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'aa' } },
+    })])) } })
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      const { query } = JSON.parse(init.body)
+      if (query.includes('query ImportConnection')) {
+        const comments = query.includes('comments(')
+        return json({ data: { issue: { [comments ? 'comments' : 'attachments']: {
+          nodes: comments ? [{ id: 'c2', body: 'two', user: null }] : [{ id: 'a1', title: 't', url: 'https://example.com/a.png' }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        } } } })
+      }
+      return base(url, init)
+    })
+    const started = await startLinearImport('org_1', { token: TOKEN })
+    await resumeLinearImport('org_1', started.data!.id)
+    const item = (h.state.job!.bundle as any).rows[0].workItem
+    expect(item.linear.comments.map((comment: any) => comment.id)).toEqual(['c1', 'c2'])
+    expect(item.linear.attachments).toHaveLength(1)
   })
 
   it('does not fabricate a URL when Linear returns none and no slug is given', async () => {

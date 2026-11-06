@@ -14,6 +14,10 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { loadUsers } from '../../users/_data'
+import { LinearPeopleMapping } from './_components/linear-people-mapping.js'
+import { LinearReportPanel } from './_components/linear-report-panel.js'
+import { LinearUnmatchedSections } from './_components/linear-unmatched-sections.js'
 import { ImportJobCommitPanel } from './_components/import-job-commit-panel.js'
 import { ProjectsImportPreviewTable } from './_components/import-preview-table.js'
 import { ProjectsUnmappedFieldsTable } from './_components/unmapped-fields-table.js'
@@ -51,6 +55,13 @@ export default async function ImportJobPage({ params }: Props) {
       </div>
     )
 
+  const isLinear = job.data.source === 'linear-api'
+  const roster = isLinear ? await loadUsers(orgId) : null
+  const members = (roster?.members ?? []).flatMap((member) =>
+    member.status === 'active' && member.user_id
+      ? [{ userId: member.user_id, name: [member.first_name, member.last_name].filter(Boolean).join(' ') || member.email || member.user_id, email: member.email ?? null }]
+      : []
+  )
   const preview = toUiImportPreview(job.data.preview)
   const unmapped = toUiUnmappedFields(job.data.source, job.data.unmappedFields)
 
@@ -78,6 +89,18 @@ export default async function ImportJobPage({ params }: Props) {
         >
           <ProjectsUnmappedFieldsTable fields={unmapped} />
         </ProjectsTableCard>
+        <LinearUnmatchedSections unmatched={job.data.unmatched ?? null} />
+        {isLinear ? (
+          <>
+            <LinearPeopleMapping
+              jobId={job.data.id}
+              people={job.data.people ?? []}
+              members={members}
+              editable={job.data.status === 'preview' && job.data.fetchStatus === 'complete'}
+            />
+            <LinearReportPanel jobId={job.data.id} report={job.data.report ?? null} />
+          </>
+        ) : null}
         {rows.error ? (
           <ProjectsNotice
             title="Import rows could not be loaded"

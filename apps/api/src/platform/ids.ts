@@ -115,6 +115,7 @@ export const ENTITY_PREFIXES = {
   webhookDelivery: 'whdl_',
   importJob: 'impj_',
   importJobRow: 'impr_',
+  externalImportLink: 'eimp_',
   repository: 'repo_',
   softwareEntity: 'swent_',
   softwareEntityRelation: 'swrln_',
