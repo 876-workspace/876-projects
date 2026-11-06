@@ -142,7 +142,13 @@ describe('issueFilterToPrismaWhere', () => {
       AND: [
         {
           labels: {
-            some: { OR: [{ labelId: 'lbl_1' }] },
+            some: {
+              OR: [
+                {
+                  OR: [{ labelId: 'lbl_1' }, { label: { parentId: 'lbl_1' } }],
+                },
+              ],
+            },
           },
         },
       ],
@@ -156,7 +162,20 @@ describe('issueFilterToPrismaWhere', () => {
         {
           labels: {
             none: {
-              OR: [{ label: { name: { equals: 'bug', mode: 'insensitive' } } }],
+              OR: [
+                {
+                  OR: [
+                    { label: { name: { equals: 'bug', mode: 'insensitive' } } },
+                    {
+                      label: {
+                        parent: {
+                          name: { equals: 'bug', mode: 'insensitive' },
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
             },
           },
         },
