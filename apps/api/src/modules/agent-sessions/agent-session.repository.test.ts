@@ -20,13 +20,13 @@ describe('agent session activity repository', () => {
   })
   it('expires only open tenant-owned executions at the cutoff and ends closed-issue work', async () => {
     const update = vi.fn().mockResolvedValue({ count: 0 })
+    const leases = vi.fn()
     const tx = {
-      execution: { updateMany: update },
-      runDispatchSupervisor: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ parentExecutionId: 'supervisor' }]),
+      execution: {
+        updateMany: update,
+        findFirst: vi.fn().mockResolvedValue({ id: 'stale' }),
       },
+      runDispatchSupervisor: { findMany: leases },
     } as unknown as Prisma.TransactionClient
     await reconcile(tx, 'tenant', 10_000n)
     const [expired, closed] = update.mock.calls.map(([input]) => input)
@@ -36,7 +36,6 @@ describe('agent session activity repository', () => {
       finishedAt: null,
       sessionOutcome: null,
       status: 'running',
-      id: { notIn: ['supervisor'] },
       OR: [
         { lastServerActivityAt: { lte: 6400n } },
         { lastServerActivityAt: null, startedAt: { lte: 6400n } },
@@ -71,5 +70,18 @@ describe('agent session activity repository', () => {
     expect(expired.data.terminationReason).toMatch(/^auto-ended: /)
     expect(closed.data.terminationReason).toMatch(/^auto-ended: /)
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
+    // A dispatcher lease must not keep a silent session running.
+    expect(leases).not.toHaveBeenCalled()
+    expect(expired.where).not.toHaveProperty('id')
+  })
+  it('skips every write when nothing is stale', async () => {
+    const update = vi.fn()
+    const findFirst = vi.fn().mockResolvedValue(null)
+    const tx = {
+      execution: { updateMany: update, findFirst },
+    } as unknown as Prisma.TransactionClient
+    await reconcile(tx, 'tenant', 10_000n)
+    expect(findFirst).toHaveBeenCalledTimes(1)
+    expect(update).not.toHaveBeenCalled()
   })
 })

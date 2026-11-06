@@ -274,6 +274,7 @@ export const prepareDelegationBodySchema = z.strictObject({
   briefId: z.string().trim().min(1),
   issueId: z.string().trim().min(1),
   sourceRef: z.string().trim().min(1).max(300),
+  sessionTitle: z.string().trim().min(1).max(200).optional(),
   role: executionRoleSchema,
   harness: z.string().trim().min(1).max(100),
   model: z.string().trim().min(1).max(200).optional(),
@@ -789,6 +790,8 @@ export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
   issueId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+  /** Display title; the server falls back to Brief, Task, then Issue title. */
+  sessionTitle: z.string().trim().min(1).max(200).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),

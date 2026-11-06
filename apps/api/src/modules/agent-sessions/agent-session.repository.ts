@@ -127,7 +127,25 @@ export const accessRequests = (
     },
   })
 
-/** Lazy reconciliation: database predicates protect concurrent fresh activity. */
+const closedIssue = {
+  issue: {
+    OR: [
+      { completedAt: { not: null } },
+      { canceledAt: { not: null } },
+      { archivedAt: { not: null } },
+      { deletedAt: { not: null } },
+    ],
+  },
+} satisfies Prisma.RunWhereInput
+
+/**
+ * Reconciliation runs on the read paths behind the live view (list and
+ * retrieve) as well as writes. Server activity alone decides liveness: a
+ * dispatcher lease never keeps a silent session running. A read-only probe
+ * skips the writes when nothing is stale, so steady-state reads take no row
+ * locks; the updates keep their predicates so concurrent callers are
+ * idempotent and never end fresh activity.
+ */
 export async function reconcile(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -139,27 +157,31 @@ export async function reconcile(
     finishedAt: null,
     sessionOutcome: null,
     status: 'running',
-  }
+  } satisfies Prisma.ExecutionWhereInput
   const cutoff = timestamp - 60n * 60n
-  const supervising = await tx.runDispatchSupervisor.findMany({
-    where: { tenantId, expiresAt: { gt: timestamp } },
-    select: { parentExecutionId: true },
+  const stale = {
+    ...open,
+    OR: [
+      { lastServerActivityAt: { lte: cutoff } },
+      { lastServerActivityAt: null, startedAt: { lte: cutoff } },
+      {
+        lastServerActivityAt: null,
+        startedAt: null,
+        createdAt: { lte: cutoff },
+      },
+    ],
+  } satisfies Prisma.ExecutionWhereInput
+  const closed = {
+    ...open,
+    run: { ...sessionRun, ...closedIssue },
+  } satisfies Prisma.ExecutionWhereInput
+  const pending = await tx.execution.findFirst({
+    where: { OR: [stale, closed] },
+    select: { id: true },
   })
-  const supervisorIds = supervising.map((lease) => lease.parentExecutionId)
+  if (!pending) return
   await tx.execution.updateMany({
-    where: {
-      ...open,
-      id: { notIn: supervisorIds },
-      OR: [
-        { lastServerActivityAt: { lte: cutoff } },
-        { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-        {
-          lastServerActivityAt: null,
-          startedAt: null,
-          createdAt: { lte: cutoff },
-        },
-      ],
-    },
+    where: stale,
     data: {
       status: 'cancelled',
       sessionOutcome: 'cancelled',
@@ -173,20 +195,7 @@ export async function reconcile(
     },
   })
   await tx.execution.updateMany({
-    where: {
-      ...open,
-      run: {
-        ...sessionRun,
-        issue: {
-          OR: [
-            { completedAt: { not: null } },
-            { canceledAt: { not: null } },
-            { archivedAt: { not: null } },
-            { deletedAt: { not: null } },
-          ],
-        },
-      },
-    },
+    where: closed,
     data: {
       status: 'cancelled',
       sessionOutcome: 'cancelled',

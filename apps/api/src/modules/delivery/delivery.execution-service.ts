@@ -220,10 +220,22 @@ async function resolveScopedBrief(
   runId: string,
   briefId: string | null | undefined
 ) {
-  if (briefId === null || briefId === undefined) return null
+  if (briefId === null || briefId === undefined)
+    return { error: null, title: null }
   const brief = await repository.retrieveBrief(tenantId, briefId)
   if (!brief || brief.runId !== runId)
-    return getError('projects/brief-not-found')
+    return { error: getError('projects/brief-not-found'), title: null }
+  return { error: null, title: brief.title }
+}
+
+/** Never store an untitled session: explicit, Brief, Task, then Issue title. */
+export function fallbackSessionTitle(
+  ...candidates: (string | null | undefined)[]
+): string | null {
+  for (const candidate of candidates) {
+    const title = candidate?.trim().replace(/\s+/g, ' ')
+    if (title) return title.slice(0, 200)
+  }
   return null
 }
 
@@ -369,12 +381,19 @@ export async function createExecution(
   if (immutable !== null) return { data: null, error: immutable }
   const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
   if (stepError !== null) return { data: null, error: stepError }
-  const briefError = await resolveScopedBrief(
+  const scopedBrief = await resolveScopedBrief(
     tenantId,
     run.data.id,
     body.briefId
   )
-  if (briefError !== null) return { data: null, error: briefError }
+  if (scopedBrief.error !== null)
+    return { data: null, error: scopedBrief.error }
+  const sessionTitle = fallbackSessionTitle(
+    body.sessionTitle,
+    scopedBrief.title,
+    task?.title,
+    assignedIssue?.title
+  )
   const executionId = generateId('execution')
   const ancestry = await resolveDelegationDepth(
     tenantId,
@@ -471,6 +490,7 @@ export async function createExecution(
           }
         : undefined,
       sourceRef: body.sourceRef ?? null,
+      sessionTitle,
       event: creationEvent,
       role: body.role,
       harnessKey: attribution.harnessKey,
@@ -1000,12 +1020,13 @@ export async function createCheck(
   }
   const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
   if (stepError !== null) return { data: null, error: stepError }
-  const briefError = await resolveScopedBrief(
+  const scopedBrief = await resolveScopedBrief(
     tenantId,
     run.data.id,
     body.briefId
   )
-  if (briefError !== null) return { data: null, error: briefError }
+  if (scopedBrief.error !== null)
+    return { data: null, error: scopedBrief.error }
   if (body.executionId !== null && body.executionId !== undefined) {
     const execution = await repository.retrieveExecution(
       tenantId,

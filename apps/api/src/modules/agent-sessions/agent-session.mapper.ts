@@ -1,5 +1,6 @@
 import {
   agentSessionState,
+  isFailedLaunch,
   type AgentActivityKind,
   type AgentActivitySource,
   runStepSchema,
@@ -140,6 +141,7 @@ export function mapSession(
   const endedAt = iso(row.finishedAt)
   const startedAt = iso(row.startedAt ?? row.createdAt)!
   const lastActivityAt = iso(row.lastServerActivityAt)
+  const endReason = parseEndReason(row.terminationReason)
   const issue = row.assignedIssue ?? row.run.issue
   return {
     id: row.id,
@@ -168,7 +170,14 @@ export function mapSession(
       : agentSessionState({ endedAt, startedAt, lastActivityAt }, now),
     progressStatus: progressStatus(row, now),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
-    endReason: parseEndReason(row.terminationReason),
+    endReason,
+    launchFailed: isFailedLaunch({
+      ended: Boolean(endedAt),
+      outcome: row.sessionOutcome as AgentSessionOutcome | null,
+      reason: endReason?.reason ?? null,
+      hasServerActivity: row.lastServerActivityAt !== null,
+      hasWork: Boolean(row.sessionActivityText || tasks.length > 0 || report),
+    }),
     summary: row.reportSummary,
     note: row.sessionNote,
     ...(row.sessionActivityText &&

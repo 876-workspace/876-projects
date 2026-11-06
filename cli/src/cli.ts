@@ -428,6 +428,7 @@ export async function commandAgentDelegate(
   const issueId = flagValue(args, '--issue')
   const taskId = flagValue(args, '--task')
   const briefId = flagValue(args, '--brief')
+  const sessionTitle = flagValue(args, '--title')?.trim() || undefined
   let harness = flagValue(args, '--harness')
   let model = flagValue(args, '--model')
   const requestedHarness = harness
@@ -552,6 +553,7 @@ export async function commandAgentDelegate(
     briefId,
     issueId,
     sourceRef: `delegate:${randomUUID()}`,
+    ...(sessionTitle ? { sessionTitle } : {}),
     role: spec.role ?? 'implementer',
     harness,
     model: spec.model,
@@ -616,6 +618,9 @@ function agentUsage(out: CliOutput): number {
   out.log('  --prompt <text> builds the catalog headless command')
   out.log(
     '  --issue <id> --brief <id> --task <id> --role <role> (default implementer)'
+  )
+  out.log(
+    '  --title <text> session title (default: Brief, Task, then Issue title)'
   )
   out.log('  --capability <cap> (repeatable) --ttl <sec> (default 7200)')
   out.log('  --project <id> (project scope for the child)')
@@ -791,6 +796,7 @@ async function commandAgentRun(
             parentExecutionId,
             issueId,
             briefId: flagValue(flags, '--brief'),
+            title: flagValue(flags, '--title')?.trim() || undefined,
             taskId: flagValue(flags, '--task'),
             role: flagValue(flags, '--role'),
             capabilities: flagValues(flags, '--capability'),
@@ -830,6 +836,9 @@ async function commandAgentRun(
         briefId: request.tracked.briefId,
         issueId,
         sourceRef: `delegate:${randomUUID()}`,
+        ...(request.tracked.title
+          ? { sessionTitle: request.tracked.title }
+          : {}),
         role,
         harness: harnessRaw,
         model,

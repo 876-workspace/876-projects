@@ -32,7 +32,7 @@ it('requires a task owned by the direct parent orchestrator in the same tenant a
         finishedAt: null,
       },
     },
-    select: { id: true, issueId: true },
+    select: { id: true, issueId: true, title: true },
   })
 })
 
