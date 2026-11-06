@@ -1,4 +1,10 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  readPeople,
+  type LinearPerson,
+  type ReconciliationReport,
+} from './linear-import.types.js'
+import { parseReport } from './linear-report.js'
 
 export type ImportJobRow = {
   id: string
@@ -30,6 +36,8 @@ export type PreviewRow = {
   warnings?: string[]
 }
 
+type UnmatchedEntry = { value: string; count: number }
+
 export type SerializedImportJob = {
   object: 'projects.import-job'
   id: string
@@ -48,6 +56,16 @@ export type SerializedImportJob = {
   fetchStatus: string | null
   /** Unix seconds when a rate-limited fetch may resume. */
   pausedUntil: number | null
+  /** Linear imports: Teams, states and people with no match, with row counts. */
+  unmatched: {
+    teams: UnmatchedEntry[]
+    states: UnmatchedEntry[]
+    people: UnmatchedEntry[]
+  } | null
+  /** Linear imports: Linear users and the 876 members they map to. */
+  people: LinearPerson[]
+  /** Linear imports: per entity reconciliation, present once a commit has run. */
+  report: ReconciliationReport | null
   createdAt: number
   updatedAt: number
 }
@@ -58,13 +76,36 @@ function asStringArray(value: unknown): string[] {
     : []
 }
 
-function asPreview(value: unknown): { rows: PreviewRow[]; notes: string[] } {
+function asEntries(value: unknown): UnmatchedEntry[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (entry): entry is UnmatchedEntry =>
+          typeof entry?.value === 'string' && typeof entry?.count === 'number'
+      )
+    : []
+}
+
+function asUnmatched(value: unknown): SerializedImportJob['unmatched'] {
+  if (typeof value !== 'object' || value === null) return null
+  const record = value as Record<string, unknown>
+  return {
+    teams: asEntries(record.teams),
+    states: asEntries(record.states),
+    people: asEntries(record.people),
+  }
+}
+
+function asPreview(value: unknown): {
+  rows: PreviewRow[]
+  notes: string[]
+  unmatched: SerializedImportJob['unmatched']
+} {
   if (typeof value !== 'object' || value === null)
-    return { rows: [], notes: [] }
+    return { rows: [], notes: [], unmatched: null }
   const record = value as Record<string, unknown>
   const rows = Array.isArray(record.rows) ? (record.rows as PreviewRow[]) : []
   const notes = asStringArray(record.notes)
-  return { rows, notes }
+  return { rows, notes, unmatched: asUnmatched(record.unmatched) }
 }
 
 export function serializeImportJob(row: ImportJobRow): SerializedImportJob {
@@ -88,6 +129,9 @@ export function serializeImportJob(row: ImportJobRow): SerializedImportJob {
       row.pausedUntil === null || row.pausedUntil === undefined
         ? null
         : fromDbUnixSeconds(row.pausedUntil),
+    unmatched: preview.unmatched,
+    people: readPeople(row.preview),
+    report: parseReport((row.preview as { report?: unknown } | null)?.report),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

@@ -2,6 +2,8 @@ model ProjectTemplate {
   id              String  @id
   tenantId        String  @map("tenant_id")
   key             String
+  kind            String  @default("project")
+  teamId          String? @map("team_id")
   name            String
   description     String?
   currentVersion  Int     @default(1) @map("current_version")
@@ -20,6 +22,7 @@ model ProjectTemplate {
 
   @@unique([tenantId, key], map: "projects_project_templates_tenant_key_uidx")
   @@index([tenantId, updatedAt], map: "projects_tpl_tenant_updated_idx")
+  @@index([tenantId, kind, teamId], map: "projects_tpl_tenant_kind_team_idx")
   @@map("projects_project_templates")
 }
 

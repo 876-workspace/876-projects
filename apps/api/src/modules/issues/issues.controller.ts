@@ -7,6 +7,8 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { loadCoreTeamPeople } from '../../platform/team-identity.js'
+import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
   bulkUpdateIssuesBodySchema,
@@ -61,12 +63,25 @@ export function mutationContext(
     typeof req.params.organizationId === 'string'
       ? req.params.organizationId
       : undefined
-  if (!raw) return { actor, organizationId }
+  const identity = (res.locals as Record<string, unknown>).issueTeamIdentity as
+    IssueTeamIdentity | undefined
+  const createSource = !userId && attestedType === 'agent' ? 'mcp' as const :
+    userId ? undefined : 'api' as const
+  const membershipId = identity?.principal.membershipId
+  const resolveMembershipId = userId && organizationId && !membershipId
+    ? async () => {
+        const people = await loadCoreTeamPeople(organizationId)
+        const matches = people.filter((person) => person.userId === userId && person.status === 'active' && person.projectsAccess)
+        if (matches.length !== 1) throw new SessionIdentityUnavailable()
+        return matches[0].membershipId
+      }
+    : undefined
+  if (!raw) return { actor, organizationId, createSource, membershipId, resolveMembershipId }
   const permissions = raw
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
-  return { actor, organizationId, permissions }
+  return { actor, organizationId, permissions, createSource, membershipId, resolveMembershipId }
 }
 
 export async function create(req: Request, res: Response) {

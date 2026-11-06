@@ -106,6 +106,8 @@ const sampleIssue: Issue = {
       name: 'bug',
       color: '#e11d48',
       description: null,
+      parentId: null,
+      isGroup: false,
       createdAt: 1788400000,
       updatedAt: 1788400000,
     },

@@ -503,6 +503,26 @@ export function deleteSavedView(id: string) {
 
 // ---- Subject cleanup ----
 
+export async function statusUpdateReactionTargets(
+  tenantId: string,
+  where: { subjectType: string; subjectId: string } | { updateId: string }
+) {
+  const updateIds =
+    'updateId' in where
+      ? [where.updateId]
+      : (
+          await prisma.statusUpdate.findMany({
+            where: { tenantId, ...where },
+            select: { id: true },
+          })
+        ).map((row) => row.id)
+  const comments = await prisma.statusUpdateComment.findMany({
+    where: { tenantId, updateId: { in: updateIds } },
+    select: { id: true },
+  })
+  return { updateIds, commentIds: comments.map((row) => row.id) }
+}
+
 export async function deleteSubjectRows(
   tenantId: string,
   subjectType: string,

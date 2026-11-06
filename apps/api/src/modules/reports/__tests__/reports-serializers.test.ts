@@ -16,6 +16,11 @@ import {
 } from '../reports.serializers.js'
 
 describe('escapeCsvCell', () => {
+  it('guards formula markers after whitespace and leading control characters', () => {
+    expect(escapeCsvCell('  =1+1')).toBe("'  =1+1")
+    expect(escapeCsvCell('\tordinary')).toBe("'\tordinary")
+    expect(escapeCsvCell('-12')).toBe('-12')
+  })
   it('leaves a plain cell untouched', () => {
     expect(escapeCsvCell('Alpha')).toBe('Alpha')
   })

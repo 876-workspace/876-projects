@@ -571,14 +571,24 @@ export const issueCreateSchema = z
       .nullable()
       .optional()
       .describe('Short plain-language summary, up to 280 characters.'),
+    templateId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Issue template ID. Applies its pinned current version defaults and creates its sub-issues atomically; explicit fields override template defaults. Omit to use the Team default template, if the Team enabled one.'
+      ),
     project: z
       .string()
       .trim()
       .min(1)
       .optional()
       .describe(
-        'Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'
+        'Project ID or key (e.g. CONSOLE) to create the issue in.'
       ),
+    teamId: z.string().trim().min(1).optional()
+      .describe('Team ID for the Issue, including projectless Team triage.'),
     description: z
       .string()
       .trim()
@@ -866,6 +876,18 @@ export const labelCreateSchema = z
       .trim()
       .optional()
       .describe('Optional description explaining what this label is used for.'),
+    parentId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional label group ID. An item can carry only one label of a group.'
+      ),
+    isGroup: z
+      .boolean()
+      .optional()
+      .describe('Create the label as a group that holds child labels.'),
   })
   .strict()
 
@@ -918,7 +940,16 @@ export const capturePromoteSchema = z
 
 export const workItemTypesListSchema = z.object({}).strict()
 
-export const workflowStatesListSchema = z.object({}).strict()
+export const workflowStatesListSchema = z
+  .object({
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Team ID whose effective workflow states should be listed.'),
+  })
+  .strict()
 
 export const goalsListSchema = z
   .object({
@@ -1110,10 +1141,22 @@ export const cyclesListSchema = z
       .describe(
         'Project ID scoping the cycle list. Omit to list cycles across the organization.'
       ),
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Team ID scoping the cycle list to that Team cycles.'),
     status: z
       .enum(['upcoming', 'active', 'completed'])
       .optional()
       .describe('Optional cycle status filter (upcoming, active, completed).'),
+    current: z
+      .boolean()
+      .optional()
+      .describe(
+        'When true, return only the current (active) cycle; combine with teamId for the Team current cycle.  Overrides status.'
+      ),
   })
   .strict()
 

@@ -213,6 +213,7 @@ describe('client / runtime', () => {
       'initiatives',
       'issueDependencies',
       'issueRelations',
+      'issueTemplates',
       'issues',
       'labels',
       'layouts',
@@ -230,6 +231,7 @@ describe('client / runtime', () => {
       'projectTemplates',
       'projects',
       'rates',
+      'reactions',
       'recordAttachments',
       'releases',
       'reminders',
@@ -241,6 +243,8 @@ describe('client / runtime', () => {
       'software',
       'statusUpdates',
       'taskLists',
+      'teamCycles',
+      'teamTriage',
       'teams',
       'tenants',
       'timeEntries',
@@ -271,8 +275,10 @@ describe('client / runtime', () => {
       'update',
     ])
     expect(Object.keys(client.notifications).sort()).toEqual([
+      'getPreferences',
       'list',
       'markRead',
+      'updatePreferences',
     ])
     for (const method of [
       'portfolio',

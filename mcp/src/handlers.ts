@@ -1066,12 +1066,16 @@ export async function handleIssueCreate(
 
   const input: CreateIssueInput = {
     title: parsed.data.title,
+    ...(parsed.data.templateId !== undefined
+      ? { templateId: parsed.data.templateId }
+      : {}),
     ...(parsed.data.summary !== undefined
       ? { summary: parsed.data.summary }
       : {}),
     ...(parsed.data.project !== undefined
       ? { projectId: parsed.data.project }
       : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
       : {}),
@@ -1455,7 +1459,10 @@ export async function handleWorkflowStatesList(
         .join(', '),
     })
 
-  const result = await client.workflowStates.list(config.organizationId)
+  const result = await client.workflowStates.list(
+    config.organizationId,
+    parsed.data.teamId ? { teamId: parsed.data.teamId } : {}
+  )
   if (result.error !== null) return toolError(result.error)
 
   const activeStates = result.data.data.filter(
@@ -1492,6 +1499,12 @@ export async function handleLabelCreate(
     ...(parsed.data.color !== undefined ? { color: parsed.data.color } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
+      : {}),
+    ...(parsed.data.parentId !== undefined
+      ? { parentId: parsed.data.parentId }
+      : {}),
+    ...(parsed.data.isGroup !== undefined
+      ? { isGroup: parsed.data.isGroup }
       : {}),
   })
   if (result.error !== null) return toolError(result.error)
@@ -1758,7 +1771,14 @@ export async function handleCyclesList(
     ...(parsed.data.projectId !== undefined
       ? { projectId: parsed.data.projectId }
       : {}),
-    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.teamId !== undefined
+      ? { teamId: parsed.data.teamId }
+      : {}),
+    ...(parsed.data.current
+      ? { status: 'active' as const }
+      : parsed.data.status !== undefined
+        ? { status: parsed.data.status }
+        : {}),
   })
   if (result.error !== null) return toolError(result.error)
 

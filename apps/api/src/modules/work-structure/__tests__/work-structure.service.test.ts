@@ -42,6 +42,7 @@ const {
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
+    listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
     retrieveWorkflowStateByKey: vi.fn(),
     retrieveDefaultWorkflowState: vi.fn(),
@@ -516,6 +517,32 @@ describe('removeWorkItemType', () => {
 })
 
 describe('workflow states', () => {
+  it('keeps workflow categories in their lifecycle order', async () => {
+    repository.listWorkflowStates.mockResolvedValue([
+      { ...stateRow, key: 'done', category: 'completed', position: 0 },
+      { ...stateRow, key: 'todo', category: 'unstarted', position: 10 },
+    ])
+    const result = await service.listWorkflowStates('org_1')
+    expect(result.data?.map((state) => state.key)).toEqual(['todo', 'done'])
+  })
+
+  it('resolves only the Team workflow when it has been customized', async () => {
+    const teamState = { ...stateRow, key: 'review', isDefault: true }
+    repository.listWorkflowStates.mockResolvedValue([teamState])
+    repository.retrieveWorkflowStateByKey.mockResolvedValue(stateRow)
+
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'review', 'team_1')).toEqual(teamState)
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')).toBeNull()
+    expect(await service.resolveDefaultWorkflowState('tenant_1', 'team_1')).toEqual(teamState)
+    expect(repository.retrieveWorkflowStateByKey).not.toHaveBeenCalled()
+  })
+
+  it('falls back to tenant states for an uncustomized Team', async () => {
+    repository.retrieveWorkflowStateByKey.mockResolvedValue(stateRow)
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')).toEqual(stateRow)
+    expect(repository.retrieveWorkflowStateByKey).toHaveBeenCalledWith('tenant_1', 'todo')
+  })
+
   it('lists serialized states for the tenant', async () => {
     repository.listWorkflowStates.mockResolvedValue([stateRow])
 
@@ -526,6 +553,23 @@ describe('workflow states', () => {
       key: 'todo',
       category: 'unstarted',
     })
+  })
+
+  it('lists visible states tagged with their owning Team', async () => {
+    repository.listAllWorkflowStates.mockResolvedValue({
+      states: [
+        { ...stateRow, id: 'wfs_a', key: 'todo', teamId: null },
+        { ...stateRow, id: 'wfs_b', key: 'review', teamId: 'team_1' },
+      ],
+      teams: [{ id: 'team_1', name: 'Alpha' }],
+    })
+
+    const result = await service.listVisibleWorkflowStates('org_1')
+
+    expect(result.data?.map((s) => [s.key, s.team])).toEqual([
+      ['review', { id: 'team_1', name: 'Alpha' }],
+      ['todo', null],
+    ])
   })
 
   it('mints a wfs_ id for a new state', async () => {
@@ -584,6 +628,23 @@ describe('workflow states', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/default-workflow-state-required')
     expect(repository.updateWorkflowState).not.toHaveBeenCalled()
+  })
+
+  it('does not mutate Team states through tenant workflow endpoints', async () => {
+    repository.retrieveWorkflowState.mockResolvedValue({
+      ...stateRow,
+      teamId: 'team_1',
+      isDefault: false,
+    })
+
+    const updated = await service.updateWorkflowState('org_1', stateRow.id, {
+      name: 'Changed',
+    })
+    const removed = await service.removeWorkflowState('org_1', stateRow.id)
+    expect(updated.error?.code).toBe('projects/workflow-state-not-found')
+    expect(removed.error?.code).toBe('projects/workflow-state-not-found')
+    expect(repository.updateWorkflowState).not.toHaveBeenCalled()
+    expect(repository.archiveWorkflowState).not.toHaveBeenCalled()
   })
 
   it('rejects a duplicate state key', async () => {

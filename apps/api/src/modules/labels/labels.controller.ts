@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   createLabelBodySchema,
+  labelMoveQuerySchema,
   labelParamsSchema,
   organizationParamsSchema,
   updateLabelBodySchema,
@@ -35,10 +36,12 @@ export async function retrieve(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const params = labelParamsSchema.parse(req.params)
   const body = updateLabelBodySchema.parse(req.body)
+  const query = labelMoveQuerySchema.parse(req.query)
   const result = await service.update(
     params.organizationId,
     params.labelId,
-    body
+    body,
+    query.resolve
   )
   return sendProjectsResult(res, result)
 }

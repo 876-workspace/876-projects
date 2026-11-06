@@ -153,3 +153,44 @@ export function serializeTemplatePreview(params: {
     },
   }
 }
+
+export type IssueTemplateSerializable = ProjectTemplateRow & {
+  teamId: string | null
+}
+
+export type SerializedIssueTemplate = {
+  object: 'projects.issue-template'
+  id: string
+  name: string
+  description: string | null
+  teamId: string | null
+  currentVersion: number
+  definition: unknown
+  createdAt: number
+  updatedAt: number
+}
+
+export function serializeIssueTemplate(
+  row: IssueTemplateSerializable
+): SerializedIssueTemplate {
+  return {
+    object: 'projects.issue-template',
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    teamId: row.teamId,
+    currentVersion: row.currentVersion,
+    definition: row.definition,
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
+  }
+}
+
+export type SerializedTeamIssueTemplateDefaults = {
+  object: 'projects.team-issue-template-defaults'
+  teamId: string
+  enabled: boolean
+  memberTemplateId: string | null
+  nonMemberTemplateId: string | null
+  updatedAt: number | null
+}

@@ -48,7 +48,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     ])
   const states = stateOptions.states
   const resolved = resolveIssueStatus(filters.values.status ?? 'all', states)
-  const statusOptions = buildIssueStatusOptions(states)
+  const statusOptions = buildIssueStatusOptions(stateOptions.scopedStates)
   const query = {
     ...filters.query,
     status: resolved.queryStatus,

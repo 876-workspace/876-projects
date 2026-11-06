@@ -11,10 +11,15 @@ export const runtime = 'nodejs'
 
 type Context = { params: Promise<{ jobId: string }> }
 
-function errorStatus(code: string): 400 | 404 {
-  return code === 'projects/tenant-not-found' ||
+function errorStatus(code: string): 400 | 404 | 409 {
+  if (
+    code === 'projects/tenant-not-found' ||
     code === 'projects/import-job-not-found'
-    ? 404
+  )
+    return 404
+  return code === 'projects/import-privacy-widened' ||
+    code === 'projects/import-job-not-ready'
+    ? 409
     : 400
 }
 

@@ -58,10 +58,19 @@ function now() {
 }
 
 function isWorkflowCategory(value: string): boolean {
-  return ['backlog', 'unstarted', 'started', 'completed', 'canceled'].includes(
+  return ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'].includes(
     value
   )
 }
+
+const workflowCategories = [
+  'triage',
+  'backlog',
+  'unstarted',
+  'started',
+  'completed',
+  'canceled',
+]
 
 function isOptionFieldType(value: string): boolean {
   return value === 'select' || value === 'multi-select'
@@ -200,23 +209,89 @@ export async function removeWorkItemType(
 }
 
 export async function listWorkflowStates(
-  organizationId: string
+  organizationId: string,
+  teamId?: string
 ): Promise<ServiceResult<SerializedWorkflowState[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
+  const teamStates = teamId
+    ? await repository.listWorkflowStates(resolved.tenant.id, teamId)
+    : []
   return {
-    data: (await repository.listWorkflowStates(resolved.tenant.id)).map(
-      serializeWorkflowState
-    ),
+    data: (teamStates.length
+      ? teamStates
+      : await repository.listWorkflowStates(resolved.tenant.id))
+      .sort(
+        (a, b) =>
+          workflowCategories.indexOf(a.category) -
+            workflowCategories.indexOf(b.category) ||
+          a.position - b.position ||
+          a.key.localeCompare(b.key)
+      )
+      .map(serializeWorkflowState),
     error: null,
   }
 }
 
-export async function resolveWorkflowStateByKey(tenantId: string, key: string) {
+/**
+ * States visible across the tenant for filters: tenant defaults, plus the
+ * states of each Team that customized its workflow (tagged with that Team).
+ */
+export async function listVisibleWorkflowStates(
+  organizationId: string
+): Promise<
+  ServiceResult<
+    (SerializedWorkflowState & { team: { id: string; name: string } | null })[]
+  >
+> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const { states, teams } = await repository.listAllWorkflowStates(
+    resolved.tenant.id
+  )
+  const teamById = new Map(teams.map((team) => [team.id, team]))
+  return {
+    data: states
+      .sort(
+        (a, b) =>
+          workflowCategories.indexOf(a.category) -
+            workflowCategories.indexOf(b.category) ||
+          a.position - b.position ||
+          a.key.localeCompare(b.key)
+      )
+      .map((row) => {
+        const team = row.teamId ? teamById.get(row.teamId) : undefined
+        return {
+          ...serializeWorkflowState(row),
+          team: team ? { id: team.id, name: team.name } : null,
+        }
+      }),
+    error: null,
+  }
+}
+
+/** Team-owned states when the Team customized its workflow, else the tenant defaults. */
+export async function listEffectiveWorkflowStates(tenantId: string, teamId?: string | null) {
+  if (teamId) {
+    const states = await repository.listWorkflowStates(tenantId, teamId)
+    if (states.length) return states
+  }
+  return repository.listWorkflowStates(tenantId)
+}
+
+export async function resolveWorkflowStateByKey(tenantId: string, key: string, teamId?: string | null) {
+  if (teamId) {
+    const states = await repository.listWorkflowStates(tenantId, teamId)
+    if (states.length) return states.find((state) => state.key === key) ?? null
+  }
   return repository.retrieveWorkflowStateByKey(tenantId, key)
 }
 
-export async function resolveDefaultWorkflowState(tenantId: string) {
+export async function resolveDefaultWorkflowState(tenantId: string, teamId?: string | null) {
+  if (teamId) {
+    const states = await repository.listWorkflowStates(tenantId, teamId)
+    if (states.length) return states.find((state) => state.isDefault) ?? null
+  }
   return repository.retrieveDefaultWorkflowState(tenantId)
 }
 
@@ -242,6 +317,10 @@ export async function resolveTaskListById(tenantId: string, id: string) {
 
 export async function resolveCycleById(tenantId: string, id: string) {
   return cyclesRepository.retrieveCycle(tenantId, id)
+}
+
+export async function isTeamCycleEnabled(tenantId: string, teamId: string) {
+  return cyclesRepository.isTeamCycleEnabled(tenantId, teamId)
 }
 
 export async function createWorkflowState(
@@ -306,7 +385,7 @@ export async function updateWorkflowState(
     resolved.tenant.id,
     id
   )
-  if (!existing)
+  if (!existing || existing.teamId != null)
     return { data: null, error: getError('projects/workflow-state-not-found') }
   if (body.category !== undefined && !isWorkflowCategory(body.category))
     return { data: null, error: getError('projects/invalid-request') }
@@ -346,7 +425,7 @@ export async function removeWorkflowState(
     resolved.tenant.id,
     id
   )
-  if (!existing)
+  if (!existing || existing.teamId != null)
     return { data: null, error: getError('projects/workflow-state-not-found') }
   if (existing.isDefault)
     return {
@@ -766,6 +845,7 @@ export async function getIssueStructure(
   issue: {
     status: string
     workflowStateId: string | null
+    teamId?: string | null
     typeKey: string
     workItemTypeId: string | null
     goalId: string | null
@@ -775,7 +855,7 @@ export async function getIssueStructure(
   const [state, type, goal, customFieldRows] = await Promise.all([
     issue.workflowStateId
       ? repository.retrieveWorkflowState(tenantId, issue.workflowStateId)
-      : repository.retrieveWorkflowStateByKey(tenantId, issue.status),
+      : resolveWorkflowStateByKey(tenantId, issue.status, issue.teamId),
     issue.workItemTypeId
       ? repository.retrieveWorkItemType(tenantId, issue.workItemTypeId)
       : repository.retrieveWorkItemTypeByKey(tenantId, issue.typeKey),

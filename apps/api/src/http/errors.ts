@@ -623,6 +623,15 @@ export const PROJECTS_ERRORS = {
     message: 'The label could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/label-group-invalid': {
+    message: 'The label group rules do not allow that change.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/label-group-conflict': {
+    message:
+      'Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/label-name-taken': {
     message: 'Another label already uses that name.',
     httpStatus: 409 as HttpStatusCode,
@@ -646,6 +655,22 @@ export const PROJECTS_ERRORS = {
   'projects/workflow-state-not-found': {
     message: 'The workflow state could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/workflow-state-invalid-for-team': {
+    message: 'The workflow state is not available for this Team.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/team-workflow-not-customized': {
+    message: 'This Team uses the default workflow. Customize it first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workflow-state-replacement-required': {
+    message: 'Choose a replacement state for the Issues in this state.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workflow-state-replacement-invalid': {
+    message: 'The replacement state must be another active state of this Team.',
+    httpStatus: 400 as HttpStatusCode,
   },
   'projects/workflow-state-key-taken': {
     message: 'Another workflow state already uses that key.',
@@ -974,6 +999,19 @@ export const PROJECTS_ERRORS = {
   'projects/import-job-not-ready': {
     message: 'The import job is not ready for that operation.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/import-privacy-widened': {
+    message:
+      'The import would give wider access than the source Linear Team allows.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/linear-unavailable': {
+    message: 'Linear could not be reached or returned an unexpected response.',
+    httpStatus: 502 as HttpStatusCode,
+  },
+  'projects/linear-unauthorized': {
+    message: 'Linear rejected the API key or token.',
+    httpStatus: 400 as HttpStatusCode,
   },
   'projects/import-too-large': {
     message: 'The import payload exceeds the 5 MB limit.',

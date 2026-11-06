@@ -43,6 +43,25 @@ export async function retrieveJob(
   return row as unknown as ImportJobRow | null
 }
 
+/** Reuse only completed jobs; an interrupted preview may have missing rows. */
+export async function findLinearFileJob(
+  tenantId: string,
+  projectId: string | null,
+  contentHash: string
+): Promise<ImportJobRow | null> {
+  const row = await prisma.importJob.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      source: 'linear-csv',
+      contentHash,
+      status: 'committed',
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+  return row as unknown as ImportJobRow | null
+}
+
 export async function createJob(data: CreateJobData): Promise<ImportJobRow> {
   const row = await prisma.importJob.create({
     data: {
@@ -66,6 +85,20 @@ export async function updateJob(
   }
 ): Promise<ImportJobRow> {
   const row = await prisma.importJob.update({ where: { id }, data })
+  return row as unknown as ImportJobRow
+}
+
+/** Replaces the job's preview JSON (people mapping, report). Bundle and rows are untouched. */
+export async function updateJobPreview(
+  tenantId: string,
+  jobId: string,
+  preview: unknown,
+  updatedAt: bigint
+): Promise<ImportJobRow> {
+  const row = await prisma.importJob.update({
+    where: { id: jobId, tenantId },
+    data: { preview: preview as never, updatedAt },
+  })
   return row as unknown as ImportJobRow
 }
 

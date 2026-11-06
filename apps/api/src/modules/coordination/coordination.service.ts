@@ -1,3 +1,4 @@
+import * as reactions from '../reactions/index.js'
 import * as repository from './coordination.repository.js'
 import type { CoordinationSubjectType } from './coordination.subject.js'
 
@@ -15,7 +16,17 @@ export async function removeSubjectRows(
   subjectType: CoordinationSubjectType,
   subjectId: string
 ): Promise<void> {
+  const targets = await repository.statusUpdateReactionTargets(tenantId, {
+    subjectType,
+    subjectId,
+  })
   await repository.deleteSubjectRows(tenantId, subjectType, subjectId)
+  await reactions.removeForSubjects(tenantId, 'status_update', targets.updateIds)
+  await reactions.removeForSubjects(
+    tenantId,
+    'status_update_comment',
+    targets.commentIds
+  )
 }
 
 /**

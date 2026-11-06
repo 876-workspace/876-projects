@@ -92,3 +92,36 @@ export async function unsealWebhookEndpointSecret(
     webhookEndpointContext({ tenantId, endpointId })
   )
 }
+
+export function importTokenContext(params: {
+  tenantId: string
+  jobId: string
+}): Record<string, string> {
+  return {
+    tenant_id: params.tenantId,
+    import_job_id: params.jobId,
+    type: 'import-provider-token',
+  }
+}
+
+export async function sealImportToken(
+  tenantId: string,
+  jobId: string,
+  plaintext: string
+): Promise<SealedValue> {
+  return getAutomationSecureFieldProvider().seal(
+    plaintext,
+    importTokenContext({ tenantId, jobId })
+  )
+}
+
+export async function unsealImportToken(
+  tenantId: string,
+  jobId: string,
+  sealed: SealedValue
+): Promise<string> {
+  return getAutomationSecureFieldProvider().unseal(
+    sealed,
+    importTokenContext({ tenantId, jobId })
+  )
+}

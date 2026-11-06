@@ -39,6 +39,31 @@ export function createImportsRouter(): Router {
     controller.resumeGitHubImportJob
   )
   router.post(
+    '/linear',
+    [requireInternalKey, requireModules('integrations')],
+    controller.startLinearImportJob
+  )
+  router.post(
+    '/:id/linear/resume',
+    [requireInternalKey, requireModules('integrations')],
+    controller.resumeLinearImportJob
+  )
+  router.get(
+    '/:id/linear/people',
+    [requireInternalKey, requireModules('projects')],
+    controller.listLinearJobPeople
+  )
+  router.put(
+    '/:id/linear/people/:linearId',
+    [requireInternalKey, requireModules('projects')],
+    controller.mapLinearJobPerson
+  )
+  router.get(
+    '/:id/linear/report',
+    [requireInternalKey, requireModules('projects')],
+    controller.retrieveLinearJobReport
+  )
+  router.post(
     '/:id/commit',
     [requireInternalKey, requireModules('projects')],
     controller.commitJob

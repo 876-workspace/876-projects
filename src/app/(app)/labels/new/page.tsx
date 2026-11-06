@@ -7,7 +7,12 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata: Metadata = { title: 'New label' }
 
-export default async function NewLabelPage() {
+export default async function NewLabelPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ group?: string }>
+}) {
+  const isGroup = (await searchParams).group === '1'
   await requireAppAccess({ module: 'issues', permission: 'labels.create' })
 
   return (
@@ -17,8 +22,8 @@ export default async function NewLabelPage() {
           Labels
         </Link>
       </p>
-      <ProjectsPageHeader title="New label" />
-      <NewLabelForm />
+      <ProjectsPageHeader title={isGroup ? 'New label group' : 'New label'} />
+      <NewLabelForm isGroup={isGroup} />
     </div>
   )
 }

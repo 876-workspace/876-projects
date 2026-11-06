@@ -1,3 +1,4 @@
+import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
@@ -5,6 +6,27 @@ import { prisma } from '../../db/index.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
+
+export function getTriageSettings(tenantId: string, teamId: string) {
+  return prisma.team.findFirst({
+    where: { tenantId, id: teamId },
+    select: { triageEnabled: true, triageApiEnabled: true },
+  })
+}
+
+export function findTriageMember(tenantId: string, teamId: string, membershipId: string) {
+  return prisma.teamMembership.findFirst({
+    where: { tenantId, teamId, membershipId, status: 'active' },
+    select: { id: true },
+  })
+}
+
+export function findTriageState(tenantId: string, teamId: string) {
+  return prisma.workflowState.findFirst({
+    where: { tenantId, teamId, category: 'triage', archivedAt: null },
+    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+  })
+}
 
 export type ListIssuesOptions = {
   filter?: IssueFilter
@@ -32,6 +54,8 @@ export type ListIssuesOptions = {
   startingAfter?: string
   endingBefore?: string
   readableTeamIds?: readonly string[]
+  issueIds?: readonly string[]
+  excludeIssueIds?: readonly string[]
 }
 
 export type CountIssuesOptions = {
@@ -56,6 +80,8 @@ export type CountIssuesOptions = {
   includeArchived?: boolean
   creator?: string
   readableTeamIds?: readonly string[]
+  issueIds?: readonly string[]
+  excludeIssueIds?: readonly string[]
 }
 
 export type CreateIssueParams = {
@@ -69,6 +95,8 @@ export type CreateIssueParams = {
   summary?: string | null
   description?: string | null
   descriptionProvenance?: string | null
+  templateId?: string | null
+  templateVersion?: number | null
   status: string
   workflowStateId: string
   typeKey: string
@@ -198,8 +226,9 @@ export type TransactionRepo = {
     teamId?: string
   ) => Promise<IssueNumberAllocation | null>
   allocateWorkspaceIssueNumber: (
-    tenantId: string
-  ) => Promise<IssueNumberAllocation>
+    tenantId: string,
+    teamId?: string
+  ) => Promise<IssueNumberAllocation | null>
   createIssue: (params: CreateIssueParams) => Promise<IssueRow>
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
@@ -243,9 +272,16 @@ export function buildWhereClause(
     includeArchived?: boolean
     creator?: string
     readableTeamIds?: readonly string[]
+    issueIds?: readonly string[]
+    excludeIssueIds?: readonly string[]
   }
 ) {
   const where: Record<string, unknown> = { tenantId }
+  if (options.issueIds || options.excludeIssueIds)
+    where.id = {
+      ...(options.issueIds ? { in: [...options.issueIds] } : {}),
+      ...(options.excludeIssueIds ? { notIn: [...options.excludeIssueIds] } : {}),
+    }
 
   if (!options.includeDeleted) where.deletedAt = null
   if (!options.includeArchived && !governsArchivedVisibility(options.filter))
@@ -311,9 +347,7 @@ export function buildWhereClause(
 
   if (options.label && options.label.length > 0) {
     const labelOrConditions = options.label.map((term) =>
-      term.startsWith('lbl_')
-        ? { labelId: term }
-        : { label: { name: { equals: term, mode: 'insensitive' } } }
+      issueLabelTermWhere(term)
     )
     andConditions.push({
       labels: {
@@ -527,8 +561,20 @@ export async function deleteIssueWithActivity(
       type: 'deleted',
       createdAt: timestamp,
     })
-    if (hard) await tx.issue.delete({ where: { id } })
-    else
+    if (hard) {
+      const comments = await tx.comment.findMany({
+        where: { tenantId, issueId: id },
+        select: { id: true },
+      })
+      await tx.reaction.deleteMany({
+        where: {
+          tenantId,
+          subjectType: 'issue_comment',
+          subjectId: { in: comments.map((comment) => comment.id) },
+        },
+      })
+      await tx.issue.delete({ where: { id } })
+    } else
       await tx.issue.update({
         where: { id },
         data: {
@@ -693,7 +739,19 @@ export function createIssueTransaction(
       )
       return { ...allocation, projectId: project.id }
     },
-    allocateWorkspaceIssueNumber: async (tenantId: string) => {
+    allocateWorkspaceIssueNumber: async (tenantId: string, teamId?: string) => {
+      if (teamId) {
+        const team = await txPrisma.team.findFirst({
+          where: { tenantId, id: teamId, status: 'active' },
+          select: { id: true, key: true },
+        })
+        if (!team) return null
+        return {
+          ...(await allocatePrefix(txPrisma, tenantId, team.key)),
+          projectId: null,
+          teamId: team.id,
+        }
+      }
       const tenant = await txPrisma.tenant.findUniqueOrThrow({
         where: { id: tenantId },
       })
@@ -914,6 +972,44 @@ export async function clearIssueRelease(
   })
 }
 
+/** Restore imported source history (timestamps, creator) on a just-created Issue. */
+export async function restoreImportedHistory(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
+}
+
+/** Re-point a Team's Issues from one workflow state to another. */
+export async function reassignWorkflowState(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    teamId: string
+    fromStateId: string
+    toStateId: string
+  }
+): Promise<void> {
+  await tx.issue.updateMany({
+    where: {
+      tenantId: input.tenantId,
+      teamId: input.teamId,
+      workflowStateId: input.fromStateId,
+    },
+    data: { workflowStateId: input.toStateId },
+  })
+}
+
+/** Move one Issue to a workflow state with the given derived field updates. */
+export async function applyWorkflowStateMove(
+  tx: IssueTransactionClient,
+  issueId: string,
+  data: Prisma.IssueUncheckedUpdateInput
+): Promise<void> {
+  await tx.issue.update({ where: { id: issueId }, data })
+}
+
 /** Tenant-scoped read for integrations that reconcile external state. */
 export function retrieveForIntegration(tenantId: string, id: string) {
   return prisma.issue.findFirst({
@@ -974,6 +1070,27 @@ export function attachLabelForTenant(
   })
 }
 
+/** Removes the replaced group siblings and attaches the label in one transaction. */
+export function replaceLabelsForTenant(
+  tenantId: string,
+  issueId: string,
+  removeLabelIds: string[],
+  labelId: string
+) {
+  return prisma.$transaction(async (tx) => {
+    if (removeLabelIds.length > 0)
+      await tx.issueLabel.deleteMany({
+        where: { issueId, labelId: { in: removeLabelIds }, issue: { tenantId } },
+      })
+    return tx.issueLabel.create({
+      data: {
+        issue: { connect: { tenantId_id: { tenantId, id: issueId } } },
+        label: { connect: { id: labelId } },
+      },
+    })
+  })
+}
+
 export function detachLabelForTenant(
   tenantId: string,
   issueId: string,
@@ -1006,5 +1123,33 @@ export function listEventsSince(
       actorType: { not: 'integration' },
     },
     orderBy: { createdAt: 'desc' },
+  })
+}
+
+/** Drop losing labels from an Issue for label-group keep-latest resolution. */
+export async function removeLabelsForGroupKeepLatest(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    issueId: string
+    labelIds: string[]
+    createdAt: bigint
+  }
+): Promise<void> {
+  await tx.issueLabel.deleteMany({
+    where: { issueId: input.issueId, labelId: { in: input.labelIds } },
+  })
+  await tx.issueEvent.createMany({
+    data: input.labelIds.map((id) => ({
+      id: generateId('issueEvent'),
+      tenantId: input.tenantId,
+      issueId: input.issueId,
+      actorType: 'system',
+      type: 'unlabeled',
+      fromValue: id,
+      toValue: null,
+      metadata: { reason: 'label-group-keep-latest' },
+      createdAt: input.createdAt,
+    })),
   })
 }

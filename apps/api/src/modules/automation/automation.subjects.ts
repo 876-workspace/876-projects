@@ -25,6 +25,19 @@ function scalar(value: unknown): string | null {
   return Array.isArray(normalized) ? (normalized[0] ?? null) : normalized
 }
 
+/** Lower-case words of a text, so a rule can match a keyword with the `in` operator. */
+export function keywordsOf(...texts: Array<string | null | undefined>) {
+  return [
+    ...new Set(
+      texts
+        .join(' ')
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word.length >= 3)
+    ),
+  ]
+}
+
 export function triggerSubjectType(
   trigger: AutomationTrigger
 ): AutomationSubjectType {
@@ -63,12 +76,18 @@ export async function buildSubjectSnapshot(
             result.error ?? getError('projects/automation-subject-not-found'),
         }
       const issue = result.data
+      const triage = await workStructure.getTriageEntry(issue.id)
       return {
         snapshot: {
           subjectType,
           subjectId: issue.id,
           projectId: issue.projectId,
           values: {
+            // Routing vocabulary for Team triage entry rules.
+            team: scalar(issue.teamId ?? null),
+            source: scalar(triage?.source ?? null),
+            triage: triage && triage.resolvedAt === null ? 'true' : null,
+            keywords: keywordsOf(issue.title, issue.description),
             title: scalar(issue.title),
             description: scalar(issue.description),
             state: scalar(issue.status),

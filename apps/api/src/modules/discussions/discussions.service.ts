@@ -18,6 +18,7 @@ import * as collaboration from '../collaboration/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as issues from '../issues/index.js'
+import * as reactions from '../reactions/index.js'
 import * as repository from './discussions.repository.js'
 import type {
   CreateDiscussionBody,
@@ -435,7 +436,8 @@ export async function listPosts(
   organizationId: string,
   projectIdOrKey: string,
   discussionId: string,
-  query: ListPostsQuery
+  query: ListPostsQuery,
+  viewerUserId: string | null = null
 ): Promise<ServiceResult<PaginatedPosts>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -459,8 +461,18 @@ export async function listPosts(
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
   const edits = await repository.postEditCounts(paged.map((row) => row.id))
+  const summaries = await reactions.summariesFor(
+    tenant.id,
+    'discussion_post',
+    paged.map((row) => row.id),
+    viewerUserId
+  )
   const items = paged.map((row) =>
-    serializeDiscussionPost(row, edits.get(row.id) ?? 0)
+    serializeDiscussionPost(
+      row,
+      edits.get(row.id) ?? 0,
+      summaries.get(row.id)
+    )
   )
   return { data: { items, hasMore, totalCount: null }, error: null }
 }
@@ -750,6 +762,9 @@ export async function removePost(
   if (process.env.DELETION_MODE === 'hard')
     await repository.hardDeletePost(existing.id)
   else await repository.softDeletePost(existing.id, now())
+  await reactions.removeForSubjects(tenant.id, 'discussion_post', [
+    existing.id,
+  ])
 
   return {
     data: {

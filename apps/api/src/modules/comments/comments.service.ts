@@ -5,6 +5,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
 import { syncCommentOutbound } from '../external-work-items/index.js'
 import * as issues from '../issues/index.js'
+import * as reactions from '../reactions/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './comments.repository.js'
 import type {
@@ -44,7 +45,8 @@ async function resolveIssue(tenantId: string, issueRef: string) {
 export async function list(
   organizationId: string,
   issueRef: string,
-  query: ListCommentsQuery
+  query: ListCommentsQuery,
+  viewerUserId: string | null = null
 ): Promise<ServiceResult<PaginatedComments>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -66,10 +68,18 @@ export async function list(
   const hasMore = rows.length > limit
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(issue.id)
+  const summaries = await reactions.summariesFor(
+    tenant.id,
+    'issue_comment',
+    pagedRows.map((row) => row.id),
+    viewerUserId
+  )
 
   return {
     data: {
-      items: pagedRows.map(serializeComment),
+      items: pagedRows.map((row) =>
+        serializeComment(row, summaries.get(row.id))
+      ),
       hasMore,
       totalCount,
     },
@@ -80,7 +90,8 @@ export async function list(
 export async function retrieve(
   organizationId: string,
   issueRef: string,
-  commentId: string
+  commentId: string,
+  viewerUserId: string | null = null
 ): Promise<ServiceResult<SerializedComment>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -93,9 +104,14 @@ export async function retrieve(
     return { data: null, error: issueResolution.error }
 
   const row = await repository.retrieve(issueResolution.issue.id, commentId)
-  return row
-    ? { data: serializeComment(row), error: null }
-    : { data: null, error: getError('projects/comment-not-found') }
+  if (!row) return { data: null, error: getError('projects/comment-not-found') }
+  const summaries = await reactions.summariesFor(
+    tenantResolution.tenant.id,
+    'issue_comment',
+    [row.id],
+    viewerUserId
+  )
+  return { data: serializeComment(row, summaries.get(row.id)), error: null }
 }
 
 export async function retrieveById(
@@ -317,6 +333,11 @@ export async function remove(
   if (process.env.DELETION_MODE === 'hard')
     await repository.hardDelete(commentId)
   else await repository.softDelete(commentId, toDbUnixSeconds(nowUnixSeconds()))
+  await reactions.removeForSubjects(
+    tenantResolution.tenant.id,
+    'issue_comment',
+    [commentId]
+  )
 
   return {
     data: {
@@ -346,7 +367,9 @@ export async function listVisibleComments(
   const limit = 100
   const rows = await repository.list(issueResolution.issue.id, { limit })
   return {
-    data: rows.filter((row) => row.clientVisible).map(serializeComment),
+    data: rows
+      .filter((row) => row.clientVisible)
+      .map((row) => serializeComment(row)),
     error: null,
   }
 }

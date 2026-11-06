@@ -89,6 +89,7 @@ vi.mock('../../../db/index.js', () => {
       deleteMany: vi.fn(),
     },
     label: {
+      findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),

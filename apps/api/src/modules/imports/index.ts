@@ -13,3 +13,4 @@ export {
 } from './imports.service.js'
 export { mapGitHubIssues } from './mappers/github-issues.js'
 export * from './github-import-provider.js'
+export * from './linear-import-provider.js'

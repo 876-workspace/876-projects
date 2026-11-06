@@ -663,7 +663,7 @@ describe('cycle routes', () => {
   it('filters cycles by projectId', async () => {
     await requestJson('GET', `${ORG}/cycles?projectId=prj_1`)
     expect(projects.resolveProject).toHaveBeenCalledWith(tenant.id, 'prj_1')
-    expect(cyclesRepo.listCycles).toHaveBeenCalledWith(tenant.id, 'prj_1')
+    expect(cyclesRepo.listCycles).toHaveBeenCalledWith(tenant.id, 'prj_1', undefined)
   })
 
   it('filters cycles by derived status', async () => {
@@ -765,6 +765,13 @@ describe('cycle routes', () => {
       },
       throughput: expect.objectContaining({ completedInWindow: 2 }),
     })
+  })
+
+  it('does not let callers rewrite a completed Team cycle', async () => {
+    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow({ teamId: 'team_1', completedAt: 200n }))
+    const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, { completedAt: null })
+    expect(status).toBe(400)
+    expect(cyclesRepo.updateCycle).not.toHaveBeenCalled()
   })
 
   it('maps an unknown cycle retrieve to 404', async () => {

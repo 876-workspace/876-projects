@@ -26,6 +26,19 @@ export type SettingsNavGroup = { label: string; items: SettingsNavItem[] }
 
 export const SETTINGS_GROUPS: SettingsNavGroup[] = [
   {
+    label: 'Personal',
+    items: [
+      {
+        label: 'Notifications',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/notifications',
+        keywords: ['inbox', 'alerts', 'mentions'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
+    ],
+  },
+  {
     label: 'Workspace',
     items: [
       {

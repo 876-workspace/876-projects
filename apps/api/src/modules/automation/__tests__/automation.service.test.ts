@@ -34,11 +34,13 @@ const {
   projects: { list: vi.fn() },
   finance: { getFinancialSummary: vi.fn(), retrieveBudget: vi.fn() },
   time: { retrieveTimeEntry: vi.fn() },
-  workStructure: { retrieveGoal: vi.fn() },
+  workStructure: { retrieveGoal: vi.fn(), getTriageEntry: vi.fn() },
 }))
 
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../automation.repository.js', () => repository)
+const prefs = vi.hoisted(() => ({ findUsersDisabling: vi.fn() }))
+vi.mock('../notification-preferences.repository.js', () => prefs)
 vi.mock('../../../platform/secure-field.js', () => secureField)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../projects/index.js', () => projects)
@@ -87,6 +89,7 @@ function issueData(overrides = {}) {
 }
 
 beforeEach(() => {
+  workStructure.getTriageEntry.mockResolvedValue(null)
   tenants.resolveTenant.mockResolvedValue(tenant)
   repository.retrieveRule.mockResolvedValue(ruleRow())
   repository.createRule.mockImplementation(
@@ -136,7 +139,12 @@ describe('createRule', () => {
       actions: [{ type: 'set-field', fieldKey: 'state', value: 'in-review' }],
     })
     expect(result.error).toBeNull()
-    expect(repository.createRule).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, trigger: 'development.pull-request.opened' }))
+    expect(repository.createRule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: false,
+        trigger: 'development.pull-request.opened',
+      })
+    )
   })
 
   it('seals the webhook secret and never serializes it', async () => {
@@ -319,6 +327,47 @@ describe('testRule dry-run', () => {
     expect(result.data?.conditions).toEqual([
       { fieldKey: 'state', op: 'equals', matched: false },
     ])
+  })
+
+  it('routes triage entries by team, source, triage state and keyword', async () => {
+    workStructure.getTriageEntry.mockResolvedValue({
+      source: 'integration',
+      teamId: 'team_1',
+      resolvedAt: null,
+    })
+    issues.retrieve.mockResolvedValue({
+      data: issueData({
+        teamId: 'team_1',
+        title: 'Refund failed',
+        description: 'Customer cannot pay, see Invoice-12',
+      }),
+      error: null,
+    })
+    repository.retrieveRule.mockResolvedValue(
+      ruleRow({
+        trigger: 'work-item.created',
+        conditions: [
+          { fieldKey: 'triage', op: 'equals', value: 'true' },
+          { fieldKey: 'source', op: 'equals', value: 'integration' },
+          { fieldKey: 'team', op: 'equals', value: 'team_1' },
+          { fieldKey: 'keywords', op: 'in', value: ['refund', 'billing'] },
+        ],
+        actions: [
+          { type: 'set-field', fieldKey: 'priority', value: 'high' },
+          { type: 'assign', userId: 'u1' },
+        ],
+      })
+    )
+    const result = await service.testRule('org_1', 'arl_1', {
+      subjectId: 'iss_1',
+    })
+    expect(result.data?.matched).toBe(true)
+    expect(result.data?.conditions.every((c) => c.matched)).toBe(true)
+    workStructure.getTriageEntry.mockResolvedValue(null)
+    const other = await service.testRule('org_1', 'arl_1', {
+      subjectId: 'iss_1',
+    })
+    expect(other.data?.matched).toBe(false)
   })
 
   it('surfaces missing subjects without side effects', async () => {
@@ -552,5 +601,25 @@ describe('appendOutboxEvent', () => {
       client,
       expect.objectContaining({ causationDepth: 2 })
     )
+  })
+})
+
+describe('createNotificationRecord preferences', () => {
+  const input = { userId: 'usr_ada', kind: 'mention', title: 'Hi' }
+
+  it('creates the Inbox item when the kind is enabled', async () => {
+    prefs.findUsersDisabling.mockResolvedValue([])
+    repository.createNotification.mockResolvedValue({ id: 'ntf_1' })
+    expect(await service.createNotificationRecord('ten_1', input)).toEqual({
+      id: 'ntf_1',
+    })
+    expect(repository.createNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips the Inbox item when the user disabled the kind', async () => {
+    repository.createNotification.mockClear()
+    prefs.findUsersDisabling.mockResolvedValue(['usr_ada'])
+    expect(await service.createNotificationRecord('ten_1', input)).toBeNull()
+    expect(repository.createNotification).not.toHaveBeenCalled()
   })
 })

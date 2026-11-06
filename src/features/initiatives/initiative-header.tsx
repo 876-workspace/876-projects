@@ -10,6 +10,8 @@ import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
+import { toggleLabelSelection } from '@/features/projects/label-groups'
 
 import {
   HEALTH_LABEL,
@@ -77,9 +79,7 @@ export function InitiativeHeader({
       : 'No lead Team'
 
   async function toggleLabel(id: string) {
-    const next = labelIds.includes(id)
-      ? labelIds.filter((l) => l !== id)
-      : [...labelIds, id]
+    const next = toggleLabelSelection(labels, labelIds, id)
     setLabelIds(next)
     setLabelError(null)
     const result = await request(
@@ -347,21 +347,11 @@ export function InitiativeHeader({
         {labels.length === 0 ? (
           <p className="text-fg-muted text-small">No labels exist yet.</p>
         ) : canEdit ? (
-          <div className="flex flex-wrap gap-2">
-            {labels.map((label) => (
-              <label
-                key={label.id}
-                className="border-line has-[:checked]:bg-fg/[0.08] inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3"
-              >
-                <input
-                  type="checkbox"
-                  checked={labelIds.includes(label.id)}
-                  onChange={() => void toggleLabel(label.id)}
-                />
-                <span className="text-small">{label.name}</span>
-              </label>
-            ))}
-          </div>
+          <LabelGroupPicker
+            labels={labels}
+            selectedIds={labelIds}
+            onToggle={(id) => void toggleLabel(id)}
+          />
         ) : (
           <p className="text-fg text-small">
             {labels

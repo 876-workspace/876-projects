@@ -25,6 +25,7 @@ model WorkItemType {
 model WorkflowState {
   id          String  @id
   tenantId    String  @map("tenant_id")
+  teamId      String? @map("team_id")
   key         String
   name        String
   category    String
@@ -37,10 +38,11 @@ model WorkflowState {
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team   Team?   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   issues Issue[]
 
   @@unique([id, tenantId])
-  @@unique([tenantId, key])
+  @@unique([tenantId, teamId, key])
   @@index([tenantId, category])
   @@map("projects_workflow_states")
 }
@@ -180,6 +182,7 @@ model Cycle {
   id          String  @id
   tenantId    String  @map("tenant_id")
   projectId   String? @map("project_id")
+  teamId      String? @map("team_id")
   number      Int
   name        String
   description String?
@@ -187,15 +190,17 @@ model Cycle {
   startsAt    BigInt  @map("starts_at")
   endsAt      BigInt  @map("ends_at")
   completedAt BigInt? @map("completed_at")
+  endSnapshot Json?   @map("end_snapshot")
   deletedAt   BigInt? @map("deleted_at")
   createdAt   BigInt  @map("created_at")
   updatedAt   BigInt  @map("updated_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  team    Team?    @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   issues  Issue[]
 
-  @@unique([tenantId, number])
+  @@unique([tenantId, teamId, number])
   @@index([tenantId, startsAt])
   @@index([projectId])
   @@map("projects_cycles")

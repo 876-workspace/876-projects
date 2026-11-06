@@ -1,3 +1,4 @@
+import { issueLabelTermWhere } from './label-term-where.js'
 import type {
   IssueFilter,
   IssueFilterCondition,
@@ -55,10 +56,7 @@ function booleanValue(value: IssueFilterValue | undefined): boolean {
   return value
 }
 
-function equalsWhere(
-  column: string,
-  value: string | number | bigint
-): Where {
+function equalsWhere(column: string, value: string | number | bigint): Where {
   return { [column]: { equals: value } }
 }
 
@@ -135,10 +133,7 @@ function numberWhere(
       return equalsWhere(column, numberValue(value))
     case 'isNot':
       return {
-        OR: [
-          { [column]: null },
-          { [column]: { not: numberValue(value) } },
-        ],
+        OR: [{ [column]: null }, { [column]: { not: numberValue(value) } }],
       }
     case 'gt':
       return { [column]: { gt: numberValue(value) } }
@@ -199,7 +194,10 @@ function dateWhere(
   }
 }
 
-function projectWhere(operator: IssueFilterOperator, value: IssueFilterValue | undefined): Where {
+function projectWhere(
+  operator: IssueFilterOperator,
+  value: IssueFilterValue | undefined
+): Where {
   const matches = (entry: string): Where =>
     entry.startsWith('prj_')
       ? { projectId: entry }
@@ -326,11 +324,7 @@ function labelWhere(
   const matches = (entries: string[]) => ({
     labels: {
       some: {
-        OR: entries.map((entry) =>
-          entry.startsWith('lbl_')
-            ? { labelId: entry }
-            : { label: { name: { equals: entry, mode: 'insensitive' } } }
-        ),
+        OR: entries.map((entry) => issueLabelTermWhere(entry)),
       },
     },
   })
@@ -615,10 +609,7 @@ function conditionToWhere(
   }
 }
 
-function groupToWhere(
-  tenantId: string,
-  group: IssueFilter['root']
-): Where {
+function groupToWhere(tenantId: string, group: IssueFilter['root']): Where {
   const children = group.children.map((child) =>
     child.kind === 'group'
       ? groupToWhere(tenantId, child)

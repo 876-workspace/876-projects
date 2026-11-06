@@ -133,6 +133,7 @@ const {
       assignIssuesToTaskList: vi.fn(),
     },
     cyclesRepo: {
+      isTeamCycleEnabled: vi.fn().mockResolvedValue(false),
       listCycles: vi.fn(),
       retrieveCycle: vi.fn(),
       retrieveCycleByNumber: vi.fn(),
@@ -149,6 +150,9 @@ const {
       retrieveReleaseById: vi.fn(),
     },
     repository: {
+      getTriageSettings: vi.fn(async () => null),
+      findTriageMember: vi.fn(),
+      findTriageState: vi.fn(),
       list: vi.fn(),
       count: vi.fn(),
       retrieve: vi.fn(),
@@ -224,6 +228,11 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
+const triageRepo = vi.hoisted(() => ({
+  upsertEntry: vi.fn(async () => ({})),
+  getTeamTriageConfig: vi.fn(async () => null),
+}))
+vi.mock('../../work-structure/team-triage.repository.js', () => triageRepo)
 vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -484,6 +493,7 @@ beforeEach(() => {
           }
   )
   workStructureRepo.retrieveDefaultWorkflowState.mockResolvedValue(todoState)
+  workStructureRepo.listWorkflowStates.mockResolvedValue([])
   workStructureRepo.retrieveWorkItemType.mockResolvedValue(taskType)
   workStructureRepo.retrieveWorkItemTypeByKey.mockImplementation(
     async (_tenantId: string, key: string) => ({ ...taskType, key })
@@ -531,11 +541,11 @@ beforeEach(() => {
 })
 
 describe('issues module', () => {
-  it('rejects more than 100 bulk issue ids before opening a transaction', async () => {
+  it('rejects more than 250 bulk issue ids before opening a transaction', async () => {
     const result = await service.bulkUpdate(
       tenant.organizationId,
       {
-        issueIds: Array.from({ length: 101 }, (_, i) => `iss_${i}`),
+        issueIds: Array.from({ length: 251 }, (_, i) => `iss_${i}`),
         operations: [{ type: 'archive' }],
       },
       { actor: { type: 'agent', id: 'agent_1' } }
@@ -672,6 +682,72 @@ describe('issues module', () => {
     )
   })
 
+  it('uses the allocated lead Team workflow when no Team was specified', async () => {
+    const state = { ...todoState, id: 'wfs_team', key: 'ready' }
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: mockProjectRow.id, teamId: 'team_lead', key: 'LEAD', number: 1,
+    })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([state])
+
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Team workflow',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      teamId: 'team_lead', workflowStateId: state.id, status: state.key,
+    }))
+  })
+
+  it('creates an eligible Issue in the Team triage state', async () => {
+    const state = { ...todoState, id: 'wfs_triage', key: 'review', category: 'triage' }
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: mockProjectRow.id, teamId: 'team_lead', key: 'LEAD', number: 1,
+    })
+    repository.getTriageSettings.mockResolvedValueOnce({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValueOnce(state)
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id, title: 'Imported', status: 'todo',
+    }, { createSource: 'import' })
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      workflowStateId: state.id, status: state.key,
+    }))
+    expect(triageRepo.upsertEntry).toHaveBeenCalledWith(expect.objectContaining({
+      teamId: 'team_lead', source: 'import', tenantId: tenant.id,
+    }))
+  })
+
+  it('passes the MCP source from the create route into triage selection', async () => {
+    repository.getTriageSettings.mockResolvedValueOnce({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValueOnce({ ...todoState, id: 'wfs_triage', key: 'review', category: 'triage' })
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce({
+      projectId: null, teamId: 'team_platform', key: 'PLAT', number: 1,
+    })
+    const response = await requestJson('POST', '/v1/organizations/org_test_1/issues',
+      { teamId: 'team_platform', title: 'Agent request' },
+      { 'x-issue-actor-type': 'agent', 'x-issue-actor-id': 'agent1' })
+    expect(response.status).toBe(201)
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({ workflowStateId: 'wfs_triage' }))
+  })
+
+  it('applies source, API configuration and membership rules only when triage is enabled', async () => {
+    repository.getTriageSettings.mockResolvedValue({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValue({ ...todoState, category: 'triage' })
+    for (const source of ['integration', 'import'] as const)
+      expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: source }, true)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'mcp' }, false)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'mcp' }, true)).toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'api' }, false)).toBeNull()
+    repository.getTriageSettings.mockResolvedValue({ triageEnabled: true, triageApiEnabled: true } as never)
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'api' }, false)).not.toBeNull()
+    repository.findTriageMember.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'member' })
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { membershipId: 'm1' }, true)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { membershipId: 'm1' }, true)).toBeNull()
+    repository.getTriageSettings.mockResolvedValue(null)
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'import' }, true)).toBeNull()
+  })
+
   it('takes the issue number from the allocation, never from a project row read outside the transaction', async () => {
     txMock.allocateIssueNumber.mockResolvedValueOnce({
       projectId: mockProjectRow.id,
@@ -763,6 +839,41 @@ describe('issues module', () => {
       projectId: mockProjectRow.id,
       teamId: 'team_elsewhere',
       title: 'Must not allocate',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('allocates a projectless Issue from its Team sequence', async () => {
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce({
+      projectId: null,
+      teamId: 'team_platform',
+      key: 'PLAT',
+      number: 23,
+    })
+    const result = await service.create('org_test_1', {
+      teamId: 'team_platform',
+      title: 'Team inbox issue',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.allocateWorkspaceIssueNumber).toHaveBeenCalledWith(
+      tenant.id,
+      'team_platform'
+    )
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: null,
+        teamId: 'team_platform',
+        identifier: 'PLAT-23',
+      })
+    )
+  })
+
+  it('rejects a projectless Issue when its Team cannot be allocated', async () => {
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce(null)
+    const result = await service.create('org_test_1', {
+      teamId: 'team_missing',
+      title: 'Team inbox issue',
     })
     expect(result.error?.code).toBe('projects/team-not-in-project')
     expect(txMock.createIssue).not.toHaveBeenCalled()
@@ -1211,6 +1322,36 @@ describe('issues module', () => {
     })
   })
 
+  it('rejects a tenant status that is absent from a customized Team workflow', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_1' })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([
+      { ...todoState, id: 'wfs_review', key: 'review' },
+    ])
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      status: 'todo',
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/workflow-state-invalid-for-team',
+      param: 'status',
+      httpStatus: 400,
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('returns a 400 for a status outside the Team workflow', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_1' })
+    workStructureRepo.listWorkflowStates.mockResolvedValue([
+      { ...todoState, id: 'wfs_review', key: 'review' },
+    ])
+    const response = await requestJson(
+      'PATCH',
+      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}`,
+      { status: 'todo' }
+    )
+    expect(response.status).toBe(400)
+    expect(response.body.error.code).toBe('projects/workflow-state-invalid-for-team')
+  })
+
   it('update to done sets completedAt and clears canceledAt', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1333,10 +1474,13 @@ describe('issues module', () => {
   })
 
   it('moves an Issue between attached Teams without changing its identifier', async () => {
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) => teamId ? [] : [todoState])
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
       teamId: 'team_source',
+      cycleId: 'cyc_source',
     })
+    cyclesRepo.retrieveCycle.mockResolvedValue({ id: 'cyc_source', teamId: 'team_source' })
     const result = await service.update('org_test_1', mockIssueRow.id, {
       teamId: 'team_destination',
     })
@@ -1351,7 +1495,7 @@ describe('issues module', () => {
     )
     expect(txMock.updateIssue).toHaveBeenCalledWith(
       mockIssueRow.id,
-      expect.objectContaining({ teamId: 'team_destination' })
+      expect.objectContaining({ teamId: 'team_destination', cycleId: null })
     )
     expect(txMock.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1363,6 +1507,9 @@ describe('issues module', () => {
           toTeamId: 'team_destination',
           statusBefore: mockIssueRow.status,
           statusAfter: mockIssueRow.status,
+          workflowStateIdBefore: mockIssueRow.workflowStateId,
+          workflowStateIdAfter: todoState.id,
+          workflowStateMapping: 'same-key',
           projectBefore: mockIssueRow.projectId,
           projectAfter: mockIssueRow.projectId,
           removedLabels: [],
@@ -1372,6 +1519,7 @@ describe('issues module', () => {
   })
 
   it('rejects a move when the destination Team is not attached to the Project', async () => {
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) => teamId ? [] : [todoState])
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
       teamId: 'team_source',
@@ -1382,6 +1530,92 @@ describe('issues module', () => {
     })
     expect(result.error?.code).toBe('projects/team-not-in-project')
     expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('maps a transferred Issue to a state in the same category', async () => {
+    const source = { ...todoState, id: 'wfs_source', key: 'todo' }
+    const destination = { ...todoState, id: 'wfs_target', key: 'ready' }
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+      teamId === 'team_source' ? [source] : teamId === 'team_destination' ? [destination] : [todoState]
+    )
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      workflowStateId: source.id,
+      teamId: 'team_source',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: destination.id,
+      status: destination.key,
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({
+        workflowStateIdBefore: source.id,
+        workflowStateIdAfter: destination.id,
+        statusBefore: source.key,
+        statusAfter: destination.key,
+      }),
+    }))
+  })
+
+  it('falls back to the category default, then the target default, on transfer', async () => {
+    const started = { ...todoState, id: 'wfs_src_started', key: 'doing', category: 'started', isDefault: false }
+    const targetBacklog = { ...todoState, id: 'wfs_t_backlog', key: 'backlog', category: 'backlog', isDefault: true }
+    const targetStarted = { ...todoState, id: 'wfs_t_started', key: 'building', category: 'started', isDefault: true }
+    const run = async (target: typeof targetBacklog[]) => {
+      txMock.updateIssue.mockClear()
+      txMock.createEvent.mockClear()
+      workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+        teamId === 'team_source' ? [started] : teamId === 'team_destination' ? target : [todoState]
+      )
+      repository.retrieve.mockResolvedValue({
+        ...mockIssueRow, status: 'doing', workflowStateId: started.id, teamId: 'team_source',
+      })
+      return service.update('org_test_1', mockIssueRow.id, { teamId: 'team_destination' })
+    }
+    expect((await run([targetBacklog, targetStarted])).error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: targetStarted.id, status: 'building',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({ workflowStateMapping: 'same-category' }),
+    }))
+    expect((await run([targetBacklog])).error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(mockIssueRow.id, expect.objectContaining({
+      workflowStateId: targetBacklog.id, status: 'backlog',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({ workflowStateMapping: 'target-default' }),
+    }))
+  })
+
+  it('records the state ID mapping even when the status key is unchanged', async () => {
+    const source = { ...todoState, id: 'wfs_source' }
+    const destination = { ...todoState, id: 'wfs_destination' }
+    workStructureRepo.listWorkflowStates.mockImplementation(async (_tenantId, teamId) =>
+      teamId === 'team_source' ? [source] : teamId === 'team_destination' ? [destination] : [todoState]
+    )
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow, workflowStateId: source.id, teamId: 'team_source',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      teamId: 'team_destination',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'issue.team_changed',
+      metadata: expect.objectContaining({
+        workflowStateIdBefore: source.id,
+        workflowStateIdAfter: destination.id,
+      }),
+    }))
   })
 
   it('update persists custom field values through the same transaction', async () => {
@@ -1779,6 +2013,49 @@ describe('issues module', () => {
     expect(cyclesRepo.retrieveCycle).not.toHaveBeenCalled()
   })
 
+  it('rejects a cycle belonging to a different Team when creating an Issue', async () => {
+    cyclesRepo.retrieveCycle.mockResolvedValue({
+      id: 'cyc_other_team',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      teamId: 'team_other',
+    })
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Wrong Team cycle',
+      cycleId: 'cyc_other_team',
+    })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('rejects a cycle belonging to a different Team when updating an Issue', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      teamId: 'team_one',
+    })
+    cyclesRepo.retrieveCycle.mockResolvedValue({
+      id: 'cyc_other_team',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      teamId: 'team_other',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      cycleId: 'cyc_other_team',
+    })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('rejects a legacy cycle when the Issue Team has cycles enabled', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_one' })
+    cyclesRepo.retrieveCycle.mockResolvedValue({ id: 'cyc_global', tenantId: tenant.id, projectId: null, teamId: null })
+    cyclesRepo.isTeamCycleEnabled.mockResolvedValueOnce(true)
+    const result = await service.update('org_test_1', mockIssueRow.id, { cycleId: 'cyc_global' })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
   it('create returns projects/cycle-not-found for an unknown cycle', async () => {
     cyclesRepo.retrieveCycle.mockResolvedValue(null)
 
@@ -1837,6 +2114,7 @@ describe('issues module', () => {
     expect(txMock.createIssue).toHaveBeenCalledWith(
       expect.objectContaining({ cycleId: 'cyc_global' })
     )
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'cycle-changed', fromValue: null, toValue: 'cyc_global' }))
   })
 
   it('create returns projects/release-not-found for an unknown release', async () => {

@@ -47,8 +47,11 @@ import {
   createProjectCustomFieldsRouter,
   createProjectCustomFieldValuesRouter,
 } from '../modules/custom-fields/index.js'
+import { createIssueWithTemplate } from '../modules/templates/issue-templates.controller.js'
 import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
 import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
+import { createTeamCycleSchedulerRouter } from '../modules/work-structure/team-cycle-scheduler.internal-routes.js'
+import { createTeamTriageSchedulerRouter } from '../modules/work-structure/team-triage-scheduler.internal-routes.js'
 import { createCoordinationInternalRouter } from '../modules/coordination/coordination.internal-routes.js'
 import { createTeamsInternalRouter } from '../modules/teams/teams.internal-routes.js'
 import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
@@ -62,6 +65,7 @@ import { createMetricsInternalRouter } from '../modules/metrics/index.js'
 import { createWebhooksInternalRouter } from '../modules/webhooks/index.js'
 import { createWorkflowsRouter } from '../modules/workflows/workflows.routes.js'
 import { createActivityRouter } from '../modules/collaboration/activity.routes.js'
+import { createReactionsRouter } from '../modules/reactions/reactions.routes.js'
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import {
@@ -90,6 +94,7 @@ import {
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 import { createTeamsRouter } from '../modules/teams/index.js'
+import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
 
@@ -150,7 +155,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/issues',
     createIssueTracesRouter()
   )
-  router.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  router.use('/v1/organizations/:organizationId/issues', createIssuesRouter(undefined, createIssueWithTemplate))
   router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
   router.use(
     '/v1/organizations/:organizationId/captures',
@@ -197,6 +202,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/followers',
     createFollowersRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/reactions',
+    createReactionsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects',
@@ -267,6 +276,8 @@ export function buildRoutes(
     createPortalRouter()
   )
   router.use('/internal', createAutomationInternalRouter())
+  router.use('/internal', createTeamCycleSchedulerRouter())
+  router.use('/internal', createTeamTriageSchedulerRouter())
   router.use('/internal', createCoordinationInternalRouter())
   router.use('/internal', createTeamsInternalRouter())
   router.use('/internal', createDocsTeamspacesInternalRouter())
@@ -277,6 +288,7 @@ export function buildRoutes(
   router.use('/internal', createAgentCaptureInternalRouter())
   router.use('/internal', createSoftwareInternalRouter())
   router.use('/v1/integration', createIntegrationRouter())
+  router.use(createLinearCompatRouter())
   router.use(
     '/v1/organizations/:organizationId/import-jobs',
     createImportsRouter()

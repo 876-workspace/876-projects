@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   retrieve: vi.fn(),
   assignIssues: vi.fn(),
+  actor: vi.fn(),
+}))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: mocks.actor,
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
@@ -30,6 +34,7 @@ function request(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.actor.mockResolvedValue(null)
   mocks.requireAccess.mockResolvedValue({
     response: null,
     orgId: 'org_1',
@@ -51,6 +56,18 @@ beforeEach(() => {
   mocks.assignIssues.mockResolvedValue({
     data: { object: 'cycle', id: 'cyc_1' },
     error: null,
+  })
+})
+
+describe('POST /api/issues templates', () => {
+  it('forwards templateId and the acting Membership', async () => {
+    mocks.actor.mockResolvedValue('mem_1')
+    await POST(request({ title: 'Crash', templateId: 'tpl_1' }))
+    expect(mocks.create).toHaveBeenCalledWith(
+      'org_1',
+      { title: 'Crash', templateId: 'tpl_1', creatorUserId: 'usr_1' },
+      { actorMembershipId: 'mem_1' }
+    )
   })
 })
 

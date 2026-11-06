@@ -32,4 +32,17 @@ describe('ProjectsLabelsTable', () => {
     expect(screen.getByText('No labels yet')).toBeInTheDocument()
     expect(screen.queryByRole('row', { name: /api/ })).not.toBeInTheDocument()
   })
+
+  it('lists group children under their group', () => {
+    render(
+      <ProjectsLabelsTable
+        labels={[
+          label({ id: 'g', name: 'Size', isGroup: true }),
+          label({ id: 'c', name: 'small', parentId: 'g' }),
+        ]}
+      />
+    )
+    expect(screen.getByText('small')).toBeInTheDocument()
+    expect(screen.getByText(/group, 1 labels/)).toBeInTheDocument()
+  })
 })

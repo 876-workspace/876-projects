@@ -8,6 +8,10 @@ export const config = api
       buildCommand: 'pnpm build:api:deployment',
       crons: [
         {
+          path: '/internal/cycles/schedule',
+          schedule: '0 * * * *',
+        },
+        {
           path: '/internal/delivery/reconcile',
           schedule: '0 9 * * *',
         },

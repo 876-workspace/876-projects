@@ -596,7 +596,7 @@ describe('server', () => {
     const workflowStates = toolMap.get('workflow_states_list')
     const goals = toolMap.get('goals_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
-    expect(workflowStates?.inputSchema.properties).toEqual({})
+    expect(workflowStates?.inputSchema.properties).toHaveProperty('teamId')
     expect(goals?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')

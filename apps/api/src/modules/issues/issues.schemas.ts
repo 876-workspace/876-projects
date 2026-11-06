@@ -82,6 +82,7 @@ export const listIssuesQuerySchema = z
   })
 
 export const createIssueBodySchema = z.strictObject({
+  templateId: z.string().trim().min(1).optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
   teamId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),
@@ -218,7 +219,7 @@ export const bulkUpdateIssuesBodySchema = z
     issueIds: z
       .array(z.string().trim().min(1))
       .min(1)
-      .max(100)
+      .max(250)
       .refine(
         (ids) => new Set(ids).size === ids.length,
         'Issue IDs must be unique.'

@@ -8,6 +8,7 @@ export {
   type BriefScopeOverlap,
 } from './work-context.js'
 import { initiativeSummarySchema } from './initiatives.js'
+import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
@@ -110,6 +111,11 @@ export interface ClientOptions {
 
 export interface RequestOptions {
   signal?: AbortSignal
+}
+
+/** Service callers attest the acting user; the API rejects a missing one. */
+export interface ActorRequestOptions extends RequestOptions {
+  actorUserId?: string
 }
 
 export const ISSUE_STATUSES = [
@@ -224,6 +230,10 @@ export const labelSchema = z.object({
   name: z.string(),
   color: z.string(),
   description: z.string().nullable(),
+  /** The group this label belongs to; null for top-level labels and groups. */
+  parentId: z.string().nullable().optional(),
+  /** Groups hold child labels, cannot be applied to items themselves. */
+  isGroup: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -291,6 +301,8 @@ export const workflowStateSchema = z.object({
   archivedAt: z.number().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Set on `scope: 'visible'` lists: the owning Team, null for tenant defaults. */
+  team: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 })
 export type WorkflowState = z.infer<typeof workflowStateSchema>
 
@@ -340,9 +352,13 @@ export type TaskList = z.infer<typeof taskListSchema>
 
 export const cycleProgressSchema = z.object({
   total: z.number(),
+  started: z.number().default(0),
   completed: z.number(),
   estimatePoints: z.number(),
+  startedEstimatePoints: z.number().default(0),
   completedEstimatePoints: z.number(),
+  scopeAdded: z.number().default(0),
+  scopeRemoved: z.number().default(0),
 })
 export type CycleProgress = z.infer<typeof cycleProgressSchema>
 
@@ -358,6 +374,7 @@ export const cycleSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string().nullable(),
+  teamId: z.string().nullable(),
   number: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -1032,6 +1049,19 @@ export const commentSchema = z.object({
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
+  reactions: reactionsFieldSchema,
+  /** Set on comments imported from another tool: historical author and time, never a 876 user. */
+  importedFrom: z
+    .object({
+      provider: z.string(),
+      label: z.string(),
+      authorName: z.string().nullable(),
+      authorEmail: z.string().nullable(),
+      matchedUserId: z.string().nullable(),
+      originalCreatedAt: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -1496,6 +1526,8 @@ export interface ListIssuesQuery {
 
 export interface CreateIssueInput {
   actor?: IssueActor
+  /** Apply an Issue template; omitted uses the Team's opt-in default template. */
+  templateId?: string
   projectId?: string | null
   teamId?: string
   title: string
@@ -1601,7 +1633,7 @@ export const bulkUpdateIssuesInputSchema = z
     issueIds: z
       .array(z.string().trim().min(1))
       .min(1)
-      .max(100)
+      .max(250)
       .refine(
         (ids) => new Set(ids).size === ids.length,
         'Issue IDs must be unique.'
@@ -1665,12 +1697,22 @@ export interface CreateLabelInput {
   name: string
   color?: string
   description?: string | null
+  parentId?: string | null
+  isGroup?: boolean
 }
 
 export interface UpdateLabelInput {
   name?: string
   color?: string
   description?: string | null
+  /** Move into a group (or out with null). 409 when items would carry two children. */
+  parentId?: string | null
+  isGroup?: boolean
+}
+
+export interface UpdateLabelOptions extends RequestOptions {
+  /** `keep-latest` removes older duplicate group children, with events. */
+  resolve?: 'keep-latest'
 }
 
 export interface CreateCaptureInput {
@@ -1752,6 +1794,25 @@ export interface UpdateWorkflowStateInput {
   position?: number
 }
 
+export type CreateTeamWorkflowStateInput = CreateWorkflowStateInput
+export type UpdateTeamWorkflowStateInput = Omit<
+  UpdateWorkflowStateInput,
+  'category'
+>
+export interface ArchiveTeamWorkflowStateInput {
+  /** Required when Issues still hold the state; they move to it in one transaction. */
+  replacementStateId?: string
+}
+export const archivedTeamWorkflowStateSchema = z.object({
+  object: z.literal('projects.workflow-state'),
+  id: z.string(),
+  archived: z.literal(true),
+  movedIssueCount: z.number().int(),
+})
+export type ArchivedTeamWorkflowState = z.infer<
+  typeof archivedTeamWorkflowStateSchema
+>
+
 export interface CreateGoalInput {
   projectId: string
   key: string
@@ -1817,6 +1878,7 @@ export interface MoveTaskListIssuesInput {
 
 export interface ListCyclesQuery {
   projectId?: string
+  teamId?: string
   status?: 'upcoming' | 'active' | 'completed'
 }
 
@@ -2994,6 +3056,94 @@ export type ProjectTemplateVersionList = z.infer<
   typeof projectTemplateVersionListSchema
 >
 
+export const issueTemplateDefaultsSchema = z.object({
+  titlePrefix: z.string().optional(),
+  description: z.string().nullable().optional(),
+  typeKey: z.string().optional(),
+  stateKey: z.string().optional(),
+  priority: issuePrioritySchema.optional(),
+  estimate: z.number().nullable().optional(),
+  labelIds: z.array(z.string()).optional(),
+  assigneeUserId: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+})
+export type IssueTemplateDefaults = z.infer<typeof issueTemplateDefaultsSchema>
+
+export const issueTemplateDefinitionSchema = z.object({
+  schemaVersion: z.literal(1),
+  defaults: issueTemplateDefaultsSchema,
+  subIssues: z
+    .array(
+      z.object({
+        title: z.string(),
+        defaults: issueTemplateDefaultsSchema
+          .omit({ titlePrefix: true })
+          .optional(),
+      })
+    )
+    .max(20)
+    .optional(),
+})
+export type IssueTemplateDefinition = z.infer<
+  typeof issueTemplateDefinitionSchema
+>
+
+export const issueTemplateSchema = z.object({
+  object: z.literal('projects.issue-template'),
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  teamId: z.string().nullable(),
+  currentVersion: z.number(),
+  definition: issueTemplateDefinitionSchema,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type IssueTemplate = z.infer<typeof issueTemplateSchema>
+
+export const issueTemplateListSchema = createListSchema(issueTemplateSchema)
+export type IssueTemplateList = z.infer<typeof issueTemplateListSchema>
+
+export const teamIssueTemplateDefaultsSchema = z.object({
+  object: z.literal('projects.team-issue-template-defaults'),
+  teamId: z.string(),
+  enabled: z.boolean(),
+  memberTemplateId: z.string().nullable(),
+  nonMemberTemplateId: z.string().nullable(),
+  updatedAt: z.number().nullable(),
+})
+export type TeamIssueTemplateDefaults = z.infer<
+  typeof teamIssueTemplateDefaultsSchema
+>
+
+export interface CreateIssueTemplateInput {
+  name: string
+  description?: string | null
+  /** Omit for a tenant-wide template. */
+  teamId?: string | null
+  definition: IssueTemplateDefinition
+}
+
+export interface UpdateIssueTemplateInput {
+  name?: string
+  description?: string | null
+  definition?: IssueTemplateDefinition
+}
+
+export interface UpdateTeamIssueTemplateDefaultsInput {
+  enabled: boolean
+  memberTemplateId?: string | null
+  nonMemberTemplateId?: string | null
+}
+
+export type CreateIssueFromTemplateInput = Omit<
+  CreateIssueInput,
+  'templateId'
+> & {
+  /** Pin an immutable template version; defaults to the current version. */
+  version?: number
+}
+
 export const templatePreviewSchema = z.object({
   object: z.literal('projects.template-preview'),
   startDate: z.number(),
@@ -3157,6 +3307,7 @@ export const discussionPostSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   editCount: z.number(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3218,6 +3369,7 @@ export interface FollowInput {
 export interface ListFollowersQuery {
   subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
+  userId?: string
   limit?: number
   startingAfter?: string
 }
@@ -3478,6 +3630,51 @@ export const unfollowResultSchema = z.object({
   unfollowed: z.boolean(),
 })
 export type UnfollowResult = z.infer<typeof unfollowResultSchema>
+
+export type SubscriptionSubjectType = 'project' | 'work-item'
+
+export interface SubscriptionSubject {
+  subjectType: SubscriptionSubjectType
+  subjectId: string
+}
+
+export const subscriptionSchema = z.object({
+  object: z.literal('projects.subscription'),
+  subjectType: z.enum(['project', 'work-item']),
+  subjectId: z.string(),
+  userId: z.string(),
+  subscribed: z.boolean(),
+  optedOut: z.boolean(),
+})
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'client-grant-invite',
+  'code.review-requested',
+  'code.changes-requested',
+  'code.checks-failed',
+  'code.merged',
+  'code.integration-disconnected',
+  'update_reminder',
+  'github_sync_conflict',
+  'automation',
+  'triage',
+] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+export const notificationPreferencesSchema = z.object({
+  object: z.literal('projects.notification-preferences'),
+  userId: z.string(),
+  kinds: z.array(z.object({ kind: z.string(), enabled: z.boolean() })),
+})
+export type NotificationPreferences = z.infer<
+  typeof notificationPreferencesSchema
+>
+
+export interface UpdateNotificationPreferencesInput {
+  kinds: Partial<Record<NotificationKind, boolean>>
+}
 
 export interface ListActivityQuery {
   limit?: number

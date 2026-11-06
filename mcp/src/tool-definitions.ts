@@ -783,7 +783,7 @@ export function registerProjectTools(
     'cycles_list',
     {
       description:
-        'List cycles with optional project and status filters. Omit filters to list across the organization.',
+        'List cycles with optional project, Team and status filters; set current to get the active cycle (with teamId, the Team current cycle). Omit filters to list across the organization.',
       inputSchema: cyclesListSchema,
       outputSchema: cyclesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

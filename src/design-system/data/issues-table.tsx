@@ -12,6 +12,7 @@ import {
   IssueActionsMenu,
   type IssueActionsConfig,
 } from '@/features/projects/components/issue-actions-menu'
+import { useOptimisticIssues } from '@/features/projects/issue-optimistic'
 import { useIssueSelectionOptional } from '@/features/projects/issue-selection'
 import { formatDate } from '@/features/projects/format-date'
 import { formatIssueStatus } from '@/features/projects/status-badges'
@@ -35,7 +36,7 @@ import { isEditableTarget } from '@/design-system/overlays/projects-command-menu
  * Used by record work regions and (with project column) list routes.
  */
 export function IssuesTable({
-  issues,
+  issues: serverIssues,
   issuesHref,
   showProject = false,
   userLabels = {},
@@ -57,6 +58,7 @@ export function IssuesTable({
   actions?: IssueActionsConfig
   properties?: readonly IssueDisplayProperty[]
 }) {
+  const issues = useOptimisticIssues(serverIssues)
   const visible = new Set<IssueDisplayProperty>(
     properties ?? [
       'identifier',

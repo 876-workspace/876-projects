@@ -4,14 +4,21 @@ model Label {
   name        String
   color       String  @default("#6b7280")
   description String?
+  /// Label group: a child points at its group. Depth is 1 (a group has no parent).
+  parentId    String? @map("parent_id")
+  /// A group holds child labels and is never applied to a subject itself.
+  isGroup     Boolean @default(false) @map("is_group")
   createdAt   BigInt  @map("created_at")
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Label?  @relation("LabelGroup", fields: [parentId], references: [id], onDelete: SetNull)
+  children Label[] @relation("LabelGroup")
   issues IssueLabel[]
   entityLinks EntityLabel[]
 
   @@unique([tenantId, name])
+  @@index([tenantId, parentId])
   @@map("projects_labels")
 }
 

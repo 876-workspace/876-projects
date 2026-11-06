@@ -1,5 +1,6 @@
 import { backfillIssueTypeReferences } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import type { WorkStructurePreset } from './presets.js'
@@ -102,11 +103,29 @@ export async function countIssuesForWorkItemType(tenantId: string, id: string) {
   })
 }
 
-export async function listWorkflowStates(tenantId: string) {
+export async function listWorkflowStates(tenantId: string, teamId: string | null = null) {
   return prisma.workflowState.findMany({
+    where: { tenantId, teamId, archivedAt: null },
+    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+  })
+}
+
+/** Every live state in the tenant (defaults and Team-owned) with Team names. */
+export async function listAllWorkflowStates(tenantId: string) {
+  const states = await prisma.workflowState.findMany({
     where: { tenantId, archivedAt: null },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })
+  const teamIds = [
+    ...new Set(states.map((s) => s.teamId).filter((id): id is string => !!id)),
+  ]
+  const teams = teamIds.length
+    ? await prisma.team.findMany({
+        where: { tenantId, id: { in: teamIds } },
+        select: { id: true, name: true },
+      })
+    : []
+  return { states, teams }
 }
 
 export async function retrieveWorkflowState(tenantId: string, id: string) {
@@ -120,13 +139,13 @@ export async function retrieveWorkflowStateByKey(
   key: string
 ) {
   return prisma.workflowState.findFirst({
-    where: { tenantId, key, archivedAt: null },
+    where: { tenantId, teamId: null, key, archivedAt: null },
   })
 }
 
 export async function retrieveDefaultWorkflowState(tenantId: string) {
   return prisma.workflowState.findFirst({
-    where: { tenantId, archivedAt: null, isDefault: true },
+    where: { tenantId, teamId: null, archivedAt: null, isDefault: true },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })
 }
@@ -144,7 +163,7 @@ export async function createDefaultWorkflowState(
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.workflowState.updateMany({
-      where: { tenantId, archivedAt: null },
+      where: { tenantId, teamId: null, archivedAt: null },
       data: { isDefault: false, updatedAt },
     })
     return tx.workflowState.create({ data: { ...data, isDefault: true } })
@@ -167,7 +186,7 @@ export async function updateDefaultWorkflowState(
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.workflowState.updateMany({
-      where: { tenantId, archivedAt: null },
+      where: { tenantId, teamId: null, archivedAt: null },
       data: { isDefault: false, updatedAt },
     })
     return tx.workflowState.update({
@@ -189,7 +208,7 @@ export async function archiveWorkflowState(
 }
 
 export async function countActiveWorkflowStates(tenantId: string) {
-  return prisma.workflowState.count({ where: { tenantId, archivedAt: null } })
+  return prisma.workflowState.count({ where: { tenantId, teamId: null, archivedAt: null } })
 }
 
 export async function countIssuesForWorkflowState(
@@ -480,9 +499,7 @@ export async function seedMissing(
     workItemTypes: Array<
       Parameters<typeof prisma.workItemType.create>[0]['data']
     >
-    workflowStates: Array<
-      Parameters<typeof prisma.workflowState.create>[0]['data']
-    >
+    workflowStates: Prisma.WorkflowStateCreateManyInput[]
     customFields: Array<Parameters<typeof prisma.customField.create>[0]['data']>
   }
 ) {
@@ -495,11 +512,7 @@ export async function seedMissing(
       })
     }
     for (const item of data.workflowStates) {
-      await tx.workflowState.upsert({
-        where: { tenantId_key: { tenantId, key: item.key } },
-        create: item,
-        update: {},
-      })
+      await tx.workflowState.createMany({ data: [item], skipDuplicates: true })
     }
     for (const item of data.customFields) {
       await tx.customField.upsert({

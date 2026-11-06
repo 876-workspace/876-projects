@@ -1,6 +1,15 @@
 'use client'
 
-import type { ClientGrant, Discussion, DiscussionPost } from '@876/projects'
+import type {
+  ClientGrant,
+  Discussion,
+  DiscussionPost,
+  NotificationKind,
+  NotificationPreferences,
+  ReactionToggleResult,
+  Subscription,
+  ToggleReactionInput,
+} from '@876/projects'
 
 import { request } from './request.js'
 
@@ -181,5 +190,53 @@ export const visibilityClient = {
         body: JSON.stringify({ clientVisible }),
       }
     )
+  },
+}
+
+const json = { 'content-type': 'application/json' }
+
+export const reactionsClient = {
+  toggle(input: ToggleReactionInput) {
+    return request<ReactionToggleResult>('/api/reactions/toggle', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify(input),
+    })
+  },
+}
+
+function subscriptionPath(
+  subjectType: 'project' | 'work-item',
+  subjectId: string
+) {
+  const resource = subjectType === 'project' ? 'projects' : 'issues'
+  return `/api/${resource}/${encodeURIComponent(subjectId)}/subscription`
+}
+
+export const subscriptionsClient = {
+  get(subjectType: 'project' | 'work-item', subjectId: string) {
+    return request<Subscription>(subscriptionPath(subjectType, subjectId))
+  },
+  set(
+    subjectType: 'project' | 'work-item',
+    subjectId: string,
+    subscribed: boolean
+  ) {
+    return request<Subscription>(subscriptionPath(subjectType, subjectId), {
+      method: subscribed ? 'PUT' : 'DELETE',
+    })
+  },
+}
+
+export const notificationPreferencesClient = {
+  get() {
+    return request<NotificationPreferences>('/api/notification-preferences')
+  },
+  update(kinds: Partial<Record<NotificationKind, boolean>>) {
+    return request<NotificationPreferences>('/api/notification-preferences', {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ kinds }),
+    })
   },
 }

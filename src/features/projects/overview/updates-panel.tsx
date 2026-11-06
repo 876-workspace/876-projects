@@ -1,5 +1,6 @@
 'use client'
 
+import { ReactionBar } from '@/features/collaboration/components/reaction-bar'
 import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -190,6 +191,12 @@ function Comments({
                 )}
               </span>
               {comment.body}
+              <ReactionBar
+                subjectType="status_update_comment"
+                subjectId={comment.id}
+                reactions={comment.reactions}
+                userLabels={memberLabels}
+              />
             </li>
           ))}
         </ul>
@@ -305,6 +312,14 @@ export function UpdateCard({
         {describeAuthor(update, memberLabels)}
       </p>
       <Markdown content={update.body} />
+      {draft ? null : (
+        <ReactionBar
+          subjectType="status_update"
+          subjectId={update.id}
+          reactions={update.reactions}
+          userLabels={memberLabels}
+        />
+      )}
       {error ? (
         <p role="alert" className="text-bad text-caption">
           {error}

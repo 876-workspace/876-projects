@@ -33,17 +33,22 @@ export function FollowButton({
   const router = useRouter()
   const [following, setFollowing] = useState(initialFollowing)
   const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function toggle() {
     if (pending) return
     setPending(true)
+    setError(null)
     const result = await followsClient.setFollowed(
       subjectType,
       subjectId,
       !following
     )
     setPending(false)
-    if (result.error || !result.data) return
+    if (result.error || !result.data) {
+      setError(result.error?.message ?? 'The follow setting could not be updated.')
+      return
+    }
     setFollowing(result.data.following)
     router.refresh()
   }
@@ -55,21 +60,24 @@ export function FollowButton({
         onClick={() => void toggle()}
         className={className}
       >
-        {pending ? 'Updating…' : following ? 'Unfollow' : 'Follow'}
+        {error ?? (pending ? 'Updating…' : following ? 'Unfollow' : 'Follow')}
       </ProjectsMenuItem>
     )
   }
 
   return (
-    <ProjectsButton
-      type="button"
-      variant="secondary"
-      aria-pressed={following}
-      disabled={pending}
-      onClick={toggle}
-      className={className}
-    >
-      {following ? 'Following' : 'Follow'}
-    </ProjectsButton>
+    <span>
+      <ProjectsButton
+        type="button"
+        variant="secondary"
+        aria-pressed={following}
+        disabled={pending}
+        onClick={toggle}
+        className={className}
+      >
+        {pending ? 'Updating…' : following ? 'Following' : 'Follow'}
+      </ProjectsButton>
+      {error ? <span role="alert">{error}</span> : null}
+    </span>
   )
 }

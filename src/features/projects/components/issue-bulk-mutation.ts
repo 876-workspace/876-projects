@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { toast } from '@/components/ui/components/sonner'
+import { applyOptimisticIssuePatch } from '@/features/projects/issue-optimistic'
 import { useIssueSelection } from '@/features/projects/issue-selection'
 import { issuesClient } from '@/lib/client'
 
@@ -73,6 +74,11 @@ export function useIssueBulkUpdate(issues: readonly Issue[]) {
   async function mutate(operation: BulkIssueOperation): Promise<boolean> {
     if (pending || selected.length === 0) return false
     setPending(true)
+    const rollback = applyOptimisticIssuePatch(
+      selected.map((issue) => issue.id),
+      operation
+    )
+    let settled = false
     try {
       const expectedRevisions = Object.fromEntries(
         selected.map((issue) => [
@@ -86,6 +92,8 @@ export function useIssueBulkUpdate(issues: readonly Issue[]) {
         expectedRevisions,
       })
       if (result.error) {
+        rollback()
+        settled = true
         const message =
           result.error.code === 'projects/issue-revision-conflict'
             ? 'Some issues changed elsewhere. Showing the latest versions.'
@@ -157,8 +165,13 @@ export function useIssueBulkUpdate(issues: readonly Issue[]) {
       }
       clear()
       router.refresh()
+      // Keep the preview until the refreshed rows land, then drop it.
+      settled = true
+      setTimeout(rollback, 2000)
       return true
     } finally {
+      // A thrown request must not leave the preview behind.
+      if (!settled) rollback()
       setPending(false)
     }
   }

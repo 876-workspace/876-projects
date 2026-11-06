@@ -4,6 +4,8 @@ import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
 import { createModulesResource } from './resources/modules.js'
 import { createTeamsResource } from './resources/teams.js'
+import { createTeamCyclesResource } from './resources/team-cycles.js'
+import { createTeamTriageResource } from './resources/team-triage.js'
 import { createProjectTeamsResource } from './resources/project-teams.js'
 import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
@@ -49,6 +51,7 @@ import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
 import { createProjectsResource } from './resources/projects.js'
+import { createIssueTemplatesResource } from './resources/issue-templates.js'
 import { createProjectTemplatesResource } from './resources/project-templates.js'
 import { createTenantsResource } from './resources/tenants.js'
 import { createAutomationRulesResource } from './resources/automation-rules.js'
@@ -60,6 +63,7 @@ import { createSavedViewsResource } from './resources/saved-views.js'
 import { createInitiativesResource } from './resources/initiatives.js'
 import { createStatusUpdatesResource } from './resources/status-updates.js'
 import { createFollowersResource } from './resources/followers.js'
+import { createReactionsResource } from './resources/reactions.js'
 import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
@@ -76,6 +80,8 @@ export function createProjectsClient(options: ClientOptions) {
     agentConfiguration: createAgentConfigurationResource(runtime),
     host: createHostResources(runtime),
     teams: createTeamsResource(runtime),
+    teamCycles: createTeamCyclesResource(runtime),
+    teamTriage: createTeamTriageResource(runtime),
     docsTeamspaces: createDocsTeamspacesResource(runtime),
     projectTeams: createProjectTeamsResource(runtime),
     projectCollaborators: createProjectCollaboratorsResource(runtime),
@@ -87,6 +93,7 @@ export function createProjectsClient(options: ClientOptions) {
     software: createSoftwareResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
+    issueTemplates: createIssueTemplatesResource(runtime),
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
     issueDependencies: createIssueDependenciesResource(runtime),
@@ -108,6 +115,7 @@ export function createProjectsClient(options: ClientOptions) {
     automationRules: createAutomationRulesResource(runtime),
     notifications: createNotificationsResource(runtime),
     followers: createFollowersResource(runtime),
+    reactions: createReactionsResource(runtime),
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
     initiatives: createInitiativesResource(runtime),

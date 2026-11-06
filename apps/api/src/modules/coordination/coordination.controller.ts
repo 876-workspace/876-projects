@@ -118,7 +118,8 @@ export async function retrieveUpdate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.updateId,
-      typeOf(res)
+      typeOf(res),
+      sessionOrHeaderUserId(req, res)
     )
   )
 }
@@ -175,7 +176,8 @@ export async function listComments(req: Request, res: Response) {
       params.projectId,
       params.updateId,
       query,
-      typeOf(res)
+      typeOf(res),
+      sessionOrHeaderUserId(req, res)
     ),
     projectUrl(req, `updates/${params.updateId}/comments`)
   )

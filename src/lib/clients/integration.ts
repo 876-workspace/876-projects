@@ -9,6 +9,7 @@ import {
 import type {
   CreateImportJobInput,
   StartGitHubImportInput,
+  StartLinearImportInput,
   CreateIntegrationClientInput,
   CreateWebhookEndpointInput,
   IntegrationRequestOptions,
@@ -222,6 +223,76 @@ export const integration = {
     options: IntegrationRequestOptions = {}
   ) {
     return getIntegrationClient().importJobs.resumeGitHub(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  startLinearImport(
+    organizationId: string,
+    input: StartLinearImportInput,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.startLinear(
+      organizationId,
+      input,
+      options
+    )
+  },
+  resumeLinearImport(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.resumeLinear(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  listLinearPeople(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.listLinearPeople(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  mapLinearPerson(
+    organizationId: string,
+    jobId: string,
+    linearId: string,
+    userId: string | null,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.mapLinearPerson(
+      organizationId,
+      jobId,
+      linearId,
+      userId,
+      options
+    )
+  },
+  retrieveLinearReport(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.retrieveLinearReport(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  downloadLinearReportCsv(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.downloadLinearReportCsv(
       organizationId,
       jobId,
       options

@@ -7,6 +7,8 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { updateNotificationPreferencesBodySchema } from './notification-preferences.schemas.js'
+import * as preferences from './notification-preferences.service.js'
 import {
   createRuleBodySchema,
   drainBodySchema,
@@ -119,4 +121,39 @@ export async function readNotification(req: Request, res: Response) {
 export function parseDrainLimit(req: Request): number {
   const parsed = drainBodySchema.parse(req.body ?? {})
   return parsed.limit ?? 50
+}
+
+export async function getNotificationPreferences(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId && query.userId !== sessionUserId)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await preferences.getNotificationPreferences(
+      params.organizationId,
+      query.userId
+    )
+  )
+}
+
+export async function updateNotificationPreferences(
+  req: Request,
+  res: Response
+) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  const body = updateNotificationPreferencesBodySchema.parse(req.body)
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId && query.userId !== sessionUserId)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await preferences.updateNotificationPreferences(
+      params.organizationId,
+      query.userId,
+      body
+    )
+  )
 }

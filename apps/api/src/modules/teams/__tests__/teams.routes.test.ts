@@ -139,6 +139,15 @@ beforeEach(() => {
   )
 })
 describe('gated Teams API', () => {
+  it('passes triage settings through the existing Team update path', async () => {
+    const result = await request(app).patch(`${root}/team1`).set(auth)
+      .send({ triageEnabled: true, triageApiEnabled: true })
+    expect(result.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith(
+      expect.anything(), 'team1', { triageEnabled: true, triageApiEnabled: true },
+      expect.anything(), expect.anything(), undefined
+    )
+  })
   it('projects Core people onto Teams the acting administrator can discover', async () => {
     vi.mocked(repository.listForPrincipal).mockResolvedValue([
       { id: 'team1', tenantId: 't1', name: 'Platform', key: 'PLAT' } as never,

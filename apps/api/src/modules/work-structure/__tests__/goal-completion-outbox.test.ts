@@ -10,7 +10,11 @@ const { tenants, layouts, core, structureRepository, details, automation } =
       listGoalCustomFieldValues: vi.fn(),
       createGoalEvent: vi.fn(),
     },
-    automation: { appendOutboxEvent: vi.fn() },
+    automation: {
+      appendOutboxEvent: vi.fn(),
+      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      isNotificationEnabled: async () => true,
+    },
   }))
 
 vi.mock('../../tenants/index.js', () => tenants)

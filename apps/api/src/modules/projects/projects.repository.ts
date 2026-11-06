@@ -378,8 +378,22 @@ export async function archive(
 }
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
-  await prisma.project.delete({
-    where: { id },
+  await prisma.$transaction(async (tx) => {
+    // Discussions (and their posts) cascade from the Project.
+    const posts = await tx.discussionPost.findMany({
+      where: { tenantId, discussion: { projectId: id } },
+      select: { id: true },
+    })
+    await tx.reaction.deleteMany({
+      where: {
+        tenantId,
+        subjectType: 'discussion_post',
+        subjectId: { in: posts.map((post) => post.id) },
+      },
+    })
+    await tx.project.delete({
+      where: { id },
+    })
   })
 }
 

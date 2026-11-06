@@ -12,6 +12,7 @@ export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
 export * from './coordination.js'
+export * from './reactions.js'
 export * from './project-execution.js'
 export * from './project-reads.js'
 export * from './initiatives.js'
@@ -340,6 +341,9 @@ export {
   attachmentLinkListSchema,
   visibilityResultSchema,
   unfollowResultSchema,
+  subscriptionSchema,
+  notificationPreferencesSchema,
+  NOTIFICATION_KINDS,
   portalIssueSchema,
   portalIssueListSchema,
   portalGoalSchema,
@@ -706,6 +710,12 @@ export type {
   FollowInput,
   ListFollowersQuery,
   UnfollowInput,
+  Subscription,
+  SubscriptionSubject,
+  SubscriptionSubjectType,
+  NotificationKind,
+  NotificationPreferences,
+  UpdateNotificationPreferencesInput,
   ListActivityQuery,
   ListClientGrantsQuery,
   ListDiscussionsQuery,
