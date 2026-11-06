@@ -34,6 +34,7 @@ const { tenants, repository, issues, time, db, comments, code, linear, structure
       restoreImportedHistory: (tx: any, id: string, data: unknown) =>
         tx.issue.update({ where: { id }, data }),
       resolveIssue: vi.fn(),
+      importIssueRelation: vi.fn(),
       retrieveIssueForIntegration: vi.fn(),
       updateIssueForIntegration: vi.fn(),
     },
@@ -483,6 +484,38 @@ describe('commitJob Linear source identity', () => {
     issues.update.mockResolvedValueOnce({ data: { id: 'iss_child' }, error: null })
     await service.commitJob('org_1', 'impj_1')
     expect(issues.update).toHaveBeenCalledWith('org_1', 'iss_child', { parentIssueId: 'iss_parent' })
+  })
+
+  it('imports relation directions in the second pass and reports unresolved targets', async () => {
+    const relations = [
+      { type: 'blocks', targetRef: 'ENG-2' },
+      { type: 'blocked-by', targetRef: 'ENG-3' },
+      { type: 'related', targetRef: 'ENG-4' },
+      { type: 'duplicate', targetRef: 'ENG-5' },
+      { type: 'duplicated-by', targetRef: 'ENG-6' },
+      { type: 'blocks', targetRef: 'ENG-404' },
+    ]
+    repository.retrieveJob.mockResolvedValueOnce(jobRow({ source: 'linear-csv', bundle: {
+      rows: [{ kind: 'work-item', workItem: { title: 'One', linear: { teamKey: null, relations } } }],
+    } }))
+    repository.listJobRows.mockResolvedValueOnce([persistedRow()])
+    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    issues.resolveIssue.mockImplementation(async (_tenant: string, ref: string) =>
+      ref === 'ENG-404' ? null : { id: `iss_${ref.split('-')[1]}` })
+    const result = await service.commitJob('org_1', 'impj_1')
+    expect(issues.importIssueRelation.mock.calls).toEqual([
+      [tenant.id, 'iss_1', 'iss_2', 'blocks'],
+      [tenant.id, 'iss_3', 'iss_1', 'blocks'],
+      [tenant.id, 'iss_1', 'iss_4', 'relates-to'],
+      [tenant.id, 'iss_1', 'iss_5', 'duplicates'],
+      [tenant.id, 'iss_6', 'iss_1', 'duplicates'],
+    ])
+    expect(repository.updateJobRow).toHaveBeenLastCalledWith('impr_1', expect.objectContaining({
+      status: 'failed', createdId: 'iss_1',
+      error: expect.objectContaining({ message: expect.stringContaining('ENG-404') }),
+    }))
+    expect(result.data?.status).toBe('partial')
   })
 })
 

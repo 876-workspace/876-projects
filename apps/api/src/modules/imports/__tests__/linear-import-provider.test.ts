@@ -80,7 +80,7 @@ vi.mock('../../../platform/logger.js', () => {
   }
 })
 
-const { startLinearImport, resumeLinearImport } = await import(
+const { startLinearImport, resumeLinearImport, linearIssueToWorkItem } = await import(
   '../linear-import-provider.js'
 )
 const { serializeImportJob } = await import('../imports.serializers.js')
@@ -156,6 +156,51 @@ const calls = (entity: string) =>
     .filter((body) => body.query.includes(`${entity}(first`))
 
 describe('Linear import fetch', () => {
+  it('retains both directions of relations', () => {
+    const item = linearIssueToWorkItem(issueNode(1, {
+      relations: { nodes: [{ type: 'blocks', relatedIssue: { identifier: 'ENG-2' } }] },
+      inverseRelations: { nodes: [
+        { type: 'blocks', issue: { identifier: 'ENG-3' } },
+        { type: 'duplicate', issue: { identifier: 'ENG-4' } },
+      ], pageInfo: { hasNextPage: true } },
+    }), null)
+    expect(item.linear?.relations).toEqual([
+      { type: 'blocks', targetRef: 'ENG-2' },
+      { type: 'blocked-by', targetRef: 'ENG-3' },
+      { type: 'duplicated-by', targetRef: 'ENG-4' },
+    ])
+    expect(item.warnings?.[0]).toContain('truncated')
+  })
+  it('fetches all forward and inverse relation pages before saving the issue', async () => {
+    route({ issues: { null: () => json(page('issues', [issueNode(1, {
+      relations: { nodes: [{ type: 'blocks', relatedIssue: { identifier: 'ENG-2' } }], pageInfo: { hasNextPage: true, endCursor: 'forward' } },
+      inverseRelations: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'inverse' } },
+    })])) } })
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      const { query, variables } = JSON.parse(init.body)
+      if (query.includes('query ImportRelations')) {
+        const field = query.includes('inverseRelations(') ? 'inverseRelations' : 'relations'
+        expect(variables.id).toBe('id_1')
+        return json({ data: { issue: { [field]: {
+          nodes: field === 'relations'
+            ? [{ type: 'related', relatedIssue: { identifier: 'ENG-3' } }]
+            : [{ type: 'blocks', issue: { identifier: 'ENG-4' } }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        } } } })
+      }
+      return base(url, init)
+    })
+    const started = await startLinearImport('org_1', { token: TOKEN })
+    await resumeLinearImport('org_1', started.data!.id)
+    const item = h.state.job!.bundle.rows[0].workItem
+    expect(item.linear.relations).toEqual([
+      { type: 'blocks', targetRef: 'ENG-2' },
+      { type: 'related', targetRef: 'ENG-3' },
+      { type: 'blocked-by', targetRef: 'ENG-4' },
+    ])
+    expect(item.warnings).toBeNull()
+  })
   it('paginates references then issues, and converts to import work items', async () => {
     route({
       issues: {

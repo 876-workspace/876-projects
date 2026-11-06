@@ -109,6 +109,8 @@ const QUERIES: Record<LinearPhase, string> = {
     team { key } state { name type }
     assignee { id name email } creator { id name email }
     parent { id identifier }
+    relations(first: 50) { nodes { type relatedIssue { identifier } } ${CONNECTION} }
+    inverseRelations(first: 50) { nodes { type issue { identifier } } ${CONNECTION} }
     labels { nodes { name } }
     project { id name } projectMilestone { id name }
     cycle { id number name startsAt endsAt }
@@ -200,6 +202,33 @@ type Connection = {
   pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }
 }
 
+async function completeIssueRelations(nodes: Array<Record<string, any>>, authorization: string) {
+  for (const node of nodes) {
+    for (const field of ['relations', 'inverseRelations'] as const) {
+      const connection = node[field] as Connection | undefined
+      if (!connection) continue
+      const seen = new Set<string>()
+      while (connection.pageInfo?.hasNextPage) {
+        const after = connection.pageInfo.endCursor
+        if (!after || seen.has(after) || typeof node.id !== 'string')
+          throw new LinearProviderError('projects/linear-unavailable')
+        seen.add(after)
+        const selection = field === 'relations'
+          ? 'type relatedIssue { identifier }' : 'type issue { identifier }'
+        const payload = await linearRequest(
+          `query ImportRelations($id: String!, $first: Int!, $after: String) { issue(id: $id) { ${field}(first: $first, after: $after) { nodes { ${selection} } ${CONNECTION} } } }`,
+          { id: node.id, first: LINEAR_IMPORT_PAGE_SIZE, after }, authorization
+        )
+        const page = (payload.data?.issue as Record<string, unknown> | undefined)?.[field] as Connection | undefined
+        if (payload.errors?.length || !page || !Array.isArray(page.nodes) || !page.pageInfo)
+          throw new LinearProviderError('projects/linear-unavailable')
+        connection.nodes.push(...page.nodes)
+        connection.pageInfo = page.pageInfo
+      }
+    }
+  }
+}
+
 function toSeconds(value: unknown): number | null {
   return typeof value === 'string' && value !== '' ? parseUnixDate(value) : null
 }
@@ -256,6 +285,17 @@ export function linearIssueToWorkItem(
       cycleStart: toSeconds(node.cycle?.startsAt),
       cycleEnd: toSeconds(node.cycle?.endsAt),
       parentRef: node.parent?.identifier ?? null,
+      relations: [
+        ...(node.relations?.nodes ?? []).map((relation: any) => ({
+          type: relation.type,
+          targetRef: relation.relatedIssue?.identifier,
+        })),
+        ...(node.inverseRelations?.nodes ?? []).map((relation: any) => ({
+          type: relation.type === 'blocks' ? 'blocked-by' :
+            relation.type === 'duplicate' ? 'duplicated-by' : relation.type,
+          targetRef: relation.issue?.identifier,
+        })),
+      ].filter((relation) => typeof relation.type === 'string' && typeof relation.targetRef === 'string'),
       // Only a verified email can resolve a person at commit.
       creator: node.creator?.email ?? null,
       assignee: node.assignee?.email ?? null,
@@ -264,6 +304,9 @@ export function linearIssueToWorkItem(
       completedAt: toSeconds(node.completedAt),
       canceledAt: toSeconds(node.canceledAt),
     },
+    warnings: node.relations?.pageInfo?.hasNextPage || node.inverseRelations?.pageInfo?.hasNextPage
+      ? ['Some Linear relations were not fetched because the relation page was truncated.']
+      : null,
   }
 }
 
@@ -412,6 +455,11 @@ async function advanceFetch(
         { first: LINEAR_IMPORT_PAGE_SIZE, after: cursor.after },
         authorization
       )
+      if (cursor.phase === 'issues') {
+        const connection = payload.data?.issues as Connection | undefined
+        if (Array.isArray(connection?.nodes))
+          await completeIssueRelations(connection.nodes, authorization)
+      }
     } catch (error) {
       const now = nowUnixSeconds()
       if (error instanceof LinearRateLimitedError) {

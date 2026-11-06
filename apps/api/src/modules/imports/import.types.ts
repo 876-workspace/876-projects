@@ -27,6 +27,7 @@ export type ImportWorkItem = {
     cycleStart: number | null
     cycleEnd: number | null
     parentRef: string | null
+    relations?: Array<{ type: string; targetRef: string }>
     creator: string | null
     assignee: string | null
     createdAt: number | null

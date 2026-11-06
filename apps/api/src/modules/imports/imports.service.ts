@@ -450,18 +450,39 @@ export async function commitJob(
   for (const persisted of persistedRows) {
     const input = bundleRows[persisted.rowIndex]
     const createdId = importedIds.get(persisted.rowIndex)
-    if (!createdId || input?.kind !== 'work-item' || !input.workItem.linear?.parentRef)
+    if (!createdId || input?.kind !== 'work-item' || !input.workItem.linear)
       continue
-    const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
-    const result = parent
-      ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
-      : { error: getError('projects/issue-not-found') }
-    if (result.error) {
+    const problems: string[] = []
+    if (input.workItem.linear.parentRef) {
+      const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
+      const result = parent
+        ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
+        : { error: getError('projects/issue-not-found') }
+      if (result.error) problems.push(`Parent ${input.workItem.linear.parentRef}: ${result.error.message}`)
+    }
+    for (const relation of input.workItem.linear.relations ?? []) {
+      const target = await issues.resolveIssue(resolved.tenant.id, relation.targetRef)
+      if (!target || target.id === createdId) {
+        problems.push(`Unresolved Linear relation ${relation.type} to ${relation.targetRef}.`)
+        continue
+      }
+      const type = relation.type === 'blocks' || relation.type === 'blocked-by'
+        ? 'blocks' : relation.type === 'related' ? 'relates-to'
+          : relation.type === 'duplicate' || relation.type === 'duplicated-by' ? 'duplicates' : null
+      if (!type) {
+        problems.push(`Unsupported Linear relation ${relation.type} to ${relation.targetRef}.`)
+        continue
+      }
+      const reverse = relation.type === 'blocked-by' || relation.type === 'duplicated-by'
+      await issues.importIssueRelation(resolved.tenant.id,
+        reverse ? target.id : createdId, reverse ? createdId : target.id, type)
+    }
+    if (problems.length) {
       successCount -= 1
       failureCount += 1
       await repository.updateJobRow(persisted.id, {
         status: 'failed', createdId,
-        error: { code: result.error.code, message: result.error.message },
+        error: { code: 'projects/import-row-warning', message: problems.join(' ') },
         updatedAt: toDbUnixSeconds(nowUnixSeconds()),
       })
     }
@@ -727,7 +748,7 @@ async function commitRow(
   | { createdId: string; error: null; warnings?: string[] }
   | { createdId: null; error: ProjectsError }
 > {
-  const warnings: string[] = []
+  const warnings: string[] = input.kind === 'work-item' ? [...(input.workItem.warnings ?? [])] : []
   if (input.kind === 'work-item') {
     const item = input.workItem
 
