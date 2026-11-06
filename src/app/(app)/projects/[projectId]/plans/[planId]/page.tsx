@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
@@ -39,6 +40,14 @@ export default async function PlanPage({
         }}
       />
       <ProjectTabs projectId={projectId} />
+      <nav aria-label="Plan views">
+        <Link
+          href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}/phases`}
+          className="text-fg inline-flex min-h-11 items-center underline-offset-2 hover:underline"
+        >
+          Phases
+        </Link>
+      </nav>
       <Suspense
         fallback={
           <div role="status" aria-label="Loading plan">
