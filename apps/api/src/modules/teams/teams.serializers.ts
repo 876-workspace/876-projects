@@ -16,6 +16,8 @@ export function serializeTeam(row: Team): SerializedTeam {
     accessMode: row.accessMode as SerializedTeam['accessMode'],
     nonMemberAccess: row.nonMemberAccess as SerializedTeam['nonMemberAccess'],
     allowGuests: row.allowGuests,
+    triageEnabled: row.triageEnabled,
+    triageApiEnabled: row.triageApiEnabled,
     status: row.status as SerializedTeam['status'],
     timezone: row.timezone,
     retiredAt: row.retiredAt == null ? null : Number(row.retiredAt),

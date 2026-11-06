@@ -149,6 +149,9 @@ const {
       retrieveReleaseById: vi.fn(),
     },
     repository: {
+      getTriageSettings: vi.fn(async () => null),
+      findTriageMember: vi.fn(),
+      findTriageState: vi.fn(),
       list: vi.fn(),
       count: vi.fn(),
       retrieve: vi.fn(),
@@ -690,6 +693,52 @@ describe('issues module', () => {
     }))
   })
 
+  it('creates an eligible Issue in the Team triage state', async () => {
+    const state = { ...todoState, id: 'wfs_triage', key: 'review', category: 'triage' }
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: mockProjectRow.id, teamId: 'team_lead', key: 'LEAD', number: 1,
+    })
+    repository.getTriageSettings.mockResolvedValueOnce({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValueOnce(state)
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id, title: 'Imported', status: 'todo',
+    }, { createSource: 'import' })
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      workflowStateId: state.id, status: state.key,
+    }))
+  })
+
+  it('passes the MCP source from the create route into triage selection', async () => {
+    repository.getTriageSettings.mockResolvedValueOnce({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValueOnce({ ...todoState, id: 'wfs_triage', key: 'review', category: 'triage' })
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce({
+      projectId: null, teamId: 'team_platform', key: 'PLAT', number: 1,
+    })
+    const response = await requestJson('POST', '/v1/organizations/org_test_1/issues',
+      { teamId: 'team_platform', title: 'Agent request' },
+      { 'x-issue-actor-type': 'agent', 'x-issue-actor-id': 'agent1' })
+    expect(response.status).toBe(201)
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({ workflowStateId: 'wfs_triage' }))
+  })
+
+  it('applies source, API configuration and membership rules only when triage is enabled', async () => {
+    repository.getTriageSettings.mockResolvedValue({ triageEnabled: true, triageApiEnabled: false } as never)
+    repository.findTriageState.mockResolvedValue({ ...todoState, category: 'triage' })
+    for (const source of ['integration', 'import'] as const)
+      expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: source }, true)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'mcp' }, false)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'mcp' }, true)).toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'api' }, false)).toBeNull()
+    repository.getTriageSettings.mockResolvedValue({ triageEnabled: true, triageApiEnabled: true } as never)
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'api' }, false)).not.toBeNull()
+    repository.findTriageMember.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'member' })
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { membershipId: 'm1' }, true)).not.toBeNull()
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { membershipId: 'm1' }, true)).toBeNull()
+    repository.getTriageSettings.mockResolvedValue(null)
+    expect(await service.resolveTriageEntry(tenant.id, 'team', { createSource: 'import' }, true)).toBeNull()
+  })
+
   it('takes the issue number from the allocation, never from a project row read outside the transaction', async () => {
     txMock.allocateIssueNumber.mockResolvedValueOnce({
       projectId: mockProjectRow.id,
@@ -781,6 +830,41 @@ describe('issues module', () => {
       projectId: mockProjectRow.id,
       teamId: 'team_elsewhere',
       title: 'Must not allocate',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('allocates a projectless Issue from its Team sequence', async () => {
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce({
+      projectId: null,
+      teamId: 'team_platform',
+      key: 'PLAT',
+      number: 23,
+    })
+    const result = await service.create('org_test_1', {
+      teamId: 'team_platform',
+      title: 'Team inbox issue',
+    })
+    expect(result.error).toBeNull()
+    expect(txMock.allocateWorkspaceIssueNumber).toHaveBeenCalledWith(
+      tenant.id,
+      'team_platform'
+    )
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: null,
+        teamId: 'team_platform',
+        identifier: 'PLAT-23',
+      })
+    )
+  })
+
+  it('rejects a projectless Issue when its Team cannot be allocated', async () => {
+    txMock.allocateWorkspaceIssueNumber.mockResolvedValueOnce(null)
+    const result = await service.create('org_test_1', {
+      teamId: 'team_missing',
+      title: 'Team inbox issue',
     })
     expect(result.error?.code).toBe('projects/team-not-in-project')
     expect(txMock.createIssue).not.toHaveBeenCalled()

@@ -891,6 +891,7 @@ async function commitRow(
         },
         item.githubIssueId || (item.linear && item.externalRef)
           ? {
+              createSource: 'import' as const,
               descriptionProvenance: 'untrusted-external' as const,
               // The link is written in the Issue's transaction: a crash leaves
               // neither or both, and a concurrent import loses on the unique key.
@@ -974,7 +975,7 @@ async function commitRow(
                 })
               },
             }
-          : undefined
+          : { createSource: 'import' as const }
       )
     } catch (error) {
       if (item.linear && item.externalRef && isUniqueViolation(error)) {

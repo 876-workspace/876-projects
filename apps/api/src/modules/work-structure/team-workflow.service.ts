@@ -25,7 +25,7 @@ const failureCodes = {
   'invalid-order': 'projects/invalid-request',
 } as const
 
-const categories = ['backlog', 'unstarted', 'started', 'completed', 'canceled']
+const categories = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())

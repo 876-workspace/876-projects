@@ -12,6 +12,8 @@ model Team {
   accessMode                   String  @default("open") @map("access_mode")
   nonMemberAccess              String  @default("contribute") @map("non_member_access")
   allowGuests                  Boolean @default(false) @map("allow_guests")
+  triageEnabled                Boolean @default(false) @map("triage_enabled")
+  triageApiEnabled             Boolean @default(false) @map("triage_api_enabled")
   invitePolicy                 String  @default("owners") @map("invite_policy")
   sharePolicy                  String  @default("owners") @map("share_policy")
   visibilityUnderPrivateParent String? @map("visibility_under_private_parent")

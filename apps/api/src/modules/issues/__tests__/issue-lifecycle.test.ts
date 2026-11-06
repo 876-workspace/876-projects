@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { issueLifecycle, type IssueStatusCategory } from '../issue-lifecycle.js'
 const categories: IssueStatusCategory[] = [
+  'triage',
   'backlog',
   'unstarted',
   'started',

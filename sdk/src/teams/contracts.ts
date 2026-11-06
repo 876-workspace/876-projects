@@ -71,6 +71,8 @@ export const createTeamSchema = z.strictObject({
   nonMemberAccess: nonMemberAccessSchema.default('contribute'),
   allowGuests: z.boolean().default(false),
   timezone: z.string().max(100).nullable().optional(),
+  triageEnabled: z.boolean().optional(),
+  triageApiEnabled: z.boolean().optional(),
 })
 export const updateTeamSchema = z
   .strictObject({
@@ -129,6 +131,8 @@ export type SerializedTeam = {
   accessMode: TeamAccessMode
   nonMemberAccess: z.infer<typeof nonMemberAccessSchema>
   allowGuests: boolean
+  triageEnabled: boolean
+  triageApiEnabled: boolean
   status: 'active' | 'retired'
   timezone: string | null
   retiredAt: number | null
@@ -150,6 +154,8 @@ export const serializedTeamSchema = z.object({
   accessMode: teamAccessModeSchema,
   nonMemberAccess: nonMemberAccessSchema,
   allowGuests: z.boolean(),
+  triageEnabled: z.boolean(),
+  triageApiEnabled: z.boolean(),
   status: z.enum(['active', 'retired']),
   timezone: z.string().nullable(),
   retiredAt: z.number().nullable(),
