@@ -1,5 +1,6 @@
 'use client'
 
+import { groupLabels } from '../label-groups.js'
 import type { Label, Project } from '@876/projects/contracts'
 import {
   ISSUE_FILTER_FIELDS,
@@ -739,11 +740,7 @@ function ConditionValue({
         }
         className="border-line bg-surface text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        <FilterOptions options={options} />
       </select>
     )
   }
@@ -758,11 +755,7 @@ function ConditionValue({
         className="w-full"
       >
         <option value="">Choose…</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        <FilterOptions options={options} />
       </ProjectsNativeSelect>
     )
 
@@ -777,13 +770,35 @@ function ConditionValue({
   )
 }
 
+type FilterOption = { value: string; label: string; group?: string }
+
+/** Renders options, wrapping label-group options in an optgroup. */
+function FilterOptions({ options }: { options: readonly FilterOption[] }) {
+  const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))]
+  const render = (option: FilterOption) => (
+    <option key={option.value} value={option.value}>
+      {option.label}
+    </option>
+  )
+  return (
+    <>
+      {options.filter((option) => !option.group).map(render)}
+      {groups.map((group) => (
+        <optgroup key={group} label={group}>
+          {options.filter((option) => option.group === group).map(render)}
+        </optgroup>
+      ))}
+    </>
+  )
+}
+
 function optionsFor(
   field: IssueFilterField,
   states: readonly StateOption[],
   projects: readonly Project[],
   labels: readonly Label[],
   members: readonly MemberOption[]
-): Array<{ value: string; label: string }> | null {
+): FilterOption[] | null {
   switch (field) {
     case 'status':
       return states.map((state) => ({ value: state.key, label: state.label }))
@@ -803,8 +818,20 @@ function optionsFor(
         value: project.id,
         label: project.name,
       }))
-    case 'label':
-      return labels.map((label) => ({ value: label.id, label: label.name }))
+    case 'label': {
+      const { ungrouped, groups } = groupLabels(labels)
+      return [
+        ...ungrouped.map((label) => ({ value: label.id, label: label.name })),
+        ...groups.flatMap(({ group, children }) => [
+          { value: group.id, label: `Any ${group.name}`, group: group.name },
+          ...children.map((label) => ({
+            value: label.id,
+            label: label.name,
+            group: group.name,
+          })),
+        ]),
+      ]
+    }
     default:
       return null
   }

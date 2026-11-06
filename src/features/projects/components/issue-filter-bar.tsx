@@ -1,5 +1,6 @@
 'use client'
 
+import { groupLabels } from '../label-groups.js'
 import {
   DEFAULT_ISSUE_DISPLAY,
   ISSUE_FILTER_FIELD_LABELS,
@@ -447,6 +448,8 @@ function FilterFields({
   groupOptions: Array<{ value: IssueGroupBy; label: string }>
   onSelect: (paramKey: FilterParam, value: string) => void
 }) {
+  const { ungrouped: ungroupedLabels, groups: labelGroups } =
+    groupLabels(labels)
   return (
     <div className="grid gap-3">
       <FilterSelect
@@ -505,10 +508,20 @@ function FilterFields({
         onChange={(value) => onSelect('label', value)}
       >
         <option value="">All labels</option>
-        {labels.map((label) => (
+        {ungroupedLabels.map((label) => (
           <option key={label.id} value={label.id}>
             {label.name}
           </option>
+        ))}
+        {labelGroups.map(({ group, children }) => (
+          <optgroup key={group.id} label={group.name}>
+            <option value={group.id}>Any {group.name}</option>
+            {children.map((label) => (
+              <option key={label.id} value={label.id}>
+                {label.name}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </FilterSelect>
 

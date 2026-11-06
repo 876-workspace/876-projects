@@ -1,5 +1,7 @@
 'use client'
 
+import { toggleLabelSelection } from '../label-groups.js'
+import { LabelGroupPicker } from './label-group-picker.js'
 import { Plus } from '@/components/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -29,7 +31,13 @@ import type { IssueSearchMatch } from '@/types/issues'
 type QuickCreateOptions = {
   projects: Array<{ id: string; name: string }>
   states: Array<{ key: string; name: string; isDefault: boolean }>
-  labels: Array<{ id: string; name: string; color: string | null }>
+  labels: Array<{
+    id: string
+    name: string
+    color: string | null
+    parentId?: string | null
+    isGroup?: boolean
+  }>
   members: Array<{ userId: string; label: string }>
 }
 
@@ -449,27 +457,20 @@ export function QuickCreateIssueHost({
                 />
               </Field>
               <Field label="Labels">
-                <select
-                  multiple
-                  aria-label="Labels"
-                  value={draft.labelIds}
-                  onChange={(event) =>
+                <LabelGroupPicker
+                  labels={options?.labels ?? []}
+                  selectedIds={draft.labelIds}
+                  onToggle={(id) =>
                     update(
                       'labelIds',
-                      Array.from(
-                        event.target.selectedOptions,
-                        (option) => option.value
+                      toggleLabelSelection(
+                        options?.labels ?? [],
+                        draft.labelIds,
+                        id
                       )
                     )
                   }
-                  className="border-line bg-surface text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
-                >
-                  {(options?.labels ?? []).map((label) => (
-                    <option key={label.id} value={label.id}>
-                      {label.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
             </div>
           </details>

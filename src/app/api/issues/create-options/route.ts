@@ -44,6 +44,8 @@ export async function GET() {
         id: label.id,
         name: label.name,
         color: label.color,
+        parentId: label.parentId ?? null,
+        isGroup: label.isGroup ?? false,
       })),
       members: memberResult.memberOptions ?? [],
     },

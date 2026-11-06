@@ -1,5 +1,8 @@
 'use client'
 
+import { toggleLabelSelection } from '../label-groups.js'
+import { LabelGroupPicker } from './label-group-picker.js'
+
 import {
   WORK_KINDS,
   ISSUE_PRIORITIES,
@@ -1113,32 +1116,15 @@ function IssueForm({
       </ProjectsFormRow>
       {labels.length > 0 ? (
         <ProjectsFormRow label="Labels">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {labels.map((label) => (
-              <label
-                key={label.id}
-                className="text-fg text-small flex items-center gap-2"
-              >
-                <input
-                  type="checkbox"
-                  checked={labelIds.includes(label.id)}
-                  onChange={(event) =>
-                    setLabelIds((current) =>
-                      event.target.checked
-                        ? [...current, label.id]
-                        : current.filter((id) => id !== label.id)
-                    )
-                  }
-                />
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: label.color }}
-                />
-                {label.name}
-              </label>
-            ))}
-          </div>
+          <LabelGroupPicker
+            labels={labels}
+            selectedIds={labelIds}
+            onToggle={(id) =>
+              setLabelIds((current) =>
+                toggleLabelSelection(labels, current, id)
+              )
+            }
+          />
         </ProjectsFormRow>
       ) : null}
       {applicableFields.map((field) => (
