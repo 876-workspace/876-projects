@@ -342,9 +342,13 @@ export type TaskList = z.infer<typeof taskListSchema>
 
 export const cycleProgressSchema = z.object({
   total: z.number(),
+  started: z.number().default(0),
   completed: z.number(),
   estimatePoints: z.number(),
+  startedEstimatePoints: z.number().default(0),
   completedEstimatePoints: z.number(),
+  scopeAdded: z.number().default(0),
+  scopeRemoved: z.number().default(0),
 })
 export type CycleProgress = z.infer<typeof cycleProgressSchema>
 
@@ -360,6 +364,7 @@ export const cycleSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string().nullable(),
+  teamId: z.string().nullable(),
   number: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -1863,6 +1868,7 @@ export interface MoveTaskListIssuesInput {
 
 export interface ListCyclesQuery {
   projectId?: string
+  teamId?: string
   status?: 'upcoming' | 'active' | 'completed'
 }
 

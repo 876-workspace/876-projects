@@ -314,11 +314,12 @@ function IssueForm({
       cycles.filter(
         (cycle) =>
           cycle.status !== 'completed' &&
+          (cycle.teamId === null || cycle.teamId === (teamId || null)) &&
           (!projectId ||
             cycle.projectId === null ||
             cycle.projectId === projectId)
       ),
-    [cycles, projectId]
+    [cycles, projectId, teamId]
   )
   const applicableFields = useMemo(
     () =>

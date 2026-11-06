@@ -40,6 +40,7 @@ const mockCycle = {
   id: 'cyc_1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',
+  teamId: null,
   number: 3,
   name: 'Sprint 3',
   description: null,

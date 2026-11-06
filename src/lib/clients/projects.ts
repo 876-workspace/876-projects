@@ -62,6 +62,9 @@ export const projects = {
   get teams() {
     return getServiceClient().teams
   },
+  get teamCycles() {
+    return getServiceClient().teamCycles
+  },
   get teamTriage() {
     return getServiceClient().teamTriage
   },

@@ -9,6 +9,7 @@ export type CycleRow = {
   id: string
   tenantId: string
   projectId: string | null
+  teamId: string | null
   number: number
   name: string
   description: string | null
@@ -45,6 +46,7 @@ export type SerializedCycle = {
   id: string
   tenantId: string
   projectId: string | null
+  teamId: string | null
   number: number
   name: string
   description: string | null
@@ -95,6 +97,7 @@ export function serializeCycle(
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,
+    teamId: row.teamId,
     number: row.number,
     name: row.name,
     description: row.description,

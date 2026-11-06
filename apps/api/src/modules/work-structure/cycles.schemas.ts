@@ -13,6 +13,7 @@ export const cycleIssueParamsSchema = z.strictObject({
 
 export const listCyclesQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1).optional(),
+  teamId: z.string().trim().min(1).optional(),
   status: z.enum(['upcoming', 'active', 'completed']).optional(),
 })
 

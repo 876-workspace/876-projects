@@ -18,7 +18,7 @@ export async function listCycles(req: Request, res: Response) {
   const query = listCyclesQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.listCycles(organizationId, query.projectId, query.status),
+    await service.listCycles(organizationId, query.projectId, query.status, query.teamId),
     `/v1/organizations/${organizationId}/cycles`
   )
 }

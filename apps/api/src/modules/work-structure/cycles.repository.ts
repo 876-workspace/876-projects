@@ -1,13 +1,25 @@
 import { assignIssueStructure } from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 
-export async function listCycles(tenantId: string, projectId?: string) {
+export async function listCycles(
+  tenantId: string,
+  projectId?: string,
+  teamId?: string
+) {
   return prisma.cycle.findMany({
     where: {
       tenantId,
       deletedAt: null,
       ...(projectId ? { projectId } : {}),
+      ...(teamId ? { teamId } : {}),
     },
+    orderBy: [{ startsAt: 'asc' }, { number: 'asc' }],
+  })
+}
+
+export async function listTeamCycles(tenantId: string, teamId: string) {
+  return prisma.cycle.findMany({
+    where: { tenantId, teamId, deletedAt: null },
     orderBy: [{ startsAt: 'asc' }, { number: 'asc' }],
   })
 }

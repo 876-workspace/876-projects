@@ -42,10 +42,12 @@ export async function CycleDetailData({
           }),
       projects.issues.list(resolvedOrgId, {
         project: cycle.projectId ?? undefined,
+        ...(cycle.teamId ? { teamId: cycle.teamId } : {}),
         limit: 100,
       }),
       projects.issues.list(resolvedOrgId, {
         project: cycle.projectId ?? undefined,
+        ...(cycle.teamId ? { teamId: cycle.teamId } : {}),
         limit: 100,
       }),
       loadMemberLabels(resolvedOrgId),
@@ -55,7 +57,8 @@ export async function CycleDetailData({
     (issue) => issue.cycleId === cycle.id
   )
   const unassigned = (unassignedIssues.data?.data ?? []).filter(
-    (issue) => !issue.cycleId
+    (issue) =>
+      !issue.cycleId && (!cycle.teamId || issue.teamId === cycle.teamId)
   )
 
   const loadError =

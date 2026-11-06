@@ -243,6 +243,8 @@ describe('client / runtime', () => {
       'software',
       'statusUpdates',
       'taskLists',
+      'teamCycles',
+      'teamTriage',
       'teams',
       'tenants',
       'timeEntries',
