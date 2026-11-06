@@ -1771,7 +1771,14 @@ export async function handleCyclesList(
     ...(parsed.data.projectId !== undefined
       ? { projectId: parsed.data.projectId }
       : {}),
-    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.teamId !== undefined
+      ? { teamId: parsed.data.teamId }
+      : {}),
+    ...(parsed.data.current
+      ? { status: 'active' as const }
+      : parsed.data.status !== undefined
+        ? { status: parsed.data.status }
+        : {}),
   })
   if (result.error !== null) return toolError(result.error)
 

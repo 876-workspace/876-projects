@@ -663,7 +663,7 @@ describe('cycle routes', () => {
   it('filters cycles by projectId', async () => {
     await requestJson('GET', `${ORG}/cycles?projectId=prj_1`)
     expect(projects.resolveProject).toHaveBeenCalledWith(tenant.id, 'prj_1')
-    expect(cyclesRepo.listCycles).toHaveBeenCalledWith(tenant.id, 'prj_1')
+    expect(cyclesRepo.listCycles).toHaveBeenCalledWith(tenant.id, 'prj_1', undefined)
   })
 
   it('filters cycles by derived status', async () => {

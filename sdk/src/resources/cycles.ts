@@ -19,6 +19,7 @@ function toQueryString(params?: ListCyclesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
   if (params.projectId) search.set('projectId', params.projectId)
+  if (params.teamId) search.set('teamId', params.teamId)
   if (params.status) search.set('status', params.status)
   const qs = search.toString()
   return qs ? `?${qs}` : ''

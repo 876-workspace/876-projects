@@ -45,7 +45,8 @@ async function withMetrics(row: CycleRow): Promise<SerializedCycle> {
 export async function listCycles(
   organizationId: string,
   projectId?: string,
-  status?: 'upcoming' | 'active' | 'completed'
+  status?: 'upcoming' | 'active' | 'completed',
+  teamId?: string
 ): Promise<ServiceResult<SerializedCycle[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -59,7 +60,11 @@ export async function listCycles(
     scopedProjectId = project.id
   }
 
-  const rows = await repository.listCycles(resolved.tenant.id, scopedProjectId)
+  const rows = await repository.listCycles(
+    resolved.tenant.id,
+    scopedProjectId,
+    teamId
+  )
   const items = await Promise.all(rows.map((row) => withMetrics(row)))
   const filtered = status
     ? items.filter(
@@ -72,6 +77,16 @@ export async function listCycles(
       )
     : items
   return { data: filtered, error: null }
+}
+
+export async function listTeamCycles(
+  tenantId: string,
+  teamId: string,
+  status?: 'upcoming' | 'active' | 'completed'
+): Promise<SerializedCycle[]> {
+  const rows = await repository.listTeamCycles(tenantId, teamId)
+  const items = await Promise.all(rows.map((row) => withMetrics(row)))
+  return status ? items.filter((item) => item.status === status) : items
 }
 
 export async function createCycle(

@@ -1141,10 +1141,22 @@ export const cyclesListSchema = z
       .describe(
         'Project ID scoping the cycle list. Omit to list cycles across the organization.'
       ),
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Team ID scoping the cycle list to that Team cycles.'),
     status: z
       .enum(['upcoming', 'active', 'completed'])
       .optional()
       .describe('Optional cycle status filter (upcoming, active, completed).'),
+    current: z
+      .boolean()
+      .optional()
+      .describe(
+        'When true, return only the current (active) cycle; combine with teamId for the Team current cycle.  Overrides status.'
+      ),
   })
   .strict()
 

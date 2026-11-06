@@ -3,6 +3,7 @@ import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './teams.controller.js'
 import * as workflow from '../work-structure/team-workflow.controller.js'
 import * as triage from '../work-structure/team-triage.controller.js'
+import * as teamCycles from '../work-structure/team-cycles.controller.js'
 import * as cycleSettings from '../work-structure/team-cycle-settings.controller.js'
 import { resolveTeamEntitlements } from './team-entitlements.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
@@ -43,6 +44,8 @@ export function createTeamsRouter(
   router.get('/:teamId/workflow-states', workflow.list)
   router.get('/:teamId/cycle-settings', cycleSettings.get)
   router.put('/:teamId/cycle-settings', edit, cycleSettings.put)
+  router.get('/:teamId/cycles/current', teamCycles.current)
+  router.get('/:teamId/cycles', teamCycles.list)
   router.get('/:teamId/triage', triage.list)
   router.get('/:teamId/triage/count', triage.count)
   router.post('/:teamId/triage/:issueRef/accept', edit, triage.accept)
