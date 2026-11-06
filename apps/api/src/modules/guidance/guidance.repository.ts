@@ -286,3 +286,12 @@ export async function recordSessionIssue(sessionId: string, issueId: string) {
   `
   return Number(rows[0]?.count ?? 0)
 }
+
+/** Project of a Run, for scoping project preferences during resolve. */
+export async function runProjectId(tenantId: string, runId: string) {
+  const run = await prisma.run.findFirst({
+    where: { id: runId, tenantId },
+    select: { projectId: true },
+  })
+  return run?.projectId
+}
