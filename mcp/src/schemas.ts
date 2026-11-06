@@ -571,6 +571,14 @@ export const issueCreateSchema = z
       .nullable()
       .optional()
       .describe('Short plain-language summary, up to 280 characters.'),
+    templateId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Issue template ID. Applies its pinned current version defaults and creates its sub-issues atomically; explicit fields override template defaults. Omit to use the Team default template, if the Team enabled one.'
+      ),
     project: z
       .string()
       .trim()

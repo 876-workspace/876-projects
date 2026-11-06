@@ -89,6 +89,9 @@ export const projects = {
   get projectTemplates() {
     return getServiceClient().projectTemplates
   },
+  get issueTemplates() {
+    return getServiceClient().issueTemplates
+  },
   get issues() {
     return getServiceClient().issues
   },

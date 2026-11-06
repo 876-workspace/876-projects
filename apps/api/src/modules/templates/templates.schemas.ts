@@ -66,6 +66,30 @@ export const updateIssueTemplateBodySchema = z
     message: 'At least one field must be provided for update',
   })
 
+export const issueTemplateListQuerySchema = z.strictObject({
+  teamId: z.string().trim().min(1).optional(),
+})
+
+export const issueTemplateParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  templateId: z.string().trim().min(1),
+})
+
+export const teamIssueTemplateDefaultsParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  teamId: z.string().trim().min(1),
+})
+
+export const teamIssueTemplateDefaultsBodySchema = z.strictObject({
+  enabled: z.boolean(),
+  memberTemplateId: z.string().trim().min(1).nullable().optional(),
+  nonMemberTemplateId: z.string().trim().min(1).nullable().optional(),
+})
+
+export type TeamIssueTemplateDefaultsBody = z.infer<
+  typeof teamIssueTemplateDefaultsBodySchema
+>
+
 export type CreateIssueTemplateBody = z.infer<typeof createIssueTemplateBodySchema>
 export type UpdateIssueTemplateBody = z.infer<typeof updateIssueTemplateBodySchema>
 

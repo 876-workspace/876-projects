@@ -49,6 +49,7 @@ import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
 import { createProjectsResource } from './resources/projects.js'
+import { createIssueTemplatesResource } from './resources/issue-templates.js'
 import { createProjectTemplatesResource } from './resources/project-templates.js'
 import { createTenantsResource } from './resources/tenants.js'
 import { createAutomationRulesResource } from './resources/automation-rules.js'
@@ -88,6 +89,7 @@ export function createProjectsClient(options: ClientOptions) {
     software: createSoftwareResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
+    issueTemplates: createIssueTemplatesResource(runtime),
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
     issueDependencies: createIssueDependenciesResource(runtime),

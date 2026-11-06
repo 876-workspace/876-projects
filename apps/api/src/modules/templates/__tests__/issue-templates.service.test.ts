@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   versions: vi.fn(),
   issueCreate: vi.fn(),
+  getDefaults: vi.fn(),
+  putDefaults: vi.fn(),
 }))
 vi.mock('../../issues/index.js', () => ({ create: mocks.issueCreate }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
@@ -21,6 +23,8 @@ vi.mock('../templates.repository.js', () => ({
   retrieveIssueTemplate: mocks.retrieve,
   updateIssueTemplate: mocks.update,
   listTemplateVersions: mocks.versions,
+  retrieveTeamIssueTemplateDefaults: mocks.getDefaults,
+  putTeamIssueTemplateDefaults: mocks.putDefaults,
   TemplateMissingError: class extends Error {},
 }))
 
@@ -28,6 +32,8 @@ import {
   createIssueTemplate,
   createIssueFromTemplate,
   updateIssueTemplate,
+  putTeamIssueTemplateDefaults,
+  resolveDefaultIssueTemplateId,
 } from '../issue-templates.service.js'
 
 beforeEach(() => {
@@ -152,5 +158,38 @@ describe('Issue template service', () => {
     expect(result.error).not.toBeNull()
     expect(mocks.states).not.toHaveBeenCalled()
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('Team default Issue templates', () => {
+  it('is opt-in: disabled or missing defaults resolve to nothing', async () => {
+    mocks.getDefaults.mockResolvedValue(null)
+    expect(await resolveDefaultIssueTemplateId('org', 'team', 'members')).toBeNull()
+    mocks.getDefaults.mockResolvedValue({ enabled: false, memberTemplateId: 'tpl' })
+    expect(await resolveDefaultIssueTemplateId('org', 'team', 'members')).toBeNull()
+    expect(mocks.retrieve).not.toHaveBeenCalled()
+  })
+
+  it('picks the member or non-member template and ignores deleted or foreign ones', async () => {
+    mocks.getDefaults.mockResolvedValue({ enabled: true, memberTemplateId: 'm', nonMemberTemplateId: 'n' })
+    mocks.retrieve.mockImplementation(async (_tenant, id) => ({ id, teamId: id === 'n' ? 'other' : null }))
+    expect(await resolveDefaultIssueTemplateId('org', 'team', 'members')).toBe('m')
+    expect(await resolveDefaultIssueTemplateId('org', 'team', 'non-members')).toBeNull()
+    mocks.retrieve.mockResolvedValue(null)
+    expect(await resolveDefaultIssueTemplateId('org', 'team', 'members')).toBeNull()
+  })
+
+  it('rejects defaults pointing at another Team template', async () => {
+    mocks.retrieve.mockResolvedValue({ teamId: 'other' })
+    const result = await putTeamIssueTemplateDefaults('org', 'team', { enabled: true, memberTemplateId: 'x' })
+    expect(result.error).not.toBeNull()
+    expect(mocks.putDefaults).not.toHaveBeenCalled()
+  })
+
+  it('stores enabled defaults for tenant and Team templates', async () => {
+    mocks.retrieve.mockResolvedValue({ teamId: null })
+    mocks.putDefaults.mockResolvedValue({ enabled: true, memberTemplateId: 'x', nonMemberTemplateId: null, updatedAt: 5n })
+    const result = await putTeamIssueTemplateDefaults('org', 'team', { enabled: true, memberTemplateId: 'x' })
+    expect(result.data).toMatchObject({ teamId: 'team', enabled: true, memberTemplateId: 'x', updatedAt: 5 })
   })
 })

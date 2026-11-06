@@ -9,6 +9,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
 import { TeamWorkflowManager } from '../_components/team-workflow-manager.js'
+import { TeamIssueTemplatesManager } from '../_components/team-issue-templates-manager.js'
 import { TeamHierarchyManager } from '../_components/team-hierarchy-manager.js'
 
 export const metadata = { title: 'Team members' }
@@ -46,6 +47,12 @@ export default async function TeamMembersPage({ params }: { params: Promise<{ te
     : [null, null]
 
   const workflowResult = await projects.workflowStates.listTeamStates(orgId, teamId)
+  const templateOptions = actorId ? { actorMembershipId: actorId } : {}
+  const [templatesResult, templateDefaultsResult, workspaceStates] = await Promise.all([
+    projects.issueTemplates.list(orgId, { teamId }, templateOptions),
+    projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
+    workflowResult.data?.data.length ? Promise.resolve(null) : projects.workflowStates.list(orgId),
+  ])
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -82,6 +89,14 @@ export default async function TeamMembersPage({ params }: { params: Promise<{ te
         initialStates={workflowResult.data?.data ?? []}
         canManage={canManage}
         loadError={workflowResult.error?.message ?? null}
+      />
+      <TeamIssueTemplatesManager
+        teamId={teamId}
+        initialTemplates={templatesResult.data?.data ?? []}
+        initialDefaults={templateDefaultsResult.data ?? null}
+        states={(workflowResult.data?.data.length ? workflowResult.data.data : (workspaceStates?.data?.data ?? [])).filter((state) => !state.archivedAt).map(({ key, name }) => ({ key, name }))}
+        canManage={canManage}
+        loadError={templatesResult.error?.message ?? templateDefaultsResult.error?.message ?? null}
       />
       {canManage && groupList?.data && groupBindingList?.data ? (
         <TeamGroupBindingsManager

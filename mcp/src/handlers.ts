@@ -1066,6 +1066,9 @@ export async function handleIssueCreate(
 
   const input: CreateIssueInput = {
     title: parsed.data.title,
+    ...(parsed.data.templateId !== undefined
+      ? { templateId: parsed.data.templateId }
+      : {}),
     ...(parsed.data.summary !== undefined
       ? { summary: parsed.data.summary }
       : {}),

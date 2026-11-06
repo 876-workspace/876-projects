@@ -47,6 +47,7 @@ import {
   createProjectCustomFieldsRouter,
   createProjectCustomFieldValuesRouter,
 } from '../modules/custom-fields/index.js'
+import { createIssueWithTemplate } from '../modules/templates/issue-templates.controller.js'
 import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
 import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
 import { createTeamCycleSchedulerRouter } from '../modules/work-structure/team-cycle-scheduler.internal-routes.js'
@@ -152,7 +153,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/issues',
     createIssueTracesRouter()
   )
-  router.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  router.use('/v1/organizations/:organizationId/issues', createIssuesRouter(undefined, createIssueWithTemplate))
   router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
   router.use(
     '/v1/organizations/:organizationId/captures',

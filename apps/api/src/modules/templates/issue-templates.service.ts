@@ -11,15 +11,19 @@ import {
   updateIssueTemplateBodySchema,
   type CreateIssueTemplateBody,
   type IssueTemplateDefinition,
+  type TeamIssueTemplateDefaultsBody,
   type UpdateIssueTemplateBody,
 } from './templates.schemas.js'
 import type { ServiceResult } from './templates.service.js'
-import type { ProjectTemplateVersionRow } from './templates.serializers.js'
+import type {
+  ProjectTemplateVersionRow,
+  SerializedTeamIssueTemplateDefaults,
+} from './templates.serializers.js'
 
 export async function createIssueFromTemplate(
   organizationId: string,
   templateId: string,
-  overrides: issues.CreateIssueBody,
+  overrides: Omit<issues.CreateIssueBody, 'templateId'>,
   context?: issues.IssueMutationContext,
   version?: number
 ): Promise<ServiceResult<issues.SerializedIssue>> {
@@ -138,7 +142,7 @@ export async function listIssueTemplateVersions(
 export async function removeIssueTemplate(
   organizationId: string,
   id: string
-): Promise<ServiceResult<{ id: string; deleted: true }>> {
+): Promise<ServiceResult<{ object: 'projects.issue-template'; id: string; deleted: true }>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -148,7 +152,7 @@ export async function removeIssueTemplate(
     toDbUnixSeconds(nowUnixSeconds())
   )
   return deleted
-    ? { data: { id, deleted: true }, error: null }
+    ? { data: { object: 'projects.issue-template', id, deleted: true }, error: null }
     : { data: null, error: getError('projects/template-not-found') }
 }
 
@@ -215,4 +219,77 @@ export async function updateIssueTemplate(
       return { data: null, error: getError('projects/template-not-found') }
     throw error
   }
+}
+
+function serializeDefaults(
+  teamId: string,
+  row: repository.TeamIssueTemplateDefaultsRow | null
+): SerializedTeamIssueTemplateDefaults {
+  return {
+    object: 'projects.team-issue-template-defaults',
+    teamId,
+    enabled: row?.enabled ?? false,
+    memberTemplateId: row?.memberTemplateId ?? null,
+    nonMemberTemplateId: row?.nonMemberTemplateId ?? null,
+    updatedAt: row ? Number(row.updatedAt) : null,
+  }
+}
+
+export async function getTeamIssueTemplateDefaults(
+  organizationId: string,
+  teamId: string
+): Promise<ServiceResult<SerializedTeamIssueTemplateDefaults>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  if (!(await repository.teamExists(tenant.id, teamId)))
+    return { data: null, error: getError('projects/team-not-found') }
+  return {
+    data: serializeDefaults(
+      teamId,
+      await repository.retrieveTeamIssueTemplateDefaults(tenant.id, teamId)
+    ),
+    error: null,
+  }
+}
+
+export async function putTeamIssueTemplateDefaults(
+  organizationId: string,
+  teamId: string,
+  body: TeamIssueTemplateDefaultsBody
+): Promise<ServiceResult<SerializedTeamIssueTemplateDefaults>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  if (!(await repository.teamExists(tenant.id, teamId)))
+    return { data: null, error: getError('projects/team-not-found') }
+  const memberTemplateId = body.memberTemplateId ?? null
+  const nonMemberTemplateId = body.nonMemberTemplateId ?? null
+  for (const id of [memberTemplateId, nonMemberTemplateId]) {
+    if (!id) continue
+    const template = await repository.retrieveIssueTemplate(tenant.id, id)
+    if (!template || (template.teamId && template.teamId !== teamId))
+      return { data: null, error: getError('projects/template-not-found') }
+  }
+  const row = await repository.putTeamIssueTemplateDefaults(tenant.id, teamId, {
+    enabled: body.enabled,
+    memberTemplateId,
+    nonMemberTemplateId,
+    updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  return { data: serializeDefaults(teamId, row), error: null }
+}
+
+/** The opt-in Team default for the audience, or null when disabled, unset or no longer usable. */
+export async function resolveDefaultIssueTemplateId(
+  organizationId: string,
+  teamId: string,
+  audience: 'members' | 'non-members'
+): Promise<string | null> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return null
+  const row = await repository.retrieveTeamIssueTemplateDefaults(tenant.id, teamId)
+  if (!row?.enabled) return null
+  const id = audience === 'members' ? row.memberTemplateId : row.nonMemberTemplateId
+  if (!id) return null
+  const template = await repository.retrieveIssueTemplate(tenant.id, id)
+  return template && (!template.teamId || template.teamId === teamId) ? id : null
 }

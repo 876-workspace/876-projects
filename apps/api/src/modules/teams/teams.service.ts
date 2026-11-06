@@ -487,6 +487,15 @@ export async function canCreateIssueForTeam(p: HumanPrincipal, teamId: string) {
   return policyCanCreateTeamIssue(p, resolved)
 }
 
+/** Whether the principal is a member of the Team; everyone else creating Issues is a non-member (triage). */
+export async function teamIssueAudience(
+  p: HumanPrincipal,
+  teamId: string
+): Promise<'members' | 'non-members'> {
+  const { resolved } = await access(prisma, p, teamId)
+  return resolved.role ? 'members' : 'non-members'
+}
+
 export async function canMoveTeamIssue(
   p: HumanPrincipal,
   sourceTeamId: string,

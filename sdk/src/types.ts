@@ -1499,6 +1499,8 @@ export interface ListIssuesQuery {
 
 export interface CreateIssueInput {
   actor?: IssueActor
+  /** Apply an Issue template; omitted uses the Team's opt-in default template. */
+  templateId?: string
   projectId?: string | null
   teamId?: string
   title: string
@@ -3025,6 +3027,94 @@ export const projectTemplateVersionListSchema = createListSchema(
 export type ProjectTemplateVersionList = z.infer<
   typeof projectTemplateVersionListSchema
 >
+
+export const issueTemplateDefaultsSchema = z.object({
+  titlePrefix: z.string().optional(),
+  description: z.string().nullable().optional(),
+  typeKey: z.string().optional(),
+  stateKey: z.string().optional(),
+  priority: issuePrioritySchema.optional(),
+  estimate: z.number().nullable().optional(),
+  labelIds: z.array(z.string()).optional(),
+  assigneeUserId: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+})
+export type IssueTemplateDefaults = z.infer<typeof issueTemplateDefaultsSchema>
+
+export const issueTemplateDefinitionSchema = z.object({
+  schemaVersion: z.literal(1),
+  defaults: issueTemplateDefaultsSchema,
+  subIssues: z
+    .array(
+      z.object({
+        title: z.string(),
+        defaults: issueTemplateDefaultsSchema
+          .omit({ titlePrefix: true })
+          .optional(),
+      })
+    )
+    .max(20)
+    .optional(),
+})
+export type IssueTemplateDefinition = z.infer<
+  typeof issueTemplateDefinitionSchema
+>
+
+export const issueTemplateSchema = z.object({
+  object: z.literal('projects.issue-template'),
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  teamId: z.string().nullable(),
+  currentVersion: z.number(),
+  definition: issueTemplateDefinitionSchema,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type IssueTemplate = z.infer<typeof issueTemplateSchema>
+
+export const issueTemplateListSchema = createListSchema(issueTemplateSchema)
+export type IssueTemplateList = z.infer<typeof issueTemplateListSchema>
+
+export const teamIssueTemplateDefaultsSchema = z.object({
+  object: z.literal('projects.team-issue-template-defaults'),
+  teamId: z.string(),
+  enabled: z.boolean(),
+  memberTemplateId: z.string().nullable(),
+  nonMemberTemplateId: z.string().nullable(),
+  updatedAt: z.number().nullable(),
+})
+export type TeamIssueTemplateDefaults = z.infer<
+  typeof teamIssueTemplateDefaultsSchema
+>
+
+export interface CreateIssueTemplateInput {
+  name: string
+  description?: string | null
+  /** Omit for a tenant-wide template. */
+  teamId?: string | null
+  definition: IssueTemplateDefinition
+}
+
+export interface UpdateIssueTemplateInput {
+  name?: string
+  description?: string | null
+  definition?: IssueTemplateDefinition
+}
+
+export interface UpdateTeamIssueTemplateDefaultsInput {
+  enabled: boolean
+  memberTemplateId?: string | null
+  nonMemberTemplateId?: string | null
+}
+
+export type CreateIssueFromTemplateInput = Omit<
+  CreateIssueInput,
+  'templateId'
+> & {
+  /** Pin an immutable template version; defaults to the current version. */
+  version?: number
+}
 
 export const templatePreviewSchema = z.object({
   object: z.literal('projects.template-preview'),

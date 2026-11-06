@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
@@ -15,7 +15,8 @@ import {
 export function createIssuesRouter(
   teamAuthorization: ReturnType<
     typeof issueTeamAuthorization
-  > = issueTeamAuthorization()
+  > = issueTeamAuthorization(),
+  createHandler: RequestHandler = controller.create
 ): Router {
   const router = Router({ mergeParams: true })
 
@@ -60,7 +61,7 @@ export function createIssuesRouter(
       permission: 'issues.create',
     }),
     teamAuthorization,
-    controller.create
+    createHandler
   )
   router.patch(
     '/bulk',

@@ -46,6 +46,41 @@ export async function listIssueTemplates(
   }) as unknown as Promise<IssueTemplateRow[]>
 }
 
+export type TeamIssueTemplateDefaultsRow = {
+  tenantId: string
+  teamId: string
+  enabled: boolean
+  memberTemplateId: string | null
+  nonMemberTemplateId: string | null
+  updatedAt: bigint | number
+}
+
+export async function retrieveTeamIssueTemplateDefaults(
+  tenantId: string,
+  teamId: string
+): Promise<TeamIssueTemplateDefaultsRow | null> {
+  return prisma.teamIssueTemplateDefaults.findUnique({
+    where: { tenantId_teamId: { tenantId, teamId } },
+  })
+}
+
+export async function putTeamIssueTemplateDefaults(
+  tenantId: string,
+  teamId: string,
+  data: {
+    enabled: boolean
+    memberTemplateId: string | null
+    nonMemberTemplateId: string | null
+    updatedAt: bigint
+  }
+): Promise<TeamIssueTemplateDefaultsRow> {
+  return prisma.teamIssueTemplateDefaults.upsert({
+    where: { tenantId_teamId: { tenantId, teamId } },
+    create: { tenantId, teamId, ...data },
+    update: data,
+  })
+}
+
 export async function deleteIssueTemplate(
   tenantId: string,
   id: string,
