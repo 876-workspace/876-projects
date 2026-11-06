@@ -1,5 +1,6 @@
 import type { Credentials } from './integration/credentials.js'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
+import type { AgentActivityInput } from '@876/projects/agent-activity'
 import { apiVersion } from './api-version.js'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import {
@@ -42,6 +43,14 @@ export type LaunchExecutionUpdate = {
   terminationReason?: string | null
   outcome?: AgentSessionOutcome
   finishedAt?: number | null
+}
+
+export type LaunchSessionUpdate = {
+  activity?: AgentActivityInput
+  tasks?: {
+    title: string
+    status: 'pending' | 'in_progress' | 'done' | 'skipped'
+  }[]
 }
 
 export type LaunchTokenInput = {
@@ -197,6 +206,10 @@ export type LaunchProjectsClient = {
       summary: string | null
     }>
   >
+  sessionUpdate?(
+    executionId: string,
+    input: LaunchSessionUpdate
+  ): Promise<unknown>
   apiVersion?(): Promise<string>
   finalReport(
     executionId: string
@@ -584,6 +597,9 @@ export function createLaunchProjectsClient(
         ),
         ({ id }) => ({ id })
       )
+    },
+    async sessionUpdate(id, input) {
+      return projects.agentSessions.update(org, id, input, requestOptions())
     },
     async issueDelegationToken(id, input) {
       return result(

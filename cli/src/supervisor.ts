@@ -9,6 +9,7 @@ import {
 } from './projects.js'
 import { readCredentials } from './integration/credentials.js'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { CodexActivityObserver } from './harnesses/codex-activity.js'
 
 export type SupervisorPayload = {
   request: LaunchRequest
@@ -194,6 +195,12 @@ export async function runSupervisor(
   const identity = payload.request.delegation
     ? null
     : harnessIdentity(payload.request.command)
+  const codexActivity =
+    payload.request.harnessId === 'codex' && projects.sessionUpdate
+      ? new CodexActivityObserver((input) =>
+          projects.sessionUpdate!(executionId, input)
+        )
+      : null
   const bound = prepared
     ? await projects.bindRuntime!(executionId, {
         parentExecutionId: tracked.parentExecutionId,
@@ -286,6 +293,7 @@ export async function runSupervisor(
   const outcome = await launchAgent(host, payload.request, {
     projects,
     supervised: { startupTimedOut: () => startupTimedOut },
+    onStdout: (chunk) => codexActivity?.push(chunk),
     onSpawn(pid, spawnedExecutionId) {
       executionId = spawnedExecutionId ?? executionId
       workerPid = pid

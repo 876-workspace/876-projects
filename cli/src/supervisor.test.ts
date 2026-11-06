@@ -3,6 +3,7 @@ const mocks = vi.hoisted(() => ({
   launch: vi.fn(),
   bind: vi.fn(),
   activity: vi.fn(),
+  updateActivity: vi.fn(),
   update: vi.fn(),
   resolve: vi.fn(),
   readCredentials: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('./projects.js', () => ({
   createLaunchProjectsClient: () => ({
     bindRuntime: mocks.bind,
     sessionActivity: mocks.activity,
+    sessionUpdate: mocks.updateActivity,
     updateExecution: mocks.update,
     dispatchHeartbeat: mocks.heartbeat,
     dispatchFinish: mocks.finish,
@@ -46,6 +48,7 @@ describe('detached supervisor', () => {
       },
       error: null,
     })
+    mocks.updateActivity.mockResolvedValue({ data: { id: 'child' }, error: null })
     mocks.update.mockResolvedValue({ data: { id: 'child' }, error: null })
     mocks.heartbeat.mockResolvedValue({ data: { accepted: true }, error: null })
     mocks.finish.mockResolvedValue({
@@ -92,6 +95,49 @@ describe('detached supervisor', () => {
         authority: 'projects',
       })
     )
+    release?.()
+    await work
+  })
+  it('forwards captured Codex JSONL to the activity updater', async () => {
+    let release: (() => void) | undefined
+    mocks.launch.mockImplementation(async (_host, _request, deps) => {
+      deps.onSpawn(123, 'child')
+      deps.onStdout(
+        `${JSON.stringify({ type: 'exec_command_begin', command: 'pnpm vitest run private.test.ts' })}\n`
+      )
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { executionId: 'child', exitCode: 0, error: null }
+    })
+    const work = runSupervisor(
+      {
+        request: {
+          harnessId: 'codex',
+          command: ['codex', 'exec', 'work'],
+          tracked: {
+            runId: 'run',
+            parentExecutionId: 'parent',
+            prepared: { executionId: 'child', claim: 'claim' },
+          },
+        },
+        startupTimeoutMs: 30000,
+      },
+      vi.fn()
+    )
+    await vi.waitFor(() =>
+      expect(mocks.updateActivity).toHaveBeenCalledWith(
+        'child',
+        expect.objectContaining({
+          activity: expect.objectContaining({
+            text: 'Running a package script',
+            kind: 'running',
+            source: 'tool',
+          }),
+        })
+      )
+    )
+    expect(JSON.stringify(mocks.updateActivity.mock.calls)).not.toContain('private.test.ts')
     release?.()
     await work
   })
