@@ -1616,6 +1616,7 @@ export async function createExecution(
     parentExecutionId: string | null
     delegationDepth: number
     sourceRef: string | null
+    sessionTitle?: string | null
     harnessSessionId: string | null
     role: string
     modelProviderKey?: string | null

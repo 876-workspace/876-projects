@@ -459,6 +459,8 @@ export type TrackedLaunch = {
   parentExecutionId: string
   issueId?: string
   briefId?: string
+  /** Explicit session title; the server falls back to Brief, Task, Issue. */
+  title?: string
   role?: string
   capabilities?: string[]
   ttlSeconds?: number
@@ -867,6 +869,7 @@ export async function launchAgent(
         : {}),
       briefId: tracked.briefId,
       taskId: tracked.taskId,
+      ...(tracked.title ? { sessionTitle: tracked.title } : {}),
       startedAt: nowSeconds(),
     }
     let created = tracked.prepared

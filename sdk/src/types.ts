@@ -4677,6 +4677,7 @@ export type PrepareDelegationInput = {
   briefId: string
   issueId: string
   sourceRef: string
+  sessionTitle?: string
   role: z.infer<typeof executionRoleSchema>
   harness: string
   model?: string
@@ -4747,6 +4748,8 @@ export type DispatchAttempt = z.infer<typeof dispatchAttemptSchema>
 export type DispatchProfile = z.infer<typeof dispatchProfileSchema>
 export type DispatchSpec = z.infer<typeof dispatchSpecSchema>
 export type CreateExecutionInput = {
+  /** Display title; the server falls back to Brief, Task, then Issue title. */
+  sessionTitle?: string | null
   taskId?: string | null
   issueId?: string | null
   sourceRef?: string | null

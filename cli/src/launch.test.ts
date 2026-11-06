@@ -149,6 +149,37 @@ describe('catalog launch identity', () => {
   )
 })
 
+describe('session title on registration', () => {
+  it('sends the explicit --title as the execution sessionTitle', async () => {
+    const { binDir, env } = await fixtureHome()
+    const command = buildHarnessCommand('qwen', 'Fix auth')
+    await installBinary(binDir, command[0]!)
+    const projects = stubProjects()
+    await launchAgent(
+      env,
+      {
+        harnessId: 'qwen',
+        command,
+        tracked: {
+          runId: 'imprun_1',
+          parentExecutionId: 'agex_0',
+          issueId: 'PROJ-64',
+          title: 'Fix auth',
+        },
+      },
+      {
+        projects,
+        probeVersion: async () => null,
+        spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+      }
+    )
+    expect(projects.createExecution).toHaveBeenCalledWith(
+      'imprun_1',
+      expect.objectContaining({ sessionTitle: 'Fix auth' })
+    )
+  })
+})
+
 describe('runLaunchPreflight', () => {
   it('passes for an installed harness with registered MCP', async () => {
     const { homeDir, binDir, env } = await fixtureHome()

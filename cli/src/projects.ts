@@ -29,6 +29,7 @@ export type LaunchExecutionInput = {
   harnessKey: string
   briefId?: string
   stepId?: string
+  sessionTitle?: string
   harnessSessionId?: string
   rawModelIdentifier?: string
   rawReasoningEffort?: string
@@ -153,6 +154,7 @@ export type LaunchProjectsClient = {
       briefId: string
       issueId: string
       sourceRef: string
+      sessionTitle?: string
       role: string
       harness: string
       model?: string
@@ -166,9 +168,7 @@ export type LaunchProjectsClient = {
   ): Promise<
     LaunchResult<{ executionId: string; claim: string; claimExpiresAt: number }>
   >
-  exchangeClaim?(
-    claim: string
-  ): Promise<
+  exchangeClaim?(claim: string): Promise<
     LaunchResult<{
       tokenId: string
       token: string
@@ -189,9 +189,7 @@ export type LaunchProjectsClient = {
       accessMode: string
     }
   ): Promise<LaunchResult<{ bound: true }>>
-  sessionActivity?(
-    executionId: string
-  ): Promise<
+  sessionActivity?(executionId: string): Promise<
     LaunchResult<{
       lastActivityAt: string | null
       state: string

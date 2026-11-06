@@ -97,6 +97,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       })
       .nullable()
       .optional(),
+    launchFailed: z.boolean().optional(),
     taskCounts: z.object({ total: z.number(), done: z.number() }),
     currentTask: z.string().nullable(),
     report: z
