@@ -40,16 +40,31 @@ export function StatusIcon({ status }: { status: RowStatus }) {
     ) : (
       <SpinnerArc />
     )
-  if (status.kind === 'attention')
-    return <AlertCircle aria-hidden className="text-bad size-4 shrink-0" />
-  if (status.kind === 'done')
-    return <CheckCircle aria-hidden className="text-good size-4 shrink-0" />
-  if (status.kind === 'done-no-report')
-    return <CheckCircle aria-hidden className="text-fg-subtle size-4 shrink-0" />
+  // Shape differs per badge so status never rides on colour alone.
+  if (status.label === 'Completed')
+    return (
+      <CheckCircle
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0',
+          status.tone === 'good' ? 'text-good' : 'text-fg-subtle'
+        )}
+      />
+    )
+  if (status.label === 'Stopped')
+    return (
+      <AlertCircle
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0',
+          status.tone === 'bad' ? 'text-bad' : 'text-fg-subtle'
+        )}
+      />
+    )
   return (
     <span
       aria-hidden
-      className="border-fg-subtle size-3 shrink-0 rounded-full border"
+      className="border-fg-subtle size-3 shrink-0 rounded-full border border-dashed"
     />
   )
 }

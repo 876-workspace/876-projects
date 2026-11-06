@@ -35,12 +35,7 @@ const short = { startedAt: NOW - 90, finishedAt: NOW - 40 }
 
 describe('rowStatus', () => {
   it.each([
-    [
-      'screenshot case: codex, 0-1 min, outcome null, no report',
-      short,
-      'quiet',
-      'Stopped early',
-    ],
+    ['short, no outcome', short, 'quiet', 'Stopped'],
     [
       'auto-ended stale row',
       {
@@ -48,7 +43,7 @@ describe('rowStatus', () => {
         outcome: 'cancelled',
       },
       'quiet',
-      'Discontinued',
+      'Stopped',
     ],
     [
       'auto-ended even with work',
@@ -58,81 +53,51 @@ describe('rowStatus', () => {
         taskCounts: { total: 2, completed: 1, inProgress: 0 },
       },
       'quiet',
-      'Discontinued',
+      'Stopped',
     ],
     [
       'completed with report',
       { outcome: 'completed', report: { title: 'r', status: 'final' } },
       'done',
-      'Done',
+      'Completed',
     ],
     [
       'completed, real work, no report',
       { outcome: 'completed' },
       'done-no-report',
-      'Done, no final report',
+      'Completed',
     ],
     [
-      'completed, no work, no report',
+      'completed, no work',
       { outcome: 'completed', ...short },
       'quiet',
-      'Stopped early',
-    ],
-    [
-      'clean exit 0, no report, real work',
-      {
-        outcome: 'completed',
-        endReason: { reason: 'exited-without-report', detail: null },
-      },
-      'done-no-report',
-      'Done, no final report',
-    ],
-    [
-      'clean exit 0, no report, no work',
-      {
-        ...short,
-        outcome: 'completed',
-        endReason: { reason: 'exited-without-report', detail: null },
-      },
-      'quiet',
-      'Stopped early',
+      'Completed',
     ],
     [
       'handed off',
       { outcome: 'handed_off', report: { title: 'r', status: 'partial' } },
       'done',
-      'Handed off',
+      'Taken over',
     ],
     [
-      'usage limit',
-      { outcome: 'failed', endReason: { reason: 'usage-limit', detail: null } },
-      'attention',
-      'Stopped: usage limit reached',
-    ],
-    [
-      'permission denied',
+      'usage limit after real work',
       {
         outcome: 'failed',
-        endReason: { reason: 'permission-denied', detail: null },
-      },
-      'attention',
-      'Stopped: permission denied',
-    ],
-    [
-      'crashed',
-      { outcome: 'failed', endReason: { reason: 'crashed', detail: null } },
-      'attention',
-      'Crashed',
-    ],
-    [
-      'usage limit even when it did nothing',
-      {
-        ...short,
-        outcome: 'failed',
+        taskCounts: { total: 2, completed: 1, inProgress: 0 },
         endReason: { reason: 'usage-limit', detail: null },
       },
       'attention',
-      'Stopped: usage limit reached',
+      'Stopped',
+    ],
+    [
+      'crashed after real work',
+      {
+        outcome: 'failed',
+        taskCounts: { total: 2, completed: 1, inProgress: 0 },
+        endReason: { reason: 'crashed', detail: null },
+      },
+      'attention',
+      'Stopped',
     ],
     [
       'replaced failure',
@@ -142,43 +107,43 @@ describe('rowStatus', () => {
         supersededBy: 'e2',
       },
       'superseded',
-      'Replaced by a later attempt',
+      'Taken over',
     ],
-    ['old failed row with work', { outcome: 'failed' }, 'attention', 'Failed'],
     [
-      'old failed row, nothing done',
-      { ...short, outcome: 'failed' },
-      'quiet',
-      'Stopped early',
+      'old failed row with work',
+      {
+        outcome: 'failed',
+        taskCounts: { total: 1, completed: 1, inProgress: 0 },
+      },
+      'attention',
+      'Stopped',
     ],
-    ['canceled with work', { outcome: 'cancelled' }, 'quiet', 'Canceled'],
+    ['canceled with work', { outcome: 'cancelled' }, 'quiet', 'Stopped'],
     [
       'old row: no outcome, final report',
       { report: { title: 'r', status: 'final' } },
       'done',
-      'Done',
+      'Completed',
     ],
+    ['old row: no outcome, long, no report', {}, 'done-no-report', 'Stopped'],
     [
-      'old row: no outcome, long, no report',
-      {},
-      'done-no-report',
-      'Ended, no final report',
-    ],
-    [
-      'untitled work row with no report or tasks goes to quiet',
-      { title: 'Untitled work' },
+      'untitled row goes to quiet',
+      { title: 'Untitled work', outcome: 'completed' },
       'quiet',
-      'Stopped early',
+      'Completed',
     ],
     [
-      'untitled work auto-ended goes to quiet Discontinued',
+      'untitled live worker keeps its card',
       {
         title: 'Untitled work',
-        endReason: { reason: 'auto-ended', detail: null },
-        outcome: 'cancelled',
+        outcome: null,
+        finishedAt: null,
+        state: 'live',
+        live: true,
+        lastActivityAt: NOW - 5,
       },
-      'quiet',
-      'Discontinued',
+      'working',
+      'Working',
     ],
   ] as const)('%s', (_n, patch, kind, label) => {
     const s = rowStatus(exec(patch as Partial<PresenceExecution>), NOW)
@@ -186,26 +151,92 @@ describe('rowStatus', () => {
     expect(s.label).toBe(label)
   })
 
-  it('only done-no-report ever mentions a missing report', () => {
+  it('only ever yields the four badges', () => {
+    const badges = new Set<string>()
     for (const patch of [
       short,
-      { endReason: { reason: 'auto-ended', detail: null } },
+      {},
+      { outcome: 'completed' },
+      { outcome: 'handed_off' },
       { outcome: 'failed' },
+      { outcome: 'cancelled' },
+      { supersededBy: 'x', outcome: 'failed' },
+      { state: 'live', live: true, finishedAt: null },
+      { outcome: 'failed', endReason: { reason: 'usage-limit', detail: null } },
+      {
+        outcome: 'failed',
+        endReason: { reason: 'permission-denied', detail: null },
+      },
+      { endReason: { reason: 'exited-without-report', detail: null } },
     ])
-      expect(
+      badges.add(
         rowStatus(exec(patch as Partial<PresenceExecution>), NOW).label
-      ).not.toMatch(/report/i)
+      )
+    expect([...badges].sort()).toEqual([
+      'Completed',
+      'Stopped',
+      'Taken over',
+      'Working',
+    ])
   })
 
-  it('never says finished, and never tones quiet or superseded as bad', () => {
+  it('explains a stop with a short reason and what to do', () => {
+    const s = rowStatus(
+      exec({
+        outcome: 'failed',
+        taskCounts: { total: 2, completed: 1, inProgress: 0 },
+        endReason: { reason: 'permission-denied', detail: null },
+      }),
+      NOW
+    )
+    expect(s.label).toBe('Stopped')
+    expect(s.reason).toBe('Permission denied.')
+    expect(s.hint).toBeTruthy()
+  })
+
+  it.each([
+    [
+      'usage limit at start',
+      { endReason: { reason: 'usage-limit', detail: null } },
+    ],
+    [
+      'startup timeout',
+      { endReason: { reason: 'startup-timeout', detail: null } },
+    ],
+    ['quick failure', short],
+  ] as const)('failed launch with nothing recorded: %s', (_n, patch) => {
+    const s = rowStatus(
+      exec({ outcome: 'failed', ...patch } as Partial<PresenceExecution>),
+      NOW
+    )
+    expect(s).toMatchObject({
+      kind: 'quiet',
+      label: 'Stopped',
+      launchFailed: true,
+    })
+  })
+
+  it('does not hide a failure that left changed paths', () => {
+    const s = rowStatus(
+      exec({
+        outcome: 'failed',
+        changedPathCount: 2,
+        endReason: { reason: 'usage-limit', detail: null },
+      }),
+      NOW
+    )
+    expect(s).toMatchObject({ kind: 'attention', launchFailed: false })
+  })
+
+  it('never shows report-status or pending wording', () => {
     for (const patch of [
       short,
-      { endReason: { reason: 'auto-ended', detail: null } },
-      { supersededBy: 'x', outcome: 'failed' },
+      {},
+      { outcome: 'failed' },
+      { outcome: 'completed' },
     ]) {
       const s = rowStatus(exec(patch as Partial<PresenceExecution>), NOW)
-      expect(s.label).not.toMatch(/finished/i)
-      expect(s.tone).toBe('muted')
+      expect(s.label).not.toMatch(/report|pending|progress/i)
     }
   })
 
@@ -236,6 +267,7 @@ describe('groupRows', () => {
     exec({
       id: 'a',
       outcome: 'failed',
+      changedPathCount: 1,
       endReason: { reason: 'auth', detail: null },
     }),
     exec({ id: 'l', state: 'live', live: true, finishedAt: null }),
@@ -263,13 +295,20 @@ describe('groupRows', () => {
   it('labels the quiet disclosure', () => {
     const g = groupRows(rows, NOW)
     expect(quietDisclosureLabel(g.quiet, g.statuses)).toBe(
-      '2 earlier or stopped'
+      '1 launch failed · 1 earlier attempt'
     )
     expect(quietDisclosureLabel([g.quiet[0]!], g.statuses)).toBe(
-      '1 stopped early'
+      '1 launch failed'
     )
     expect(quietDisclosureLabel([g.quiet[1]!], g.statuses)).toBe(
       '1 earlier attempt'
     )
+  })
+  it('counts several failed launches on one line', () => {
+    const g = groupRows(
+      [exec({ id: 'x', ...short }), exec({ id: 'y', ...short })],
+      NOW
+    )
+    expect(quietDisclosureLabel(g.quiet, g.statuses)).toBe('2 launches failed')
   })
 })

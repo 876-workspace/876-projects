@@ -6,6 +6,7 @@ import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { runLabel } from '@/features/delivery/lib/run-label'
 import {
   TracesToSection,
   type TraceLinkItem,
@@ -266,7 +267,11 @@ function RunCard({ run }: { run: ProjectRunItem }) {
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="text-fg truncate text-base font-semibold">
-              Run #{run.number}: {run.title}
+              {runLabel({
+                issueIdentifier: run.issue.identifier,
+                title: run.title,
+                number: run.number,
+              })}
             </h4>
             <StatusChip
               tone={

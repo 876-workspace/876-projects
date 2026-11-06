@@ -12,9 +12,11 @@ import {
   countsSummary,
   formatElapsed,
   groupRows,
+  isUntitledName,
   quietDisclosureLabel,
   rowStatus,
   staleLabel,
+  type RowStatus,
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
 import { useTickingNow } from './use-ticking-now'
@@ -29,15 +31,6 @@ export const STATE_LABELS: Record<PresenceState, string> = {
   inactive: 'No recent activity',
   ended: 'Ended',
 }
-
-const STAGE_LABELS = {
-  planning: 'Planning',
-  implementing: 'Implementing',
-  verifying: 'Verifying',
-  reviewing: 'Reviewing',
-  blocked: 'Blocked',
-  waiting: 'Waiting',
-} as const
 
 export const isFinished = (execution: PresenceExecution) =>
   execution.state === 'ended'
@@ -156,13 +149,9 @@ export function WorkerRow({
     execution.currentTask && execution.currentTask !== execution.title
       ? execution.currentTask
       : null
-  const stageLabel =
-    execution.stage && !isFinished(execution)
-      ? STAGE_LABELS[execution.stage]
-      : null
-  const failed = status.kind === 'attention'
-  const expandable =
-    hasTodos || Boolean(activeLine || stageLabel || onSelect || failed)
+  // Stopped and taken-over rows explain themselves on tap.
+  const failed = Boolean(status.reason)
+  const expandable = hasTodos || Boolean(activeLine || onSelect || failed)
   return (
     <Tag
       data-depth={depth}
@@ -217,13 +206,10 @@ export function WorkerRow({
           <span
             className={cn(
               'text-xs [overflow-wrap:anywhere]',
-              status.kind === 'attention' && 'text-bad font-medium',
-              status.kind === 'working' && 'text-good font-medium',
-              status.kind === 'done' && 'text-fg font-medium',
-              (status.kind === 'done-no-report' ||
-                status.kind === 'quiet' ||
-                status.kind === 'superseded') &&
-                'text-fg-muted'
+              status.tone === 'bad' && 'text-bad font-medium',
+              status.tone === 'live' && 'text-good font-medium',
+              status.tone === 'good' && 'text-fg font-medium',
+              status.tone === 'muted' && 'text-fg-muted'
             )}
           >
             {status.kind === 'working' && status.stale
@@ -245,19 +231,14 @@ export function WorkerRow({
               {finishedLine(execution, now)}
             </span>
           )}
-          {status.kind === 'done' && execution.report && onSelect ? (
-            <>
-              <span className="text-good text-xs font-medium">
-                Ready to review
-              </span>
-              <button
-                type="button"
-                onClick={() => onSelect(execution.id)}
-                className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
-              >
-                Review
-              </button>
-            </>
+          {status.label === 'Completed' && execution.report && onSelect ? (
+            <button
+              type="button"
+              onClick={() => onSelect(execution.id)}
+              className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+            >
+              Review
+            </button>
           ) : null}
           {failed ? (
             <button
@@ -267,7 +248,7 @@ export function WorkerRow({
               onClick={() => setOpen(!open)}
               className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs focus-visible:outline-2"
             >
-              {open ? 'Hide reason' : 'Why?'}
+              {open ? 'Hide details' : 'Details'}
             </button>
           ) : null}
         </div>
@@ -322,18 +303,13 @@ export function WorkerRow({
           <div className="space-y-3 ps-10 pt-3">
             {failed ? (
               <div data-testid="failure-reason" className="space-y-1 text-xs">
-                {execution.endReason?.detail ? (
-                  <p className="text-fg [overflow-wrap:anywhere]">
-                    {execution.endReason.detail}
-                  </p>
-                ) : null}
+                <p className="text-fg [overflow-wrap:anywhere]">
+                  {status.reason}
+                </p>
                 {status.hint ? (
                   <p className="text-fg-muted">{status.hint}</p>
                 ) : null}
               </div>
-            ) : null}
-            {stageLabel ? (
-              <p className="text-fg-muted text-xs">Stage: {stageLabel}</p>
             ) : null}
             {activeLine ? (
               <p className="text-fg text-[13px] leading-5 [overflow-wrap:anywhere]">
@@ -434,9 +410,41 @@ function FinishedRow({
   )
 }
 
+/** A launch that never got going: one compact line, not a card. */
+function LaunchFailureLine({
+  execution,
+  status,
+}: {
+  execution: PresenceExecution
+  status: RowStatus
+}) {
+  const who =
+    [
+      isUntitledName(execution.title) ? null : execution.title,
+      execution.modelName ?? execution.harnessName,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Worker'
+  return (
+    <li
+      data-testid="launch-failure"
+      className="text-fg-muted flex min-w-0 items-start gap-2 text-xs"
+    >
+      <StatusIcon status={status} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="text-fg font-medium">{who}</span>
+        {' · '}
+        {status.label}
+        {status.reason ? `: ${status.reason}` : ''}
+        {status.hint ? ` ${status.hint}` : ''}
+      </span>
+    </li>
+  )
+}
+
 /**
- * One quiet disclosure for rows that did nothing worth showing: stopped early,
- * discontinued, or replaced by a later attempt. Expands in place.
+ * One quiet disclosure for rows that did nothing worth showing: failed
+ * launches, unnamed work, or work replaced by a later attempt. Expands in place.
  */
 export function EarlierAgents({
   executions,
@@ -474,14 +482,23 @@ export function EarlierAgents({
       </button>
       <Collapse open={open} id={id}>
         <ol className="space-y-4 pt-3">
-          {quiet.map((execution) => (
-            <FinishedRow
-              key={execution.id}
-              execution={execution}
-              now={now}
-              onSelect={onSelect}
-            />
-          ))}
+          {quiet.map((execution) => {
+            const s = grouped.statuses.get(execution.id)
+            return s?.launchFailed || s?.untitled ? (
+              <LaunchFailureLine
+                key={execution.id}
+                execution={execution}
+                status={s}
+              />
+            ) : (
+              <FinishedRow
+                key={execution.id}
+                execution={execution}
+                now={now}
+                onSelect={onSelect}
+              />
+            )
+          })}
         </ol>
       </Collapse>
     </section>

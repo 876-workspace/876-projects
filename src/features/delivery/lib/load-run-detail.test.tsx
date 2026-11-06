@@ -144,7 +144,7 @@ describe('standalone run detail', () => {
     if (!result.data) throw new Error('Expected test run data')
     render(<RunDetailSections detail={result.data} query={{}} now={300} />)
     expect(
-      screen.getByText('Run #2 · Inventory implementation')
+      screen.getByText('PROJ-1 · Inventory implementation · attempt 2')
     ).toBeInTheDocument()
     expect(
       screen.getByText('Some run evidence is unavailable')
