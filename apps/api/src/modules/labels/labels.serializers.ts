@@ -6,6 +6,8 @@ export type LabelRow = {
   name: string
   color: string
   description: string | null
+  parentId?: string | null
+  isGroup?: boolean
   createdAt: bigint | number
   updatedAt: bigint | number
 }
@@ -17,6 +19,8 @@ export type SerializedLabel = {
   name: string
   color: string
   description: string | null
+  parentId: string | null
+  isGroup: boolean
   createdAt: number
   updatedAt: number
 }
@@ -35,6 +39,8 @@ export function serializeLabel(row: LabelRow): SerializedLabel {
     name: row.name,
     color: row.color,
     description: row.description,
+    parentId: row.parentId ?? null,
+    isGroup: row.isGroup ?? false,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

@@ -195,6 +195,8 @@ export const mockLabel: Label = {
   name: 'bug',
   color: '#e11d48',
   description: 'Bug report',
+  parentId: null,
+  isGroup: false,
   createdAt: 1788400000,
   updatedAt: 1788400000,
 }

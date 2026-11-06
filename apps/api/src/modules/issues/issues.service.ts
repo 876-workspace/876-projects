@@ -251,6 +251,16 @@ async function resolveLabels(
   return resolvedIds
 }
 
+/** Applies the label-group single-select rule; the last child of a group wins. */
+async function collapseLabelGroups(
+  tenantId: string,
+  labelIds: string[]
+): Promise<
+  { data: string[]; error: null } | { data: null; error: ProjectsError }
+> {
+  return labels.collapseGroupSelection(tenantId, labelIds)
+}
+
 async function validateParentHierarchy(
   tenantId: string,
   parentIssueId: string | null,
@@ -289,7 +299,11 @@ async function validateParentHierarchy(
   return null
 }
 
-async function resolveCreateState(tenantId: string, status?: string, teamId?: string | null) {
+async function resolveCreateState(
+  tenantId: string,
+  status?: string,
+  teamId?: string | null
+) {
   return status
     ? workStructure.resolveWorkflowStateByKey(tenantId, status, teamId)
     : workStructure.resolveDefaultWorkflowState(tenantId, teamId)
@@ -539,6 +553,11 @@ export async function create(
   let resolvedLabelIds: string[] = []
   if (body.labelIds && body.labelIds.length > 0)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
+  if (resolvedLabelIds.length > 0) {
+    const collapsed = await collapseLabelGroups(tenant.id, resolvedLabelIds)
+    if (collapsed.error !== null) return { data: null, error: collapsed.error }
+    resolvedLabelIds = collapsed.data
+  }
 
   const workItemType = await resolveCreateType(
     tenant.id,
@@ -658,7 +677,10 @@ export async function create(
         )
       const status = state.key
       const startedAt = state.category === 'started' ? timestamp : null
-      const { completedAt, canceledAt } = issueLifecycle(state.category, timestamp)
+      const { completedAt, canceledAt } = issueLifecycle(
+        state.category,
+        timestamp
+      )
       const identifier = `${allocation.key}-${allocation.number}`
       const issue = await tx.createIssue({
         id: issueId,
@@ -968,6 +990,11 @@ async function updateWithoutOutbound(
   let resolvedLabelIds: string[] | undefined
   if (body.labelIds !== undefined)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
+  if (resolvedLabelIds !== undefined) {
+    const collapsed = await collapseLabelGroups(tenant.id, resolvedLabelIds)
+    if (collapsed.error !== null) return { data: null, error: collapsed.error }
+    resolvedLabelIds = collapsed.data
+  }
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
@@ -990,9 +1017,14 @@ async function updateWithoutOutbound(
       existing.status,
       existing.teamId
     )
-    const destination = await workStructure.listWorkflowStates(organizationId, targetTeamId)
+    const destination = await workStructure.listWorkflowStates(
+      organizationId,
+      targetTeamId
+    )
     if (destination.error) return { data: null, error: destination.error }
-    const sameKey = destination.data.find((state) => state.key === existing.status)
+    const sameKey = destination.data.find(
+      (state) => state.key === existing.status
+    )
     const categoryDefault = destination.data.find(
       (state) => state.category === sourceState?.category && state.isDefault
     )
@@ -1007,24 +1039,39 @@ async function updateWithoutOutbound(
         ? 'same-category'
         : 'target-default'
     if (!mapped)
-      return { data: null, error: getError('projects/workflow-state-not-found') }
+      return {
+        data: null,
+        error: getError('projects/workflow-state-not-found'),
+      }
     body = { ...body, status: mapped.key }
   }
   const targetStatus =
     body.status === undefined
       ? null
-      : await workStructure.resolveWorkflowStateByKey(tenant.id, body.status, targetTeamId)
+      : await workStructure.resolveWorkflowStateByKey(
+          tenant.id,
+          body.status,
+          targetTeamId
+        )
   if (body.status !== undefined && !targetStatus) {
-    const states = await workStructure.listWorkflowStates(organizationId, targetTeamId)
+    const states = await workStructure.listWorkflowStates(
+      organizationId,
+      targetTeamId
+    )
     const keys = states.data?.map((state) => state.key).join(', ')
     return {
       data: null,
-      error: getError(targetTeamId ? 'projects/workflow-state-invalid-for-team' : 'projects/workflow-state-not-found', {
-        param: 'status',
-        description: keys
-          ? `Unknown status. Configured workflow-state keys: ${keys}.`
-          : 'Unknown status. List configured workflow states and retry.',
-      }),
+      error: getError(
+        targetTeamId
+          ? 'projects/workflow-state-invalid-for-team'
+          : 'projects/workflow-state-not-found',
+        {
+          param: 'status',
+          description: keys
+            ? `Unknown status. Configured workflow-state keys: ${keys}.`
+            : 'Unknown status. List configured workflow states and retry.',
+        }
+      ),
     }
   }
 
@@ -1757,6 +1804,7 @@ export async function bulkUpdate(
               patch.parentIssueId = operation.parentIssueId
               break
             case 'add-label':
+              labelIds.delete(operation.labelId)
               labelIds.add(operation.labelId)
               labelsChanged = true
               break
@@ -2760,4 +2808,10 @@ export function applyWorkflowStateMove(
   ...args: Parameters<typeof repository.applyWorkflowStateMove>
 ) {
   return repository.applyWorkflowStateMove(...args)
+}
+
+export function removeLabelsForGroupKeepLatest(
+  ...args: Parameters<typeof repository.removeLabelsForGroupKeepLatest>
+) {
+  return repository.removeLabelsForGroupKeepLatest(...args)
 }

@@ -611,6 +611,15 @@ export const PROJECTS_ERRORS = {
     message: 'The label could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/label-group-invalid': {
+    message: 'The label group rules do not allow that change.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/label-group-conflict': {
+    message:
+      'Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/label-name-taken': {
     message: 'Another label already uses that name.',
     httpStatus: 409 as HttpStatusCode,

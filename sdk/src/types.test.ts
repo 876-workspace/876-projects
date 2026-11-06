@@ -93,6 +93,8 @@ const validIssue: Issue = {
       name: 'bug',
       color: '#ff0000',
       description: 'Bug reports',
+      parentId: null,
+      isGroup: false,
       createdAt: 1600000000,
       updatedAt: 1600000000,
     },
@@ -396,5 +398,29 @@ describe('developmentTrackingPolicySchema Docs enforcement', () => {
       expect(result.data.docsEnforcementPolicy).toBe('required-for-health')
       expect(result.data.docsTier1Gate).toBe(true)
     }
+  })
+})
+
+describe('labelSchema groups', () => {
+  const base = {
+    object: 'projects.label' as const,
+    id: 'lbl_c',
+    tenantId: 'ten_abc',
+    name: 'High',
+    color: '#ff0000',
+    description: null,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  it('accepts older payloads without group fields', () => {
+    const parsed = labelSchema.parse(base)
+    expect(parsed.parentId).toBeUndefined()
+    expect(parsed.isGroup).toBeUndefined()
+  })
+
+  it('keeps group membership', () => {
+    const parsed = labelSchema.parse({ ...base, parentId: 'lbl_g' })
+    expect(parsed.parentId).toBe('lbl_g')
   })
 })
