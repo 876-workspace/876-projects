@@ -140,6 +140,18 @@ cannot block it). Sends are throttled to one per agent each 5s; a kind change is
 faster than 1s). Delivery failure is swallowed. Hook state is updated under short per-session locks
 with owner-aware stale detection; child creation runs under a spawn lock.
 
+**Codex worker activity.** Use the supervised worker's stdout stream with
+[`codex exec --json`](https://learn.chatgpt.com/docs/non-interactive-mode).
+The launcher already captures and tees supervised stdout, so it can enable JSON output only for
+that invocation and parse events in-process; this needs no user config edit or Codex hook trust
+review. Map `exec_command_begin` using only the command's program category, `patch_apply_begin` and
+`file_change` using only a path basename, and reasoning/turn-start events to a generic thinking line.
+Never forward command strings, arguments, reasoning text, event payloads, or full paths. Feed plan
+tool events such as `update_plan` into the existing `mapNativeTodos` and session tasks update path;
+derive its current activity from the in-progress step. Keep the common 5s per-agent throttle, send a
+kind change after the 1s floor, and swallow API delivery failures. JSON event parsing is a local
+adapter; Codex hooks stay deliberately uninstalled.
+
 **Activity contract.** `activity { text, kind, at, source, title? }` on `session_update`, stored by
 overwrite on the Execution (`session_activity_*`), never a row per event. kind is one of reading,
 editing, running, searching, delegating, waiting, thinking; source is plan | tool | harness. Only a
@@ -163,7 +175,7 @@ session could map `task_progress.summary` straight to the activity line and
 | ----------- | ---------- | ------------ | ---------- | ---------- | ------------------------------------------------------ |
 | Claude Code | supported  | supported    | supported  | supported  | hooks above                                            |
 | opencode    | supported  | none         | supported  | partial    | plugin `tool.execute.after` (5s throttled), `parentID` |
-| Codex       | partial    | none         | partial    | partial    | hooks documented; setup is deliberately hook-free      |
+| Codex       | supported  | none         | partial    | partial    | supervised `codex exec --json` stream; hooks stay uninstalled |
 | Cursor      | none       | none         | unverified | partial    | no activity adapter                                    |
 | Cline       | unverified | none         | none       | none       | no verified hook surface                               |
 | others      | unverified | unverified   | unverified | unverified | generic fallback: stage and current task               |

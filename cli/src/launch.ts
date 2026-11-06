@@ -504,6 +504,8 @@ export type SpawnFn = (
     captureOutput?: boolean
     /** Fired synchronously after fork with the child pid (or null). */
     onSpawn?: (pid: number | null) => void
+    /** Receives captured stdout chunks before they are teed to the terminal. */
+    onStdout?: (chunk: string) => void
   }
 ) => Promise<SpawnResult>
 
@@ -531,6 +533,7 @@ export function defaultSpawn(
     ignoreStdin?: boolean
     captureOutput?: boolean
     onSpawn?: (pid: number | null) => void
+    onStdout?: (chunk: string) => void
   }
 ): Promise<SpawnResult> {
   return new Promise((resolve) => {
@@ -547,14 +550,20 @@ export function defaultSpawn(
     let tail = ''
     const tee = (
       source: NodeJS.ReadableStream | null,
-      sink: NodeJS.WriteStream
+      sink: NodeJS.WriteStream,
+      onChunk?: (chunk: string) => void
     ) =>
       source?.on('data', (chunk: Buffer | string) => {
+        try {
+          onChunk?.(String(chunk))
+        } catch {
+          // Activity parsing must never affect the worker's output stream.
+        }
         sink.write(chunk)
         tail = (tail + String(chunk)).slice(-16_000)
       })
     if (options.captureOutput) {
-      tee(child.stdout, process.stdout)
+      tee(child.stdout, process.stdout, options.onStdout)
       tee(child.stderr, process.stderr)
     }
     try {
@@ -746,6 +755,7 @@ export async function launchAgent(
     probeVersion?: ProbeVersionFn
     probeMcp?: ProbeMcpFn
     onSpawn?: (pid: number | null, executionId: string | null) => void
+    onStdout?: (chunk: string) => void
     /** Supervised workers capture output and record why they ended. */
     supervised?: { startupTimedOut: () => boolean }
   } = {}
@@ -1054,6 +1064,13 @@ export async function launchAgent(
       request.harnessId === 'codex'
         ? forwardCodexMcpEnv(launchCommand, Object.keys(injection))
         : launchCommand
+    if (
+      deps.supervised &&
+      request.harnessId === 'codex' &&
+      childCommand[1] === 'exec' &&
+      !childCommand.includes('--json')
+    )
+      childCommand.splice(2, 0, '--json')
     result = await spawn(childCommand, {
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
@@ -1068,6 +1085,7 @@ export async function launchAgent(
         launchCommand.includes('exec') &&
         !launchCommand.includes('-'),
       onSpawn: (pid) => deps.onSpawn?.(pid, executionId),
+      onStdout: deps.onStdout,
     })
   } catch (error) {
     spawnError = error instanceof Error ? error.message : String(error)
