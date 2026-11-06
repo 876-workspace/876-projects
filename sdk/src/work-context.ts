@@ -97,6 +97,15 @@ export const workContextSchema = z.object({
       status: z.string(),
       objectiveMarkdown: z.string(),
       issueIds: z.array(z.string()),
+      issues: z
+        .array(
+          z.object({
+            id: z.string(),
+            identifier: z.string(),
+            title: z.string(),
+          })
+        )
+        .default([]),
       currentBrief: z
         .object({
           id: z.string(),

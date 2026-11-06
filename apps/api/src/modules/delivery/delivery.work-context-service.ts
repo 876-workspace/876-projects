@@ -64,6 +64,8 @@ export type WorkContextPhase = {
   status: string
   objectiveMarkdown: string
   issueIds: string[]
+  /** Linked Issues that still exist, with their key and title. */
+  issues: { id: string; identifier: string; title: string }[]
   currentBrief: {
     id: string
     title: string
@@ -233,6 +235,17 @@ export async function getWorkContext(
       ),
     ])
   const noteByPhase = new Map(notes.map((entry) => [entry.id, entry.rows[0]]))
+  const issueSummaries = new Map(
+    (
+      await takeover
+        .listIssueSummaries(tenantId, [
+          ...new Set(
+            phases.flatMap((phase) => phase.issues.map((link) => link.issueId))
+          ),
+        ])
+        .catch(() => [])
+    ).map((issue) => [issue.id, issue])
+  )
   const [activeBriefs, lineageEdges] = await Promise.all([
     repository
       .listActiveProjectBriefs(tenantId, plan.projectId)
@@ -278,6 +291,18 @@ export async function getWorkContext(
         status: phase.status,
         objectiveMarkdown: truncate(phase.objectiveMarkdown, 500),
         issueIds: phase.issues.map((link) => link.issueId),
+        issues: phase.issues.flatMap((link) => {
+          const issue = issueSummaries.get(link.issueId)
+          return issue
+            ? [
+                {
+                  id: issue.id,
+                  identifier: issue.identifier,
+                  title: issue.title,
+                },
+              ]
+            : []
+        }),
         currentBrief: current
           ? {
               id: current.id,
