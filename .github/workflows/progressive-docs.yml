@@ -23,7 +23,7 @@ jobs:
     env:
       PROJECTS_DATABASE_URL: postgresql://postgres@127.0.0.1:55438/docs_test
       PROJECTS_DIRECT_DATABASE_URL: postgresql://postgres@127.0.0.1:55438/docs_test
-      NODE_OPTIONS: --max-old-space-size=4096
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
         with:
