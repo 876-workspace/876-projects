@@ -89,7 +89,9 @@ export async function ReportLibraryData({
                   className={linkClass}
                   href={`/runs/${report.runId}`}
                 >
-                  Run #{report.runNumber}
+                  {report.runNumber > 1
+                    ? `Attempt ${report.runNumber}`
+                    : 'Run'}
                 </Link>{' '}
                 · {report.projectKey}
               </p>

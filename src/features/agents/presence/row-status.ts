@@ -1,24 +1,34 @@
 import {
   END_REASON_COPY,
   type AgentEndReason,
+  type StoredEndReason,
 } from '@876/projects/agent-end-reason'
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
   'working' | 'attention' | 'done' | 'done-no-report' | 'quiet' | 'superseded'
 
+/** The only four words a worker row shows as its badge. */
+export type RowBadge = 'Working' | 'Completed' | 'Stopped' | 'Taken over'
+
 export type RowStatus = {
   kind: RowStatusKind
-  /** Plain-language label; always shown as text, never colour alone. */
-  label: string
+  /** One of four badges; always shown as text, never colour alone. */
+  label: RowBadge
   tone: 'live' | 'bad' | 'good' | 'muted'
-  /** What to do next, for failed rows. Never raw logs. */
+  /** Why a stopped or taken-over row ended: one short line, shown on expand. */
+  reason: string | null
+  /** What to do next, for stopped rows. Never raw logs. */
   hint: string | null
   /** A live row whose data has gone quiet. */
   stale: boolean
+  /** Ended with nothing recorded: no card, one line in the quiet disclosure. */
+  launchFailed: boolean
+  /** No usable name: never rendered as a card or titled "Untitled work". */
+  untitled: boolean
 }
 
-/** Under this a stopped worker with nothing to show is "stopped early". */
+/** Under this a stopped worker with nothing to show did no real work. */
 export const QUIET_MAX_SECONDS = 120
 /** Live data older than this is shown as "No activity for N min". */
 export const STALE_AFTER_SECONDS = 5 * 60
@@ -32,14 +42,22 @@ const ATTENTION_REASONS: readonly AgentEndReason[] = [
   'timed-out',
   'crashed',
 ]
+/** Reasons that mean the worker never got going. */
+const LAUNCH_REASONS: readonly AgentEndReason[] = [
+  'usage-limit',
+  'auth',
+  'permission-denied',
+  'startup-timeout',
+]
+
+export const isUntitledName = (title: string | null | undefined) =>
+  !(title ?? '').trim() || /^(untitled work|untitled)$/i.test(title!.trim())
 
 export function didRealWork(execution: PresenceExecution, now: number) {
-  const isUntitled = /^(untitled work|untitled)$/i.test(
-    (execution.title ?? '').trim()
-  )
   const end = execution.finishedAt ?? now
   const durationWork =
-    !isUntitled && end - execution.startedAt >= QUIET_MAX_SECONDS
+    !isUntitledName(execution.title) &&
+    end - execution.startedAt >= QUIET_MAX_SECONDS
   return (
     Boolean(execution.report) ||
     durationWork ||
@@ -48,22 +66,67 @@ export function didRealWork(execution: PresenceExecution, now: number) {
   )
 }
 
+/** Ended with no report, tasks or changed paths, and never got going. */
+function isLaunchFailure(
+  execution: PresenceExecution,
+  reason: StoredEndReason | null,
+  now: number
+) {
+  if (execution.outcome === 'completed' || execution.report) return false
+  if (
+    execution.taskCounts.total > 0 ||
+    execution.todos.length > 0 ||
+    (execution.changedPathCount ?? 0) > 0
+  )
+    return false
+  const end = execution.finishedAt ?? now
+  return (
+    end - execution.startedAt < QUIET_MAX_SECONDS ||
+    LAUNCH_REASONS.some((item) => item === reason)
+  )
+}
+
+/** "Stopped: usage limit reached" becomes "Usage limit reached." */
+function reasonLine(label: string): string {
+  const text = label.replace(/^Stopped:\s*/i, '').replace(/\.$/, '')
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
+}
+
 const status = (
   kind: RowStatusKind,
-  label: string,
+  label: RowBadge,
   tone: RowStatus['tone'],
   extra: Partial<RowStatus> = {}
-): RowStatus => ({ kind, label, tone, hint: null, stale: false, ...extra })
+): RowStatus => ({
+  kind,
+  label,
+  tone,
+  reason: null,
+  hint: null,
+  stale: false,
+  launchFailed: false,
+  untitled: false,
+  ...extra,
+})
 
 /**
  * One status per row, from existing fields so old rows with no recorded
- * reason still read sensibly. "Finished" never describes anything but a
- * completed outcome.
+ * reason still read sensibly. The badge is one of four words; the specific
+ * reason is a separate short line.
  */
 export function rowStatus(
   execution: PresenceExecution,
   now: number
 ): RowStatus {
+  const result = endedStatus(execution, now)
+  const untitled = isUntitledName(execution.title)
+  // A live worker always keeps its card, named by the adapter's fallback.
+  // Only an ended row with no usable name drops into the quiet disclosure.
+  if (!untitled || result.kind === 'working') return result
+  return { ...result, kind: 'quiet', untitled }
+}
+
+function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   if (execution.state !== 'ended') {
     const stale =
       !execution.live ||
@@ -78,29 +141,68 @@ export function rowStatus(
   const work = didRealWork(execution, now)
   const report = execution.report
   if (execution.supersededBy && outcome !== 'completed')
-    return status('superseded', 'Replaced by a later attempt', 'muted')
+    return status('superseded', 'Taken over', 'muted', {
+      reason: 'A later attempt took this work over.',
+    })
   if (outcome === 'completed') {
-    if (report?.status === 'final') return status('done', 'Done', 'good')
+    if (report?.status === 'final') return status('done', 'Completed', 'good')
     return work
-      ? status('done-no-report', 'Done, no final report', 'muted')
-      : status('quiet', 'Stopped early', 'muted')
+      ? status('done-no-report', 'Completed', 'good')
+      : status('quiet', 'Completed', 'muted')
   }
-  if (outcome === 'handed_off') return status('done', 'Handed off', 'good')
-  if (reason === 'auto-ended') return status('quiet', 'Discontinued', 'muted')
+  if (outcome === 'handed_off')
+    return status('done', 'Taken over', 'muted', {
+      reason: 'Handed off to another worker.',
+    })
+  const launchFailed = isLaunchFailure(execution, reason, now)
+  const stopped = (
+    kind: RowStatusKind,
+    why: string,
+    hint: string | null,
+    tone: RowStatus['tone'] = 'muted'
+  ) => status(kind, 'Stopped', tone, { reason: why, hint, launchFailed })
+  if (reason === 'auto-ended')
+    return stopped(
+      'quiet',
+      'Discontinued after going quiet.',
+      'Start it again if the work is still needed.'
+    )
   if (attentionReason(reason)) {
     const copy = END_REASON_COPY[reason]
-    return status('attention', copy.label, 'bad', { hint: copy.hint })
+    return stopped(
+      launchFailed ? 'quiet' : 'attention',
+      reasonLine(copy.label),
+      copy.hint,
+      launchFailed ? 'muted' : 'bad'
+    )
   }
   if (outcome === 'cancelled' || reason === 'canceled')
-    return status('quiet', work ? 'Canceled' : 'Discontinued', 'muted')
-  if (!work) return status('quiet', 'Stopped early', 'muted')
-  if (report && report.status === 'final') return status('done', 'Done', 'good')
+    return stopped(
+      'quiet',
+      'Canceled before it finished.',
+      'Start it again if the work is still needed.'
+    )
+  if (!work)
+    return stopped(
+      'quiet',
+      'Ended before doing any work.',
+      'Start it again if the work is still needed.'
+    )
+  if (report && report.status === 'final')
+    return status('done', 'Completed', 'good')
   if (outcome === 'failed')
-    return status('attention', 'Failed', 'bad', {
-      hint: 'The worker ended with an error. Retry the work or open the session.',
-    })
+    return stopped(
+      'attention',
+      'Ended with an error.',
+      'Retry the work or open the session.',
+      'bad'
+    )
   // Ended with real work, no outcome and no report.
-  return status('done-no-report', 'Ended, no final report', 'muted')
+  return stopped(
+    'done-no-report',
+    'Ended without a final report.',
+    'Open the session to see what it did.'
+  )
 }
 
 export type RowGroup = 'live' | 'attention' | 'done' | 'quiet'
@@ -159,18 +261,30 @@ export function countsSummary(counts: GroupedRows['counts']): string {
   return parts.join(' · ')
 }
 
-/** Label for the collapsed quiet disclosure, e.g. "2 stopped early". */
+/**
+ * Label for the collapsed quiet disclosure, e.g. "2 launches failed".
+ * Failed launches, replaced attempts and other quiet rows are counted apart.
+ */
 export function quietDisclosureLabel(
   rows: PresenceExecution[],
   statuses: Map<string, RowStatus>
 ): string {
-  const superseded = rows.filter(
-    (row) => statuses.get(row.id)?.kind === 'superseded'
-  ).length
-  const stopped = rows.length - superseded
-  if (superseded && !stopped) return plural(superseded, 'earlier attempt')
-  if (stopped && !superseded) return `${stopped} stopped early`
-  return `${rows.length} earlier or stopped`
+  let failed = 0
+  let replaced = 0
+  let other = 0
+  for (const row of rows) {
+    const s = statuses.get(row.id)
+    if (s?.launchFailed || s?.untitled) failed += 1
+    else if (s?.kind === 'superseded') replaced += 1
+    else other += 1
+  }
+  return [
+    failed ? plural(failed, 'launch', 'launches') + ' failed' : null,
+    replaced ? plural(replaced, 'earlier attempt') : null,
+    other ? plural(other, 'earlier agent') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** Elapsed time that ticks honestly: "12s", "4m 05s", "1h 05m". */

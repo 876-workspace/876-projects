@@ -141,6 +141,16 @@ export function isLiveSession(session: AgentSession, now: number): boolean {
   )
 }
 
+/** Brief, then Task title when the resolver found nothing better; else unnamed. */
+function namedTitle(session: AgentSession, resolved: string): string {
+  if (!isUntitled(resolved)) return resolved
+  return (
+    cleanWorkName(session.assignment?.brief?.title) ||
+    cleanWorkName(session.assignment?.task?.title) ||
+    resolved
+  )
+}
+
 export function toPresenceExecution(
   session: AgentSession,
   now: number,
@@ -195,13 +205,13 @@ export function toPresenceExecution(
     harnessIconKey: identity.harnessIconKey,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
-    title: isWorker && live && activityOk ? activity : stableTitle(session),
-    stableTitle: stableTitle(session),
-    summary: summarizeWork(
-      session.report?.summary,
-      session.summary,
-      session.note
-    ),
+    title:
+      isWorker && live && activityOk
+        ? activity
+        : namedTitle(session, stableTitle(session)),
+    stableTitle: namedTitle(session, stableTitle(session)),
+    // Orchestrator notes are free text; they are kept on the session but not shown.
+    summary: summarizeWork(session.report?.summary, session.summary),
     role: session.identity.role,
     outcome: session.outcome,
     endReason: session.endReason ?? null,
@@ -299,9 +309,12 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
+  const cardTitle = isUntitled(own.title)
+    ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
+    : own.title
   return {
     id: session.id,
-    title: own.title,
+    title: cardTitle,
     issueKey: session.issueKey,
     projectName: projectName?.trim() || null,
     destination: session.issueKey
@@ -316,9 +329,9 @@ export function toPresenceCard(
     milestones: session.milestones,
     attempts: session.attempts,
     runId: session.runId,
-    note: session.note?.trim() || null,
+    note: null,
     shape: workflowShape(session),
-    description: session.currentTask ?? session.note ?? 'Working',
+    description: session.currentTask ?? 'Working',
     summary: session.summary,
     lastActivityAt: own.lastActivityAt,
     executions,

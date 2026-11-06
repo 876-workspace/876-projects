@@ -265,7 +265,7 @@ export function LiveScopeCard({
               )}
             />
             <span className="text-fg min-w-0 break-words">
-              {model.note ?? activity ?? attention.label}
+              {activity ?? attention.label}
             </span>
           </p>
         ) : null}
