@@ -173,10 +173,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../projects/projects.repository.js', () => projectsRepo)
@@ -328,6 +325,8 @@ describe('labels module', () => {
         name: 'bug',
         color: '#e11d48',
         description: 'Something broken',
+        parentId: null,
+        isGroup: false,
         createdAt: 1787767200,
         updatedAt: 1787767200,
       },
@@ -413,6 +412,8 @@ describe('labels module', () => {
       name: 'bug',
       color: '#e11d48',
       description: 'Something broken',
+      parentId: null,
+      isGroup: false,
       createdAt: 1787767200,
       updatedAt: 1787767200,
     })
@@ -453,6 +454,8 @@ describe('labels module', () => {
             name: 'bug',
             color: '#e11d48',
             description: 'Something broken',
+            parentId: null,
+            isGroup: false,
             createdAt: 1787767200,
             updatedAt: 1787767200,
           },

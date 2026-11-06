@@ -34,6 +34,8 @@ model Team {
   docsTeamspaceBindings DocsTeamspaceTeamBinding[]
   issues                Issue[]
   workflowStates        WorkflowState[]
+  cycles                Cycle[]
+  cycleSettings         TeamCycleSettings?
   leadInitiatives       Initiative[]
   auditEvents           TeamAuditEvent[]
 
@@ -43,6 +45,24 @@ model Team {
   @@index([tenantId, status])
   @@index([tenantId, parentTeamId])
   @@map("projects_teams")
+}
+
+model TeamCycleSettings {
+  tenantId            String  @map("tenant_id")
+  teamId              String  @map("team_id")
+  enabled             Boolean @default(false)
+  durationWeeks       Int     @default(2) @map("duration_weeks")
+  cooldownWeeks       Int     @default(0) @map("cooldown_weeks")
+  startWeekday        Int     @default(1) @map("start_weekday")
+  timezone            String  @default("UTC")
+  upcomingCount       Int     @default(2) @map("upcoming_count")
+  autoAddActiveIssues Boolean @default(false) @map("auto_add_active_issues")
+  rollover            Boolean @default(true)
+
+  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, teamId])
+  @@map("projects_team_cycle_settings")
 }
 
 model TeamMembership {

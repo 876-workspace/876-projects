@@ -133,6 +133,7 @@ const {
       assignIssuesToTaskList: vi.fn(),
     },
     cyclesRepo: {
+      isTeamCycleEnabled: vi.fn().mockResolvedValue(false),
       listCycles: vi.fn(),
       retrieveCycle: vi.fn(),
       retrieveCycleByNumber: vi.fn(),
@@ -1469,7 +1470,9 @@ describe('issues module', () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
       teamId: 'team_source',
+      cycleId: 'cyc_source',
     })
+    cyclesRepo.retrieveCycle.mockResolvedValue({ id: 'cyc_source', teamId: 'team_source' })
     const result = await service.update('org_test_1', mockIssueRow.id, {
       teamId: 'team_destination',
     })
@@ -1484,7 +1487,7 @@ describe('issues module', () => {
     )
     expect(txMock.updateIssue).toHaveBeenCalledWith(
       mockIssueRow.id,
-      expect.objectContaining({ teamId: 'team_destination' })
+      expect.objectContaining({ teamId: 'team_destination', cycleId: null })
     )
     expect(txMock.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -2002,6 +2005,49 @@ describe('issues module', () => {
     expect(cyclesRepo.retrieveCycle).not.toHaveBeenCalled()
   })
 
+  it('rejects a cycle belonging to a different Team when creating an Issue', async () => {
+    cyclesRepo.retrieveCycle.mockResolvedValue({
+      id: 'cyc_other_team',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      teamId: 'team_other',
+    })
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Wrong Team cycle',
+      cycleId: 'cyc_other_team',
+    })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+
+  it('rejects a cycle belonging to a different Team when updating an Issue', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      teamId: 'team_one',
+    })
+    cyclesRepo.retrieveCycle.mockResolvedValue({
+      id: 'cyc_other_team',
+      tenantId: tenant.id,
+      projectId: mockProjectRow.id,
+      teamId: 'team_other',
+    })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      cycleId: 'cyc_other_team',
+    })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('rejects a legacy cycle when the Issue Team has cycles enabled', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, teamId: 'team_one' })
+    cyclesRepo.retrieveCycle.mockResolvedValue({ id: 'cyc_global', tenantId: tenant.id, projectId: null, teamId: null })
+    cyclesRepo.isTeamCycleEnabled.mockResolvedValueOnce(true)
+    const result = await service.update('org_test_1', mockIssueRow.id, { cycleId: 'cyc_global' })
+    expect(result.error?.code).toBe('projects/cycle-not-found')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
   it('create returns projects/cycle-not-found for an unknown cycle', async () => {
     cyclesRepo.retrieveCycle.mockResolvedValue(null)
 
@@ -2060,6 +2106,7 @@ describe('issues module', () => {
     expect(txMock.createIssue).toHaveBeenCalledWith(
       expect.objectContaining({ cycleId: 'cyc_global' })
     )
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'cycle-changed', fromValue: null, toValue: 'cyc_global' }))
   })
 
   it('create returns projects/release-not-found for an unknown release', async () => {

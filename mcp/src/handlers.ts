@@ -1456,7 +1456,10 @@ export async function handleWorkflowStatesList(
         .join(', '),
     })
 
-  const result = await client.workflowStates.list(config.organizationId, parsed.data.teamId ? { teamId: parsed.data.teamId } : {})
+  const result = await client.workflowStates.list(
+    config.organizationId,
+    parsed.data.teamId ? { teamId: parsed.data.teamId } : {}
+  )
   if (result.error !== null) return toolError(result.error)
 
   const activeStates = result.data.data.filter(
@@ -1493,6 +1496,12 @@ export async function handleLabelCreate(
     ...(parsed.data.color !== undefined ? { color: parsed.data.color } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
+      : {}),
+    ...(parsed.data.parentId !== undefined
+      ? { parentId: parsed.data.parentId }
+      : {}),
+    ...(parsed.data.isGroup !== undefined
+      ? { isGroup: parsed.data.isGroup }
       : {}),
   })
   if (result.error !== null) return toolError(result.error)

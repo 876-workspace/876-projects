@@ -18,15 +18,20 @@ export async function retrieveCycle(tenantId: string, id: string) {
   })
 }
 
+export async function isTeamCycleEnabled(tenantId: string, teamId: string) {
+  const settings = await prisma.teamCycleSettings.findUnique({ where: { tenantId_teamId: { tenantId, teamId } }, select: { enabled: true } })
+  return settings?.enabled ?? false
+}
+
 export async function retrieveCycleByNumber(tenantId: string, number: number) {
   return prisma.cycle.findFirst({
-    where: { tenantId, number, deletedAt: null },
+    where: { tenantId, teamId: null, number, deletedAt: null },
   })
 }
 
 export async function maxCycleNumber(tenantId: string) {
   const row = await prisma.cycle.findFirst({
-    where: { tenantId },
+    where: { tenantId, teamId: null },
     orderBy: { number: 'desc' },
     select: { number: true },
   })
@@ -53,32 +58,30 @@ export async function softDeleteCycle(id: string, deletedAt: bigint) {
   })
 }
 
-export async function cycleProgress(tenantId: string, cycleId: string) {
+export async function cycleProgress(tenantId: string, cycleId: string, startsAt: bigint | number, endsAt: bigint | number) {
   const where = { tenantId, cycleId, deletedAt: null }
-  const [total, completedRows] = await Promise.all([
-    prisma.issue.count({ where }),
+  const [rows, changes] = await Promise.all([
     prisma.issue.findMany({
-      where: {
-        ...where,
-        workflowState: { is: { category: 'completed' } },
-      },
-      select: { id: true, estimate: true, completedAt: true },
+      where,
+      select: { estimate: true, workflowState: { select: { category: true } } },
+    }),
+    prisma.issueEvent.findMany({
+      where: { tenantId, type: 'cycle-changed', createdAt: { gte: BigInt(startsAt), lt: BigInt(endsAt) }, OR: [{ fromValue: cycleId }, { toValue: cycleId }] },
+      select: { fromValue: true, toValue: true },
     }),
   ])
-  const completed = completedRows.length
-  const estimatePoints = await prisma.issue.aggregate({
-    where,
-    _sum: { estimate: true },
-  })
-  const completedEstimatePoints = completedRows.reduce(
-    (sum, row) => sum + (row.estimate ?? 0),
-    0
-  )
+  const startedRows = rows.filter((row) => row.workflowState.category === 'started')
+  const completedRows = rows.filter((row) => row.workflowState.category === 'completed')
+  const sum = (items: typeof rows) => items.reduce((total, row) => total + (row.estimate ?? 0), 0)
   return {
-    total,
-    completed,
-    estimatePoints: estimatePoints._sum.estimate ?? 0,
-    completedEstimatePoints,
+    total: rows.length,
+    started: startedRows.length,
+    completed: completedRows.length,
+    estimatePoints: sum(rows),
+    startedEstimatePoints: sum(startedRows),
+    completedEstimatePoints: sum(completedRows),
+    scopeAdded: changes.filter((event) => event.toValue === cycleId && event.fromValue !== cycleId).length,
+    scopeRemoved: changes.filter((event) => event.fromValue === cycleId && event.toValue !== cycleId).length,
   }
 }
 
