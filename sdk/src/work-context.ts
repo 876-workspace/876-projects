@@ -1,5 +1,14 @@
 import { z } from 'zod'
-import { briefScopeOverlapSchema } from './types.js'
+
+/** Lives here, not in types.ts, to avoid an import cycle between the two. */
+export const briefScopeOverlapSchema = z.object({
+  briefId: z.string(),
+  briefKey: z.string(),
+  title: z.string(),
+  phaseNumber: z.number().int().optional(),
+  paths: z.array(z.string()),
+})
+export type BriefScopeOverlap = z.infer<typeof briefScopeOverlapSchema>
 
 /** Compact records a successor reads to continue Plan or phase work. */
 export const compactDecisionSchema = z.object({

@@ -1,5 +1,12 @@
 export * from './types/agent-sessions.js'
-import { briefPhaseContextSchema } from './work-context.js'
+import {
+  briefPhaseContextSchema,
+  briefScopeOverlapSchema,
+} from './work-context.js'
+export {
+  briefScopeOverlapSchema,
+  type BriefScopeOverlap,
+} from './work-context.js'
 import { initiativeSummarySchema } from './initiatives.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
@@ -4410,15 +4417,6 @@ export const runTaskDeletedSchema = z.object({
   deleted: z.literal(true),
 })
 export type RunTaskDeleted = z.infer<typeof runTaskDeletedSchema>
-
-export const briefScopeOverlapSchema = z.object({
-  briefId: z.string(),
-  briefKey: z.string(),
-  title: z.string(),
-  phaseNumber: z.number().int().optional(),
-  paths: z.array(z.string()),
-})
-export type BriefScopeOverlap = z.infer<typeof briefScopeOverlapSchema>
 
 export const briefSchema = z.object({
   kind: briefKindSchema.default('implementation'),
