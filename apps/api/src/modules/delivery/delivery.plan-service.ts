@@ -8,6 +8,7 @@ import {
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
+import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
   assertRunMutable,
   resolveEnabledTenant,
@@ -356,6 +357,21 @@ export async function createBrief(
   if (attribution !== null) return { data: null, error: attribution }
   const step = await resolveBriefStep(tenantId, run.data.id, body.stepId)
   if (step.error !== null) return step
+  let phaseId: string | null = null
+  if (body.phaseId) {
+    const phase = await repository.retrievePlanPhase(tenantId, body.phaseId)
+    if (!phase)
+      return { data: null, error: getError('projects/plan-phase-not-found') }
+    if (phase.projectId !== run.data.projectId)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'phaseId',
+          description: 'The phase must belong to the run project.',
+        }),
+      }
+    phaseId = phase.id
+  }
   const timestamp = now()
   const existing = await repository.listBriefsByRun(tenantId, run.data.id)
   let predecessor: Awaited<ReturnType<typeof repository.retrieveBrief>> = null
@@ -364,7 +380,10 @@ export async function createBrief(
       tenantId,
       body.predecessorBriefId
     )
-    if (!predecessor || predecessor.runId !== run.data.id)
+    // A phase brief may be revised from a later Run: the predecessor is then
+    // in another Run but must belong to the same phase.
+    const samePhase = phaseId !== null && predecessor?.phaseId === phaseId
+    if (!predecessor || (predecessor.runId !== run.data.id && !samePhase))
       return {
         data: null,
         error: getError('projects/brief-not-found'),
@@ -400,6 +419,7 @@ export async function createBrief(
     id: generateId('brief'),
     tenantId,
     runId: run.data.id,
+    phaseId,
     stepId: step.data?.id ?? null,
     key: body.key,
     title: body.title,
@@ -725,11 +745,20 @@ export async function createDecision(
         error: getError('projects/run-step-not-found'),
       }
   }
+  const scope = await resolveDecisionScope(tenantId, {
+    runId: run.data.id,
+    runProjectId: run.data.projectId,
+    planId: body.planId,
+    phaseId: body.phaseId,
+  })
+  if (scope.error !== null) return scope
   const timestamp = now()
   const row = await repository.createDecision({
     id: generateId('decision'),
     tenantId,
     runId: run.data.id,
+    planId: scope.data.planId,
+    phaseId: scope.data.phaseId,
     stepId: body.stepId ?? null,
     title: body.title,
     kind: body.kind,
@@ -785,17 +814,35 @@ export async function updateDecision(
       data: null,
       error: getError('projects/decision-not-found'),
     }
-  const run = await resolveEnabledRun(tenantId, existing.runId)
-  if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
-  const attribution = await validateExecution(
-    tenantId,
-    run.data.id,
-    body.executionId
-  )
-  if (attribution !== null) return { data: null, error: attribution }
-  if (body.stepId !== undefined && body.stepId !== null) {
+  // Plan- and phase-scoped decisions have no Run to resolve or lock.
+  let run: Awaited<ReturnType<typeof resolveEnabledRun>> | null = null
+  if (existing.runId !== null) {
+    run = await resolveEnabledRun(tenantId, existing.runId)
+    if (run.error !== null) return run
+    const immutable = assertRunMutable(run.data)
+    if (immutable !== null) return { data: null, error: immutable }
+    const attribution = await validateExecution(
+      tenantId,
+      run.data.id,
+      body.executionId
+    )
+    if (attribution !== null) return { data: null, error: attribution }
+  } else if (body.stepId !== undefined && body.stepId !== null)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'stepId',
+        description: 'A plan- or phase-scoped decision cannot have a step.',
+      }),
+    }
+  else if (body.executionId) {
+    const execution = await repository.retrieveExecution(
+      tenantId,
+      body.executionId
+    )
+    if (!execution) return { data: null, error: getError('projects/execution-not-found') }
+  }
+  if (run && body.stepId !== undefined && body.stepId !== null) {
     const step = await repository.retrieveStep(tenantId, body.stepId)
     if (!step || step.runId !== run.data.id)
       return {
@@ -813,12 +860,18 @@ export async function updateDecision(
       tenantId,
       body.supersededById
     )
-    if (!target || target.runId !== run.data.id || target.id === existing.id)
+    if (
+      !target ||
+      target.runId !== existing.runId ||
+      (target.planId ?? null) !== (existing.planId ?? null) ||
+      (target.phaseId ?? null) !== (existing.phaseId ?? null) ||
+      target.id === existing.id
+    )
       return {
         data: null,
         error: getError('projects/invalid-request', {
           description:
-            'A decision can only be superseded by another decision in the same run.',
+            'A decision can only be superseded by another decision in the same scope.',
         }),
       }
   }
@@ -855,7 +908,7 @@ export async function updateDecision(
     body.status === 'superseded'
       ? (`decision.${body.status}` as const)
       : null
-  if (decisionEvent && body.status !== existing.status)
+  if (run && decisionEvent && body.status !== existing.status)
     await emitDeliveryEvent(tenantId, {
       projectId: run.data.projectId,
       issueId: run.data.issueId,

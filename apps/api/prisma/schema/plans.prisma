@@ -20,6 +20,8 @@ model Plan {
   tasks     RunTask[]
   adoptions RunPlanAdoption[]
   feedbacks PlanFeedback[]
+  phases    PlanPhase[]
+  decisions Decision[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId])
@@ -99,4 +101,70 @@ model PlanFeedback {
 
   @@index([planId, revisionId])
   @@map("projects_plan_feedback")
+}
+
+// Persistent, plan-owned implementation phase. Survives retries, new Runs and
+// takeover; Run-scoped Briefs and Decisions point at it. Not a checklist:
+// RunTasks remain the only task/progress model.
+model PlanPhase {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  planId               String  @map("plan_id")
+  number               Int
+  title                String
+  objectiveMarkdown    String  @default("") @map("objective_markdown")
+  status               String  @default("planned")
+  position             Int     @default(0)
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  plan      Plan             @relation(fields: [planId], references: [id], onDelete: Cascade)
+  issues    PlanPhaseIssue[]
+  notes     PhaseNote[]
+  briefs    Brief[]
+  decisions Decision[]
+
+  @@unique([planId, number])
+  @@index([tenantId, projectId, planId])
+  @@map("projects_plan_phases")
+}
+
+model PlanPhaseIssue {
+  phaseId   String @map("phase_id")
+  issueId   String @map("issue_id")
+  tenantId  String @map("tenant_id")
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phase  PlanPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  issue  Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@id([phaseId, issueId])
+  @@index([tenantId, issueId])
+  @@map("projects_plan_phase_issues")
+}
+
+// Append-only handoff context between agents. No update or delete path.
+model PhaseNote {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  phaseId           String  @map("phase_id")
+  kind              String
+  bodyMarkdown      String  @map("body_markdown")
+  issueId           String? @map("issue_id")
+  authorExecutionId String? @map("author_execution_id")
+  authorUserId      String? @map("author_user_id")
+  createdAt         BigInt  @map("created_at")
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phase  PlanPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  issue  Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, phaseId, createdAt])
+  @@map("projects_phase_notes")
 }

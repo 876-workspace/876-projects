@@ -382,6 +382,14 @@ export const PROJECTS_ERRORS = {
     message: 'The Plan could not be found for this run.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/plan-phase-not-found': {
+    message: 'The Plan phase could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/plan-phase-number-conflict': {
+    message: 'A phase with this number already exists in the Plan.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',
     httpStatus: 404 as HttpStatusCode,

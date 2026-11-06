@@ -168,6 +168,7 @@ export type BriefRow = {
   id: string
   tenantId: string
   runId: string
+  phaseId?: string | null
   stepId: string | null
   key: string
   title: string
@@ -204,7 +205,9 @@ export type RunDependencyRow = {
 export type DecisionRow = {
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  planId?: string | null
+  phaseId?: string | null
   stepId: string | null
   title: string
   kind: string
@@ -407,6 +410,7 @@ export type SerializedBrief = {
   id: string
   tenantId: string
   runId: string
+  phaseId: string | null
   stepId: string | null
   key: string
   title: string
@@ -470,7 +474,9 @@ export type SerializedDecision = {
   object: 'projects.decision'
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  planId: string | null
+  phaseId: string | null
   stepId: string | null
   title: string
   kind: string
@@ -647,6 +653,7 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
+    phaseId: row.phaseId ?? null,
     stepId: row.stepId,
     key: row.key,
     title: row.title,
@@ -693,6 +700,8 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
+    planId: row.planId ?? null,
+    phaseId: row.phaseId ?? null,
     stepId: row.stepId,
     title: row.title,
     kind: row.kind ?? 'decision',

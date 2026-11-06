@@ -98,6 +98,8 @@ export const ENTITY_PREFIXES = {
   plan: 'wpg_',
   planRevision: 'wrv_',
   planAssociation: 'plna_',
+  planPhase: 'pphase_',
+  phaseNote: 'pnote_',
   planFeedback: 'pfb_',
   clientGrant: 'cgt_',
   attachmentLink: 'att_',

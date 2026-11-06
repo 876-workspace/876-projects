@@ -29,6 +29,15 @@ import {
   type PlansQuery,
   type PlanWorkInput,
 } from '../plans.js'
+import {
+  phaseNoteListSchema,
+  phaseNoteSchema,
+  planPhaseListSchema,
+  planPhaseSchema,
+  type CreatePhaseNoteInput,
+  type CreatePlanPhaseInput,
+  type UpdatePlanPhaseInput,
+} from '../plan-phases.js'
 
 export function createPlansResource(runtime: Runtime) {
   function root(org: string, project: string) {
@@ -37,7 +46,146 @@ export function createPlansResource(runtime: Runtime) {
   function item(org: string, project: string, planId: string) {
     return `${root(org, project)}/${encodeURIComponent(planId)}`
   }
+  function phaseItem(
+    org: string,
+    project: string,
+    planId: string,
+    phaseId: string
+  ) {
+    return `${item(org, project, planId)}/phases/${encodeURIComponent(phaseId)}`
+  }
+  const phases = {
+    list(
+      org: string,
+      project: string,
+      planId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, planId)}/phases`,
+          signal: options.signal,
+        },
+        planPhaseListSchema
+      )
+    },
+    create(
+      org: string,
+      project: string,
+      planId: string,
+      input: CreatePlanPhaseInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, planId)}/phases`,
+          body: input,
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    retrieve(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: phaseItem(org, project, planId, phaseId),
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    update(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      input: UpdatePlanPhaseInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: phaseItem(org, project, planId, phaseId),
+          body: input,
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    /** Replaces the phase's Issue links with exactly `issueIds`. */
+    setIssues(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      issueIds: string[],
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${phaseItem(org, project, planId, phaseId)}/issues`,
+          body: { issueIds },
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    addNote(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      input: CreatePhaseNoteInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${phaseItem(org, project, planId, phaseId)}/notes`,
+          body: input,
+          signal: options.signal,
+        },
+        phaseNoteSchema
+      )
+    },
+    /** Newest first. */
+    listNotes(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      query: { limit?: number } & RequestOptions = {}
+    ) {
+      const suffix = query.limit ? `?limit=${query.limit}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${phaseItem(org, project, planId, phaseId)}/notes${suffix}`,
+          signal: query.signal,
+        },
+        phaseNoteListSchema
+      )
+    },
+  }
   return {
+    phases,
     describeExhibits(
       org: string,
       project: string,

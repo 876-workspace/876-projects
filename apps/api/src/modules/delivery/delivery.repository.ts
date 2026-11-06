@@ -690,6 +690,7 @@ export async function createBrief(params: {
   id: string
   tenantId: string
   runId: string
+  phaseId?: string | null
   stepId: string | null
   key: string
   title: string
@@ -714,6 +715,32 @@ export async function createBrief(params: {
     include: { _count: { select: { successors: true, executions: true } } },
   })
   return row as BriefRow
+}
+
+export async function listBriefsByPhase(
+  tenantId: string,
+  phaseId: string
+): Promise<BriefRow[]> {
+  const rows = await prisma.brief.findMany({
+    where: { tenantId, phaseId },
+    include: { _count: { select: { successors: true, executions: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows as BriefRow[]
+}
+
+export async function retrievePlanPhase(tenantId: string, phaseId: string) {
+  return prisma.planPhase.findFirst({
+    where: { id: phaseId, tenantId },
+    select: { id: true, planId: true, projectId: true },
+  })
+}
+
+export async function retrievePlanScope(tenantId: string, planId: string) {
+  return prisma.plan.findFirst({
+    where: { id: planId, tenantId },
+    select: { id: true, projectId: true },
+  })
 }
 
 export async function applyWorkflowBriefs(
@@ -870,6 +897,17 @@ export async function listDecisionsByRun(
   return rows as DecisionRow[]
 }
 
+export async function listDecisionsByScope(
+  tenantId: string,
+  scope: { planId: string } | { phaseId: string }
+): Promise<DecisionRow[]> {
+  const rows = await prisma.decision.findMany({
+    where: { tenantId, ...scope },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as DecisionRow[]
+}
+
 export async function retrieveDecision(
   tenantId: string,
   id: string
@@ -883,7 +921,9 @@ export async function retrieveDecision(
 export async function createDecision(params: {
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  planId?: string | null
+  phaseId?: string | null
   stepId: string | null
   title: string
   kind: string

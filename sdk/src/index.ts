@@ -763,6 +763,7 @@ export type {
 export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './plans.js'
+export * from './plan-phases.js'
 export { createProjectDependenciesResource } from './resources/project-dependencies.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'

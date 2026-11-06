@@ -4416,6 +4416,7 @@ export const briefSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   runId: z.string(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   key: z.string(),
   title: z.string(),
@@ -4454,6 +4455,8 @@ export type CreateBriefInput = {
   lineageKind?: 'continuation' | 'follow-up' | 'replacement' | null
   continuationReason?: string | null
   stepId?: string | null
+  /** Plan phase this Brief implements; survives across Runs. */
+  phaseId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
   forbiddenPaths?: string[]
@@ -4501,7 +4504,10 @@ export const decisionSchema = z.object({
   object: z.literal('projects.decision'),
   id: z.string(),
   tenantId: z.string(),
-  runId: z.string(),
+  /** Null for a Decision owned by a Plan or phase. */
+  runId: z.string().nullable(),
+  planId: z.string().nullable().optional(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   title: z.string(),
   kind: z.enum(['decision', 'deviation', 'constraint', 'assumption']),
@@ -4523,9 +4529,16 @@ export type CreateDecisionInput = {
   decisionMarkdown: string
   rationaleMarkdown?: string
   stepId?: string | null
+  planId?: string | null
+  phaseId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   executionId?: string | null
 }
+/** Decision owned by a Plan or phase, with no Run (and so no step). */
+export type CreateScopedDecisionInput = Omit<
+  CreateDecisionInput,
+  'stepId' | 'planId' | 'phaseId'
+>
 export type UpdateDecisionInput = {
   title?: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
