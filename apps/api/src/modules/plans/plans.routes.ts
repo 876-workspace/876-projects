@@ -26,6 +26,16 @@ import {
   planIdParamsSchema,
   summariesQuerySchema,
 } from './plans.schemas.js'
+import {
+  phaseNoteCreateSchema,
+  phaseNotesQuerySchema,
+  planPhaseCreateSchema,
+  planPhaseIssuesSchema,
+  planPhaseParamsSchema,
+  planPhaseUpdateSchema,
+} from './plan-phases.schemas.js'
+import * as phases from './plan-phases.service.js'
+import { buildPhaseDocsDraft } from '../delivery/index.js'
 import * as service from './plans.service.js'
 import * as lineage from './lineage.service.js'
 import * as pageService from './plans.service.js'
@@ -219,6 +229,145 @@ export function createPlansRouter() {
           body.authorUserId,
           body.authorExecutionId
         )
+      )
+    }
+  )
+  const phaseGuards = [requireInternalKey, requireModules('delivery')]
+  const phasesUrl = (p: {
+    organizationId: string
+    projectId: string
+    planId: string
+  }) =>
+    `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plans/${p.planId}/phases`
+  router.get(
+    '/:planId/phases',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planParamsSchema.parse(req.params)
+      return sendProjectsList(
+        res,
+        await phases.listPhases(p.organizationId, p.projectId, p.planId),
+        phasesUrl(p)
+      )
+    }
+  )
+  router.post(
+    '/:planId/phases',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.createPhase(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          planPhaseCreateSchema.parse(req.body)
+        ),
+        201
+      )
+    }
+  )
+  router.get(
+    '/:planId/phases/:phaseId',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.retrievePhase(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId
+        )
+      )
+    }
+  )
+  router.patch(
+    '/:planId/phases/:phaseId',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.updatePhase(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          planPhaseUpdateSchema.parse(req.body)
+        )
+      )
+    }
+  )
+  router.put(
+    '/:planId/phases/:phaseId/issues',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.setPhaseIssues(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          planPhaseIssuesSchema.parse(req.body).issueIds
+        )
+      )
+    }
+  )
+  router.get(
+    '/:planId/phases/:phaseId/docs-draft',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await buildPhaseDocsDraft(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId
+        )
+      )
+    }
+  )
+  router.get(
+    '/:planId/phases/:phaseId/notes',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      const query = phaseNotesQuerySchema.parse(req.query)
+      return sendProjectsList(
+        res,
+        await phases.listNotes(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          query.limit
+        ),
+        `${phasesUrl(p)}/${p.phaseId}/notes`
+      )
+    }
+  )
+  router.post(
+    '/:planId/phases/:phaseId/notes',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.addNote(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          phaseNoteCreateSchema.parse(req.body)
+        ),
+        201
       )
     }
   )

@@ -2630,6 +2630,12 @@ export const developmentPolicyUpdateSchema = z
       .enum(['off', 'required'])
       .optional()
       .describe('Human sign-off requirement. Enforcement is future work.'),
+    decisionApproval: z
+      .enum(['agent', 'human'])
+      .optional()
+      .describe(
+        "Who may accept or reject Decisions. 'human' blocks agents from doing so."
+      ),
 
     childResultVisibility: z
       .enum(['status-only', 'summary', 'full-report'])
@@ -2998,6 +3004,15 @@ export const briefsCreateSchema = z
       .max(100000)
       .describe('Dispatchable brief body in Markdown.'),
     stepId: deliveryStepIdField('Step this brief implements.'),
+    phaseId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan phase this brief implements. The newest non-superseded brief of a phase is its current brief across Runs; revise by creating a new brief with predecessorBriefId and lineageKind replacement.'
+      ),
     status: deliveryStatusField(deliveryBriefStatuses, 'Initial brief status.'),
     scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
     forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
@@ -3071,14 +3086,30 @@ export const briefContextSchema = z
   })
   .strict()
 
+const decisionScopeMessage = 'Provide at least one of run, plan or phase.'
+const hasDecisionScope = (value: {
+  run?: string
+  plan?: string | null
+  phase?: string | null
+}) => Boolean(value.run || value.plan || value.phase)
+
 export const decisionsListSchema = z
   .object({
-    run: deliveryRunRef('The Run ID.'),
+    run: deliveryRunRef('The Run ID.').optional(),
+    plan: deliveryRunRef(
+      'The Plan ID; lists Decisions scoped to the Plan.'
+    ).optional(),
+    phase: deliveryRunRef(
+      'The Plan phase ID; lists Decisions scoped to the phase.'
+    ).optional(),
   })
   .strict()
+  .refine(hasDecisionScope, { message: decisionScopeMessage })
 export const decisionsCreateSchema = z
   .object({
-    run: deliveryRunRef('The Run ID.'),
+    run: deliveryRunRef(
+      'The Run ID. Omit for a Plan- or phase-scoped Decision.'
+    ).optional(),
     title: z.string().trim().min(1).max(300).describe('Decision title.'),
     kind: z
       .enum(['decision', 'deviation', 'constraint', 'assumption'])
@@ -3098,6 +3129,24 @@ export const decisionsCreateSchema = z
       .optional()
       .describe('Why this decision was made.'),
     stepId: deliveryStepIdField('Step this decision belongs to.'),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan this decision belongs to. With no run, the Decision is Plan-scoped.'
+      ),
+    phase: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan phase this decision belongs to. With no run, the Decision is phase-scoped.'
+      ),
     status: deliveryStatusField(
       deliveryDecisionStatuses,
       'Initial decision status.'
@@ -3105,6 +3154,7 @@ export const decisionsCreateSchema = z
     executionId: deliveryExecutionField,
   })
   .strict()
+  .refine(hasDecisionScope, { message: decisionScopeMessage })
 export const decisionsGetSchema = z
   .object({
     decision: deliveryRunRef('The implementation decision ID.'),

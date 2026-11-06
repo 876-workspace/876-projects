@@ -77,7 +77,7 @@ describe('ProjectRunsView', () => {
     )
 
     expect(
-      screen.getByText(/Run #42: Implement OAuth callback/)
+      screen.getByText(/AUTH-101 · Implement OAuth callback · attempt 42/)
     ).toBeInTheDocument()
     expect(screen.getAllByText('AUTH-101')[0]).toBeInTheDocument()
     expect(screen.getByText('Session')).toBeInTheDocument()
@@ -113,7 +113,7 @@ describe('ProjectRunsView', () => {
     )
 
     expect(screen.getByText(/Needs Attention/)).toBeInTheDocument()
-    expect(screen.getByText(/Run #43/)).toBeInTheDocument()
+    expect(screen.getByText(/AUTH-101 · Implement OAuth callback · attempt 43/)).toBeInTheDocument()
   })
 
   it('shows a notice when more Runs exist than are listed', () => {

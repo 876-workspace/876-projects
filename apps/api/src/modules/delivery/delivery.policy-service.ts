@@ -31,6 +31,7 @@ function serializePolicy(row: {
   docsTier1Gate?: boolean | null
   docsRigor?: string | null
   docsSignoffPolicy?: string | null
+  decisionApproval?: string | null
   reconciliationPolicy?: string | null
   developmentLinkPolicy?: string | null
   childResultVisibility: string
@@ -64,6 +65,7 @@ function serializePolicy(row: {
     docsTier1Gate: version === 1 ? false : (row.docsTier1Gate ?? false),
     docsRigor: row.docsRigor ?? 'lightweight',
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
+    decisionApproval: row.decisionApproval ?? 'agent',
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })

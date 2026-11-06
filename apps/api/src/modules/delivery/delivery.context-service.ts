@@ -59,6 +59,11 @@ import {
 import * as runTaskService from '../run-tasks/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
 import { z } from 'zod'
+import {
+  buildBriefPhaseContext,
+  formatPhaseSection,
+  type BriefPhaseContext,
+} from './delivery.phase-context.js'
 
 export type RunContextPayload = {
   object: 'projects.run-context'
@@ -107,6 +112,8 @@ export type BriefContextPayload = {
   dependencies: SerializedRunDependency[]
   criteria: SerializedAcceptanceCriterion[]
   checks: SerializedVerification[]
+  /** Present only when the Brief belongs to a Plan phase. */
+  phase?: BriefPhaseContext
   markdown: string
 }
 
@@ -607,6 +614,13 @@ export async function getBriefContext(
         result: predecessor.result,
       }
     : null
+  const phase = serializedBrief.phaseId
+    ? await buildBriefPhaseContext(tenant.id, {
+        phaseId: serializedBrief.phaseId,
+        runId: run.data.id,
+        briefId: briefRow.id,
+      })
+    : null
   const serializedSteps = steps.map(serializeRunStep)
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
@@ -687,7 +701,9 @@ export async function getBriefContext(
       dependencies: serializedDependencies,
       criteria: serializedCriteria,
       checks: briefChecks,
+      ...(phase ? { phase } : {}),
       markdown: [
+        phase ? formatPhaseSection(phase).slice(0, 6000) : '',
         predecessorReport
           ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}`
           : '',

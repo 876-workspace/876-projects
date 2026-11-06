@@ -72,6 +72,8 @@ model Issue {
   developmentLinks WorkItemDevelopmentLink[]
   runs Run[]
   runTasks RunTask[]
+  planPhaseLinks PlanPhaseIssue[]
+  phaseNotes PhaseNote[]
   acceptanceCriteria IssueAcceptanceCriterion[]
   sections           IssueSection[]
   triage             IssueTriage?

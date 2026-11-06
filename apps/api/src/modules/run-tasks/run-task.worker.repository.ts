@@ -17,6 +17,6 @@ export function resolveWorkerTask(
       assignedExecutionId: parentExecutionId,
       assignee: { tenantId, runId, role: 'orchestrator', finishedAt: null },
     },
-    select: { id: true, issueId: true },
+    select: { id: true, issueId: true, title: true },
   })
 }

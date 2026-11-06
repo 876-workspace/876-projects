@@ -3053,10 +3053,15 @@ export async function handleDecisionsList(
 ): Promise<ToolResult> {
   const parsed = decisionsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.decisions.list(
-    config.organizationId,
-    parsed.data.run
-  )
+  const { run, plan, phase } = parsed.data
+  const result = run
+    ? await client.delivery.decisions.list(config.organizationId, run)
+    : phase
+      ? await client.delivery.phases.decisions.list(
+          config.organizationId,
+          phase
+        )
+      : await client.delivery.planDecisions.list(config.organizationId, plan!)
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatDecisionList(result.data), {
     decisions: result.data.data,
@@ -3072,16 +3077,36 @@ export async function handleDecisionsCreate(
 ): Promise<ToolResult> {
   const parsed = decisionsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { run, ...input } = parsed.data
+  const { run, plan, phase, stepId, ...input } = parsed.data
   const decisionAuthz = requireWriteCapability(config, 'decision.propose', {
     runId: run,
   })
   if (decisionAuthz) return decisionAuthz
-  const result = await client.delivery.decisions.create(
-    config.organizationId,
-    run,
-    input
-  )
+  if (!run && stepId)
+    return toolError(
+      'projects/invalid-request',
+      'stepId requires a run; Plan- and phase-scoped decisions have no step.'
+    )
+  // Without a run the Decision belongs to the phase (which implies its Plan)
+  // or, failing that, to the Plan.
+  const result = run
+    ? await client.delivery.decisions.create(config.organizationId, run, {
+        ...input,
+        ...(stepId !== undefined ? { stepId } : {}),
+        planId: plan,
+        phaseId: phase,
+      })
+    : phase
+      ? await client.delivery.phases.decisions.create(
+          config.organizationId,
+          phase,
+          input
+        )
+      : await client.delivery.planDecisions.create(
+          config.organizationId,
+          plan!,
+          input
+        )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatDecision(result.data), {
     decision: result.data,

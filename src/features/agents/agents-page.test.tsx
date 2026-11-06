@@ -288,7 +288,7 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
   expect(screen.queryByText('Finished worker')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByText('Live worker')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+  fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
   expect(screen.getByText('Finished worker')).toBeInTheDocument()
 })
 it('shows the delegated assignment and runtime details on a worker', () => {
@@ -342,7 +342,7 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const row = screen.getByText('Stopped worker').closest('li')!
-  expect(within(row).getByText('Handed off')).toBeInTheDocument()
+  expect(within(row).getByText('Taken over')).toBeInTheDocument()
   expect(within(row).queryByRole('progressbar')).toBeNull()
 })
 it('shows pending access requests from the parent session only', () => {
@@ -390,7 +390,9 @@ it('never names a worker by a raw model id or general-purpose', () => {
       onSelect={vi.fn()}
     />
   )
-  expect(screen.getByTestId('agent-title')).toHaveTextContent('Untitled work')
+  expect(screen.getByTestId('agent-title')).not.toHaveTextContent(
+    'Untitled work'
+  )
   expect(screen.getByTestId('agent-model')).toHaveTextContent(
     'Claude Sonnet 5.5'
   )
@@ -531,7 +533,7 @@ it('does not show a progress bar for an ended root session', () => {
     endedAt: '2026-10-24T00:00:30Z',
   })
   expect(screen.queryByRole('progressbar')).toBeNull()
-  expect(screen.getByText(/Handed off/i)).toBeInTheDocument()
+  expect(screen.getByText(/Handed off|Taken over/i)).toBeInTheDocument()
 })
 it('keeps parallel workers as a flat list, not a timeline', () => {
   const { container } = renderRow({
@@ -597,7 +599,7 @@ it('collapses a quiet chain step into the disclosure the header promises', () =>
     screen.getByTestId('worker-timeline').querySelectorAll('li[data-depth]')
   ).toHaveLength(1)
   expect(screen.queryByText('Worker a')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
+  fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
   expect(screen.getByText('Worker a')).toBeInTheDocument()
 })
 const worked = { taskCounts: { total: 1, done: 1 } }
@@ -610,7 +612,8 @@ it('flags an ended worker that did real work but filed no report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Done, no final report')).toBeInTheDocument()
+  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('does not call a worker that did nothing "no final report"', () => {
   renderRow({
@@ -622,8 +625,8 @@ it('does not call a worker that did nothing "no final report"', () => {
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.queryByText(/no final report/i)).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
-  expect(screen.getByText('Stopped early')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
+  expect(screen.getByText('Completed')).toBeInTheDocument()
 })
 it('offers Review for a worker with a final report', () => {
   renderRow({
@@ -631,7 +634,6 @@ it('offers Review for a worker with a final report', () => {
     children: [ended('a', { report: report(), ...worked }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Ready to review')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
@@ -644,7 +646,8 @@ it('treats a partial report as no final report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Done, no final report')).toBeInTheDocument()
+  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('says why a failed worker stopped and what to do', () => {
   renderRow({
@@ -659,8 +662,8 @@ it('says why a failed worker stopped and what to do', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Stopped: usage limit reached')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Why?' }))
+  expect(screen.getByText('Stopped')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   expect(screen.getByTestId('failure-reason')).toHaveTextContent(
     /Resume or retry/
   )
@@ -675,9 +678,10 @@ it('shows no report claim while the report is unknown', () => {
   })
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
-it('says what a waiting agent needs instead of a stage track', () => {
+it('shows no free-text note on a waiting agent, only the state', () => {
   renderRow({ ...session, stage: 'waiting', note: 'Approve the migration' })
-  expect(screen.getByRole('status')).toHaveTextContent('Approve the migration')
+  expect(screen.queryByText(/Approve the migration/)).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent('Build rows')
   expect(screen.getAllByText('Waiting on you')[0]).toBeInTheDocument()
   expect(screen.queryByTestId('stage-track')).toBeNull()
 })

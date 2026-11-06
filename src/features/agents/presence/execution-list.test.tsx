@@ -129,7 +129,7 @@ describe('WorkerRow expansion', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Stage: Verifying')).toBeInTheDocument()
+    expect(screen.queryByText(/Stage:/)).toBeNull()
     expect(screen.getByText('Now: Editing the card')).toBeInTheDocument()
     expect(screen.getByText('Write tests')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open session' }))
@@ -183,6 +183,7 @@ describe('LiveWorkers grouping, counts and order', () => {
       live: false,
       outcome: 'failed' as const,
       endReason: { reason: 'usage-limit' as const, detail: 'Quota hit' },
+      changedPathCount: 2,
       finishedAt: 10,
     }
     const done = {
@@ -230,7 +231,7 @@ describe('LiveWorkers grouping, counts and order', () => {
 })
 
 describe('EarlierAgents disclosure and expansion', () => {
-  it('collapses stopped early and superseded rows into one disclosure and expands in place', () => {
+  it('collapses failed launches and superseded rows into one disclosure and expands in place', () => {
     const stopped = {
       ...worker(1),
       id: 'w-stopped',
@@ -260,7 +261,7 @@ describe('EarlierAgents disclosure and expansion', () => {
     )
 
     const disclosure = screen.getByRole('button', {
-      name: /2 earlier or stopped/i,
+      name: /1 launch failed · 1 earlier attempt/i,
     })
     expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     expect(disclosure).toHaveClass('min-h-11')
@@ -268,8 +269,11 @@ describe('EarlierAgents disclosure and expansion', () => {
     // Clicking expands in place
     fireEvent.click(disclosure)
     expect(disclosure).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Stopped worker')).toBeInTheDocument()
+    // A failed launch is one compact line, not a card.
+    expect(screen.getByTestId('launch-failure')).toBeInTheDocument()
+    expect(screen.queryByText('Stopped worker')).toBeNull()
     expect(screen.getByText('Replaced worker')).toBeInTheDocument()
+    expect(screen.getByText('Taken over')).toBeInTheDocument()
   })
 })
 
@@ -287,11 +291,12 @@ describe('WorkerRow failure reason tap target', () => {
         detail: 'Exceeded model quota',
       },
       finishedAt: 10,
+      changedPathCount: 3,
     }
 
     render(<WorkerRow execution={failedWorker} depth={1} now={100} />)
 
-    const whyBtn = screen.getByRole('button', { name: 'Why?' })
+    const whyBtn = screen.getByRole('button', { name: 'Details' })
     expect(whyBtn).toHaveClass('min-h-11')
     expect(whyBtn).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('failure-reason')).toBeNull()
@@ -299,7 +304,8 @@ describe('WorkerRow failure reason tap target', () => {
     fireEvent.click(whyBtn)
     expect(whyBtn).toHaveAttribute('aria-expanded', 'true')
     const failureSection = screen.getByTestId('failure-reason')
-    expect(failureSection).toHaveTextContent('Exceeded model quota')
+    expect(screen.getByText('Stopped')).toBeInTheDocument()
+    expect(failureSection).toHaveTextContent('Usage limit reached.')
     expect(failureSection).toHaveTextContent(/Resume or retry/i)
   })
 })

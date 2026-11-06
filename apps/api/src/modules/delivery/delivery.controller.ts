@@ -1,3 +1,7 @@
+import {
+  decisionInboxQuerySchema,
+  listProjectDecisions as listProjectDecisionsService,
+} from './delivery.decision-inbox.js'
 import type { Request, Response } from 'express'
 import { isOperatorRead } from '../../http/authority.js'
 import { z } from 'zod'
@@ -35,6 +39,8 @@ import {
 import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
+import * as phaseService from './delivery.phase-service.js'
+import * as workContextService from './delivery.work-context-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
 import {
@@ -56,6 +62,13 @@ import {
   createCheckBodySchema,
   createCriterionBodySchema,
   createDecisionBodySchema,
+  createScopedDecisionBodySchema,
+  phaseBriefsQuerySchema,
+  workContextQuerySchema,
+  orgParamsSchema,
+  claimCoordinatorBodySchema,
+  phaseParamsSchema,
+  planDecisionParamsSchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -102,6 +115,7 @@ import {
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+import { isAgentCaller } from './delivery.decision-approval.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -672,6 +686,20 @@ export async function deleteDependency(req: Request, res: Response) {
   )
 }
 
+export async function listProjectDecisions(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  const query = decisionInboxQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await listProjectDecisionsService(
+      params.organizationId,
+      params.projectId,
+      query
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/projects/${params.projectId}/decisions`
+  )
+}
+
 export async function listDecisions(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
   return sendProjectsList(
@@ -681,6 +709,9 @@ export async function listDecisions(req: Request, res: Response) {
   )
 }
 
+const agentCaller = (req: Request, res: Response) =>
+  isAgentCaller((name) => req.header(name), res.locals)
+
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -688,7 +719,95 @@ export async function createDecision(req: Request, res: Response) {
     await planService.createDecision(
       params.organizationId,
       params.runId,
-      createDecisionBodySchema.parse(req.body)
+      createDecisionBodySchema.parse(req.body),
+      { agentCaller: agentCaller(req, res) }
+    ),
+    201
+  )
+}
+
+export async function listPlanDecisions(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await phaseService.listScopedDecisions(params.organizationId, {
+      planId: params.planId,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/plans/${params.planId}/decisions`
+  )
+}
+
+export async function createPlanDecision(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await phaseService.createScopedDecision(
+      params.organizationId,
+      { planId: params.planId },
+      createScopedDecisionBodySchema.parse(req.body),
+      { agentCaller: agentCaller(req, res) }
+    ),
+    201
+  )
+}
+
+export async function listPhaseDecisions(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await phaseService.listScopedDecisions(params.organizationId, {
+      phaseId: params.phaseId,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/decisions`
+  )
+}
+
+export async function createPhaseDecision(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await phaseService.createScopedDecision(
+      params.organizationId,
+      { phaseId: params.phaseId },
+      createScopedDecisionBodySchema.parse(req.body),
+      { agentCaller: agentCaller(req, res) }
+    ),
+    201
+  )
+}
+
+export async function listPhaseBriefs(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  const query = phaseBriefsQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await phaseService.listPhaseBriefs(params.organizationId, params.phaseId, {
+      current: query.current,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/briefs`
+  )
+}
+
+export async function getWorkContext(req: Request, res: Response) {
+  const params = orgParamsSchema.parse(req.params)
+  const query = workContextQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await workContextService.getWorkContext(
+      params.organizationId,
+      query.phaseId ? { phaseId: query.phaseId } : { planId: query.planId! }
+    )
+  )
+}
+
+export async function claimPlanCoordinator(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await workContextService.claimPlanCoordinator(
+      params.organizationId,
+      params.planId,
+      claimCoordinatorBodySchema.parse(req.body)
     ),
     201
   )
@@ -709,7 +828,8 @@ export async function updateDecision(req: Request, res: Response) {
     await planService.updateDecision(
       params.organizationId,
       params.decisionId,
-      updateDecisionBodySchema.parse(req.body)
+      updateDecisionBodySchema.parse(req.body),
+      { agentCaller: agentCaller(req, res) }
     )
   )
 }

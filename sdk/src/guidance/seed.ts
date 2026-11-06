@@ -27,7 +27,7 @@ Solo: start a session for code changes or release delivery on a tracked project.
 Orchestration: use the existing session and session_update(role="orchestrator"). ${ORCHESTRATOR_INSTRUCTIONS}
 Each delegated unit ends with a written Execution Report describing work performed, results, verification evidence, changed paths, limitations and handoff needs, including failures. Call execution_report_submit(execution=child session id, bodyMarkdown=report, status="final", result="completed"|"partial"|"failed") before session_end. Describe cancellation or handoff in the report and select the matching session_end outcome. Use a stable sourceRef for retries. Session ids are Execution ids; the existing report record attaches to that Execution and its Run. A session_end summary alone is not the written report.
 Workers with Projects access update, report and end their assigned session themselves. When a worker is denied an issue, it calls access_request with issue, capability and reason, and continues independent work while waiting. Without access, return the complete written report plus outcome/changed-paths/summary trailer; the orchestrator saves the report against that child id and ends it. Do not share privileged credentials with another harness. Deeper delegation uses the immediate parent session id and the same process.
-Inspect sessions_list(root=main session id, state="all") for the session tree and execution_reports_list(executionId=session id), then execution_report_get(report=report id) for reports. Aggregate results on the main session. A requested release or orchestration report belongs there via execution_report_submit, never issue_create, issue_comment or Docs. Complete the assigned issue only when its work is complete. Before finishing, run docs_check then docs_write once over the paths of code you changed; keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers write docs only when their brief requests it. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
+Inspect sessions_list(root=main session id, state="all") for the session tree and execution_reports_list(executionId=session id), then execution_report_get(report=report id) for reports. Aggregate results on the main session. A requested release or orchestration report belongs there via execution_report_submit, never issue_create, issue_comment or Docs. Complete the assigned issue only when its work is complete. Docs are a normal finishing step: before closing tracked implementation, run docs_check then docs_write over the paths of code you changed, or record a no-impact reason; keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the Execution Report (pages updated, or no impact plus a reason) and write docs when their brief asks or the change alters documented behaviour. Project preferences from guidance_resolve (kind preference; project scope overrides organization scope) override these defaults, for example phase naming. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
   },
   {
     slug: 'projects/planning-exhibits',
@@ -128,6 +128,18 @@ const cards = [
   },
 ]
 
+const preferences = [
+  {
+    slug: 'preferences/phase-naming',
+    name: 'Phase naming',
+    summary: 'Name plan phases "Phase 1", "Phase 2", and so on.',
+    rules: [
+      'Display names for phases are "Phase 1", "Phase 2", …',
+      'Never use M1, A1 or similar identifiers as display names.',
+    ],
+  },
+]
+
 export const systemGuidanceSeed = [
   ...guides.map((guide) => ({
     artifact: guidanceArtifactInputSchema.parse({
@@ -159,6 +171,22 @@ export const systemGuidanceSeed = [
       enforcement: 'optional',
       applicability: guidanceApplicabilitySchema.parse({}),
       changeSummary: 'Publish contextual guidance card',
+    }),
+  })),
+  ...preferences.map((preference) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: preference.slug,
+      name: preference.name,
+      description: preference.summary,
+      kind: 'preference',
+      scopeType: 'organization',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: [preference.summary, ...preference.rules].join('\n\n'),
+      card: { summary: preference.summary, rules: preference.rules },
+      enforcement: 'recommended',
+      applicability: guidanceApplicabilitySchema.parse({}),
+      changeSummary: 'Publish organization default preference',
     }),
   })),
 ]

@@ -32,3 +32,13 @@ export async function updatePolicy(
     data,
   })
 }
+
+export async function retrieveDecisionApproval(
+  projectId: string
+): Promise<string | null> {
+  const row = await prisma.projectDevelopmentPolicy.findUnique({
+    where: { projectId },
+    select: { decisionApproval: true },
+  })
+  return row?.decisionApproval ?? null
+}

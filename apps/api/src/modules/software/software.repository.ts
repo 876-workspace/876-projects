@@ -323,7 +323,11 @@ export async function subjectBelongsToProject(
     case 'decision':
       return Boolean(
         await prisma.decision.findFirst({
-          where: { id: subjectId, tenantId, run: { projectId } },
+          where: {
+            id: subjectId,
+            tenantId,
+            OR: [{ run: { projectId } }, { plan: { projectId } }],
+          },
           select: { id: true },
         })
       )

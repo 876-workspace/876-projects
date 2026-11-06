@@ -247,6 +247,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'authorize args.run against the run grant',
     MINIMAL_PROFILES
   ),
+  phase_note_add: workerWriteUnscoped(
+    'delivery.self.create',
+    'append-only handoff note on a plan phase; mutates no existing record'
+  ),
   verification_create: workerWrite(
     'verification.self.create',
     'authorize args.run and require args.executionId to equal the caller',
@@ -293,6 +297,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_artifact_get: orchestratorRead('documentation.read'),
   plan_artifact_resolve: orchestratorRead('documentation.read'),
   plan_feedback_list: orchestratorRead('documentation.read'),
+  plan_phases_list: orchestratorRead('documentation.read'),
+  // Workers read phase notes to pick up where another agent stopped.
+  phase_notes_list: read('run.read'),
+  // Computed draft for docs; stores nothing.
+  phase_docs_draft: read('run.read'),
+  work_context_get: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -369,6 +379,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_artifact_upload: orchestratorWrite('documentation.manage'),
   plan_artifact_publish: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
+  plan_phase_create: orchestratorWrite('documentation.manage'),
+  plan_phase_update: orchestratorWrite('documentation.manage'),
+  plan_coordinator_claim: orchestratorWrite(
+    'documentation.manage',
+    'Plan coordinator'
+  ),
   plan_supersede: orchestratorWrite('documentation.manage'),
 
   runs_create: orchestratorWrite('run.create'),
@@ -429,6 +445,9 @@ export function workerPolicyTools(): string[] {
     'execution_report_get',
     'guidance_resolve',
     'guidance_get',
+    'phase_note_add',
+    'phase_notes_list',
+    'phase_docs_draft',
   ]
 }
 

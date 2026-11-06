@@ -39,9 +39,11 @@ import {
   handleAiCatalogRuntimeOptionsGet,
   handleBriefContext,
   handleBriefsCreate,
+  handleBriefsUpdate,
   handleDelegationTokenCreate,
   handleRunContext,
   handleDecisionsCreate,
+  handleDecisionsUpdate,
   handleRunHandoff,
   handleRunsComplete,
   handleRunsCreate,
@@ -601,6 +603,43 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('schema-brief')
   })
 
+  it('briefs_create and briefs_update show scope overlap warnings', async () => {
+    const withWarnings = {
+      ...mockBrief,
+      warnings: [
+        {
+          briefId: 'impbrf_9',
+          briefKey: 'other',
+          title: 'Other brief',
+          phaseNumber: 2,
+          paths: ['apps/api/src/a.ts'],
+        },
+      ],
+    }
+    vi.spyOn(client.delivery.briefs, 'create').mockResolvedValueOnce({
+      data: withWarnings,
+      error: null,
+    })
+    vi.spyOn(client.delivery.briefs, 'update').mockResolvedValueOnce({
+      data: withWarnings,
+      error: null,
+    })
+    const created = await handleBriefsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'schema-brief',
+      title: 'Schema brief',
+      bodyMarkdown: 'Write it.',
+    })
+    expect(textOf(created)).toContain(
+      "Warning: scope overlaps Phase 2 brief 'Other brief' on apps/api/src/a.ts"
+    )
+    const updated = await handleBriefsUpdate(client, config, {
+      brief: 'impbrf_1',
+      title: 'Renamed',
+    })
+    expect(textOf(updated)).toContain('Warning: scope overlaps')
+  })
+
   it('briefs_create passes objective through to the delivery client', async () => {
     const createSpy = vi
       .spyOn(client.delivery.briefs, 'create')
@@ -716,6 +755,24 @@ describe('delivery handlers', () => {
       decisionMarkdown: 'Unix seconds as BigInt.',
     })
     expect(textOf(result)).toContain('Use BigInt timestamps')
+  })
+
+  it('decisions_update surfaces the human-approval policy error', async () => {
+    vi.spyOn(client.delivery.decisions, 'update').mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/decision-approval-required',
+        message: 'This project requires a person to approve decisions.',
+      },
+    } as never)
+    const result = await handleDecisionsUpdate(client, config, {
+      decision: 'impdec_1',
+      status: 'accepted',
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(
+      'This project requires a person to approve decisions.'
+    )
   })
 
   it('execution_create records the execution', async () => {

@@ -36,3 +36,9 @@ export {
   type PlanHistoryItem,
   type ServiceResult,
 } from './plans.service.js'
+export {
+  buildEndCheckpoint,
+  recordEndCheckpoint,
+  recordEndCheckpointSafely,
+} from './plan-phases.checkpoint.js'
+export { resolvePhase } from './plan-phases.service.js'

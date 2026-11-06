@@ -306,6 +306,7 @@ model Brief {
   id                    String   @id
   tenantId              String   @map("tenant_id")
   runId                 String   @map("run_id")
+  phaseId               String?  @map("phase_id")
   stepId                String?  @map("step_id")
   key                   String
   title                 String
@@ -329,6 +330,7 @@ model Brief {
   tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run             Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
   step            RunStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  phase           PlanPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
   authorExecution Execution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
   predecessor     Brief?         @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
   successors      Brief[]        @relation("BriefLineage")
@@ -337,6 +339,7 @@ model Brief {
 
   @@unique([runId, key])
   @@index([tenantId, runId])
+  @@index([tenantId, phaseId, createdAt])
   @@index([tenantId, authorExecutionId])
   @@index([tenantId, predecessorBriefId])
   @@map("projects_briefs")
@@ -363,7 +366,9 @@ model RunDependency {
 model Decision {
   id                   String  @id
   tenantId             String  @map("tenant_id")
-  runId                String  @map("run_id")
+  runId                String? @map("run_id")
+  planId               String? @map("plan_id")
+  phaseId              String? @map("phase_id")
   stepId               String? @map("step_id")
   title                String
   kind                 String  @default("decision")
@@ -377,12 +382,16 @@ model Decision {
   updatedAt            BigInt  @map("updated_at")
 
   tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run          Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run          Run?       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  plan         Plan?      @relation(fields: [planId], references: [id], onDelete: SetNull)
+  phase        PlanPhase? @relation(fields: [phaseId], references: [id], onDelete: SetNull)
   step         RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
   supersededBy Decision?  @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
   supersedes   Decision[] @relation("DecisionSupersede")
 
   @@index([tenantId, runId])
+  @@index([tenantId, planId])
+  @@index([tenantId, phaseId])
   @@map("projects_decisions")
 }
 
@@ -843,6 +852,7 @@ model ProjectDevelopmentPolicy {
   transcriptRetentionDays   Int?    @default(30) @map("transcript_retention_days")
   traceRetentionDays        Int?    @default(30) @map("trace_retention_days")
   captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
+  decisionApproval          String  @default("agent") @map("decision_approval")
   workItemRoles             Json    @default("{}") @map("work_item_roles")
   createdAt                 BigInt  @map("created_at")
   updatedAt                 BigInt  @map("updated_at")

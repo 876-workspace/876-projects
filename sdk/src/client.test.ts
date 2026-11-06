@@ -397,13 +397,12 @@ describe('client / runtime', () => {
       credential: failingCredential().credential,
     })
     const result = await client.tenants.retrieve('org_1')
-    expect(result).toEqual({
-      data: null,
-      error: {
-        code: 'projects/not-configured',
-        message: 'The Projects client is not configured.',
-      },
-    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/not-configured' })
+    // The message names the credential failure so outages are diagnosable.
+    expect(result.error?.message).toMatch(
+      /^The Projects client is not configured\. Credential failure: /
+    )
   })
 
   it('tenants.ensure sends POST /v1/tenants/ensure with organizationId in body', async () => {

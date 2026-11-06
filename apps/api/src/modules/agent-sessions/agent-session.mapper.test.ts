@@ -144,3 +144,42 @@ describe('mapSession endReason', () => {
     expect(detail.length).toBeLessThanOrEqual(140)
   })
 })
+
+describe('launchFailed', () => {
+  const ended = { finishedAt: 5n, sessionOutcome: 'failed' }
+  it('flags an ended session that never reached the server', () => {
+    const mapped = mapSession(
+      row({ ...ended, terminationReason: 'startup-timeout' }),
+      'root'
+    )
+    expect(mapped.launchFailed).toBe(true)
+    expect(mapped.endReason?.reason).toBe('startup-timeout')
+  })
+  it('flags a startup usage limit even after the connect touch', () => {
+    const mapped = mapSession(
+      row({
+        ...ended,
+        lastServerActivityAt: 2n,
+        terminationReason: 'usage-limit',
+      }),
+      'root'
+    )
+    expect(mapped.launchFailed).toBe(true)
+  })
+  it('does not flag real work, completed or running sessions', () => {
+    const worked = row({
+      ...ended,
+      lastServerActivityAt: 2n,
+      terminationReason: 'crashed',
+      assignedTasks: [
+        { id: 'k', title: 'T', status: 'pending', position: 0, issueId: 'i0' },
+      ],
+    })
+    expect(mapSession(worked, 'root').launchFailed).toBe(false)
+    expect(
+      mapSession(row({ finishedAt: 5n, sessionOutcome: 'completed' }), 'root')
+        .launchFailed
+    ).toBe(false)
+    expect(mapSession(row({}), 'root').launchFailed).toBe(false)
+  })
+})

@@ -274,6 +274,7 @@ export const prepareDelegationBodySchema = z.strictObject({
   briefId: z.string().trim().min(1),
   issueId: z.string().trim().min(1),
   sourceRef: z.string().trim().min(1).max(300),
+  sessionTitle: z.string().trim().min(1).max(200).optional(),
   role: executionRoleSchema,
   harness: z.string().trim().min(1).max(100),
   model: z.string().trim().min(1).max(200).optional(),
@@ -538,6 +539,7 @@ export const updateDevelopmentPolicyBodySchema = z
     docsTier1Gate: z.boolean().optional(),
     docsRigor: z.enum(['lightweight', 'standard', 'regulated']).optional(),
     docsSignoffPolicy: z.enum(['off', 'required']).optional(),
+    decisionApproval: z.enum(['agent', 'human']).optional(),
     reconciliationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     developmentLinkPolicy: z
       .enum(['off', 'when-known', 'required-for-health'])
@@ -699,6 +701,8 @@ export const createBriefBodySchema = z.strictObject({
     .optional(),
   continuationReason: z.string().trim().max(1000).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
+  /** Plan phase this Brief implements; survives across Runs. */
+  phaseId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
   forbiddenPaths: z
@@ -759,8 +763,52 @@ export const createDecisionBodySchema = z.strictObject({
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
+  planId: z.string().trim().min(1).nullable().optional(),
+  phaseId: z.string().trim().min(1).nullable().optional(),
   status: decisionStatusSchema.optional(),
   ...executionIdField,
+})
+
+/** Plan- or phase-scoped Decision: no Run, so no step. */
+export const createScopedDecisionBodySchema = createDecisionBodySchema.omit({
+  stepId: true,
+  planId: true,
+  phaseId: true,
+})
+
+export const planDecisionParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  planId: z.string().trim().min(1),
+})
+
+export const phaseParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  phaseId: z.string().trim().min(1),
+})
+
+export const workContextQuerySchema = z
+  .strictObject({
+    planId: z.string().trim().min(1).optional(),
+    phaseId: z.string().trim().min(1).optional(),
+  })
+  .refine((query) => Boolean(query.planId) !== Boolean(query.phaseId), {
+    message: 'Provide exactly one of planId or phaseId.',
+  })
+
+export const orgParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+})
+
+export const claimCoordinatorBodySchema = z.strictObject({
+  executionId: z.string().trim().min(1),
+  reason: z.string().trim().min(1).max(500),
+})
+
+export const phaseBriefsQuerySchema = z.strictObject({
+  current: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
 
 export const updateDecisionBodySchema = z
@@ -774,6 +822,8 @@ export const updateDecisionBodySchema = z
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
+    /** Short note from a person accepting or rejecting; appended to the rationale. */
+    reviewNote: z.string().trim().max(500).optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -789,6 +839,8 @@ export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
   issueId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+  /** Display title; the server falls back to Brief, Task, then Issue title. */
+  sessionTitle: z.string().trim().min(1).max(200).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
@@ -947,6 +999,10 @@ export type CreateBriefBody = z.infer<typeof createBriefBodySchema>
 export type UpdateBriefBody = z.infer<typeof updateBriefBodySchema>
 export type CreateDependencyBody = z.infer<typeof createDependencyBodySchema>
 export type CreateDecisionBody = z.infer<typeof createDecisionBodySchema>
+export type CreateScopedDecisionBody = z.infer<
+  typeof createScopedDecisionBodySchema
+>
+export type ClaimCoordinatorBody = z.infer<typeof claimCoordinatorBodySchema>
 export type UpdateDecisionBody = z.infer<typeof updateDecisionBodySchema>
 export type IssueDelegationTokenBody = z.infer<
   typeof issueDelegationTokenBodySchema

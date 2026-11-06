@@ -45,9 +45,12 @@ const success = {
   data: { [SERVICE_TOKEN_HEADER]: 'signed-token' },
   error: null,
 }
-const failure = (code: string) => ({
+const failure = (code: string, cause?: string) => ({
   data: null,
-  error: toAppError(getError(code)),
+  error: expect.objectContaining({
+    ...toAppError(getError(code)),
+    ...(cause === undefined ? {} : { details: { cause } }),
+  }),
 })
 
 describe('createServiceCredential', () => {
@@ -291,8 +294,29 @@ describe('createServiceCredential', () => {
     const s = setup()
     s.fetch.mockImplementation(async () => new Response('', { status: 503 }))
     expect(await s.client.headersFor('billing')).toEqual(
-      failure('service-auth/unavailable')
+      failure(
+        'service-auth/unavailable',
+        'token exchange failed with status 503'
+      )
     )
+  })
+  it('names a sanitized cause and never leaks the secret key', async () => {
+    const s = setup()
+    s.fetch.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ error: 'usage_exceeded' }), {
+          status: 503,
+        })
+    )
+    const result = await s.client.headersFor('billing')
+    expect(result).toEqual(
+      failure(
+        'service-auth/unavailable',
+        'token exchange failed with status 503'
+      )
+    )
+    expect(JSON.stringify(result)).not.toContain(s.secretKey)
+    expect(JSON.stringify(result)).not.toContain('usage_exceeded')
   })
   it('rejects malformed JSON', async () => {
     const s = setup()

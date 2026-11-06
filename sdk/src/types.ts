@@ -1,4 +1,12 @@
 export * from './types/agent-sessions.js'
+import {
+  briefPhaseContextSchema,
+  briefScopeOverlapSchema,
+} from './work-context.js'
+export {
+  briefScopeOverlapSchema,
+  type BriefScopeOverlap,
+} from './work-context.js'
 import { initiativeSummarySchema } from './initiatives.js'
 import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
@@ -4228,6 +4236,7 @@ export const runSchema = z.object({
       issueLifecycleReason: z.string().nullable(),
       previousIssueState: z.string().nullable(),
       finalIssueState: z.string().nullable(),
+      warnings: z.array(z.string()).optional(),
     })
     .optional(),
   lifecycleCapabilities: z
@@ -4612,6 +4621,7 @@ export const briefSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   runId: z.string(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   key: z.string(),
   title: z.string(),
@@ -4636,6 +4646,8 @@ export const briefSchema = z.object({
   position: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Advisory scope overlaps; only returned by create and update. */
+  warnings: z.array(briefScopeOverlapSchema).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
@@ -4650,6 +4662,8 @@ export type CreateBriefInput = {
   lineageKind?: 'continuation' | 'follow-up' | 'replacement' | null
   continuationReason?: string | null
   stepId?: string | null
+  /** Plan phase this Brief implements; survives across Runs. */
+  phaseId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
   forbiddenPaths?: string[]
@@ -4697,7 +4711,10 @@ export const decisionSchema = z.object({
   object: z.literal('projects.decision'),
   id: z.string(),
   tenantId: z.string(),
-  runId: z.string(),
+  /** Null for a Decision owned by a Plan or phase. */
+  runId: z.string().nullable(),
+  planId: z.string().nullable().optional(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   title: z.string(),
   kind: z.enum(['decision', 'deviation', 'constraint', 'assumption']),
@@ -4713,15 +4730,45 @@ export const decisionSchema = z.object({
 export type Decision = z.infer<typeof decisionSchema>
 export const decisionListSchema = createListSchema(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
+export const decisionInboxItemSchema = decisionSchema.extend({
+  scope: z.object({
+    kind: z.enum(['plan', 'phase', 'run']),
+    /** Plan title, "Phase N · title", or the Issue key of the Run. */
+    label: z.string(),
+    runId: z.string().nullable(),
+    planId: z.string().nullable(),
+    phaseId: z.string().nullable(),
+  }),
+  author: z.object({
+    kind: z.enum(['execution', 'user']),
+    label: z.string(),
+    executionId: z.string().nullable(),
+    harnessKey: z.string().nullable(),
+  }),
+})
+export type DecisionInboxItem = z.infer<typeof decisionInboxItemSchema>
+export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
+export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
+export type ListProjectDecisionsInput = {
+  /** Defaults to `['proposed']`. */
+  status?: z.infer<typeof decisionStatusSchema>[]
+}
 export type CreateDecisionInput = {
   title: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown: string
   rationaleMarkdown?: string
   stepId?: string | null
+  planId?: string | null
+  phaseId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   executionId?: string | null
 }
+/** Decision owned by a Plan or phase, with no Run (and so no step). */
+export type CreateScopedDecisionInput = Omit<
+  CreateDecisionInput,
+  'stepId' | 'planId' | 'phaseId'
+>
 export type UpdateDecisionInput = {
   title?: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
@@ -4730,6 +4777,8 @@ export type UpdateDecisionInput = {
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
+  /** Short note from a person accepting or rejecting. */
+  reviewNote?: string
   executionId?: string | null
 }
 
@@ -4874,6 +4923,7 @@ export type PrepareDelegationInput = {
   briefId: string
   issueId: string
   sourceRef: string
+  sessionTitle?: string
   role: z.infer<typeof executionRoleSchema>
   harness: string
   model?: string
@@ -4944,6 +4994,8 @@ export type DispatchAttempt = z.infer<typeof dispatchAttemptSchema>
 export type DispatchProfile = z.infer<typeof dispatchProfileSchema>
 export type DispatchSpec = z.infer<typeof dispatchSpecSchema>
 export type CreateExecutionInput = {
+  /** Display title; the server falls back to Brief, Task, then Issue title. */
+  sessionTitle?: string | null
   taskId?: string | null
   issueId?: string | null
   sourceRef?: string | null
@@ -5122,6 +5174,7 @@ export const developmentTrackingPolicySchema = z.object({
     .enum(['lightweight', 'standard', 'regulated'])
     .default('lightweight'),
   docsSignoffPolicy: z.enum(['off', 'required']).default('off'),
+  decisionApproval: z.enum(['agent', 'human']).default('agent'),
   reconciliationPolicy: z
     .enum(['off', 'recommended', 'required'])
     .default('recommended'),
@@ -5167,6 +5220,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'docsImpactPolicy'
   | 'reconciliationPolicy'
   | 'developmentLinkPolicy'
+  | 'decisionApproval'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
   | 'captureMainAgent'
@@ -5509,6 +5563,7 @@ export const briefContextSchema = z.object({
   dependencies: z.array(runDependencySchema),
   criteria: z.array(acceptanceCriterionSchema),
   checks: z.array(verificationSchema),
+  phase: briefPhaseContextSchema.optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>

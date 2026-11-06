@@ -351,6 +351,10 @@ export const PROJECTS_ERRORS = {
     message: 'The implementation decision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/decision-approval-required': {
+    message: 'This project requires a person to approve decisions.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/execution-required': {
     message: 'This operation requires an identified root Execution.',
     httpStatus: 409 as HttpStatusCode,
@@ -381,6 +385,14 @@ export const PROJECTS_ERRORS = {
   'projects/plan-not-found': {
     message: 'The Plan could not be found for this run.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/plan-phase-not-found': {
+    message: 'The Plan phase could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/plan-phase-number-conflict': {
+    message: 'A phase with this number already exists in the Plan.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',

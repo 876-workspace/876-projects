@@ -35,6 +35,7 @@ export function buildProjectTabs(
     ...(delivery
       ? [
           { label: 'Runs', href: `${base}/runs` },
+          { label: 'Decisions', href: `${base}/decisions` },
           { label: 'Verification', href: `${base}/verification` },
         ]
       : []),

@@ -10,6 +10,7 @@ import { StatBlock } from '@/design-system/data/stat-block'
 import { VerificationBar } from '@/design-system/data/hatch-bar'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ExecutionAttribution } from './execution-attribution.js'
+import { runLabel } from '../lib/run-label'
 import { UNKNOWN_PERSON } from '@/lib/people/display'
 
 export function VerificationSummary({
@@ -92,7 +93,11 @@ export function RunSummary({
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-fg text-heading min-w-0 font-medium tracking-tight [overflow-wrap:anywhere] break-words">
-            Run #{run.number} · {run.title}
+            {runLabel({
+              issueIdentifier: issue?.identifier,
+              title: run.title,
+              number: run.number,
+            })}
           </h2>
           <StatusDot tone={runStatusTone(displayStatus)}>
             <span className="capitalize">{displayStatus}</span>

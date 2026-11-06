@@ -312,6 +312,46 @@ export function createDeliveryRouter(): Router {
     controller.createDecision
   )
   router.get(
+    '/delivery/plans/:planId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listPlanDecisions
+  )
+  router.post(
+    '/delivery/plans/:planId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.createPlanDecision
+  )
+  router.get(
+    '/delivery/phases/:phaseId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listPhaseDecisions
+  )
+  router.post(
+    '/delivery/phases/:phaseId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.createPhaseDecision
+  )
+  router.get(
+    '/delivery/phases/:phaseId/briefs',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listPhaseBriefs
+  )
+  router.get(
+    '/delivery/work-context',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getWorkContext
+  )
+  router.post(
+    '/delivery/plans/:planId/coordinator',
+    [requireInternalKey, requireModules('delivery')],
+    controller.claimPlanCoordinator
+  )
+  router.get(
+    '/delivery/projects/:projectId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listProjectDecisions
+  )
+  router.get(
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],
     controller.retrieveDecision

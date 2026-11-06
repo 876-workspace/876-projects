@@ -54,7 +54,7 @@ describe('RunSummary', () => {
   it('keeps run lifecycle state on the run header', () => {
     render(summary(run()))
     expect(
-      screen.getByText('Run #3 · Implement attribution')
+      screen.getByText('PROJ-607 · Implement attribution · attempt 3')
     ).toBeInTheDocument()
     expect(screen.getByText('implementing')).toBeInTheDocument()
   })

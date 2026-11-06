@@ -88,12 +88,12 @@ describe('presence summary', () => {
     summary: text,
     submittedAt: '2026-01-01T00:00:00.000Z',
   })
-  it('prefers the final report, then the session summary, then the note', () => {
+  it('prefers the final report, then the session summary, never the note', () => {
     expect(
       summary({ report: report('From report'), summary: 'Session', note: 'n' })
     ).toBe('From report')
     expect(summary({ summary: 'Session', note: 'n' })).toBe('Session')
-    expect(summary({ note: 'Waiting on review' })).toBe('Waiting on review')
+    expect(summary({ note: 'Waiting on review' })).toBeNull()
     expect(summary({})).toBeNull()
   })
   it('normalises whitespace, trims long text and drops boilerplate', () => {

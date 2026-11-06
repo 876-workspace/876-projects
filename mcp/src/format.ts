@@ -877,7 +877,12 @@ export function formatIssueDeliveryProjection(
 }
 
 export function formatBrief(brief: Brief): string {
-  return `[${brief.status}] ${brief.key} — ${brief.title} (ID: ${brief.id})`
+  const line = `[${brief.status}] ${brief.key} — ${brief.title} (ID: ${brief.id})`
+  const warnings = (brief.warnings ?? []).map(
+    (warning) =>
+      `Warning: scope overlaps ${warning.phaseNumber ? `Phase ${warning.phaseNumber} ` : ''}brief '${warning.title}' on ${warning.paths.join(', ')}`
+  )
+  return [line, ...warnings].join('\n')
 }
 
 export function formatBriefList(list: BriefList): string {

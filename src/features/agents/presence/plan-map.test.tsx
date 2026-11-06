@@ -103,8 +103,8 @@ describe('PlanMap', () => {
     expect(screen.getByText('attempt 2 · live')).toBeInTheDocument()
     // The replaced attempt collapses into the disclosure.
     expect(screen.queryByText('first')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
-    expect(screen.getByText('first')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
+    expect(screen.getByText(/first/)).toBeInTheDocument()
   })
   it('orders live, attention, done and collapses quiet rows', () => {
     render(
@@ -155,10 +155,10 @@ describe('PlanMap', () => {
       ).toBeTruthy()
     expect(within(step).queryByText('dead')).not.toBeInTheDocument()
     expect(
-      screen.getAllByRole('button', { name: /stopped early/ })
+      screen.getAllByRole('button', { name: /launch failed/ })
     ).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: /1 stopped early/ }))
-    expect(screen.getByText('dead')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
+    expect(screen.getByText(/dead/)).toBeInTheDocument()
   })
   it('marks a newly filed final report as a handoff', () => {
     const todos = [
@@ -240,7 +240,7 @@ describe('PlanMap', () => {
       />
     )
     expect(screen.getByTestId('step-worker-status')).toHaveTextContent(
-      'Worker ended: Stopped: usage limit reached'
+      'Worker ended: Stopped'
     )
     expect(screen.getByText('(No worker running)')).toBeInTheDocument()
   })

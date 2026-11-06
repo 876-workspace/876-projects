@@ -147,6 +147,8 @@ export {
   runDependencyListSchema,
   decisionSchema,
   decisionListSchema,
+  decisionInboxItemSchema,
+  decisionInboxListSchema,
   executionSchema,
   executionListSchema,
   delegationTokenIssueSchema,
@@ -680,6 +682,9 @@ export type {
   CreateRunDependencyInput,
   Decision,
   DecisionList,
+  DecisionInboxItem,
+  DecisionInboxList,
+  ListProjectDecisionsInput,
   CreateDecisionInput,
   UpdateDecisionInput,
   Execution,
@@ -743,6 +748,8 @@ export * from './run-finalization-snapshot.js'
 export * from './run-outcome.js'
 export * from './ids.js'
 export * from './plans.js'
+export * from './plan-phases.js'
+export * from './work-context.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'
 export * from './work-intake.js'

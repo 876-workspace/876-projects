@@ -1,3 +1,8 @@
+import {
+  planCoordinatorSummarySchema,
+  workContextSchema,
+  type ClaimPlanCoordinatorInput,
+} from '../work-context.js'
 import { request, requestPublic } from '../request.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
@@ -79,6 +84,7 @@ import {
   briefSchema,
   runContextSchema,
   decisionListSchema,
+  decisionInboxListSchema,
   decisionSchema,
   runDependencyListSchema,
   runDependencySchema,
@@ -109,6 +115,8 @@ import {
   type CreateHarnessSessionInput,
   type CreateBriefInput,
   type CreateDecisionInput,
+  type ListProjectDecisionsInput,
+  type CreateScopedDecisionInput,
   type CreateRunDependencyInput,
   type CreateIssuePlanInput,
   type CreateRunInput,
@@ -787,7 +795,148 @@ export function createDeliveryResource(
     },
   }
 
+  const phases = {
+    briefs(
+      organizationId: string,
+      phaseId: string,
+      options: RequestOptions & { current?: boolean } = {}
+    ) {
+      const suffix =
+        options.current === undefined ? '' : `?current=${options.current}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/briefs${suffix}`,
+          signal: options.signal,
+        },
+        briefListSchema
+      )
+    },
+    decisions: {
+      list(
+        organizationId: string,
+        phaseId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/decisions`,
+            signal: options.signal,
+          },
+          decisionListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        phaseId: string,
+        input: CreateScopedDecisionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/decisions`,
+            body: input,
+            signal: options.signal,
+          },
+          decisionSchema
+        )
+      },
+    },
+  }
+
+  const workContext = {
+    get(
+      organizationId: string,
+      scope: { planId: string } | { phaseId: string },
+      options: RequestOptions = {}
+    ) {
+      const query =
+        'phaseId' in scope
+          ? `phaseId=${encodeURIComponent(scope.phaseId)}`
+          : `planId=${encodeURIComponent(scope.planId)}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/work-context?${query}`,
+          signal: options.signal,
+        },
+        workContextSchema
+      )
+    },
+    claimCoordinator(
+      organizationId: string,
+      planId: string,
+      input: ClaimPlanCoordinatorInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/coordinator`,
+          body: input,
+          signal: options.signal,
+        },
+        planCoordinatorSummarySchema
+      )
+    },
+  }
+
+  const planDecisions = {
+    list(organizationId: string, planId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions`,
+          signal: options.signal,
+        },
+        decisionListSchema
+      )
+    },
+    create(
+      organizationId: string,
+      planId: string,
+      input: CreateScopedDecisionInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions`,
+          body: input,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
+  }
+
   const decisions = {
+    listForProject(
+      organizationId: string,
+      projectId: string,
+      input: ListProjectDecisionsInput = {},
+      options: RequestOptions = {}
+    ) {
+      const status = input.status?.length ? input.status.join(',') : undefined
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+          signal: options.signal,
+        },
+        decisionInboxListSchema
+      )
+    },
     list(organizationId: string, runId: string, options: RequestOptions = {}) {
       return request(
         runtime,
@@ -1383,6 +1532,9 @@ export function createDeliveryResource(
     runs,
     steps,
     briefs,
+    phases,
+    planDecisions,
+    workContext,
     dependencies,
     decisions,
     executions,

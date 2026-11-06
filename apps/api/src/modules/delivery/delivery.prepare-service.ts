@@ -83,6 +83,7 @@ export async function prepareDelegation(
       rawModelIdentifier: input.model ?? null,
       rawReasoningEffort: input.effort ?? null,
       sourceRef: input.sourceRef,
+      sessionTitle: input.sessionTitle,
     },
     {
       exclusiveTask: true,

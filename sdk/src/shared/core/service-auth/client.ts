@@ -34,9 +34,12 @@ export function createServiceCredential(options: {
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
   const cache = new Map<string, ServiceToken>()
   const pending = new Map<string, Promise<HeaderResult>>()
-  const failure = (code: string): HeaderResult => ({
+  const failure = (code: string, cause?: string): HeaderResult => ({
     data: null,
-    error: toAppError(getError(code)),
+    error: {
+      ...toAppError(getError(code)),
+      ...(cause === undefined ? {} : { details: { cause } }),
+    },
   })
   const headers = (token: ServiceToken): HeaderResult => ({
     data: { [SERVICE_TOKEN_HEADER]: token.accessToken },
@@ -67,8 +70,10 @@ export function createServiceCredential(options: {
         },
       }
     ).finally(() => clearTimeout(timer))
-    if (result.networkError || deadline.signal.aborted)
-      return failure('service-auth/unavailable')
+    if (deadline.signal.aborted)
+      return failure('service-auth/unavailable', 'token exchange timed out')
+    if (result.networkError)
+      return failure('service-auth/unavailable', 'token exchange network error')
     if (result.status === 401 || result.status === 403) {
       const payload = result.payload
       const error =
@@ -84,9 +89,16 @@ export function createServiceCredential(options: {
         code:
           typeof code === 'string' && isErrorCode(code) ? code : 'unrecognized',
       })
-      return failure('service-auth/credential-rejected')
+      return failure(
+        'service-auth/credential-rejected',
+        `token exchange rejected with status ${result.status}`
+      )
     }
-    if (!result.ok) return failure('service-auth/unavailable')
+    if (!result.ok)
+      return failure(
+        'service-auth/unavailable',
+        `token exchange failed with status ${result.status}`
+      )
     const payload = result.payload
     const data =
       typeof payload === 'object' &&
@@ -103,7 +115,10 @@ export function createServiceCredential(options: {
       !parsed.data.accessToken ||
       parsed.data.expiresAt <= now()
     )
-      return failure('service-auth/invalid-response')
+      return failure(
+        'service-auth/invalid-response',
+        'token exchange returned an invalid token'
+      )
     cache.set(key, parsed.data)
     return headers(parsed.data)
   }

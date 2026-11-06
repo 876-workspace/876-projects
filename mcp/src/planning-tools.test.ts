@@ -6,6 +6,12 @@ import { config, createClient } from './handlers.test-fixtures.js'
 import { buildProjectsMcpServer } from './server.js'
 import { withSubjectOnlyTitle } from './planning-tools.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
+import {
+  MINIMAL_WORKER_TOOLS,
+  ORCHESTRATOR_EXTRAS,
+  WORKER_TOOLS,
+} from './tool-profile.js'
+import { briefsCreateSchema, decisionsCreateSchema } from './schemas.js'
 
 const mockPage = {
   object: 'projects.plan-page' as const,
@@ -787,5 +793,308 @@ describe('withSubjectOnlyTitle', () => {
   it('passes inputs without titles through untouched', () => {
     const input = { body: 'content' }
     expect(withSubjectOnlyTitle(input)).toBe(input)
+  })
+
+  it('registers plan phase tools on the orchestrator and note tools on workers', () => {
+    for (const name of [
+      'plan_phases_list',
+      'plan_phase_create',
+      'plan_phase_update',
+      'work_context_get',
+      'plan_coordinator_claim',
+    ]) {
+      expect(ORCHESTRATOR_EXTRAS.has(name), name).toBe(true)
+      expect(WORKER_TOOLS.has(name), name).toBe(false)
+    }
+    for (const name of [
+      'phase_note_add',
+      'phase_notes_list',
+      'phase_docs_draft',
+    ]) {
+      expect(WORKER_TOOLS.has(name), name).toBe(true)
+      expect(ORCHESTRATOR_EXTRAS.has(name), name).toBe(false)
+      expect(MINIMAL_WORKER_TOOLS.has(name), name).toBe(false)
+    }
+    expect(MCP_TOOL_POLICY.phase_note_add).toMatchObject({
+      access: 'write',
+      capability: 'delivery.self.create',
+      profiles: ['worker', 'orchestrator'],
+    })
+    expect(MCP_TOOL_POLICY.phase_notes_list).toMatchObject({
+      access: 'read',
+      profiles: ['worker', 'orchestrator'],
+    })
+    expect(MCP_TOOL_POLICY.plan_phase_update).toMatchObject({
+      access: 'write',
+      profiles: ['orchestrator'],
+    })
+  })
+
+  it('accepts optional phase and plan scope on briefs and decisions', () => {
+    expect(
+      briefsCreateSchema.safeParse({
+        run: 'run_1',
+        key: 'phase-1',
+        title: 'Phase 1',
+        bodyMarkdown: 'Do it',
+        phaseId: 'pphase_1',
+      }).success
+    ).toBe(true)
+    expect(
+      decisionsCreateSchema.safeParse({
+        run: 'run_1',
+        title: 'Scope',
+        decisionMarkdown: 'Plan scoped',
+        plan: 'plan_1',
+        phase: 'pphase_1',
+      }).success
+    ).toBe(true)
+    expect(
+      decisionsCreateSchema.safeParse({
+        title: 'Scope',
+        decisionMarkdown: 'Plan scoped',
+        plan: 'plan_1',
+      }).success
+    ).toBe(true)
+    expect(
+      decisionsCreateSchema.safeParse({
+        title: 'Scope',
+        decisionMarkdown: 'No scope',
+      }).success
+    ).toBe(false)
+    expect(
+      decisionsCreateSchema.safeParse({
+        run: 'run_1',
+        title: 'Scope',
+        decisionMarkdown: 'No scope needed',
+      }).success
+    ).toBe(true)
+  })
+
+  it('creates a phase and replaces its issue links through plan_phase_update', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const phase = {
+      object: 'projects.plan-phase' as const,
+      id: 'pphase_1',
+      tenantId: 'tnt_123',
+      projectId: 'prj_1',
+      planId: 'plan_1',
+      number: 1,
+      name: 'Phase 1',
+      title: 'Schema',
+      objectiveMarkdown: '',
+      status: 'planned' as const,
+      position: 1,
+      issueIds: ['iss_1'],
+      createdByUserId: null,
+      createdByExecutionId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const create = vi
+      .spyOn(operatorClient.plans.phases, 'create')
+      .mockResolvedValue({ data: phase, error: null })
+    const setIssues = vi
+      .spyOn(operatorClient.plans.phases, 'setIssues')
+      .mockResolvedValue({ data: phase, error: null })
+    const created = await client.callTool({
+      name: 'plan_phase_create',
+      arguments: {
+        projectId: 'prj_1',
+        planId: 'plan_1',
+        title: 'Schema',
+        issueIds: ['iss_1'],
+      },
+    })
+    expect(created.isError).toBeFalsy()
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      { title: 'Schema', issueIds: ['iss_1'] }
+    )
+    const updated = await client.callTool({
+      name: 'plan_phase_update',
+      arguments: {
+        projectId: 'prj_1',
+        planId: 'plan_1',
+        phaseId: 'pphase_1',
+        issueIds: ['iss_1'],
+      },
+    })
+    expect(updated.isError).toBeFalsy()
+    expect(setIssues).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      ['iss_1']
+    )
+    await client.close()
+  })
+
+  it('adds and lists phase notes with untrusted delimiters', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const note = {
+      object: 'projects.phase-note' as const,
+      id: 'pnote_1',
+      tenantId: 'tnt_123',
+      phaseId: 'pphase_1',
+      kind: 'checkpoint' as const,
+      bodyMarkdown: 'Schema merged',
+      issueId: null,
+      authorExecutionId: null,
+      authorUserId: null,
+      createdAt: 1,
+    }
+    const add = vi
+      .spyOn(operatorClient.plans.phases, 'addNote')
+      .mockResolvedValue({ data: note, error: null })
+    const list = vi
+      .spyOn(operatorClient.plans.phases, 'listNotes')
+      .mockResolvedValue({
+        data: {
+          object: 'list',
+          data: [note],
+          has_more: false,
+          total_count: 1,
+          url: '/notes',
+        },
+        error: null,
+      })
+    const base = { projectId: 'prj_1', planId: 'plan_1', phaseId: 'pphase_1' }
+    const added = await client.callTool({
+      name: 'phase_note_add',
+      arguments: { ...base, kind: 'checkpoint', bodyMarkdown: 'Schema merged' },
+    })
+    expect(added.isError).toBeFalsy()
+    expect(add).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      { kind: 'checkpoint', bodyMarkdown: 'Schema merged' }
+    )
+    const listed = await client.callTool({
+      name: 'phase_notes_list',
+      arguments: { ...base, limit: 5 },
+    })
+    expect(list).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      { limit: 5 }
+    )
+    expect(textOf(listed)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
+    expect(textOf(listed)).toContain('Schema merged')
+    await client.close()
+  })
+
+  it('returns the computed phase docs draft as untrusted data', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const draft = vi
+      .spyOn(operatorClient.plans.phases, 'docsDraft')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.phase-docs-draft' as const,
+          phaseId: 'pphase_1',
+          markdown: '# Phase 1: Schema',
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'phase_docs_draft',
+      arguments: { projectId: 'prj_1', planId: 'plan_1', phaseId: 'pphase_1' },
+    })
+    expect(result.isError).toBeFalsy()
+    expect(draft).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1'
+    )
+    expect(textOf(result)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
+    expect(textOf(result)).toContain('# Phase 1: Schema')
+    await client.close()
+  })
+
+  it('routes decisions to the run, phase or plan endpoint', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const decision = {
+      object: 'projects.decision' as const,
+      id: 'impdec_1',
+      tenantId: 'tnt_123',
+      runId: null,
+      planId: 'plan_1',
+      phaseId: null,
+      stepId: null,
+      title: 'T',
+      kind: 'decision' as const,
+      createdByUserId: null,
+      createdByExecutionId: null,
+      decisionMarkdown: 'D',
+      rationaleMarkdown: '',
+      status: 'proposed' as const,
+      supersededById: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const byRun = vi
+      .spyOn(operatorClient.delivery.decisions, 'create')
+      .mockResolvedValue({ data: { ...decision, runId: 'run_1' }, error: null })
+    const byPhase = vi
+      .spyOn(operatorClient.delivery.phases.decisions, 'create')
+      .mockResolvedValue({ data: decision, error: null })
+    const byPlan = vi
+      .spyOn(operatorClient.delivery.planDecisions, 'create')
+      .mockResolvedValue({ data: decision, error: null })
+    const body = { title: 'T', decisionMarkdown: 'D' }
+    await client.callTool({
+      name: 'decisions_create',
+      arguments: { ...body, run: 'run_1', phase: 'pphase_1' },
+    })
+    expect(byRun).toHaveBeenCalledWith(
+      config.organizationId,
+      'run_1',
+      expect.objectContaining({ phaseId: 'pphase_1', planId: undefined })
+    )
+    await client.callTool({
+      name: 'decisions_create',
+      arguments: { ...body, phase: 'pphase_1' },
+    })
+    expect(byPhase).toHaveBeenCalledWith(
+      config.organizationId,
+      'pphase_1',
+      body
+    )
+    await client.callTool({
+      name: 'decisions_create',
+      arguments: { ...body, plan: 'plan_1' },
+    })
+    expect(byPlan).toHaveBeenCalledWith(config.organizationId, 'plan_1', body)
+    const none = await client.callTool({
+      name: 'decisions_create',
+      arguments: body,
+    })
+    expect(none.isError).toBe(true)
+    const listPlan = vi
+      .spyOn(operatorClient.delivery.planDecisions, 'list')
+      .mockResolvedValue({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: 0,
+          url: '/x',
+        },
+        error: null,
+      })
+    await client.callTool({
+      name: 'decisions_list',
+      arguments: { plan: 'plan_1' },
+    })
+    expect(listPlan).toHaveBeenCalledWith(config.organizationId, 'plan_1')
+    await client.close()
   })
 })

@@ -1,3 +1,4 @@
+import { resolvePlanById } from '../plans/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
@@ -674,6 +675,49 @@ export async function listBriefsByRun(
   return rows as BriefRow[]
 }
 
+const ACTIVE_BRIEF_EXCLUDED_STATUSES = [
+  'draft',
+  'superseded',
+  'completed',
+  'failed',
+  'canceled',
+]
+
+/** Active (not draft, superseded, finished or closed) briefs of a project. */
+export function listActiveProjectBriefs(tenantId: string, projectId: string) {
+  return prisma.brief.findMany({
+    where: {
+      tenantId,
+      closedAt: null,
+      status: { notIn: ACTIVE_BRIEF_EXCLUDED_STATUSES },
+      run: { projectId },
+    },
+    select: {
+      id: true,
+      key: true,
+      title: true,
+      status: true,
+      closedAt: true,
+      phaseId: true,
+      predecessorBriefId: true,
+      scopePaths: true,
+      forbiddenPaths: true,
+      phase: { select: { number: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 500,
+  })
+}
+
+/** Lineage edges of every brief in a project, used to exclude a brief's own lineage. */
+export function listProjectBriefLineage(tenantId: string, projectId: string) {
+  return prisma.brief.findMany({
+    where: { tenantId, run: { projectId } },
+    select: { id: true, predecessorBriefId: true },
+    take: 5000,
+  })
+}
+
 export async function retrieveBrief(
   tenantId: string,
   id: string
@@ -690,6 +734,7 @@ export async function createBrief(params: {
   id: string
   tenantId: string
   runId: string
+  phaseId?: string | null
   stepId: string | null
   key: string
   title: string
@@ -714,6 +759,31 @@ export async function createBrief(params: {
     include: { _count: { select: { successors: true, executions: true } } },
   })
   return row as BriefRow
+}
+
+export async function listBriefsByPhase(
+  tenantId: string,
+  phaseId: string
+): Promise<BriefRow[]> {
+  const rows = await prisma.brief.findMany({
+    where: { tenantId, phaseId },
+    include: { _count: { select: { successors: true, executions: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows as BriefRow[]
+}
+
+export async function retrievePlanPhase(tenantId: string, phaseId: string) {
+  return prisma.planPhase.findFirst({
+    where: { id: phaseId, tenantId },
+    select: { id: true, planId: true, projectId: true },
+  })
+}
+
+/** Plan rows are read through the plans module, which owns those tables. */
+export async function retrievePlanScope(tenantId: string, planId: string) {
+  const plan = await resolvePlanById(tenantId, planId)
+  return plan ? { id: plan.id, projectId: plan.projectId } : null
 }
 
 export async function applyWorkflowBriefs(
@@ -870,6 +940,17 @@ export async function listDecisionsByRun(
   return rows as DecisionRow[]
 }
 
+export async function listDecisionsByScope(
+  tenantId: string,
+  scope: { planId: string } | { phaseId: string }
+): Promise<DecisionRow[]> {
+  const rows = await prisma.decision.findMany({
+    where: { tenantId, ...scope },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as DecisionRow[]
+}
+
 export async function retrieveDecision(
   tenantId: string,
   id: string
@@ -883,7 +964,9 @@ export async function retrieveDecision(
 export async function createDecision(params: {
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  planId?: string | null
+  phaseId?: string | null
   stepId: string | null
   title: string
   kind: string
@@ -1616,6 +1699,7 @@ export async function createExecution(
     parentExecutionId: string | null
     delegationDepth: number
     sourceRef: string | null
+    sessionTitle?: string | null
     harnessSessionId: string | null
     role: string
     modelProviderKey?: string | null
