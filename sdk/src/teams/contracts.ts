@@ -73,6 +73,8 @@ export const createTeamSchema = z.strictObject({
   timezone: z.string().max(100).nullable().optional(),
   triageEnabled: z.boolean().optional(),
   triageApiEnabled: z.boolean().optional(),
+  triageOwnerUserId: z.string().trim().min(1).nullable().optional(),
+  triageRotationUserIds: z.array(z.string().trim().min(1)).max(50).optional(),
 })
 export const updateTeamSchema = z
   .strictObject({
@@ -133,6 +135,8 @@ export type SerializedTeam = {
   allowGuests: boolean
   triageEnabled: boolean
   triageApiEnabled: boolean
+  triageOwnerUserId: string | null
+  triageRotationUserIds: string[]
   status: 'active' | 'retired'
   timezone: string | null
   retiredAt: number | null
@@ -156,6 +160,8 @@ export const serializedTeamSchema = z.object({
   allowGuests: z.boolean(),
   triageEnabled: z.boolean(),
   triageApiEnabled: z.boolean(),
+  triageOwnerUserId: z.string().nullable(),
+  triageRotationUserIds: z.array(z.string()),
   status: z.enum(['active', 'retired']),
   timezone: z.string().nullable(),
   retiredAt: z.number().nullable(),

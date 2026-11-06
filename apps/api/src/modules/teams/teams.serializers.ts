@@ -18,6 +18,8 @@ export function serializeTeam(row: Team): SerializedTeam {
     allowGuests: row.allowGuests,
     triageEnabled: row.triageEnabled,
     triageApiEnabled: row.triageApiEnabled,
+    triageOwnerUserId: row.triageOwnerUserId,
+    triageRotationUserIds: row.triageRotationUserIds,
     status: row.status as SerializedTeam['status'],
     timezone: row.timezone,
     retiredAt: row.retiredAt == null ? null : Number(row.retiredAt),

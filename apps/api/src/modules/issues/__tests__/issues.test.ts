@@ -228,6 +228,11 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
+const triageRepo = vi.hoisted(() => ({
+  upsertEntry: vi.fn(async () => ({})),
+  getTeamTriageConfig: vi.fn(async () => null),
+}))
+vi.mock('../../work-structure/team-triage.repository.js', () => triageRepo)
 vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
@@ -707,6 +712,9 @@ describe('issues module', () => {
     expect(result.error).toBeNull()
     expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
       workflowStateId: state.id, status: state.key,
+    }))
+    expect(triageRepo.upsertEntry).toHaveBeenCalledWith(expect.objectContaining({
+      teamId: 'team_lead', source: 'import', tenantId: tenant.id,
     }))
   })
 

@@ -178,6 +178,17 @@ describe('ProjectsSidebar', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows the Triage link with a count only when a Team has triage', () => {
+    const { rerender } = renderSidebar()
+    expect(screen.queryByRole('link', { name: /^Triage/ })).not.toBeInTheDocument()
+    rerender(<ProjectsSidebar {...baseProps} triageCount={0} />)
+    expect(screen.getByRole('link', { name: 'Triage' })).toHaveAttribute('href', '/triage')
+    expect(document.querySelector('[data-slot="triage-badge"]')).not.toBeInTheDocument()
+    rerender(<ProjectsSidebar {...baseProps} triageCount={4} />)
+    expect(screen.getByRole('link', { name: 'Triage, 4 waiting' })).toBeInTheDocument()
+    expect(document.querySelector('[data-slot="triage-badge"]')).toHaveTextContent('4')
+  })
+
   it('announces the unread count and caps the badge at 99+', () => {
     const { rerender } = renderSidebar({ notificationCount: 3 })
 

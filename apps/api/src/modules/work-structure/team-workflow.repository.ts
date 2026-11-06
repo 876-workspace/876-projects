@@ -53,36 +53,83 @@ export async function customizeTeamStates(
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT 1 FROM projects_teams WHERE tenant_id = ${tenantId} AND id = ${teamId} FOR UPDATE`
-    if ((await activeStates(tx, tenantId, teamId)).length === 0) {
-      const defaults = await tx.workflowState.findMany({
-        where: { tenantId, teamId: null, archivedAt: null },
-        orderBy: [{ position: 'asc' }, { key: 'asc' }],
-      })
-      const copies = defaults.map((state) => ({
-        id: generateId('workflowState'),
+    return customizeTeamStatesInTransaction(tx, tenantId, teamId, timestamp)
+  })
+}
+
+async function customizeTeamStatesInTransaction(
+  tx: Tx,
+  tenantId: string,
+  teamId: string,
+  timestamp: bigint
+) {
+  if ((await activeStates(tx, tenantId, teamId)).length === 0) {
+    const defaults = await tx.workflowState.findMany({
+      where: { tenantId, teamId: null, archivedAt: null },
+      orderBy: [{ position: 'asc' }, { key: 'asc' }],
+    })
+    const copies = defaults.map((state) => ({
+      id: generateId('workflowState'),
+      tenantId,
+      teamId,
+      key: state.key,
+      name: state.name,
+      category: state.category,
+      color: state.color,
+      description: state.description,
+      isDefault: state.isDefault,
+      position: state.position,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }))
+    await tx.workflowState.createMany({ data: copies, skipDuplicates: true })
+    for (const [index, copy] of copies.entries()) {
+      await reassignWorkflowState(tx, {
         tenantId,
         teamId,
-        key: state.key,
-        name: state.name,
-        category: state.category,
-        color: state.color,
-        description: state.description,
-        isDefault: state.isDefault,
-        position: state.position,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      }))
-      await tx.workflowState.createMany({ data: copies, skipDuplicates: true })
-      for (const [index, copy] of copies.entries()) {
-        await reassignWorkflowState(tx, {
-          tenantId,
-          teamId,
-          fromStateId: defaults[index].id,
-          toStateId: copy.id,
-        })
-      }
+        fromStateId: defaults[index].id,
+        toStateId: copy.id,
+      })
     }
-    return activeStates(tx, tenantId, teamId)
+  }
+  return activeStates(tx, tenantId, teamId)
+}
+
+/** Called while the Team row is locked, in the same transaction as enabling triage. */
+export async function ensureTeamTriageState(
+  tx: Tx,
+  tenantId: string,
+  teamId: string,
+  timestamp: bigint
+) {
+  const states = await customizeTeamStatesInTransaction(
+    tx,
+    tenantId,
+    teamId,
+    timestamp
+  )
+  if (states.some((state) => state.category === 'triage')) return
+  const existing = await tx.workflowState.findMany({
+    where: { tenantId, teamId },
+    select: { key: true },
+  })
+  const keys = new Set(existing.map((state) => state.key))
+  let key = 'triage'
+  for (let suffix = 2; keys.has(key); suffix++) key = `triage-${suffix}`
+  await tx.workflowState.create({
+    data: {
+      id: generateId('workflowState'),
+      tenantId,
+      teamId,
+      key,
+      name: 'Triage',
+      category: 'triage',
+      color: '#bec2c8',
+      isDefault: false,
+      position: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
   })
 }
 

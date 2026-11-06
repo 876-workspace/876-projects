@@ -4,6 +4,7 @@ import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
 import { createModulesResource } from './resources/modules.js'
 import { createTeamsResource } from './resources/teams.js'
+import { createTeamTriageResource } from './resources/team-triage.js'
 import { createProjectTeamsResource } from './resources/project-teams.js'
 import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
@@ -77,6 +78,7 @@ export function createProjectsClient(options: ClientOptions) {
     agentConfiguration: createAgentConfigurationResource(runtime),
     host: createHostResources(runtime),
     teams: createTeamsResource(runtime),
+    teamTriage: createTeamTriageResource(runtime),
     docsTeamspaces: createDocsTeamspacesResource(runtime),
     projectTeams: createProjectTeamsResource(runtime),
     projectCollaborators: createProjectCollaboratorsResource(runtime),

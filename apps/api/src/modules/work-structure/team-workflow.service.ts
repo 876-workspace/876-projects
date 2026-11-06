@@ -133,3 +133,10 @@ export function archiveTeamWorkflowState(
     }
   })
 }
+
+/** Ensures the Team has a triage-category state; call inside the locked Team transaction that enables triage. */
+export function ensureTeamTriageState(
+  ...args: Parameters<typeof repository.ensureTeamTriageState>
+) {
+  return repository.ensureTeamTriageState(...args)
+}

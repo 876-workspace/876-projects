@@ -325,11 +325,16 @@ export async function resolveTriageEntry(
   const member = membershipId
     ? await repository.findTriageMember(tenantId, teamId, membershipId)
     : null
+  const nonMember = membershipId !== undefined && !member
   const eligible = source === 'integration' || source === 'import' ||
     (source === 'mcp' && !hasProject) ||
     (source === 'api' && team.triageApiEnabled) ||
-    (membershipId !== undefined && !member)
-  return eligible ? { state: await repository.findTriageState(tenantId, teamId) } : null
+    nonMember
+  if (!eligible) return null
+  return {
+    state: await repository.findTriageState(tenantId, teamId),
+    source: source ?? 'non-member',
+  }
 }
 
 async function resolveCreateType(
@@ -668,6 +673,7 @@ export async function create(
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const issueId = generateId('issue')
   let createdRow: IssueRow
+  let triageEntry: { teamId: string; source: string } | null = null
   const createdMentionedUserIds = body.description
     ? collaboration.mentionedUserIds(
         body.description,
@@ -696,6 +702,8 @@ export async function create(
             Boolean(targetProject)
           )
         : null
+      if (triage && allocation.teamId)
+        triageEntry = { teamId: allocation.teamId, source: triage.source }
       const state = triage
         ? triage.state
         : await resolveCreateState(tenant.id, body.status, allocation.teamId)
@@ -860,6 +868,23 @@ export async function create(
     subjectId: createdRow.id,
     title: `You were mentioned in ${createdRow.identifier}`,
   })
+
+  const entered = triageEntry as { teamId: string; source: string } | null
+  if (entered)
+    await workStructure
+      .recordTriageEntry({
+        tenantId: tenant.id,
+        teamId: entered.teamId,
+        source: entered.source,
+        issue: createdRow,
+        now: timestamp,
+      })
+      .catch((error: unknown) =>
+        getLogger('issues').warn(
+          { error, issueId: createdRow.id },
+          'Triage entry bookkeeping failed'
+        )
+      )
 
   const enrichment = await repository.getBatchEnrichment([createdRow.id])
   const details = enrichment.get(createdRow.id)

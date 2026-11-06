@@ -14,6 +14,9 @@ model Team {
   allowGuests                  Boolean @default(false) @map("allow_guests")
   triageEnabled                Boolean @default(false) @map("triage_enabled")
   triageApiEnabled             Boolean @default(false) @map("triage_api_enabled")
+  triageOwnerUserId            String? @map("triage_owner_user_id")
+  /// Weekly rotation: the owner for an epoch week is element `week % length`.
+  triageRotationUserIds        String[] @default([]) @map("triage_rotation_user_ids")
   invitePolicy                 String  @default("owners") @map("invite_policy")
   sharePolicy                  String  @default("owners") @map("share_policy")
   visibilityUnderPrivateParent String? @map("visibility_under_private_parent")
