@@ -1,4 +1,5 @@
 import { prisma } from '../../db/index.js'
+import { serializeTeam } from './teams.serializers.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 
@@ -49,4 +50,16 @@ export async function listTeamAccessModes(
     select: { id: true, accessMode: true },
   })
   return new Map(rows.map((row) => [row.id, row.accessMode]))
+}
+
+/**
+ * Teams a machine credential may disclose: active Teams with open access only.
+ * Private and restricted Teams never reach an integration client.
+ */
+export async function listIntegrationVisibleTeams(tenantId: string) {
+  const rows = await prisma.team.findMany({
+    where: { tenantId, accessMode: 'open', retiredAt: null },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows.map(serializeTeam)
 }

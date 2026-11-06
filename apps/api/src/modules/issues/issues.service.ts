@@ -407,7 +407,8 @@ export function issueFilterTranslationError(
 export async function list(
   organizationId: string,
   query: ListIssuesQuery,
-  readableTeamIds?: readonly string[]
+  readableTeamIds?: readonly string[],
+  idScope: { issueIds?: readonly string[]; excludeIssueIds?: readonly string[] } = {}
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -485,6 +486,7 @@ export async function list(
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,
     readableTeamIds,
+    ...idScope,
   }
 
   const rows = await repository.list(tenant.id, options)
@@ -519,6 +521,7 @@ export async function list(
     includeArchived: query.include_archived === 'true',
     creator: query.creator,
     readableTeamIds,
+    ...idScope,
   })
 
   const issueIds = pagedRows.map((row) => row.id)
