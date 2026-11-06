@@ -72,10 +72,18 @@ describe('host service credential', () => {
   it('has no removed credential environment reads in web source', () => {
     const removed =
       /process\.env\.(?:API_INTERNAL_KEY|[A-Z0-9_]+_INTERNAL_KEY|[A-Z0-9_]+_SERVICE_KEY|API_876_KEY|[A-Z0-9_]+_API_876_KEY)/
+    // LOCAL_SERVICE_KEY is the sanctioned local-identity key, read only in configuration.ts.
+    const configuration = join(src, 'lib', 'configuration.ts')
     for (const path of files(src).filter(
       (file) => /\.[jt]sx?$/.test(file) && !file.endsWith('.test.ts')
     )) {
-      expect(readFileSync(path, 'utf8'), path).not.toMatch(removed)
+      const text = readFileSync(path, 'utf8')
+      expect(
+        path === configuration
+          ? text.replaceAll('process.env.LOCAL_SERVICE_KEY', '')
+          : text,
+        path
+      ).not.toMatch(removed)
     }
   })
 })
