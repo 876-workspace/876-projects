@@ -83,7 +83,15 @@ describe('GET /api/issues/create-options', () => {
         { key: 'todo', name: 'To do', isDefault: true },
         { key: 'done', name: 'Done', isDefault: false },
       ],
-      labels: [{ id: 'lbl_1', name: 'Bug', color: '#ff0000' }],
+      labels: [
+        {
+          id: 'lbl_1',
+          name: 'Bug',
+          color: '#ff0000',
+          parentId: null,
+          isGroup: false,
+        },
+      ],
       members: [{ userId: 'user_1', label: 'Alice' }],
     })
   })
