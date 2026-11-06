@@ -2,15 +2,64 @@ import { describe, expect, it } from 'vitest'
 
 import {
   cloneProjectBodySchema,
+  createIssueTemplateBodySchema,
   createTemplateBodySchema,
   instantiateTemplateBodySchema,
+  issueTemplateDefinitionSchema,
   previewTemplateBodySchema,
   saveAsTemplateBodySchema,
   templateDefinitionSchema,
   updateTemplateBodySchema,
+  updateIssueTemplateBodySchema,
 } from '../templates.schemas.js'
 
 const MINIMAL_DEFINITION = { schemaVersion: 1 } as const
+
+describe('issueTemplateDefinitionSchema', () => {
+  it('accepts defaults and twenty direct sub-issue blueprints', () => {
+    const definition = {
+      schemaVersion: 1,
+      defaults: { titlePrefix: '[Bug]', stateKey: 'todo', priority: 'high' },
+      subIssues: Array.from({ length: 20 }, (_, i) => ({ title: `Step ${i}` })),
+    }
+    expect(issueTemplateDefinitionSchema.parse(definition)).toEqual(definition)
+  })
+
+  it('rejects more than twenty sub-issues', () => {
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 1,
+      defaults: {},
+      subIssues: Array.from({ length: 21 }, () => ({ title: 'Step' })),
+    }).success).toBe(false)
+  })
+
+  it('rejects invalid state keys and unsupported schema versions', () => {
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 1, defaults: { stateKey: 'Not a state' },
+    }).success).toBe(false)
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 2, defaults: {},
+    }).success).toBe(false)
+  })
+})
+
+describe('Issue template request schemas', () => {
+  it('accepts tenant and Team scopes and preserves defaults', () => {
+    const definition = { schemaVersion: 1, defaults: { estimate: 3, labelIds: ['label_1'] } }
+    expect(createIssueTemplateBodySchema.parse({ name: 'Bug', definition }))
+      .toEqual({ name: 'Bug', definition })
+    expect(createIssueTemplateBodySchema.parse({ name: 'Bug', teamId: 'team_1', definition }).teamId)
+      .toBe('team_1')
+  })
+
+  it('rejects blank Team IDs, unknown fields, and empty updates', () => {
+    const definition = { schemaVersion: 1, defaults: {} }
+    expect(createIssueTemplateBodySchema.safeParse({ name: 'Bug', teamId: ' ', definition }).success).toBe(false)
+    expect(createIssueTemplateBodySchema.safeParse({ name: 'Bug', definition, unknown: true }).success).toBe(false)
+    expect(updateIssueTemplateBodySchema.safeParse({}).success).toBe(false)
+    expect(updateIssueTemplateBodySchema.safeParse({ teamId: 'team_1' }).success).toBe(false)
+  })
+})
 
 describe('templateDefinitionSchema', () => {
   it('accepts a minimal definition', () => {

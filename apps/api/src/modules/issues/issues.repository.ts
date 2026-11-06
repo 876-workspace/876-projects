@@ -69,6 +69,8 @@ export type CreateIssueParams = {
   summary?: string | null
   description?: string | null
   descriptionProvenance?: string | null
+  templateId?: string | null
+  templateVersion?: number | null
   status: string
   workflowStateId: string
   typeKey: string

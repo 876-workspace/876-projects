@@ -13,11 +13,140 @@ export type TemplateTransaction = Omit<
   '$connect' | '$disconnect' | '$extends' | '$on' | '$transaction' | '$use'
 >
 
+export type IssueTemplateRow = ProjectTemplateRow & { teamId: string | null }
+
+export async function teamExists(
+  tenantId: string,
+  teamId: string
+): Promise<boolean> {
+  return (await prisma.team.count({ where: { tenantId, id: teamId } })) > 0
+}
+
+export async function retrieveIssueTemplate(
+  tenantId: string,
+  id: string
+): Promise<IssueTemplateRow | null> {
+  return prisma.projectTemplate.findFirst({
+    where: { tenantId, id, kind: 'issue', deletedAt: null },
+  }) as unknown as Promise<IssueTemplateRow | null>
+}
+
+export async function listIssueTemplates(
+  tenantId: string,
+  teamId?: string
+): Promise<IssueTemplateRow[]> {
+  return prisma.projectTemplate.findMany({
+    where: {
+      tenantId,
+      kind: 'issue',
+      deletedAt: null,
+      ...(teamId ? { OR: [{ teamId: null }, { teamId }] } : {}),
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+  }) as unknown as Promise<IssueTemplateRow[]>
+}
+
+export async function deleteIssueTemplate(
+  tenantId: string,
+  id: string,
+  now: bigint
+): Promise<boolean> {
+  const result = await prisma.projectTemplate.updateMany({
+    where: { tenantId, id, kind: 'issue', deletedAt: null },
+    data: { deletedAt: now, updatedAt: now },
+  })
+  return result.count > 0
+}
+
+export async function createIssueTemplate(params: {
+  id: string
+  tenantId: string
+  teamId: string | null
+  name: string
+  description: string | null
+  definition: unknown
+  versionId: string
+  now: bigint
+}): Promise<IssueTemplateRow> {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.projectTemplate.create({
+      data: {
+        id: params.id,
+        tenantId: params.tenantId,
+        key: params.id,
+        kind: 'issue',
+        teamId: params.teamId,
+        name: params.name,
+        description: params.description,
+        definition: params.definition as never,
+        createdAt: params.now,
+        updatedAt: params.now,
+      },
+    })
+    await tx.projectTemplateVersion.create({
+      data: {
+        id: params.versionId,
+        tenantId: params.tenantId,
+        templateId: params.id,
+        version: 1,
+        definition: params.definition as never,
+        createdAt: params.now,
+      },
+    })
+    return row as unknown as IssueTemplateRow
+  })
+}
+
+export async function updateIssueTemplate(
+  tenantId: string,
+  id: string,
+  params: {
+    name?: string
+    description?: string | null
+    definition?: unknown
+    versionId: string
+    now: bigint
+  }
+): Promise<IssueTemplateRow> {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.projectTemplate.findFirst({
+      where: { tenantId, id, kind: 'issue', deletedAt: null },
+    })
+    if (!existing) throw new TemplateMissingError()
+    const version = existing.currentVersion + 1
+    await tx.projectTemplateVersion.create({
+      data: {
+        id: params.versionId,
+        tenantId,
+        templateId: id,
+        version,
+        definition: (params.definition ?? existing.definition) as never,
+        createdAt: params.now,
+      },
+    })
+    const row = await tx.projectTemplate.update({
+      where: { id },
+      data: {
+        ...(params.name !== undefined ? { name: params.name } : {}),
+        ...(params.description !== undefined
+          ? { description: params.description }
+          : {}),
+        ...(params.definition !== undefined
+          ? { definition: params.definition as never }
+          : {}),
+        currentVersion: version,
+        updatedAt: params.now,
+      },
+    })
+    return row as unknown as IssueTemplateRow
+  })
+}
+
 export async function listTemplates(
   tenantId: string
 ): Promise<ProjectTemplateRow[]> {
   const rows = await prisma.projectTemplate.findMany({
-    where: { tenantId, deletedAt: null },
+    where: { tenantId, kind: 'project', deletedAt: null },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
   })
   return rows as unknown as ProjectTemplateRow[]
@@ -28,7 +157,7 @@ export async function retrieveTemplate(
   id: string
 ): Promise<ProjectTemplateRow | null> {
   const row = await prisma.projectTemplate.findFirst({
-    where: { tenantId, id, deletedAt: null },
+    where: { tenantId, id, kind: 'project', deletedAt: null },
   })
   return row as unknown as ProjectTemplateRow | null
 }
@@ -38,7 +167,7 @@ export async function retrieveTemplateByKey(
   key: string
 ): Promise<ProjectTemplateRow | null> {
   const row = await prisma.projectTemplate.findFirst({
-    where: { tenantId, key, deletedAt: null },
+    where: { tenantId, key, kind: 'project', deletedAt: null },
   })
   return row as unknown as ProjectTemplateRow | null
 }
@@ -97,7 +226,7 @@ export async function updateTemplate(
 ): Promise<ProjectTemplateRow> {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.projectTemplate.findFirst({
-      where: { tenantId, id, deletedAt: null },
+      where: { tenantId, id, kind: 'project', deletedAt: null },
     })
     if (!existing) throw new TemplateMissingError()
     const nextVersion = existing.currentVersion + 1
@@ -138,7 +267,7 @@ export async function softDeleteTemplate(
   params: { deletedAt: bigint; deletedBy: string | null; reason: string | null }
 ): Promise<void> {
   await prisma.projectTemplate.updateMany({
-    where: { tenantId, id, deletedAt: null },
+    where: { tenantId, id, kind: 'project', deletedAt: null },
     data: {
       deletedAt: params.deletedAt,
       deletedBy: params.deletedBy,

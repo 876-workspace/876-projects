@@ -69,6 +69,9 @@ export type IssueMutationContext = {
   actor?: IssueActor
   organizationId?: string
   permissions?: string[]
+  transaction?: repository.TransactionRepo
+  templateProvenance?: { templateId: string; templateVersion: number }
+  deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
   causationDepth?: number
   authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
@@ -256,12 +259,14 @@ async function validateParentHierarchy(
   parentIssueId: string | null,
   childHierarchyLevel: number,
   childTeamId?: string | null,
-  childIssueId?: string
+  childIssueId?: string,
+  transaction?: repository.TransactionRepo
 ): Promise<ProjectsError | null> {
   if (parentIssueId === null) return null
   if (parentIssueId === childIssueId)
     return getError('projects/issue-parent-self')
-  const parent = await repository.retrieve(tenantId, parentIssueId)
+  const retrieve = transaction ? transaction.retrieveIssueForUpdate : repository.retrieve
+  const parent = await retrieve(tenantId, parentIssueId)
   if (!parent || parent.deletedAt != null || parent.archivedAt != null)
     return getError('projects/issue-parent-not-found')
   if (parent.teamId && childTeamId && parent.teamId !== childTeamId)
@@ -272,7 +277,7 @@ async function validateParentHierarchy(
     if (ancestorId === childIssueId || seen.has(ancestorId))
       return getError('projects/issue-parent-cycle')
     seen.add(ancestorId)
-    const ancestor = await repository.retrieve(tenantId, ancestorId)
+    const ancestor = await retrieve(tenantId, ancestorId)
     if (!ancestor || ancestor.deletedAt != null || ancestor.archivedAt != null)
       return getError('projects/issue-parent-not-found')
     ancestorId = ancestor.parentIssueId
@@ -540,7 +545,14 @@ export async function create(
   if (body.labelIds && body.labelIds.length > 0)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
 
-  const workItemType = await resolveCreateType(
+  const templateParent = context?.transaction && body.parentIssueId && !body.typeKey
+    ? await context.transaction.retrieveIssueForUpdate(tenant.id, body.parentIssueId)
+    : null
+  const childType = templateParent
+    ? await resolveChildWorkItemType(organizationId, tenant.id, templateParent.typeKey)
+    : null
+  if (childType?.error) return { data: null, error: childType.error }
+  const workItemType = childType?.type ?? await resolveCreateType(
     tenant.id,
     targetProject?.defaultWorkItemTypeId,
     body.typeKey
@@ -553,7 +565,9 @@ export async function create(
     tenant.id,
     body.parentIssueId ?? null,
     workItemType.hierarchyLevel,
-    body.teamId
+    body.teamId,
+    undefined,
+    context?.transaction
   )
   if (parentError) return { data: null, error: parentError }
 
@@ -634,7 +648,10 @@ export async function create(
     : []
 
   try {
-    createdRow = await repository.transaction(async (tx) => {
+    const transact = context?.transaction
+      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
+      : repository.transaction
+    createdRow = await transact(async (tx) => {
       if (body.teamId && !targetProject)
         throw new IssueMutationError(getError('projects/team-not-in-project'))
       const allocation = targetProject
@@ -659,6 +676,7 @@ export async function create(
       const issue = await tx.createIssue({
         id: issueId,
         tenantId: tenant.id,
+        ...context?.templateProvenance,
         projectId: allocation.projectId,
         ...(allocation.teamId ? { teamId: allocation.teamId } : {}),
         number: allocation.number,
@@ -783,13 +801,22 @@ export async function create(
     throw error
   }
 
-  await collaboration.notifyMentionedUsers({
+  const notifyMentions = () => collaboration.notifyMentionedUsers({
     tenantId: tenant.id,
     userIds: createdMentionedUserIds,
     subjectType: 'work-item',
     subjectId: createdRow.id,
     title: `You were mentioned in ${createdRow.identifier}`,
   })
+  if (context?.transaction && context.deferredNotifications)
+    context.deferredNotifications.push(notifyMentions)
+  else {
+    await notifyMentions()
+    for (const notify of context?.deferredNotifications ?? []) await notify()
+  }
+
+  if (context?.transaction)
+    return { data: serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }), error: null }
 
   const enrichment = await repository.getBatchEnrichment([createdRow.id])
   const details = enrichment.get(createdRow.id)
