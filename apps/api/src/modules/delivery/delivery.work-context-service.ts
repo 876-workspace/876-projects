@@ -13,6 +13,7 @@ import {
   formatDecisions,
   isLiveStatus,
   orderDecisions,
+  phaseNeedsSuccessor,
   truncate,
   VERIFY_STATE_NOTICE,
   type CompactAttempt,
@@ -63,6 +64,8 @@ export type WorkContextPhase = {
     runId: string
   } | null
   latestNote: CompactPhaseNote | null
+  /** Latest attempt ended without completing and nothing is live on it. */
+  needsSuccessor: boolean
   sessions: WorkContextSession[]
 }
 
@@ -136,7 +139,8 @@ function formatWorkContext(payload: Omit<WorkContextPayload, 'markdown'>) {
         : 'Current brief: none',
       phase.latestNote
         ? `Latest note [${phase.latestNote.kind}]: ${phase.latestNote.bodyMarkdown.replace(/\s+/g, ' ')}`
-        : 'Latest note: none'
+        : 'Latest note: none',
+      `Needs successor: ${phase.needsSuccessor ? 'yes' : 'no'}`
     )
     for (const session of phase.sessions)
       lines.push(
@@ -248,6 +252,9 @@ export async function getWorkContext(
             }
           : null,
         latestNote: latest ? compactNote(latest) : null,
+        needsSuccessor: phaseNeedsSuccessor(
+          executions.filter((row) => row.brief?.phaseId === phase.id)
+        ),
         sessions: executions
           .filter((row) => row.brief?.phaseId === phase.id)
           .slice(0, SESSIONS_PER_PHASE)

@@ -52,7 +52,9 @@ import {
   canTransitionExecution,
   executionLifecycleTimestamps,
   EXECUTION_STATUS_EVENTS,
+  isTerminalExecutionStatus,
 } from './delivery.lifecycle.js'
+import * as plans from '../plans/index.js'
 import {
   serializeExecution,
   type ExecutionRow,
@@ -829,6 +831,8 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
+  if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
+    await plans.recordEndCheckpointSafely(tenantId, [row.id])
   return { data: serializeExecution(row), error: null }
 }
 

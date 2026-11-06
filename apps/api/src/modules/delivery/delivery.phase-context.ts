@@ -152,6 +152,21 @@ export function isLiveStatus(status: string): boolean {
   return !isTerminalExecutionStatus(status)
 }
 
+/**
+ * True when the phase's latest attempt (rows newest first) ended without
+ * completing and no Execution is live on it. Computed, never stored.
+ */
+export function phaseNeedsSuccessor(
+  executions: readonly { status: string }[]
+): boolean {
+  const [latest] = executions
+  if (!latest) return false
+  return (
+    !executions.some((row) => isLiveStatus(row.status)) &&
+    latest.status !== 'completed'
+  )
+}
+
 function date(seconds: number | null): string {
   return seconds === null ? '' : new Date(seconds * 1000).toISOString()
 }

@@ -32,6 +32,7 @@ import {
   readRunAttempts,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import { recordEndCheckpointSafely } from '../plans/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import * as repository from './agent-session.repository.js'
 import { sessionTree, type SessionRow } from './agent-session.mapper.js'
@@ -85,6 +86,12 @@ async function recordStage(
     },
     tx
   )
+}
+
+/** Server-written phase checkpoints; a failure never fails the caller. */
+async function checkpointEnded(tenantId: string, executionIds: string[]) {
+  if (tenantId && executionIds.length)
+    await recordEndCheckpointSafely(tenantId, executionIds)
 }
 
 async function execute<T>(
@@ -765,13 +772,18 @@ export async function start(
     }
   })
 }
-export function retrieve(organizationId: string, id: string) {
-  return execute(organizationId, async (tx, tenantId) => {
-    await repository.reconcile(tx, tenantId, now())
+export async function retrieve(organizationId: string, id: string) {
+  let endedIds: string[] = []
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
+    endedIds = await repository.reconcile(tx, tenantId, now())
     const row = await repository.retrieve(tx, tenantId, id)
     if (!row) return fail('agent-sessions/not-found')
     return mapped(tx, tenantId, id, row.runId)
   })
+  await checkpointEnded(ownerTenantId, endedIds)
+  return result
 }
 
 export async function orchestrationStatus(organizationId: string, id: string) {
@@ -861,12 +873,14 @@ export function update(
     return mapped(tx, tenantId, id, row.runId)
   })
 }
-export function end(
+export async function end(
   organizationId: string,
   id: string,
   input: EndAgentSessionInput
 ) {
-  return execute(organizationId, async (tx, tenantId) => {
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
@@ -988,13 +1002,18 @@ export function end(
       })
     return mapped(tx, tenantId, id, row.runId)
   })
+  if (result.error === null) await checkpointEnded(ownerTenantId, [id])
+  return result
 }
-export function list(
+export async function list(
   organizationId: string,
   query: ListAgentSessionsQuery = {}
 ) {
-  return execute(organizationId, async (tx, tenantId) => {
-    await repository.reconcile(tx, tenantId, now())
+  let endedIds: string[] = []
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
+    endedIds = await repository.reconcile(tx, tenantId, now())
     const roots = await treeWithReports(
       tx,
       tenantId,
@@ -1014,4 +1033,6 @@ export function list(
         .slice(0, Math.min(query.limit ?? 50, 200)),
     }
   })
+  await checkpointEnded(ownerTenantId, endedIds)
+  return result
 }

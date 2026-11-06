@@ -105,6 +105,7 @@ export const workContextSchema = z.object({
         })
         .nullable(),
       latestNote: compactPhaseNoteSchema.nullable(),
+      needsSuccessor: z.boolean(),
       sessions: z.array(
         z.object({
           executionId: z.string(),

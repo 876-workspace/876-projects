@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   startLookups: vi.fn(),
   reconcile: vi.fn(),
   replaceWorkers: vi.fn(),
+  checkpoint: vi.fn(async () => undefined),
   resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
   attempts: vi.fn(async () => new Map()),
@@ -32,6 +33,9 @@ vi.mock('../delivery/index.js', () => ({
       events.filter((event) => event.executionId === id).length
   ),
   recordDeliveryEvent: mocks.recordStage,
+}))
+vi.mock('../plans/index.js', () => ({
+  recordEndCheckpointSafely: mocks.checkpoint,
 }))
 vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
@@ -211,6 +215,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
+  mocks.reconcile.mockResolvedValue([])
   tx.runtimeSessionBinding.findMany.mockResolvedValue([])
   tx.runDispatchItem.findMany.mockResolvedValue([])
   events = []
@@ -1304,6 +1309,18 @@ Without Projects access, return report for orchestrator to save, then:
     expect(
       (await service.list('org', { state: 'all' })).data?.sessions
     ).toHaveLength(2)
+  })
+  it('writes end checkpoints for reconcile auto-ended ids after the transaction', async () => {
+    mocks.reconcile.mockResolvedValue(['stale-1', 'stale-2'])
+    await service.list('org')
+    expect(mocks.checkpoint).toHaveBeenCalledWith('tenant', [
+      'stale-1',
+      'stale-2',
+    ])
+  })
+  it('writes no checkpoint when nothing was auto-ended', async () => {
+    await service.list('org')
+    expect(mocks.checkpoint).not.toHaveBeenCalled()
   })
   it('repairs missing parents, duplicate roots and cycles inside their own Run', () => {
     const sessions = sessionTree(

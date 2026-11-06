@@ -24,11 +24,17 @@ describe('agent session activity repository', () => {
     const tx = {
       execution: {
         updateMany: update,
-        findFirst: vi.fn().mockResolvedValue({ id: 'stale' }),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ id: 'stale' }, { id: 'closed' }]),
       },
       runDispatchSupervisor: { findMany: leases },
     } as unknown as Prisma.TransactionClient
-    await reconcile(tx, 'tenant', 10_000n)
+    const ended = await reconcile(tx, 'tenant', 10_000n)
+    expect(ended).toEqual(['stale', 'closed'])
+    expect(tx.execution.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 50, select: { id: true } })
+    )
     const [expired, closed] = update.mock.calls.map(([input]) => input)
     expect(expired.where).toEqual({
       tenantId: 'tenant',
@@ -76,12 +82,12 @@ describe('agent session activity repository', () => {
   })
   it('skips every write when nothing is stale', async () => {
     const update = vi.fn()
-    const findFirst = vi.fn().mockResolvedValue(null)
+    const findMany = vi.fn().mockResolvedValue([])
     const tx = {
-      execution: { updateMany: update, findFirst },
+      execution: { updateMany: update, findMany },
     } as unknown as Prisma.TransactionClient
     await reconcile(tx, 'tenant', 10_000n)
-    expect(findFirst).toHaveBeenCalledTimes(1)
+    expect(findMany).toHaveBeenCalledTimes(1)
     expect(update).not.toHaveBeenCalled()
   })
 })

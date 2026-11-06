@@ -138,7 +138,13 @@ const closedIssue = {
   },
 } satisfies Prisma.RunWhereInput
 
+/** Most auto-ended Executions that get a server-written checkpoint per pass. */
+const RECONCILE_CHECKPOINT_LIMIT = 50
+
 /**
+ * Returns the ids probed as stale or closed (at most 50); the caller writes
+ * their end checkpoints after the transaction commits.
+ *
  * Reconciliation runs on the read paths behind the live view (list and
  * retrieve) as well as writes. Server activity alone decides liveness: a
  * dispatcher lease never keeps a silent session running. A read-only probe
@@ -150,7 +156,7 @@ export async function reconcile(
   tx: Prisma.TransactionClient,
   tenantId: string,
   timestamp: bigint
-) {
+): Promise<string[]> {
   const open = {
     tenantId,
     run: sessionRun,
@@ -175,11 +181,12 @@ export async function reconcile(
     ...open,
     run: { ...sessionRun, ...closedIssue },
   } satisfies Prisma.ExecutionWhereInput
-  const pending = await tx.execution.findFirst({
+  const pending = await tx.execution.findMany({
     where: { OR: [stale, closed] },
     select: { id: true },
+    take: RECONCILE_CHECKPOINT_LIMIT,
   })
-  if (!pending) return
+  if (pending.length === 0) return []
   await tx.execution.updateMany({
     where: stale,
     data: {
@@ -205,6 +212,7 @@ export async function reconcile(
       terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
     },
   })
+  return pending.map((row) => row.id)
 }
 export async function touch(tenantId: string, id: string) {
   await prisma.execution.updateMany({
