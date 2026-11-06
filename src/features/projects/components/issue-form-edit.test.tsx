@@ -260,7 +260,7 @@ describe('EditIssueForm', () => {
           object: 'projects.team', id: 'team_new', tenantId: 'tenant_1',
           name: 'New Team', key: 'NEW', slug: 'new', description: null,
           icon: null, color: null, accessMode: 'open', nonMemberAccess: 'contribute',
-          allowGuests: false, status: 'active', timezone: null, retiredAt: null,
+          allowGuests: false, triageEnabled: false, triageApiEnabled: false, triageOwnerUserId: null, triageRotationUserIds: [], status: 'active', timezone: null, retiredAt: null,
           createdAt: 1, updatedAt: 1,
         }]}
       />

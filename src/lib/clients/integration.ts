@@ -250,6 +250,54 @@ export const integration = {
       options
     )
   },
+  listLinearPeople(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.listLinearPeople(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  mapLinearPerson(
+    organizationId: string,
+    jobId: string,
+    linearId: string,
+    userId: string | null,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.mapLinearPerson(
+      organizationId,
+      jobId,
+      linearId,
+      userId,
+      options
+    )
+  },
+  retrieveLinearReport(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.retrieveLinearReport(
+      organizationId,
+      jobId,
+      options
+    )
+  },
+  downloadLinearReportCsv(
+    organizationId: string,
+    jobId: string,
+    options: IntegrationRequestOptions = {}
+  ) {
+    return getIntegrationClient().importJobs.downloadLinearReportCsv(
+      organizationId,
+      jobId,
+      options
+    )
+  },
   commitImportJob(
     organizationId: string,
     jobId: string,

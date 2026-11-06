@@ -88,6 +88,20 @@ export async function updateJob(
   return row as unknown as ImportJobRow
 }
 
+/** Replaces the job's preview JSON (people mapping, report). Bundle and rows are untouched. */
+export async function updateJobPreview(
+  tenantId: string,
+  jobId: string,
+  preview: unknown,
+  updatedAt: bigint
+): Promise<ImportJobRow> {
+  const row = await prisma.importJob.update({
+    where: { id: jobId, tenantId },
+    data: { preview: preview as never, updatedAt },
+  })
+  return row as unknown as ImportJobRow
+}
+
 export type FetchProgress = {
   fetchStatus: string
   /** Null clears the cursor; undefined leaves it. */

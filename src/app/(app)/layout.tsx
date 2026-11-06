@@ -91,6 +91,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     notificationCount = 0
   }
 
+  let triageCount: number | null = null
+  try {
+    const { getTriageTeams } = await import('@/lib/triage/summary')
+    const { teams } = await getTriageTeams(orgId, userId)
+    if (teams.length > 0)
+      triageCount = teams.reduce((total, team) => total + team.count, 0)
+  } catch {
+    triageCount = null
+  }
+
   return (
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
@@ -109,6 +119,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           : []
       }
       notificationCount={notificationCount}
+      triageCount={triageCount}
       orgId={orgId}
       userId={userId}
       canCreateIssue={

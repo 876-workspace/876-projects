@@ -15,7 +15,7 @@ const { db, tx, recordIssueActivity } = vi.hoisted(() => {
   }
   return {
     tx,
-    db: { $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) },
+    db: { $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)), workflowState: { findMany: vi.fn() } },
     recordIssueActivity: vi.fn(),
   }
 })
@@ -97,6 +97,13 @@ describe('customizeTeamWorkflow', () => {
 })
 
 describe('Team state CRUD', () => {
+  it('orders triage before backlog regardless of position', async () => {
+    const backlog = { ...teamTodo, id: 'wfs_backlog', key: 'backlog', category: 'backlog', position: 0 }
+    const triage = { ...teamTodo, id: 'wfs_triage', key: 'triage', category: 'triage', position: 10 }
+    db.workflowState.findMany.mockResolvedValue([backlog, triage])
+    const result = await service.listTeamWorkflowStates('org1', 'team1')
+    expect(result.data?.map((state) => state.key)).toEqual(['triage', 'backlog'])
+  })
   it('requires customization before adding a state', async () => {
     const result = await service.createTeamWorkflowState('org1', 'team1', {
       key: 'review', name: 'Review', category: 'started', color: '#fff',

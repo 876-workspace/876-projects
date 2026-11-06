@@ -628,6 +628,7 @@ export async function processTeamNewForPullRequest(
         {
           organizationId,
           actor: { type: 'system', id: 'integration:github' },
+          createSource: 'integration',
         }
       )
       if (!created.data) {

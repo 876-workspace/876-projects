@@ -571,14 +571,24 @@ export const issueCreateSchema = z
       .nullable()
       .optional()
       .describe('Short plain-language summary, up to 280 characters.'),
+    templateId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Issue template ID. Applies its pinned current version defaults and creates its sub-issues atomically; explicit fields override template defaults. Omit to use the Team default template, if the Team enabled one.'
+      ),
     project: z
       .string()
       .trim()
       .min(1)
       .optional()
       .describe(
-        'Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'
+        'Project ID or key (e.g. CONSOLE) to create the issue in.'
       ),
+    teamId: z.string().trim().min(1).optional()
+      .describe('Team ID for the Issue, including projectless Team triage.'),
     description: z
       .string()
       .trim()

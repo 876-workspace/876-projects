@@ -6,6 +6,7 @@ const nonEmptyUpdate = (data: Record<string, unknown>) =>
   Object.keys(data).length > 0
 
 export const workflowCategorySchema = z.enum([
+  'triage',
   'backlog',
   'unstarted',
   'started',

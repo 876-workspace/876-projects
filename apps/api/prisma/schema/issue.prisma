@@ -40,6 +40,8 @@ model Issue {
   creatorActorId String? @map("creator_actor_id")
   /// Origin of the description text: "untrusted-external" for GitHub-originated text; null when written locally.
   descriptionProvenance String? @map("description_provenance")
+  templateId String? @map("template_id")
+  templateVersion Int? @map("template_version")
   deletedAt      BigInt? @map("deleted_at")
   createdAt      BigInt  @map("created_at")
   updatedAt      BigInt  @map("updated_at")
@@ -72,6 +74,7 @@ model Issue {
   runTasks RunTask[]
   acceptanceCriteria IssueAcceptanceCriterion[]
   sections           IssueSection[]
+  triage             IssueTriage?
 
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
@@ -109,6 +112,8 @@ model Comment {
   contentJson          Json?   @map("content_json")
   contentSchemaVersion Int?    @map("content_schema_version")
   clientVisible        Boolean @default(false) @map("client_visible")
+  /// Historical author and timestamp of a comment imported from another tool; the row is never authored by a 876 user.
+  importAttribution    Json?   @map("import_attribution")
   deletedAt            BigInt? @map("deleted_at")
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")

@@ -30,6 +30,7 @@ export async function Shell({
   uiFeatures,
   navigation,
   notificationCount = 0,
+  triageCount = null,
   createActions,
   orgId,
   userId,
@@ -43,6 +44,7 @@ export async function Shell({
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
   notificationCount?: number
+  triageCount?: number | null
   createActions: CreateAction[]
   orgId: string
   userId: string
@@ -67,6 +69,7 @@ export async function Shell({
           orgs={orgs}
           uiFeatures={uiFeatures}
           notificationCount={notificationCount}
+          triageCount={triageCount}
           searchNavigation={searchNavigation}
           createActions={createActions}
           quickCreateEnabled={canCreateIssue}

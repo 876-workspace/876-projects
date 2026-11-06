@@ -1,8 +1,11 @@
 import {
   integrationRequest,
+  integrationRequestText,
   type IntegrationRuntime,
 } from '../integration-request.js'
 import {
+  linearPersonListSchema,
+  linearReportSchema,
   importJobListSchema,
   importJobRowListSchema,
   importJobSchema,
@@ -107,6 +110,72 @@ export function createImportJobsResource(runtime: IntegrationRuntime) {
         },
         importJobSchema
       )
+    },
+    /** Linear users of a fetched job and the 876 members they currently map to. */
+    listLinearPeople(
+      organizationId: string,
+      jobId: string,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(jobId)}/linear/people`,
+          signal: options.signal,
+        },
+        linearPersonListSchema
+      )
+    },
+    /** Maps a Linear user to a 876 member, or null to keep historical attribution only. */
+    mapLinearPerson(
+      organizationId: string,
+      jobId: string,
+      linearId: string,
+      userId: string | null,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'PUT',
+          path: `${root(organizationId)}/${encodeURIComponent(jobId)}/linear/people/${encodeURIComponent(linearId)}`,
+          body: { userId },
+          signal: options.signal,
+        },
+        linearPersonListSchema
+      )
+    },
+    /** The reconciliation report of a committed Linear job, as JSON. */
+    retrieveLinearReport(
+      organizationId: string,
+      jobId: string,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequest(
+        runtime,
+        'internal',
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(jobId)}/linear/report`,
+          signal: options.signal,
+        },
+        linearReportSchema
+      )
+    },
+    /** The same report as CSV text. */
+    downloadLinearReportCsv(
+      organizationId: string,
+      jobId: string,
+      options: IntegrationRequestOptions = {}
+    ) {
+      return integrationRequestText(runtime, 'internal', {
+        method: 'GET',
+        path: `${root(organizationId)}/${encodeURIComponent(jobId)}/linear/report?format=csv`,
+        signal: options.signal,
+      })
     },
     list(organizationId: string, options: IntegrationRequestOptions = {}) {
       return integrationRequest(

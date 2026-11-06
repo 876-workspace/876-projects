@@ -1066,12 +1066,16 @@ export async function handleIssueCreate(
 
   const input: CreateIssueInput = {
     title: parsed.data.title,
+    ...(parsed.data.templateId !== undefined
+      ? { templateId: parsed.data.templateId }
+      : {}),
     ...(parsed.data.summary !== undefined
       ? { summary: parsed.data.summary }
       : {}),
     ...(parsed.data.project !== undefined
       ? { projectId: parsed.data.project }
       : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
       : {}),

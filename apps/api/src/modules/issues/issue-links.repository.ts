@@ -6,6 +6,22 @@ import type {
 
 type IssueLinkClient = Pick<typeof prisma, 'issueRelation' | 'issueDependency'>
 
+/** Idempotent import of a directed or symmetric link. */
+export async function upsertImportedRelation(params: CreateRelationParams) {
+  return prisma.issueRelation.upsert({
+    where: {
+      tenantId_sourceIssueId_targetIssueId_type: {
+        tenantId: params.tenantId,
+        sourceIssueId: params.sourceIssueId,
+        targetIssueId: params.targetIssueId,
+        type: params.type,
+      },
+    },
+    create: params,
+    update: {},
+  })
+}
+
 export type CreateRelationParams = {
   id: string
   tenantId: string

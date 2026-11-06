@@ -1,4 +1,5 @@
 import { request } from '../request.js'
+import type { TeamRequestOptions } from './teams.js'
 import { issueTracesSchema } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -98,7 +99,7 @@ export function createIssuesResource(runtime: Runtime) {
     create(
       organizationId: string,
       input: CreateIssueInput,
-      options: RequestOptions = {}
+      options: TeamRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -107,6 +108,9 @@ export function createIssuesResource(runtime: Runtime) {
           path: root(organizationId),
           body: input,
           signal: options.signal,
+          headers: options.actorMembershipId
+            ? { 'x-actor-membership-id': options.actorMembershipId }
+            : undefined,
         },
         issueSchema
       )

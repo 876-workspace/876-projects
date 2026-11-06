@@ -2,6 +2,9 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { resolveTeamContext } from '../teams/index.js'
+import * as issueTemplates from './issue-templates.controller.js'
 import * as controller from './templates.controller.js'
 
 export function createTemplatesRouter(): Router {
@@ -57,6 +60,28 @@ export function createTemplatesRouter(): Router {
     [requireInternalKey, requireModules('projects')],
     controller.clone
   )
+
+  const view = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  const edit = requireInternalKeyOrSession({
+    module: 'projects',
+    permission: 'projects.edit',
+  })
+  const create = requireInternalKeyOrSession({
+    module: 'issues',
+    permission: 'issues.create',
+  })
+  router.get('/issue-templates', view, resolveTeamContext, issueTemplates.list)
+  router.post('/issue-templates', edit, resolveTeamContext, issueTemplates.create)
+  router.get('/issue-templates/:templateId', view, resolveTeamContext, issueTemplates.retrieve)
+  router.patch('/issue-templates/:templateId', edit, resolveTeamContext, issueTemplates.update)
+  router.delete('/issue-templates/:templateId', edit, resolveTeamContext, issueTemplates.remove)
+  router.get('/issue-templates/:templateId/versions', view, resolveTeamContext, issueTemplates.listVersions)
+  router.post('/issue-templates/:templateId/issues', create, issueTemplates.createIssue)
+  router.get('/teams/:teamId/issue-template-defaults', view, resolveTeamContext, issueTemplates.getDefaults)
+  router.put('/teams/:teamId/issue-template-defaults', edit, resolveTeamContext, issueTemplates.putDefaults)
 
   return router
 }

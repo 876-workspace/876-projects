@@ -689,6 +689,7 @@ describe('PR-created Issues ({TEAM}-NEW)', () => {
       {
         organizationId: 'org_1',
         actor: { type: 'system', id: 'integration:github' },
+        createSource: 'integration',
       }
     )
     expect(prismaMock.gitHubTeamNewClaim.updateMany).toHaveBeenCalledWith(

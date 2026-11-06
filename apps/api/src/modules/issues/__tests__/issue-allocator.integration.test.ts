@@ -39,6 +39,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
         Array.from({ length: 50 }, (_, i) =>
           repository.transaction(async (tx) => {
             const allocation = await tx.allocateWorkspaceIssueNumber(tenantId)
+            if (!allocation) throw new Error('Workspace allocation failed')
             const issue = await tx.createIssue({
               id: `iss_allocator_${i}`,
               tenantId,

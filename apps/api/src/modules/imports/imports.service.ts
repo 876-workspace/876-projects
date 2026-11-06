@@ -12,6 +12,16 @@ import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { resolveUserByGitHubId } from '../code/index.js'
 import * as repository from './imports.repository.js'
+import { catchUpLinearIssue, markLinearIssueSynced } from './linear-catchup.js'
+import {
+  readPeople,
+  type LinearPerson,
+  type LinearRefs,
+  type ReportOutcome,
+} from './linear-import.types.js'
+import { runLinearPass2, type Pass2Item } from './linear-pass2.js'
+import { findLinearPrivacyWidening } from './linear-privacy.js'
+import { ReportBuilder, parseReport } from './linear-report.js'
 import {
   resolveLinearWorkflowState,
   resolveVerifiedUserByEmail,
@@ -379,6 +389,29 @@ export async function commitJob(
   // bundle; committing it would import a partial repository silently.
   if (job.fetchStatus && job.fetchStatus !== 'complete')
     return { data: null, error: getError('projects/import-job-not-ready') }
+  const isLinearApi = job.source === 'linear-api'
+  const refs = (job.bundle as { linear?: LinearRefs } | null)?.linear ?? null
+  const people = isLinearApi ? readPeople(job.preview) : []
+  if (isLinearApi && refs) {
+    const widening = await findLinearPrivacyWidening(
+      resolved.tenant.id,
+      job.projectId,
+      refs,
+      storedRows(job.bundle) as ImportRowInput[]
+    )
+    if (widening.length > 0)
+      return {
+        data: null,
+        error: getError('projects/import-privacy-widened', {
+          description: widening.join(' '),
+        }),
+      }
+  }
+  const previousPreview =
+    typeof job.preview === 'object' && job.preview !== null
+      ? (job.preview as Record<string, unknown>)
+      : {}
+  const report = new ReportBuilder(parseReport(previousPreview.report))
   await repository.updateJob(job.id, {
     status: 'committing',
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
@@ -388,6 +421,10 @@ export async function commitJob(
   let successCount = persistedRows.filter((row) => row.status === 'succeeded').length
   let failureCount = 0
   const importedIds = new Map<number, string>()
+  if (isLinearApi)
+    for (const row of persistedRows)
+      if (row.status === 'invalid')
+        report.record('issues', row.externalRef ?? String(row.rowIndex), 'failed', 'The source row failed validation.')
   const committable = persistedRows.filter(
     (row) => row.status === 'pending' || row.status === 'failed'
   )
@@ -416,9 +453,27 @@ export async function commitJob(
         organizationId,
         resolved.tenant.id,
         job.projectId,
-        input
+        input,
+        people
       )
+      const issueRef = persisted.externalRef ?? String(persisted.rowIndex)
+      if (!committed.error && committed.outcome === 'conflict') {
+        failureCount += 1
+        report.record('issues', issueRef, 'conflict', 'Edited in 876 since the import; not updated.')
+        await repository.updateJobRow(persisted.id, {
+          status: 'failed',
+          createdId: committed.createdId,
+          error: {
+            code: 'projects/import-conflict',
+            message: 'Edited in 876 since the import; not updated.',
+          },
+          updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+        })
+        continue
+      }
       if (committed.error) {
+        if (isLinearApi)
+          report.record('issues', issueRef, 'failed', committed.error.message)
         failureCount += 1
         await repository.updateJobRow(persisted.id, {
           status: 'failed',
@@ -430,6 +485,15 @@ export async function commitJob(
         })
       } else {
         successCount += 1
+        if (isLinearApi) {
+          const outcome: ReportOutcome =
+            committed.outcome === 'updated'
+              ? 'updated'
+              : committed.outcome === 'unchanged'
+                ? 'skipped'
+                : 'created'
+          report.record('issues', issueRef, outcome, outcome === 'skipped' ? 'No changes in Linear.' : undefined)
+        }
         importedIds.set(persisted.rowIndex, committed.createdId)
         await repository.updateJobRow(persisted.id, {
           status: 'succeeded',
@@ -450,22 +514,78 @@ export async function commitJob(
   for (const persisted of persistedRows) {
     const input = bundleRows[persisted.rowIndex]
     const createdId = importedIds.get(persisted.rowIndex)
-    if (!createdId || input?.kind !== 'work-item' || !input.workItem.linear?.parentRef)
+    if (!createdId || input?.kind !== 'work-item' || !input.workItem.linear)
       continue
-    const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
-    const result = parent
-      ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
-      : { error: getError('projects/issue-not-found') }
-    if (result.error) {
+    const problems: string[] = []
+    const ref = persisted.externalRef ?? String(persisted.rowIndex)
+    if (input.workItem.linear.parentRef) {
+      const sourceId = `${ref}:parent:${input.workItem.linear.parentRef}`
+      const parent = await issues.resolveIssue(resolved.tenant.id, input.workItem.linear.parentRef)
+      const result = parent
+        ? await issues.update(organizationId, createdId, { parentIssueId: parent.id })
+        : { error: getError('projects/issue-not-found') }
+      if (result.error) {
+        problems.push(`Parent ${input.workItem.linear.parentRef}: ${result.error.message}`)
+        report.record('relations', sourceId, 'failed', result.error.message)
+      } else report.record('relations', sourceId, 'created')
+    }
+    for (const relation of input.workItem.linear.relations ?? []) {
+      const sourceId = `${ref}:${relation.type}:${relation.targetRef}`
+      const target = await issues.resolveIssue(resolved.tenant.id, relation.targetRef)
+      if (!target || target.id === createdId) {
+        problems.push(`Unresolved Linear relation ${relation.type} to ${relation.targetRef}.`)
+        report.record('relations', sourceId, 'failed', 'The related issue was not imported.')
+        continue
+      }
+      const type = relation.type === 'blocks' || relation.type === 'blocked-by'
+        ? 'blocks' : relation.type === 'related' ? 'relates-to'
+          : relation.type === 'duplicate' || relation.type === 'duplicated-by' ? 'duplicates' : null
+      if (!type) {
+        problems.push(`Unsupported Linear relation ${relation.type} to ${relation.targetRef}.`)
+        report.record('relations', sourceId, 'unsupported', `Relation type '${relation.type}' has no 876 equivalent.`)
+        continue
+      }
+      const reverse = relation.type === 'blocked-by' || relation.type === 'duplicated-by'
+      await issues.importIssueRelation(resolved.tenant.id,
+        reverse ? target.id : createdId, reverse ? createdId : target.id, type)
+      report.record('relations', sourceId, 'created')
+    }
+    if (problems.length) {
       successCount -= 1
       failureCount += 1
       await repository.updateJobRow(persisted.id, {
         status: 'failed', createdId,
-        error: { code: result.error.code, message: result.error.message },
+        error: { code: 'projects/import-row-warning', message: problems.join(' ') },
         updatedAt: toDbUnixSeconds(nowUnixSeconds()),
       })
     }
   }
+  if (isLinearApi && refs) {
+    const items: Pass2Item[] = persistedRows.flatMap((persisted) => {
+      const input = bundleRows[persisted.rowIndex]
+      const issueId = importedIds.get(persisted.rowIndex) ?? persisted.createdId
+      return issueId && persisted.externalRef && input?.kind === 'work-item' && input.workItem.linear
+        ? [{ ref: persisted.externalRef, issueId, linear: input.workItem.linear }]
+        : []
+    })
+    await runLinearPass2({
+      organizationId,
+      tenantId: resolved.tenant.id,
+      refs,
+      people,
+      report,
+      items,
+    })
+    // Pass 2 touched Issues through their service; that is not a local edit.
+    for (const item of items) await markLinearIssueSynced(resolved.tenant.id, item.issueId)
+  }
+  if (isLinearApi)
+    await repository.updateJobPreview(
+      resolved.tenant.id,
+      job.id,
+      { ...previousPreview, report: report.build(nowUnixSeconds()) },
+      toDbUnixSeconds(nowUnixSeconds())
+    )
   const updated = await repository.updateJob(job.id, {
     status: failureCount > 0 ? 'partial' : 'committed',
     successCount,
@@ -722,12 +842,18 @@ async function commitRow(
   organizationId: string,
   tenantId: string,
   jobProjectId: string | null,
-  input: ImportRowInput
+  input: ImportRowInput,
+  people: LinearPerson[] = []
 ): Promise<
-  | { createdId: string; error: null; warnings?: string[] }
+  | {
+      createdId: string
+      error: null
+      warnings?: string[]
+      outcome?: 'created' | 'updated' | 'unchanged' | 'conflict'
+    }
   | { createdId: null; error: ProjectsError }
 > {
-  const warnings: string[] = []
+  const warnings: string[] = input.kind === 'work-item' ? [...(input.workItem.warnings ?? [])] : []
   if (input.kind === 'work-item') {
     const item = input.workItem
 
@@ -759,7 +885,18 @@ async function commitRow(
       const existingLink = await prisma.externalWorkItemLink.findFirst({
         where: { tenantId, externalId: item.externalRef, provider: 'linear' },
       })
-      if (existingLink) return { createdId: existingLink.workItemId, error: null }
+      if (existingLink) {
+        const state = item.linear.stateName
+          ? await resolveLinearWorkflowState(tenantId, item.linear.stateName, teamId)
+          : null
+        const outcome = await catchUpLinearIssue(tenantId, existingLink, item, state?.key ?? null)
+        if (outcome === 'missing')
+          return {
+            createdId: null,
+            error: getError('projects/issue-not-found'),
+          }
+        return { createdId: existingLink.workItemId, error: null, outcome }
+      }
       const occupied = await issues.resolveIssue(tenantId, item.externalRef)
       if (occupied)
         return {
@@ -815,7 +952,12 @@ async function commitRow(
         ['creator', linear.creator],
       ] as const) {
         if (!value) continue
-        const userId = await resolveVerifiedUserByEmail(organizationId, value)
+        const sourceId = role === 'assignee' ? linear.assigneeId : linear.creatorId
+        const mapped = people.find((person) => person.linearId === sourceId)
+        // A reviewed mapping wins; without one the verified email is tried.
+        const userId = mapped
+          ? mapped.userId
+          : await resolveVerifiedUserByEmail(organizationId, value)
         if (!userId)
           warnings.push(
             `Unmatched ${role} '${value}': no verified member has this email.`
@@ -891,6 +1033,7 @@ async function commitRow(
         },
         item.githubIssueId || (item.linear && item.externalRef)
           ? {
+              createSource: 'import' as const,
               descriptionProvenance: 'untrusted-external' as const,
               // The link is written in the Issue's transaction: a crash leaves
               // neither or both, and a concurrent import loses on the unique key.
@@ -974,7 +1117,7 @@ async function commitRow(
                 })
               },
             }
-          : undefined
+          : { createSource: 'import' as const }
       )
     } catch (error) {
       if (item.linear && item.externalRef && isUniqueViolation(error)) {
@@ -1009,6 +1152,7 @@ async function commitRow(
     return {
       createdId: result.data.id,
       error: null,
+      outcome: 'created',
       ...(warnings.length > 0 ? { warnings } : {}),
     }
   }

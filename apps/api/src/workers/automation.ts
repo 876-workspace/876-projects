@@ -153,6 +153,7 @@ async function executeSetField(
         return { ok: false, errorCode: 'automation/invalid-value' }
       break
     case 'state':
+    case 'team':
     case 'assignee':
     case 'goal':
     case 'taskList':
@@ -202,13 +203,15 @@ async function executeSetField(
           ? { status: value }
           : fieldKey === 'priority'
             ? { priority: value }
-            : fieldKey === 'assignee'
-              ? { assigneeUserId: value }
-              : fieldKey === 'labels'
-                ? { labelIds: value }
-                : fieldKey === 'goal'
-                  ? { goalId: value }
-                  : { taskListId: value }
+            : fieldKey === 'team'
+              ? { teamId: value }
+              : fieldKey === 'assignee'
+                ? { assigneeUserId: value }
+                : fieldKey === 'labels'
+                  ? { labelIds: value }
+                  : fieldKey === 'goal'
+                    ? { goalId: value }
+                    : { taskListId: value }
   const result = await issues.update(
     ctx.organizationId,
     subject.subjectId,

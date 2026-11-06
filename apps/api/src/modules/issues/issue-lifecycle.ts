@@ -1,5 +1,5 @@
 export type IssueStatusCategory =
-  'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
+  'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
 
 /** Current terminal timestamps describe current state; history lives in activity. */
 export function issueLifecycle(category: string, timestamp: bigint) {

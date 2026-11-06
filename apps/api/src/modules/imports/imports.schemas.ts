@@ -56,3 +56,22 @@ export const startLinearImportBodySchema = z.strictObject({
 })
 
 export type StartLinearImportBody = z.infer<typeof startLinearImportBodySchema>
+
+/** Tolerant of the merged `organizationId` route param. */
+export const linearJobParamsSchema = z.object({
+  id: z.string().trim().min(1),
+})
+
+export const linearPersonParamsSchema = z.object({
+  id: z.string().trim().min(1),
+  linearId: z.string().trim().min(1).max(128),
+})
+
+export const linearPersonMappingBodySchema = z.strictObject({
+  /** A 876 member id, or null to keep the person as historical attribution only. */
+  userId: z.string().trim().min(1).nullable(),
+})
+
+export const linearReportQuerySchema = z.strictObject({
+  format: z.enum(['json', 'csv']).default('json'),
+})

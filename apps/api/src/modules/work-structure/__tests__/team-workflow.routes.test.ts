@@ -176,6 +176,18 @@ describe('Team workflow-state routes', () => {
     expect(workflow.createTeamWorkflowState).toHaveBeenCalledTimes(1)
   })
 
+  it('accepts triage as a Team workflow state category', async () => {
+    vi.mocked(workflow.createTeamWorkflowState).mockResolvedValue(ok(state) as never)
+    const response = await request(app)
+      .post(root)
+      .set(auth)
+      .send({ key: 'triage', name: 'Triage', category: 'triage', color: '#fff' })
+    expect(response.status).toBe(201)
+    expect(workflow.createTeamWorkflowState).toHaveBeenCalledWith(
+      'org1', 'team1', expect.objectContaining({ category: 'triage' })
+    )
+  })
+
   it('renames and recolors a state but refuses a category change', async () => {
     vi.mocked(workflow.updateTeamWorkflowState).mockResolvedValue(
       ok(state) as never

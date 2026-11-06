@@ -1,5 +1,23 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import * as repository from './issues.repository.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { upsertImportedRelation } from './issue-links.repository.js'
+
+export async function importIssueRelation(
+  tenantId: string,
+  sourceIssueId: string,
+  targetIssueId: string,
+  type: 'blocks' | 'relates-to' | 'duplicates'
+) {
+  const [source, target] = type === 'relates-to' && sourceIssueId > targetIssueId
+    ? [targetIssueId, sourceIssueId] : [sourceIssueId, targetIssueId]
+  return upsertImportedRelation({
+    id: generateId('issueRelation'), tenantId, sourceIssueId: source!,
+    targetIssueId: target!, type, directed: type !== 'relates-to',
+    createdBy: null, createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+}
 
 /**
  * Write surface for integrations (GitHub sync and import). Every call is

@@ -8,11 +8,13 @@ import { z } from 'zod'
 
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
 const createIssueSchema = z.strictObject({
+  templateId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),
   projectId: z.string().trim().min(1).nullable().optional(),
   teamId: z.string().trim().min(1).optional(),
@@ -65,10 +67,15 @@ export async function POST(request: NextRequest) {
   if (!parsed.success)
     return apiJson({ error: 'Enter valid issue details.' }, { status: 422 })
 
-  const result = await projects.issues.create(auth.orgId, {
-    ...parsed.data,
-    creatorUserId: auth.userId,
-  })
+  // Team default templates depend on whether the creator is a Team member.
+  const actorMembershipId = await resolveTeamActorMembershipId(
+    auth.orgId,
+    auth.userId
+  )
+  const input = { ...parsed.data, creatorUserId: auth.userId }
+  const result = actorMembershipId
+    ? await projects.issues.create(auth.orgId, input, { actorMembershipId })
+    : await projects.issues.create(auth.orgId, input)
   if (result.error || !result.data)
     return apiJson(
       { error: result.error?.message ?? 'The issue could not be created.' },

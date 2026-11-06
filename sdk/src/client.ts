@@ -4,6 +4,7 @@ import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
 import { createModulesResource } from './resources/modules.js'
 import { createTeamsResource } from './resources/teams.js'
+import { createTeamTriageResource } from './resources/team-triage.js'
 import { createProjectTeamsResource } from './resources/project-teams.js'
 import { createProjectCollaboratorsResource } from './resources/project-collaborators.js'
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
@@ -49,6 +50,7 @@ import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
 import { createProjectsResource } from './resources/projects.js'
+import { createIssueTemplatesResource } from './resources/issue-templates.js'
 import { createProjectTemplatesResource } from './resources/project-templates.js'
 import { createTenantsResource } from './resources/tenants.js'
 import { createAutomationRulesResource } from './resources/automation-rules.js'
@@ -77,6 +79,7 @@ export function createProjectsClient(options: ClientOptions) {
     agentConfiguration: createAgentConfigurationResource(runtime),
     host: createHostResources(runtime),
     teams: createTeamsResource(runtime),
+    teamTriage: createTeamTriageResource(runtime),
     docsTeamspaces: createDocsTeamspacesResource(runtime),
     projectTeams: createProjectTeamsResource(runtime),
     projectCollaborators: createProjectCollaboratorsResource(runtime),
@@ -88,6 +91,7 @@ export function createProjectsClient(options: ClientOptions) {
     software: createSoftwareResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
+    issueTemplates: createIssueTemplatesResource(runtime),
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
     issueDependencies: createIssueDependenciesResource(runtime),

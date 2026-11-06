@@ -67,8 +67,14 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  createSource?: 'api' | 'mcp' | 'integration' | 'import'
+  membershipId?: string
+  resolveMembershipId?: () => Promise<string>
   organizationId?: string
   permissions?: string[]
+  transaction?: repository.TransactionRepo
+  templateProvenance?: { templateId: string; templateVersion: number }
+  deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
   causationDepth?: number
   authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
@@ -266,12 +272,14 @@ async function validateParentHierarchy(
   parentIssueId: string | null,
   childHierarchyLevel: number,
   childTeamId?: string | null,
-  childIssueId?: string
+  childIssueId?: string,
+  transaction?: repository.TransactionRepo
 ): Promise<ProjectsError | null> {
   if (parentIssueId === null) return null
   if (parentIssueId === childIssueId)
     return getError('projects/issue-parent-self')
-  const parent = await repository.retrieve(tenantId, parentIssueId)
+  const retrieve = transaction ? transaction.retrieveIssueForUpdate : repository.retrieve
+  const parent = await retrieve(tenantId, parentIssueId)
   if (!parent || parent.deletedAt != null || parent.archivedAt != null)
     return getError('projects/issue-parent-not-found')
   if (parent.teamId && childTeamId && parent.teamId !== childTeamId)
@@ -282,7 +290,7 @@ async function validateParentHierarchy(
     if (ancestorId === childIssueId || seen.has(ancestorId))
       return getError('projects/issue-parent-cycle')
     seen.add(ancestorId)
-    const ancestor = await repository.retrieve(tenantId, ancestorId)
+    const ancestor = await retrieve(tenantId, ancestorId)
     if (!ancestor || ancestor.deletedAt != null || ancestor.archivedAt != null)
       return getError('projects/issue-parent-not-found')
     ancestorId = ancestor.parentIssueId
@@ -307,6 +315,31 @@ async function resolveCreateState(
   return status
     ? workStructure.resolveWorkflowStateByKey(tenantId, status, teamId)
     : workStructure.resolveDefaultWorkflowState(tenantId, teamId)
+}
+
+export async function resolveTriageEntry(
+  tenantId: string,
+  teamId: string,
+  context: IssueMutationContext | undefined,
+  hasProject: boolean
+) {
+  const team = await repository.getTriageSettings(tenantId, teamId)
+  if (!team?.triageEnabled) return null
+  const source = context?.createSource
+  const membershipId = context?.membershipId ?? await context?.resolveMembershipId?.()
+  const member = membershipId
+    ? await repository.findTriageMember(tenantId, teamId, membershipId)
+    : null
+  const nonMember = membershipId !== undefined && !member
+  const eligible = source === 'integration' || source === 'import' ||
+    (source === 'mcp' && !hasProject) ||
+    (source === 'api' && team.triageApiEnabled) ||
+    nonMember
+  if (!eligible) return null
+  return {
+    state: await repository.findTriageState(tenantId, teamId),
+    source: source ?? 'non-member',
+  }
 }
 
 async function resolveCreateType(
@@ -559,7 +592,14 @@ export async function create(
     resolvedLabelIds = collapsed.data
   }
 
-  const workItemType = await resolveCreateType(
+  const templateParent = context?.transaction && body.parentIssueId && !body.typeKey
+    ? await context.transaction.retrieveIssueForUpdate(tenant.id, body.parentIssueId)
+    : null
+  const childType = templateParent
+    ? await resolveChildWorkItemType(organizationId, tenant.id, templateParent.typeKey)
+    : null
+  if (childType?.error) return { data: null, error: childType.error }
+  const workItemType = childType?.type ?? await resolveCreateType(
     tenant.id,
     targetProject?.defaultWorkItemTypeId,
     body.typeKey
@@ -572,7 +612,9 @@ export async function create(
     tenant.id,
     body.parentIssueId ?? null,
     workItemType.hierarchyLevel,
-    body.teamId
+    body.teamId,
+    undefined,
+    context?.transaction
   )
   if (parentError) return { data: null, error: parentError }
 
@@ -645,6 +687,7 @@ export async function create(
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const issueId = generateId('issue')
   let createdRow: IssueRow
+  let triageEntry: { teamId: string; source: string } | null = null
   const createdMentionedUserIds = body.description
     ? collaboration.mentionedUserIds(
         body.description,
@@ -653,19 +696,34 @@ export async function create(
     : []
 
   try {
-    createdRow = await repository.transaction(async (tx) => {
-      if (body.teamId && !targetProject)
-        throw new IssueMutationError(getError('projects/team-not-in-project'))
+    const transact = context?.transaction
+      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
+      : repository.transaction
+    createdRow = await transact(async (tx) => {
       const allocation = targetProject
         ? await tx.allocateIssueNumber(targetProject.id, body.teamId)
-        : await tx.allocateWorkspaceIssueNumber(tenant.id)
+        : body.teamId
+          ? await tx.allocateWorkspaceIssueNumber(tenant.id, body.teamId)
+          : await tx.allocateWorkspaceIssueNumber(tenant.id)
       if (!allocation)
         throw new IssueMutationError(getError('projects/team-not-in-project'))
       if (cycle?.teamId && cycle.teamId !== allocation.teamId)
         throw new IssueMutationError(getError('projects/cycle-not-found'))
       if (cycle && !cycle.teamId && allocation.teamId && await workStructure.isTeamCycleEnabled(tenant.id, allocation.teamId))
         throw new IssueMutationError(getError('projects/cycle-not-found'))
-      const state = await resolveCreateState(tenant.id, body.status, allocation.teamId)
+      const triage = allocation.teamId
+        ? await resolveTriageEntry(
+            tenant.id,
+            allocation.teamId,
+            context,
+            Boolean(targetProject)
+          )
+        : null
+      if (triage && allocation.teamId)
+        triageEntry = { teamId: allocation.teamId, source: triage.source }
+      const state = triage
+        ? triage.state
+        : await resolveCreateState(tenant.id, body.status, allocation.teamId)
       if (!state)
         throw new IssueMutationError(
           getError(
@@ -685,6 +743,7 @@ export async function create(
       const issue = await tx.createIssue({
         id: issueId,
         tenantId: tenant.id,
+        ...context?.templateProvenance,
         projectId: allocation.projectId,
         ...(allocation.teamId ? { teamId: allocation.teamId } : {}),
         number: allocation.number,
@@ -820,13 +879,39 @@ export async function create(
     throw error
   }
 
-  await collaboration.notifyMentionedUsers({
+  const notifyMentions = () => collaboration.notifyMentionedUsers({
     tenantId: tenant.id,
     userIds: createdMentionedUserIds,
     subjectType: 'work-item',
     subjectId: createdRow.id,
     title: `You were mentioned in ${createdRow.identifier}`,
   })
+  if (context?.transaction && context.deferredNotifications)
+    context.deferredNotifications.push(notifyMentions)
+  else {
+    await notifyMentions()
+    for (const notify of context?.deferredNotifications ?? []) await notify()
+  }
+
+  if (context?.transaction)
+    return { data: serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }), error: null }
+
+  const entered = triageEntry as { teamId: string; source: string } | null
+  if (entered)
+    await workStructure
+      .recordTriageEntry({
+        tenantId: tenant.id,
+        teamId: entered.teamId,
+        source: entered.source,
+        issue: createdRow,
+        now: timestamp,
+      })
+      .catch((error: unknown) =>
+        getLogger('issues').warn(
+          { error, issueId: createdRow.id },
+          'Triage entry bookkeeping failed'
+        )
+      )
 
   const enrichment = await repository.getBatchEnrichment([createdRow.id])
   const details = enrichment.get(createdRow.id)
@@ -2314,7 +2399,10 @@ export async function createIssueInTransaction(
         params.projectId,
         params.teamId ?? undefined
       )
-    : await repo.allocateWorkspaceIssueNumber(params.tenantId)
+    : await repo.allocateWorkspaceIssueNumber(
+        params.tenantId,
+        params.teamId ?? undefined
+      )
   if (!allocation)
     throw new IssueMutationError(getError('projects/team-not-in-project'))
   const issue = await repo.createIssue({

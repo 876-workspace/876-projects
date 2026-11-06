@@ -62,6 +62,9 @@ export const projects = {
   get teams() {
     return getServiceClient().teams
   },
+  get teamTriage() {
+    return getServiceClient().teamTriage
+  },
   get docsTeamspaces() {
     return getServiceClient().docsTeamspaces
   },
@@ -88,6 +91,9 @@ export const projects = {
   },
   get projectTemplates() {
     return getServiceClient().projectTemplates
+  },
+  get issueTemplates() {
+    return getServiceClient().issueTemplates
   },
   get issues() {
     return getServiceClient().issues
