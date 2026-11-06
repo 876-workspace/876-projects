@@ -36,7 +36,7 @@ async function resolveTenant(organizationId: string) {
 
 async function withMetrics(row: CycleRow): Promise<SerializedCycle> {
   const [progress, throughput] = await Promise.all([
-    repository.cycleProgress(row.tenantId, row.id),
+    repository.cycleProgress(row.tenantId, row.id, row.startsAt, row.endsAt),
     repository.cycleThroughput(row.tenantId, row.id, row.startsAt, row.endsAt),
   ])
   return serializeCycle(row, progress, throughput.completedInWindow)
@@ -148,6 +148,10 @@ export async function updateCycle(
   const existing = await repository.retrieveCycle(resolved.tenant.id, id)
   if (!existing)
     return { data: null, error: getError('projects/cycle-not-found') }
+
+  // Team cycle completion and its snapshot are owned by the scheduler.
+  if (existing.teamId && (existing.completedAt !== null || body.completedAt !== undefined))
+    return { data: null, error: getError('projects/invalid-request') }
 
   let projectId: string | null | undefined
   if (body.projectId !== undefined) {

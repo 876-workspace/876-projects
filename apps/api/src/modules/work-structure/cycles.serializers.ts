@@ -25,9 +25,13 @@ export type CycleStatus = 'upcoming' | 'active' | 'completed'
 
 export type CycleProgress = {
   total: number
+  started: number
   completed: number
   estimatePoints: number
+  startedEstimatePoints: number
   completedEstimatePoints: number
+  scopeAdded: number
+  scopeRemoved: number
 }
 
 export type CycleThroughput = {
@@ -78,9 +82,13 @@ export function serializeCycle(
   const endsAt = fromDbUnixSeconds(row.endsAt)
   const resolvedProgress = progress ?? {
     total: 0,
+    started: 0,
     completed: 0,
     estimatePoints: 0,
+    startedEstimatePoints: 0,
     completedEstimatePoints: 0,
+    scopeAdded: 0,
+    scopeRemoved: 0,
   }
   return {
     object: 'cycle',

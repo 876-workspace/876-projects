@@ -642,6 +642,10 @@ export async function create(
         : await tx.allocateWorkspaceIssueNumber(tenant.id)
       if (!allocation)
         throw new IssueMutationError(getError('projects/team-not-in-project'))
+      if (cycle?.teamId && cycle.teamId !== allocation.teamId)
+        throw new IssueMutationError(getError('projects/cycle-not-found'))
+      if (cycle && !cycle.teamId && allocation.teamId && await workStructure.isTeamCycleEnabled(tenant.id, allocation.teamId))
+        throw new IssueMutationError(getError('projects/cycle-not-found'))
       const state = await resolveCreateState(tenant.id, body.status, allocation.teamId)
       if (!state)
         throw new IssueMutationError(
@@ -703,6 +707,17 @@ export async function create(
         type: 'created',
         fromValue: null,
         toValue: identifier,
+        createdAt: timestamp,
+      })
+
+      if (cycle) await tx.createEvent({
+        id: generateId('issueEvent'),
+        tenantId: tenant.id,
+        issueId: issue.id,
+        ...eventActor(actor),
+        type: 'cycle-changed',
+        fromValue: null,
+        toValue: cycle.id,
         createdAt: timestamp,
       })
 
@@ -1069,6 +1084,8 @@ async function updateWithoutOutbound(
     body.cycleId !== undefined &&
     body.cycleId !== null &&
     (!targetCycle ||
+      (targetCycle.teamId && targetCycle.teamId !== targetTeamId) ||
+      (!targetCycle.teamId && targetTeamId && await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId)) ||
       (targetCycle.projectId && targetCycle.projectId !== targetProjectId))
   )
     return { data: null, error: getError('projects/cycle-not-found') }
@@ -1208,6 +1225,11 @@ async function updateWithoutOutbound(
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
     if (body.releaseId === undefined) body = { ...body, releaseId: null }
+  }
+  if (teamChanged && body.cycleId === undefined && existing.cycleId) {
+    const oldCycle = await workStructure.resolveCycleById(tenant.id, existing.cycleId)
+    if (oldCycle && ((oldCycle.teamId && oldCycle.teamId !== targetTeamId) || (!oldCycle.teamId && targetTeamId && await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId))))
+      body = { ...body, cycleId: null }
   }
 
   if (body.status !== undefined && body.status !== existing.status) {
@@ -2620,6 +2642,8 @@ export async function assignIssueStructure(
               })
               if (
                 !cycle ||
+                (cycle.teamId && cycle.teamId !== issue.teamId) ||
+                (!cycle.teamId && issue.teamId && (await tx.transactionClient.teamCycleSettings.findUnique({ where: { tenantId_teamId: { tenantId, teamId: issue.teamId } }, select: { enabled: true } }))?.enabled) ||
                 (cycle.projectId && cycle.projectId !== issue.projectId)
               )
                 throw new IssueMutationError(

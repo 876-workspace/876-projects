@@ -49,6 +49,7 @@ import {
 } from '../modules/custom-fields/index.js'
 import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
 import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
+import { createTeamCycleSchedulerRouter } from '../modules/work-structure/team-cycle-scheduler.internal-routes.js'
 import { createCoordinationInternalRouter } from '../modules/coordination/coordination.internal-routes.js'
 import { createTeamsInternalRouter } from '../modules/teams/teams.internal-routes.js'
 import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
@@ -272,6 +273,7 @@ export function buildRoutes(
     createPortalRouter()
   )
   router.use('/internal', createAutomationInternalRouter())
+  router.use('/internal', createTeamCycleSchedulerRouter())
   router.use('/internal', createCoordinationInternalRouter())
   router.use('/internal', createTeamsInternalRouter())
   router.use('/internal', createDocsTeamspacesInternalRouter())
