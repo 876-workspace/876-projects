@@ -101,6 +101,7 @@ model Tenant {
   webhookDeliveries               WebhookDelivery[]
   importJobs                      ImportJob[]
   importJobRows                   ImportJobRow[]
+  externalImportLinks             ExternalImportLink[]
   developmentLinks                WorkItemDevelopmentLink[]
   repositories                    Repository[]
   softwareEntities                SoftwareEntity[]

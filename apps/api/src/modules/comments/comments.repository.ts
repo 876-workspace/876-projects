@@ -243,3 +243,47 @@ export async function createWithExternalLink(params: {
     },
   })
 }
+
+/**
+ * Creates a comment imported from another tool together with its idempotency
+ * link. The row is never authored by a 876 user: the original author and time
+ * live only in `importAttribution`.
+ */
+export async function createWithImportAttribution(params: {
+  tenantId: string
+  issueId: string
+  commentId: string
+  body: string
+  createdAt: bigint
+  attribution: Prisma.InputJsonObject
+  link: { id: string; provider: string; kind: string; externalId: string }
+}): Promise<void> {
+  await prisma.$transaction([
+    prisma.comment.create({
+      data: {
+        id: params.commentId,
+        tenantId: params.tenantId,
+        issueId: params.issueId,
+        authorUserId: null,
+        actorType: 'untrusted-external',
+        body: params.body,
+        contentFormat: 'markdown',
+        importAttribution: params.attribution,
+        createdAt: params.createdAt,
+        updatedAt: params.createdAt,
+      },
+    }),
+    prisma.externalImportLink.create({
+      data: {
+        id: params.link.id,
+        tenantId: params.tenantId,
+        provider: params.link.provider,
+        kind: params.link.kind,
+        externalId: params.link.externalId,
+        entityId: params.commentId,
+        importedAt: params.createdAt,
+        createdAt: params.createdAt,
+      },
+    }),
+  ])
+}

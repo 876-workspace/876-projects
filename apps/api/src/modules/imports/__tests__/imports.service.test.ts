@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenants, repository, issues, time, db, comments, code, linear, structure } = vi.hoisted(
+const { tenants, repository, issues, time, db, comments, code, linear, structure, catchup, pass2, privacy } = vi.hoisted(
   () => ({
+    catchup: { catchUpLinearIssue: vi.fn(async (..._args: unknown[]): Promise<string> => 'unchanged'), markLinearIssueSynced: vi.fn() },
+    pass2: { runLinearPass2: vi.fn() },
+    privacy: { findLinearPrivacyWidening: vi.fn(async (..._args: unknown[]): Promise<string[]> => []) },
     db: {
       prisma: {
         externalWorkItemLink: { findFirst: vi.fn() },
@@ -27,6 +30,7 @@ const { tenants, repository, issues, time, db, comments, code, linear, structure
       createJobRows: vi.fn(),
       listJobRows: vi.fn(),
       updateJobRow: vi.fn(),
+      updateJobPreview: vi.fn(),
     },
     issues: {
       create: vi.fn(),
@@ -50,6 +54,9 @@ vi.mock('../../../db/index.js', () => db)
 vi.mock('../../comments/index.js', () => comments)
 vi.mock('../../code/index.js', () => code)
 vi.mock('../linear-resolve.js', () => linear)
+vi.mock('../linear-catchup.js', () => catchup)
+vi.mock('../linear-pass2.js', () => pass2)
+vi.mock('../linear-privacy.js', () => privacy)
 vi.mock('../../work-structure/index.js', () => structure)
 
 const service = await import('../imports.service.js')
@@ -799,5 +806,97 @@ describe('commitJob Linear field resolution', () => {
     db.prisma.externalWorkItemLink.findFirst.mockResolvedValue({ workItemId: 'iss_1' })
     await service.commitJob('org_1', 'impj_1')
     expect(issues.create).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('commitJob Linear API jobs', () => {
+  const refs = { teams: [{ id: 'l1', key: 'SEC', name: 'Sec', private: true }], projects: [], initiatives: [], milestones: [], users: [] }
+  const people = [{ linearId: 'u1', name: 'Ann', email: 'ann@x.io', userId: 'user_ann', matchedBy: 'email' }]
+  const row = (ref: string, linear: Record<string, unknown> = {}) => ({
+    kind: 'work-item', workItem: { title: ref, externalRef: ref, linear: { teamKey: null, ...linear } },
+  })
+  beforeEach(() => {
+    // An unconsumed Once value from one test must not leak into the next.
+    repository.listJobRows.mockReset()
+    repository.retrieveJob.mockReset()
+    issues.create.mockReset()
+    catchup.catchUpLinearIssue.mockReset()
+    catchup.catchUpLinearIssue.mockResolvedValue('unchanged')
+    privacy.findLinearPrivacyWidening.mockReset()
+    privacy.findLinearPrivacyWidening.mockResolvedValue([])
+  })
+
+  function arrangeApi(rows: unknown[], persisted: unknown[], preview: Record<string, unknown> = {}) {
+    repository.retrieveJob.mockResolvedValueOnce(jobRow({
+      source: 'linear-api', fetchStatus: 'complete',
+      bundle: { rows, linear: refs }, preview: { rows: [], notes: [], people, ...preview },
+    }))
+    repository.listJobRows.mockResolvedValueOnce(persisted)
+    repository.updateJob.mockImplementation(async (_id: string, data: object) => jobRow(data))
+  }
+
+  it('blocks the whole import before writing anything when visibility would widen', async () => {
+    arrangeApi([row('SEC-1')], [persistedRow({ externalRef: 'SEC-1' })])
+    privacy.findLinearPrivacyWidening.mockResolvedValueOnce(["Linear Team 'SEC' is private but the matching 876 Team is open."])
+    const result = await service.commitJob('org_1', 'impj_1')
+    expect(result.error?.code).toBe('projects/import-privacy-widened')
+    expect(result.error?.description).toContain('SEC')
+    expect(repository.updateJob).not.toHaveBeenCalled()
+    expect(issues.create).not.toHaveBeenCalled()
+  })
+
+  it('uses the reviewed people mapping instead of looking the email up again', async () => {
+    arrangeApi([row('ENG-1', { assignee: 'ann@x.io', assigneeId: 'u1', creator: 'bob@x.io', creatorId: 'u9' })], [persistedRow({ externalRef: 'ENG-1' })])
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue(null)
+    issues.resolveIssue.mockResolvedValue(null)
+    issues.create.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    await service.commitJob('org_1', 'impj_1')
+    expect(issues.create.mock.calls[0]![1]).toMatchObject({ assigneeUserId: 'user_ann' })
+    // u9 is not in the mapping, so only that person falls back to the email lookup.
+    expect(linear.resolveVerifiedUserByEmail).toHaveBeenCalledTimes(1)
+    expect(linear.resolveVerifiedUserByEmail).toHaveBeenCalledWith('org_1', 'bob@x.io')
+  })
+
+  it('writes a reconciliation report with totals and runs pass 2 with the created issues', async () => {
+    arrangeApi(
+      [row('ENG-1', { parentRef: 'ENG-9', relations: [{ type: 'weird', targetRef: 'ENG-2' }] }), row('ENG-2')],
+      [persistedRow({ id: 'r1', externalRef: 'ENG-1' }), persistedRow({ id: 'r2', rowIndex: 1, externalRef: 'ENG-2' }), persistedRow({ id: 'r3', rowIndex: 2, status: 'invalid', externalRef: 'ENG-3' })]
+    )
+    db.prisma.externalWorkItemLink.findFirst.mockResolvedValue(null)
+    issues.resolveIssue.mockImplementation(async (_t: string, ref: string) => (ref === 'ENG-2' ? { id: 'iss_2' } : null))
+    issues.create
+      .mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'projects/invalid-request', message: 'bad' } })
+    await service.commitJob('org_1', 'impj_1')
+    const saved = repository.updateJobPreview.mock.calls[0]![2] as { report: any; people: unknown[] }
+    expect(saved.people).toEqual(people)
+    expect(saved.report.entities.issues).toMatchObject({ source: 3, created: 1, failed: 2 })
+    expect(saved.report.entities.relations).toMatchObject({ failed: 1, unsupported: 1 })
+    expect(saved.report.entities.relations.items.map((item: any) => item.sourceId)).toEqual(['ENG-1:parent:ENG-9', 'ENG-1:weird:ENG-2'])
+    expect(pass2.runLinearPass2).toHaveBeenCalledWith(expect.objectContaining({
+      items: [expect.objectContaining({ ref: 'ENG-1', issueId: 'iss_1' })],
+    }))
+    expect(catchup.markLinearIssueSynced).toHaveBeenCalledWith(tenant.id, 'iss_1')
+  })
+
+  it('re-run catch-up updates untouched issues and reports edited ones as conflicts', async () => {
+    arrangeApi([row('ENG-1'), row('ENG-2'), row('ENG-3')], [
+      persistedRow({ id: 'r1', externalRef: 'ENG-1' }),
+      persistedRow({ id: 'r2', rowIndex: 1, externalRef: 'ENG-2' }),
+      persistedRow({ id: 'r3', rowIndex: 2, externalRef: 'ENG-3' }),
+    ])
+    db.prisma.externalWorkItemLink.findFirst.mockImplementation(async ({ where }: any) => ({ id: `l_${where.externalId}`, workItemId: `iss_${where.externalId}`, lastSyncedAt: 1n }))
+    catchup.catchUpLinearIssue
+      .mockResolvedValueOnce('updated').mockResolvedValueOnce('conflict').mockResolvedValueOnce('unchanged')
+    const result = await service.commitJob('org_1', 'impj_1')
+    expect(issues.create).not.toHaveBeenCalled()
+    const report = (repository.updateJobPreview.mock.calls[0]![2] as { report: any }).report
+    expect(report.entities.issues).toMatchObject({ source: 3, updated: 1, conflicts: 1, skipped: 1 })
+    expect(report.entities.issues.items.find((item: any) => item.outcome === 'conflict').sourceId).toBe('ENG-2')
+    expect(repository.updateJobRow).toHaveBeenCalledWith('r2', expect.objectContaining({
+      status: 'failed', error: expect.objectContaining({ code: 'projects/import-conflict' }),
+    }))
+    expect(result.data?.status).toBe('partial')
   })
 })

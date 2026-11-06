@@ -988,6 +988,11 @@ export const PROJECTS_ERRORS = {
     message: 'The import job is not ready for that operation.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/import-privacy-widened': {
+    message:
+      'The import would give wider access than the source Linear Team allows.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/linear-unavailable': {
     message: 'Linear could not be reached or returned an unexpected response.',
     httpStatus: 502 as HttpStatusCode,

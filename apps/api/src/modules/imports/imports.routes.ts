@@ -48,6 +48,21 @@ export function createImportsRouter(): Router {
     [requireInternalKey, requireModules('integrations')],
     controller.resumeLinearImportJob
   )
+  router.get(
+    '/:id/linear/people',
+    [requireInternalKey, requireModules('projects')],
+    controller.listLinearJobPeople
+  )
+  router.put(
+    '/:id/linear/people/:linearId',
+    [requireInternalKey, requireModules('projects')],
+    controller.mapLinearJobPerson
+  )
+  router.get(
+    '/:id/linear/report',
+    [requireInternalKey, requireModules('projects')],
+    controller.retrieveLinearJobReport
+  )
   router.post(
     '/:id/commit',
     [requireInternalKey, requireModules('projects')],

@@ -1035,6 +1035,18 @@ export const commentSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   reactions: reactionsFieldSchema,
+  /** Set on comments imported from another tool: historical author and time, never a 876 user. */
+  importedFrom: z
+    .object({
+      provider: z.string(),
+      label: z.string(),
+      authorName: z.string().nullable(),
+      authorEmail: z.string().nullable(),
+      matchedUserId: z.string().nullable(),
+      originalCreatedAt: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })

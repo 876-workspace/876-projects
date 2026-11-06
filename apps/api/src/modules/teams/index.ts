@@ -9,3 +9,7 @@ export {
   listReadableTeamIds,
   TeamOperationError,
 } from './teams.service.js'
+export {
+  importProjectTeamMembership,
+  listTeamAccessModes,
+} from './teams.integration.js'

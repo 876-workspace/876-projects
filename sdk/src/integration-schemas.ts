@@ -83,6 +83,65 @@ export const importJobPreviewRowSchema = z.object({
 })
 export type ImportJobPreviewRow = z.infer<typeof importJobPreviewRowSchema>
 
+export const linearPersonSchema = z.object({
+  linearId: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  userId: z.string().nullable(),
+  matchedBy: z.enum(['email', 'manual']).nullable(),
+})
+export type LinearPerson = z.infer<typeof linearPersonSchema>
+export const linearPersonListSchema = z.array(linearPersonSchema)
+
+export const linearReportOutcomeSchema = z.enum([
+  'created',
+  'updated',
+  'skipped',
+  'failed',
+  'unsupported',
+  'conflict',
+])
+export const linearReportEntities = [
+  'issues',
+  'relations',
+  'projectTeams',
+  'initiatives',
+  'initiativeProjects',
+  'milestones',
+  'comments',
+  'attachments',
+] as const
+export const linearEntityReportSchema = z.object({
+  source: z.number(),
+  created: z.number(),
+  updated: z.number(),
+  skipped: z.number(),
+  failed: z.number(),
+  unsupported: z.number(),
+  conflicts: z.number(),
+  items: z.array(
+    z.object({
+      sourceId: z.string(),
+      outcome: linearReportOutcomeSchema,
+      reason: z.string().optional(),
+    })
+  ),
+})
+export const linearReportSchema = z.object({
+  generatedAt: z.number(),
+  entities: z.object({
+    issues: linearEntityReportSchema,
+    relations: linearEntityReportSchema,
+    projectTeams: linearEntityReportSchema,
+    initiatives: linearEntityReportSchema,
+    initiativeProjects: linearEntityReportSchema,
+    milestones: linearEntityReportSchema,
+    comments: linearEntityReportSchema,
+    attachments: linearEntityReportSchema,
+  }),
+})
+export type LinearReport = z.infer<typeof linearReportSchema>
+
 export const importJobSchema = z.object({
   object: z.literal('projects.import-job'),
   id: z.string(),
@@ -108,6 +167,10 @@ export const importJobSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** Linear imports: Linear users and the 876 members they map to. */
+  people: z.array(linearPersonSchema).optional(),
+  /** Linear imports: reconciliation per entity type, present after a commit. */
+  report: linearReportSchema.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
