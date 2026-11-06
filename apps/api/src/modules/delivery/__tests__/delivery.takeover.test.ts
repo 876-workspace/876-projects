@@ -149,7 +149,12 @@ const { getBriefContext } = await import('../delivery.context-service.js')
 const { getWorkContext, claimPlanCoordinator } =
   await import('../delivery.work-context-service.js')
 
-function brief(id: string, runId: string, createdAt: number, extra: Row) {
+function brief(
+  id: string,
+  runId: string,
+  createdAt: number,
+  extra: Record<string, unknown> = {}
+) {
   return {
     id,
     runId,
@@ -170,7 +175,11 @@ function brief(id: string, runId: string, createdAt: number, extra: Row) {
   }
 }
 
-function decision(id: string, status: string, extra: Row = { id }) {
+function decision(
+  id: string,
+  status: string,
+  extra: Record<string, unknown> = {}
+) {
   return {
     id,
     title: `Decision ${id}`,
