@@ -767,6 +767,13 @@ describe('cycle routes', () => {
     })
   })
 
+  it('does not let callers rewrite a completed Team cycle', async () => {
+    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow({ teamId: 'team_1', completedAt: 200n }))
+    const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, { completedAt: null })
+    expect(status).toBe(400)
+    expect(cyclesRepo.updateCycle).not.toHaveBeenCalled()
+  })
+
   it('maps an unknown cycle retrieve to 404', async () => {
     const { status, body } = await requestJson('GET', `${ORG}/cycles/missing`)
     expect(status).toBe(404)

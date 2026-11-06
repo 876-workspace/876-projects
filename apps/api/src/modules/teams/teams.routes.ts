@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './teams.controller.js'
 import * as workflow from '../work-structure/team-workflow.controller.js'
+import * as cycleSettings from '../work-structure/team-cycle-settings.controller.js'
 import { resolveTeamEntitlements } from './team-entitlements.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 
@@ -39,6 +40,8 @@ export function createTeamsRouter(
     permission: 'projects.edit',
   })
   router.get('/:teamId/workflow-states', workflow.list)
+  router.get('/:teamId/cycle-settings', cycleSettings.get)
+  router.put('/:teamId/cycle-settings', edit, cycleSettings.put)
   router.post('/:teamId/workflow-states/customize', edit, workflow.customize)
   router.post('/:teamId/workflow-states/reorder', edit, workflow.reorder)
   router.post('/:teamId/workflow-states', edit, workflow.create)

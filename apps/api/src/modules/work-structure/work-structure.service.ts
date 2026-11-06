@@ -281,6 +281,10 @@ export async function resolveCycleById(tenantId: string, id: string) {
   return cyclesRepository.retrieveCycle(tenantId, id)
 }
 
+export async function isTeamCycleEnabled(tenantId: string, teamId: string) {
+  return cyclesRepository.isTeamCycleEnabled(tenantId, teamId)
+}
+
 export async function createWorkflowState(
   organizationId: string,
   body: CreateWorkflowStateBody

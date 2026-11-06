@@ -6,6 +6,7 @@ import { getError } from '../../../http/errors.js'
 import * as identity from '../../../platform/team-identity.js'
 import * as teams from '../../teams/teams.service.js'
 import * as workflow from '../team-workflow.service.js'
+import * as cycleSettings from '../team-cycle-settings.service.js'
 import { createTeamsRouter } from '../../teams/teams.routes.js'
 import { TeamOperationError } from '../../teams/teams.service.js'
 
@@ -33,6 +34,11 @@ vi.mock('../team-workflow.service.js', () => ({
   updateTeamWorkflowState: vi.fn(),
   reorderTeamWorkflowStates: vi.fn(),
   archiveTeamWorkflowState: vi.fn(),
+}))
+
+vi.mock('../team-cycle-settings.service.js', () => ({
+  getSettings: vi.fn(),
+  putSettings: vi.fn(),
 }))
 
 const person = {
@@ -69,6 +75,62 @@ beforeEach(() => {
 })
 
 describe('Team workflow-state routes', () => {
+  it('reads cycle settings only after Team visibility is checked', async () => {
+    vi.mocked(cycleSettings.getSettings).mockResolvedValue(
+      ok({ enabled: false }) as never
+    )
+    const response = await request(app)
+      .get('/v1/organizations/org1/teams/team1/cycle-settings')
+      .set(auth)
+    expect(response.status).toBe(200)
+    expect(teams.retrieve).toHaveBeenCalled()
+    expect(cycleSettings.getSettings).toHaveBeenCalledWith('t1', 'team1')
+  })
+
+  it('requires Team ownership to change cycle settings', async () => {
+    vi.mocked(teams.assertTeamOwner).mockRejectedValue(
+      new TeamOperationError('projects/team-not-found')
+    )
+    const response = await request(app)
+      .put('/v1/organizations/org1/teams/team1/cycle-settings')
+      .set(auth)
+      .send({})
+    expect(response.status).toBe(404)
+    expect(cycleSettings.putSettings).not.toHaveBeenCalled()
+  })
+
+  it('validates cadence bounds and timezone before saving settings', async () => {
+    const body = {
+      enabled: true,
+      durationWeeks: 2,
+      cooldownWeeks: 0,
+      startWeekday: 1,
+      timezone: 'America/New_York',
+      upcomingCount: 2,
+      autoAddActiveIssues: false,
+      rollover: true,
+    }
+    vi.mocked(cycleSettings.putSettings).mockResolvedValue(ok(body) as never)
+    const url = '/v1/organizations/org1/teams/team1/cycle-settings'
+    expect(
+      (
+        await request(app)
+          .put(url)
+          .set(auth)
+          .send({ ...body, timezone: 'invalid' })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await request(app)
+          .put(url)
+          .set(auth)
+          .send({ ...body, durationWeeks: 9 })
+      ).status
+    ).toBe(400)
+    expect((await request(app).put(url).set(auth).send(body)).status).toBe(200)
+    expect(cycleSettings.putSettings).toHaveBeenCalledTimes(1)
+  })
   it('lists Team-owned states', async () => {
     vi.mocked(workflow.listTeamWorkflowStates).mockResolvedValue(
       ok([state]) as never
