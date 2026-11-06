@@ -103,7 +103,7 @@ describe('workflow states resource', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org_1/workflow-states?teamId=team%20%2F1',
+        path: '/v1/organizations/org_1/workflow-states?teamId=team+%2F1',
         signal: undefined,
       },
       workflowStateListSchema
