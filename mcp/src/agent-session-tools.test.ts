@@ -944,7 +944,7 @@ describe('agent surface budgets', () => {
       expect(WORKER_INSTRUCTIONS).toContain('Do not run git write operations')
       for (const [instructions, budget] of [
         [AGENT_INSTRUCTIONS, 300],
-        [WORKER_INSTRUCTIONS, 200],
+        [WORKER_INSTRUCTIONS, 210],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(

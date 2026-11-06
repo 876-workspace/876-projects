@@ -39,6 +39,12 @@ import {
   type UpdatePlanPhaseInput,
 } from '../plan-phases.js'
 
+const phaseDocsDraftSchema = z.object({
+  object: z.literal('projects.phase-docs-draft'),
+  phaseId: z.string(),
+  markdown: z.string(),
+})
+
 export function createPlansResource(runtime: Runtime) {
   function root(org: string, project: string) {
     return `/v1/organizations/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}/plans`
@@ -162,6 +168,24 @@ export function createPlansResource(runtime: Runtime) {
           signal: options.signal,
         },
         phaseNoteSchema
+      )
+    },
+    /** Computed on demand from stored records; never persisted. */
+    docsDraft(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${phaseItem(org, project, planId, phaseId)}/docs-draft`,
+          signal: options.signal,
+        },
+        phaseDocsDraftSchema
       )
     },
     /** Newest first. */

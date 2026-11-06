@@ -71,4 +71,20 @@ describe('plan phases SDK', () => {
       '/delivery/phases/pphase_1/briefs?current=true'
     )
   })
+
+  it('gets the computed docs draft', async () => {
+    const { client, fetch } = clientWith({
+      object: 'projects.phase-docs-draft',
+      phaseId: 'pphase_1',
+      markdown: '# Phase 1',
+    })
+    const result = await client.plans.phases.docsDraft(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1'
+    )
+    expect(String(fetch.mock.calls[0]![0])).toContain('/pphase_1/docs-draft')
+    expect(result.data?.markdown).toBe('# Phase 1')
+  })
 })

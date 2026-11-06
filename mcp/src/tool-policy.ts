@@ -300,6 +300,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_phases_list: orchestratorRead('documentation.read'),
   // Workers read phase notes to pick up where another agent stopped.
   phase_notes_list: read('run.read'),
+  // Computed draft for docs; stores nothing.
+  phase_docs_draft: read('run.read'),
   work_context_get: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
@@ -445,6 +447,7 @@ export function workerPolicyTools(): string[] {
     'guidance_get',
     'phase_note_add',
     'phase_notes_list',
+    'phase_docs_draft',
   ]
 }
 
