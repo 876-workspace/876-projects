@@ -86,6 +86,7 @@ export const createWorkflowStateBodySchema = z.strictObject({
 })
 export const workflowStateListQuerySchema = z.strictObject({
   teamId: z.string().trim().min(1).optional(),
+  scope: z.enum(['visible']).optional(),
 })
 export const updateWorkflowStateBodySchema = createWorkflowStateBodySchema
   .omit({ key: true })

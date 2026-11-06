@@ -69,10 +69,12 @@ export async function removeWorkItemType(req: Request, res: Response) {
 
 export async function listWorkflowStates(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
-  const { teamId } = workflowStateListQuerySchema.parse(req.query)
+  const { teamId, scope } = workflowStateListQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.listWorkflowStates(organizationId, teamId),
+    scope === 'visible'
+      ? await service.listVisibleWorkflowStates(organizationId)
+      : await service.listWorkflowStates(organizationId, teamId),
     `/v1/organizations/${organizationId}/workflow-states`
   )
 }

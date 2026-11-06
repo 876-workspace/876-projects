@@ -42,6 +42,7 @@ const {
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
+    listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
     retrieveWorkflowStateByKey: vi.fn(),
     retrieveDefaultWorkflowState: vi.fn(),
@@ -552,6 +553,23 @@ describe('workflow states', () => {
       key: 'todo',
       category: 'unstarted',
     })
+  })
+
+  it('lists visible states tagged with their owning Team', async () => {
+    repository.listAllWorkflowStates.mockResolvedValue({
+      states: [
+        { ...stateRow, id: 'wfs_a', key: 'todo', teamId: null },
+        { ...stateRow, id: 'wfs_b', key: 'review', teamId: 'team_1' },
+      ],
+      teams: [{ id: 'team_1', name: 'Alpha' }],
+    })
+
+    const result = await service.listVisibleWorkflowStates('org_1')
+
+    expect(result.data?.map((s) => [s.key, s.team])).toEqual([
+      ['review', { id: 'team_1', name: 'Alpha' }],
+      ['todo', null],
+    ])
   })
 
   it('mints a wfs_ id for a new state', async () => {

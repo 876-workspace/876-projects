@@ -32,10 +32,14 @@ function teamContext(options: TeamRequestOptions) {
 
 export function createWorkflowStatesResource(runtime: Runtime) {
   return {
-    list(organizationId: string, options: RequestOptions & { teamId?: string } = {}) {
+    list(organizationId: string, options: RequestOptions & { teamId?: string; scope?: 'visible' } = {}) {
+      const query = new URLSearchParams()
+      if (options.teamId) query.set('teamId', options.teamId)
+      if (options.scope) query.set('scope', options.scope)
+      const qs = query.toString()
       return request(
         runtime,
-        { method: 'GET', path: options.teamId ? `${root(organizationId)}?teamId=${encodeURIComponent(options.teamId)}` : root(organizationId), signal: options.signal },
+        { method: 'GET', path: qs ? `${root(organizationId)}?${qs}` : root(organizationId), signal: options.signal },
         workflowStateListSchema
       )
     },

@@ -293,6 +293,8 @@ export const workflowStateSchema = z.object({
   archivedAt: z.number().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Set on `scope: 'visible'` lists: the owning Team, null for tenant defaults. */
+  team: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 })
 export type WorkflowState = z.infer<typeof workflowStateSchema>
 

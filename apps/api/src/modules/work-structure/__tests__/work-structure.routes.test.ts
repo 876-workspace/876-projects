@@ -49,6 +49,7 @@ const {
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
+    listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
     retrieveWorkflowStateByKey: vi.fn(),
     retrieveDefaultWorkflowState: vi.fn(),
@@ -565,6 +566,21 @@ describe('workflow-state routes', () => {
       object: 'projects.workflow-state',
       category: 'unstarted',
     })
+  })
+
+  it('lists the visible states with Team names for scope=visible', async () => {
+    repository.listAllWorkflowStates.mockResolvedValue({
+      states: [{ ...stateRow, teamId: 'team_1' }],
+      teams: [{ id: 'team_1', name: 'Alpha' }],
+    })
+
+    const { status, body } = await requestJson(
+      'GET',
+      `${ORG}/workflow-states?scope=visible`
+    )
+
+    expect(status).toBe(200)
+    expect(body.data.data[0].team).toEqual({ id: 'team_1', name: 'Alpha' })
   })
 
   it('creates a state with a 201 status', async () => {

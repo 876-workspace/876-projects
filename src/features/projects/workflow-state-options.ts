@@ -6,7 +6,10 @@ import { cache } from 'react'
 import { projects } from '@/lib/clients/projects'
 
 export type WorkflowStateOptionsResult = {
+  /** Union of visible states, one per key (first occurrence wins). */
   states: WorkflowState[]
+  /** Every visible state, including same-key states owned by different Teams. */
+  scopedStates: WorkflowState[]
   error: ClientError | null
 }
 
@@ -19,24 +22,62 @@ export type WorkflowStateOptionsResult = {
  */
 export const loadWorkflowStateOptions = cache(
   async (orgId: string): Promise<WorkflowStateOptionsResult> => {
-    const result = await projects.workflowStates.list(orgId)
+    const result = await projects.workflowStates.list(orgId, {
+      scope: 'visible',
+    })
+    const scopedStates = result.data?.data ?? []
     return {
-      states: result.data?.data ?? [],
+      states: dedupeStatesByKey(scopedStates),
+      scopedStates,
       error: result.error ?? null,
     }
   }
 )
 
+export function dedupeStatesByKey<T extends Pick<WorkflowState, 'key'>>(
+  states: readonly T[]
+): T[] {
+  const seen = new Set<string>()
+  return states.filter((state) => {
+    if (seen.has(state.key)) return false
+    seen.add(state.key)
+    return true
+  })
+}
+
 export type IssueStatusOption = { value: string; label: string }
 
-/** Heading options for `StatusFilterHeading`: `all` first, then one per state. */
+type OptionState = Pick<WorkflowState, 'key' | 'name'> & {
+  team?: { id: string; name: string } | null
+}
+
+/**
+ * Heading options for `StatusFilterHeading`: `all` first, then one per state
+ * key. The filter value is the key, so states sharing a key collapse into one
+ * option; when their names differ they are listed grouped by Team, e.g.
+ * `In review (Platform) / Review (Design)`.
+ */
 export function buildIssueStatusOptions(
-  states: readonly Pick<WorkflowState, 'key' | 'name'>[]
+  states: readonly OptionState[]
 ): IssueStatusOption[] {
+  const byKey = new Map<string, OptionState[]>()
+  for (const state of states) {
+    byKey.set(state.key, [...(byKey.get(state.key) ?? []), state])
+  }
+  const options = [...byKey.entries()].map(([key, group]) => {
+    const names = new Set(group.map((state) => state.name))
+    if (names.size === 1) return { value: key, label: group[0]!.name }
+    const byTeam = new Map<string, string>()
+    for (const state of group) {
+      const team = state.team?.name ?? 'Workspace'
+      byTeam.set(team, `${state.name} (${team})`)
+    }
+    return { value: key, label: [...byTeam.values()].join(' / ') }
+  })
   return [
     { value: 'all', label: 'All states' },
     { value: 'active', label: 'Active' },
-    ...states.map((state) => ({ value: state.key, label: state.name })),
+    ...options,
   ]
 }
 

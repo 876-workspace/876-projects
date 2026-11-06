@@ -51,7 +51,7 @@ export default async function BoardPage({ searchParams }: Props) {
     filters.values.status,
     stateOptions.states
   )
-  const statusOptions = buildIssueStatusOptions(stateOptions.states)
+  const statusOptions = buildIssueStatusOptions(stateOptions.scopedStates)
   const query = { ...filters.query, status: resolved.queryStatus }
   const values = { ...filters.values, status: resolved.headingValue }
   const chromeError =

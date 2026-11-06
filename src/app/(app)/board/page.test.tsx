@@ -72,7 +72,7 @@ beforeEach(() => {
   mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listLabels.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
-  mocks.loadStates.mockResolvedValue({ states: STATES, error: null })
+  mocks.loadStates.mockResolvedValue({ states: STATES, scopedStates: STATES, error: null })
 })
 
 describe('BoardPage', () => {

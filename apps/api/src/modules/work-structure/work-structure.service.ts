@@ -233,6 +233,43 @@ export async function listWorkflowStates(
   }
 }
 
+/**
+ * States visible across the tenant for filters: tenant defaults, plus the
+ * states of each Team that customized its workflow (tagged with that Team).
+ */
+export async function listVisibleWorkflowStates(
+  organizationId: string
+): Promise<
+  ServiceResult<
+    (SerializedWorkflowState & { team: { id: string; name: string } | null })[]
+  >
+> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const { states, teams } = await repository.listAllWorkflowStates(
+    resolved.tenant.id
+  )
+  const teamById = new Map(teams.map((team) => [team.id, team]))
+  return {
+    data: states
+      .sort(
+        (a, b) =>
+          workflowCategories.indexOf(a.category) -
+            workflowCategories.indexOf(b.category) ||
+          a.position - b.position ||
+          a.key.localeCompare(b.key)
+      )
+      .map((row) => {
+        const team = row.teamId ? teamById.get(row.teamId) : undefined
+        return {
+          ...serializeWorkflowState(row),
+          team: team ? { id: team.id, name: team.name } : null,
+        }
+      }),
+    error: null,
+  }
+}
+
 /** Team-owned states when the Team customized its workflow, else the tenant defaults. */
 export async function listEffectiveWorkflowStates(tenantId: string, teamId?: string | null) {
   if (teamId) {

@@ -110,6 +110,24 @@ export async function listWorkflowStates(tenantId: string, teamId: string | null
   })
 }
 
+/** Every live state in the tenant (defaults and Team-owned) with Team names. */
+export async function listAllWorkflowStates(tenantId: string) {
+  const states = await prisma.workflowState.findMany({
+    where: { tenantId, archivedAt: null },
+    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+  })
+  const teamIds = [
+    ...new Set(states.map((s) => s.teamId).filter((id): id is string => !!id)),
+  ]
+  const teams = teamIds.length
+    ? await prisma.team.findMany({
+        where: { tenantId, id: { in: teamIds } },
+        select: { id: true, name: true },
+      })
+    : []
+  return { states, teams }
+}
+
 export async function retrieveWorkflowState(tenantId: string, id: string) {
   return prisma.workflowState.findFirst({
     where: { tenantId, id, archivedAt: null },
