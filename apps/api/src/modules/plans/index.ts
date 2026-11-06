@@ -41,3 +41,4 @@ export {
   recordEndCheckpoint,
   recordEndCheckpointSafely,
 } from './plan-phases.checkpoint.js'
+export { resolvePhase } from './plan-phases.service.js'

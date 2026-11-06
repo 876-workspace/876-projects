@@ -35,7 +35,7 @@ import {
   planPhaseUpdateSchema,
 } from './plan-phases.schemas.js'
 import * as phases from './plan-phases.service.js'
-import { buildPhaseDocsDraft } from './plan-phases.docs-draft.js'
+import { buildPhaseDocsDraft } from '../delivery/index.js'
 import * as service from './plans.service.js'
 import * as lineage from './lineage.service.js'
 import * as pageService from './plans.service.js'

@@ -1,3 +1,4 @@
+import { resolvePlanById } from '../plans/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
@@ -779,11 +780,10 @@ export async function retrievePlanPhase(tenantId: string, phaseId: string) {
   })
 }
 
+/** Plan rows are read through the plans module, which owns those tables. */
 export async function retrievePlanScope(tenantId: string, planId: string) {
-  return prisma.plan.findFirst({
-    where: { id: planId, tenantId },
-    select: { id: true, projectId: true },
-  })
+  const plan = await resolvePlanById(tenantId, planId)
+  return plan ? { id: plan.id, projectId: plan.projectId } : null
 }
 
 export async function applyWorkflowBriefs(

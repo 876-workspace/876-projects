@@ -4,7 +4,7 @@ import {
   DOCS_DRAFT_MAX_REPORTS,
   renderPhaseDocsDraft,
   type PhaseDocsDraftInput,
-} from './plan-phases.docs-draft.js'
+} from './delivery.phase-docs-draft.js'
 
 const base: PhaseDocsDraftInput = {
   phase: { number: 2, title: 'Schema', objectiveMarkdown: 'Add tables' },

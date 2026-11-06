@@ -1,3 +1,4 @@
+import { resolvePlanById } from '../plans/index.js'
 import { prisma } from '../../db/index.js'
 
 /**
@@ -27,11 +28,17 @@ const executionSelect = {
   brief: { select: { id: true, title: true, phaseId: true } },
 } as const
 
-export function retrievePlan(tenantId: string, planId: string) {
-  return prisma.plan.findFirst({
-    where: { id: planId, tenantId },
-    select: { id: true, projectId: true, title: true, summary: true },
-  })
+/** Plan rows are read through the plans module, which owns those tables. */
+export async function retrievePlan(tenantId: string, planId: string) {
+  const plan = await resolvePlanById(tenantId, planId)
+  return plan
+    ? {
+        id: plan.id,
+        projectId: plan.projectId,
+        title: plan.title,
+        summary: plan.summary,
+      }
+    : null
 }
 
 export function retrievePhase(tenantId: string, phaseId: string) {

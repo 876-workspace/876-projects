@@ -1,6 +1,6 @@
 import { checkUnits } from '../docs/index.js'
-import * as drafts from './plan-phases.docs-draft.repository.js'
-import { resolvePhase } from './plan-phases.service.js'
+import * as drafts from './delivery.phase-docs-draft.repository.js'
+import { resolvePhase } from '../plans/index.js'
 
 export const DOCS_DRAFT_MAX_REPORTS = 5
 export const DOCS_DRAFT_MAX_PATHS = 30
