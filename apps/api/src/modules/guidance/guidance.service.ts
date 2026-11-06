@@ -81,7 +81,11 @@ export async function resolve(
     }
   const result = resolveGuidance(
     await repository.published(input.channel),
-    input
+    input,
+    {
+      organizationId,
+      projectId: input.projectId ?? context?.data.run.projectId,
+    }
   )
   if (context) {
     result.compliance.tasks =
@@ -176,6 +180,10 @@ export async function detail(slug: string) {
   }
 }
 export async function create(input: GuidanceArtifactInput, actorId: string) {
+  if (input.kind !== 'preference' && input.scopeType !== 'system')
+    return getError('projects/guidance-release-invalid', {
+      details: { reason: 'Only preferences may be organization or project scoped' },
+    })
   if (
     input.slug === 'projects-core' &&
     (!input.protected || input.kind !== 'core')

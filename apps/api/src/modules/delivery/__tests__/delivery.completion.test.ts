@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildRunPolicySnapshot,
+  docsAssessmentWarning,
   resolveHardCompletionBlockers,
   resolveResultCompletionBlockers,
   resolveFinalizationReadiness,
@@ -212,6 +213,36 @@ describe('tracking v2 non-blocking completion', () => {
         (r) => r.kind === 'documentation'
       )?.state
     ).toBe('missing')
+  })
+  it('warns, without blocking, when completing without a docs assessment', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const missing = state({
+      policy,
+      run: { id: 'run', strategy: 'direct' },
+    })
+    expect(docsAssessmentWarning(missing)).toContain('docs_check')
+    expect(resolveResultCompletionBlockers(missing, 'completed')).toEqual([])
+    expect(
+      docsAssessmentWarning(
+        state({
+          policy,
+          run: { id: 'run', strategy: 'direct', docsStatus: 'clean' },
+        })
+      )
+    ).toBeNull()
+    expect(
+      docsAssessmentWarning(
+        state({
+          policy: { ...policy, docsImpactPolicy: 'off' },
+          run: { id: 'run', strategy: 'direct' },
+        })
+      )
+    ).toBeNull()
   })
   it('keeps failing docs pending under the advisory default', () => {
     const policy = {

@@ -620,6 +620,20 @@ export function resolveTrackingRequirements(
   return requirements
 }
 
+// Enforcement stays advisory: completing without any docs assessment succeeds
+// but says so in the completion result.
+export function docsAssessmentWarning(
+  state: RunCompletionState
+): string | null {
+  if (state.run.docsStatus) return null
+  const docs = resolveTrackingRequirements(state).find(
+    (item) => item.kind === 'documentation'
+  )
+  return docs && (docs.state === 'missing' || docs.state === 'pending')
+    ? 'No docs assessment was recorded for this Run. Run docs_check and update affected pages with docs_write, or record a no-impact reason.'
+    : null
+}
+
 export function resolveTrackingHealth(
   state: RunCompletionState
 ): TrackingHealthResult {
