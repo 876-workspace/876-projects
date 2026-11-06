@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+import { briefPhaseContextSchema } from './work-context.js'
 import { initiativeSummarySchema } from './initiatives.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
@@ -5329,6 +5330,7 @@ export const briefContextSchema = z.object({
   dependencies: z.array(runDependencySchema),
   criteria: z.array(acceptanceCriterionSchema),
   checks: z.array(verificationSchema),
+  phase: briefPhaseContextSchema.optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>

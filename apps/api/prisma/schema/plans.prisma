@@ -20,8 +20,9 @@ model Plan {
   tasks     RunTask[]
   adoptions RunPlanAdoption[]
   feedbacks PlanFeedback[]
-  phases    PlanPhase[]
-  decisions Decision[]
+  phases       PlanPhase[]
+  decisions    Decision[]
+  coordinators PlanCoordinator[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId])
@@ -167,4 +168,23 @@ model PhaseNote {
 
   @@index([tenantId, phaseId, createdAt])
   @@map("projects_phase_notes")
+}
+
+// Which Execution (or person) coordinates a Plan. Append-only history: a claim
+// ends the open row and opens a new one. Never claimed automatically.
+model PlanCoordinator {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  planId      String  @map("plan_id")
+  executionId String? @map("execution_id")
+  userId      String? @map("user_id")
+  reason      String
+  startedAt   BigInt  @map("started_at")
+  endedAt     BigInt? @map("ended_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, planId, startedAt])
+  @@map("projects_plan_coordinators")
 }

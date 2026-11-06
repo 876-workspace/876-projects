@@ -86,6 +86,7 @@ model Tenant {
   planPhases                      PlanPhase[]
   planPhaseIssues                 PlanPhaseIssue[]
   phaseNotes                      PhaseNote[]
+  planCoordinators                PlanCoordinator[]
   planArtifacts                   PlanArtifact[]
   planFeedbacks                   PlanFeedback[]
   clientGrants                    ClientGrant[]

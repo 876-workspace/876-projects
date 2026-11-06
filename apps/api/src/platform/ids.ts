@@ -100,6 +100,7 @@ export const ENTITY_PREFIXES = {
   planAssociation: 'plna_',
   planPhase: 'pphase_',
   phaseNote: 'pnote_',
+  planCoordinator: 'pcoord_',
   planFeedback: 'pfb_',
   clientGrant: 'cgt_',
   attachmentLink: 'att_',

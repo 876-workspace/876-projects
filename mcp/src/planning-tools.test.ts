@@ -800,6 +800,8 @@ describe('withSubjectOnlyTitle', () => {
       'plan_phases_list',
       'plan_phase_create',
       'plan_phase_update',
+      'work_context_get',
+      'plan_coordinator_claim',
     ]) {
       expect(ORCHESTRATOR_EXTRAS.has(name), name).toBe(true)
       expect(WORKER_TOOLS.has(name), name).toBe(false)

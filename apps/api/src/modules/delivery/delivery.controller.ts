@@ -36,6 +36,7 @@ import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
 import * as phaseService from './delivery.phase-service.js'
+import * as workContextService from './delivery.work-context-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
 import {
@@ -59,6 +60,9 @@ import {
   createDecisionBodySchema,
   createScopedDecisionBodySchema,
   phaseBriefsQuerySchema,
+  workContextQuerySchema,
+  orgParamsSchema,
+  claimCoordinatorBodySchema,
   phaseParamsSchema,
   planDecisionParamsSchema,
   createDependencyBodySchema,
@@ -756,6 +760,31 @@ export async function listPhaseBriefs(req: Request, res: Response) {
       current: query.current,
     }),
     `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/briefs`
+  )
+}
+
+export async function getWorkContext(req: Request, res: Response) {
+  const params = orgParamsSchema.parse(req.params)
+  const query = workContextQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await workContextService.getWorkContext(
+      params.organizationId,
+      query.phaseId ? { phaseId: query.phaseId } : { planId: query.planId! }
+    )
+  )
+}
+
+export async function claimPlanCoordinator(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await workContextService.claimPlanCoordinator(
+      params.organizationId,
+      params.planId,
+      claimCoordinatorBodySchema.parse(req.body)
+    ),
+    201
   )
 }
 

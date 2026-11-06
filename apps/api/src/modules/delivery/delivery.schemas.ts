@@ -785,6 +785,24 @@ export const phaseParamsSchema = z.strictObject({
   phaseId: z.string().trim().min(1),
 })
 
+export const workContextQuerySchema = z
+  .strictObject({
+    planId: z.string().trim().min(1).optional(),
+    phaseId: z.string().trim().min(1).optional(),
+  })
+  .refine((query) => Boolean(query.planId) !== Boolean(query.phaseId), {
+    message: 'Provide exactly one of planId or phaseId.',
+  })
+
+export const orgParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+})
+
+export const claimCoordinatorBodySchema = z.strictObject({
+  executionId: z.string().trim().min(1),
+  reason: z.string().trim().min(1).max(500),
+})
+
 export const phaseBriefsQuerySchema = z.strictObject({
   current: z
     .enum(['true', 'false'])
@@ -981,6 +999,7 @@ export type CreateDecisionBody = z.infer<typeof createDecisionBodySchema>
 export type CreateScopedDecisionBody = z.infer<
   typeof createScopedDecisionBodySchema
 >
+export type ClaimCoordinatorBody = z.infer<typeof claimCoordinatorBodySchema>
 export type UpdateDecisionBody = z.infer<typeof updateDecisionBodySchema>
 export type IssueDelegationTokenBody = z.infer<
   typeof issueDelegationTokenBodySchema
