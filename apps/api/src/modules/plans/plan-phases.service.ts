@@ -117,7 +117,7 @@ async function resolvePlan(
   }
 }
 
-async function resolvePhase(
+export async function resolvePhase(
   organizationId: string,
   projectRef: string,
   planId: string,

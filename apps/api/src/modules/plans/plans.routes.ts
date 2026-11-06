@@ -35,6 +35,7 @@ import {
   planPhaseUpdateSchema,
 } from './plan-phases.schemas.js'
 import * as phases from './plan-phases.service.js'
+import { buildPhaseDocsDraft } from './plan-phases.docs-draft.js'
 import * as service from './plans.service.js'
 import * as lineage from './lineage.service.js'
 import * as pageService from './plans.service.js'
@@ -313,6 +314,22 @@ export function createPlansRouter() {
           p.planId,
           p.phaseId,
           planPhaseIssuesSchema.parse(req.body).issueIds
+        )
+      )
+    }
+  )
+  router.get(
+    '/:planId/phases/:phaseId/docs-draft',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await buildPhaseDocsDraft(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId
         )
       )
     }

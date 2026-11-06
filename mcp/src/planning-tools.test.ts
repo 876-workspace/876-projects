@@ -806,7 +806,11 @@ describe('withSubjectOnlyTitle', () => {
       expect(ORCHESTRATOR_EXTRAS.has(name), name).toBe(true)
       expect(WORKER_TOOLS.has(name), name).toBe(false)
     }
-    for (const name of ['phase_note_add', 'phase_notes_list']) {
+    for (const name of [
+      'phase_note_add',
+      'phase_notes_list',
+      'phase_docs_draft',
+    ]) {
       expect(WORKER_TOOLS.has(name), name).toBe(true)
       expect(ORCHESTRATOR_EXTRAS.has(name), name).toBe(false)
       expect(MINIMAL_WORKER_TOOLS.has(name), name).toBe(false)
@@ -984,6 +988,34 @@ describe('withSubjectOnlyTitle', () => {
     )
     expect(textOf(listed)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
     expect(textOf(listed)).toContain('Schema merged')
+    await client.close()
+  })
+
+  it('returns the computed phase docs draft as untrusted data', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const draft = vi
+      .spyOn(operatorClient.plans.phases, 'docsDraft')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.phase-docs-draft' as const,
+          phaseId: 'pphase_1',
+          markdown: '# Phase 1: Schema',
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'phase_docs_draft',
+      arguments: { projectId: 'prj_1', planId: 'plan_1', phaseId: 'pphase_1' },
+    })
+    expect(result.isError).toBeFalsy()
+    expect(draft).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1'
+    )
+    expect(textOf(result)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
+    expect(textOf(result)).toContain('# Phase 1: Schema')
     await client.close()
   })
 
