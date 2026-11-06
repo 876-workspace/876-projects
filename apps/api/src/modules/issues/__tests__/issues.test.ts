@@ -541,11 +541,11 @@ beforeEach(() => {
 })
 
 describe('issues module', () => {
-  it('rejects more than 100 bulk issue ids before opening a transaction', async () => {
+  it('rejects more than 250 bulk issue ids before opening a transaction', async () => {
     const result = await service.bulkUpdate(
       tenant.organizationId,
       {
-        issueIds: Array.from({ length: 101 }, (_, i) => `iss_${i}`),
+        issueIds: Array.from({ length: 251 }, (_, i) => `iss_${i}`),
         operations: [{ type: 'archive' }],
       },
       { actor: { type: 'agent', id: 'agent_1' } }

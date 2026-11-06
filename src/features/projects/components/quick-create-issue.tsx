@@ -15,7 +15,6 @@ import {
   ProjectsDialogHeader,
   ProjectsDialogTitle,
 } from '@/design-system/overlays/projects-dialog'
-import { isEditableTarget } from '@/design-system/overlays/projects-command-menu'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -115,21 +114,11 @@ export function QuickCreateIssueHost({
       const detail = (event as CustomEvent<QuickCreateContext>).detail
       openWith(detail ?? {})
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (open) return
-      if (event.key.toLowerCase() !== 'c') return
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (isEditableTarget(event.target)) return
-      event.preventDefault()
-      openWith({})
-    }
+    // The `C` key is owned by the shortcut registry, which calls
+    // openQuickCreateIssue(); this host only listens for the event.
     window.addEventListener(QUICK_CREATE_EVENT, onEvent)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener(QUICK_CREATE_EVENT, onEvent)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, openWith])
+    return () => window.removeEventListener(QUICK_CREATE_EVENT, onEvent)
+  }, [openWith])
 
   useEffect(() => {
     if (!open) return

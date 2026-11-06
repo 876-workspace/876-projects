@@ -1,5 +1,7 @@
 'use client'
 
+import { isShortcutSuppressed } from '@/features/projects/shortcuts/registry'
+import { useShortcutHandler } from '@/features/projects/shortcuts/shortcuts-host'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TriageItem } from '@876/projects/teams'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -40,14 +42,6 @@ function tomorrowLocal() {
   const date = new Date(Date.now() + 86400_000)
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
   return date.toISOString().slice(0, 16)
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      !!target.closest('input, textarea, select, [contenteditable="true"]'))
-  )
 }
 
 export function TriageInbox({
@@ -164,25 +158,8 @@ export function TriageInbox({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isTypingTarget(event.target)
-      )
-        return
+      if (isShortcutSuppressed(event)) return
       const key = event.key.toLowerCase()
-      if (key === 'j' || key === 'k') {
-        event.preventDefault()
-        setSelected((index) =>
-          Math.max(
-            0,
-            Math.min(items.length - 1, index + (key === 'j' ? 1 : -1))
-          )
-        )
-        return
-      }
       if (!canEdit || !current || pending) return
       if (key === '1') {
         event.preventDefault()
@@ -201,11 +178,20 @@ export function TriageInbox({
       } else if (key === 'h') {
         event.preventDefault()
         setPanel({ kind: 'snooze', until: tomorrowLocal() })
-      } else if (key === 'escape') setPanel(null)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [canEdit, current, items.length, pending, submit])
+  }, [canEdit, current, pending, submit])
+
+  // J/K/Esc come from the shared shortcut registry, not a local handler.
+  useShortcutHandler('move-down', () =>
+    setSelected((index) => Math.max(0, Math.min(items.length - 1, index + 1)))
+  )
+  useShortcutHandler('move-up', () =>
+    setSelected((index) => Math.max(0, Math.min(items.length - 1, index - 1)))
+  )
+  useShortcutHandler('back', () => setPanel(null))
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

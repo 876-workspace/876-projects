@@ -127,7 +127,14 @@ export async function BoardData({
             currentUserId={userId}
           />
         </IssueSelectionBar>
-        <IssueSelectionCommands issues={visibleRows} projects={boardProjects} />
+        <IssueSelectionCommands
+          issues={visibleRows}
+          projects={boardProjects}
+          statuses={states}
+          members={members.memberOptions ?? []}
+          labels={labels.data?.data ?? []}
+          currentUserId={userId}
+        />
       </div>
     </IssueSelectionProvider>
   )

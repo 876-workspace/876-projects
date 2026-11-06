@@ -652,3 +652,15 @@ describe('resources — issues', () => {
     )
   })
 })
+
+describe('bulkUpdateIssuesInputSchema cap', () => {
+  it('accepts 250 issue ids and rejects 251', async () => {
+    const { bulkUpdateIssuesInputSchema } = await import('../types.js')
+    const body = (n: number) => ({
+      issueIds: Array.from({ length: n }, (_, i) => `iss_${i}`),
+      operations: [{ type: 'archive' as const }],
+    })
+    expect(bulkUpdateIssuesInputSchema.safeParse(body(250)).success).toBe(true)
+    expect(bulkUpdateIssuesInputSchema.safeParse(body(251)).success).toBe(false)
+  })
+})
