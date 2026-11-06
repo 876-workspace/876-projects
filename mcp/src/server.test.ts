@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(199)
+    expect(toolsRes.tools.length).toBe(201)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'access_request',
@@ -231,6 +231,7 @@ describe('server', () => {
         'plan_artifact_publish',
         'plan_artifact_resolve',
         'plan_artifact_upload',
+        'plan_coordinator_claim',
         'plan_create',
         'plan_exhibit_describe',
         'plan_export',
@@ -274,6 +275,7 @@ describe('server', () => {
         'time_summary',
         'verification_create',
         'verification_update',
+        'work_context_get',
         'work_item_types_list',
         'workflow_states_list',
         'workspace_get',
@@ -497,8 +499,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(199)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(199)
+    expect(toolsRes.tools.length).toBe(201)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(201)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

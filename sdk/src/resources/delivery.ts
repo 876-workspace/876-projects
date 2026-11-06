@@ -1,3 +1,8 @@
+import {
+  planCoordinatorSummarySchema,
+  workContextSchema,
+  type ClaimPlanCoordinatorInput,
+} from '../work-context.js'
 import { request, requestPublic } from '../request.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
@@ -842,6 +847,45 @@ export function createDeliveryResource(
     },
   }
 
+  const workContext = {
+    get(
+      organizationId: string,
+      scope: { planId: string } | { phaseId: string },
+      options: RequestOptions = {}
+    ) {
+      const query =
+        'phaseId' in scope
+          ? `phaseId=${encodeURIComponent(scope.phaseId)}`
+          : `planId=${encodeURIComponent(scope.planId)}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/work-context?${query}`,
+          signal: options.signal,
+        },
+        workContextSchema
+      )
+    },
+    claimCoordinator(
+      organizationId: string,
+      planId: string,
+      input: ClaimPlanCoordinatorInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/coordinator`,
+          body: input,
+          signal: options.signal,
+        },
+        planCoordinatorSummarySchema
+      )
+    },
+  }
+
   const planDecisions = {
     list(organizationId: string, planId: string, options: RequestOptions = {}) {
       return request(
@@ -1471,6 +1515,7 @@ export function createDeliveryResource(
     briefs,
     phases,
     planDecisions,
+    workContext,
     dependencies,
     decisions,
     executions,
