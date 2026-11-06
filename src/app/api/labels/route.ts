@@ -5,6 +5,7 @@ import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
+import { projectsFailure } from '@/app/api/_lib/projects-failure'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
@@ -19,6 +20,8 @@ const createLabelSchema = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   description: z.string().trim().max(500).nullable().optional(),
+  parentId: z.string().min(1).nullable().optional(),
+  isGroup: z.boolean().optional(),
 })
 
 export async function GET() {
@@ -54,8 +57,7 @@ export async function POST(request: NextRequest) {
     return apiJson({ error: 'Enter a label name.' }, { status: 422 })
 
   const result = await projects.labels.create(auth.orgId, parsed.data)
-  if (result.error)
-    return apiJson({ error: result.error.message }, { status: 400 })
+  if (result.error) return projectsFailure(result.error)
 
   return apiJson({ data: result.data }, { status: 201 })
 }

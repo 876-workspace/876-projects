@@ -282,12 +282,30 @@ export const labelsClient = {
     name: string
     color?: string
     description?: string | null
+    parentId?: string | null
+    isGroup?: boolean
   }) {
     return request<Label>('/api/labels', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     })
+  },
+  update(
+    labelId: string,
+    params: { parentId?: string | null; isGroup?: boolean; name?: string },
+    options: { resolve?: 'keep-latest' } = {}
+  ) {
+    return request<Label>(
+      `/api/labels/${encodeURIComponent(labelId)}${
+        options.resolve ? `?resolve=${options.resolve}` : ''
+      }`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(params),
+      }
+    )
   },
 }
 

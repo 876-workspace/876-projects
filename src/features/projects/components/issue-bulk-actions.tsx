@@ -1,5 +1,6 @@
 'use client'
 
+import { groupLabels } from '../label-groups.js'
 import { useState, type ReactNode } from 'react'
 import type { Issue, IssuePriority, Label } from '@876/projects/contracts'
 
@@ -33,7 +34,7 @@ type Props = {
   issues: readonly Issue[]
   statuses: readonly { key: string; label: string }[]
   members: ReadonlyArray<{ userId: string; label: string }>
-  labels: readonly Pick<Label, 'id' | 'name'>[]
+  labels: readonly Pick<Label, 'id' | 'name' | 'parentId' | 'isGroup'>[]
   projects: readonly { id: string; name: string }[]
   currentUserId?: string
 }
@@ -164,38 +165,45 @@ export function IssueBulkActions({
         ))}
     </>
   )
+  const labelMenu = (type: 'add-label' | 'remove-label') => {
+    const { ungrouped, groups } = groupLabels(labels)
+    const item = (label: (typeof labels)[number]) => (
+      <ProjectsMenuItem
+        key={label.id}
+        disabled={pending}
+        onClick={() => void mutate({ type, labelId: label.id })}
+      >
+        {label.name}
+      </ProjectsMenuItem>
+    )
+    return (
+      <>
+        {ungrouped.map(item)}
+        {groups
+          .filter(({ children }) => children.length > 0)
+          .map(({ group, children }) => (
+            <div key={group.id} role="group" aria-label={group.name}>
+              <p className="text-fg-muted text-caption px-2 py-1">
+                {group.name}
+              </p>
+              {children.map(item)}
+            </div>
+          ))}
+      </>
+    )
+  }
   const labelItems = (
     <>
       <DropdownMenuSub>
         <ProjectsMenuSubTrigger>Add label</ProjectsMenuSubTrigger>
         <ProjectsMenuSubContent>
-          {labels.map((label) => (
-            <ProjectsMenuItem
-              key={label.id}
-              disabled={pending}
-              onClick={() =>
-                void mutate({ type: 'add-label', labelId: label.id })
-              }
-            >
-              {label.name}
-            </ProjectsMenuItem>
-          ))}
+          {labelMenu('add-label')}
         </ProjectsMenuSubContent>
       </DropdownMenuSub>
       <DropdownMenuSub>
         <ProjectsMenuSubTrigger>Remove label</ProjectsMenuSubTrigger>
         <ProjectsMenuSubContent>
-          {labels.map((label) => (
-            <ProjectsMenuItem
-              key={label.id}
-              disabled={pending}
-              onClick={() =>
-                void mutate({ type: 'remove-label', labelId: label.id })
-              }
-            >
-              {label.name}
-            </ProjectsMenuItem>
-          ))}
+          {labelMenu('remove-label')}
         </ProjectsMenuSubContent>
       </DropdownMenuSub>
     </>

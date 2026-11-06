@@ -563,11 +563,17 @@ export async function syncIssueInbound(
           link.tenantId,
           remoteLabelName
         )
-        await issuesApi.attachIssueLabelForIntegration(
+        const attached = await issuesApi.attachIssueLabelForIntegration(
           link.tenantId,
           internalIssue.id,
           resolvedLabel.id
         )
+        for (const removedId of attached.removedLabelIds)
+          labelEvents.push({
+            type: 'unlabeled',
+            fromValue: removedId,
+            toValue: null,
+          })
         labelEvents.push({
           type: 'labeled',
           fromValue: null,

@@ -1059,6 +1059,27 @@ export function attachLabelForTenant(
   })
 }
 
+/** Removes the replaced group siblings and attaches the label in one transaction. */
+export function replaceLabelsForTenant(
+  tenantId: string,
+  issueId: string,
+  removeLabelIds: string[],
+  labelId: string
+) {
+  return prisma.$transaction(async (tx) => {
+    if (removeLabelIds.length > 0)
+      await tx.issueLabel.deleteMany({
+        where: { issueId, labelId: { in: removeLabelIds }, issue: { tenantId } },
+      })
+    return tx.issueLabel.create({
+      data: {
+        issue: { connect: { tenantId_id: { tenantId, id: issueId } } },
+        label: { connect: { id: labelId } },
+      },
+    })
+  })
+}
+
 export function detachLabelForTenant(
   tenantId: string,
   issueId: string,

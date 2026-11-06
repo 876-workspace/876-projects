@@ -11,6 +11,8 @@ import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { labelsClient } from '@/lib/client'
+import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
+import { toggleLabelSelection } from '@/features/projects/label-groups'
 import { formatProjectStatus } from '@/features/projects/status-badges'
 
 import { formatPrecisionDate } from './overview-model.js'
@@ -438,6 +440,7 @@ function LabelsRow({
               setOpen((value) => !value)
               if (!options) {
                 const result = await labelsClient.list()
+                if (result.error) setMessage(result.error.message)
                 setOptions(result.data?.data ?? [])
               }
             }}
@@ -447,25 +450,19 @@ function LabelsRow({
           {open && options ? (
             <fieldset className="border-line rounded-card flex flex-col gap-1 border p-2">
               <legend className="text-caption px-1">Project labels</legend>
-              {options.map((option) => (
-                <label
-                  key={option.id}
-                  className="text-small flex min-h-11 items-center gap-2 md:min-h-8"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(option.id)}
-                    onChange={(event) =>
-                      setSelected((current) =>
-                        event.target.checked
-                          ? [...current, option.id]
-                          : current.filter((id) => id !== option.id)
-                      )
-                    }
-                  />
-                  {option.name}
-                </label>
-              ))}
+              {options.length === 0 ? (
+                <p className="text-fg-muted text-small">No labels yet.</p>
+              ) : (
+                <LabelGroupPicker
+                  labels={options}
+                  selectedIds={selected}
+                  onToggle={(id) =>
+                    setSelected((current) =>
+                      toggleLabelSelection(options, current, id)
+                    )
+                  }
+                />
+              )}
               <ProjectsButton
                 size="sm"
                 className="w-fit max-sm:min-h-11"
