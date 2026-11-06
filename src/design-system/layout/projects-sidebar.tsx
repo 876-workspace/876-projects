@@ -70,6 +70,7 @@ export function ProjectsSidebar({
   orgs,
   uiFeatures,
   notificationCount = 0,
+  triageCount = null,
   searchNavigation,
   createActions,
   quickCreateEnabled = false,
@@ -82,6 +83,8 @@ export function ProjectsSidebar({
   orgs: OrgSwitcherOrg[]
   uiFeatures: ProjectsUiFeatures
   notificationCount?: number
+  /** Items awaiting triage across the user's Teams; null hides the Triage link. */
+  triageCount?: number | null
   searchNavigation: Array<{ title: string; href: string }>
   createActions: CreateAction[]
   quickCreateEnabled?: boolean
@@ -257,6 +260,29 @@ export function ProjectsSidebar({
           collapsed && 'items-center'
         )}
       >
+        {triageCount !== null ? (
+          <Link
+            href="/triage"
+            aria-label={triageCount > 0 ? `Triage, ${triageCount} waiting` : 'Triage'}
+            title={collapsed ? 'Triage' : undefined}
+            aria-current={
+              isActiveProjectsPath(pathname, '/triage') ? 'page' : undefined
+            }
+            className="projects-nav-item focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+          >
+            <ArrowDownFromLine aria-hidden="true" />
+            {!collapsed ? (
+              <>
+                <span className="min-w-0 flex-1 truncate">Triage</span>
+                {triageCount > 0 ? (
+                  <span data-slot="triage-badge" className="projects-nav-badge">
+                    {displayCount(triageCount)}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+          </Link>
+        ) : null}
         <Link
           href="/notifications"
           aria-label={unreadLabel(notificationCount)}

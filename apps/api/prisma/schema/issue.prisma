@@ -74,6 +74,7 @@ model Issue {
   runTasks RunTask[]
   acceptanceCriteria IssueAcceptanceCriterion[]
   sections           IssueSection[]
+  triage             IssueTriage?
 
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]

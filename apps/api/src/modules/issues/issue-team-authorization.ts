@@ -128,6 +128,7 @@ export function issueTeamAuthorization(): RequestHandler {
         )
           return sendProjectsError(res, 'projects/team-required')
         if (req.method === 'POST' && req.path === '/') {
+          ;(res.locals as Record<string, unknown>).issueTeamIdentity = identity
           // Without an explicit Team, allocation uses the Project's lead Team.
           const teamId = req.body?.teamId
             ? String(req.body.teamId)

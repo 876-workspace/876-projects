@@ -271,7 +271,7 @@ describe('commitJob', () => {
         title: 'Ship it',
         labelIds: ['launch'],
       }),
-      undefined
+      { createSource: 'import' }
     )
     expect(repository.updateJobRow).toHaveBeenCalledWith(
       'impr_1',
@@ -413,7 +413,7 @@ describe('commitJob Linear Team matching', () => {
     expect(issues.create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({ teamId: 'team_eng' }),
-      undefined
+      { createSource: 'import' }
     )
   })
 

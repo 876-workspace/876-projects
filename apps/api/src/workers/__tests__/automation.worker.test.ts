@@ -459,6 +459,25 @@ describe('automation actions', () => {
     )
   })
 
+  it('routes an Issue to another Team and sets priority', async () => {
+    expect(
+      (await runAction({ type: 'set-field', fieldKey: 'team', value: 'team_2' })).succeeded
+    ).toBe(1)
+    expect(issues.update).toHaveBeenCalledWith(
+      'org_1',
+      'iss_1',
+      { teamId: 'team_2' },
+      expect.objectContaining({ automationRuleId: 'arl_1' })
+    )
+    await runAction({ type: 'set-field', fieldKey: 'priority', value: 'urgent' })
+    expect(issues.update).toHaveBeenCalledWith(
+      'org_1',
+      'iss_1',
+      { priority: 'urgent' },
+      expect.anything()
+    )
+  })
+
   it('rejects unknown field keys', async () => {
     const counts = await runAction({
       type: 'set-field',

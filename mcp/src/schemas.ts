@@ -585,8 +585,10 @@ export const issueCreateSchema = z
       .min(1)
       .optional()
       .describe(
-        'Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'
+        'Project ID or key (e.g. CONSOLE) to create the issue in.'
       ),
+    teamId: z.string().trim().min(1).optional()
+      .describe('Team ID for the Issue, including projectless Team triage.'),
     description: z
       .string()
       .trim()

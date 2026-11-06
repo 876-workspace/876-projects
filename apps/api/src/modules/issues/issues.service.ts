@@ -67,6 +67,9 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  createSource?: 'api' | 'mcp' | 'integration' | 'import'
+  membershipId?: string
+  resolveMembershipId?: () => Promise<string>
   organizationId?: string
   permissions?: string[]
   transaction?: repository.TransactionRepo
@@ -312,6 +315,31 @@ async function resolveCreateState(
   return status
     ? workStructure.resolveWorkflowStateByKey(tenantId, status, teamId)
     : workStructure.resolveDefaultWorkflowState(tenantId, teamId)
+}
+
+export async function resolveTriageEntry(
+  tenantId: string,
+  teamId: string,
+  context: IssueMutationContext | undefined,
+  hasProject: boolean
+) {
+  const team = await repository.getTriageSettings(tenantId, teamId)
+  if (!team?.triageEnabled) return null
+  const source = context?.createSource
+  const membershipId = context?.membershipId ?? await context?.resolveMembershipId?.()
+  const member = membershipId
+    ? await repository.findTriageMember(tenantId, teamId, membershipId)
+    : null
+  const nonMember = membershipId !== undefined && !member
+  const eligible = source === 'integration' || source === 'import' ||
+    (source === 'mcp' && !hasProject) ||
+    (source === 'api' && team.triageApiEnabled) ||
+    nonMember
+  if (!eligible) return null
+  return {
+    state: await repository.findTriageState(tenantId, teamId),
+    source: source ?? 'non-member',
+  }
 }
 
 async function resolveCreateType(
@@ -659,6 +687,7 @@ export async function create(
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const issueId = generateId('issue')
   let createdRow: IssueRow
+  let triageEntry: { teamId: string; source: string } | null = null
   const createdMentionedUserIds = body.description
     ? collaboration.mentionedUserIds(
         body.description,
@@ -671,18 +700,30 @@ export async function create(
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
       : repository.transaction
     createdRow = await transact(async (tx) => {
-      if (body.teamId && !targetProject)
-        throw new IssueMutationError(getError('projects/team-not-in-project'))
       const allocation = targetProject
         ? await tx.allocateIssueNumber(targetProject.id, body.teamId)
-        : await tx.allocateWorkspaceIssueNumber(tenant.id)
+        : body.teamId
+          ? await tx.allocateWorkspaceIssueNumber(tenant.id, body.teamId)
+          : await tx.allocateWorkspaceIssueNumber(tenant.id)
       if (!allocation)
         throw new IssueMutationError(getError('projects/team-not-in-project'))
       if (cycle?.teamId && cycle.teamId !== allocation.teamId)
         throw new IssueMutationError(getError('projects/cycle-not-found'))
       if (cycle && !cycle.teamId && allocation.teamId && await workStructure.isTeamCycleEnabled(tenant.id, allocation.teamId))
         throw new IssueMutationError(getError('projects/cycle-not-found'))
-      const state = await resolveCreateState(tenant.id, body.status, allocation.teamId)
+      const triage = allocation.teamId
+        ? await resolveTriageEntry(
+            tenant.id,
+            allocation.teamId,
+            context,
+            Boolean(targetProject)
+          )
+        : null
+      if (triage && allocation.teamId)
+        triageEntry = { teamId: allocation.teamId, source: triage.source }
+      const state = triage
+        ? triage.state
+        : await resolveCreateState(tenant.id, body.status, allocation.teamId)
       if (!state)
         throw new IssueMutationError(
           getError(
@@ -854,6 +895,23 @@ export async function create(
 
   if (context?.transaction)
     return { data: serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }), error: null }
+
+  const entered = triageEntry as { teamId: string; source: string } | null
+  if (entered)
+    await workStructure
+      .recordTriageEntry({
+        tenantId: tenant.id,
+        teamId: entered.teamId,
+        source: entered.source,
+        issue: createdRow,
+        now: timestamp,
+      })
+      .catch((error: unknown) =>
+        getLogger('issues').warn(
+          { error, issueId: createdRow.id },
+          'Triage entry bookkeeping failed'
+        )
+      )
 
   const enrichment = await repository.getBatchEnrichment([createdRow.id])
   const details = enrichment.get(createdRow.id)
@@ -2341,7 +2399,10 @@ export async function createIssueInTransaction(
         params.projectId,
         params.teamId ?? undefined
       )
-    : await repo.allocateWorkspaceIssueNumber(params.tenantId)
+    : await repo.allocateWorkspaceIssueNumber(
+        params.tenantId,
+        params.teamId ?? undefined
+      )
   if (!allocation)
     throw new IssueMutationError(getError('projects/team-not-in-project'))
   const issue = await repo.createIssue({

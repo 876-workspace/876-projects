@@ -523,6 +523,13 @@ export async function update(
 ) {
   return withLockedTeam(p.tenantId, teamId, async (tx) => {
     const { team: current } = await requireOwner(tx, p, teamId)
+    if (input.triageEnabled === true) {
+      // Loaded lazily: work-structure depends on Teams for access checks.
+      const { ensureTeamTriageState } = await import(
+        '../work-structure/index.js'
+      )
+      await ensureTeamTriageState(tx, p.tenantId, teamId, now())
+    }
     if (
       input.accessMode !== undefined &&
       input.accessMode !== current.accessMode

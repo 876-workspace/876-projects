@@ -1075,6 +1075,7 @@ export async function handleIssueCreate(
     ...(parsed.data.project !== undefined
       ? { projectId: parsed.data.project }
       : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
       : {}),

@@ -474,6 +474,7 @@ describe('handlers', () => {
     await handleIssueCreate(client, configWithDefaultUser, {
       title: 'Configurable issue',
       project: 'CONSOLE',
+      teamId: 'team_1',
       status: 'ready-for-qa',
       typeKey: 'task',
       goalId: 'ms_v1',
@@ -483,6 +484,7 @@ describe('handlers', () => {
     expect(createSpy).toHaveBeenCalledWith('org_test_123', {
       title: 'Configurable issue',
       projectId: 'CONSOLE',
+      teamId: 'team_1',
       status: 'ready-for-qa',
       typeKey: 'task',
       goalId: 'ms_v1',

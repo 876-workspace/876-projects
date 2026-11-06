@@ -7,6 +7,27 @@ import type { LabelRow } from '../labels/labels.serializers.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 
+export function getTriageSettings(tenantId: string, teamId: string) {
+  return prisma.team.findFirst({
+    where: { tenantId, id: teamId },
+    select: { triageEnabled: true, triageApiEnabled: true },
+  })
+}
+
+export function findTriageMember(tenantId: string, teamId: string, membershipId: string) {
+  return prisma.teamMembership.findFirst({
+    where: { tenantId, teamId, membershipId, status: 'active' },
+    select: { id: true },
+  })
+}
+
+export function findTriageState(tenantId: string, teamId: string) {
+  return prisma.workflowState.findFirst({
+    where: { tenantId, teamId, category: 'triage', archivedAt: null },
+    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+  })
+}
+
 export type ListIssuesOptions = {
   filter?: IssueFilter
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
@@ -201,8 +222,9 @@ export type TransactionRepo = {
     teamId?: string
   ) => Promise<IssueNumberAllocation | null>
   allocateWorkspaceIssueNumber: (
-    tenantId: string
-  ) => Promise<IssueNumberAllocation>
+    tenantId: string,
+    teamId?: string
+  ) => Promise<IssueNumberAllocation | null>
   createIssue: (params: CreateIssueParams) => Promise<IssueRow>
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
@@ -706,7 +728,19 @@ export function createIssueTransaction(
       )
       return { ...allocation, projectId: project.id }
     },
-    allocateWorkspaceIssueNumber: async (tenantId: string) => {
+    allocateWorkspaceIssueNumber: async (tenantId: string, teamId?: string) => {
+      if (teamId) {
+        const team = await txPrisma.team.findFirst({
+          where: { tenantId, id: teamId, status: 'active' },
+          select: { id: true, key: true },
+        })
+        if (!team) return null
+        return {
+          ...(await allocatePrefix(txPrisma, tenantId, team.key)),
+          projectId: null,
+          teamId: team.id,
+        }
+      }
       const tenant = await txPrisma.tenant.findUniqueOrThrow({
         where: { id: tenantId },
       })

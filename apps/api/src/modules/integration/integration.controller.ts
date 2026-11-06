@@ -105,7 +105,7 @@ export async function createWorkItem(req: Request, res: Response) {
   const body = createIssueBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await issues.create(organizationId(req), body),
+    await issues.create(organizationId(req), body, { createSource: 'integration' }),
     201
   )
 }

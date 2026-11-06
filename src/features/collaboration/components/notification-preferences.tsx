@@ -52,6 +52,10 @@ export const NOTIFICATION_KIND_LABELS: Record<
     name: 'Automation',
     description: 'An automation rule notifies you.',
   },
+  triage: {
+    name: 'Team triage',
+    description: 'A new item needs triage, or a snoozed item is back.',
+  },
 }
 
 type State =

@@ -58,12 +58,13 @@ function now() {
 }
 
 function isWorkflowCategory(value: string): boolean {
-  return ['backlog', 'unstarted', 'started', 'completed', 'canceled'].includes(
+  return ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'].includes(
     value
   )
 }
 
 const workflowCategories = [
+  'triage',
   'backlog',
   'unstarted',
   'started',

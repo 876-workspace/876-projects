@@ -193,7 +193,7 @@ export const isNoAction = (rule: Pick<DevelopmentRuleInput, 'actions'>) =>
   rule.actions.some((action) => action.type === 'no-action')
 
 /** Workflow categories in forward order. Canceled is outside the order. */
-const CATEGORY_ORDER = ['backlog', 'unstarted', 'started', 'completed'] as const
+const CATEGORY_ORDER = ['triage', 'backlog', 'unstarted', 'started', 'completed'] as const
 
 export type ForwardDecision = { ok: true } | { ok: false; reason: string }
 
