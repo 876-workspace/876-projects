@@ -54,6 +54,8 @@ export type ListIssuesOptions = {
   startingAfter?: string
   endingBefore?: string
   readableTeamIds?: readonly string[]
+  issueIds?: readonly string[]
+  excludeIssueIds?: readonly string[]
 }
 
 export type CountIssuesOptions = {
@@ -78,6 +80,8 @@ export type CountIssuesOptions = {
   includeArchived?: boolean
   creator?: string
   readableTeamIds?: readonly string[]
+  issueIds?: readonly string[]
+  excludeIssueIds?: readonly string[]
 }
 
 export type CreateIssueParams = {
@@ -268,9 +272,16 @@ export function buildWhereClause(
     includeArchived?: boolean
     creator?: string
     readableTeamIds?: readonly string[]
+    issueIds?: readonly string[]
+    excludeIssueIds?: readonly string[]
   }
 ) {
   const where: Record<string, unknown> = { tenantId }
+  if (options.issueIds || options.excludeIssueIds)
+    where.id = {
+      ...(options.issueIds ? { in: [...options.issueIds] } : {}),
+      ...(options.excludeIssueIds ? { notIn: [...options.excludeIssueIds] } : {}),
+    }
 
   if (!options.includeDeleted) where.deletedAt = null
   if (!options.includeArchived && !governsArchivedVisibility(options.filter))

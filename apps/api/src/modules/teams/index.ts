@@ -15,4 +15,5 @@ export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controlle
 export {
   importProjectTeamMembership,
   listTeamAccessModes,
+  listIntegrationVisibleTeams,
 } from './teams.integration.js'

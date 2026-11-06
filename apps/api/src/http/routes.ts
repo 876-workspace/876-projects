@@ -94,6 +94,7 @@ import {
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 import { createTeamsRouter } from '../modules/teams/index.js'
+import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
 
@@ -287,6 +288,7 @@ export function buildRoutes(
   router.use('/internal', createAgentCaptureInternalRouter())
   router.use('/internal', createSoftwareInternalRouter())
   router.use('/v1/integration', createIntegrationRouter())
+  router.use(createLinearCompatRouter())
   router.use(
     '/v1/organizations/:organizationId/import-jobs',
     createImportsRouter()
