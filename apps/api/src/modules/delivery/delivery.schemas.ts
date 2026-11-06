@@ -700,6 +700,8 @@ export const createBriefBodySchema = z.strictObject({
     .optional(),
   continuationReason: z.string().trim().max(1000).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
+  /** Plan phase this Brief implements; survives across Runs. */
+  phaseId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
   forbiddenPaths: z
@@ -760,8 +762,34 @@ export const createDecisionBodySchema = z.strictObject({
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
+  planId: z.string().trim().min(1).nullable().optional(),
+  phaseId: z.string().trim().min(1).nullable().optional(),
   status: decisionStatusSchema.optional(),
   ...executionIdField,
+})
+
+/** Plan- or phase-scoped Decision: no Run, so no step. */
+export const createScopedDecisionBodySchema = createDecisionBodySchema.omit({
+  stepId: true,
+  planId: true,
+  phaseId: true,
+})
+
+export const planDecisionParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  planId: z.string().trim().min(1),
+})
+
+export const phaseParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  phaseId: z.string().trim().min(1),
+})
+
+export const phaseBriefsQuerySchema = z.strictObject({
+  current: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
 
 export const updateDecisionBodySchema = z
@@ -950,6 +978,9 @@ export type CreateBriefBody = z.infer<typeof createBriefBodySchema>
 export type UpdateBriefBody = z.infer<typeof updateBriefBodySchema>
 export type CreateDependencyBody = z.infer<typeof createDependencyBodySchema>
 export type CreateDecisionBody = z.infer<typeof createDecisionBodySchema>
+export type CreateScopedDecisionBody = z.infer<
+  typeof createScopedDecisionBodySchema
+>
 export type UpdateDecisionBody = z.infer<typeof updateDecisionBodySchema>
 export type IssueDelegationTokenBody = z.infer<
   typeof issueDelegationTokenBodySchema

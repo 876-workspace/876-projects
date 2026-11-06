@@ -109,6 +109,7 @@ import {
   type CreateHarnessSessionInput,
   type CreateBriefInput,
   type CreateDecisionInput,
+  type CreateScopedDecisionInput,
   type CreateRunDependencyInput,
   type CreateIssuePlanInput,
   type CreateRunInput,
@@ -787,6 +788,91 @@ export function createDeliveryResource(
     },
   }
 
+  const phases = {
+    briefs(
+      organizationId: string,
+      phaseId: string,
+      options: RequestOptions & { current?: boolean } = {}
+    ) {
+      const suffix =
+        options.current === undefined ? '' : `?current=${options.current}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/briefs${suffix}`,
+          signal: options.signal,
+        },
+        briefListSchema
+      )
+    },
+    decisions: {
+      list(
+        organizationId: string,
+        phaseId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/decisions`,
+            signal: options.signal,
+          },
+          decisionListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        phaseId: string,
+        input: CreateScopedDecisionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/decisions`,
+            body: input,
+            signal: options.signal,
+          },
+          decisionSchema
+        )
+      },
+    },
+  }
+
+  const planDecisions = {
+    list(organizationId: string, planId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions`,
+          signal: options.signal,
+        },
+        decisionListSchema
+      )
+    },
+    create(
+      organizationId: string,
+      planId: string,
+      input: CreateScopedDecisionInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions`,
+          body: input,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
+  }
+
   const decisions = {
     list(organizationId: string, runId: string, options: RequestOptions = {}) {
       return request(
@@ -1383,6 +1469,8 @@ export function createDeliveryResource(
     runs,
     steps,
     briefs,
+    phases,
+    planDecisions,
     dependencies,
     decisions,
     executions,

@@ -63,6 +63,7 @@ model Project {
   plans                     Plan[]
   planRevisions             PlanRevision[]
   planAssociations          PlanAssociation[]
+  planPhases                PlanPhase[]
   planArtifacts             PlanArtifact[]
   clientGrants              ClientGrant[]
   attachmentLinks           AttachmentLink[]

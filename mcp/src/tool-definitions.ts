@@ -1411,7 +1411,8 @@ export function registerProjectTools(
   server.registerTool(
     'decisions_list',
     {
-      description: 'List Decisions with their rationale recorded for a Run.',
+      description:
+        'List Decisions with their rationale recorded for a Run, or scoped to a Plan or Plan phase. Provide run, plan or phase.',
       inputSchema: decisionsListSchema,
       outputSchema: decisionsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1424,7 +1425,7 @@ export function registerProjectTools(
     'decisions_create',
     {
       description:
-        'Record a decision for a Run. Requires the projects:write scope.',
+        'Record a decision for a Run, or for a Plan or Plan phase when no run is given (phase wins over plan). Provide run, plan or phase. Requires the projects:write scope.',
       inputSchema: decisionsCreateSchema,
       outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,

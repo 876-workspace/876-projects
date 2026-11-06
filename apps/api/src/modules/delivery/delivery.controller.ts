@@ -35,6 +35,7 @@ import {
 import { isWorkspaceAdmin } from '../../platform/workspace-membership.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
+import * as phaseService from './delivery.phase-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
 import {
@@ -56,6 +57,10 @@ import {
   createCheckBodySchema,
   createCriterionBodySchema,
   createDecisionBodySchema,
+  createScopedDecisionBodySchema,
+  phaseBriefsQuerySchema,
+  phaseParamsSchema,
+  planDecisionParamsSchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -691,6 +696,66 @@ export async function createDecision(req: Request, res: Response) {
       createDecisionBodySchema.parse(req.body)
     ),
     201
+  )
+}
+
+export async function listPlanDecisions(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await phaseService.listScopedDecisions(params.organizationId, {
+      planId: params.planId,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/plans/${params.planId}/decisions`
+  )
+}
+
+export async function createPlanDecision(req: Request, res: Response) {
+  const params = planDecisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await phaseService.createScopedDecision(
+      params.organizationId,
+      { planId: params.planId },
+      createScopedDecisionBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function listPhaseDecisions(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await phaseService.listScopedDecisions(params.organizationId, {
+      phaseId: params.phaseId,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/decisions`
+  )
+}
+
+export async function createPhaseDecision(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await phaseService.createScopedDecision(
+      params.organizationId,
+      { phaseId: params.phaseId },
+      createScopedDecisionBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function listPhaseBriefs(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  const query = phaseBriefsQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await phaseService.listPhaseBriefs(params.organizationId, params.phaseId, {
+      current: query.current,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/briefs`
   )
 }
 
