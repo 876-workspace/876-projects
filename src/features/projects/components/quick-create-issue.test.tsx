@@ -219,4 +219,72 @@ describe('QuickCreateIssueHost', () => {
       expect.any(AbortSignal)
     )
   })
+
+  it('updates the status picker with Team states when a Project is selected', async () => {
+    const defaultStates = [
+      { key: 'todo', name: 'To do', isDefault: true },
+      { key: 'done', name: 'Done', isDefault: false },
+    ]
+    const teamStates = [
+      { key: 'triage', name: 'Triage', isDefault: true },
+      { key: 'in_review', name: 'In Review', isDefault: false },
+      { key: 'shipped', name: 'Shipped', isDefault: false },
+    ]
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('projectId=prj_team')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: {
+                ...options,
+                projects: [
+                  { id: 'prj_1', name: 'Console' },
+                  { id: 'prj_team', name: 'Platform Core' },
+                ],
+                teamId: 'team_platform',
+                states: teamStates,
+              },
+            }),
+          }
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              ...options,
+              projects: [
+                { id: 'prj_1', name: 'Console' },
+                { id: 'prj_team', name: 'Platform Core' },
+              ],
+              teamId: null,
+              states: defaultStates,
+            },
+          }),
+        }
+      })
+    )
+
+    renderHost()
+    await openDialog()
+    fireEvent.click(screen.getByText('Add details'))
+
+    // Initially shows default states
+    await screen.findByRole('option', { name: 'To do' })
+    expect(screen.queryByRole('option', { name: 'Triage' })).toBeNull()
+
+    // Select the project with team states
+    fireEvent.change(screen.getByLabelText('Project'), {
+      target: { value: 'prj_team' },
+    })
+
+    // Picker now shows the Team states
+    await screen.findByRole('option', { name: 'Triage' })
+    expect(screen.getByRole('option', { name: 'In Review' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Shipped' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'To do' })).toBeNull()
+  })
 })

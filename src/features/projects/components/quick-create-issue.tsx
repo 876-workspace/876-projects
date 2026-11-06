@@ -27,6 +27,7 @@ import {
 import type { IssueSearchMatch } from '@/types/issues'
 
 type QuickCreateOptions = {
+  teamId?: string | null
   projects: Array<{ id: string; name: string }>
   states: Array<{ key: string; name: string; isDefault: boolean }>
   labels: Array<{ id: string; name: string; color: string | null }>
@@ -123,9 +124,12 @@ export function QuickCreateIssueHost({
   }, [open, openWith])
 
   useEffect(() => {
-    if (!open || options) return
+    if (!open) return
     let active = true
-    void fetch('/api/issues/create-options')
+    const query = draft.projectId
+      ? `?projectId=${encodeURIComponent(draft.projectId)}`
+      : ''
+    void fetch(`/api/issues/create-options${query}`)
       .then(async (response) => {
         const body = (await response.json()) as {
           data?: QuickCreateOptions
@@ -140,7 +144,18 @@ export function QuickCreateIssueHost({
         return body.data
       })
       .then((data) => {
-        if (active) setOptions(data)
+        if (active) {
+          setOptions(data)
+          setDraft((current) => {
+            if (
+              current.status &&
+              !data.states.some((s) => s.key === current.status)
+            ) {
+              return { ...current, status: '' }
+            }
+            return current
+          })
+        }
       })
       .catch((reason: unknown) => {
         if (active)
@@ -153,7 +168,7 @@ export function QuickCreateIssueHost({
     return () => {
       active = false
     }
-  }, [open, options])
+  }, [open, draft.projectId])
 
   useEffect(() => {
     if (!open || !draftKeyRef.current) return

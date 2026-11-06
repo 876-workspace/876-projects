@@ -4,17 +4,22 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   retrieve: vi.fn(),
   states: vi.fn(),
+  teams: vi.fn(),
 }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
-  requireProjectsContext: async () => ({ orgId: 'org_1' }),
+  requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'user_1' }),
 }))
 vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: async () => ({ labels: {}, error: null }),
+}))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: async () => 'mem_1',
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     projects: { list: mocks.list, retrieve: mocks.retrieve },
     workflowStates: { list: mocks.states },
+    projectTeams: { list: mocks.teams },
   },
 }))
 vi.mock('./issue-core-form.js', () => ({
@@ -41,8 +46,20 @@ beforeEach(() => {
     data: { id: 'prj_selected' },
     error: null,
   })
+  mocks.teams.mockResolvedValue({ data: { data: [] }, error: null })
 })
 describe('Issue creation project context', () => {
+  it('loads Team-scoped states when the selected Project has a lead Team', async () => {
+    mocks.teams.mockResolvedValue({
+      data: {
+        data: [{ id: 'pt_1', teamId: 'team_lead', role: 'lead' }],
+      },
+      error: null,
+    })
+    render(await NewIssueData({ projectId: 'prj_selected' }))
+    expect(mocks.states).toHaveBeenCalledWith('org_1', { teamId: 'team_lead' })
+  })
+
   it('preselects the authorized Project even when absent from the first Project page', async () => {
     render(await NewIssueData({ projectId: 'prj_selected' }))
     expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'prj_selected')
