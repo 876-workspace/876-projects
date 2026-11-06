@@ -131,6 +131,8 @@ vi.mock('../delivery.repository.js', () => ({
   listDecisionsByRun: async () => [],
   listDependenciesByRun: async () => [],
   listCriteriaByIssue: async () => [],
+  listActiveProjectBriefs: async () => [],
+  listProjectBriefLineage: async () => [],
   listChecksByRun: async () => [],
 }))
 vi.mock('../delivery.serializers.js', () => ({
@@ -288,6 +290,7 @@ describe('takeover after a usage limit', () => {
         { executionId: 'exec_a', status: 'quota-exhausted', live: false },
       ],
     })
+    expect(before.data!.phases[0]!.overlaps).toEqual([])
     expect(before.data!.decisions.map((d) => d.id)).toEqual([
       'dec_binding',
       'dec_proposed',

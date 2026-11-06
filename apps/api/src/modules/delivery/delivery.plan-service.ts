@@ -10,6 +10,12 @@ import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
+  buildScopeOverlapWarnings,
+  collectLineageIds,
+  isActiveBrief,
+  type ScopeOverlapWarning,
+} from './delivery.scope-overlap.js'
+import {
   assertRunMutable,
   resolveEnabledTenant,
   resolveRun,
@@ -39,6 +45,56 @@ import {
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
+}
+
+export type BriefWithWarnings = SerializedBrief & {
+  warnings: ScopeOverlapWarning[]
+}
+
+/**
+ * Advisory scope-overlap warnings against other active briefs in the project,
+ * excluding the brief's own lineage. Never throws: a failure yields no warnings.
+ */
+async function computeOverlapWarnings(
+  tenantId: string,
+  projectId: string,
+  brief: {
+    id: string
+    status: string
+    closedAt: bigint | number | null
+    scopePaths: readonly string[]
+    forbiddenPaths: readonly string[]
+  },
+  lineageSeedIds: readonly string[]
+): Promise<ScopeOverlapWarning[]> {
+  if (
+    brief.scopePaths.length === 0 ||
+    (brief.status !== 'draft' && !isActiveBrief(brief))
+  )
+    return []
+  try {
+    const [candidates, edges] = await Promise.all([
+      repository.listActiveProjectBriefs(tenantId, projectId),
+      repository.listProjectBriefLineage(tenantId, projectId),
+    ])
+    const lineage = collectLineageIds(edges, lineageSeedIds)
+    lineage.add(brief.id)
+    return buildScopeOverlapWarnings(
+      brief,
+      candidates
+        .filter((other) => !lineage.has(other.id) && isActiveBrief(other))
+        .map((other) => ({
+          id: other.id,
+          key: other.key,
+          title: other.title,
+          phaseNumber: other.phase?.number ?? null,
+          scopePaths: other.scopePaths,
+          forbiddenPaths: other.forbiddenPaths,
+        }))
+    )
+  } catch {
+    return []
+  }
 }
 
 async function resolveEnabledRun(tenantId: string, runId: string) {
@@ -340,7 +396,7 @@ export async function createBrief(
   organizationId: string,
   runId: string,
   body: CreateBriefBody
-): Promise<ServiceResult<SerializedBrief>> {
+): Promise<ServiceResult<BriefWithWarnings>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -433,7 +489,9 @@ export async function createBrief(
     status: body.status ?? 'draft',
     scopePaths: body.scopePaths ?? [],
     forbiddenPaths: body.forbiddenPaths ?? [],
-    recommendedCapability: body.recommendedCapability ?? (body.kind ? briefCapabilities[body.kind] ?? null : null),
+    recommendedCapability:
+      body.recommendedCapability ??
+      (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
     position: body.position ?? existing.length,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -455,7 +513,13 @@ export async function createBrief(
     eventType: 'brief.created',
     ...resolveEventActor({ executionId: body.executionId }),
   })
-  return { data: serializeBrief(row), error: null }
+  const warnings = await computeOverlapWarnings(
+    tenantId,
+    run.data.projectId,
+    row,
+    predecessor ? [predecessor.id] : []
+  )
+  return { data: { ...serializeBrief(row), warnings }, error: null }
 }
 
 export async function retrieveBrief(
@@ -479,7 +543,7 @@ export async function updateBrief(
   organizationId: string,
   briefId: string,
   body: UpdateBriefBody
-): Promise<ServiceResult<SerializedBrief>> {
+): Promise<ServiceResult<BriefWithWarnings>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -505,7 +569,8 @@ export async function updateBrief(
     existing.id
   )
   const contentChanged =
-    (body.kind !== undefined && body.kind !== (existing.kind ?? 'implementation')) ||
+    (body.kind !== undefined &&
+      body.kind !== (existing.kind ?? 'implementation')) ||
     (body.bodyMarkdown !== undefined &&
       body.bodyMarkdown !== existing.bodyMarkdown) ||
     (body.objective !== undefined && body.objective !== existing.objective) ||
@@ -558,7 +623,13 @@ export async function updateBrief(
       eventType: 'brief.dispatched',
       ...resolveEventActor({ executionId: body.executionId }),
     })
-  return { data: serializeBrief(row), error: null }
+  const warnings = await computeOverlapWarnings(
+    tenantId,
+    run.data.projectId,
+    row,
+    [row.id]
+  )
+  return { data: { ...serializeBrief(row), warnings }, error: null }
 }
 
 export async function deleteBrief(
@@ -840,7 +911,8 @@ export async function updateDecision(
       tenantId,
       body.executionId
     )
-    if (!execution) return { data: null, error: getError('projects/execution-not-found') }
+    if (!execution)
+      return { data: null, error: getError('projects/execution-not-found') }
   }
   if (run && body.stepId !== undefined && body.stepId !== null) {
     const step = await repository.retrieveStep(tenantId, body.stepId)

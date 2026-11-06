@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { briefScopeOverlapSchema } from './types.js'
 
 /** Compact records a successor reads to continue Plan or phase work. */
 export const compactDecisionSchema = z.object({
@@ -106,6 +107,7 @@ export const workContextSchema = z.object({
         .nullable(),
       latestNote: compactPhaseNoteSchema.nullable(),
       needsSuccessor: z.boolean(),
+      overlaps: z.array(briefScopeOverlapSchema).default([]),
       sessions: z.array(
         z.object({
           executionId: z.string(),

@@ -674,6 +674,49 @@ export async function listBriefsByRun(
   return rows as BriefRow[]
 }
 
+const ACTIVE_BRIEF_EXCLUDED_STATUSES = [
+  'draft',
+  'superseded',
+  'completed',
+  'failed',
+  'canceled',
+]
+
+/** Active (not draft, superseded, finished or closed) briefs of a project. */
+export function listActiveProjectBriefs(tenantId: string, projectId: string) {
+  return prisma.brief.findMany({
+    where: {
+      tenantId,
+      closedAt: null,
+      status: { notIn: ACTIVE_BRIEF_EXCLUDED_STATUSES },
+      run: { projectId },
+    },
+    select: {
+      id: true,
+      key: true,
+      title: true,
+      status: true,
+      closedAt: true,
+      phaseId: true,
+      predecessorBriefId: true,
+      scopePaths: true,
+      forbiddenPaths: true,
+      phase: { select: { number: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 500,
+  })
+}
+
+/** Lineage edges of every brief in a project, used to exclude a brief's own lineage. */
+export function listProjectBriefLineage(tenantId: string, projectId: string) {
+  return prisma.brief.findMany({
+    where: { tenantId, run: { projectId } },
+    select: { id: true, predecessorBriefId: true },
+    take: 5000,
+  })
+}
+
 export async function retrieveBrief(
   tenantId: string,
   id: string

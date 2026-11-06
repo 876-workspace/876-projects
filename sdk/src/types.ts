@@ -4411,6 +4411,15 @@ export const runTaskDeletedSchema = z.object({
 })
 export type RunTaskDeleted = z.infer<typeof runTaskDeletedSchema>
 
+export const briefScopeOverlapSchema = z.object({
+  briefId: z.string(),
+  briefKey: z.string(),
+  title: z.string(),
+  phaseNumber: z.number().int().optional(),
+  paths: z.array(z.string()),
+})
+export type BriefScopeOverlap = z.infer<typeof briefScopeOverlapSchema>
+
 export const briefSchema = z.object({
   kind: briefKindSchema.default('implementation'),
   object: z.literal('projects.brief'),
@@ -4442,6 +4451,8 @@ export const briefSchema = z.object({
   position: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Advisory scope overlaps; only returned by create and update. */
+  warnings: z.array(briefScopeOverlapSchema).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
