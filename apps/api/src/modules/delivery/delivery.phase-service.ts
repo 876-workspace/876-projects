@@ -1,3 +1,4 @@
+import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -100,7 +101,8 @@ async function validateScopedExecution(
 export async function createScopedDecision(
   organizationId: string,
   scope: Scope,
-  body: CreateScopedDecisionBody
+  body: CreateScopedDecisionBody,
+  options: { agentCaller?: boolean } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
@@ -118,6 +120,13 @@ export async function createScopedDecision(
     body.executionId
   )
   if (attribution !== null) return { data: null, error: attribution }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: owner.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const row = await repository.createDecision({
     id: generateId('decision'),

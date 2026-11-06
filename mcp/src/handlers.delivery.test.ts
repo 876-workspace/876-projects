@@ -43,6 +43,7 @@ import {
   handleDelegationTokenCreate,
   handleRunContext,
   handleDecisionsCreate,
+  handleDecisionsUpdate,
   handleRunHandoff,
   handleRunsComplete,
   handleRunsCreate,
@@ -754,6 +755,24 @@ describe('delivery handlers', () => {
       decisionMarkdown: 'Unix seconds as BigInt.',
     })
     expect(textOf(result)).toContain('Use BigInt timestamps')
+  })
+
+  it('decisions_update surfaces the human-approval policy error', async () => {
+    vi.spyOn(client.delivery.decisions, 'update').mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/decision-approval-required',
+        message: 'This project requires a person to approve decisions.',
+      },
+    } as never)
+    const result = await handleDecisionsUpdate(client, config, {
+      decision: 'impdec_1',
+      status: 'accepted',
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(
+      'This project requires a person to approve decisions.'
+    )
   })
 
   it('execution_create records the execution', async () => {

@@ -84,6 +84,7 @@ import {
   briefSchema,
   runContextSchema,
   decisionListSchema,
+  decisionInboxListSchema,
   decisionSchema,
   runDependencyListSchema,
   runDependencySchema,
@@ -114,6 +115,7 @@ import {
   type CreateHarnessSessionInput,
   type CreateBriefInput,
   type CreateDecisionInput,
+  type ListProjectDecisionsInput,
   type CreateScopedDecisionInput,
   type CreateRunDependencyInput,
   type CreateIssuePlanInput,
@@ -918,6 +920,23 @@ export function createDeliveryResource(
   }
 
   const decisions = {
+    listForProject(
+      organizationId: string,
+      projectId: string,
+      input: ListProjectDecisionsInput = {},
+      options: RequestOptions = {}
+    ) {
+      const status = input.status?.length ? input.status.join(',') : undefined
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+          signal: options.signal,
+        },
+        decisionInboxListSchema
+      )
+    },
     list(organizationId: string, runId: string, options: RequestOptions = {}) {
       return request(
         runtime,

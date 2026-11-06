@@ -17,6 +17,7 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   docsTier1Gate: false,
   docsRigor: 'lightweight',
   docsSignoffPolicy: 'off',
+  decisionApproval: 'agent',
   reconciliationPolicy: 'required',
   developmentLinkPolicy: 'when-known',
   childResultVisibility: 'summary',

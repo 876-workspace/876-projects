@@ -7,7 +7,16 @@ describe('buildProjectTabs', () => {
     const tabs = buildProjectTabs('p1', [])
 
     expect(tabs.filter((tab) => !tab.overflow).map((tab) => tab.label)).toEqual(
-      ['Overview', 'Work', 'Plan', 'Context', 'Runs', 'Verification', 'Docs']
+      [
+        'Overview',
+        'Work',
+        'Plan',
+        'Context',
+        'Runs',
+        'Decisions',
+        'Verification',
+        'Docs',
+      ]
     )
     expect(tabs.filter((tab) => tab.overflow).map((tab) => tab.label)).toEqual([
       'Updates',

@@ -539,6 +539,7 @@ export const updateDevelopmentPolicyBodySchema = z
     docsTier1Gate: z.boolean().optional(),
     docsRigor: z.enum(['lightweight', 'standard', 'regulated']).optional(),
     docsSignoffPolicy: z.enum(['off', 'required']).optional(),
+    decisionApproval: z.enum(['agent', 'human']).optional(),
     reconciliationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     developmentLinkPolicy: z
       .enum(['off', 'when-known', 'required-for-health'])
@@ -821,6 +822,8 @@ export const updateDecisionBodySchema = z
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
+    /** Short note from a person accepting or rejecting; appended to the rationale. */
+    reviewNote: z.string().trim().max(500).optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {

@@ -8,6 +8,7 @@ import type {
   Run,
   RunTask,
   Execution,
+  Decision,
   CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
@@ -17,6 +18,19 @@ import type {
 import { request } from './request.js'
 
 export const deliveryClient = {
+  reviewDecision(
+    decisionId: string,
+    input: { status: 'accepted' | 'rejected'; note?: string }
+  ) {
+    return request<Decision>(
+      `/api/delivery/decisions/${encodeURIComponent(decisionId)}/review`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
   promoteReport(reportId: string) {
     return request<DocsApplyPatchResult>(
       `/api/execution-reports/${encodeURIComponent(reportId)}/promote`,

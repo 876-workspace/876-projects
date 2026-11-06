@@ -8,6 +8,7 @@ import {
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
+import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
   buildScopeOverlapWarnings,
@@ -792,7 +793,8 @@ export async function listDecisions(
 export async function createDecision(
   organizationId: string,
   runId: string,
-  body: CreateDecisionBody
+  body: CreateDecisionBody,
+  options: { agentCaller?: boolean } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -816,6 +818,13 @@ export async function createDecision(
         error: getError('projects/run-step-not-found'),
       }
   }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: run.data.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const scope = await resolveDecisionScope(tenantId, {
     runId: run.data.id,
     runProjectId: run.data.projectId,
@@ -870,10 +879,26 @@ export async function retrieveDecision(
   return { data: serializeDecision(row), error: null }
 }
 
+async function resolveDecisionProjectId(
+  tenantId: string,
+  decision: { planId?: string | null; phaseId?: string | null }
+): Promise<string | null> {
+  if (decision.phaseId) {
+    const phase = await repository.retrievePlanPhase(tenantId, decision.phaseId)
+    if (phase) return phase.projectId
+  }
+  if (decision.planId) {
+    const plan = await repository.retrievePlanScope(tenantId, decision.planId)
+    if (plan) return plan.projectId
+  }
+  return null
+}
+
 export async function updateDecision(
   organizationId: string,
   decisionId: string,
-  body: UpdateDecisionBody
+  body: UpdateDecisionBody,
+  options: { agentCaller?: boolean } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -890,7 +915,11 @@ export async function updateDecision(
   if (existing.runId !== null) {
     run = await resolveEnabledRun(tenantId, existing.runId)
     if (run.error !== null) return run
-    const immutable = assertRunMutable(run.data)
+    // A person may review a Decision after its Run has finished.
+    const personReview =
+      !body.executionId &&
+      Object.keys(body).every((key) => key === 'status' || key === 'reviewNote')
+    const immutable = personReview ? null : assertRunMutable(run.data)
     if (immutable !== null) return { data: null, error: immutable }
     const attribution = await validateExecution(
       tenantId,
@@ -958,15 +987,32 @@ export async function updateDecision(
         description: 'Superseding a decision requires supersededById.',
       }),
     }
+  const projectId =
+    run?.data.projectId ?? (await resolveDecisionProjectId(tenantId, existing))
+  if (projectId) {
+    const approval = await assertDecisionApprovalAllowed({
+      projectId,
+      status: body.status,
+      executionId: body.executionId,
+      agentCaller: options.agentCaller,
+    })
+    if (approval !== null) return { data: null, error: approval }
+  }
+  const noteText = body.reviewNote?.trim()
+  const rationale = noteText
+    ? `${existing.rationaleMarkdown.trimEnd()}${existing.rationaleMarkdown ? '\n\n' : ''}Review note: ${noteText}`
+    : undefined
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
     ...(body.decisionMarkdown !== undefined
       ? { decisionMarkdown: body.decisionMarkdown }
       : {}),
-    ...(body.rationaleMarkdown !== undefined
-      ? { rationaleMarkdown: body.rationaleMarkdown }
-      : {}),
+    ...(rationale !== undefined
+      ? { rationaleMarkdown: rationale }
+      : body.rationaleMarkdown !== undefined
+        ? { rationaleMarkdown: body.rationaleMarkdown }
+        : {}),
     ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.supersededById !== undefined

@@ -347,6 +347,11 @@ export function createDeliveryRouter(): Router {
     controller.claimPlanCoordinator
   )
   router.get(
+    '/delivery/projects/:projectId/decisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listProjectDecisions
+  )
+  router.get(
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],
     controller.retrieveDecision
