@@ -20,6 +20,12 @@ import {
 } from '@/components/ui/components/dropdown-menu'
 import { useTheme } from '@/components/ui/components/theme'
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
+import { issuesClient } from '@/lib/client'
+import type { ProjectsCommandItem } from '@/design-system/overlays/projects-command-menu'
+import {
+  navigationShortcut,
+  shortcutLabel,
+} from '@/features/projects/shortcuts/registry'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 
@@ -57,6 +63,18 @@ function initialsFor(name: string, email: string): string {
 
 function unreadLabel(count: number): string {
   return count > 0 ? `Notifications, ${count} unread` : 'Notifications'
+}
+
+async function searchIssueItems(
+  query: string,
+  signal: AbortSignal
+): Promise<ProjectsCommandItem[]> {
+  const result = await issuesClient.search({ q: query }, signal)
+  return (result.data?.results ?? []).slice(0, 8).map((issue) => ({
+    group: 'Issues',
+    title: `${issue.identifier} ${issue.title}`,
+    href: `/issues/${encodeURIComponent(issue.identifier)}`,
+  }))
 }
 
 function displayCount(count: number): string {
@@ -129,6 +147,7 @@ export function ProjectsSidebar({
       group: 'Navigation',
       title: item.title,
       href: item.href,
+      shortcut: navigationShortcut(item.href),
       keywords: [item.title.toLowerCase()],
     })),
     ...createActions.map((action) => ({
@@ -142,6 +161,7 @@ export function ProjectsSidebar({
           {
             group: 'Actions',
             title: 'New issue quickly',
+            shortcut: shortcutLabel('create-issue'),
             onSelect: () => openQuickCreateIssue(),
             keywords: ['create', 'add', 'new', 'issue', 'quick'],
           },
@@ -197,6 +217,7 @@ export function ProjectsSidebar({
           <ProjectsCommandMenu
             items={searchItems}
             onNavigate={(href) => router.push(href)}
+            onSearch={searchIssueItems}
             placeholder="Search"
           />
         </div>

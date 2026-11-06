@@ -22,7 +22,19 @@ export type ProjectsCommandItem = {
   title: string
   href?: string
   keywords?: string[]
+  /** Registry label such as `G then I`, shown beside the title. */
+  shortcut?: string
   onSelect?: () => void
+}
+
+export const OPEN_COMMAND_MENU_EVENT = '876:open-command-menu'
+
+/** Opens the single command menu, optionally pre-filtered (e.g. 'status'). */
+export function openProjectsCommandMenu(query = '') {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent<string>(OPEN_COMMAND_MENU_EVENT, { detail: query })
+  )
 }
 
 type CommandItemSource = () => ProjectsCommandItem[]
@@ -106,11 +118,14 @@ function matches(item: ProjectsCommandItem, query: string): boolean {
 export function ProjectsCommandMenu({
   items,
   onNavigate,
+  onSearch,
   placeholder = 'Search',
   className,
 }: {
   items: ProjectsCommandItem[]
   onNavigate: (href: string) => void
+  /** Async results for the typed query, such as issues by key or title. */
+  onSearch?: (query: string, signal: AbortSignal) => Promise<ProjectsCommandItem[]>
   placeholder?: string
   className?: string
 }) {
@@ -130,12 +145,36 @@ export function ProjectsCommandMenu({
     return [...items, ...[...itemSources].flatMap((source) => source())]
   }, [items, sourcesVersion])
 
+  const [remote, setRemote] = useState<ProjectsCommandItem[]>([])
+  useEffect(() => {
+    if (!onSearch || !open || query.trim().length < 2) {
+      setRemote([])
+      return
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      onSearch(query.trim(), controller.signal)
+        .then((found) => {
+          if (!controller.signal.aborted) setRemote(found)
+        })
+        .catch(() => {
+          // Search is advisory; the local commands keep working.
+        })
+    }, 200)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [onSearch, open, query])
+
   const results = useMemo(
-    () =>
-      query.trim() === ''
+    () => [
+      ...(query.trim() === ''
         ? allItems
-        : allItems.filter((item) => matches(item, query)),
-    [allItems, query]
+        : allItems.filter((item) => matches(item, query))),
+      ...remote,
+    ],
+    [allItems, query, remote]
   )
   const groups = useMemo(() => {
     const order: string[] = []
@@ -162,8 +201,17 @@ export function ProjectsCommandMenu({
       event.preventDefault()
       setOpen((current) => !current)
     }
+    function handleOpenEvent(event: Event) {
+      setQuery((event as CustomEvent<string>).detail ?? '')
+      setActiveIndex(0)
+      setOpen(true)
+    }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener(OPEN_COMMAND_MENU_EVENT, handleOpenEvent)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener(OPEN_COMMAND_MENU_EVENT, handleOpenEvent)
+    }
   }, [])
 
   function handleOpenChange(next: boolean) {
@@ -285,7 +333,14 @@ export function ProjectsCommandMenu({
                           active ? 'bg-primary text-primary-fg' : 'text-fg'
                         )}
                       >
-                        <span className="truncate">{item.title}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.title}
+                        </span>
+                        {item.shortcut ? (
+                          <kbd className="ml-2 shrink-0 text-[10px] opacity-70">
+                            {item.shortcut}
+                          </kbd>
+                        ) : null}
                       </button>
                     )
                   })}
