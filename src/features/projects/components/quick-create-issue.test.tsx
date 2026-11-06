@@ -76,11 +76,12 @@ afterEach(() => {
 })
 
 describe('QuickCreateIssueHost', () => {
-  it('opens from the c key and creates on Enter', async () => {
+  it('opens from the shortcut-registry event and creates on Enter', async () => {
     renderHost()
 
-    fireEvent.keyDown(window, { key: 'c' })
-    const title = await screen.findByLabelText('Issue title')
+    // The `C` key is owned by the shortcut registry, which calls
+    // openQuickCreateIssue(); the host only listens for that event.
+    const title = await openDialog()
     fireEvent.change(title, { target: { value: 'Fix the login redirect' } })
     fireEvent.keyDown(title, { key: 'Enter' })
 

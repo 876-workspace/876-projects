@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const requestMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/client/request', () => ({ request: requestMock }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+
+import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
 
 import { TriageInbox } from './triage-inbox'
 
@@ -50,7 +53,13 @@ describe('TriageInbox', () => {
   })
 
   it('moves with J/K and accepts with 1', async () => {
-    render(<TriageInbox {...props} initialItems={[item(1), item(2)]} />)
+    // J/K come from the shared shortcut registry, whose host owns keydown.
+    render(
+      <>
+        <ProjectsShortcutsHost />
+        <TriageInbox {...props} initialItems={[item(1), item(2)]} />
+      </>
+    )
     fireEvent.keyDown(window, { key: 'j' })
     expect(
       screen
