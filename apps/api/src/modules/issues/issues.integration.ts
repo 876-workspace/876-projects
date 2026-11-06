@@ -1,0 +1,104 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import * as labels from '../labels/index.js'
+import * as repository from './issues.repository.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { upsertImportedRelation } from './issue-links.repository.js'
+
+export async function importIssueRelation(
+  tenantId: string,
+  sourceIssueId: string,
+  targetIssueId: string,
+  type: 'blocks' | 'relates-to' | 'duplicates'
+) {
+  const [source, target] = type === 'relates-to' && sourceIssueId > targetIssueId
+    ? [targetIssueId, sourceIssueId] : [sourceIssueId, targetIssueId]
+  return upsertImportedRelation({
+    id: generateId('issueRelation'), tenantId, sourceIssueId: source!,
+    targetIssueId: target!, type, directed: type !== 'relates-to',
+    createdBy: null, createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+}
+
+/**
+ * Write surface for integrations (GitHub sync and import). Every call is
+ * scoped by tenantId and records the integration actor. These writes bypass
+ * the outbox on purpose: an inbound apply must not re-trigger outbound sync.
+ */
+export function retrieveIssueForIntegration(
+  ...args: Parameters<typeof repository.retrieveForIntegration>
+) {
+  return repository.retrieveForIntegration(...args)
+}
+
+export function updateIssueForIntegration(
+  ...args: Parameters<typeof repository.updateForIntegration>
+) {
+  return repository.updateForIntegration(...args)
+}
+
+export function listIssueLabelsForIntegration(
+  ...args: Parameters<typeof repository.listLabelsForTenant>
+) {
+  return repository.listLabelsForTenant(...args)
+}
+
+/**
+ * Attaches a Label under the label-group rule: another child of the same
+ * group is replaced. Returns the Label ids that were removed.
+ */
+export async function attachIssueLabelForIntegration(
+  tenantId: string,
+  issueId: string,
+  labelId: string
+): Promise<{ removedLabelIds: string[] }> {
+  const current = await repository.listLabelsForTenant(tenantId, issueId)
+  const currentIds = current.map((row) => row.labelId)
+  const collapsed = await labels.collapseGroupSelection(tenantId, [
+    ...currentIds.filter((id) => id !== labelId),
+    labelId,
+  ])
+  if (collapsed.error) throw new Error(collapsed.error.message)
+  const kept = new Set(collapsed.data)
+  const removedLabelIds = currentIds.filter(
+    (id) => id !== labelId && !kept.has(id)
+  )
+  if (currentIds.includes(labelId)) return { removedLabelIds: [] }
+  await repository.replaceLabelsForTenant(
+    tenantId,
+    issueId,
+    removedLabelIds,
+    labelId
+  )
+  return { removedLabelIds }
+}
+
+export function detachIssueLabelForIntegration(
+  ...args: Parameters<typeof repository.detachLabelForTenant>
+) {
+  return repository.detachLabelForTenant(...args)
+}
+
+export function listInternalIssueEventsSince(
+  ...args: Parameters<typeof repository.listEventsSince>
+) {
+  return repository.listEventsSince(...args)
+}
+
+export function recordIntegrationIssueEvent(params: {
+  tenantId: string
+  issueId: string
+  type: string
+  fromValue?: string | null
+  toValue?: string | null
+  provenance: string
+  createdAt: bigint
+  metadata?: Prisma.InputJsonObject
+}) {
+  const { provenance, metadata, ...rest } = params
+  return repository.createIntegrationEvent({
+    ...rest,
+    actorId: 'github',
+    metadata: { ...metadata, provenance },
+  })
+}

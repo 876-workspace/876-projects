@@ -1,6 +1,5 @@
 import type { ApiService } from '../access/api-scopes.js'
 import { sendClientRequest } from '../client/request.js'
-import { resolveClientBaseUrl } from '../client/runtime.js'
 import { getError, isErrorCode, toAppError } from '../lib/errors/helpers.js'
 import type { AppError } from '../types/errors.js'
 import {
@@ -29,17 +28,18 @@ export function createServiceCredential(options: {
   apiUrl?: string
   fetch?: typeof fetch
   now?: () => number
+  validateSecretKey?: (key: string) => boolean
 }): ServiceCredential {
-  const apiUrl = resolveClientBaseUrl(options.apiUrl, [
-    'API_URL',
-    'NEXT_PUBLIC_API_URL',
-  ])
+  const apiUrl = options.apiUrl?.trim()
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
   const cache = new Map<string, ServiceToken>()
   const pending = new Map<string, Promise<HeaderResult>>()
-  const failure = (code: string): HeaderResult => ({
+  const failure = (code: string, cause?: string): HeaderResult => ({
     data: null,
-    error: toAppError(getError(code)),
+    error: {
+      ...toAppError(getError(code)),
+      ...(cause === undefined ? {} : { details: { cause } }),
+    },
   })
   const headers = (token: ServiceToken): HeaderResult => ({
     data: { [SERVICE_TOKEN_HEADER]: token.accessToken },
@@ -70,8 +70,10 @@ export function createServiceCredential(options: {
         },
       }
     ).finally(() => clearTimeout(timer))
-    if (result.networkError || deadline.signal.aborted)
-      return failure('service-auth/unavailable')
+    if (deadline.signal.aborted)
+      return failure('service-auth/unavailable', 'token exchange timed out')
+    if (result.networkError)
+      return failure('service-auth/unavailable', 'token exchange network error')
     if (result.status === 401 || result.status === 403) {
       const payload = result.payload
       const error =
@@ -87,9 +89,16 @@ export function createServiceCredential(options: {
         code:
           typeof code === 'string' && isErrorCode(code) ? code : 'unrecognized',
       })
-      return failure('service-auth/credential-rejected')
+      return failure(
+        'service-auth/credential-rejected',
+        `token exchange rejected with status ${result.status}`
+      )
     }
-    if (!result.ok) return failure('service-auth/unavailable')
+    if (!result.ok)
+      return failure(
+        'service-auth/unavailable',
+        `token exchange failed with status ${result.status}`
+      )
     const payload = result.payload
     const data =
       typeof payload === 'object' &&
@@ -106,7 +115,10 @@ export function createServiceCredential(options: {
       !parsed.data.accessToken ||
       parsed.data.expiresAt <= now()
     )
-      return failure('service-auth/invalid-response')
+      return failure(
+        'service-auth/invalid-response',
+        'token exchange returned an invalid token'
+      )
     cache.set(key, parsed.data)
     return headers(parsed.data)
   }
@@ -114,7 +126,11 @@ export function createServiceCredential(options: {
   return {
     async headersFor(audience, requestOptions) {
       const secretKey = options.secretKey
-      if (!secretKey || !isSecretKey(secretKey) || !apiUrl)
+      if (
+        !secretKey ||
+        !(options.validateSecretKey ?? isSecretKey)(secretKey) ||
+        !apiUrl
+      )
         return failure('service-auth/not-configured')
       if (audience === 'core')
         return { data: { [API_KEY_HEADER]: secretKey }, error: null }

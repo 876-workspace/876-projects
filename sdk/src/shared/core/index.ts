@@ -70,7 +70,6 @@ export {
   apiBridgeUrl,
   appendSetCookies,
   copyBridgeResponse,
-  DEFAULT_SERVER_API_BASE_URL,
   fetchApiBridge,
   getSetCookies,
 } from './fetch/bridge.js'

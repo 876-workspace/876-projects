@@ -14,15 +14,16 @@ it('renders a segment per task with completed and active states', () => {
   expect(bar.children).toHaveLength(9)
   expect(bar.children[0]).toHaveClass('bg-good')
   expect(bar.children[5]).toHaveClass(
-    'border-good',
+    'bg-good/40',
     'live-delivery-active-block'
   )
+  expect(bar.children[5]).not.toHaveClass('border')
   expect(bar.children[5]).not.toHaveClass('bg-good')
   expect(bar).toHaveAttribute('aria-valuenow', '5')
   expect(bar).toHaveAttribute('aria-valuemax', '9')
 })
 
-it('shows only one outlined active segment even for a stale multi-active snapshot', () => {
+it('shows only one active segment even for a stale multi-active snapshot', () => {
   render(<TaskBlocks counts={{ total: 5, completed: 1, inProgress: 3 }} />)
   const bar = screen.getByRole('progressbar')
   expect(bar.querySelectorAll('.live-delivery-active-block')).toHaveLength(1)

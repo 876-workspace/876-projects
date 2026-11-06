@@ -44,6 +44,7 @@ const STRUCTURED_BLOCK_TYPES: ReadonlySet<string> = new Set([
   'ui-mockup',
   'change-summary',
   'interactive-html',
+  'exhibit',
 ])
 
 const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set(RICHDOC_BLOCK_TYPES)

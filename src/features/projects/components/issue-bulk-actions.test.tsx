@@ -206,3 +206,91 @@ describe('IssueBulkActions', () => {
     )
   })
 })
+
+describe('IssueSelectionCommands', () => {
+  it('runs a selection command through the same bulk request', async () => {
+    const { IssueSelectionCommands } = await import(
+      './issue-selection-commands.js'
+    )
+    const { ProjectsCommandMenu } = await import(
+      '@/design-system/overlays/projects-command-menu'
+    )
+    function Menu() {
+      const { selectAll } = useIssueSelection()
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => selectAll(issues.map((issue) => issue.id))}
+          >
+            Select all
+          </button>
+          <IssueSelectionCommands
+            issues={issues}
+            projects={[]}
+            statuses={[{ key: 'done', label: 'Done' }]}
+          />
+          <ProjectsCommandMenu items={[]} onNavigate={() => {}} />
+        </>
+      )
+    }
+    render(
+      <IssueSelectionProvider visibleIds={issues.map((issue) => issue.id)}>
+        <Menu />
+      </IssueSelectionProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.click(
+      await screen.findByRole('option', { name: /Set status: Done/ })
+    )
+    await waitFor(() => expect(mocks.bulkUpdate).toHaveBeenCalledTimes(1))
+    expect(mocks.bulkUpdate.mock.calls[0][0]).toMatchObject({
+      issueIds: ['iss_1', 'iss_2'],
+      operations: [{ type: 'set-status', value: 'done' }],
+    })
+  })
+
+  it('rolls the optimistic preview back when the bulk request fails', async () => {
+    const { useOptimisticIssues } = await import('../issue-optimistic.js')
+    mocks.bulkUpdate.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/bulk-issue-update-invalid', message: 'Nope' },
+    })
+    function Probe() {
+      const rows = useOptimisticIssues(issues)
+      return <p data-testid="p">{rows.map((r) => r.priority).join(',')}</p>
+    }
+    function Harness2() {
+      const { selectAll } = useIssueSelection()
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => selectAll(issues.map((issue) => issue.id))}
+          >
+            Select all
+          </button>
+          <IssueBulkActions
+            issues={issues}
+            statuses={[]}
+            members={[]}
+            labels={[]}
+            projects={[]}
+          />
+          <Probe />
+        </>
+      )
+    }
+    render(
+      <IssueSelectionProvider visibleIds={issues.map((issue) => issue.id)}>
+        <Harness2 />
+      </IssueSelectionProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Priority' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Nope'))
+    expect(screen.getByTestId('p').textContent).toBe('low,medium')
+  })
+})

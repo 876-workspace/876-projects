@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from './client.js'
-import { create876ProjectsIntegrationClient } from './integration.js'
-import { create876ProjectsOperatorClient } from './operator.js'
+import { createProjectsClient } from './client.js'
+import { createProjectsIntegrationClient } from './integration.js'
+import { createProjectsOperatorClient } from './operator.js'
 import { failingCredential, testCredential } from './test-credential.js'
 
 const BASE = 'https://projects.example.test'
@@ -21,6 +21,10 @@ const sampleProject = {
   leadMembershipId: null,
   status: 'active',
   health: 'on-track',
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   startDate: 1680000000,
   targetDate: 1700000000,
   nextIssueNumber: 13,
@@ -58,7 +62,7 @@ describe('projects service credential', () => {
       'x-876-service-token': 'tok_exact',
     })
     const fetchMock = listResponse()
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: BASE,
       credential,
       fetch: fetchMock,
@@ -80,11 +84,20 @@ describe('projects service credential', () => {
       credential: testCredential().credential,
     } as const
 
-    await create876ProjectsClient({ ...options, fetch: serviceFetch }).projects.list('org_1')
-    await create876ProjectsOperatorClient({ ...options, fetch: operatorFetch }).projects.list('org_1')
+    await createProjectsClient({
+      ...options,
+      fetch: serviceFetch,
+    }).projects.list('org_1')
+    await createProjectsOperatorClient({
+      ...options,
+      fetch: operatorFetch,
+    }).projects.list('org_1')
 
     for (const fetchMock of [serviceFetch, operatorFetch]) {
-      const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
+      const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<
+        string,
+        string
+      >
       expect(headers).not.toHaveProperty('x-internal-key')
       expect(headers).not.toHaveProperty('x-876-service-key')
       expect(headers).not.toHaveProperty('x-876-service-app')
@@ -94,12 +107,12 @@ describe('projects service credential', () => {
   it('maps a credential failure to projects/not-configured without fetching', async () => {
     const serviceFetch = vi.fn<typeof fetch>()
     const operatorFetch = vi.fn<typeof fetch>()
-    const service = create876ProjectsClient({
+    const service = createProjectsClient({
       baseUrl: BASE,
       credential: failingCredential().credential,
       fetch: serviceFetch,
     })
-    const operator = create876ProjectsOperatorClient({
+    const operator = createProjectsOperatorClient({
       baseUrl: BASE,
       credential: failingCredential().credential,
       fetch: operatorFetch,
@@ -113,7 +126,9 @@ describe('projects service credential', () => {
         data: null,
         error: {
           code: 'projects/not-configured',
-          message: 'The Projects client is not configured.',
+          message:
+            'The Projects client is not configured. Credential failure: service-auth/not-configured.',
+          details: { credentialError: 'service-auth/not-configured' },
         },
       })
     }
@@ -121,10 +136,36 @@ describe('projects service credential', () => {
     expect(operatorFetch).not.toHaveBeenCalled()
   })
 
+  it('surfaces a sanitized exchange cause without leaking secrets', async () => {
+    const headersFor = vi.fn(async () => ({
+      data: null,
+      error: {
+        code: 'service-auth/unavailable',
+        message: 'Service authentication is temporarily unavailable.',
+        details: { cause: 'token exchange failed with status 503' },
+      },
+    }))
+    const client = createProjectsClient({
+      baseUrl: BASE,
+      credential: { headersFor } as never,
+      fetch: vi.fn<typeof fetch>(),
+    })
+    const result = await client.projects.list('org_1')
+    expect(result.error).toEqual({
+      code: 'projects/not-configured',
+      message:
+        'The Projects client is not configured. Credential failure: service-auth/unavailable: token exchange failed with status 503.',
+      details: {
+        credentialError: 'service-auth/unavailable',
+        cause: 'token exchange failed with status 503',
+      },
+    })
+  })
+
   it('requests headers for the projects audience on every request', async () => {
     const { credential, headersFor } = testCredential()
     const fetchMock = listResponse()
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: BASE,
       credential,
       fetch: fetchMock,
@@ -145,7 +186,7 @@ describe('projects service credential', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = create876ProjectsIntegrationClient({
+    const client = createProjectsIntegrationClient({
       baseUrl: BASE,
       credential,
       token: 'intc_1.secret',

@@ -1,0 +1,33 @@
+/// Tombstone for an unlinked development object. A repeated webhook must not
+/// relink it; a manual relink deletes the row. Skip and ignore words need no row.
+model DevelopmentLinkSuppression {
+  id         String @id
+  tenantId   String @map("tenant_id")
+  workItemId String @map("work_item_id")
+  kind       String
+  externalId String @map("external_id")
+  createdBy  String @map("created_by")
+  createdAt  BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([workItemId, kind, externalId])
+  @@index([tenantId, workItemId])
+  @@map("development_link_suppressions")
+}
+
+/// Idempotency for linkback comments: one per pull request and Issue. The comment
+/// carries a hidden marker so a lost row is rediscovered instead of duplicated.
+model DevelopmentLinkback {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  workItemId    String @map("work_item_id")
+  pullRequestId String @map("pull_request_id")
+  commentId     String @map("comment_id")
+  createdAt     BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([workItemId, pullRequestId])
+  @@map("development_linkbacks")
+}

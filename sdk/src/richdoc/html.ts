@@ -1,5 +1,7 @@
 import type { RichDoc, RichDocBlock, RichDocRichText } from './schema.js'
 import { isAllowedRichDocUrl } from './urls.js'
+import { resolveExhibit } from '../exhibits/catalog.js'
+import { escapeHtml } from './escape.js'
 
 /**
  * Shared safe static HTML renderer. Output is generated from the validated
@@ -11,14 +13,12 @@ import { isAllowedRichDocUrl } from './urls.js'
 export interface RichDocHtmlOptions {
   /** Shift heading levels under a page title; capped at h6. */
   headingOffset?: 0 | 1 | 2
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  /** Append a same-page anchor link to each heading. Off by default so
+   * existing consumers keep byte-identical output. */
+  headingAnchors?: boolean
+  /** Make scrollable regions (code, tables) keyboard reachable. Off by
+   * default so existing consumers keep byte-identical output. */
+  focusableScrollers?: boolean
 }
 
 function safeUrl(url: unknown, kind: 'link' | 'media'): string | null {
@@ -107,8 +107,29 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
   const data = block.data as Record<string, unknown>
   const inline = (value: unknown): string =>
     renderInline((value ?? []) as RichDocRichText)
+  const tab = options.focusableScrollers ? ' tabindex="0"' : ''
 
   switch (block.type) {
+    case 'exhibit': {
+      const resolved = resolveExhibit(block)
+      const content = resolved
+        ? resolved.definition.toStaticHtml(resolved.data)
+        : `<p>${escapeHtml(block.data.projection?.title ?? 'Exhibit unavailable')}</p><p>${escapeHtml(block.data.projection?.text ?? '')}</p>`
+      const caption = block.data.caption
+        ? `<figcaption>${escapeHtml(block.data.caption)}</figcaption>`
+        : ''
+      const evidence = block.data.evidence
+        ? `<p>${[
+            block.data.evidence.kind,
+            block.data.evidence.source,
+            block.data.evidence.asOf,
+          ]
+            .filter((s): s is string => Boolean(s))
+            .map(escapeHtml)
+            .join(' · ')}</p>`
+        : ''
+      return `${blockOpen(block, 'figure', block.data.width === 'wide' ? 'rd-wide' : '', { 'data-exhibit': block.data.exhibit, 'data-block-id': block.id })}${content}${caption}${evidence}</figure>`
+    }
     case 'paragraph':
       return `${blockOpen(block, 'p')}${inline(data.content)}</p>`
     case 'heading': {
@@ -116,7 +137,10 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         6,
         (data.level as number) + (options.headingOffset ?? 0)
       )
-      return `${blockOpen(block, `h${level}`)}${inline(data.content)}</h${level}>`
+      const anchor = options.headingAnchors
+        ? `<a class="rd-anchor" href="#rd-${escapeHtml(block.id)}" aria-label="Link to this section"><span aria-hidden="true">#</span></a>`
+        : ''
+      return `${blockOpen(block, `h${level}`)}${inline(data.content)}${anchor}</h${level}>`
     }
     case 'bulleted-list':
       return `${blockOpen(block, 'ul', 'rd-list')}${renderListItems(data.items as HtmlListItem[], false)}</ul>`
@@ -152,7 +176,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         typeof data.filename === 'string'
           ? `<div class="rd-filename">${escapeHtml(data.filename)}</div>`
           : ''
-      return `${blockOpen(block, 'figure', 'rd-code-block')}${filename}<pre class="rd-code"><code class="rd-code${language}">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
+      return `${blockOpen(block, 'figure', 'rd-code-block')}${filename}<pre class="rd-code"${tab}><code class="rd-code${language}">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
     }
     case 'table': {
       const columns = data.columns as {
@@ -176,7 +200,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         data.caption !== undefined
           ? `<caption>${inline(data.caption)}</caption>`
           : ''
-      return `${blockOpen(block, 'div', 'rd-table-scroll')}<table class="rd-table">${caption}${head}${body}</table></div>`
+      return `${blockOpen(block, 'div', 'rd-table-scroll', options.focusableScrollers ? { tabindex: 0 } : {})}<table class="rd-table">${caption}${head}${body}</table></div>`
     }
     case 'image': {
       const src = safeUrl(data.url, 'media')
@@ -227,7 +251,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         data.description !== undefined
           ? `<p>${inline(data.description)}</p>`
           : ''
-      return `${blockOpen(block, 'figure')}${title}${description}<pre class="rd-code"><code class="rd-code rd-lang-mermaid">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
+      return `${blockOpen(block, 'figure')}${title}${description}<pre class="rd-code"${tab}><code class="rd-code rd-lang-mermaid">${escapeHtml((data.source as string) ?? '')}</code></pre></figure>`
     }
     case 'reference': {
       const fallback = data.fallback as { title: string; summary?: string }
@@ -251,7 +275,15 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         typeof data.decidedBy === 'string'
           ? ` <span>by ${escapeHtml(data.decidedBy)}</span>`
           : ''
-      return `${blockOpen(block, 'section')}<p><strong>${inline(data.title)}</strong> <span class="rd-status" data-status="${escapeHtml(data.status as string)}">${escapeHtml(data.status as string)}</span>${by}${when}</p><p>${inline(data.content)}</p></section>`
+      const options = (
+        data.options as { label: string; description?: string }[] | undefined
+      )
+        ?.map(
+          (o) =>
+            `<li>${escapeHtml(o.label)}${o.description ? `: ${escapeHtml(o.description)}` : ''}</li>`
+        )
+        .join('')
+      return `${blockOpen(block, 'section')}<p><strong>${inline(data.title)}</strong> <span class="rd-status" data-status="${escapeHtml(data.status as string)}">${escapeHtml(data.status as string)}</span>${by}${when}</p><p>${inline(data.content)}</p>${options ? `<ul>${options}</ul>` : ''}</section>`
     }
     case 'risk': {
       const mitigation =
@@ -288,7 +320,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
       const fallback = data.fallback as { title: string; snippet?: string }
       const snippet =
         typeof fallback.snippet === 'string'
-          ? `<pre class="rd-code"><code class="rd-code">${escapeHtml(fallback.snippet)}</code></pre>`
+          ? `<pre class="rd-code"${tab}><code class="rd-code">${escapeHtml(fallback.snippet)}</code></pre>`
           : ''
       const lineRange =
         typeof data.startLine === 'number'
@@ -419,7 +451,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
         )
         .map(
           (key) =>
-            `<figure class="rd-code-block"><figcaption>${key}</figcaption><pre class="rd-code"><code class="rd-code${language}">${escapeHtml(data[key] as string)}</code></pre></figure>`
+            `<figure class="rd-code-block"><figcaption>${key}</figcaption><pre class="rd-code"${tab}><code class="rd-code${language}">${escapeHtml(data[key] as string)}</code></pre></figure>`
         )
         .join('')
       return `${blockOpen(block, 'section')}${title}${requestLine}${samples}</section>`

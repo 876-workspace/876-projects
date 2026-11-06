@@ -25,8 +25,13 @@ const config: GitHubProjectConfig = {
   projectId: 'prj1',
   publicationPolicy: 'suggest',
   primaryRepositoryId: 'repo1',
+  branchFormat: '{identifier}-{slug}',
+  linkbacksEnabled: false,
+  cancelClosesPullRequests: false,
   typeMappings: {},
   labelMappings: {},
+  syncPolicies: {},
+  statusMappings: {},
 }
 const props = {
   config,
@@ -72,6 +77,10 @@ describe('project GitHub configuration', () => {
         primaryRepositoryId: 'repo1',
         typeMappings: { story: 'Feature' },
         labelMappings: { projects: 'area:projects' },
+        allowMergeFromProjects: false,
+        requireVerificationForMerge: false,
+        syncPolicies: {},
+        statusMappings: {},
       })
     )
   })

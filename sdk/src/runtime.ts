@@ -1,22 +1,8 @@
-import { resolveClientBaseUrl } from './shared/core/client/index.js'
+import { requireProjectsBaseUrl } from './base-url.js'
 
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 
 import type { ClientOptions } from './types.js'
-
-const BaseUrlEnvKeys = [
-  'NEXT_PUBLIC_PROJECTS_API_URL',
-  'PROJECTS_API_URL',
-  'NEXT_PUBLIC_PROJECTS_URL',
-  'PROJECTS_URL',
-] as const
-
-function resolveBaseUrl(baseUrl?: string): string {
-  const configured = resolveClientBaseUrl(baseUrl, BaseUrlEnvKeys)
-  if (configured) return configured.replace(/\/$/, '')
-
-  return 'http://localhost:4030'
-}
 
 /**
  * Service and operator clients authenticate with a first-party `credential`;
@@ -29,8 +15,13 @@ export type RuntimeOptions = Omit<ClientOptions, 'credential'> & {
 }
 
 export function buildRuntime(options: RuntimeOptions) {
+  if (options.credential && options.accessToken)
+    throw new TypeError(
+      'A Projects client accepts either a session token or a service credential.'
+    )
+
   return {
-    baseUrl: resolveBaseUrl(options.baseUrl),
+    baseUrl: requireProjectsBaseUrl(options.baseUrl),
     credential: options.credential,
     accessToken: options.accessToken,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),

@@ -8,6 +8,10 @@ export const config = api
       buildCommand: 'pnpm build:api:deployment',
       crons: [
         {
+          path: '/internal/cycles/schedule',
+          schedule: '0 * * * *',
+        },
+        {
           path: '/internal/delivery/reconcile',
           schedule: '0 9 * * *',
         },
@@ -36,7 +40,15 @@ export const config = api
           schedule: '0 7 * * *',
         },
         {
+          path: '/internal/github/webhooks/retention',
+          schedule: '30 7 * * *',
+        },
+        {
           path: '/internal/agent-artifact-retention',
+          schedule: '0 8 * * *',
+        },
+        {
+          path: '/internal/updates/reminders',
           schedule: '0 8 * * *',
         },
       ],

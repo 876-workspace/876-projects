@@ -36,6 +36,7 @@ describe('createReferenceResolver', () => {
       title: 'PRJ-9 · Login bug',
       url: '/issues/iss_9',
       status: 'in-progress',
+      identifier: 'PRJ-9',
     })
   })
 

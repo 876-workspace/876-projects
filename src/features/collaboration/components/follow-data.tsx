@@ -23,11 +23,12 @@ export async function FollowData({
   const result = await projects.followers.list(orgId, {
     subjectType,
     subjectId,
-    limit: 100,
+    userId,
+    limit: 1,
   })
-  const following = result.data
-    ? result.data.data.some((follower) => follower.userId === userId)
-    : false
+  if (result.error || !result.data)
+    return <span role="alert">Could not load follow status.</span>
+  const following = result.data.data.some((follower) => follower.userId === userId)
 
   return (
     <FollowButton

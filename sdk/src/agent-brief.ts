@@ -1,4 +1,5 @@
 import {
+  delimitUntrustedExternal,
   formatExternalTracking,
   type ExternalTrackingReference,
 } from './external-work-items.js'
@@ -90,6 +91,7 @@ export function formatAgentPrompt(
   return `Implement ${issue.identifier} (${issue.title}) from 876 Projects. Fetch the issue with the 876-projects MCP server before you start.`
 }
 
+export { delimitUntrustedExternal }
 export function formatAgentBrief(input: AgentBriefInput): string {
   const { issue } = input
   const project = input.projectName
@@ -120,7 +122,9 @@ export function formatAgentBrief(input: AgentBriefInput): string {
   }
 
   const sections = [
-    `# ${issue.identifier} — ${issue.title}`,
+    issue.descriptionProvenance === 'untrusted-external'
+      ? `# ${issue.identifier} — ${delimitUntrustedExternal(issue.title)}`
+      : `# ${issue.identifier} — ${issue.title}`,
     '',
     '| Field | Value |',
     '| --- | --- |',
@@ -128,7 +132,11 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     '',
     '## Description',
     '',
-    issue.description ? issue.description : '_No description._',
+    issue.description
+      ? issue.descriptionProvenance === 'untrusted-external'
+        ? delimitUntrustedExternal(issue.description)
+        : issue.description
+      : '_No description._',
   ]
 
   if (input.parentIssue) {
@@ -218,10 +226,14 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     sections.push('_None._')
   } else {
     for (const comment of comments) {
+      const isUntrusted = comment.actorType === 'untrusted-external'
+      const body = isUntrusted
+        ? delimitUntrustedExternal(comment.body)
+        : comment.body
       sections.push(
         `### @${comment.authorUserId ?? 'unknown'} — ${formatDateTime(comment.createdAt)}`,
         '',
-        comment.body,
+        body,
         ''
       )
     }

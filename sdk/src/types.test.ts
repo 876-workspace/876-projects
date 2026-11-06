@@ -93,6 +93,8 @@ const validIssue: Issue = {
       name: 'bug',
       color: '#ff0000',
       description: 'Bug reports',
+      parentId: null,
+      isGroup: false,
       createdAt: 1600000000,
       updatedAt: 1600000000,
     },
@@ -196,8 +198,13 @@ describe('enumerations', () => {
     ])
   })
 
-  it('PROJECT_HEALTHS contains the three expected values in order', () => {
-    expect(PROJECT_HEALTHS).toEqual(['on-track', 'at-risk', 'off-track'])
+  it('PROJECT_HEALTHS contains no-signal first, then the three signals', () => {
+    expect(PROJECT_HEALTHS).toEqual([
+      'no-signal',
+      'on-track',
+      'at-risk',
+      'off-track',
+    ])
   })
 
   it('PROJECT_MEMBER_ROLES contains the three expected values in order', () => {
@@ -305,8 +312,12 @@ describe('other schemas', () => {
       leadMembershipId: null,
       status: 'active',
       health: 'on-track',
+      priority: 'none',
       startDate: 1680000000,
       targetDate: 1700000000,
+      startDatePrecision: 'day',
+      targetDatePrecision: 'day',
+      revision: 0,
       nextIssueNumber: 15,
       customerId: null,
       defaultWorkItemTypeId: null,
@@ -315,6 +326,9 @@ describe('other schemas', () => {
       createdAt: 1680000000,
       updatedAt: 1685000000,
       memberCount: 5,
+      updateCadence: 'off',
+      updateStale: false,
+      nextUpdateDue: null,
       customFields: [],
     }
     const result = projectSchema.safeParse(project)
@@ -384,5 +398,29 @@ describe('developmentTrackingPolicySchema Docs enforcement', () => {
       expect(result.data.docsEnforcementPolicy).toBe('required-for-health')
       expect(result.data.docsTier1Gate).toBe(true)
     }
+  })
+})
+
+describe('labelSchema groups', () => {
+  const base = {
+    object: 'projects.label' as const,
+    id: 'lbl_c',
+    tenantId: 'ten_abc',
+    name: 'High',
+    color: '#ff0000',
+    description: null,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  it('accepts older payloads without group fields', () => {
+    const parsed = labelSchema.parse(base)
+    expect(parsed.parentId).toBeUndefined()
+    expect(parsed.isGroup).toBeUndefined()
+  })
+
+  it('keeps group membership', () => {
+    const parsed = labelSchema.parse({ ...base, parentId: 'lbl_g' })
+    expect(parsed.parentId).toBe('lbl_g')
   })
 })

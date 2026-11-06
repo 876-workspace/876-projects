@@ -193,7 +193,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(23)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(25)
   })
 
   it('agrees with registration annotations on access mode', () => {

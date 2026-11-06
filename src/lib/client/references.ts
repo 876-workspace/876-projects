@@ -19,6 +19,12 @@ export function createReferenceResolver(): ReferenceResolver {
         title: `${result.data.identifier} · ${result.data.title}`,
         url: `/issues/${encodeURIComponent(result.data.id)}`,
         status: result.data.status,
+        ...(result.data.identifier
+          ? { identifier: result.data.identifier }
+          : {}),
+        ...(result.data.assigneeUserId !== undefined
+          ? { assignee: result.data.assigneeUserId }
+          : {}),
       }
     }
     if (targetType === 'goal') {

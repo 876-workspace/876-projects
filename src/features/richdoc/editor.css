@@ -257,13 +257,13 @@
   overflow-x: auto;
 }
 
-.rd-reader .rd-table {
+.rd-reader table.rd-table {
   border-collapse: collapse;
   min-width: 24rem;
 }
 
-.rd-reader .rd-table th,
-.rd-reader .rd-table td {
+.rd-reader table.rd-table th,
+.rd-reader table.rd-table td {
   border: 1px solid var(--border);
   padding: 0.375rem 0.625rem;
   vertical-align: top;

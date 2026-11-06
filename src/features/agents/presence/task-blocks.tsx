@@ -16,7 +16,7 @@ export function taskBlockLabel(counts: TaskBlockCounts): string {
   return parts.join(' · ')
 }
 
-// Completed work is solid; the active step is outlined, and trouble is amber.
+// Completed work is solid, the active step a softly pulsing tint, trouble amber.
 export function TaskBlocks({
   counts,
   label = 'Implementation tasks',
@@ -54,13 +54,13 @@ export function TaskBlocks({
           key={index}
           aria-hidden
           className={cn(
-            'h-full min-w-0 flex-1 transition-colors duration-500 motion-reduce:transition-none',
+            'h-full min-w-0 flex-1 rounded-full transition-colors duration-500 motion-reduce:transition-none',
             index < completed
               ? 'bg-good'
               : index < completed + inProgress
-                ? 'border-good live-delivery-active-block border'
+                ? 'bg-good/40 live-delivery-active-block'
                 : index < completed + inProgress + troubled
-                  ? 'border-warn border'
+                  ? 'bg-warn'
                   : 'bg-line/60'
           )}
         />

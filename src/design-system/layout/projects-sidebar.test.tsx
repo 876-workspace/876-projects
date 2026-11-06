@@ -76,6 +76,12 @@ function renderSidebar(props = {}) {
 afterEach(cleanup)
 
 describe('ProjectsSidebar', () => {
+  it('renders the host header action in the expanded desktop sidebar', () => {
+    renderSidebar({ headerActions: <span>Hosted tools</span> })
+    expect(screen.getByText('Hosted tools')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(screen.queryByText('Hosted tools')).not.toBeInTheDocument()
+  })
   it('renders every entry with its label and href', () => {
     renderSidebar()
 
@@ -170,6 +176,17 @@ describe('ProjectsSidebar', () => {
     expect(
       document.querySelector('[data-slot="notification-badge"]')
     ).not.toBeInTheDocument()
+  })
+
+  it('shows the Triage link with a count only when a Team has triage', () => {
+    const { rerender } = renderSidebar()
+    expect(screen.queryByRole('link', { name: /^Triage/ })).not.toBeInTheDocument()
+    rerender(<ProjectsSidebar {...baseProps} triageCount={0} />)
+    expect(screen.getByRole('link', { name: 'Triage' })).toHaveAttribute('href', '/triage')
+    expect(document.querySelector('[data-slot="triage-badge"]')).not.toBeInTheDocument()
+    rerender(<ProjectsSidebar {...baseProps} triageCount={4} />)
+    expect(screen.getByRole('link', { name: 'Triage, 4 waiting' })).toBeInTheDocument()
+    expect(document.querySelector('[data-slot="triage-badge"]')).toHaveTextContent('4')
   })
 
   it('announces the unread count and caps the badge at 99+', () => {

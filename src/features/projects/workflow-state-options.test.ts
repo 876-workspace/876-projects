@@ -71,6 +71,26 @@ describe('buildIssueStatusOptions', () => {
   })
 })
 
+describe('buildIssueStatusOptions across Teams', () => {
+  it('offers one option per key and groups differing names by Team', () => {
+    const alpha = { id: 't1', name: 'Alpha' }
+    const beta = { id: 't2', name: 'Beta' }
+    expect(
+      buildIssueStatusOptions([
+        { ...makeState('todo', 'To do'), team: null },
+        { ...makeState('review', 'In review'), team: alpha },
+        { ...makeState('review', 'Review'), team: beta },
+        { ...makeState('todo', 'To do'), team: beta },
+      ])
+    ).toEqual([
+      { value: 'all', label: 'All states' },
+      { value: 'active', label: 'Active' },
+      { value: 'todo', label: 'To do' },
+      { value: 'review', label: 'In review (Alpha) / Review (Beta)' },
+    ])
+  })
+})
+
 describe('resolveIssueStatus', () => {
   it('excludes terminal and archived workflow states from Active', () => {
     expect(
@@ -123,9 +143,9 @@ describe('loadWorkflowStateOptions', () => {
     ])
 
     expect(mocks.list).toHaveBeenCalledTimes(1)
-    expect(mocks.list).toHaveBeenCalledWith('org_1')
-    expect(first).toEqual({ states: STATES, error: null })
-    expect(second).toEqual({ states: STATES, error: null })
+    expect(mocks.list).toHaveBeenCalledWith('org_1', { scope: 'visible' })
+    expect(first).toEqual({ states: STATES, scopedStates: STATES, error: null })
+    expect(second).toEqual({ states: STATES, scopedStates: STATES, error: null })
   })
 
   it('returns an empty list with the client error when the fetch fails', async () => {
@@ -136,6 +156,7 @@ describe('loadWorkflowStateOptions', () => {
 
     await expect(loadWorkflowStateOptions('org_2')).resolves.toEqual({
       states: [],
+      scopedStates: [],
       error: { code: 'projects/unavailable', message: 'Service is down' },
     })
   })

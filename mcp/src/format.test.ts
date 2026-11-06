@@ -8,6 +8,7 @@ import type { Discussion, DiscussionPost } from '@876/projects'
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatComment,
   formatDate,
   formatDiscussion,
   formatDiscussionList,
@@ -105,6 +106,8 @@ const sampleIssue: Issue = {
       name: 'bug',
       color: '#e11d48',
       description: null,
+      parentId: null,
+      isGroup: false,
       createdAt: 1788400000,
       updatedAt: 1788400000,
     },
@@ -222,6 +225,35 @@ describe('format', () => {
     expect(issueOutput).not.toContain('1788480000')
   })
 
+  it('delimits untrusted external issue descriptions with delimitUntrustedExternal', () => {
+    const untrustedIssue: Issue = {
+      ...sampleIssue,
+      descriptionProvenance: 'untrusted-external',
+      description: 'External GitHub issue description',
+    }
+    const output = formatIssue(untrustedIssue)
+    expect(output).toContain(
+      'Description:\n<<<untrusted-external>>>\nExternal GitHub issue description\n<<<end-untrusted-external>>>'
+    )
+  })
+
+  it('delimits untrusted external comment body with delimitUntrustedExternal', () => {
+    const output = formatComment({
+      object: 'projects.comment',
+      id: 'cmt_1',
+      tenantId: 'tnt_123',
+      issueId: 'iss_1',
+      authorUserId: null,
+      actorType: 'untrusted-external',
+      body: 'External GitHub comment text',
+      createdAt: 1788400000,
+      updatedAt: 1788400000,
+    })
+    expect(output).toContain(
+      '<<<untrusted-external>>>\nExternal GitHub comment text\n<<<end-untrusted-external>>>'
+    )
+  })
+
   it('toolError produces isError: true carrying code and message', () => {
     const result = toolError(
       'projects/issue-not-found',
@@ -260,8 +292,15 @@ describe('format', () => {
       description: null,
       leadUserId: null,
       leadMembershipId: null,
+      priority: 'none',
+      startDatePrecision: 'day',
+      targetDatePrecision: 'day',
+      revision: 0,
       status: 'active',
       health: 'on-track',
+      updateCadence: 'off',
+      updateStale: false,
+      nextUpdateDue: null,
       startDate: null,
       targetDate: 1788480000,
       nextIssueNumber: 13,

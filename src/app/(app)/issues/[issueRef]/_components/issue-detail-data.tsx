@@ -13,7 +13,7 @@ import { Suspense } from 'react'
 
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
-import { FollowButton } from '@/features/collaboration/components/follow-button'
+import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
 import { IssueAgentActions } from '@/features/projects/components/issue-agent-actions'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
@@ -23,6 +23,7 @@ import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-
 import { IssueStatusSelect } from '@/features/projects/components/issue-status-select'
 import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
+import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
@@ -68,14 +69,8 @@ export async function IssueDetailData({
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
-  const followPromise = projects.followers.list(orgId, {
-    subjectType: 'work-item',
-    subjectId: decodedIssueRef,
-    limit: 100,
-  })
   const fieldsPromise = projects.customFields.list(orgId)
   const membersPromise = loadMemberLabels(orgId)
-  const statesPromise = projects.workflowStates.list(orgId)
   const issueResult = await issuePromise
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
@@ -89,6 +84,9 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
+  const statesPromise = projects.workflowStates.list(orgId, {
+    teamId: issue.teamId ?? undefined,
+  })
   const canUseDelivery = canViewDelivery && issue.projectId !== null
   if (section === 'delivery' && !canUseDelivery)
     redirect(`/issues/${encodeURIComponent(issue.identifier)}`)
@@ -117,7 +115,6 @@ export async function IssueDetailData({
     subIssuesResult,
     parentResult,
     statesResult,
-    followResult,
     visible,
     commentsResult,
     timelineEventsResult,
@@ -127,14 +124,10 @@ export async function IssueDetailData({
     subIssuesPromise,
     parentPromise,
     statesPromise,
-    followPromise,
     visibilityPromise,
     commentsPromise,
     timelineEventsPromise,
   ])
-  const following = followResult.data
-    ? followResult.data.data.some((follower) => follower.userId === userId)
-    : false
   const executionIds = [
     ...new Set(
       (timelineEventsResult?.data?.data ?? [])
@@ -233,7 +226,6 @@ export async function IssueDetailData({
             <>
               <IssueVisibilityData
                 issueRef={issue.identifier}
-                following={following}
                 className="hidden sm:inline-flex"
               />
               <Suspense fallback={null}>
@@ -305,10 +297,9 @@ export async function IssueDetailData({
           }
         />
         <ProjectsMenuContent align="end" className="w-64">
-          <FollowButton
+          <SubscribeButton
             subjectType="work-item"
             subjectId={issue.identifier}
-            initialFollowing={following}
             menuItem
             className="sm:hidden"
           />
@@ -372,6 +363,17 @@ export async function IssueDetailData({
                   </Suspense>
                 }
               />
+              {issue.projectId ? (
+                <Suspense fallback={null}>
+                  <div className="mt-4">
+                    <IssueTracesToData
+                      orgId={orgId}
+                      issueId={issue.id}
+                      projectId={issue.projectId}
+                    />
+                  </div>
+                </Suspense>
+              ) : null}
               <div className="mt-6">
                 <IssueCommentsLoader
                   orgId={orgId}

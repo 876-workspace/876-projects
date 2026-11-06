@@ -7,7 +7,7 @@ import { createTeamsResource } from './resources/teams.js'
 import { buildRuntime } from './runtime.js'
 
 export interface SessionClientOptions {
-  baseUrl?: string
+  baseUrl: string
   accessToken?: string
   fetch?: typeof fetch
   requestId?: string
@@ -30,9 +30,7 @@ export interface SessionClientOptions {
  * it. It never accepts an internal key — a bearer and an internal key are
  * mutually exclusive authorities.
  */
-export function create876ProjectsSessionClient(
-  options: SessionClientOptions = {}
-) {
+export function createProjectsSessionClient(options: SessionClientOptions) {
   const runtime = buildRuntime(options)
   return {
     teams: createTeamsResource(runtime),
@@ -45,5 +43,5 @@ export function create876ProjectsSessionClient(
 }
 
 export type ProjectsSessionClient = ReturnType<
-  typeof create876ProjectsSessionClient
+  typeof createProjectsSessionClient
 >

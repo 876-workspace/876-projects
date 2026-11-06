@@ -7,6 +7,9 @@ import { XMarkIcon } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 import { formatIssuePriority } from '@/features/projects/priority-badges'
 import { labelsClient } from '@/lib/client'
+
+import { toggleLabelSelection } from '../label-groups.js'
+import { LabelGroupPicker } from './label-group-picker.js'
 import {
   ProjectsPopover,
   ProjectsPopoverContent,
@@ -316,9 +319,7 @@ export function IssueLabelsControl({
 
   function toggleLabel(labelId: string) {
     const previous = selectedIds
-    const next = previous.includes(labelId)
-      ? previous.filter((id) => id !== labelId)
-      : [...previous, labelId]
+    const next = toggleLabelSelection(options ?? [], previous, labelId)
     setSelectedIds(next)
     void mutate(
       { labelIds: next },
@@ -377,27 +378,12 @@ export function IssueLabelsControl({
             </ProjectsButton>
           </div>
         ) : options && options.length ? (
-          <ul className="flex flex-col gap-0.5">
-            {options.map((label) => (
-              <li key={label.id}>
-                <label className="text-fg-body hover:bg-hover text-small flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1.5">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(label.id)}
-                    disabled={pending}
-                    onChange={() => toggleLabel(label.id)}
-                    className="accent-primary size-3.5"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: label.color }}
-                  />
-                  <span className="truncate">{label.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <LabelGroupPicker
+            labels={options}
+            selectedIds={selectedIds}
+            disabled={pending}
+            onToggle={toggleLabel}
+          />
         ) : (
           <p className="text-fg-muted text-small">No labels yet.</p>
         )}

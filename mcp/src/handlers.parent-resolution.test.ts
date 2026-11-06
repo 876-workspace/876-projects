@@ -2,6 +2,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { handleIssueCreate, handleIssueUpdate } from './handlers.js'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
 
+describe('Issue templates', () => {
+  it('forwards templateId on issue_create', async () => {
+    const { client } = createClient()
+    const create = vi
+      .spyOn(client.issues, 'create')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    await handleIssueCreate(client, config, { title: 'Crash', templateId: 'tpl_1' })
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({ title: 'Crash', templateId: 'tpl_1' })
+    )
+  })
+})
+
 describe('parent Issue identifiers', () => {
   it('resolves a parent identifier before creating a child', async () => {
     const { client } = createClient()

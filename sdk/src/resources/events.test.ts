@@ -16,7 +16,12 @@ import { createEventsResource } from './events.js'
 import { testCredential } from '../test-credential.js'
 
 describe('events resource', () => {
-  const resource = createEventsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createEventsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

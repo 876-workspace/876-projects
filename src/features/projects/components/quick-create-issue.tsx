@@ -1,5 +1,7 @@
 'use client'
 
+import { toggleLabelSelection } from '../label-groups.js'
+import { LabelGroupPicker } from './label-group-picker.js'
 import { Plus } from '@/components/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -13,7 +15,6 @@ import {
   ProjectsDialogHeader,
   ProjectsDialogTitle,
 } from '@/design-system/overlays/projects-dialog'
-import { isEditableTarget } from '@/design-system/overlays/projects-command-menu'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -27,9 +28,16 @@ import {
 import type { IssueSearchMatch } from '@/types/issues'
 
 type QuickCreateOptions = {
+  teamId?: string | null
   projects: Array<{ id: string; name: string }>
   states: Array<{ key: string; name: string; isDefault: boolean }>
-  labels: Array<{ id: string; name: string; color: string | null }>
+  labels: Array<{
+    id: string
+    name: string
+    color: string | null
+    parentId?: string | null
+    isGroup?: boolean
+  }>
   members: Array<{ userId: string; label: string }>
 }
 
@@ -106,26 +114,19 @@ export function QuickCreateIssueHost({
       const detail = (event as CustomEvent<QuickCreateContext>).detail
       openWith(detail ?? {})
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (open) return
-      if (event.key.toLowerCase() !== 'c') return
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (isEditableTarget(event.target)) return
-      event.preventDefault()
-      openWith({})
-    }
+    // The `C` key is owned by the shortcut registry, which calls
+    // openQuickCreateIssue(); this host only listens for the event.
     window.addEventListener(QUICK_CREATE_EVENT, onEvent)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener(QUICK_CREATE_EVENT, onEvent)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, openWith])
+    return () => window.removeEventListener(QUICK_CREATE_EVENT, onEvent)
+  }, [openWith])
 
   useEffect(() => {
-    if (!open || options) return
+    if (!open) return
     let active = true
-    void fetch('/api/issues/create-options')
+    const query = draft.projectId
+      ? `?projectId=${encodeURIComponent(draft.projectId)}`
+      : ''
+    void fetch(`/api/issues/create-options${query}`)
       .then(async (response) => {
         const body = (await response.json()) as {
           data?: QuickCreateOptions
@@ -140,7 +141,18 @@ export function QuickCreateIssueHost({
         return body.data
       })
       .then((data) => {
-        if (active) setOptions(data)
+        if (active) {
+          setOptions(data)
+          setDraft((current) => {
+            if (
+              current.status &&
+              !data.states.some((s) => s.key === current.status)
+            ) {
+              return { ...current, status: '' }
+            }
+            return current
+          })
+        }
       })
       .catch((reason: unknown) => {
         if (active)
@@ -153,7 +165,7 @@ export function QuickCreateIssueHost({
     return () => {
       active = false
     }
-  }, [open, options])
+  }, [open, draft.projectId])
 
   useEffect(() => {
     if (!open || !draftKeyRef.current) return
@@ -449,27 +461,20 @@ export function QuickCreateIssueHost({
                 />
               </Field>
               <Field label="Labels">
-                <select
-                  multiple
-                  aria-label="Labels"
-                  value={draft.labelIds}
-                  onChange={(event) =>
+                <LabelGroupPicker
+                  labels={options?.labels ?? []}
+                  selectedIds={draft.labelIds}
+                  onToggle={(id) =>
                     update(
                       'labelIds',
-                      Array.from(
-                        event.target.selectedOptions,
-                        (option) => option.value
+                      toggleLabelSelection(
+                        options?.labels ?? [],
+                        draft.labelIds,
+                        id
                       )
                     )
                   }
-                  className="border-line bg-surface text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
-                >
-                  {(options?.labels ?? []).map((label) => (
-                    <option key={label.id} value={label.id}>
-                      {label.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
             </div>
           </details>

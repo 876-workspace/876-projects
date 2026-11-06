@@ -34,7 +34,7 @@ export default defineConfig({
       'src/features/projects/components/issue-foundation.browser.test.tsx',
     ],
     globalSetup: [
-      './src/server/modules/issues/__tests__/issue-browser.setup.js',
+      './apps/api/src/modules/issues/__tests__/issue-browser.setup.js',
     ],
     browser: {
       enabled: true,

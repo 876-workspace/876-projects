@@ -8,6 +8,7 @@ import {
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
 import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software.js'
 import { issuePrioritySchema } from './types.js'
+import { exhibitCatalog } from './exhibits/catalog.js'
 
 export const PLAN_PAGE_KINDS = ['plan', 'issue-plan'] as const
 export const planPageKindSchema = z.enum(PLAN_PAGE_KINDS)
@@ -140,13 +141,38 @@ const authorFields = {
   authorExecutionId: z.string().trim().min(1).optional(),
 }
 export const planContentFormatSchema = z.enum(['markdown', 'richdoc'])
+export const planDryRunSchema = z.object({
+  valid: z.boolean(),
+  issues: z.array(z.unknown()),
+  content: z.unknown().optional(),
+})
+export type PlanDryRun = z.infer<typeof planDryRunSchema>
 const richContentFields = {
   contentFormat: planContentFormatSchema.optional(),
   content: z.unknown().optional(),
+  source: z.string().min(1).max(100000).optional(),
+  dryRun: z.boolean().optional(),
 }
 const concurrencyFields = {
   expectedRevisionId: z.string().trim().min(1).optional(),
 }
+export const planContentPatchSchema = z
+  .array(
+    z.discriminatedUnion('op', [
+      z.strictObject({
+        op: z.literal('insert'),
+        after: z.string().min(1).optional(),
+        block: z.unknown(),
+      }),
+      z.strictObject({
+        op: z.literal('replace'),
+        blockId: z.string().min(1),
+        block: z.unknown(),
+      }),
+      z.strictObject({ op: z.literal('remove'), blockId: z.string().min(1) }),
+    ])
+  )
+  .max(200)
 const editableFields = {
   title: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(100000),
@@ -173,13 +199,21 @@ export const planUpdateSchema = z
     summary: editableFields.summary.optional(),
     ...authorFields,
     ...richContentFields,
+    contentPatch: planContentPatchSchema.optional(),
     ...concurrencyFields,
   })
   .refine(
     (value) =>
-      ['title', 'body', 'content', 'kind', 'status', 'summary'].some(
-        (key) => key in value
-      ),
+      [
+        'title',
+        'body',
+        'content',
+        'source',
+        'contentPatch',
+        'kind',
+        'status',
+        'summary',
+      ].some((key) => key in value),
     { message: 'Provide a plan change.' }
   )
 export const plansQuerySchema = z.strictObject({
@@ -290,6 +324,9 @@ export const planExportSchema = z.object({
 })
 export type PlanExport = z.infer<typeof planExportSchema>
 export const planningCapabilities = {
+  exhibits: Object.values(exhibitCatalog).map(
+    ({ id, version, carrier, summary }) => ({ id, version, carrier, summary })
+  ),
   supportedDocumentFormats: ['markdown', 'richdoc'],
   exportFormats: ['markdown', 'static-html', 'self-contained-html'],
   exportAssetBudgets: {
@@ -316,22 +353,8 @@ export const planningCapabilities = {
   codeReferences: true,
   changeTour: true,
   associationTargets: {
-    readable: [
-      'project',
-      'goal',
-      'issue',
-      'run',
-      'capture',
-      'software-entity',
-    ],
-    writable: [
-      'project',
-      'goal',
-      'issue',
-      'run',
-      'capture',
-      'software-entity',
-    ],
+    readable: ['project', 'goal', 'issue', 'run', 'capture', 'software-entity'],
+    writable: ['project', 'goal', 'issue', 'run', 'capture', 'software-entity'],
   },
 } as const
 export type DocumentLink = z.infer<typeof documentLinkSchema>
@@ -401,3 +424,73 @@ export function normalizePlanTitle(title: string): string {
   }
   return normalized.length > 0 ? normalized : trimmed
 }
+
+export const planFeedbackKindSchema = z.enum(['decision', 'comment'])
+export type PlanFeedbackKind = z.infer<typeof planFeedbackKindSchema>
+
+export const planDecisionFeedbackPayloadSchema = z.strictObject({
+  optionId: z.string().trim().min(1),
+})
+export type PlanDecisionFeedbackPayload = z.infer<
+  typeof planDecisionFeedbackPayloadSchema
+>
+export const planFeedbackDecisionPayloadSchema =
+  planDecisionFeedbackPayloadSchema
+export type PlanFeedbackDecisionPayload = PlanDecisionFeedbackPayload
+
+export const planCommentFeedbackPayloadSchema = z.union([
+  z.strictObject({
+    body: z.string().trim().min(1).max(10000).optional(),
+    contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+    content: z.unknown().optional(),
+  }),
+  z.record(z.string(), z.unknown()),
+])
+export type PlanCommentFeedbackPayload = z.infer<
+  typeof planCommentFeedbackPayloadSchema
+>
+export const planFeedbackCommentPayloadSchema = planCommentFeedbackPayloadSchema
+export type PlanFeedbackCommentPayload = PlanCommentFeedbackPayload
+
+export const planFeedbackPayloadSchema = z.union([
+  planDecisionFeedbackPayloadSchema,
+  planCommentFeedbackPayloadSchema,
+])
+export type PlanFeedbackPayload = z.infer<typeof planFeedbackPayloadSchema>
+
+export const planFeedbackCreateSchema = z.strictObject({
+  revisionId: z.string().trim().min(1),
+  blockId: z.string().trim().min(1),
+  kind: planFeedbackKindSchema,
+  payload: z.unknown(),
+  authorUserId: z.string().optional(),
+})
+export type PlanFeedbackCreateInput = z.infer<typeof planFeedbackCreateSchema>
+
+export const planFeedbackResolveSchema = z.strictObject({
+  revisionId: z.string().trim().min(1),
+})
+export type PlanFeedbackResolveInput = z.infer<typeof planFeedbackResolveSchema>
+
+export const planFeedbackQuerySchema = z.strictObject({
+  revisionId: z.string().trim().min(1).optional(),
+})
+export type PlanFeedbackQuery = z.infer<typeof planFeedbackQuerySchema>
+
+export const planFeedbackSchema = z.object({
+  object: z.literal('projects.plan-feedback'),
+  id: z.string(),
+  tenantId: z.string().optional(),
+  projectId: z.string().optional(),
+  planId: z.string(),
+  revisionId: z.string(),
+  blockId: z.string(),
+  kind: planFeedbackKindSchema,
+  payload: z.unknown(),
+  authorUserId: z.string(),
+  resolvedByRevisionId: z.string().nullable().optional(),
+  createdAt: z.number().int(),
+})
+export type PlanFeedback = z.infer<typeof planFeedbackSchema>
+export const planFeedbackListSchema = createListSchema(planFeedbackSchema)
+export type PlanFeedbackList = z.infer<typeof planFeedbackListSchema>

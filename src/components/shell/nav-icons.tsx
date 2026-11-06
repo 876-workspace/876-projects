@@ -9,6 +9,7 @@ import {
   Clock,
   DocumentTextIcon,
   ExclamationCircleIcon,
+  Flag,
   Folder,
   InboxIcon,
   RectangleStackIcon,
@@ -24,6 +25,7 @@ import {
 export const NAV_ICONS: Record<string, IconComponent> = {
   dashboard: Home,
   projects: Folder,
+  initiatives: Flag,
   goals: RectangleStackIcon,
   cycles: ArrowPathIcon,
   calendar: CalendarDaysIcon,

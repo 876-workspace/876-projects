@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +17,21 @@ vi.mock('../_components/project-breadcrumb.js', async () => {
       <nav aria-label="Breadcrumb">
         <Link href="/projects">Projects</Link>
       </nav>
+    ),
+  }
+})
+
+// ProjectTabs is an async server component (it reads module access); the
+// page tests render client-side, so it is replaced by the same strip.
+vi.mock('../_components/project-tabs.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../_components/project-tabs.js')>()
+  const { ProjectsTabStrip } =
+    await import('@/design-system/layout/projects-tab-strip')
+  return {
+    ...actual,
+    ProjectTabs: ({ projectId }: { projectId: string }) => (
+      <ProjectsTabStrip tabs={actual.buildProjectTabs(projectId, [])} />
     ),
   }
 })
@@ -76,6 +91,9 @@ describe('ProjectTimePage', () => {
   it('links the project tabs to the time route', async () => {
     render(await renderPage())
 
+    // Time sits in the "More" disclosure.
+    expect(screen.queryByRole('link', { name: 'Time' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(screen.getByRole('link', { name: 'Time' })).toHaveAttribute(
       'href',
       '/projects/prj_1/time'

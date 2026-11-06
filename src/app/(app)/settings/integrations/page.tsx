@@ -26,9 +26,14 @@ export default async function IntegrationsPage() {
         title="Integrations"
         description="Integration clients call the Projects API with scoped credentials. Secrets are shown once when a client is created and never again."
         actions={
-          <ProjectsButton href="/settings/integrations/new">
-            New client
-          </ProjectsButton>
+          <div className="flex items-center gap-2">
+            <ProjectsButton href="/settings/integrations/github">
+              GitHub App
+            </ProjectsButton>
+            <ProjectsButton href="/settings/integrations/new">
+              New client
+            </ProjectsButton>
+          </div>
         }
       />
       {result.error ? (

@@ -1,5 +1,7 @@
 import type { RunMilestone } from '../run-milestones.js'
 import type { Run, RunStep, RunTask } from '../contracts.js'
+import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
 
 export const AGENT_SESSION_STAGES = [
   'planning',
@@ -45,6 +47,14 @@ export interface AgentSessionTask {
   workerStatus?: string | null
 }
 export interface AgentSession {
+  accessRequests?: {
+    id: string
+    executionId: string
+    issueId: string
+    capability: string
+    reason: string
+    status: string
+  }[]
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
   attempts?: Run['attempts']
@@ -65,9 +75,28 @@ export interface AgentSession {
   /** Server-derived progress and observer signal; independent of execution liveness. */
   progressStatus?: 'reported' | 'no_progress' | 'telemetry_lost' | 'unknown'
   outcome: AgentSessionOutcome | null
+  /** Why the session ended, when the worker or supervisor recorded it. */
+  endReason?: { reason: StoredEndReason; detail: string | null } | null
+  /**
+   * Ended before any real server activity (never connected, startup timeout,
+   * auth or usage limit at startup): no activity signal, plan tasks or report.
+   * The UI may collapse these.
+   */
+  launchFailed?: boolean
   summary: string | null
   note: string | null
+  /** Latest sanitized "doing now" signal; absent when the harness reports none. */
+  activity?: AgentActivity | null
   identity: AgentSessionIdentity
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+  } | null
   taskCounts: { total: number; done: number }
   currentTask: string | null
   tasks?: AgentSessionTask[]
@@ -84,7 +113,35 @@ export interface AgentSessionReport {
   status: string // final | partial
   result: string | null
   title: string
+  summary?: string | null
   submittedAt: string // ISO
+}
+
+/** End reasons that mean the harness never got going. */
+const STARTUP_END_REASONS: readonly StoredEndReason[] = [
+  'startup-timeout',
+  'usage-limit',
+  'auth',
+  'permission-denied',
+]
+/**
+ * Pure; used by API and UI. A failed launch ended without a completed outcome,
+ * without any activity signal, plan task or report, and either never touched
+ * the server or ended for a startup reason.
+ */
+export function isFailedLaunch(input: {
+  ended: boolean
+  outcome: AgentSessionOutcome | null
+  reason: StoredEndReason | null
+  hasServerActivity: boolean
+  hasWork: boolean
+}): boolean {
+  if (!input.ended || input.outcome === 'completed' || input.hasWork)
+    return false
+  return (
+    !input.hasServerActivity ||
+    (input.reason !== null && STARTUP_END_REASONS.includes(input.reason))
+  )
 }
 
 /** Pure; used by API and UI. ended if outcome/finishedAt; else by lastActivityAt age. */
@@ -125,6 +182,8 @@ export interface UpdateAgentSessionInput {
   title?: string // ≤ 200 chars; session display title
   stage?: AgentSessionStage
   note?: string // ≤ 1000
+  /** Overwrites the single current activity; text is sanitized again server-side. */
+  activity?: AgentActivityInput
   tasks?: {
     title: string
     status: AgentSessionTaskStatus
@@ -136,7 +195,42 @@ export interface UpdateAgentSessionInput {
 export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome
   summary: string /* ≤ 2000 */
+  endReason?: AgentEndReason
+  /** Short sentence; sanitized and capped by the server. */
+  endDetail?: string
   changedPaths?: string[] // ≤ 500 paths, each ≤ 500 chars
+  acknowledgements?: { childId: string; reason: string }[]
+}
+
+/** Latest direct attempt per issue that has not completed successfully. */
+export function unfinishedChildren(session: AgentSession): AgentSession[] {
+  const latest = new Map<string, AgentSession>()
+  const numbers = new Map(
+    (session.attempts ?? []).map((attempt) => [
+      attempt.executionId,
+      attempt.number,
+    ])
+  )
+  for (const child of session.children ?? []) {
+    const previous = latest.get(child.issueId)
+    if (
+      !previous ||
+      (numbers.get(child.id) ?? 0) > (numbers.get(previous.id) ?? 0) ||
+      ((numbers.get(child.id) ?? 0) === (numbers.get(previous.id) ?? 0) &&
+        (child.startedAt > previous.startedAt ||
+          (child.startedAt === previous.startedAt && child.id > previous.id)))
+    )
+      latest.set(child.issueId, child)
+  }
+  return [...latest.values()].filter(
+    (child) =>
+      child.stage === 'blocked' ||
+      child.outcome === 'failed' ||
+      child.outcome === 'handed_off' ||
+      child.outcome === 'cancelled' ||
+      child.report?.status !== 'final' ||
+      child.report.result !== 'completed'
+  )
 }
 export interface ListAgentSessionsQuery {
   rootId?: string

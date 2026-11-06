@@ -4,7 +4,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsLabelsTable } from './labels-table.js'
 
-export async function LabelsData() {
+export async function LabelsData({ canEdit = false }: { canEdit?: boolean }) {
   const { orgId } = await requireProjectsContext()
   const result = await projects.labels.list(orgId)
 
@@ -16,7 +16,7 @@ export async function LabelsData() {
           description={result.error.message}
         />
       ) : null}
-      <ProjectsLabelsTable labels={result.data?.data ?? []} />
+      <ProjectsLabelsTable labels={result.data?.data ?? []} canEdit={canEdit} />
     </div>
   )
 }

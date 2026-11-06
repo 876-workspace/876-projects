@@ -184,7 +184,7 @@ describe('work-structure MCP handlers', () => {
       })
 
     const result = await handleWorkflowStatesList(client, config, {})
-    expect(listSpy).toHaveBeenCalledWith('org_test_123')
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {})
     expect(textOf(result)).toContain('todo')
     expect(textOf(result)).toContain('unstarted')
   })

@@ -14,7 +14,7 @@ import type { RichDoc } from './schema.js'
  * changes; the RichDoc schema version (`RICHDOC_VERSION`) is tracked
  * separately on each stored document.
  */
-export const RICHDOC_MARKDOWN_CONVERTER_VERSION = 1 as const
+export const RICHDOC_MARKDOWN_CONVERTER_VERSION = 2 as const
 
 export type RichDocLossCode =
   | 'markdown/unsupported-block'

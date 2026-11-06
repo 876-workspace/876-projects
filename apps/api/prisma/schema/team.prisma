@@ -1,0 +1,198 @@
+// Expansion only. Core identities remain opaque external Membership IDs.
+model Team {
+  id                           String  @id
+  tenantId                     String  @map("tenant_id")
+  name                         String
+  key                          String
+  slug                         String
+  description                  String?
+  icon                         String?
+  color                        String?
+  parentTeamId                 String? @map("parent_team_id")
+  accessMode                   String  @default("open") @map("access_mode")
+  nonMemberAccess              String  @default("contribute") @map("non_member_access")
+  allowGuests                  Boolean @default(false) @map("allow_guests")
+  triageEnabled                Boolean @default(false) @map("triage_enabled")
+  triageApiEnabled             Boolean @default(false) @map("triage_api_enabled")
+  triageOwnerUserId            String? @map("triage_owner_user_id")
+  /// Weekly rotation: the owner for an epoch week is element `week % length`.
+  triageRotationUserIds        String[] @default([]) @map("triage_rotation_user_ids")
+  invitePolicy                 String  @default("owners") @map("invite_policy")
+  sharePolicy                  String  @default("owners") @map("share_policy")
+  visibilityUnderPrivateParent String? @map("visibility_under_private_parent")
+  timezone                     String?
+  status                       String  @default("active")
+  nextIssueNumber              Int     @default(1) @map("next_issue_number")
+  createdByMembershipId        String? @map("created_by_membership_id")
+  retiredAt                    BigInt? @map("retired_at")
+  createdAt                    BigInt  @map("created_at")
+  updatedAt                    BigInt  @map("updated_at")
+
+  tenant                Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent                Team?                      @relation("TeamHierarchy", fields: [tenantId, parentTeamId], references: [tenantId, id], onDelete: Restrict)
+  children              Team[]                     @relation("TeamHierarchy")
+  memberships           TeamMembership[]
+  projectTeams          ProjectTeam[]
+  groupBindings         TeamGroupBinding[]
+  docsTeamspaceBindings DocsTeamspaceTeamBinding[]
+  issues                Issue[]
+  workflowStates        WorkflowState[]
+  cycles                Cycle[]
+  cycleSettings         TeamCycleSettings?
+  issueTemplateDefaults TeamIssueTemplateDefaults?
+  leadInitiatives       Initiative[]
+  auditEvents           TeamAuditEvent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+  @@index([tenantId, parentTeamId])
+  @@map("projects_teams")
+}
+
+model TeamCycleSettings {
+  tenantId            String  @map("tenant_id")
+  teamId              String  @map("team_id")
+  enabled             Boolean @default(false)
+  durationWeeks       Int     @default(2) @map("duration_weeks")
+  cooldownWeeks       Int     @default(0) @map("cooldown_weeks")
+  startWeekday        Int     @default(1) @map("start_weekday")
+  timezone            String  @default("UTC")
+  upcomingCount       Int     @default(2) @map("upcoming_count")
+  autoAddActiveIssues Boolean @default(false) @map("auto_add_active_issues")
+  rollover            Boolean @default(true)
+
+  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, teamId])
+  @@map("projects_team_cycle_settings")
+}
+
+model TeamMembership {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  teamId        String @map("team_id")
+  membershipId  String @map("membership_id")
+  effectiveRole String @default("member") @map("effective_role")
+  status        String @default("active")
+  createdAt     BigInt @map("created_at")
+  updatedAt     BigInt @map("updated_at")
+
+  team    Team                   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+  sources TeamMembershipSource[]
+
+  @@unique([teamId, membershipId])
+  @@index([tenantId, membershipId])
+  @@map("projects_team_memberships")
+}
+
+model TeamMembershipSource {
+  id               String @id
+  teamMembershipId String @map("team_membership_id")
+  sourceType       String @map("source_type")
+  // Empty string represents the singleton source. NULL would permit duplicate direct grants.
+  sourceId         String @default("") @map("source_id")
+  grantedRole      String @map("granted_role")
+  createdAt        BigInt @map("created_at")
+
+  teamMembership TeamMembership @relation(fields: [teamMembershipId], references: [id], onDelete: Cascade)
+
+  @@unique([teamMembershipId, sourceType, sourceId])
+  @@map("projects_team_membership_sources")
+}
+
+model TeamGroupBinding {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  teamId                String  @map("team_id")
+  orgGroupId            String  @map("org_group_id")
+  syncMode              String  @default("additive") @map("sync_mode")
+  onUnbind              String  @map("on_unbind")
+  status                String  @default("active")
+  lastSyncedAt          BigInt? @map("last_synced_at")
+  lastSyncStatus        String? @map("last_sync_status")
+  lastSyncError         String? @map("last_sync_error")
+  createdByMembershipId String  @map("created_by_membership_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, teamId, orgGroupId])
+  @@index([tenantId, orgGroupId, status])
+  @@index([tenantId, teamId, status])
+  @@map("projects_team_group_bindings")
+}
+
+model ProjectTeam {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  projectId String @map("project_id")
+  teamId    String @map("team_id")
+  role      String @default("contributor")
+  createdAt BigInt @map("created_at")
+
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  team    Team    @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([projectId, teamId])
+  @@index([tenantId, teamId])
+  @@map("projects_project_teams")
+}
+
+model ProjectCollaborator {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  projectId    String  @map("project_id")
+  membershipId String  @map("membership_id")
+  role         String  @default("editor")
+  createdAt    BigInt  @map("created_at")
+  project      Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([projectId, membershipId])
+  @@index([tenantId, membershipId])
+  @@map("projects_project_collaborators")
+}
+
+model IssueIdentifierAlias {
+  id         String @id
+  tenantId   String @map("tenant_id")
+  issueId    String @map("issue_id")
+  identifier String
+  createdAt  BigInt @map("created_at")
+  issue      Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, identifier])
+  @@index([issueId])
+  @@map("projects_issue_identifier_aliases")
+}
+
+// Durable audit records. A later notification consumer must reauthorize at delivery.
+model TeamAuditEvent {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  teamId            String @map("team_id")
+  actorMembershipId String @map("actor_membership_id")
+  type              String
+  payload           Json
+  createdAt         BigInt @map("created_at")
+  team              Team   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, teamId, createdAt])
+  @@map("projects_team_audit_events")
+}
+
+model TeamIssueTemplateDefaults {
+  tenantId            String  @map("tenant_id")
+  teamId              String  @map("team_id")
+  enabled             Boolean @default(false)
+  memberTemplateId    String? @map("member_template_id")
+  nonMemberTemplateId String? @map("non_member_template_id")
+  updatedAt           BigInt  @map("updated_at")
+
+  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, teamId])
+  @@map("projects_team_issue_template_defaults")
+}

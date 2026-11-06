@@ -33,6 +33,7 @@ export const IMPORT_SOURCE_VALUES = [
   'trello-json',
   'asana-csv',
   'zoho-csv',
+  'linear-csv',
 ] as const
 
 export function toUiIntegrationClient(

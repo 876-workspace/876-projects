@@ -3,7 +3,7 @@ import { testCredential } from '../test-credential.js'
 
 vi.mock('server-only', () => ({}))
 
-import { create876ProjectsClient } from '../client.js'
+import { createProjectsClient } from '../client.js'
 
 const sampleReport = {
   object: 'projects.execution-report' as const,
@@ -51,7 +51,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 describe('resources — delivery reports', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsClient({
+  const client = createProjectsClient({
     baseUrl: 'http://projects.test',
     credential: testCredential().credential,
     fetch,
@@ -59,6 +59,23 @@ describe('resources — delivery reports', () => {
 
   beforeEach(() => {
     fetch.mockReset()
+  })
+
+  it('binds a delegated runtime to its child execution', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse({ bound: true }))
+    const result = await client.delivery.delegation.bind('org_1', 'child_1', {
+      parentExecutionId: 'parent_1',
+      provider: 'remote',
+      authority: 'external',
+    })
+    expect(result.data).toEqual({ bound: true })
+    expect(String(fetch.mock.calls[0]?.[0])).toContain(
+      '/executions/child_1/runtime-binding'
+    )
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({
+      parentExecutionId: 'parent_1',
+      authority: 'external',
+    })
   })
 
   it('reports.list encodes array filters with commas and pagination', async () => {

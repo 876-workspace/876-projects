@@ -1,3 +1,4 @@
+import './reader.css'
 import { richDocToStaticHtml, type RichDoc } from '@876/projects/richdoc'
 
 /**
@@ -9,16 +10,22 @@ import { richDocToStaticHtml, type RichDoc } from '@876/projects/richdoc'
 export function RichDocReader({
   value,
   headingOffset,
+  headingAnchors,
 }: {
   value: RichDoc
   headingOffset?: 0 | 1 | 2
+  headingAnchors?: boolean
 }) {
   return (
     <div
       className="rd-reader"
       // Static renderer output is sanitized by construction.
       dangerouslySetInnerHTML={{
-        __html: richDocToStaticHtml(value, { headingOffset }),
+        __html: richDocToStaticHtml(value, {
+          headingOffset,
+          headingAnchors,
+          focusableScrollers: true,
+        }),
       }}
     />
   )

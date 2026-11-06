@@ -13,6 +13,9 @@ vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
   requireApiPermission: mocks.requirePermission,
 }))
+vi.mock('@/lib/teams/actor', () => ({
+  resolveTeamActorMembershipId: vi.fn().mockResolvedValue(null),
+}))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     projects: { create: mocks.createProject },

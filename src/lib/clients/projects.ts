@@ -1,4 +1,5 @@
 import 'server-only'
+import { projectsApiUrl } from '@/lib/configuration'
 
 import { getServiceCredential } from './credential.js'
 import { getProjectsApiContext } from '@/lib/auth/api-context'
@@ -6,7 +7,7 @@ import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { createActorAttestedFetch } from './actor-attested-fetch.js'
 
 import {
-  create876ProjectsServiceClient,
+  createProjectsServiceClient,
   type ProjectsServiceClient,
 } from '@876/projects/service'
 
@@ -15,11 +16,8 @@ let serviceClient: ProjectsServiceClient | undefined
 function getServiceClient() {
   if (serviceClient) return serviceClient
 
-  const baseUrl =
-    process.env.PROJECTS_API_URL?.trim() ||
-    process.env.NEXT_PUBLIC_PROJECTS_API_URL?.trim() ||
-    'http://localhost:4030'
-  serviceClient = create876ProjectsServiceClient({
+  const baseUrl = projectsApiUrl()
+  serviceClient = createProjectsServiceClient({
     baseUrl,
     credential: getServiceCredential(),
     fetch: createActorAttestedFetch(async () => {
@@ -64,11 +62,26 @@ export const projects = {
   get teams() {
     return getServiceClient().teams
   },
+  get teamCycles() {
+    return getServiceClient().teamCycles
+  },
+  get teamTriage() {
+    return getServiceClient().teamTriage
+  },
   get docsTeamspaces() {
     return getServiceClient().docsTeamspaces
   },
   get projectCollaborators() {
     return getServiceClient().projectCollaborators
+  },
+  get statusUpdates() {
+    return getServiceClient().statusUpdates
+  },
+  get resourcePins() {
+    return getServiceClient().resourcePins
+  },
+  get savedViews() {
+    return getServiceClient().savedViews
   },
   get projectTeams() {
     return getServiceClient().projectTeams
@@ -82,6 +95,9 @@ export const projects = {
   get projectTemplates() {
     return getServiceClient().projectTemplates
   },
+  get issueTemplates() {
+    return getServiceClient().issueTemplates
+  },
   get issues() {
     return getServiceClient().issues
   },
@@ -94,6 +110,9 @@ export const projects = {
   get externalWorkItems() {
     return getServiceClient().externalWorkItems
   },
+  get code() {
+    return getServiceClient().code
+  },
   get developmentLinks() {
     return getServiceClient().developmentLinks
   },
@@ -105,6 +124,9 @@ export const projects = {
   },
   get labels() {
     return getServiceClient().labels
+  },
+  get initiatives() {
+    return getServiceClient().initiatives
   },
   get captures() {
     return getServiceClient().captures
@@ -126,6 +148,9 @@ export const projects = {
   },
   get notifications() {
     return getServiceClient().notifications
+  },
+  get reactions() {
+    return getServiceClient().reactions
   },
   get followers() {
     return getServiceClient().followers
@@ -153,6 +178,9 @@ export const projects = {
   },
   get cycles() {
     return getServiceClient().cycles
+  },
+  get releases() {
+    return getServiceClient().releases
   },
   get events() {
     return getServiceClient().events

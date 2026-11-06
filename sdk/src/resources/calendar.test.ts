@@ -11,7 +11,12 @@ import { createCalendarResource } from './calendar.js'
 import { testCredential } from '../test-credential.js'
 
 describe('calendar resource', () => {
-  const resource = createCalendarResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createCalendarResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

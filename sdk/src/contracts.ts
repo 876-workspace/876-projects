@@ -147,6 +147,8 @@ export {
   runDependencyListSchema,
   decisionSchema,
   decisionListSchema,
+  decisionInboxItemSchema,
+  decisionInboxListSchema,
   executionSchema,
   executionListSchema,
   delegationTokenIssueSchema,
@@ -184,6 +186,7 @@ export {
   projectMemberSchema,
   projectMemberListSchema,
   projectSchema,
+  projectOverviewSchema,
   projectListSchema,
   issueSchema,
   issueListSchema,
@@ -202,6 +205,10 @@ export {
   reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
+  projectDependencySchema,
+  projectDependencyListSchema,
+  projectDependencySummarySchema,
+  addProjectDependencyInputSchema,
   scheduleConstraintSchema,
   scheduleSuggestionSchema,
   GANTT_ZOOMS,
@@ -293,6 +300,9 @@ export {
   cycleListSchema,
   cycleProgressSchema,
   cycleThroughputSchema,
+  releaseSchema,
+  releaseListSchema,
+  releaseStatusSchema,
   workBreakdownSchema,
   workBreakdownIssueSchema,
   workBreakdownTaskListSchema,
@@ -358,6 +368,7 @@ export type {
   ProjectMember,
   ProjectMemberList,
   Project,
+  ProjectOverview,
   ProjectList,
   Issue,
   IssueList,
@@ -370,6 +381,10 @@ export type {
   IssueRelationList,
   IssueDependency,
   IssueDependencyView,
+  ProjectDependency,
+  ProjectDependencyList,
+  ProjectDependencySummary,
+  AddProjectDependencyInput,
   ScheduleConstraint,
   ScheduleSuggestion,
   GanttZoom,
@@ -482,6 +497,7 @@ export type {
   UpdateIssueDependencyInput,
   CreateLabelInput,
   UpdateLabelInput,
+  UpdateLabelOptions,
   ListCommentsQuery,
   CreateCommentInput,
   UpdateCommentInput,
@@ -498,6 +514,12 @@ export type {
   CycleList,
   CycleProgress,
   CycleThroughput,
+  Release,
+  ReleaseList,
+  CreateReleaseInput,
+  UpdateReleaseInput,
+  ListReleasesQuery,
+  ReleaseStatus,
   WorkBreakdown,
   WorkBreakdownIssue,
   WorkBreakdownTaskList,
@@ -585,6 +607,14 @@ export type {
   UpdateCustomFieldInput,
   SetCustomFieldValueInput,
   ApplyPresetInput,
+  IssueTemplate,
+  IssueTemplateList,
+  IssueTemplateDefinition,
+  IssueTemplateDefaults,
+  TeamIssueTemplateDefaults,
+  CreateIssueTemplateInput,
+  UpdateIssueTemplateInput,
+  UpdateTeamIssueTemplateDefaultsInput,
   ProjectTemplate,
   ProjectTemplateList,
   ProjectTemplateVersion,
@@ -652,6 +682,9 @@ export type {
   CreateRunDependencyInput,
   Decision,
   DecisionList,
+  DecisionInboxItem,
+  DecisionInboxList,
+  ListProjectDecisionsInput,
   CreateDecisionInput,
   UpdateDecisionInput,
   Execution,
@@ -661,6 +694,10 @@ export type {
   SubmitExecutionReportInput,
   DelegationToken,
   DelegationTokenClaims,
+  DispatchItem,
+  DispatchAttempt,
+  DispatchProfile,
+  DispatchSpec,
   DelegationTokenIssueInput,
   Verification,
   VerificationList,
@@ -689,8 +726,11 @@ export type {
   BriefContext,
   RunHandoff,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
+export * from './coordination.js'
+export * from './initiatives.js'
 export * from './home-dashboard.js'
 export type {
   RunStatus,
@@ -708,6 +748,8 @@ export * from './run-finalization-snapshot.js'
 export * from './run-outcome.js'
 export * from './ids.js'
 export * from './plans.js'
+export * from './plan-phases.js'
+export * from './work-context.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'
 export * from './work-intake.js'
@@ -720,3 +762,5 @@ export * from './types/docs.js'
 export * from './docs-templates.js'
 export * from './docs-classify.js'
 export * from './types/docs-units.js'
+export * from './agent-work-name.js'
+export * from './agent-activity.js'

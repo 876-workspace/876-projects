@@ -1,4 +1,15 @@
 export * from './types/agent-sessions.js'
+import {
+  briefPhaseContextSchema,
+  briefScopeOverlapSchema,
+} from './work-context.js'
+export {
+  briefScopeOverlapSchema,
+  type BriefScopeOverlap,
+} from './work-context.js'
+import { initiativeSummarySchema } from './initiatives.js'
+import { reactionsFieldSchema } from './reactions.js'
+import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
 import {
   briefKindSchema,
@@ -41,6 +52,7 @@ import {
   criterionStatusSchema,
 } from './delivery-enums.js'
 import { createListSchema } from './list-schema.js'
+import { projectProgressSchema } from './project-progress.js'
 import type {
   RuntimeSelectionInput,
   ExecutionUsageInput,
@@ -85,7 +97,7 @@ export type Result<T> =
   { data: T; error: null } | { data: null; error: ClientError }
 
 export interface ClientOptions {
-  baseUrl?: string
+  baseUrl: string
   /** First-party service credential for the `projects` audience. Server-only. */
   credential?: ServiceCredential
   fetch?: typeof fetch
@@ -99,6 +111,11 @@ export interface ClientOptions {
 
 export interface RequestOptions {
   signal?: AbortSignal
+}
+
+/** Service callers attest the acting user; the API rejects a missing one. */
+export interface ActorRequestOptions extends RequestOptions {
+  actorUserId?: string
 }
 
 export const ISSUE_STATUSES = [
@@ -163,9 +180,34 @@ export const PROJECT_STATUSES = [
 export const projectStatusSchema = z.enum(PROJECT_STATUSES)
 export type ProjectStatus = z.infer<typeof projectStatusSchema>
 
-export const PROJECT_HEALTHS = ['on-track', 'at-risk', 'off-track'] as const
+export const PROJECT_HEALTHS = [
+  'no-signal',
+  'on-track',
+  'at-risk',
+  'off-track',
+] as const
 export const projectHealthSchema = z.enum(PROJECT_HEALTHS)
 export type ProjectHealth = z.infer<typeof projectHealthSchema>
+
+export const PROJECT_PRIORITIES = [
+  'none',
+  'low',
+  'medium',
+  'high',
+  'urgent',
+] as const
+export const projectPrioritySchema = z.enum(PROJECT_PRIORITIES)
+export type ProjectPriority = z.infer<typeof projectPrioritySchema>
+
+export const DATE_PRECISIONS = [
+  'year',
+  'half',
+  'quarter',
+  'month',
+  'day',
+] as const
+export const datePrecisionSchema = z.enum(DATE_PRECISIONS)
+export type DatePrecision = z.infer<typeof datePrecisionSchema>
 
 export const PROJECT_MEMBER_ROLES = ['lead', 'member', 'viewer'] as const
 export const projectMemberRoleSchema = z.enum(PROJECT_MEMBER_ROLES)
@@ -188,6 +230,10 @@ export const labelSchema = z.object({
   name: z.string(),
   color: z.string(),
   description: z.string().nullable(),
+  /** The group this label belongs to; null for top-level labels and groups. */
+  parentId: z.string().nullable().optional(),
+  /** Groups hold child labels, cannot be applied to items themselves. */
+  isGroup: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -255,6 +301,8 @@ export const workflowStateSchema = z.object({
   archivedAt: z.number().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Set on `scope: 'visible'` lists: the owning Team, null for tenant defaults. */
+  team: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
 })
 export type WorkflowState = z.infer<typeof workflowStateSchema>
 
@@ -304,9 +352,13 @@ export type TaskList = z.infer<typeof taskListSchema>
 
 export const cycleProgressSchema = z.object({
   total: z.number(),
+  started: z.number().default(0),
   completed: z.number(),
   estimatePoints: z.number(),
+  startedEstimatePoints: z.number().default(0),
   completedEstimatePoints: z.number(),
+  scopeAdded: z.number().default(0),
+  scopeRemoved: z.number().default(0),
 })
 export type CycleProgress = z.infer<typeof cycleProgressSchema>
 
@@ -322,6 +374,7 @@ export const cycleSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string().nullable(),
+  teamId: z.string().nullable(),
   number: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -336,6 +389,25 @@ export const cycleSchema = z.object({
   updatedAt: z.number(),
 })
 export type Cycle = z.infer<typeof cycleSchema>
+
+export const releaseStatusSchema = z.enum(['planned', 'released', 'archived'])
+export type ReleaseStatus = z.infer<typeof releaseStatusSchema>
+
+export const releaseSchema = z.object({
+  object: z.literal('projects.release'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  status: releaseStatusSchema,
+  startDate: z.number().nullable(),
+  releaseDate: z.number().nullable(),
+  releasedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type Release = z.infer<typeof releaseSchema>
 
 export const workBreakdownIssueSchema = z.object({
   id: z.string(),
@@ -533,8 +605,17 @@ export const projectSchema = z.object({
   leadMembershipId: z.string().nullable(),
   status: projectStatusSchema,
   health: projectHealthSchema,
+  priority: projectPrioritySchema,
+  updateCadence: z
+    .enum(['off', 'weekly', 'biweekly', 'monthly'])
+    .default('off'),
+  updateStale: z.boolean().default(false),
+  nextUpdateDue: z.number().nullable().default(null),
   startDate: z.number().nullable(),
   targetDate: z.number().nullable(),
+  startDatePrecision: datePrecisionSchema,
+  targetDatePrecision: datePrecisionSchema,
+  revision: z.number().int().nonnegative(),
   nextIssueNumber: z.number(),
   customerId: z.string().nullable(),
   defaultWorkItemTypeId: z.string().nullable(),
@@ -547,7 +628,75 @@ export const projectSchema = z.object({
 })
 export type Project = z.infer<typeof projectSchema>
 
+export const projectOverviewSchema = z.object({
+  object: z.literal('projects.project-overview'),
+  schemaVersion: z.literal(1),
+  project: projectSchema,
+  teams: z.array(
+    z.object({
+      teamId: z.string(),
+      key: z.string(),
+      name: z.string(),
+      role: z.enum(['lead', 'contributor']),
+    })
+  ),
+  members: z.array(z.object({ userId: z.string(), role: z.string() })),
+  collaborators: z.array(
+    z.object({ membershipId: z.string(), role: z.string() })
+  ),
+  labels: z.array(labelSchema),
+  progress: projectProgressSchema,
+  initiatives: z.array(initiativeSummarySchema).default([]),
+  blockers: z
+    .array(
+      z.object({
+        id: z.string(),
+        projectId: z.string(),
+        blockedByProjectId: z.string(),
+        createdAt: z.number(),
+        blockedBy: z.object({
+          id: z.string(),
+          key: z.string(),
+          name: z.string(),
+          slug: z.string().optional(),
+          status: z.string(),
+          health: z.string(),
+        }),
+      })
+    )
+    .default([]),
+  recentActivity: z.array(
+    z.object({
+      id: z.string(),
+      eventType: z.string(),
+      actorType: z.string(),
+      actorId: z.string().nullable(),
+      metadata: z.record(z.string(), z.unknown()),
+      createdAt: z.number(),
+    })
+  ),
+  /** Total records behind each bounded array, so callers can show "+N more". */
+  totals: z.object({
+    teams: z.number(),
+    members: z.number(),
+    collaborators: z.number(),
+    labels: z.number(),
+    initiatives: z.number().default(0),
+    blockedIssues: z.number().default(0),
+    blockers: z.number().default(0),
+  }),
+})
+export type ProjectOverview = z.infer<typeof projectOverviewSchema>
+
+export const projectLabelListSchema = createListSchema(labelSchema)
+export interface SetProjectLabelsInput {
+  labelIds: string[]
+  expectedRevision?: number
+}
+
 export const issueSchema = z.object({
+  /** Single-Issue reads: the branch name in the project's configured format. */
+  branchName: z.string().optional(),
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   object: z.literal('projects.issue'),
   id: z.string(),
@@ -568,6 +717,7 @@ export const issueSchema = z.object({
   goal: goalSchema.nullable(),
   taskListId: z.string().nullable(),
   cycleId: z.string().nullable(),
+  releaseId: z.string().nullable().optional(),
   customFields: z.array(customFieldValueSchema),
   priority: issuePrioritySchema,
   assigneeUserId: z.string().nullable(),
@@ -591,6 +741,7 @@ export const issueSchema = z.object({
   canceledAt: z.number().nullable(),
   archivedAt: z.number().nullable().optional(),
   creatorActorType: z.enum(['user', 'agent', 'system']).optional(),
+  descriptionProvenance: z.enum(['untrusted-external']).nullable().optional(),
   creatorActorId: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -602,6 +753,7 @@ export const DEVELOPMENT_LINK_KINDS = [
   'pull-request',
   'commit',
   'deploy',
+  'deployment',
 ] as const
 export const developmentLinkKindSchema = z.enum(DEVELOPMENT_LINK_KINDS)
 export const DEVELOPMENT_LINK_STATES = [
@@ -625,6 +777,9 @@ export const developmentLinkSchema = z.object({
   runId: z.string().nullable(),
   executionId: z.string().nullable().default(null),
   repositoryId: z.string().nullable(),
+  codePullRequestId: z.string().nullable().default(null),
+  tier: z.enum(['closing', 'non-closing', 'relation']).nullable().default(null),
+  referenceSource: z.string().nullable().default(null),
   metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -641,6 +796,8 @@ export type CreateDevelopmentLinkInput = {
   runId?: string | null
   repositoryId?: string | null
   metadata?: Record<string, unknown> | null
+  /** Manual links default to relation, which never fires automations. */
+  tier?: 'closing' | 'non-closing' | 'relation'
 }
 export type UpdateDevelopmentLinkInput = {
   executionId?: string | null
@@ -649,6 +806,7 @@ export type UpdateDevelopmentLinkInput = {
   runId?: string | null
   repositoryId?: string | null
   metadata?: Record<string, unknown> | null
+  tier?: 'closing' | 'non-closing' | 'relation'
 }
 
 export type IssueActor = {
@@ -718,6 +876,47 @@ export const issueDependencyViewSchema = z.object({
   successors: z.array(issueDependencySchema),
 })
 export type IssueDependencyView = z.infer<typeof issueDependencyViewSchema>
+
+export const projectDependencySummarySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  slug: z.string().optional(),
+  status: z.string(),
+  health: z.string(),
+})
+export type ProjectDependencySummary = z.infer<
+  typeof projectDependencySummarySchema
+>
+
+export const projectDependencySchema = z.object({
+  object: z.literal('projects.project-dependency'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  blockedByProjectId: z.string(),
+  createdByUserId: z.string().nullable().optional(),
+  createdAt: z.number(),
+  blockedByProject: projectDependencySummarySchema.optional(),
+  project: projectDependencySummarySchema.optional(),
+})
+export type ProjectDependency = z.infer<typeof projectDependencySchema>
+
+export const projectDependencyListSchema = z.object({
+  object: z.literal('projects.project-dependency-list'),
+  items: z.array(projectDependencySchema),
+  blockers: z.array(projectDependencySchema).optional(),
+  blocking: z.array(projectDependencySchema).optional(),
+  total: z.number(),
+})
+export type ProjectDependencyList = z.infer<typeof projectDependencyListSchema>
+
+export const addProjectDependencyInputSchema = z.object({
+  blockedByProjectId: z.string(),
+})
+export type AddProjectDependencyInput = z.infer<
+  typeof addProjectDependencyInputSchema
+>
 
 export const scheduleConstraintSchema = z.object({
   issueId: z.string(),
@@ -850,6 +1049,19 @@ export const commentSchema = z.object({
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
+  reactions: reactionsFieldSchema,
+  /** Set on comments imported from another tool: historical author and time, never a 876 user. */
+  importedFrom: z
+    .object({
+      provider: z.string(),
+      label: z.string(),
+      authorName: z.string().nullable(),
+      authorEmail: z.string().nullable(),
+      matchedUserId: z.string().nullable(),
+      originalCreatedAt: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -973,6 +1185,9 @@ export type TaskListList = z.infer<typeof taskListListSchema>
 export const cycleListSchema = createListSchema(cycleSchema)
 export type CycleList = z.infer<typeof cycleListSchema>
 
+export const releaseListSchema = createListSchema(releaseSchema)
+export type ReleaseList = z.infer<typeof releaseListSchema>
+
 export const customFieldListSchema = createListSchema(customFieldSchema)
 export type CustomFieldList = z.infer<typeof customFieldListSchema>
 
@@ -1028,6 +1243,20 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
+  'development.branch.created',
+  'development.branch.copied',
+  'development.pull-request.drafted',
+  'development.pull-request.opened',
+  'development.pull-request.ready',
+  'development.pull-request.review-requested',
+  'development.pull-request.approved',
+  'development.pull-request.changes-requested',
+  'development.pull-request.ready-for-merge',
+  'development.pull-request.checks-passed',
+  'development.pull-request.checks-failed',
+  'development.pull-request.merged',
+  'development.pull-request.closed',
+  'development.commit.default-branch',
   'delivery.finalized',
   'run.completed',
   'execution.started',
@@ -1048,6 +1277,11 @@ export const automationTriggerSchema = z.enum([
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>
 
 export const automationActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('no-action') }),
+  z.object({
+    type: z.literal('assign-github-actor'),
+    overwrite: z.boolean().optional(),
+  }),
   z.object({
     type: z.literal('set-field'),
     fieldKey: z.string(),
@@ -1091,6 +1325,19 @@ export const automationActionSchema = z.discriminatedUnion('type', [
 ])
 export type AutomationAction = z.infer<typeof automationActionSchema>
 
+export const branchMatcherSchema = z.object({
+  type: z.enum(['exact', 'regex']),
+  value: z.string(),
+})
+export const developmentConditionsSchema = z.object({
+  targetBranch: branchMatcherSchema.optional(),
+  sourceBranch: branchMatcherSchema.optional(),
+  repositoryId: z.string().optional(),
+  draft: z.boolean().optional(),
+})
+export type DevelopmentConditions = z.infer<typeof developmentConditionsSchema>
+export const automationRuleModeSchema = z.enum(['active', 'shadow'])
+
 export const automationRuleSchema = z.object({
   object: z.literal('projects.automation-rule'),
   id: z.string(),
@@ -1101,6 +1348,10 @@ export const automationRuleSchema = z.object({
   conditions: z.array(layoutConditionSchema),
   actions: z.array(automationActionSchema),
   hasWebhookSecret: z.boolean(),
+  mode: automationRuleModeSchema.default('active'),
+  priority: z.number().default(0),
+  teamId: z.string().nullable().default(null),
+  developmentConditions: developmentConditionsSchema.default({}),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -1114,10 +1365,14 @@ export const automationRunSchema = z.object({
   id: z.string(),
   ruleId: z.string(),
   eventId: z.string(),
-  status: z.enum(['succeeded', 'failed', 'skipped']),
+  status: z.enum(['succeeded', 'failed', 'skipped', 'SHADOW_ONLY']),
   errorCode: z.string().nullable(),
   attempt: z.number(),
   responseCode: z.number().nullable(),
+  deliveryId: z.string().nullable().default(null),
+  issueId: z.string().nullable().default(null),
+  selectedReason: z.string().nullable().default(null),
+  skipReason: z.string().nullable().default(null),
   startedAt: z.number(),
   finishedAt: z.number(),
   durationMs: z.number(),
@@ -1140,12 +1395,35 @@ export const automationTestSchema = z.object({
 })
 export type AutomationTest = z.infer<typeof automationTestSchema>
 
+const ruleSelectionSchema = z.object({
+  selectedRuleId: z.string().nullable(),
+  noAction: z.boolean(),
+  reason: z.string(),
+  candidates: z.array(
+    z.object({
+      ruleId: z.string(),
+      rank: z.number().nullable(),
+      matched: z.boolean(),
+      reason: z.string(),
+    })
+  ),
+})
+/** Result of evaluating a sample event against saved rules; nothing is written. */
+export const automationPreviewSchema = z.object({
+  object: z.literal('projects.automation-preview'),
+  trigger: automationTriggerSchema,
+  active: ruleSelectionSchema,
+  shadow: ruleSelectionSchema,
+})
+export type AutomationPreview = z.infer<typeof automationPreviewSchema>
+
 export const notificationSchema = z.object({
   href: z.string().optional(),
   object: z.literal('projects.notification'),
   id: z.string(),
   userId: z.string(),
   kind: z.string(),
+  category: z.enum(['code', 'activity']).optional(),
   title: z.string(),
   subjectType: z.string().nullable(),
   subjectId: z.string().nullable(),
@@ -1183,14 +1461,19 @@ export interface CreateProjectInput {
   leadUserId?: string | null
   status?: ProjectStatus
   health?: ProjectHealth
+  priority?: ProjectPriority
   startDate?: number | null
   targetDate?: number | null
+  startDatePrecision?: DatePrecision
+  targetDatePrecision?: DatePrecision
   customerId?: string | null
   defaultWorkItemTypeId?: string | null
   position?: number
 }
 
 export interface UpdateProjectInput {
+  /** Rejected with 409 `projects/project-revision-conflict` when stale. */
+  expectedRevision?: number
   identity?: ManualProjectIdentity | null
   identityObservation?: ProjectIdentityObservation
   refreshIdentity?: true
@@ -1200,8 +1483,11 @@ export interface UpdateProjectInput {
   leadUserId?: string | null
   status?: ProjectStatus
   health?: ProjectHealth
+  priority?: ProjectPriority
   startDate?: number | null
   targetDate?: number | null
+  startDatePrecision?: DatePrecision
+  targetDatePrecision?: DatePrecision
   customerId?: string | null
   defaultWorkItemTypeId?: string | null
   position?: number
@@ -1219,6 +1505,8 @@ export interface ListIssuesQuery {
   project?: string
   teamId?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
   workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
@@ -1238,6 +1526,8 @@ export interface ListIssuesQuery {
 
 export interface CreateIssueInput {
   actor?: IssueActor
+  /** Apply an Issue template; omitted uses the Team's opt-in default template. */
+  templateId?: string
   projectId?: string | null
   teamId?: string
   title: string
@@ -1249,6 +1539,7 @@ export interface CreateIssueInput {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1276,6 +1567,7 @@ export interface UpdateIssueInput {
   goalId?: string | null
   taskListId?: string | null
   cycleId?: string | null
+  releaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -1341,7 +1633,7 @@ export const bulkUpdateIssuesInputSchema = z
     issueIds: z
       .array(z.string().trim().min(1))
       .min(1)
-      .max(100)
+      .max(250)
       .refine(
         (ids) => new Set(ids).size === ids.length,
         'Issue IDs must be unique.'
@@ -1405,12 +1697,22 @@ export interface CreateLabelInput {
   name: string
   color?: string
   description?: string | null
+  parentId?: string | null
+  isGroup?: boolean
 }
 
 export interface UpdateLabelInput {
   name?: string
   color?: string
   description?: string | null
+  /** Move into a group (or out with null). 409 when items would carry two children. */
+  parentId?: string | null
+  isGroup?: boolean
+}
+
+export interface UpdateLabelOptions extends RequestOptions {
+  /** `keep-latest` removes older duplicate group children, with events. */
+  resolve?: 'keep-latest'
 }
 
 export interface CreateCaptureInput {
@@ -1492,6 +1794,25 @@ export interface UpdateWorkflowStateInput {
   position?: number
 }
 
+export type CreateTeamWorkflowStateInput = CreateWorkflowStateInput
+export type UpdateTeamWorkflowStateInput = Omit<
+  UpdateWorkflowStateInput,
+  'category'
+>
+export interface ArchiveTeamWorkflowStateInput {
+  /** Required when Issues still hold the state; they move to it in one transaction. */
+  replacementStateId?: string
+}
+export const archivedTeamWorkflowStateSchema = z.object({
+  object: z.literal('projects.workflow-state'),
+  id: z.string(),
+  archived: z.literal(true),
+  movedIssueCount: z.number().int(),
+})
+export type ArchivedTeamWorkflowState = z.infer<
+  typeof archivedTeamWorkflowStateSchema
+>
+
 export interface CreateGoalInput {
   projectId: string
   key: string
@@ -1557,6 +1878,7 @@ export interface MoveTaskListIssuesInput {
 
 export interface ListCyclesQuery {
   projectId?: string
+  teamId?: string
   status?: 'upcoming' | 'active' | 'completed'
 }
 
@@ -1585,6 +1907,30 @@ export interface UpdateCycleInput {
 export interface AssignCycleIssuesInput {
   issueIds: string[]
   actorUserId?: string | null
+}
+
+export interface CreateReleaseInput {
+  name: string
+  description?: string | null
+  status?: ReleaseStatus
+  startDate?: number | null
+  releaseDate?: number | null
+  releasedAt?: number | null
+}
+
+export interface UpdateReleaseInput {
+  name?: string
+  description?: string | null
+  status?: ReleaseStatus
+  startDate?: number | null
+  releaseDate?: number | null
+  releasedAt?: number | null
+}
+
+export interface ListReleasesQuery {
+  status?: ReleaseStatus
+  limit?: number
+  startingAfter?: string
 }
 
 export interface CustomFieldOption {
@@ -2540,6 +2886,26 @@ export interface UpdateCapacityInput {
   effectiveTo?: number | null
 }
 
+export const templatePinnedResourceSchema = z.object({
+  kind: z.literal('external-link').optional(),
+  url: z.string(),
+  title: z.string().optional(),
+  position: z.number().optional(),
+})
+export type TemplatePinnedResource = z.infer<
+  typeof templatePinnedResourceSchema
+>
+
+export const templateSavedViewSchema = z.object({
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  subjectType: z.enum(['issue', 'project', 'initiative']).optional(),
+  filters: z.unknown().optional(),
+  display: z.record(z.string(), z.unknown()).optional(),
+  position: z.number().optional(),
+})
+export type TemplateSavedView = z.infer<typeof templateSavedViewSchema>
+
 export const templateDefinitionSchema = z.object({
   schemaVersion: z.literal(1),
   project: z
@@ -2547,6 +2913,12 @@ export const templateDefinitionSchema = z.object({
       description: z.string().nullable().optional(),
       status: projectStatusSchema.optional(),
       health: projectHealthSchema.optional(),
+      updateCadence: z
+        .enum(['off', 'weekly', 'biweekly', 'monthly'])
+        .optional(),
+      labels: z.array(z.string()).optional(),
+      pinnedResources: z.array(templatePinnedResourceSchema).optional(),
+      defaultSavedViews: z.array(templateSavedViewSchema).optional(),
       billingMethod: z.string().optional(),
       currency: z.string().optional(),
       fixedFeeAmount: z.number().nullable().optional(),
@@ -2636,6 +3008,8 @@ export const templateDefinitionSchema = z.object({
       })
     )
     .optional(),
+  pinnedResources: z.array(templatePinnedResourceSchema).optional(),
+  defaultSavedViews: z.array(templateSavedViewSchema).optional(),
 })
 export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>
 
@@ -2681,6 +3055,94 @@ export const projectTemplateVersionListSchema = createListSchema(
 export type ProjectTemplateVersionList = z.infer<
   typeof projectTemplateVersionListSchema
 >
+
+export const issueTemplateDefaultsSchema = z.object({
+  titlePrefix: z.string().optional(),
+  description: z.string().nullable().optional(),
+  typeKey: z.string().optional(),
+  stateKey: z.string().optional(),
+  priority: issuePrioritySchema.optional(),
+  estimate: z.number().nullable().optional(),
+  labelIds: z.array(z.string()).optional(),
+  assigneeUserId: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+})
+export type IssueTemplateDefaults = z.infer<typeof issueTemplateDefaultsSchema>
+
+export const issueTemplateDefinitionSchema = z.object({
+  schemaVersion: z.literal(1),
+  defaults: issueTemplateDefaultsSchema,
+  subIssues: z
+    .array(
+      z.object({
+        title: z.string(),
+        defaults: issueTemplateDefaultsSchema
+          .omit({ titlePrefix: true })
+          .optional(),
+      })
+    )
+    .max(20)
+    .optional(),
+})
+export type IssueTemplateDefinition = z.infer<
+  typeof issueTemplateDefinitionSchema
+>
+
+export const issueTemplateSchema = z.object({
+  object: z.literal('projects.issue-template'),
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  teamId: z.string().nullable(),
+  currentVersion: z.number(),
+  definition: issueTemplateDefinitionSchema,
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type IssueTemplate = z.infer<typeof issueTemplateSchema>
+
+export const issueTemplateListSchema = createListSchema(issueTemplateSchema)
+export type IssueTemplateList = z.infer<typeof issueTemplateListSchema>
+
+export const teamIssueTemplateDefaultsSchema = z.object({
+  object: z.literal('projects.team-issue-template-defaults'),
+  teamId: z.string(),
+  enabled: z.boolean(),
+  memberTemplateId: z.string().nullable(),
+  nonMemberTemplateId: z.string().nullable(),
+  updatedAt: z.number().nullable(),
+})
+export type TeamIssueTemplateDefaults = z.infer<
+  typeof teamIssueTemplateDefaultsSchema
+>
+
+export interface CreateIssueTemplateInput {
+  name: string
+  description?: string | null
+  /** Omit for a tenant-wide template. */
+  teamId?: string | null
+  definition: IssueTemplateDefinition
+}
+
+export interface UpdateIssueTemplateInput {
+  name?: string
+  description?: string | null
+  definition?: IssueTemplateDefinition
+}
+
+export interface UpdateTeamIssueTemplateDefaultsInput {
+  enabled: boolean
+  memberTemplateId?: string | null
+  nonMemberTemplateId?: string | null
+}
+
+export type CreateIssueFromTemplateInput = Omit<
+  CreateIssueInput,
+  'templateId'
+> & {
+  /** Pin an immutable template version; defaults to the current version. */
+  version?: number
+}
 
 export const templatePreviewSchema = z.object({
   object: z.literal('projects.template-preview'),
@@ -2845,6 +3307,7 @@ export const discussionPostSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   editCount: z.number(),
+  reactions: reactionsFieldSchema,
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -2906,6 +3369,7 @@ export interface FollowInput {
 export interface ListFollowersQuery {
   subjectType: 'project' | 'goal' | 'work-item'
   subjectId: string
+  userId?: string
   limit?: number
   startingAfter?: string
 }
@@ -3154,7 +3618,7 @@ export const portalInvoiceArraySchema = z.array(portalInvoiceSchema)
 export type PortalInvoiceArray = z.infer<typeof portalInvoiceArraySchema>
 
 export interface PortalClientOptions {
-  baseUrl?: string
+  baseUrl: string
   /** First-party service credential for the `projects` audience. Server-only. */
   credential: ServiceCredential
   actingUserId: string
@@ -3166,6 +3630,51 @@ export const unfollowResultSchema = z.object({
   unfollowed: z.boolean(),
 })
 export type UnfollowResult = z.infer<typeof unfollowResultSchema>
+
+export type SubscriptionSubjectType = 'project' | 'work-item'
+
+export interface SubscriptionSubject {
+  subjectType: SubscriptionSubjectType
+  subjectId: string
+}
+
+export const subscriptionSchema = z.object({
+  object: z.literal('projects.subscription'),
+  subjectType: z.enum(['project', 'work-item']),
+  subjectId: z.string(),
+  userId: z.string(),
+  subscribed: z.boolean(),
+  optedOut: z.boolean(),
+})
+export type Subscription = z.infer<typeof subscriptionSchema>
+
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'client-grant-invite',
+  'code.review-requested',
+  'code.changes-requested',
+  'code.checks-failed',
+  'code.merged',
+  'code.integration-disconnected',
+  'update_reminder',
+  'github_sync_conflict',
+  'automation',
+  'triage',
+] as const
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+export const notificationPreferencesSchema = z.object({
+  object: z.literal('projects.notification-preferences'),
+  userId: z.string(),
+  kinds: z.array(z.object({ kind: z.string(), enabled: z.boolean() })),
+})
+export type NotificationPreferences = z.infer<
+  typeof notificationPreferencesSchema
+>
+
+export interface UpdateNotificationPreferencesInput {
+  kinds: Partial<Record<NotificationKind, boolean>>
+}
 
 export interface ListActivityQuery {
   limit?: number
@@ -3727,6 +4236,7 @@ export const runSchema = z.object({
       issueLifecycleReason: z.string().nullable(),
       previousIssueState: z.string().nullable(),
       finalIssueState: z.string().nullable(),
+      warnings: z.array(z.string()).optional(),
     })
     .optional(),
   lifecycleCapabilities: z
@@ -3942,6 +4452,9 @@ export type CreateIssuePlanInput = {
   bodyMarkdown?: string
   contentFormat?: 'markdown' | 'richdoc'
   content?: unknown
+  source?: string
+  dryRun?: boolean
+  contentPatch?: import('./plans.js').UpdatePlanInput['contentPatch']
   expectedRevisionId?: string
   status?: 'draft' | 'active' | 'superseded' | 'completed'
   sourceRef?: string | null
@@ -4108,6 +4621,7 @@ export const briefSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   runId: z.string(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   key: z.string(),
   title: z.string(),
@@ -4132,6 +4646,8 @@ export const briefSchema = z.object({
   position: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** Advisory scope overlaps; only returned by create and update. */
+  warnings: z.array(briefScopeOverlapSchema).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
@@ -4146,6 +4662,8 @@ export type CreateBriefInput = {
   lineageKind?: 'continuation' | 'follow-up' | 'replacement' | null
   continuationReason?: string | null
   stepId?: string | null
+  /** Plan phase this Brief implements; survives across Runs. */
+  phaseId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
   forbiddenPaths?: string[]
@@ -4193,7 +4711,10 @@ export const decisionSchema = z.object({
   object: z.literal('projects.decision'),
   id: z.string(),
   tenantId: z.string(),
-  runId: z.string(),
+  /** Null for a Decision owned by a Plan or phase. */
+  runId: z.string().nullable(),
+  planId: z.string().nullable().optional(),
+  phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   title: z.string(),
   kind: z.enum(['decision', 'deviation', 'constraint', 'assumption']),
@@ -4209,15 +4730,45 @@ export const decisionSchema = z.object({
 export type Decision = z.infer<typeof decisionSchema>
 export const decisionListSchema = createListSchema(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
+export const decisionInboxItemSchema = decisionSchema.extend({
+  scope: z.object({
+    kind: z.enum(['plan', 'phase', 'run']),
+    /** Plan title, "Phase N · title", or the Issue key of the Run. */
+    label: z.string(),
+    runId: z.string().nullable(),
+    planId: z.string().nullable(),
+    phaseId: z.string().nullable(),
+  }),
+  author: z.object({
+    kind: z.enum(['execution', 'user']),
+    label: z.string(),
+    executionId: z.string().nullable(),
+    harnessKey: z.string().nullable(),
+  }),
+})
+export type DecisionInboxItem = z.infer<typeof decisionInboxItemSchema>
+export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
+export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
+export type ListProjectDecisionsInput = {
+  /** Defaults to `['proposed']`. */
+  status?: z.infer<typeof decisionStatusSchema>[]
+}
 export type CreateDecisionInput = {
   title: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown: string
   rationaleMarkdown?: string
   stepId?: string | null
+  planId?: string | null
+  phaseId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   executionId?: string | null
 }
+/** Decision owned by a Plan or phase, with no Run (and so no step). */
+export type CreateScopedDecisionInput = Omit<
+  CreateDecisionInput,
+  'stepId' | 'planId' | 'phaseId'
+>
 export type UpdateDecisionInput = {
   title?: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
@@ -4226,6 +4777,8 @@ export type UpdateDecisionInput = {
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
+  /** Short note from a person accepting or rejecting. */
+  reviewNote?: string
   executionId?: string | null
 }
 
@@ -4235,6 +4788,7 @@ export const executionSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   runId: z.string(),
+  assignedIssueId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   briefId: z.string().nullable(),
   briefContentHash: z.string().nullable().optional(),
@@ -4311,11 +4865,137 @@ export const delegationTokenClaimsSchema = z.object({
   projectId: z.string(),
   runId: z.string(),
   issueIds: z.array(z.string()),
+  readIssueIds: z.array(z.string()).optional(),
+  extraIssueGrants: z
+    .array(z.object({ issueId: z.string(), capability: z.string() }))
+    .optional(),
+  tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
+  scopeVersion: z.number().int().optional(),
+  scopeRole: z.enum(['worker', 'orchestrator']).optional(),
   expiresAt: z.number(),
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
+export type DelegationRuntimeBindingInput = {
+  parentExecutionId: string
+  provider: string
+  authority: 'projects' | 'external'
+  taskRef?: string | null
+  threadRef?: string | null
+  runRef?: string | null
+  nodeRef?: string | null
+  harness?: string | null
+  model?: string | null
+  reasoningEffort?: string | null
+  accessMode?: string | null
+  metadata?: Record<string, unknown> | null
+}
+export type DelegationRuntimeUpdateInput = {
+  parentExecutionId: string
+  status: 'running' | 'completed' | 'failed' | 'canceled'
+  exitCode?: number | null
+  terminationReason?: string | null
+}
+export const delegationAccessRequestSchema = z.object({
+  id: z.string(),
+  executionId: z.string(),
+  parentExecutionId: z.string(),
+  issueId: z.string(),
+  capability: z.string(),
+  access: z.enum(['read', 'write', 'capability']),
+  reason: z.string(),
+  status: z.enum(['pending', 'approved', 'denied']),
+  decisionReason: z.string().nullable(),
+  createdAt: z.number(),
+  decidedAt: z.number().nullable(),
+})
+export type DelegationAccessRequest = z.infer<
+  typeof delegationAccessRequestSchema
+>
+export type CreateDelegationAccessRequestInput = {
+  issueId: string
+  capability: import('./agent-authority.js').AgentCapability
+  reason: string
+}
+export type PrepareDelegationInput = {
+  parentExecutionId: string
+  taskId: string
+  briefId: string
+  issueId: string
+  sourceRef: string
+  sessionTitle?: string
+  role: z.infer<typeof executionRoleSchema>
+  harness: string
+  model?: string
+  requestedHarness?: string
+  requestedModel?: string
+  effort?: string
+  access: 'standard' | 'trusted'
+  hostSupportsMcp: boolean
+  capabilities?: string[]
+}
+export const dispatchProfileSchema = z.object({
+  modelProfile: z.string().nullable().optional(),
+  effort: z.string().nullable().optional(),
+})
+export const dispatchSpecSchema = z.object({
+  harness: z.string(),
+  role: executionRoleSchema,
+  access: z.enum(['standard', 'trusted']),
+  worktree: z.string(),
+  timeoutMs: z.number().nullable().optional(),
+})
+export const dispatchItemSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  parentExecutionId: z.string(),
+  issueId: z.string(),
+  taskId: z.string(),
+  briefId: z.string(),
+  priority: z.number(),
+  dependsOn: z.array(z.string()),
+  spec: dispatchSpecSchema,
+  policy: z.array(dispatchProfileSchema),
+  state: z.enum(['queued', 'running', 'blocked', 'completed']),
+  attemptCount: z.number(),
+  leaseId: z.string().nullable(),
+  leaseExpiresAt: z.number().nullable(),
+  previousSummary: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export const dispatchAttemptSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  itemId: z.string(),
+  attemptNumber: z.number(),
+  leaseId: z.string(),
+  executionId: z.string().nullable(),
+  status: z.string(),
+  harness: z.string(),
+  modelProfile: z.string().nullable(),
+  modelIdentifier: z.string().nullable(),
+  workerPid: z.number().nullable(),
+  workerHost: z.string().nullable(),
+  baseRevision: z.string().nullable().optional(),
+  resultRevision: z.string().nullable().optional(),
+  verificationCount: z.number().nullable().optional(),
+  effort: z.string().nullable(),
+  worktree: z.string().nullable(),
+  startedAt: z.number(),
+  heartbeatAt: z.number(),
+  leaseExpiresAt: z.number(),
+  summary: z.string().nullable(),
+  finishedAt: z.number().nullable(),
+})
+export type DispatchItem = z.infer<typeof dispatchItemSchema>
+export type DispatchAttempt = z.infer<typeof dispatchAttemptSchema>
+export type DispatchProfile = z.infer<typeof dispatchProfileSchema>
+export type DispatchSpec = z.infer<typeof dispatchSpecSchema>
 export type CreateExecutionInput = {
+  /** Display title; the server falls back to Brief, Task, then Issue title. */
+  sessionTitle?: string | null
   taskId?: string | null
   issueId?: string | null
   sourceRef?: string | null
@@ -4355,6 +5035,7 @@ export type UpdateExecutionInput = {
   finishedAt?: number | null
   exitCode?: number | null
   terminationReason?: string | null
+  outcome?: AgentSessionOutcome
 }
 export type SubmitExecutionReportInput = {
   reportMarkdown?: string
@@ -4493,6 +5174,7 @@ export const developmentTrackingPolicySchema = z.object({
     .enum(['lightweight', 'standard', 'regulated'])
     .default('lightweight'),
   docsSignoffPolicy: z.enum(['off', 'required']).default('off'),
+  decisionApproval: z.enum(['agent', 'human']).default('agent'),
   reconciliationPolicy: z
     .enum(['off', 'recommended', 'required'])
     .default('recommended'),
@@ -4538,6 +5220,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'docsImpactPolicy'
   | 'reconciliationPolicy'
   | 'developmentLinkPolicy'
+  | 'decisionApproval'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
   | 'captureMainAgent'
@@ -4880,6 +5563,7 @@ export const briefContextSchema = z.object({
   dependencies: z.array(runDependencySchema),
   criteria: z.array(acceptanceCriterionSchema),
   checks: z.array(verificationSchema),
+  phase: briefPhaseContextSchema.optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>

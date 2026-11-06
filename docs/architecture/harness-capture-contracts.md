@@ -113,6 +113,75 @@ Docs: [orchestration v2](https://github.com/pingdotgg/t3code/tree/main/docs/orch
 | Session identity  | `AppThread` is the user-visible conversation; each user turn is a `Run`; `ExecutionNode`s form the work tree; `ProviderSessionId`/`ProviderThreadId`/`ProviderTurnId` are optional refs. Correlation is scoped and replay-deterministic; provider ids are never app identity.                                                                            |
 | Repo today / gaps | No T3 adapter, and none is needed for Live capture. If T3 becomes a source, ingest its normalized event stream (or orchestrator MCP reads) rather than scraping provider transcripts.                                                                                                                                                                    |
 
+## Live activity and sub-agent visibility (PROJ-128, PROJ-129)
+
+Verified 2026-10-31 against [hooks](https://code.claude.com/docs/en/hooks), the installed Claude Code
+`~/.claude/projects` files (metadata keys only) and the Agent SDK types shipped with T3 Code 0.0.37.
+
+**Claude Code sub-agent naming.** `SubagentStart` carries only `agent_id` and `agent_type`. The Agent
+tool's `PreToolUse` carries `tool_input.description`, `subagent_type`, an optional `model` alias and
+`tool_use_id`; the hook records those (never `prompt`) in session state. Correlation order: (1) the
+sub-agent meta file `<session>/subagents/agent-<id>.meta.json`, which names the launching `toolUseId`
+exactly (**observed, not a documented contract**; read through a guarded reader that takes five
+keys and fails safe); (2) the oldest pending launch of the same `subagent_type` (tool-use order);
+(3) the generic type. The Agent tool's `PostToolUse` result (`agentId`, `resolvedModel`, `status`)
+corrects a guessed title or model exactly and ends a completed foreground sub-agent. `effort` on
+`PreToolUse` is the parent's level and is not applied to the child; the child's own `effort` arrives
+with its tool events and `SubagentStop`. `TaskCreated`/`TaskCompleted` were not subscribed:
+`PostToolUse` of the Task tools already carries `agent_id` and the full input, so they add nothing.
+
+**Plans per agent.** TaskCreate/TaskUpdate/TodoWrite are rebuilt per `agent_id`. `activeForm` (the
+present-tense text Claude Code shows) is kept locally and sent only as the activity line/title.
+
+**Hook mechanics.** Plan tools and `PreToolUse` stay synchronous (order matters). The per-tool
+activity hook (`Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task`)
+is registered with `"async": true` (command hooks only; the harness does not wait, and the hook
+cannot block it). Sends are throttled to one per agent each 5s; a kind change is sent at once (not
+faster than 1s). Delivery failure is swallowed. Hook state is updated under short per-session locks
+with owner-aware stale detection; child creation runs under a spawn lock.
+
+**Codex worker activity.** Use the supervised worker's stdout stream with
+[`codex exec --json`](https://learn.chatgpt.com/docs/non-interactive-mode).
+The launcher already captures and tees supervised stdout, so it can enable JSON output only for
+that invocation and parse events in-process; this needs no user config edit or Codex hook trust
+review. Map `exec_command_begin` using only the command's program category, `patch_apply_begin` and
+`file_change` using only a path basename, and reasoning/turn-start events to a generic thinking line.
+Never forward command strings, arguments, reasoning text, event payloads, or full paths. Feed plan
+tool events such as `update_plan` into the existing `mapNativeTodos` and session tasks update path;
+derive its current activity from the in-progress step. Keep the common 5s per-agent throttle, send a
+kind change after the 1s floor, and swallow API delivery failures. JSON event parsing is a local
+adapter; Codex hooks stay deliberately uninstalled.
+
+**Activity contract.** `activity { text, kind, at, source, title? }` on `session_update`, stored by
+overwrite on the Execution (`session_activity_*`), never a row per event. kind is one of reading,
+editing, running, searching, delegating, waiting, thinking; source is plan | tool | harness. Only a
+tool category and a file basename leave the machine; Bash maps by program name only. The server
+sanitizes again (one line, 120 chars, secrets and credentialed URLs redacted). The runtime
+projection's `currentActivity` was not reused: it is folded from observer events and would be
+overwritten by them.
+
+**Generated session titles.** Main-session transcripts contain `{type:"ai-title", aiTitle, sessionId}`
+records (several per session; latest wins). Sub-agent transcripts have none; their only label is the
+meta file `description`. The `ai-title` record is undocumented, so it is **not** used.
+
+**Agent SDK / hosted sessions (reference).** The SDK stream offers `system/task_started`
+(`description`, `subagent_type`, `tool_use_id`, `is_backgrounded`, `spawn_depth`),
+`system/task_progress` (`last_tool_name`, usage, and an AI-written present-tense `summary` when
+`agentProgressSummaries: true`), `system/task_notification` and `tool_use_summary`. A hosted
+session could map `task_progress.summary` straight to the activity line and
+`task_started.description` to the sub-agent title with no hook install. Not implemented.
+
+| Harness     | activity   | dynamicTitle | todos      | subAgents  | Basis                                                  |
+| ----------- | ---------- | ------------ | ---------- | ---------- | ------------------------------------------------------ |
+| Claude Code | supported  | supported    | supported  | supported  | hooks above                                            |
+| opencode    | supported  | none         | supported  | partial    | plugin `tool.execute.after` (5s throttled), `parentID` |
+| Codex       | supported  | none         | partial    | partial    | supervised `codex exec --json` stream; hooks stay uninstalled |
+| Cursor      | none       | none         | unverified | partial    | no activity adapter                                    |
+| Cline       | unverified | none         | none       | none       | no verified hook surface                               |
+| others      | unverified | unverified   | unverified | unverified | generic fallback: stage and current task               |
+
+Users must re-run `eight76 setup` to install the new Claude Code and opencode hook entries.
+
 ## Repo coverage summary
 
 `cli/src/integration` has five harnesses (`claude-code`, `codex`, `opencode`, `cursor`,

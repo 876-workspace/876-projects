@@ -40,6 +40,7 @@ const mockCycle = {
   id: 'cyc_1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',
+  teamId: null,
   number: 3,
   name: 'Sprint 3',
   description: null,
@@ -50,9 +51,13 @@ const mockCycle = {
   status: 'active' as const,
   progress: {
     total: 5,
+    started: 1,
     completed: 2,
     estimatePoints: 8,
+    startedEstimatePoints: 2,
     completedEstimatePoints: 3,
+    scopeAdded: 0,
+    scopeRemoved: 0,
   },
   throughput: {
     completedInWindow: 2,

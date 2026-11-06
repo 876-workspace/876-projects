@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { PROJECTS_MODULES } from '../modules.js'
+import { PROJECTS_MODULES } from '../../../product/modules.js'
 import { appPermissionCatalogs, projectsPermissionCatalog } from './catalogs.js'
 
 describe('projectsPermissionCatalog', () => {

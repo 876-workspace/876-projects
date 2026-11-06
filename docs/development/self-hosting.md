@@ -7,16 +7,14 @@ Local records use separate `projects_local_*` tables in the Projects PostgreSQL
 database and do not read or change hosted Core/Billing records.
 
 The phase 4b host-service boundary now supports local directory, workspace,
-account and Time reads and mutations as described below. Browser sign-in still
-requires the local API login flow; provider selectors do not configure a browser
-password sign-in screen. MCP can exchange the local operator key at the Projects
+account and Time reads and mutations as described below. The web app provides local browser sign-in with an HttpOnly session cookie. MCP can exchange the local operator key at the Projects
 service-token boundary without contacting Core.
 
 ## Configure
 
 Use the Node/pnpm versions in the repository manifests and a PostgreSQL instance
 you administer. Run `pnpm install` from the repository root. Copy
-`apps/projects-api/.env.example` to `apps/projects-api/.env` and configure:
+`apps/api/.env.example` to `apps/api/.env` and configure:
 
 ```dotenv
 PROJECTS_DATABASE_URL=postgresql://projects:password@127.0.0.1:5432/projects
@@ -43,7 +41,9 @@ service URLs are unnecessary for API capabilities selected as local. They remain
 required when selecting their corresponding hosted providers. Other optional
 integrations, such as GitHub and AI vendors, need their own credentials if used.
 
-`LOCAL_SERVICE_KEY` is optional, but enables the operator-only routes that do not
+The web app also needs `IDENTITY_PROVIDER=local`, `PROJECTS_API_URL` and the same server-only `LOCAL_SERVICE_KEY` in its root environment. Open `/login` and use the bootstrap email, password and organization identifier.
+
+`LOCAL_SERVICE_KEY` enables the operator-only routes that do not
 accept a user session. It grants full operator authority across local
 organizations; distribute it only to trusted server processes. Local user tokens
 are separate credentials and never grant this operator tier.

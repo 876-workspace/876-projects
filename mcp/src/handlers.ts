@@ -16,6 +16,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
+import { delimitUntrusted } from './coordination-tools.js'
 import { withSessionActivity } from './agent-session-tools.js'
 import { discoverProjectIdentity } from './project-identity-discovery.js'
 import { z } from 'zod'
@@ -88,6 +89,7 @@ import {
   formatGoal,
   formatRecordAttachmentList,
   formatProject,
+  formatProjectOverview,
   formatProjectList,
   formatRepository,
   formatRepositoryList,
@@ -139,6 +141,7 @@ import {
   goalGetSchema,
   projectCreateSchema,
   projectGetSchema,
+  projectOverviewGetSchema,
   projectsListSchema,
   projectUpdateSchema,
   reportBudgetVarianceSchema,
@@ -261,7 +264,10 @@ function writeScopeError(): ToolResult {
  */
 function requireAssignedIssue(
   config: Config,
-  capability: 'issue.comment.write' | 'development_link.create.assigned',
+  capability:
+    | 'issue.comment.write'
+    | 'development_link.create.assigned'
+    | 'issue.transition.assigned',
   issue: { id: string; identifier: string }
 ): ToolResult | null {
   const byId = requireWriteCapability(config, capability, {
@@ -385,6 +391,38 @@ export async function handleProjectGet(
 
   return toolSuccess(formatProject(result.data), {
     project: result.data,
+  })
+}
+
+export async function handleProjectOverviewGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = projectOverviewGetSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues
+        .map((i) => `${i.path.join('.')}: ${i.message}`)
+        .join(', '),
+    })
+
+  const resolved = await resolveProjectId(
+    client,
+    config.organizationId,
+    parsed.data.project
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+
+  const result = await client.projects.overview(
+    config.organizationId,
+    resolved.id
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(formatProjectOverview(result.data), {
+    overview: result.data,
   })
 }
 
@@ -1028,12 +1066,16 @@ export async function handleIssueCreate(
 
   const input: CreateIssueInput = {
     title: parsed.data.title,
+    ...(parsed.data.templateId !== undefined
+      ? { templateId: parsed.data.templateId }
+      : {}),
     ...(parsed.data.summary !== undefined
       ? { summary: parsed.data.summary }
       : {}),
     ...(parsed.data.project !== undefined
       ? { projectId: parsed.data.project }
       : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
       : {}),
@@ -1102,8 +1144,6 @@ export async function handleIssueUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  const issueAuthz = requireWriteCapability(config, 'issue.update')
-  if (issueAuthz) return issueAuthz
   const parsed = issueUpdateSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -1113,6 +1153,55 @@ export async function handleIssueUpdate(
         .join(', '),
     })
 
+  const worker = effectiveAuthorityRole(config) !== 'orchestrator'
+  if (worker) {
+    if (
+      !parsed.data.status ||
+      Object.keys(parsed.data).some(
+        (key) => !['issue', 'status', 'expectedRevision'].includes(key)
+      )
+    )
+      return toolError({
+        code: 'auth/forbidden-capability',
+        message:
+          'Workers may only transition their assigned issue to in_progress or in_review.',
+      })
+    const issue = await client.issues.retrieve(
+      config.organizationId,
+      parsed.data.issue
+    )
+    if (issue.error) return toolError(issue.error)
+    if (
+      !['in_progress', 'in_review'].includes(parsed.data.status) &&
+      !config.principal?.extraIssueGrants?.some(
+        (grant) =>
+          grant.issueId === issue.data.id &&
+          grant.capability === 'issue.transition'
+      )
+    )
+      return toolError({
+        code: 'auth/forbidden-capability',
+        message:
+          'An explicit issue.transition grant is required for this status.',
+      })
+    const authz = requireAssignedIssue(
+      config,
+      'issue.transition.assigned',
+      issue.data
+    )
+    if (authz) return authz
+  } else {
+    const statusOnly =
+      parsed.data.status !== undefined &&
+      Object.keys(parsed.data).every((key) =>
+        ['issue', 'status', 'expectedRevision'].includes(key)
+      )
+    const authz = requireWriteCapability(
+      config,
+      statusOnly ? 'issue.transition' : 'issue.update'
+    )
+    if (authz) return authz
+  }
   const input: UpdateIssueInput = {}
   if (parsed.data.title !== undefined) input.title = parsed.data.title
   if (parsed.data.summary !== undefined) input.summary = parsed.data.summary
@@ -1135,7 +1224,7 @@ export async function handleIssueUpdate(
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (parsed.data.expectedRevision !== undefined)
     input.expectedRevision = parsed.data.expectedRevision
-  if (config.defaultUserId) input.actorUserId = config.defaultUserId
+  if (!worker && config.defaultUserId) input.actorUserId = config.defaultUserId
   if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
     const parent = await client.issues.retrieve(
       config.organizationId,
@@ -1370,7 +1459,10 @@ export async function handleWorkflowStatesList(
         .join(', '),
     })
 
-  const result = await client.workflowStates.list(config.organizationId)
+  const result = await client.workflowStates.list(
+    config.organizationId,
+    parsed.data.teamId ? { teamId: parsed.data.teamId } : {}
+  )
   if (result.error !== null) return toolError(result.error)
 
   const activeStates = result.data.data.filter(
@@ -1407,6 +1499,12 @@ export async function handleLabelCreate(
     ...(parsed.data.color !== undefined ? { color: parsed.data.color } : {}),
     ...(parsed.data.description !== undefined
       ? { description: parsed.data.description }
+      : {}),
+    ...(parsed.data.parentId !== undefined
+      ? { parentId: parsed.data.parentId }
+      : {}),
+    ...(parsed.data.isGroup !== undefined
+      ? { isGroup: parsed.data.isGroup }
       : {}),
   })
   if (result.error !== null) return toolError(result.error)
@@ -1673,7 +1771,14 @@ export async function handleCyclesList(
     ...(parsed.data.projectId !== undefined
       ? { projectId: parsed.data.projectId }
       : {}),
-    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.teamId !== undefined
+      ? { teamId: parsed.data.teamId }
+      : {}),
+    ...(parsed.data.current
+      ? { status: 'active' as const }
+      : parsed.data.status !== undefined
+        ? { status: parsed.data.status }
+        : {}),
   })
   if (result.error !== null) return toolError(result.error)
 
@@ -2524,7 +2629,7 @@ export async function handleIssuePlansGet(
   if (result.error !== null) return toolError(result.error)
   const plan = result.data
   return toolSuccess(
-    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
+    `${delimitUntrusted(plan.title)} [${plan.status}] revision ${plan.revisionCount}; ${delimitUntrusted(plan.summary ?? 'no summary')}${plan.bodyMarkdown ? `\n${delimitUntrusted(plan.bodyMarkdown)}` : ''}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
     { plan }
   )
 }
@@ -2547,6 +2652,8 @@ export async function handleIssuePlansUpsert(
       : { ...input, title: normalizePlanTitle(input.title) }
   )
   if (result.error !== null) return toolError(result.error)
+  if ('valid' in result.data)
+    return toolSuccess(JSON.stringify(result.data), { dryRun: result.data })
   return toolSuccess(
     `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.${result.data.webUrl ? `\nPlan: ${result.data.webUrl}` : ''}`,
     { plan: result.data }
@@ -2946,10 +3053,15 @@ export async function handleDecisionsList(
 ): Promise<ToolResult> {
   const parsed = decisionsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.decisions.list(
-    config.organizationId,
-    parsed.data.run
-  )
+  const { run, plan, phase } = parsed.data
+  const result = run
+    ? await client.delivery.decisions.list(config.organizationId, run)
+    : phase
+      ? await client.delivery.phases.decisions.list(
+          config.organizationId,
+          phase
+        )
+      : await client.delivery.planDecisions.list(config.organizationId, plan!)
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatDecisionList(result.data), {
     decisions: result.data.data,
@@ -2965,16 +3077,36 @@ export async function handleDecisionsCreate(
 ): Promise<ToolResult> {
   const parsed = decisionsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { run, ...input } = parsed.data
+  const { run, plan, phase, stepId, ...input } = parsed.data
   const decisionAuthz = requireWriteCapability(config, 'decision.propose', {
     runId: run,
   })
   if (decisionAuthz) return decisionAuthz
-  const result = await client.delivery.decisions.create(
-    config.organizationId,
-    run,
-    input
-  )
+  if (!run && stepId)
+    return toolError(
+      'projects/invalid-request',
+      'stepId requires a run; Plan- and phase-scoped decisions have no step.'
+    )
+  // Without a run the Decision belongs to the phase (which implies its Plan)
+  // or, failing that, to the Plan.
+  const result = run
+    ? await client.delivery.decisions.create(config.organizationId, run, {
+        ...input,
+        ...(stepId !== undefined ? { stepId } : {}),
+        planId: plan,
+        phaseId: phase,
+      })
+    : phase
+      ? await client.delivery.phases.decisions.create(
+          config.organizationId,
+          phase,
+          input
+        )
+      : await client.delivery.planDecisions.create(
+          config.organizationId,
+          plan!,
+          input
+        )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatDecision(result.data), {
     decision: result.data,
@@ -3445,9 +3577,18 @@ export async function handleExecutionReportsList(
 ): Promise<ToolResult> {
   const parsed = executionReportsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const runId =
+    config.principal?.scopeVersion === 2
+      ? config.principal.grant.runId
+      : undefined
+  if (runId && parsed.data.runId && parsed.data.runId !== runId)
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message: 'Run is outside the delegated scope.',
+    })
   const result = await client.delivery.reports.list(
     config.organizationId,
-    parsed.data
+    runId ? { ...parsed.data, runId } : parsed.data
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatExecutionReportList(result.data), {

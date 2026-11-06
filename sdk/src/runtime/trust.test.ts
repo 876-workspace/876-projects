@@ -35,3 +35,12 @@ describe('evidence trust tiers', () => {
     expect(() => evidenceProvenanceSchema.parse('vibes')).toThrow()
   })
 })
+
+describe('external evidence', () => {
+  it('is labelled as GitHub evidence and not writable through the schema', async () => {
+    const t = await import('./trust')
+    expect(t.describeEvidenceProvenance('external')).toBe('GitHub evidence')
+    expect(t.describeEvidenceProvenance('manual')).toBeNull()
+    expect(t.evidenceProvenanceSchema.safeParse('external').success).toBe(false)
+  })
+})

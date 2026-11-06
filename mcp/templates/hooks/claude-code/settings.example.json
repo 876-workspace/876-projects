@@ -10,6 +10,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code PreToolUse",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -76,6 +86,17 @@
             "type": "command",
             "command": "eight76 hook claude-code PostToolUse",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code PostToolUse",
+            "timeout": 10,
+            "async": true
           }
         ]
       }

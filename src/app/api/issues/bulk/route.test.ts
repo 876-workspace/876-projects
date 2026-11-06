@@ -32,9 +32,9 @@ describe('PATCH /api/issues/bulk', () => {
     expect(mocks.bulkUpdate).not.toHaveBeenCalled()
   })
 
-  it('rejects more than 100 ids before the SDK call', async () => {
+  it('rejects more than 250 ids before the SDK call', async () => {
     const response = await PATCH(request({
-      issueIds: Array.from({ length: 101 }, (_, i) => `iss_${i}`),
+      issueIds: Array.from({ length: 251 }, (_, i) => `iss_${i}`),
       operations: [{ type: 'archive' }],
     }))
     expect(response.status).toBe(422)

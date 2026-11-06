@@ -79,8 +79,68 @@ export const importJobPreviewRowSchema = z.object({
   title: z.string(),
   valid: z.boolean(),
   errors: z.array(z.string()),
+  warnings: z.array(z.string()).optional(),
 })
 export type ImportJobPreviewRow = z.infer<typeof importJobPreviewRowSchema>
+
+export const linearPersonSchema = z.object({
+  linearId: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  userId: z.string().nullable(),
+  matchedBy: z.enum(['email', 'manual']).nullable(),
+})
+export type LinearPerson = z.infer<typeof linearPersonSchema>
+export const linearPersonListSchema = z.array(linearPersonSchema)
+
+export const linearReportOutcomeSchema = z.enum([
+  'created',
+  'updated',
+  'skipped',
+  'failed',
+  'unsupported',
+  'conflict',
+])
+export const linearReportEntities = [
+  'issues',
+  'relations',
+  'projectTeams',
+  'initiatives',
+  'initiativeProjects',
+  'milestones',
+  'comments',
+  'attachments',
+] as const
+export const linearEntityReportSchema = z.object({
+  source: z.number(),
+  created: z.number(),
+  updated: z.number(),
+  skipped: z.number(),
+  failed: z.number(),
+  unsupported: z.number(),
+  conflicts: z.number(),
+  items: z.array(
+    z.object({
+      sourceId: z.string(),
+      outcome: linearReportOutcomeSchema,
+      reason: z.string().optional(),
+    })
+  ),
+})
+export const linearReportSchema = z.object({
+  generatedAt: z.number(),
+  entities: z.object({
+    issues: linearEntityReportSchema,
+    relations: linearEntityReportSchema,
+    projectTeams: linearEntityReportSchema,
+    initiatives: linearEntityReportSchema,
+    initiativeProjects: linearEntityReportSchema,
+    milestones: linearEntityReportSchema,
+    comments: linearEntityReportSchema,
+    attachments: linearEntityReportSchema,
+  }),
+})
+export type LinearReport = z.infer<typeof linearReportSchema>
 
 export const importJobSchema = z.object({
   object: z.literal('projects.import-job'),
@@ -96,6 +156,21 @@ export const importJobSchema = z.object({
   unmappedFields: z.array(z.string()),
   preview: z.array(importJobPreviewRowSchema),
   notes: z.array(z.string()),
+  fetchStatus: z.string().nullable().optional(),
+  pausedUntil: z.number().nullable().optional(),
+  /** Linear imports: Teams, states and people with no match, with row counts. */
+  unmatched: z
+    .object({
+      teams: z.array(z.object({ value: z.string(), count: z.number() })),
+      states: z.array(z.object({ value: z.string(), count: z.number() })),
+      people: z.array(z.object({ value: z.string(), count: z.number() })),
+    })
+    .nullable()
+    .optional(),
+  /** Linear imports: Linear users and the 876 members they map to. */
+  people: z.array(linearPersonSchema).optional(),
+  /** Linear imports: reconciliation per entity type, present after a commit. */
+  report: linearReportSchema.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -152,6 +227,7 @@ export const IMPORT_SOURCES = [
   'csv',
   'jira-csv',
   'jira-json',
+  'linear-csv',
   'trello-json',
   'asana-csv',
   'zoho-csv',
@@ -194,7 +270,25 @@ export interface CreateImportJobInput {
   source: ImportSource
   projectId?: string | null
   filename?: string | null
+  /** Linear workspace slug; builds https://linear.app/<slug>/issue/<ID> for CSV rows. */
+  linearWorkspaceSlug?: string | null
   content: string
+}
+
+export interface StartLinearImportInput {
+  /** Read-only Linear API key or OAuth token. Never returned by the API. */
+  token: string
+  tokenType?: 'api-key' | 'oauth'
+  projectId?: string | null
+  linearWorkspaceSlug?: string | null
+}
+
+export interface StartGitHubImportInput {
+  repositoryId: string
+  projectId?: string | null
+  includeComments?: boolean
+  perPage?: number
+  since?: number
 }
 
 export interface ReplayWebhookDeliveryInput {

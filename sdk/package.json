@@ -16,6 +16,18 @@
       "import": "./dist/agent-configuration.js",
       "default": "./dist/agent-configuration.js"
     },
+    "./agent-activity": {
+      "projects-source": "./src/agent-activity.ts",
+      "types": "./dist/agent-activity.d.ts",
+      "import": "./dist/agent-activity.js",
+      "default": "./dist/agent-activity.js"
+    },
+    "./agent-end-reason": {
+      "projects-source": "./src/agent-end-reason.ts",
+      "types": "./dist/agent-end-reason.d.ts",
+      "import": "./dist/agent-end-reason.js",
+      "default": "./dist/agent-end-reason.js"
+    },
     "./agent-session-state": {
       "projects-source": "./src/agent-session-state.ts",
       "types": "./dist/agent-session-state.d.ts",
@@ -82,11 +94,23 @@
       "import": "./dist/document-quality.js",
       "default": "./dist/document-quality.js"
     },
-    "./primary-development-link": {
-      "projects-source": "./src/primary-development-link.ts",
-      "types": "./dist/primary-development-link.d.ts",
-      "import": "./dist/primary-development-link.js",
-      "default": "./dist/primary-development-link.js"
+    "./project-execution": {
+      "projects-source": "./src/project-execution.ts",
+      "types": "./dist/project-execution.d.ts",
+      "import": "./dist/project-execution.js",
+      "default": "./dist/project-execution.js"
+    },
+    "./project-reads": {
+      "projects-source": "./src/project-reads.ts",
+      "types": "./dist/project-reads.d.ts",
+      "import": "./dist/project-reads.js",
+      "default": "./dist/project-reads.js"
+    },
+    "./project-progress": {
+      "projects-source": "./src/project-progress.ts",
+      "types": "./dist/project-progress.d.ts",
+      "import": "./dist/project-progress.js",
+      "default": "./dist/project-progress.js"
     },
     "./project-identity": {
       "projects-source": "./src/project-identity.ts",
@@ -214,6 +238,12 @@
       "import": "./dist/work-item-icons.js",
       "default": "./dist/work-item-icons.js"
     },
+    "./exhibits": {
+      "projects-source": "./src/exhibits/index.ts",
+      "types": "./dist/exhibits/index.d.ts",
+      "import": "./dist/exhibits/index.js",
+      "default": "./dist/exhibits/index.js"
+    },
     "./richdoc": {
       "projects-source": "./src/richdoc/index.ts",
       "types": "./dist/richdoc/index.d.ts",
@@ -243,6 +273,12 @@
       "types": "./dist/operator.d.ts",
       "import": "./dist/operator.js",
       "default": "./dist/operator.js"
+    },
+    "./branch-name": {
+      "projects-source": "./src/branch-name.ts",
+      "types": "./dist/branch-name.d.ts",
+      "import": "./dist/branch-name.js",
+      "default": "./dist/branch-name.js"
     },
     "./layout-rules": {
       "projects-source": "./src/layout-rules.ts",
@@ -303,6 +339,12 @@
       "types": "./dist/formal-issue.d.ts",
       "import": "./dist/formal-issue.js",
       "default": "./dist/formal-issue.js"
+    },
+    "./code": {
+      "projects-source": "./src/code.ts",
+      "types": "./dist/code.d.ts",
+      "import": "./dist/code.js",
+      "default": "./dist/code.js"
     },
     "./external-work-items": {
       "projects-source": "./src/external-work-items.ts",
@@ -373,6 +415,18 @@
     "./shared/core/countries.json": {
       "projects-source": "./src/shared/core/countries.json",
       "default": "./dist/shared/core/countries.json"
+    },
+    "./product": {
+      "projects-source": "./src/product.ts",
+      "types": "./dist/product.d.ts",
+      "import": "./dist/product.js",
+      "default": "./dist/product.js"
+    },
+    "./providers": {
+      "projects-source": "./src/providers.ts",
+      "types": "./dist/providers.d.ts",
+      "import": "./dist/providers.js",
+      "default": "./dist/providers.js"
     }
   },
   "scripts": {
@@ -392,8 +446,21 @@
     "vitest": "4.1.11"
   },
   "files": [
-    "dist",
-    "src",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/**/*.json",
+    "src/**/*.ts",
+    "src/**/*.json",
+    "!**/*.test.*",
+    "!**/*.spec.*",
+    "!**/__tests__/**",
+    "!**/__fixtures__/**",
+    "!**/fixtures/**",
+    "!**/test/**",
+    "!**/test-credential.*",
+    "!**/test-helpers.*",
+    "!**/testing.*",
+    "public-exports.json",
     "README.md",
     "LICENSE"
   ],

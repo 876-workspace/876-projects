@@ -1,0 +1,181 @@
+model Follower {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  subjectType String @map("subject_type") // project|goal|work-item
+  subjectId   String @map("subject_id")
+  userId      String @map("user_id")
+  createdAt   BigInt @map("created_at")
+  unsubscribed Boolean @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, subjectType, subjectId, userId])
+  @@index([tenantId, userId])
+  @@map("projects_followers")
+}
+
+model Discussion {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  title         String?
+  body          String
+  pinned        Boolean @default(false)
+  locked        Boolean @default(false)
+  clientVisible Boolean @default(false) @map("client_visible")
+  requestKey    String? @unique @map("request_key")
+  actor         Json?
+  authorUserId  String? @map("author_user_id")
+  deletedAt     BigInt? @map("deleted_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  posts      DiscussionPost[]
+  issueLinks DiscussionIssueLink[]
+
+  @@index([tenantId, projectId])
+  @@index([tenantId, projectId, pinned(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "projects_discussions_feed_idx")
+  @@map("projects_discussions")
+}
+
+model DiscussionIssueLink {
+  tenantId     String     @map("tenant_id")
+  discussionId String     @map("discussion_id")
+  issueId      String     @map("issue_id")
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  issue        Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@id([discussionId, issueId])
+  @@index([tenantId, issueId])
+  @@map("projects_discussion_issue_links")
+}
+
+model DiscussionPost {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  discussionId         String  @map("discussion_id")
+  requestKey           String? @unique @map("request_key")
+  actor                Json?
+  authorUserId         String? @map("author_user_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  deletedAt            BigInt? @map("deleted_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discussion Discussion           @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  edits      DiscussionPostEdit[]
+
+  @@index([discussionId, createdAt])
+  @@index([discussionId, createdAt, id], map: "projects_discussion_posts_cursor_idx")
+  @@map("projects_discussion_posts")
+}
+
+model DiscussionPostEdit {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  postId               String  @map("post_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  editedBy             String? @map("edited_by")
+  createdAt            BigInt  @map("created_at")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  post   DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("projects_discussion_post_edits")
+}
+
+model PlanArtifact {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  title             String
+  description       String  @default("")
+  status            String  @default("active")
+  currentVersion    Int     @default(0) @map("current_version")
+  authorUserId      String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions PlanArtifactVersion[]
+
+  @@unique([tenantId, projectId, id])
+  @@index([tenantId, projectId])
+  @@map("projects_plan_artifacts")
+}
+
+model PlanArtifactVersion {
+  artifactId        String  @map("artifact_id")
+  version           Int
+  tenantId          String  @map("tenant_id")
+  contentHash       String  @map("content_hash")
+  byteSize          Int     @map("byte_size")
+  fileId            String  @map("file_id")
+  fallbackText      String  @map("fallback_text")
+  searchableSummary String  @map("searchable_summary")
+  authorUserId      String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  createdAt         BigInt  @map("created_at")
+
+  artifact PlanArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@id([artifactId, version])
+  @@index([tenantId, artifactId])
+  @@map("projects_plan_artifact_versions")
+}
+
+model ClientGrant {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  projectId        String  @map("project_id")
+  userId           String  @map("user_id")
+  allowComments    Boolean @default(true) @map("allow_comments")
+  allowDiscussions Boolean @default(true) @map("allow_discussions")
+  allowFiles       Boolean @default(true) @map("allow_files")
+  allowTime        Boolean @default(true) @map("allow_time")
+  allowInvoices    Boolean @default(true) @map("allow_invoices")
+  invitedBy        String? @map("invited_by")
+  revokedAt        BigInt? @map("revoked_at")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, userId])
+  @@index([tenantId, userId])
+  @@map("projects_client_grants")
+}
+
+model AttachmentLink {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  issueId       String? @map("issue_id")
+  goalId   String? @map("goal_id")
+  url           String
+  name          String?
+  clientVisible Boolean @default(false) @map("client_visible")
+  createdBy     String? @map("created_by")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId])
+  @@map("projects_attachment_links")
+}

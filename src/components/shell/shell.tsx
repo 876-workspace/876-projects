@@ -11,8 +11,10 @@ import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 import { ProjectsFrame } from '@/design-system/layout/projects-frame'
 import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
+import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { HostedExtensions } from '@/app-host/extensions'
 
 import { FloatingGlobalAdd } from './global-add.js'
 import { MobileNav } from './mobile-nav.js'
@@ -29,6 +31,8 @@ export async function Shell({
   uiFeatures,
   navigation,
   notificationCount = 0,
+  triageCount = null,
+  triageTeams = [],
   createActions,
   orgId,
   userId,
@@ -42,6 +46,9 @@ export async function Shell({
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
   notificationCount?: number
+  triageCount?: number | null
+  /** Teams with triage on, offered by the command menu's Team switcher. */
+  triageTeams?: Array<{ id: string; name: string }>
   createActions: CreateAction[]
   orgId: string
   userId: string
@@ -52,9 +59,21 @@ export async function Shell({
     ? sidebarCookie.value !== 'true'
     : false
 
-  const searchNavigation = navigation.flatMap((group) =>
+  const baseNavigation = navigation.flatMap((group) =>
     group.entries.map(({ title, href }) => ({ title, href }))
   )
+  const searchNavigation = [
+    ...baseNavigation,
+    ...(triageCount !== null && !baseNavigation.some((i) => i.href === '/triage')
+      ? [{ title: 'Triage', href: '/triage' }]
+      : []),
+    ...(triageTeams.length > 1
+      ? triageTeams.map((team) => ({
+          title: `Switch Team: ${team.name}`,
+          href: `/triage?team=${encodeURIComponent(team.id)}`,
+        }))
+      : []),
+  ]
 
   return (
     <ProjectsFrame
@@ -66,10 +85,14 @@ export async function Shell({
           orgs={orgs}
           uiFeatures={uiFeatures}
           notificationCount={notificationCount}
+          triageCount={triageCount}
           searchNavigation={searchNavigation}
           createActions={createActions}
           quickCreateEnabled={canCreateIssue}
           defaultCollapsed={defaultCollapsed}
+          headerActions={
+            <HostedExtensions location="workspace-header-actions" />
+          }
         />
       }
       mobileBar={
@@ -100,6 +123,7 @@ export async function Shell({
                           quickCreateEnabled={canCreateIssue}
                         />
                       ) : null}
+                      <HostedExtensions location="workspace-header-actions" />
                       <UserMenu
                         user={user}
                         showThemeSwitcher={uiFeatures.themeSwitcher}
@@ -119,6 +143,7 @@ export async function Shell({
     >
       <NavProgress />
       <AnnouncementRegion />
+      <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
       <QuickCreateIssueHost
         orgId={orgId}
         userId={userId}

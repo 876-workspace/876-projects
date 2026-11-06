@@ -1,4 +1,6 @@
 import {
+  planContentPatchSchema,
+  planDryRunSchema,
   briefKindSchema,
   executionReportKindSchema,
   developmentLinkSchema,
@@ -30,6 +32,7 @@ import {
   captureSchema,
   goalDetailSchema,
   projectHealthSchema,
+  projectOverviewSchema,
   projectSchema,
   projectStatusSchema,
   projectTemplateSchema,
@@ -234,6 +237,18 @@ export const projectGetSchema = z
   })
   .strict()
 
+export const projectOverviewGetSchema = z
+  .object({
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The unique ID (prj_...) or key (such as CONSOLE) of the project.'
+      ),
+  })
+  .strict()
+
 export const projectCreateSchema = z
   .object({
     name: z.string().trim().min(1).describe('Display name of the project.'),
@@ -264,7 +279,7 @@ export const projectCreateSchema = z
     health: projectHealthSchema
       .optional()
       .describe(
-        'Project health signal (on-track, at-risk, off-track; default: on-track).'
+        'Project health signal (no-signal, on-track, at-risk, off-track; default: no-signal).'
       ),
     targetDate: timestampSchema.describe(
       'Target completion date as Unix timestamp seconds or ISO-8601 string.'
@@ -352,7 +367,9 @@ export const projectUpdateSchema = z
       ),
     health: projectHealthSchema
       .optional()
-      .describe('New project health signal (on-track, at-risk, off-track).'),
+      .describe(
+        'New project health signal (no-signal, on-track, at-risk, off-track).'
+      ),
     targetDate: nullableTimestampSchema.describe(
       'New target completion date as Unix timestamp seconds or ISO-8601 string. Pass null to clear.'
     ),
@@ -554,14 +571,24 @@ export const issueCreateSchema = z
       .nullable()
       .optional()
       .describe('Short plain-language summary, up to 280 characters.'),
+    templateId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Issue template ID. Applies its pinned current version defaults and creates its sub-issues atomically; explicit fields override template defaults. Omit to use the Team default template, if the Team enabled one.'
+      ),
     project: z
       .string()
       .trim()
       .min(1)
       .optional()
       .describe(
-        'Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'
+        'Project ID or key (e.g. CONSOLE) to create the issue in.'
       ),
+    teamId: z.string().trim().min(1).optional()
+      .describe('Team ID for the Issue, including projectless Team triage.'),
     description: z
       .string()
       .trim()
@@ -849,6 +876,18 @@ export const labelCreateSchema = z
       .trim()
       .optional()
       .describe('Optional description explaining what this label is used for.'),
+    parentId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional label group ID. An item can carry only one label of a group.'
+      ),
+    isGroup: z
+      .boolean()
+      .optional()
+      .describe('Create the label as a group that holds child labels.'),
   })
   .strict()
 
@@ -901,7 +940,16 @@ export const capturePromoteSchema = z
 
 export const workItemTypesListSchema = z.object({}).strict()
 
-export const workflowStatesListSchema = z.object({}).strict()
+export const workflowStatesListSchema = z
+  .object({
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Team ID whose effective workflow states should be listed.'),
+  })
+  .strict()
 
 export const goalsListSchema = z
   .object({
@@ -1093,10 +1141,22 @@ export const cyclesListSchema = z
       .describe(
         'Project ID scoping the cycle list. Omit to list cycles across the organization.'
       ),
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Team ID scoping the cycle list to that Team cycles.'),
     status: z
       .enum(['upcoming', 'active', 'completed'])
       .optional()
       .describe('Optional cycle status filter (upcoming, active, completed).'),
+    current: z
+      .boolean()
+      .optional()
+      .describe(
+        'When true, return only the current (active) cycle; combine with teamId for the Team current cycle.  Overrides status.'
+      ),
   })
   .strict()
 
@@ -1455,6 +1515,10 @@ export const projectsListOutputSchema = z.object({
 
 export const projectGetOutputSchema = z.object({
   project: projectSchema,
+})
+
+export const projectOverviewGetOutputSchema = z.object({
+  overview: projectOverviewSchema,
 })
 
 export const projectCreateOutputSchema = z.object({
@@ -1879,6 +1943,7 @@ export const timeEntryCreateOutputSchema = z.object({
 
 export type WorkspaceGetArgs = z.infer<typeof workspaceGetSchema>
 export type ProjectsListArgs = z.infer<typeof projectsListSchema>
+export type ProjectOverviewGetArgs = z.infer<typeof projectOverviewGetSchema>
 export type ProjectGetArgs = z.infer<typeof projectGetSchema>
 export type ProjectCreateArgs = z.infer<typeof projectCreateSchema>
 export type ProjectUpdateArgs = z.infer<typeof projectUpdateSchema>
@@ -2565,6 +2630,12 @@ export const developmentPolicyUpdateSchema = z
       .enum(['off', 'required'])
       .optional()
       .describe('Human sign-off requirement. Enforcement is future work.'),
+    decisionApproval: z
+      .enum(['agent', 'human'])
+      .optional()
+      .describe(
+        "Who may accept or reject Decisions. 'human' blocks agents from doing so."
+      ),
 
     childResultVisibility: z
       .enum(['status-only', 'summary', 'full-report'])
@@ -2683,6 +2754,21 @@ export const issuePlansUpsertSchema = z
       .describe(
         'RichDoc document JSON; the Markdown body is generated from it.'
       ),
+    source: z
+      .string()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe(
+        'Markdown with typed exhibit fences; see projects/planning-exhibits.'
+      ),
+    dryRun: z
+      .boolean()
+      .optional()
+      .describe('Validate and normalize without writing.'),
+    contentPatch: planContentPatchSchema
+      .optional()
+      .describe('Ordered block operations; requires expectedRevisionId.'),
     expectedRevisionId: z
       .string()
       .trim()
@@ -2730,19 +2816,23 @@ export const issuePlansUpsertSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    const markdown = value.bodyMarkdown !== undefined
-    const content = value.content !== undefined
-    if (!markdown && !content)
+    const count = [
+      value.bodyMarkdown,
+      value.content,
+      value.source,
+      value.contentPatch,
+    ].filter((item) => item !== undefined).length
+    if (count === 0)
       context.addIssue({
         code: 'custom',
         message: 'Plan body is required: provide bodyMarkdown or content.',
         path: ['bodyMarkdown'],
       })
-    if (markdown && content)
+    if (count > 1)
       context.addIssue({
         code: 'custom',
         message:
-          'Provide only one Plan body: bodyMarkdown and content cannot both be supplied.',
+          'Provide only one of bodyMarkdown, content, source, or contentPatch.',
         path: ['content'],
       })
   })
@@ -2914,6 +3004,15 @@ export const briefsCreateSchema = z
       .max(100000)
       .describe('Dispatchable brief body in Markdown.'),
     stepId: deliveryStepIdField('Step this brief implements.'),
+    phaseId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan phase this brief implements. The newest non-superseded brief of a phase is its current brief across Runs; revise by creating a new brief with predecessorBriefId and lineageKind replacement.'
+      ),
     status: deliveryStatusField(deliveryBriefStatuses, 'Initial brief status.'),
     scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
     forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
@@ -2987,14 +3086,30 @@ export const briefContextSchema = z
   })
   .strict()
 
+const decisionScopeMessage = 'Provide at least one of run, plan or phase.'
+const hasDecisionScope = (value: {
+  run?: string
+  plan?: string | null
+  phase?: string | null
+}) => Boolean(value.run || value.plan || value.phase)
+
 export const decisionsListSchema = z
   .object({
-    run: deliveryRunRef('The Run ID.'),
+    run: deliveryRunRef('The Run ID.').optional(),
+    plan: deliveryRunRef(
+      'The Plan ID; lists Decisions scoped to the Plan.'
+    ).optional(),
+    phase: deliveryRunRef(
+      'The Plan phase ID; lists Decisions scoped to the phase.'
+    ).optional(),
   })
   .strict()
+  .refine(hasDecisionScope, { message: decisionScopeMessage })
 export const decisionsCreateSchema = z
   .object({
-    run: deliveryRunRef('The Run ID.'),
+    run: deliveryRunRef(
+      'The Run ID. Omit for a Plan- or phase-scoped Decision.'
+    ).optional(),
     title: z.string().trim().min(1).max(300).describe('Decision title.'),
     kind: z
       .enum(['decision', 'deviation', 'constraint', 'assumption'])
@@ -3014,6 +3129,24 @@ export const decisionsCreateSchema = z
       .optional()
       .describe('Why this decision was made.'),
     stepId: deliveryStepIdField('Step this decision belongs to.'),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan this decision belongs to. With no run, the Decision is Plan-scoped.'
+      ),
+    phase: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Plan phase this decision belongs to. With no run, the Decision is phase-scoped.'
+      ),
     status: deliveryStatusField(
       deliveryDecisionStatuses,
       'Initial decision status.'
@@ -3021,6 +3154,7 @@ export const decisionsCreateSchema = z
     executionId: deliveryExecutionField,
   })
   .strict()
+  .refine(hasDecisionScope, { message: decisionScopeMessage })
 export const decisionsGetSchema = z
   .object({
     decision: deliveryRunRef('The implementation decision ID.'),
@@ -3712,7 +3846,8 @@ export const runHandoffOutputSchema = z.object({
   handoff: runHandoffPayloadSchema,
 })
 export const issuePlanOutputSchema = z.object({
-  plan: issuePlanPayloadSchema,
+  plan: issuePlanPayloadSchema.optional(),
+  dryRun: planDryRunSchema.optional(),
 })
 export const issuePlansHistoryOutputSchema = z.object({
   revisions: z.array(issuePlanRevisionPayloadSchema),

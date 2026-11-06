@@ -8,19 +8,8 @@
  * @module @876/core/fetch/bridge
  */
 
-import { resolve876ApiBaseUrl } from '../client/index.js'
+import { requireProjectsBaseUrl } from '../../../base-url.js'
 import { authErrorMessages } from '../types/auth-errors.js'
-
-const bridgeBaseUrlEnvKeys = [
-  'API_URL',
-  'NEXT_PUBLIC_876_API_URL',
-  'NEXT_PUBLIC_API_URL',
-] as const
-
-export const DEFAULT_SERVER_API_BASE_URL = resolve876ApiBaseUrl(
-  undefined,
-  bridgeBaseUrlEnvKeys
-)
 
 const transientStatusCodes = new Set([408, 425, 429, 500, 502, 503, 504])
 const defaultRetryOptions = {
@@ -51,7 +40,7 @@ export type ApiBridgeRequestInit = Omit<
   method?: RequestInit['method']
   headers?: HeadersInit
   body?: BodyInit | null
-  baseUrl?: string
+  baseUrl: string
   search?: string
   next?: { revalidate?: number }
   fetch?: typeof fetch
@@ -97,9 +86,9 @@ export function buildSafeBridgePath(
 export function apiBridgeUrl(
   path: string,
   search = '',
-  baseUrl = DEFAULT_SERVER_API_BASE_URL
+  baseUrl: string
 ): string {
-  const normalizedBase = baseUrl.replace(/\/$/, '')
+  const normalizedBase = requireProjectsBaseUrl(baseUrl).replace(/\/$/, '')
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
 
   return `${normalizedBase}${normalizedPath}${search}`
@@ -107,7 +96,7 @@ export function apiBridgeUrl(
 
 export async function fetchApiBridge(
   path: string,
-  init: ApiBridgeRequestInit = {}
+  init: ApiBridgeRequestInit
 ): Promise<Response> {
   const { baseUrl, fetch: fetchImpl, retry, search, ...requestInit } = init
   const request = requestInit as RequestInit & {

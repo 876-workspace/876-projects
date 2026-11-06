@@ -1,3 +1,4 @@
+export { resolveBrandAccent } from './accent.js'
 export { AI_BRAND_MANIFEST } from './manifest.js'
 export {
   fallbackInitials,
@@ -29,3 +30,5 @@ export type {
   HarnessEntry,
   ModelFamily,
 } from './types.js'
+export { parseModelId } from './model-id.js'
+export type { ParsedModelId } from './model-id.js'

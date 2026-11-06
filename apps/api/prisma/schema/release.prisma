@@ -1,0 +1,49 @@
+model Release {
+  id          String   @id
+  tenantId    String   @map("tenant_id")
+  projectId   String   @map("project_id")
+  name        String
+  description String?
+  status      String   @default("planned") // planned|released|archived
+  startDate   BigInt?  @map("start_date")
+  releaseDate BigInt?  @map("release_date")
+  releasedAt  BigInt?  @map("released_at")
+  createdAt   BigInt   @map("created_at")
+  updatedAt   BigInt   @map("updated_at")
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project     Project  @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  issues      Issue[]
+
+  @@unique([projectId, name])
+  @@unique([id, tenantId])
+  @@unique([id, tenantId, projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId])
+  @@map("projects_releases")
+}
+
+model GitHubSmartCommitExecution {
+  id         String @id
+  tenantId   String @map("tenant_id")
+  commitSha  String @map("commit_sha")
+  issueId    String @map("issue_id")
+  command    String // comment | time | done
+  createdAt  BigInt @map("created_at")
+
+  @@unique([tenantId, commitSha, issueId, command])
+  @@map("projects_github_smart_commit_executions")
+}
+
+/// One row per (repository, pull request) so {TEAM}-NEW creates at most one Issue.
+model GitHubTeamNewClaim {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  repositoryId      String  @map("repository_id")
+  pullRequestNumber Int     @map("pull_request_number")
+  issueId           String? @map("issue_id")
+  claimedAt         BigInt  @map("claimed_at")
+
+  @@unique([tenantId, repositoryId, pullRequestNumber])
+  @@map("projects_github_team_new_claims")
+}

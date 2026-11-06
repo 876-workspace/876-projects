@@ -54,6 +54,9 @@ describe('rollout input schemas', () => {
       cyclesListSchema.safeParse({ projectId: 'prj_1', status: 'active' })
         .success
     ).toBe(true)
+    expect(
+      cyclesListSchema.safeParse({ teamId: 'team_1', current: true }).success
+    ).toBe(true)
     expect(cyclesListSchema.safeParse({ status: 'bogus' }).success).toBe(false)
     expect(cyclesListSchema.safeParse({ extra: true }).success).toBe(false)
   })

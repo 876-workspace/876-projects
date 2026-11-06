@@ -13,11 +13,9 @@ const labels: Record<PresenceStage, string> = {
 export function StageTrack({
   history,
   terminal,
-  live = true,
 }: {
   history: { stage: PresenceStage; at: string }[]
   terminal: boolean
-  live?: boolean
 }) {
   if (!history.length) return null
   const counts = new Map<PresenceStage, number>()
@@ -48,7 +46,6 @@ export function StageTrack({
             >
               {labels[entry.stage]}
               {count > 1 ? ` ×${count}` : ''}
-              {current ? (live ? ' · live' : ' · current') : ''}
             </span>
           </li>
         )

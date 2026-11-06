@@ -66,6 +66,7 @@ describe('settings navigation registry', () => {
     ).map((item) => item.href)
 
     expect(available).toEqual([
+      '/settings/notifications',
       '/settings/github',
       '/settings/work-item-types',
       '/settings/workflow-states',
@@ -84,6 +85,7 @@ describe('settings navigation registry', () => {
       '/settings/users',
       '/settings/capacity',
       '/settings/integrations',
+      '/settings/integrations/github',
       '/settings/delivery',
       '/settings/webhooks',
       '/settings/imports',

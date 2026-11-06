@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
-import { create876ProjectsClient } from './client.js'
+import { createProjectsClient } from './client.js'
 import { createProjectsServiceCredential } from './service-credential.js'
 import { testCredential } from './test-credential.js'
 import { filesCreateReadUrlArgsSchema } from './host-contracts/storage.js'
@@ -15,7 +15,7 @@ describe('Projects host service boundary', () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(Response.json({ data: null, error: upstreamError }))
     const credential = testCredential()
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: credential.credential,
       fetch,
@@ -50,7 +50,7 @@ describe('Projects host service boundary', () => {
       const fetch = vi
         .fn<typeof globalThis.fetch>()
         .mockResolvedValue(Response.json({ data: null, error }, { status }))
-      const client = create876ProjectsClient({
+      const client = createProjectsClient({
         baseUrl: 'https://projects.test',
         credential: testCredential().credential,
         fetch,
@@ -74,7 +74,7 @@ describe('Projects host service boundary', () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(Response.json({ data, error: null }))
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch,

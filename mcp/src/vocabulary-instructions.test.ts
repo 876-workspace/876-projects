@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AGENT_INSTRUCTIONS,
   ORCHESTRATOR_INSTRUCTIONS,
+  WORKER_INSTRUCTIONS,
 } from './agent-instructions.js'
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import {
@@ -28,6 +29,14 @@ describe('vocabulary resource (agents-docs v2)', () => {
       ])
         expect(text).toContain(action)
       expect(text).toContain('Keep Issues product-level')
+      for (const phrase of [
+        '"Phase 1", "Phase 2"',
+        'brief_context',
+        'docs_check',
+        'docs_write',
+        'never provider, quota or usage notices',
+      ])
+        expect(text).toContain(phrase)
       expect(text).not.toContain('pre-create each delegated unit')
     }
   })
@@ -47,14 +56,30 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain('## Agent workflow reports')
     expect(composed).toContain('never a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain('Solo:')
-    expect(AGENT_INSTRUCTIONS).toContain(
-      'role="orchestrator" with session_update'
+    expect(AGENT_INSTRUCTIONS).toMatch(
+      /^876 Projects is optional guidance\. Your own instructions/
     )
-    expect(AGENT_INSTRUCTIONS).toContain(
-      'submit a final Execution Report and end their session'
+    expect(AGENT_INSTRUCTIONS).toContain('guidance_get("projects/workflows")')
+    expect(AGENT_INSTRUCTIONS).not.toContain('eight76 agent run')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'use its prescribed delegation mechanism'
     )
-    expect(AGENT_INSTRUCTIONS).toContain('never create an issue for a report')
-    expect(AGENT_INSTRUCTIONS).toContain('keep one task in_progress')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('You own commits, branches')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Name each Brief')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Write one Plan per Goal')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'do not start a competing worker'
+    )
+    expect(AGENT_INSTRUCTIONS).toContain('Never create an issue for a report')
+    expect(AGENT_INSTRUCTIONS).toContain('The orchestrator owns commits')
+    const workflows = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/workflows'
+    )!.revision.bodyMarkdown
+    expect(workflows).toContain('session_update(role="orchestrator")')
+    expect(workflows).toContain('access_request')
+    expect(workflows.match(/eight76 agent run/g)).toHaveLength(1)
+    expect(WORKER_INSTRUCTIONS).toContain('Keep one task in_progress')
+    expect(WORKER_INSTRUCTIONS).toContain('status="final"')
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
     expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())

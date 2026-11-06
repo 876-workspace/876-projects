@@ -1,11 +1,15 @@
 import {
   agentSessionState,
+  cleanWorkName,
+  resolveWorkName,
+  summarizeWork,
   type AgentSession,
   type AgentSessionState,
 } from '@876/projects/contracts'
-import { isGenericAgentName, resolvePresenceIdentity } from './identity'
+import { resolvePresenceIdentity } from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
+import { didRealWork } from './row-status'
 import type {
   PresenceCardModel,
   PresenceExecution,
@@ -22,8 +26,13 @@ const STATE_MAP: Record<AgentSessionState, PresenceState> = {
   stalled: 'inactive',
   ended: 'ended',
 }
+const GENERIC_ACTIVITY =
+  /^(agent|agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown|untitled work)$/i
 const seconds = (iso: string | null | undefined) =>
   iso ? Date.parse(iso) / 1000 : 0
+
+const isUntitled = (title: string | null | undefined) =>
+  /^(untitled work|untitled)$/i.test((title ?? '').trim())
 
 function flatten(session: AgentSession): AgentSession[] {
   return [
@@ -78,7 +87,7 @@ function toTodos(session: AgentSession): PresenceTodo[] {
     .sort((a, b) => a.position - b.position)
     .map((task) => ({
       id: task.id,
-      title: task.title,
+      title: cleanWorkName(task.title) || task.title,
       workerIds: task.workerExecutions?.map((worker) => worker.id),
       workerStates: Object.fromEntries(
         (task.workerExecutions ?? []).map((worker) => [
@@ -96,39 +105,28 @@ function toTodos(session: AgentSession): PresenceTodo[] {
     }))
 }
 
-/** Assignment title; placeholders and raw ids fall back to the task or role. */
-function assignmentTitle(session: AgentSession): string {
-  const title = session.title?.trim()
-  const raw = [
-    session.identity.model.value,
-    session.identity.harness.value,
-  ].map((value) => value?.trim().toLowerCase())
-  const placeholder = raw.some(
-    (value) => value && title?.toLowerCase() === `${value} session`
-  )
-  // Older servers fell back to "<harness> · <ISSUE-KEY>"; the card already
-  // shows both, so that is a placeholder too.
-  const legacy =
-    title === 'Untitled work' ||
-    Boolean(session.issueKey && title?.endsWith(` · ${session.issueKey}`))
-  if (
-    title &&
-    !placeholder &&
-    !legacy &&
-    !isGenericAgentName(title) &&
-    title.toLowerCase() !== session.identity.role?.toLowerCase() &&
-    !raw.includes(title.toLowerCase())
-  )
-    return title
+/**
+ * Descriptive name. The server resolves it; this re-runs the same shared
+ * resolver so titles from older servers (issue-key prefixes, "<harness> ·
+ * <KEY>", placeholders) still read as a name. Run and parent titles are only
+ * known server-side, so sibling and Run-title de-duplication stays there.
+ */
+function stableTitle(session: AgentSession): string {
   const tasks = [...(session.tasks ?? [])].sort(
     (a, b) => a.position - b.position
   )
-  return (
-    session.currentTask?.trim() ||
-    tasks.find((task) => task.status === 'pending')?.title.trim() ||
-    tasks.findLast((task) => task.status === 'done')?.title.trim() ||
-    'Untitled work'
-  )
+  return resolveWorkName({
+    isRoot:
+      session.parentId === null || session.identity.role === 'orchestrator',
+    sessionTitle: session.title,
+    briefTitle: session.assignment?.brief?.title,
+    taskTitle: session.assignment?.task?.title,
+    currentTask: session.currentTask,
+    pendingTask: tasks.find((task) => task.status === 'pending')?.title,
+    doneTask: tasks.findLast((task) => task.status === 'done')?.title,
+    role: session.identity.role,
+    reserved: [session.identity.model.value, session.identity.harness.value],
+  })
 }
 
 /** A root session is live work only while not ended. */
@@ -143,11 +141,31 @@ export function isLiveSession(session: AgentSession, now: number): boolean {
   )
 }
 
+/** Brief, then Task title when the resolver found nothing better; else unnamed. */
+function namedTitle(session: AgentSession, resolved: string): string {
+  if (!isUntitled(resolved)) return resolved
+  return (
+    cleanWorkName(session.assignment?.brief?.title) ||
+    cleanWorkName(session.assignment?.task?.title) ||
+    resolved
+  )
+}
+
 export function toPresenceExecution(
   session: AgentSession,
   now: number,
-  depth: number = session.depth
+  depth: number = session.depth,
+  attempts: AgentSession['attempts'] = []
 ): PresenceExecution {
+  const mine = attempts?.find((item) => item.executionId === session.id)
+  const supersededBy =
+    mine && attempts
+      ? (attempts
+          .filter(
+            (item) => item.issueId === mine.issueId && item.number > mine.number
+          )
+          .sort((a, b) => a.number - b.number)[0]?.executionId ?? null)
+      : null
   // Age the stored activity timestamp client-side; the server recomputes the
   // same value on each read, so the card never goes stale between polls.
   const aged = agentSessionState(session, now * 1000)
@@ -165,6 +183,13 @@ export function toPresenceExecution(
   })
   const effort = session.identity.reasoningEffort.value?.trim()
   const todos = toTodos(session)
+  const live = aged === 'active' && state !== 'ended'
+  // While live, the title follows the in-progress task (like Claude Code's
+  // subagent list); ended rows read as the stable name. Generic labels never win.
+  const activity = cleanWorkName(session.activity?.title || session.currentTask)
+  const activityOk = activity && !GENERIC_ACTIVITY.test(activity)
+  const isWorker =
+    session.parentId !== null && session.identity.role !== 'orchestrator'
   return {
     id: session.id,
     parentId: session.parentId,
@@ -175,19 +200,42 @@ export function toPresenceExecution(
     lastActivityAt: seconds(session.lastActivityAt ?? session.startedAt),
     state,
     // "No progress reported" still has fresh server activity, so it is live.
-    live: aged === 'active' && state !== 'ended',
+    live,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
-    title: assignmentTitle(session),
+    title:
+      isWorker && live && activityOk
+        ? activity
+        : namedTitle(session, stableTitle(session)),
+    stableTitle: namedTitle(session, stableTitle(session)),
+    // Orchestrator notes are free text; they are kept on the session but not shown.
+    summary: summarizeWork(session.report?.summary, session.summary),
     role: session.identity.role,
+    outcome: session.outcome,
+    endReason: session.endReason ?? null,
+    changedPathCount: session.changedPaths?.length ?? 0,
+    supersededBy,
+    issueId: mine?.issueId ?? null,
+    assignment: session.assignment,
+    runtime: session.runtime,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
     currentTask:
       session.currentTask ??
       todos.find((todo) => todo.status === 'in-progress')?.title ??
       null,
     todos,
+    stage: state === 'ended' ? null : session.stage,
+    activity:
+      session.activity && state !== 'ended'
+        ? {
+            text: session.activity.text,
+            kind: session.activity.kind,
+            at: seconds(session.activity.at),
+            title: session.activity.title ?? null,
+          }
+        : null,
     taskCounts: {
       total: session.taskCounts.total,
       completed: session.taskCounts.done,
@@ -223,10 +271,26 @@ export function toPresenceCard(
 ): PresenceCardModel {
   const all = flatten(session)
   const levels = depths(session)
-  const executions = all.map((entry) =>
-    toPresenceExecution(entry, now, levels.get(entry.id) ?? entry.depth)
+  const mapped = all.map((entry) =>
+    toPresenceExecution(
+      entry,
+      now,
+      levels.get(entry.id) ?? entry.depth,
+      session.attempts
+    )
   )
-  const own = executions[0]!
+  const own = mapped[0]!
+  // A worker that did real work but has no name of its own reads as the Issue
+  // or task it served (the card's title) rather than "Untitled work".
+  const fallback = own.title
+  const executions = mapped.map((execution, index) =>
+    index > 0 &&
+    !isUntitled(fallback) &&
+    isUntitled(execution.title) &&
+    didRealWork(execution, now)
+      ? { ...execution, title: fallback, stableTitle: fallback }
+      : execution
+  )
   const terminal = own.state === 'ended'
   const status = terminal
     ? session.outcome
@@ -245,9 +309,12 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
+  const cardTitle = isUntitled(own.title)
+    ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
+    : own.title
   return {
     id: session.id,
-    title: own.title,
+    title: cardTitle,
     issueKey: session.issueKey,
     projectName: projectName?.trim() || null,
     destination: session.issueKey
@@ -262,13 +329,16 @@ export function toPresenceCard(
     milestones: session.milestones,
     attempts: session.attempts,
     runId: session.runId,
-    note: session.note?.trim() || null,
+    note: null,
     shape: workflowShape(session),
-    description: session.currentTask ?? session.note ?? 'Working',
+    description: session.currentTask ?? 'Working',
     summary: session.summary,
     lastActivityAt: own.lastActivityAt,
     executions,
     todos,
+    pendingAccessRequests: (session.accessRequests ?? []).filter(
+      (request) => request.status === 'pending'
+    ),
     taskCounts: {
       total: session.taskCounts.total,
       completed: session.taskCounts.done,

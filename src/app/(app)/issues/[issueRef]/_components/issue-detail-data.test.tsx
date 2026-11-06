@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
+  traces: vi.fn(),
   listIssues: vi.fn(),
   listEvents: vi.fn(),
   listFields: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     issues: {
       retrieve: mocks.retrieve,
+      traces: mocks.traces,
       list: mocks.listIssues,
       events: { list: mocks.listEvents },
     },
@@ -165,9 +167,25 @@ beforeEach(() => {
   mocks.listFollowers.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listComments.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.getIssueVisibility.mockResolvedValue(null)
+  mocks.traces.mockResolvedValue({
+    data: {
+      object: 'projects.issue-traces',
+      entityLinks: [],
+      planLinks: [],
+      runs: [],
+      criteriaCount: 0,
+      docLinks: [],
+    },
+    error: null,
+  })
 })
 
 describe('IssueDetailData', () => {
+  it('loads workflow states for the Issue Team', async () => {
+    await renderDetail(makeIssue({ teamId: 'team_1' }))
+    expect(mocks.listStates).toHaveBeenCalledWith('org_1', { teamId: 'team_1' })
+  })
+
   it('shows Issue-linked documentation only with Projects read access', async () => {
     const restricted = await renderDetail(makeIssue())
     expect(mocks.documentsData).not.toHaveBeenCalled()

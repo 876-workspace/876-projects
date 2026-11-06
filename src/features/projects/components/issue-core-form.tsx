@@ -1,6 +1,6 @@
 'use client'
 
-import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
+import type { Issue, IssueTemplate, Project, WorkflowState } from '@876/projects/contracts'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -10,6 +10,7 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { IssueTemplatePicker } from './issue-template-picker.js'
 import {
   currentIssueRevision,
   offerPropertyUndo,
@@ -50,8 +51,23 @@ export function IssueCoreForm({
       ? new Date(issue.dueDate * 1000).toISOString().slice(0, 10)
       : ''
   )
+  const [templateId, setTemplateId] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  function applyTemplate(template: IssueTemplate | null) {
+    setTemplateId(template?.id ?? '')
+    const defaults = template?.definition.defaults
+    if (!defaults) return
+    // Prefill so the explicit values the form sends match the template.
+    if (defaults.description) setDescription(defaults.description)
+    if (defaults.priority) setPriority(defaults.priority)
+    if (defaults.stateKey && workflowStates.some((s) => s.key === defaults.stateKey))
+      setStatus(defaults.stateKey)
+    if (defaults.assigneeUserId) setAssignee(defaults.assigneeUserId)
+    if (defaults.projectId && projects.some((p) => p.id === defaults.projectId))
+      setProjectId(defaults.projectId)
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,7 +94,10 @@ export function IssueCoreForm({
             ...input,
             expectedRevision,
           })
-        : await issuesClient.create(input)
+        : await issuesClient.create({
+            ...input,
+            ...(templateId ? { templateId } : {}),
+          })
       if (result.error || !result.data) {
         setError(result.error?.message ?? 'The issue could not be saved.')
         return
@@ -127,6 +146,9 @@ export function IssueCoreForm({
           description={error}
         />
       ) : null}
+      {issue ? null : (
+        <IssueTemplatePicker value={templateId} onSelect={applyTemplate} />
+      )}
       <ProjectsFormRow label="Title" htmlFor="issue-title">
         <ProjectsInput
           id="issue-title"

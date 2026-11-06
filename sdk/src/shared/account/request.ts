@@ -1,6 +1,6 @@
-import { sendClientRequest } from '../core/client/index.js'
+import { sendClientRequest } from '../../http.js'
 import { collectDeviceSignal, encodeDeviceSignal } from './lib/device/index.js'
-import type { ClientHttpMethod } from '../core/client/index.js'
+import type { ClientHttpMethod } from '../../http.js'
 import type { z } from 'zod'
 
 import { createAuthError } from './errors.js'

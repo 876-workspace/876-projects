@@ -12,6 +12,10 @@ import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { LinearApiImportForm } from './linear-api-import-form.js'
+
+const LINEAR_API = 'linear-api'
+
 type Props = {
   sources: readonly string[]
 }
@@ -29,6 +33,7 @@ export function ImportUploadForm({ sources }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ClientAppError | null>(null)
+  const [selected, setSelected] = useState(sources[0] ?? 'csv')
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,6 +42,7 @@ export function ImportUploadForm({ sources }: Props) {
     const data = new FormData(form)
     const source = String(data.get('source') ?? '')
     const projectId = String(data.get('projectId') ?? '').trim()
+    const linearWorkspaceSlug = String(data.get('linearWorkspaceSlug') ?? '').trim()
     const input = form.querySelector<HTMLInputElement>('input[type="file"]')
     const file = input?.files?.[0]
     if (source === '' || !file) {
@@ -81,7 +87,9 @@ export function ImportUploadForm({ sources }: Props) {
         | 'jira-json'
         | 'trello-json'
         | 'asana-csv'
-        | 'zoho-csv',
+        | 'zoho-csv'
+        | 'linear-csv',
+      ...(linearWorkspaceSlug === '' ? {} : { linearWorkspaceSlug }),
       ...(projectId === '' ? {} : { projectId }),
       filename: file.name.slice(0, 255),
       content,
@@ -99,6 +107,36 @@ export function ImportUploadForm({ sources }: Props) {
     router.refresh()
   }
 
+  const sourceSelect = (
+    <div>
+      <ProjectsFieldLabel htmlFor="import-source">Source</ProjectsFieldLabel>
+      <ProjectsNativeSelect
+        id="import-source"
+        name="source"
+        value={selected}
+        onChange={(event) => {
+          setSelected(event.target.value)
+          setError(null)
+        }}
+      >
+        {sources.map((source) => (
+          <option key={source} value={source}>
+            {source}
+          </option>
+        ))}
+        <option value={LINEAR_API}>Linear (API)</option>
+      </ProjectsNativeSelect>
+    </div>
+  )
+
+  if (selected === LINEAR_API)
+    return (
+      <div className="flex flex-col gap-4">
+        {sourceSelect}
+        <LinearApiImportForm />
+      </div>
+    )
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
@@ -107,20 +145,7 @@ export function ImportUploadForm({ sources }: Props) {
           description={error.message}
         />
       ) : null}
-      <div>
-        <ProjectsFieldLabel htmlFor="import-source">Source</ProjectsFieldLabel>
-        <ProjectsNativeSelect
-          id="import-source"
-          name="source"
-          defaultValue={sources[0] ?? 'csv'}
-        >
-          {sources.map((source) => (
-            <option key={source} value={source}>
-              {source}
-            </option>
-          ))}
-        </ProjectsNativeSelect>
-      </div>
+      {sourceSelect}
       <div>
         <ProjectsFieldLabel htmlFor="import-project">
           Project ID (optional)
@@ -132,6 +157,19 @@ export function ImportUploadForm({ sources }: Props) {
           autoComplete="off"
         />
       </div>
+      {selected === 'linear-csv' ? (
+        <div>
+          <ProjectsFieldLabel htmlFor="import-linear-slug">
+            Linear workspace slug (optional)
+          </ProjectsFieldLabel>
+          <ProjectsInput
+            id="import-linear-slug"
+            name="linearWorkspaceSlug"
+            placeholder="acme, from linear.app/acme; links need it"
+            autoComplete="off"
+          />
+        </div>
+      ) : null}
       <div>
         <ProjectsFieldLabel htmlFor="import-file">
           File (5 MB or smaller)

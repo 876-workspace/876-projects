@@ -12,7 +12,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('gantt resource', () => {
   const resource = createGanttResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

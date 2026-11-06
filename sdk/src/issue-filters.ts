@@ -21,6 +21,7 @@ export const ISSUE_FILTER_FIELDS = [
   'team',
   'goal',
   'cycle',
+  'release',
   'type',
   'label',
   'estimate',
@@ -31,6 +32,8 @@ export const ISSUE_FILTER_FIELDS = [
   'blocked',
   'archived',
   'hasDevelopmentLink',
+  'agentActive',
+  'needsVerification',
 ] as const
 
 export type IssueFilterField = (typeof ISSUE_FILTER_FIELDS)[number]
@@ -103,6 +106,7 @@ export const ISSUE_FILTER_OPERATORS_BY_FIELD: Readonly<
   team: SELECT_OPERATORS,
   goal: SELECT_OPERATORS,
   cycle: SELECT_OPERATORS,
+  release: SELECT_OPERATORS,
   type: REQUIRED_SELECT_OPERATORS,
   label: SELECT_OPERATORS,
   estimate: NUMBER_OPERATORS,
@@ -113,6 +117,8 @@ export const ISSUE_FILTER_OPERATORS_BY_FIELD: Readonly<
   blocked: BOOLEAN_OPERATORS,
   archived: BOOLEAN_OPERATORS,
   hasDevelopmentLink: BOOLEAN_OPERATORS,
+  agentActive: BOOLEAN_OPERATORS,
+  needsVerification: BOOLEAN_OPERATORS,
 }
 
 export const ISSUE_FILTER_FIELD_LABELS: Readonly<
@@ -126,6 +132,7 @@ export const ISSUE_FILTER_FIELD_LABELS: Readonly<
   team: 'Team',
   goal: 'Goal',
   cycle: 'Cycle',
+  release: 'Release',
   type: 'Type',
   label: 'Label',
   estimate: 'Estimate',
@@ -136,6 +143,8 @@ export const ISSUE_FILTER_FIELD_LABELS: Readonly<
   blocked: 'Blocked',
   archived: 'Archived',
   hasDevelopmentLink: 'Development link',
+  agentActive: 'Agent active',
+  needsVerification: 'Needs verification',
 }
 
 export const ISSUE_FILTER_OPERATOR_LABELS: Readonly<
@@ -405,6 +414,9 @@ export type LegacyIssueFilterParams = {
   team?: string
   team_id?: string
   goalId?: string
+  cycleId?: string
+  releaseId?: string
+  release?: string | readonly string[]
   typeKey?: string
   parent?: string
   updated_since?: number | string
@@ -457,6 +469,10 @@ export function legacyParamsToFilter(
   push(selectCondition('priority', splitValues(params.priority)))
   push(selectCondition('team', splitValues(params.team ?? params.team_id)))
   push(selectCondition('goal', splitValues(params.goalId)))
+  push(selectCondition('cycle', splitValues(params.cycleId)))
+  push(
+    selectCondition('release', splitValues(params.releaseId ?? params.release))
+  )
   push(selectCondition('type', splitValues(params.typeKey)))
   push(selectCondition('label', splitValues(params.label)))
 

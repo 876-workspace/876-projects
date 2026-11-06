@@ -1,9 +1,12 @@
+import { delimitUntrustedExternal } from './external-work-items.js'
 import { reportContract, type BriefKind } from './brief-kind.js'
 
 export type BriefMarkdownIssue = {
   identifier: string
   title: string
   description: string | null
+  /** 'untrusted-external' when the text came from GitHub. */
+  descriptionProvenance?: string | null
 }
 
 export type BriefMarkdownRun = {
@@ -187,7 +190,11 @@ export function formatBrief(input: BriefInput): string {
     '',
     '## Context',
     '',
-    `- Issue: ${issue.identifier} — ${issue.title}`,
+    `- Issue: ${issue.identifier} — ${
+      issue.descriptionProvenance === 'untrusted-external'
+        ? delimitUntrustedExternal(issue.title)
+        : issue.title
+    }`,
     `- Run: ${run.number} (${run.status}, ${run.strategy})`,
     `- Base branch: ${display(run.baseBranch)}`,
     `- Working branch: ${display(run.workingBranch)}`,
@@ -198,7 +205,13 @@ export function formatBrief(input: BriefInput): string {
   ]
 
   if (issue.description) {
-    sections.push('', truncate(issue.description, LONG_FIELD_CAP))
+    const text = truncate(issue.description, LONG_FIELD_CAP)
+    sections.push(
+      '',
+      issue.descriptionProvenance === 'untrusted-external'
+        ? delimitUntrustedExternal(text)
+        : text
+    )
   }
 
   if (steps.length > 0) {
@@ -316,10 +329,12 @@ export function formatBrief(input: BriefInput): string {
     '',
     `- Expected report kind: ${focus?.kind ?? 'implementation'}.`,
     `- Required sections: ${reportContract(focus?.kind).requiredSections.join('; ')}.`,
-    ...(focus?.kind === 'research' ? [
-      '- Submit sources in artifactMetadata: { sources: [{ url, title, claim, verified: boolean }] }, with artifactType: "research-sources". Use HTTP(S) URLs and mark verification truthfully.',
-      '- Include an Unverified section even when empty and a recommendation. Zero sources are accepted and labeled unsourced.',
-    ] : []),
+    ...(focus?.kind === 'research'
+      ? [
+          '- Submit sources in artifactMetadata: { sources: [{ url, title, claim, verified: boolean }] }, with artifactType: "research-sources". Use HTTP(S) URLs and mark verification truthfully.',
+          '- Include an Unverified section even when empty and a recommendation. Zero sources are accepted and labeled unsourced.',
+        ]
+      : []),
     '- Submit the execution report with `reportMarkdown`, `reportSummary`, and `reportResult` (completed, partial, or failed).',
     '- A completed report must reference the verification checks above and every acceptance criterion.',
     ...(capabilities.length > 0

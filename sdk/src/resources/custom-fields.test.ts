@@ -15,7 +15,10 @@ import { testCredential } from '../test-credential.js'
 
 describe('custom fields resource', () => {
   const resource = createCustomFieldsResource(
-    buildRuntime({ credential: testCredential().credential })
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
   )
   const requestMock = vi.mocked(request)
 

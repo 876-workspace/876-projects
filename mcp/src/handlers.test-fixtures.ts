@@ -10,7 +10,7 @@ import type {
   WorkItemType,
 } from '@876/projects/contracts'
 import type { GoalDetail } from '@876/projects/contracts'
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import { vi } from 'vitest'
 
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
@@ -33,7 +33,7 @@ const fixtureCredential: ServiceCredential = {
 
 export function createClient() {
   const fetchMock = vi.fn<typeof globalThis.fetch>()
-  const client = create876ProjectsOperatorClient({
+  const client = createProjectsOperatorClient({
     baseUrl: 'http://localhost:4030',
     credential: fixtureCredential,
     fetch: (input, init) =>
@@ -106,8 +106,15 @@ export const mockProject: Project = {
   description: 'Console product',
   leadUserId: 'usr_lead',
   leadMembershipId: null,
+  priority: 'none',
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
   status: 'active',
   health: 'on-track',
+  updateCadence: 'off',
+  updateStale: false,
+  nextUpdateDue: null,
   startDate: 1788400000,
   targetDate: 1788500000,
   nextIssueNumber: 2,
@@ -188,6 +195,8 @@ export const mockLabel: Label = {
   name: 'bug',
   color: '#e11d48',
   description: 'Bug report',
+  parentId: null,
+  isGroup: false,
   createdAt: 1788400000,
   updatedAt: 1788400000,
 }

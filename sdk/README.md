@@ -35,6 +35,28 @@ Repository tooling uses the `projects-source` export condition. Build with
 `pnpm --filter @876/projects build`; `pnpm pack` runs this build automatically.
 The package license is AGPL-3.0-only. No dependency requires this workspace.
 
+## Publication verification
+
+Run the export-policy tests and verify an actual packed artifact before release:
+
+```bash
+pnpm --filter @876/projects exec vitest run src/publication.test.ts
+node scripts/verify-sdk-package.mjs
+```
+
+The verifier builds and packs only the SDK, inspects every export target, then
+installs the tarball into an isolated temporary consumer using the public npm
+registry for dependencies. It checks compiled ESM imports and the
+`projects-source` condition with a TypeScript-aware loader. It does not publish
+the package or run migrations.
+
+`public-exports.json` classifies every exported subpath. Runtime-neutral clients
+are separate from Node utilities. The folded `shared/*` contracts remain a
+transitional hosted surface until migration phase M6; their availability does
+not imply complete product decoupling. Wildcard source exports have an explicit
+file allowlist. Test files, private test helpers and fixture directories are
+excluded from the artifact; exported RichDoc example fixtures remain available.
+
 Contracts from the folded internal packages live under `src/shared/`;
 there are no provider implementations or web components in the SDK.
 See [development](../docs/development/README.md) for repository commands.

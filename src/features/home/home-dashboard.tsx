@@ -41,7 +41,7 @@ import type {
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
 const REPORTS_LIMIT = 6
-const pollInterval = () => 5000
+const pollInterval = () => 60_000
 
 type HomeSummary = { mine: number; open: number; dueSoon: number }
 export type HomeDashboardProps = {
@@ -285,8 +285,10 @@ function RecentReports({
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="text-fg text-small block truncate font-medium">
-                      {report.projectKey} · {report.issueIdentifier} · Run #
-                      {report.runNumber}
+                      {report.projectKey} · {report.issueIdentifier} · {report.title}
+                      {report.runNumber > 1
+                        ? ` · attempt ${report.runNumber}`
+                        : ''}
                     </span>
                     <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
                       {report.summary || report.title}

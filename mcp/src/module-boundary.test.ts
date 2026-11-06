@@ -24,7 +24,7 @@
  * is covered here.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { create876ProjectsOperatorClient } from '@876/projects/operator'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import {
   handleCustomModulesList,
@@ -33,6 +33,7 @@ import {
   handleRunsList,
 } from './handlers.js'
 import { handleGitHubIssueGet } from './github-tools.js'
+import { handleCodePullRequestGet } from './code-tools.js'
 
 const config: Config = {
   apiUrl: 'https://projects-api.test',
@@ -73,6 +74,11 @@ const families: Array<{
     handler: handleGitHubIssueGet as Handler,
     args: { issueId: 'ISS-1', externalLinkId: 'extwi_1' },
   },
+  {
+    name: 'code',
+    handler: handleCodePullRequestGet as Handler,
+    args: { issueId: 'ISS-1' },
+  },
   { name: 'custom-data', handler: handleCustomModulesList, args: {} },
 ]
 
@@ -89,7 +95,7 @@ function serviceFetch(status: number, code: string) {
 }
 
 function operatorClient(fetchImpl: ReturnType<typeof serviceFetch>) {
-  return create876ProjectsOperatorClient({
+  return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     credential: {
       headersFor: async () => ({ data: {}, error: null }),

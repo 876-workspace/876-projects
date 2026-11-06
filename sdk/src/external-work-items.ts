@@ -4,6 +4,10 @@ import type {
 } from './types/external-work-item.js'
 export * from './types/external-work-item.js'
 
+export function delimitUntrustedExternal(text: string): string {
+  return `<<<untrusted-external>>>\n${text}\n<<<end-untrusted-external>>>`
+}
+
 export function formatExternalTracking(
   items: readonly ExternalTrackingReference[]
 ): string {

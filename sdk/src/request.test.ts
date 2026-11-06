@@ -28,6 +28,46 @@ function conflictFetch() {
 const dataSchema = z.object({ id: z.string() })
 
 describe('client error envelopes', () => {
+  it('preserves every rich document issue', async () => {
+    const issues = [
+      {
+        code: 'richdoc/invalid',
+        message: 'First invalid block',
+        path: ['blocks', 0],
+        blockId: 'a',
+      },
+      {
+        code: 'richdoc/invalid',
+        message: 'Second invalid block',
+        path: ['blocks', 1],
+        blockId: 'b',
+      },
+    ]
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: {
+              code: 'projects/invalid-request',
+              message: 'Invalid request.',
+              details: { issues },
+            },
+          }),
+          { status: 400 }
+        )
+    )
+    const result = await request(
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
+      { method: 'PATCH', path: '/plans/plan_1' },
+      dataSchema
+    )
+    expect(result.error?.details).toEqual({ issues })
+  })
   it('identifies an absent API route without leaking query credentials', async () => {
     const fetch = vi.fn(
       async () =>
@@ -40,7 +80,11 @@ describe('client error envelopes', () => {
         )
     )
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'GET',
         path: '/delivery/harness-sessions/hses_1/authorization?token=private',
@@ -59,7 +103,11 @@ describe('client error envelopes', () => {
   it('preserves conflict details through the service request path', async () => {
     const fetch = conflictFetch()
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'PATCH',
         path: '/v1/organizations/org_1/projects/prj_1/plans/plan_1',
@@ -77,6 +125,7 @@ describe('client error envelopes', () => {
     const fetch = conflictFetch()
     const result = await integrationRequest(
       buildIntegrationRuntime({
+        baseUrl: 'http://localhost:4030',
         credential: testCredential().credential,
         fetch,
       }),
@@ -108,7 +157,11 @@ describe('client error envelopes', () => {
         )
     )
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       { method: 'POST', path: '/issues' },
       dataSchema
     )
@@ -130,7 +183,11 @@ describe('client error envelopes', () => {
       })
     })
     const result = await request(
-      buildRuntime({ credential: testCredential().credential, fetch }),
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch,
+      }),
       {
         method: 'GET',
         path: '/v1/organizations/org_1/projects/prj_1/docs/pages/nope',

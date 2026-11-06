@@ -11,7 +11,12 @@ import { createBudgetsResource } from './budgets.js'
 import { testCredential } from '../test-credential.js'
 
 describe('budgets resource', () => {
-  const resource = createBudgetsResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createBudgetsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

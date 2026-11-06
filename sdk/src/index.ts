@@ -2,8 +2,7 @@ export * from './types/agent-sessions.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
-export { create876ProjectsClient } from './client.js'
-export { create876ProjectsClient as createProjectsClient } from './client.js'
+export { createProjectsClient } from './client.js'
 export { createProjectsServiceCredential } from './service-credential.js'
 export type { ProjectsClient } from './client.js'
 export * from './delivery-provenance-types.js'
@@ -12,6 +11,13 @@ export type { IssueRunProjection } from './issue-delivery-projection.js'
 export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
+export * from './coordination.js'
+export * from './reactions.js'
+export * from './project-execution.js'
+export * from './project-reads.js'
+export * from './initiatives.js'
+export * from './resources/releases.js'
+export * from './types/software.js'
 export type {
   RunStatus,
   RunStrategy,
@@ -128,6 +134,8 @@ export {
   runDependencyListSchema,
   decisionSchema,
   decisionListSchema,
+  decisionInboxItemSchema,
+  decisionInboxListSchema,
   executionSchema,
   executionListSchema,
   verificationSchema,
@@ -180,6 +188,10 @@ export {
   reorderIssueResultSchema,
   issueDependencySchema,
   issueDependencyViewSchema,
+  projectDependencySchema,
+  projectDependencyListSchema,
+  projectDependencySummarySchema,
+  addProjectDependencyInputSchema,
   scheduleConstraintSchema,
   scheduleSuggestionSchema,
   GANTT_ZOOMS,
@@ -329,6 +341,9 @@ export {
   attachmentLinkListSchema,
   visibilityResultSchema,
   unfollowResultSchema,
+  subscriptionSchema,
+  notificationPreferencesSchema,
+  NOTIFICATION_KINDS,
   portalIssueSchema,
   portalIssueListSchema,
   portalGoalSchema,
@@ -426,11 +441,18 @@ export type {
   CreateRunDependencyInput,
   Decision,
   DecisionList,
+  DecisionInboxItem,
+  DecisionInboxList,
+  ListProjectDecisionsInput,
   CreateDecisionInput,
   UpdateDecisionInput,
   Execution,
   ExecutionList,
   CreateExecutionInput,
+  DispatchItem,
+  DispatchAttempt,
+  DispatchProfile,
+  DispatchSpec,
   UpdateExecutionInput,
   SubmitExecutionReportInput,
   Verification,
@@ -473,6 +495,10 @@ export type {
   IssueRelationList,
   IssueDependency,
   IssueDependencyView,
+  ProjectDependency,
+  ProjectDependencyList,
+  ProjectDependencySummary,
+  AddProjectDependencyInput,
   ScheduleConstraint,
   ScheduleSuggestion,
   GanttZoom,
@@ -684,6 +710,12 @@ export type {
   FollowInput,
   ListFollowersQuery,
   UnfollowInput,
+  Subscription,
+  SubscriptionSubject,
+  SubscriptionSubjectType,
+  NotificationKind,
+  NotificationPreferences,
+  UpdateNotificationPreferencesInput,
   ListActivityQuery,
   ListClientGrantsQuery,
   ListDiscussionsQuery,
@@ -743,8 +775,12 @@ export type {
   InstantiateTemplateInput,
   CloneProjectInput,
 } from './types.js'
+export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './plans.js'
+export * from './plan-phases.js'
+export * from './work-context.js'
+export { createProjectDependenciesResource } from './resources/project-dependencies.js'
 export * from './plan-artifacts.js'
 export * from './record-attachments.js'
 export * from './work-intake.js'

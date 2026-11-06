@@ -63,6 +63,7 @@ export function loadGrantScope(
  */
 const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
   'issue.comment.write': ['issueId'],
+  'issue.transition.assigned': ['issueId'],
   'issue.progress.write': ['runId'],
   'decision.propose': ['runId'],
   'documentation.propose': ['runId'],
@@ -144,7 +145,7 @@ export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
     config.profile === 'agent' ? 'orchestrator' : config.profile
   )
   if (!config.principal) return profileRole
-  if (profileRole === 'orchestrator') return 'worker'
+  if (profileRole === 'orchestrator') return config.principal.role
   return profileRole
 }
 
@@ -175,7 +176,19 @@ function checkPrincipal(
     return expiredCredentialError()
   if (
     principal.capabilities !== null &&
-    !principal.capabilities.includes(capability)
+    !principal.capabilities.includes(capability) &&
+    !(
+      capability === 'issue.read' && (principal.readIssueIds?.length ?? 0) > 0
+    ) &&
+    !(
+      capability === 'issue.transition.assigned' &&
+      principal.extraIssueGrants?.some(
+        (entry) => entry.capability === 'issue.transition'
+      )
+    ) &&
+    !principal.extraIssueGrants?.some(
+      (entry) => entry.capability === capability
+    )
   )
     return forbiddenError(
       `capability '${capability}' is outside the delegated subset`
@@ -236,6 +249,19 @@ export function requireWriteCapability(
   }
   const bound = checkBoundDimensions(capability, resource)
   if (bound) return bound
+  if (
+    resource?.issueId &&
+    config.principal?.extraIssueGrants?.some(
+      (entry) =>
+        entry.issueId === resource.issueId &&
+        (entry.capability === capability ||
+          (capability === 'issue.transition.assigned' &&
+            entry.capability === 'issue.transition'))
+    )
+  ) {
+    const decision = authorizeCapability({ role, capability })
+    return decision.allowed ? null : forbiddenError(decision.reason)
+  }
   const decision = authorizeCapability({
     role,
     capability,

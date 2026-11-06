@@ -8,6 +8,7 @@ import { useState } from 'react'
 
 import { Plus } from '@/components/ui/icons'
 import { issuesClient } from '@/lib/client'
+import { useOptimisticIssues } from '@/features/projects/issue-optimistic'
 import {
   ProjectsBoardCard,
   ProjectsBoardColumn,
@@ -58,7 +59,7 @@ function transitionMessage(code: string, message: string): string {
 }
 
 export function BoardDragBoard({
-  issues,
+  issues: serverIssues,
   states,
   issuesHref,
   userLabels = {},
@@ -68,6 +69,7 @@ export function BoardDragBoard({
   showEmptyGroups = true,
 }: Props) {
   const router = useRouter()
+  const issues = useOptimisticIssues(serverIssues)
   const visible = properties ? new Set(properties) : null
   const shows = (property: IssueDisplayProperty) =>
     visible

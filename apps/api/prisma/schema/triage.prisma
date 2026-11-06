@@ -1,0 +1,22 @@
+/// One row per Issue that entered a Team triage inbox. Snooze and resolution state live here, not on Issue.
+model IssueTriage {
+  issueId         String  @id @map("issue_id")
+  tenantId        String  @map("tenant_id")
+  teamId          String  @map("team_id")
+  /// api | mcp | integration | import | non-member
+  source          String
+  enteredAt       BigInt  @map("entered_at")
+  snoozedUntil    BigInt? @map("snoozed_until")
+  snoozedByUserId String? @map("snoozed_by_user_id")
+  wokenAt         BigInt? @map("woken_at")
+  resolvedAt      BigInt? @map("resolved_at")
+  /// accepted | declined | duplicate
+  resolution      String?
+
+  issue Issue @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, issueId])
+  @@index([tenantId, teamId, resolvedAt])
+  @@index([snoozedUntil, wokenAt])
+  @@map("projects_issue_triage")
+}

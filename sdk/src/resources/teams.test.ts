@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { create876ProjectsClient } from '../client.js'
-import { create876ProjectsSessionClient } from '../session.js'
+import { createProjectsClient } from '../client.js'
+import { createProjectsSessionClient } from '../session.js'
 import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
 
@@ -17,6 +17,10 @@ const team = {
   accessMode: 'open',
   nonMemberAccess: 'contribute',
   allowGuests: false,
+  triageEnabled: false,
+  triageApiEnabled: false,
+  triageOwnerUserId: null,
+  triageRotationUserIds: [],
   status: 'active',
   timezone: null,
   retiredAt: null,
@@ -35,7 +39,7 @@ describe('typed Teams resources', () => {
         url: '/teams',
       })
     )
-    const core = create876ProjectsClient({
+    const core = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -59,7 +63,7 @@ describe('typed Teams resources', () => {
   })
   it('session Team access carries only the user bearer when no actor option is provided', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(json(team))
-    const client = create876ProjectsSessionClient({
+    const client = createProjectsSessionClient({
       baseUrl: 'https://projects.example',
       accessToken: 'user-token',
       fetch: transport,
@@ -76,7 +80,7 @@ describe('typed Teams resources', () => {
     const transport = vi
       .fn<typeof fetch>()
       .mockResolvedValue(json({ membershipId: 'm2', role: 'owner' }))
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -108,7 +112,7 @@ describe('typed Teams resources', () => {
         { status: 503 }
       )
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -151,7 +155,7 @@ describe('typed Teams resources', () => {
         },
       })
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -184,7 +188,7 @@ describe('typed Teams resources', () => {
         removedMembershipCount: 0,
       })
     )
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
@@ -222,19 +226,41 @@ describe('typed Teams resources', () => {
       },
       inheritedConfigurations: { workflowConflicts: [], cycleConflicts: [] },
     }
-    const transport = vi.fn<typeof fetch>()
+    const transport = vi
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(json(preview))
       .mockResolvedValueOnce(json({ ...team, parentTeamId: 'parent1' }))
-    const client = create876ProjectsClient({
+    const client = createProjectsClient({
       baseUrl: 'https://projects.example',
       credential: testCredential().credential,
       fetch: transport,
     })
-    expect((await client.teams.hierarchy.previewParentChange('org1', 'team1', 'parent1', { actorMembershipId: 'm1' })).data).toEqual(preview)
-    expect(transport.mock.calls[0][0]).toBe('https://projects.example/v1/organizations/org1/teams/team1/parent-preview')
-    expect(transport.mock.calls[0][1]?.body).toBe(JSON.stringify({ parentTeamId: 'parent1' }))
-    const changed = await client.teams.hierarchy.changeParent('org1', 'team1', 'parent1', 12, { actorMembershipId: 'm1' })
+    expect(
+      (
+        await client.teams.hierarchy.previewParentChange(
+          'org1',
+          'team1',
+          'parent1',
+          { actorMembershipId: 'm1' }
+        )
+      ).data
+    ).toEqual(preview)
+    expect(transport.mock.calls[0][0]).toBe(
+      'https://projects.example/v1/organizations/org1/teams/team1/parent-preview'
+    )
+    expect(transport.mock.calls[0][1]?.body).toBe(
+      JSON.stringify({ parentTeamId: 'parent1' })
+    )
+    const changed = await client.teams.hierarchy.changeParent(
+      'org1',
+      'team1',
+      'parent1',
+      12,
+      { actorMembershipId: 'm1' }
+    )
     expect(changed.data?.parentTeamId).toBe('parent1')
-    expect(transport.mock.calls[1][1]?.body).toBe(JSON.stringify({ parentTeamId: 'parent1', expectedUpdatedAt: 12 }))
+    expect(transport.mock.calls[1][1]?.body).toBe(
+      JSON.stringify({ parentTeamId: 'parent1', expectedUpdatedAt: 12 })
+    )
   })
 })

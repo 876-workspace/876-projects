@@ -1,0 +1,218 @@
+model Issue {
+  teamId String? @map("team_id")
+  assigneeMembershipId String? @map("assignee_membership_id")
+  team Team? @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  identifierAliases IssueIdentifierAlias[]
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  projectId      String? @map("project_id")
+  number         Int
+  identifier     String                        // "CONSOLE-12"
+  title          String
+  description    String?
+  summary        String? // Human-facing plain-text overview (≤ 280 chars for new writes, no markdown)
+  status         String  @default("todo")      // backlog|todo|in-progress|in-review|done|canceled
+  workflowStateId String  @map("workflow_state_id")
+  typeKey        String  @default("task") @map("type_key")
+  workItemTypeId String? @map("work_item_type_id")
+  workKind       String? @map("work_kind")
+  goalId    String? @map("goal_id")
+  taskListId     String? @map("task_list_id")
+  cycleId        String? @map("cycle_id")
+  releaseId      String? @map("release_id")
+  priority       String  @default("none")      // none|low|medium|high|urgent
+  assigneeUserId String? @map("assignee_user_id")
+  creatorUserId  String? @map("creator_user_id")
+  parentIssueId  String? @map("parent_issue_id")
+  estimate       Int?
+  dueDate        BigInt? @map("due_date")
+  plannedStartDate BigInt? @map("planned_start_date")
+  plannedFinishDate BigInt? @map("planned_finish_date")
+  plannedDurationMinutes Int? @map("planned_duration_minutes")
+  position       Int     @default(0)
+  revision       Int     @default(0)
+  clientVisible  Boolean @default(false) @map("client_visible")
+  startedAt      BigInt? @map("started_at")
+  completedAt    BigInt? @map("completed_at")
+  canceledAt     BigInt? @map("canceled_at")
+  archivedAt     BigInt? @map("archived_at")
+  creatorActorType String @default("system") @map("creator_actor_type")
+  creatorActorId String? @map("creator_actor_id")
+  /// Origin of the description text: "untrusted-external" for GitHub-originated text; null when written locally.
+  descriptionProvenance String? @map("description_provenance")
+  templateId String? @map("template_id")
+  templateVersion Int? @map("template_version")
+  deletedAt      BigInt? @map("deleted_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project?     @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  parent   Issue?       @relation("IssueSubIssues", fields: [parentIssueId], references: [id], onDelete: SetNull)
+  children Issue[]      @relation("IssueSubIssues")
+  labels   IssueLabel[]
+  comments Comment[]
+  assignedExecutions Execution[] @relation("ExecutionAssignedIssue")
+  discussionLinks DiscussionIssueLink[]
+  events   IssueEvent[]
+  workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  workItemType WorkItemType? @relation(fields: [workItemTypeId], references: [id], onDelete: Restrict)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
+  cycle Cycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  release Release? @relation(fields: [releaseId, tenantId, projectId], references: [id, tenantId, projectId], onDelete: SetNull)
+  customFieldValues CustomFieldValue[]
+  sourceRelations IssueRelation[] @relation("IssueRelationSource")
+  targetRelations IssueRelation[] @relation("IssueRelationTarget")
+  predecessorLinks IssueDependency[] @relation("IssueDependencyPredecessor")
+  successorLinks IssueDependency[] @relation("IssueDependencySuccessor")
+  baselineItems ProjectBaselineItem[]
+  projectEventLinks ProjectEventLink[]
+  timeEntries TimeEntry[]
+  developmentLinks WorkItemDevelopmentLink[]
+  runs Run[]
+  runTasks RunTask[]
+  planPhaseLinks PlanPhaseIssue[]
+  phaseNotes PhaseNote[]
+  acceptanceCriteria IssueAcceptanceCriterion[]
+  sections           IssueSection[]
+  triage             IssueTriage?
+
+  externalWorkItems    ExternalWorkItemLink[]
+  externalPublications ExternalPublication[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, identifier])
+  // Number belongs to the original prefix, even after a move.
+  @@unique([id, tenantId])
+  @@index([tenantId, archivedAt, updatedAt])
+  @@index([projectId, archivedAt, updatedAt])
+  @@index([assigneeUserId, archivedAt, updatedAt])
+  @@index([workflowStateId, archivedAt])
+  @@index([creatorUserId, archivedAt])
+  @@index([tenantId, teamId, status])
+  @@index([tenantId, status])
+  @@index([tenantId, assigneeUserId])
+  @@index([tenantId, updatedAt])
+  @@index([projectId, status])
+  @@index([tenantId, goalId])
+  @@index([tenantId, taskListId])
+  @@index([tenantId, releaseId])
+  @@index([projectId, taskListId])
+  @@map("projects_issues")
+}
+
+model Comment {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  issueId              String  @map("issue_id")
+  authorUserId         String? @map("author_user_id")
+  actorType            String? @map("actor_type")
+  actorId              String? @map("actor_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  clientVisible        Boolean @default(false) @map("client_visible")
+  /// Historical author and timestamp of a comment imported from another tool; the row is never authored by a 876 user.
+  importAttribution    Json?   @map("import_attribution")
+  deletedAt            BigInt? @map("deleted_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  externalCommentLinks ExternalCommentLink[]
+
+  @@index([issueId, createdAt])
+  @@map("projects_comments")
+}
+
+model IssueEvent {
+  ordinal     BigInt @unique @default(autoincrement())
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  issueId     String  @map("issue_id")
+  actorUserId String? @map("actor_user_id")
+  actorType   String @default("system") @map("actor_type")
+  actorId     String? @map("actor_id")
+  type        String
+  fromValue   String? @map("from_value")
+  toValue     String? @map("to_value")
+  metadata    Json?
+  createdAt   BigInt  @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
+  @@map("projects_issue_events")
+}
+
+model IssueRelation {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  sourceIssueId String  @map("source_issue_id")
+  targetIssueId String  @map("target_issue_id")
+  type          String // relates-to|duplicates|blocks
+  directed      Boolean @default(false)
+  createdBy     String? @map("created_by")
+  createdAt     BigInt  @map("created_at")
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sourceIssue Issue  @relation("IssueRelationSource", fields: [sourceIssueId], references: [id], onDelete: Cascade)
+  targetIssue Issue  @relation("IssueRelationTarget", fields: [targetIssueId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, sourceIssueId, targetIssueId, type], map: "projects_issue_relations_unique")
+  @@index([sourceIssueId])
+  @@index([targetIssueId])
+  @@map("projects_issue_relations")
+}
+
+model IssueDependency {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  predecessorIssueId String  @map("predecessor_issue_id")
+  successorIssueId   String  @map("successor_issue_id")
+  type               String  @default("finish-to-start") // finish-to-start|start-to-start|finish-to-finish|start-to-finish
+  lagMinutes         Int     @default(0) @map("lag_minutes")
+  createdBy          String? @map("created_by")
+  createdAt          BigInt  @map("created_at")
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  predecessor Issue  @relation("IssueDependencyPredecessor", fields: [predecessorIssueId], references: [id], onDelete: Cascade)
+  successor   Issue  @relation("IssueDependencySuccessor", fields: [successorIssueId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, predecessorIssueId, successorIssueId], map: "projects_issue_dependencies_unique")
+  @@index([predecessorIssueId])
+  @@index([successorIssueId])
+  @@map("projects_issue_dependencies")
+}
+
+// Content sections that break the description out into named, ordered blocks.
+// kind values: context|scope|compatibility|appendix|questions|decision-log|other
+// origin values: manual|agent|backfill
+model IssueSection {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  issueId           String  @map("issue_id")
+  kind              String // context|scope|compatibility|appendix|questions|decision-log|other
+  title             String
+  bodyMarkdown      String  @map("body_markdown")
+  position          Int     @default(0)
+  revision          Int     @default(1)
+  origin            String  @default("manual") // manual|agent|backfill
+  clientVisible     Boolean @default(false) @map("client_visible")
+  authorUserId      String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  deletedAt         BigInt? @map("deleted_at")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant          Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue           Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorExecution Execution? @relation("IssueSectionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, issueId, position])
+  @@map("projects_issue_sections")
+}

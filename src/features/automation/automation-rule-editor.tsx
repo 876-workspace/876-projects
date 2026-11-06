@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/components/button'
 import { Checkbox } from '@/components/ui/components/checkbox'
 import { Input } from '@/components/ui/components/input'
 import { Label } from '@/components/ui/components/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/components/native-select'
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/components/native-select'
 
 import { ACTION_LABELS, TRIGGER_LABELS } from './labels.js'
 import type {
@@ -46,6 +49,14 @@ const CONDITION_OPS = [
 const ACTION_TYPES = Object.keys(ACTION_LABELS) as AutomationActionType[]
 
 const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
+  'no-action': [],
+  'assign-github-actor': [
+    {
+      key: 'overwrite',
+      label: 'Overwrite existing assignee',
+      kind: 'checkbox',
+    },
+  ],
   'set-field': [
     { key: 'fieldKey', label: 'Field key', kind: 'text' },
     { key: 'value', label: 'Value', kind: 'text' },
@@ -106,7 +117,8 @@ function actionToDraft(action: AutomationAction): ActionDraft {
 function defaultParams(type: AutomationActionType): ActionDraft['params'] {
   const params: Record<string, string | number | boolean | null> = {}
   for (const spec of ACTION_PARAM_SPECS[type]) {
-    params[spec.key] = spec.kind === 'number' ? 0 : ''
+    params[spec.key] =
+      spec.kind === 'number' ? 0 : spec.kind === 'checkbox' ? false : ''
   }
   return params
 }
@@ -186,17 +198,13 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
   function changeActionType(index: number, type: AutomationActionType) {
     setActions((current) =>
       current.map((action, position) =>
-        position === index
-          ? { type, params: defaultParams(type) }
-          : action
+        position === index ? { type, params: defaultParams(type) } : action
       )
     )
   }
 
   function removeAction(index: number) {
-    setActions((current) =>
-      current.filter((_, position) => position !== index)
-    )
+    setActions((current) => current.filter((_, position) => position !== index))
   }
 
   return (
@@ -426,7 +434,9 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
                         aria-label={`Action ${index + 1} ${spec.label}`}
                         className="w-32"
                         inputMode="numeric"
-                        value={raw === null || raw === undefined ? '' : String(raw)}
+                        value={
+                          raw === null || raw === undefined ? '' : String(raw)
+                        }
                         onChange={(event) => {
                           const text = event.target.value
                           if (text === '') {
@@ -453,7 +463,9 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
                       id={domId('action', String(index), spec.key)}
                       aria-label={`Action ${index + 1} ${spec.label}`}
                       placeholder={spec.placeholder}
-                      value={raw === null || raw === undefined ? '' : String(raw)}
+                      value={
+                        raw === null || raw === undefined ? '' : String(raw)
+                      }
                       onChange={(event) =>
                         updateActionParam(index, spec.key, event.target.value)
                       }
@@ -474,9 +486,7 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
 
       {showsWebhookSecret ? (
         <div className="max-w-md">
-          <Label htmlFor="automation-rule-webhook-secret">
-            Webhook secret
-          </Label>
+          <Label htmlFor="automation-rule-webhook-secret">Webhook secret</Label>
           <Input
             id="automation-rule-webhook-secret"
             name="webhookSecret"

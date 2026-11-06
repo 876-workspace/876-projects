@@ -104,12 +104,12 @@ export function delegationCard(): GuidanceCard {
   return {
     id: 'delegation',
     text: [
-      'Each worker binds native identity and admission.',
       'Parent presence, credentials and todo state are never inherited as proof.',
-      'Plans hold delivery, RunSteps phases, Briefs worker scope. Issues stay product-level.',
-      'Launch eight76 agent run --run --parent-execution --issue --brief. Workers read brief_context; retries use successor Briefs with continuationReason.',
-      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end.',
-      'Reports attach to Executions and Runs, never new Issues.',
+      'Plans hold delivery; RunSteps phases; Briefs worker scope.',
+      'Launch and continuation details: guidance_get("projects/workflows"). Workers read brief_context.',
+      'The orchestrator owns git and reviews delegated diffs; workers report findings, and comment only on questions for people.',
+      'On access denial, request access and continue independent work.',
+      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Reports attach to Executions and Runs.',
     ].join('\n'),
   }
 }

@@ -2,7 +2,7 @@ import {
   NETWORK_OFFLINE_ERROR,
   sendClientRequest,
   type ClientRequestInit,
-} from './shared/core/client/index.js'
+} from './http.js'
 import { z } from 'zod'
 
 import { credentialHeaders } from './credential-headers.js'
@@ -50,6 +50,31 @@ function projectsClientError(
   }
 }
 
+/**
+ * Keeps the `projects/not-configured` code but names the sanitized cause.
+ * Only the registered credential code and the credential's own cause string
+ * are surfaced; no key, token, header or response body is ever included.
+ */
+function credentialFailure(
+  error: { code: string; details?: unknown } | null
+): ClientError {
+  const base = projectsClientError('projects/not-configured')
+  if (!error) return base
+  const cause =
+    typeof error.details === 'object' &&
+    error.details !== null &&
+    'cause' in error.details &&
+    typeof error.details.cause === 'string'
+      ? error.details.cause
+      : undefined
+  const reason = cause ? `${error.code}: ${cause}` : error.code
+  return {
+    ...base,
+    message: `${base.message} Credential failure: ${reason}.`,
+    details: { credentialError: error.code, ...(cause ? { cause } : {}) },
+  }
+}
+
 function agentSessionHeader(runtime: Runtime): Record<string, string> {
   const id =
     typeof runtime.agentSessionId === 'function'
@@ -63,9 +88,32 @@ export async function request<T>(
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  const credential = await credentialHeaders(runtime)
-  if (!credential || credential.error)
-    return { data: null, error: projectsClientError('projects/not-configured') }
+  return requestInternal(runtime, init, dataSchema, true)
+}
+
+/** For bearer claims exchanged at an explicitly public endpoint. */
+export async function requestPublic<T>(
+  runtime: Runtime,
+  init: ClientRequestInit,
+  dataSchema: z.ZodType<T>
+): Promise<Result<T>> {
+  return requestInternal(runtime, init, dataSchema, false)
+}
+
+async function requestInternal<T>(
+  runtime: Runtime,
+  init: ClientRequestInit,
+  dataSchema: z.ZodType<T>,
+  authenticated: boolean
+): Promise<Result<T>> {
+  const credential = authenticated
+    ? await credentialHeaders(runtime)
+    : { data: {}, error: null }
+  if (!credential || credential.error !== null)
+    return {
+      data: null,
+      error: credentialFailure(credential ? credential.error : null),
+    }
 
   const response = await sendClientRequest(
     { baseUrl: runtime.baseUrl, fetch: runtime.fetch },

@@ -3,12 +3,33 @@ import {
   projectIdentityBackfillResultSchema,
   type ProjectIdentityBackfillInput,
 } from '../project-identity.js'
+import {
+  projectProgressDrilldownSchema,
+  projectProgressHistorySchema,
+  projectProgressSchema,
+  type ProgressDimension,
+} from '../project-progress.js'
+import {
+  projectRunsRollupSchema,
+  projectVerificationRollupSchema,
+  type ProjectRunsRollupQuery,
+} from '../project-execution.js'
+import {
+  docsPageProvenanceSchema,
+  projectActivityUnionSchema,
+  projectDocsReadinessSchema,
+  projectPortfolioSchema,
+  type ProjectActivityUnionQuery,
+  type ProjectPortfolioQuery,
+} from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
   deletedSchema,
   projectListSchema,
   projectMemberListSchema,
+  projectLabelListSchema,
   projectMemberSchema,
+  projectOverviewSchema,
   projectSchema,
   projectTemplateSchema,
   type AddProjectMemberInput,
@@ -16,6 +37,7 @@ import {
   type CreateProjectInput,
   type ListProjectsQuery,
   type RequestOptions,
+  type SetProjectLabelsInput,
   type SaveAsTemplateInput,
   type UpdateProjectInput,
 } from '../types.js'
@@ -170,6 +192,213 @@ export function createProjectsResource(runtime: Runtime) {
         },
         projectTemplateSchema
       )
+    },
+    overview(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/overview`,
+          signal: options.signal,
+        },
+        projectOverviewSchema
+      )
+    },
+    portfolio(
+      organizationId: string,
+      query: ProjectPortfolioQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.filters) search.set('filters', JSON.stringify(query.filters))
+      if (query.cursor) search.set('cursor', query.cursor)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/portfolio${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectPortfolioSchema
+      )
+    },
+    activityUnion(
+      organizationId: string,
+      projectId: string,
+      query: ProjectActivityUnionQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (typeof query.limit === 'number')
+        search.set('limit', String(query.limit))
+      if (query.cursor) search.set('cursor', query.cursor)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/activity-union${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectActivityUnionSchema
+      )
+    },
+    docsReadiness(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/docs-readiness`,
+          signal: options.signal,
+        },
+        projectDocsReadinessSchema
+      )
+    },
+    docsPageProvenance(
+      organizationId: string,
+      projectId: string,
+      pageId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/docs-provenance/${encodeURIComponent(pageId)}`,
+          signal: options.signal,
+        },
+        docsPageProvenanceSchema
+      )
+    },
+    runs(
+      organizationId: string,
+      projectId: string,
+      query: ProjectRunsRollupQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.team) search.set('team', query.team)
+      if (query.issue) search.set('issue', query.issue)
+      if (query.agent) search.set('agent', query.agent)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/runs${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        projectRunsRollupSchema
+      )
+    },
+    verification(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/${encodeURIComponent(projectId)}/verification`,
+          signal: options.signal,
+        },
+        projectVerificationRollupSchema
+      )
+    },
+    progress: {
+      get(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress`,
+            signal: options.signal,
+          },
+          projectProgressSchema
+        )
+      },
+      drilldown(
+        organizationId: string,
+        projectId: string,
+        dimension: ProgressDimension,
+        query: { bucket?: string; limit?: number } & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.bucket) search.set('bucket', query.bucket)
+        if (typeof query.limit === 'number')
+          search.set('limit', String(query.limit))
+        const qs = search.toString()
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress/${dimension}${qs ? `?${qs}` : ''}`,
+            signal: query.signal,
+          },
+          projectProgressDrilldownSchema
+        )
+      },
+      history(
+        organizationId: string,
+        projectId: string,
+        query: { days?: number } & RequestOptions = {}
+      ) {
+        const qs = typeof query.days === 'number' ? `?days=${query.days}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/progress/history${qs}`,
+            signal: query.signal,
+          },
+          projectProgressHistorySchema
+        )
+      },
+    },
+    labels: {
+      list(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/labels`,
+            signal: options.signal,
+          },
+          projectLabelListSchema
+        )
+      },
+      set(
+        organizationId: string,
+        projectId: string,
+        input: SetProjectLabelsInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${root(organizationId)}/${encodeURIComponent(projectId)}/labels`,
+            body: input,
+            signal: options.signal,
+          },
+          projectLabelListSchema
+        )
+      },
     },
     members: {
       list(

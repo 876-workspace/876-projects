@@ -16,9 +16,10 @@ import {
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
-import { navConfig } from '@/components/shell/nav-config'
+import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
+import { isLocalIdentity } from '@/lib/configuration'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
@@ -90,12 +91,26 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     notificationCount = 0
   }
 
+  let triageCount: number | null = null
+  let triageTeams: Array<{ id: string; name: string }> = []
+  try {
+    const { getTriageTeams } = await import('@/lib/triage/summary')
+    const { teams } = await getTriageTeams(orgId, userId)
+    triageTeams = teams.map(({ id, name }) => ({ id, name }))
+    if (teams.length > 0)
+      triageCount = teams.reduce((total, team) => total + team.count, 0)
+  } catch {
+    triageCount = null
+  }
+
   return (
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
       currentOrg={currentOrg}
       orgs={orgs}
-      apps={buildAppsDirectory({ current: 'projects' })}
+      apps={
+        isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
+      }
       uiFeatures={uiFeatures}
       navigation={
         access.status === 'ok'
@@ -106,6 +121,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           : []
       }
       notificationCount={notificationCount}
+      triageCount={triageCount}
+      triageTeams={triageTeams}
       orgId={orgId}
       userId={userId}
       canCreateIssue={

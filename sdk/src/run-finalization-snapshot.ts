@@ -58,6 +58,7 @@ const finalizationResponseV1Schema = z.object({
       issueLifecycleReason: z.string().nullable(),
       previousIssueState: z.string().nullable(),
       finalIssueState: z.string().nullable(),
+      warnings: z.array(z.string()).optional(),
     })
     .optional(),
   lifecycleCapabilities: z

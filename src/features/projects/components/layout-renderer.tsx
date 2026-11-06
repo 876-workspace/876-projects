@@ -42,6 +42,9 @@ export type ProjectsLayoutRendererProps = {
   fields: ProjectsLayoutFieldDescriptor[]
   /** Values the fields start with, keyed by layout field key. */
   values?: LayoutValues
+  /** Values controlled by the parent, keyed by layout field key. */
+  controlledValues?: LayoutValues
+  onValueChange?: (fieldKey: string, value: string | string[] | null) => void
   /** Prepended to every submitted name, so one form can host several renderers. */
   namePrefix?: string
 }
@@ -73,17 +76,21 @@ export function ProjectsLayoutRenderer({
   layout,
   fields,
   values,
+  controlledValues,
+  onValueChange,
   namePrefix = '',
 }: ProjectsLayoutRendererProps) {
   const [currentValues, setCurrentValues] = useState<LayoutValues>(() => ({
     ...values,
   }))
 
-  const states = evaluateLayoutRules(layout, currentValues)
+  const effectiveValues = { ...currentValues, ...controlledValues }
+  const states = evaluateLayoutRules(layout, effectiveValues)
   const descriptors = new Map(fields.map((field) => [field.fieldKey, field]))
 
   function setValue(fieldKey: string, value: string | string[] | null) {
     setCurrentValues((current) => ({ ...current, [fieldKey]: value }))
+    onValueChange?.(fieldKey, value)
   }
 
   function renderControl(
@@ -92,7 +99,7 @@ export function ProjectsLayoutRenderer({
   ) {
     const id = fieldId(namePrefix, descriptor.fieldKey)
     const name = `${namePrefix}${descriptor.fieldKey}`
-    const value = currentValues[descriptor.fieldKey]
+    const value = effectiveValues[descriptor.fieldKey]
 
     switch (descriptor.control.kind) {
       case 'textarea':

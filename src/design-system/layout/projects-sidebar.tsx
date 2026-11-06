@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 import { cn } from '../../lib/utils.js'
 import {
@@ -14,9 +14,18 @@ import {
   PanelLeftIcon,
   Sun,
 } from '@/components/ui/icons'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '@/components/ui/components/dropdown-menu'
 import { useTheme } from '@/components/ui/components/theme'
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
+import { issuesClient } from '@/lib/client'
+import type { ProjectsCommandItem } from '@/design-system/overlays/projects-command-menu'
+import {
+  navigationShortcut,
+  shortcutLabel,
+} from '@/features/projects/shortcuts/registry'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 
@@ -56,6 +65,18 @@ function unreadLabel(count: number): string {
   return count > 0 ? `Notifications, ${count} unread` : 'Notifications'
 }
 
+async function searchIssueItems(
+  query: string,
+  signal: AbortSignal
+): Promise<ProjectsCommandItem[]> {
+  const result = await issuesClient.search({ q: query }, signal)
+  return (result.data?.results ?? []).slice(0, 8).map((issue) => ({
+    group: 'Issues',
+    title: `${issue.identifier} ${issue.title}`,
+    href: `/issues/${encodeURIComponent(issue.identifier)}`,
+  }))
+}
+
 function displayCount(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
@@ -67,10 +88,12 @@ export function ProjectsSidebar({
   orgs,
   uiFeatures,
   notificationCount = 0,
+  triageCount = null,
   searchNavigation,
   createActions,
   quickCreateEnabled = false,
   defaultCollapsed = false,
+  headerActions,
 }: {
   navigation: NavGroupDefinition[]
   user: { name: string; email: string; avatar: string | null }
@@ -78,10 +101,13 @@ export function ProjectsSidebar({
   orgs: OrgSwitcherOrg[]
   uiFeatures: ProjectsUiFeatures
   notificationCount?: number
+  /** Items awaiting triage across the user's Teams; null hides the Triage link. */
+  triageCount?: number | null
   searchNavigation: Array<{ title: string; href: string }>
   createActions: CreateAction[]
   quickCreateEnabled?: boolean
   defaultCollapsed?: boolean
+  headerActions?: ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -121,6 +147,7 @@ export function ProjectsSidebar({
       group: 'Navigation',
       title: item.title,
       href: item.href,
+      shortcut: navigationShortcut(item.href),
       keywords: [item.title.toLowerCase()],
     })),
     ...createActions.map((action) => ({
@@ -134,6 +161,7 @@ export function ProjectsSidebar({
           {
             group: 'Actions',
             title: 'New issue quickly',
+            shortcut: shortcutLabel('create-issue'),
             onSelect: () => openQuickCreateIssue(),
             keywords: ['create', 'add', 'new', 'issue', 'quick'],
           },
@@ -183,11 +211,13 @@ export function ProjectsSidebar({
         </button>
       </div>
 
+      {!collapsed ? headerActions : null}
       {!collapsed && uiFeatures.searchBar ? (
         <div className="mt-4">
           <ProjectsCommandMenu
             items={searchItems}
             onNavigate={(href) => router.push(href)}
+            onSearch={searchIssueItems}
             placeholder="Search"
           />
         </div>
@@ -251,6 +281,29 @@ export function ProjectsSidebar({
           collapsed && 'items-center'
         )}
       >
+        {triageCount !== null ? (
+          <Link
+            href="/triage"
+            aria-label={triageCount > 0 ? `Triage, ${triageCount} waiting` : 'Triage'}
+            title={collapsed ? 'Triage' : undefined}
+            aria-current={
+              isActiveProjectsPath(pathname, '/triage') ? 'page' : undefined
+            }
+            className="projects-nav-item focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+          >
+            <ArrowDownFromLine aria-hidden="true" />
+            {!collapsed ? (
+              <>
+                <span className="min-w-0 flex-1 truncate">Triage</span>
+                {triageCount > 0 ? (
+                  <span data-slot="triage-badge" className="projects-nav-badge">
+                    {displayCount(triageCount)}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+          </Link>
+        ) : null}
         <Link
           href="/notifications"
           aria-label={unreadLabel(notificationCount)}

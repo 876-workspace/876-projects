@@ -8,6 +8,8 @@ import {
   type RichDocMarkdownOptions,
 } from './markdown-contracts.js'
 import { parseRichText, unescapeMarkdown } from './markdown-inline.js'
+import { exhibitCatalog } from '../exhibits/catalog.js'
+import { richDocExhibitDataSchema } from './schema.js'
 
 type IdFactory = () => string
 
@@ -17,6 +19,13 @@ interface BlockContext {
   losses: RichDocLoss[]
   definitions: ReadonlyMap<string, { href: string; title?: string }>
   createId: IdFactory
+  sourceIssues?: SourceCompileIssue[]
+}
+
+export interface SourceCompileIssue {
+  line: number
+  fenceId: string
+  message: string
 }
 
 const FENCE_PATTERN = /^(\s{0,3})(`{3,}|~{3,})\s*([^~\s][^\n]*)?\s*$/
@@ -396,6 +405,67 @@ function parseFenceAt(
       line: start + 1,
     })
   }
+  const exhibit = /^exhibit\s+(\S+)$/.exec(info)
+  if (ctx.sourceIssues && exhibit) {
+    const fenceId = exhibit[1] as string
+    const definition = Object.hasOwn(exhibitCatalog, fenceId)
+      ? exhibitCatalog[fenceId]
+      : undefined
+    const issue = (message: string) =>
+      ctx.sourceIssues?.push({ line: start + 1, fenceId, message })
+    if (!definition) {
+      issue(`Unknown exhibit or block: ${fenceId}.`)
+      return { block: null, next: index }
+    }
+    let value: unknown
+    try {
+      value = JSON.parse(body.join('\n'))
+    } catch {
+      issue('Invalid JSON.')
+      return { block: null, next: index }
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      issue('Expected a JSON object.')
+      return { block: null, next: index }
+    }
+    const { $caption, $evidence, $width, ...data } = value as Record<
+      string,
+      unknown
+    >
+    const parsed = definition.schema.safeParse(data)
+    if (!parsed.success) {
+      for (const problem of parsed.error.issues)
+        issue(`${problem.path.join('.')}: ${problem.message}`)
+      return { block: null, next: index }
+    }
+    const blockData =
+      definition.carrier === 'exhibit'
+        ? {
+            exhibit: fenceId,
+            version: definition.version,
+            data: parsed.data,
+            ...($caption !== undefined ? { caption: $caption } : {}),
+            ...($evidence !== undefined ? { evidence: $evidence } : {}),
+            ...($width !== undefined ? { width: $width } : {}),
+          }
+        : data
+    if (definition.carrier === 'exhibit') {
+      const envelope = richDocExhibitDataSchema.safeParse(blockData)
+      if (!envelope.success) {
+        for (const problem of envelope.error.issues)
+          issue(`${problem.path.join('.')}: ${problem.message}`)
+        return { block: null, next: index }
+      }
+    }
+    return {
+      block: makeBlock(
+        ctx,
+        definition.carrier === 'exhibit' ? 'exhibit' : fenceId,
+        blockData
+      ),
+      next: index,
+    }
+  }
   const [language, ...filenameParts] = info.split(':')
   const filename =
     filenameParts.length > 0 ? filenameParts.join(':').trim() : undefined
@@ -566,13 +636,14 @@ function skipHtmlBlock(
  */
 export function importMarkdown(
   markdown: string,
-  options: RichDocMarkdownOptions = {}
+  options: RichDocMarkdownOptions = {},
+  sourceIssues?: SourceCompileIssue[]
 ): RichDocImportResult {
   const createId = options.createId ?? createRichDocBlockId
   const losses: RichDocLoss[] = []
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
   const definitions = collectDefinitions(lines)
-  const ctx: BlockContext = { losses, definitions, createId }
+  const ctx: BlockContext = { losses, definitions, createId, sourceIssues }
   const blocks: RichDocBlock[] = []
   let index = 0
 
@@ -852,4 +923,13 @@ export function importMarkdown(
     doc: { schema: '876.richdoc', version: 1, blocks } as RichDoc,
     losses,
   }
+}
+
+export function compilePlanSource(
+  markdown: string,
+  options: RichDocMarkdownOptions = {}
+) {
+  const issues: SourceCompileIssue[] = []
+  const result = importMarkdown(markdown, options, issues)
+  return { ...result, issues }
 }

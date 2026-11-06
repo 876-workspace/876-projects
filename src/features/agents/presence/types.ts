@@ -1,3 +1,4 @@
+import type { StoredEndReason } from '@876/projects/agent-end-reason'
 import type { Run, RunMilestone, RunStep } from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
@@ -33,12 +34,42 @@ export type PresenceExecution = {
   modelIconKey: string | null
   /** Assignment: the session title, never a raw id. */
   title: string
+  /** Stable descriptive name; `title` follows the active task while live. */
+  stableTitle?: string
+  /** One or two sentences on what this agent did or is doing. */
+  summary?: string | null
   todos: PresenceTodo[]
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
+  outcome?: string | null
+  /** Why it ended, when the supervisor or worker recorded it. */
+  endReason?: { reason: StoredEndReason; detail: string | null } | null
+  changedPathCount?: number
+  /** Execution id of a newer attempt on the same Issue, if any. */
+  supersededBy?: string | null
+  /** Issue this worker serves, for grouping attempts. */
+  issueId?: string | null
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+  } | null
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null
+  /** Latest sanitized "doing now" signal; absent when the harness reports none. */
+  activity?: {
+    text: string
+    kind: string
+    at: number
+    title: string | null
+  } | null
+  /** Working stage while the agent is open; null once ended. */
+  stage?: PresenceStage | null
 }
 
 export type PresenceTodoStatus =
@@ -51,6 +82,16 @@ export type PresenceTodo = {
   workerIds?: string[]
   workerStates?: Record<string, string>
   workerStatus?: string | null
+}
+
+/** A delegated access request waiting on the parent's approval. */
+export type PresenceAccessRequest = {
+  id: string
+  executionId: string
+  issueId: string
+  capability: string
+  reason: string | null
+  status: string
 }
 
 export type PresenceTone = 'neutral' | 'good' | 'bad'
@@ -90,6 +131,8 @@ export type PresenceCardModel = {
   lastActivityAt: number
   executions: PresenceExecution[]
   todos: PresenceTodo[]
+  /** Children's access requests that were not answered yet, from the parent session. */
+  pendingAccessRequests?: PresenceAccessRequest[]
   taskCounts: {
     total: number
     completed: number

@@ -154,6 +154,25 @@ describe('resolveLaunchProjectsConfig', () => {
 })
 
 describe('createLaunchProjectsClient', () => {
+  it('retrieves organization routing policy through the configured credential', async () => {
+    const routing = {
+      policy: {
+        harnessOrder: ['codex'],
+        modelsByHarness: { codex: 'model-key' },
+      },
+      resolvedModels: { codex: 'native-model' },
+    }
+    const fetchImpl = vi.fn(async () => jsonResponse({ data: routing }))
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(await client.agentRouting!()).toEqual({ data: routing, error: null })
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringContaining('/organizations/org_123/agent-routing'),
+      expect.objectContaining({ method: 'GET' })
+    )
+  })
   it('exchanges the configured key and authenticates child creation', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.endsWith('/service-tokens'))
@@ -350,6 +369,109 @@ describe('createLaunchProjectsClient', () => {
         })
       ).error
     ).toContain('invalid response')
+  })
+
+  it('finds the final report across interim reports and pages until it appears', async () => {
+    const reports = (overrides: Partial<Record<string, unknown>>) => ({
+      object: 'projects.execution-report',
+      id: 'agrep_1',
+      tenantId: 'tenant_1',
+      executionId: 'agex_1',
+      sequence: 1,
+      kind: 'implementation',
+      status: 'partial',
+      result: null,
+      title: 'Progress',
+      summary: 'Still working',
+      bodyMarkdown: 'Work continues',
+      sourceRef: null,
+      supersedesReportId: null,
+      submittedAt: 1,
+      finalizedAt: null,
+      createdAt: 1,
+      updatedAt: 1,
+      ...overrides,
+    })
+    const pages: Array<{ data: unknown[]; has_more: boolean }> = []
+    const calls: string[] = []
+    const fetchImpl = vi.fn(async (url: string) => {
+      calls.push(url)
+      const index = calls.length - 1
+      const page = pages[index]
+      return jsonResponse({
+        data: {
+          object: 'list',
+          data: page.data,
+          has_more: page.has_more,
+          total_count: page.data.length,
+          url,
+        },
+      })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    // Newest page holds no final report; the older page does.
+    pages.push({
+      data: [reports({ id: 'agrep_10', sequence: 5, status: 'superseded' })],
+      has_more: true,
+    })
+    pages.push({
+      data: [
+        reports({
+          id: 'agrep_3',
+          sequence: 2,
+          status: 'final',
+          result: 'completed',
+          summary: 'Done',
+        }),
+        reports({ id: 'agrep_2', sequence: 1, status: 'superseded' }),
+      ],
+      has_more: false,
+    })
+    expect(await client.finalReport('agex_1')).toEqual({
+      data: { result: 'completed', summary: 'Done' },
+      error: null,
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(calls[1]).toContain('starting_after=agrep_10')
+  })
+
+  it('returns null without a final report anywhere in the history', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: 0,
+          url: '',
+        },
+      })
+    )
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(await client.finalReport('agex_1')).toEqual({
+      data: null,
+      error: null,
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('maps report list failures instead of reading the page', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ error: { code: 'auth/forbidden' } }, 403)
+    )
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    const failed = await client.finalReport('agex_1')
+    expect(failed.error).toContain('auth/forbidden')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   it('preserves API field diagnostics for a rejected child execution', async () => {

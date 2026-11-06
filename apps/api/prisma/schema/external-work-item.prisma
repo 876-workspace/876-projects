@@ -1,0 +1,165 @@
+model ExternalWorkItemLink {
+  id                String      @id
+  tenantId          String      @map("tenant_id")
+  workItemId        String      @map("work_item_id")
+  provider          String
+  kind              String
+  repositoryId      String?     @map("repository_id")
+  externalId        String      @map("external_id")
+  externalNumber    Int?        @map("external_number")
+  externalNodeId    String?     @map("external_node_id")
+  url               String
+  repositoryName    String?     @map("repository_name")
+  titleSnapshot     String      @map("title_snapshot")
+  externalType      String?     @map("external_type")
+  externalState     String      @map("external_state")
+  publicationToken  String?     @unique @map("publication_token")
+  renderedBodyHash  String?     @map("rendered_body_hash")
+  formalDocument    Json?       @map("formal_document")
+  metadata          Json?
+  origin            String
+  availability      String      @default("available")
+  syncDirection     String      @default("off") @map("sync_direction")
+  lastInboundHash   String?     @map("last_inbound_hash")
+  lastOutboundHash  String?     @map("last_outbound_hash")
+  conflictAt        BigInt?     @map("conflict_at")
+  externalUpdatedAt BigInt      @map("external_updated_at")
+  lastSyncedAt      BigInt      @map("last_synced_at")
+  createdAt         BigInt      @map("created_at")
+  updatedAt         BigInt      @map("updated_at")
+  tenant            Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workItem          Issue       @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  repository        Repository? @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, provider, externalId])
+  @@unique([tenantId, workItemId, provider, repositoryId])
+  @@index([tenantId, workItemId])
+  @@map("projects_external_work_item_links")
+}
+
+model ExternalPublication {
+  id                String     @id
+  tenantId          String     @map("tenant_id")
+  workItemId        String     @map("work_item_id")
+  repositoryId      String     @map("repository_id")
+  token             String     @unique
+  status            String     @default("reserved")
+  formalDocument    Json       @map("formal_document")
+  remoteIssueNumber Int?       @map("remote_issue_number")
+  createdAt         BigInt     @map("created_at")
+  updatedAt         BigInt     @map("updated_at")
+  tenant            Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workItem          Issue      @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  repository        Repository @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, workItemId, repositoryId])
+  @@map("projects_external_publications")
+}
+
+model GitHubWorkspaceInstallation {
+  installationId String                       @id @map("installation_id")
+  tenantId       String                       @map("tenant_id")
+  accountId      String                       @map("account_id")
+  accountLogin   String                       @map("account_login")
+  createdAt      BigInt                       @map("created_at")
+  /// active | suspended | removed. Removal retains history and blocks provider writes.
+  state          String                       @default("active")
+  permissions    Json                         @default("{}")
+  events         Json                         @default("[]")
+  suspendedAt    BigInt?                      @map("suspended_at")
+  removedAt      BigInt?                      @map("removed_at")
+  tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repositories   GitHubRepositoryConnection[]
+
+  @@index([tenantId])
+  @@map("projects_github_workspace_installations")
+}
+
+model GitHubRepositoryConnection {
+  repositoryId       String                      @id @map("repository_id")
+  tenantId           String                      @map("tenant_id")
+  installationId     String                      @map("installation_id")
+  githubRepositoryId String                      @map("github_repository_id")
+  installation       GitHubWorkspaceInstallation @relation(fields: [installationId], references: [installationId], onDelete: Restrict)
+  fullName           String                      @map("full_name")
+  defaultBranch      String?                     @map("default_branch")
+  isPrivate          Boolean?                    @map("is_private")
+  isArchived         Boolean                     @default(false) @map("is_archived")
+  /// False once the repository was removed from the installation; links and history stay.
+  enabled            Boolean                     @default(true)
+  removedAt          BigInt?                     @map("removed_at")
+  createdAt          BigInt                      @map("created_at")
+  updatedAt          BigInt                      @map("updated_at")
+  tenant             Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository         Repository                  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, githubRepositoryId])
+  @@map("projects_github_repository_connections")
+}
+
+model GitHubProjectConfig {
+  projectId           String  @id @map("project_id")
+  tenantId            String  @map("tenant_id")
+  publicationPolicy   String  @default("suggest") @map("publication_policy")
+  primaryRepositoryId String? @map("primary_repository_id")
+  typeMappings        Json    @default("{}") @map("type_mappings")
+  labelMappings       Json    @default("{}") @map("label_mappings")
+  /// Template for generated branch names: {identifier} once, {slug} optionally.
+  branchFormat        String  @default("{identifier}-{slug}") @map("branch_format")
+  /// Post an identifier-and-link comment on linked pull requests. Off by default.
+  linkbacksEnabled    Boolean @default(false) @map("linkbacks_enabled")
+  /// Canceling an Issue closes pull requests linked only to it. Off by default.
+  cancelClosesPullRequests Boolean @default(false) @map("cancel_closes_pull_requests")
+  /// Off by default. Lets a person with a linked GitHub account merge a ready PR from an Issue.
+  allowMergeFromProjects       Boolean @default(false) @map("allow_merge_from_projects")
+  /// Off by default. When on, merge readiness also needs 876 verification (never GitHub evidence).
+  requireVerificationForMerge Boolean @default(false) @map("require_verification_for_merge")
+  /// Off by default. Smart commits parse structured commands (#comment, #time, #done) from commit messages on default branch.
+  smartCommitsEnabled Boolean @default(false) @map("smart_commits_enabled")
+  /// Off by default. {TEAM}-NEW in PR body creates a linked Issue in that Team's Project.
+  teamNewEnabled Boolean @default(false) @map("team_new_enabled")
+  /// Per-repository sync policies: repositoryId -> { policy: "off" | "inbound" | "two-way", acknowledgedPublicTwoWay?: boolean }
+  syncPolicies        Json    @default("{}") @map("sync_policies")
+  /// Workflow status mapping rules for issue sync.
+  statusMappings      Json    @default("{}") @map("status_mappings")
+  updatedAt           BigInt  @map("updated_at")
+  tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("projects_github_project_configs")
+}
+
+model GitHubWebhookReceipt {
+  eventKind          String @default("issues") @map("event_kind")
+  payload            Json?
+  deliveryId         String @id @map("delivery_id")
+  installationId     String @map("installation_id")
+  githubRepositoryId String @map("github_repository_id")
+  externalId         String @map("external_id")
+  status             String @default("pending")
+  attempts           Int    @default(0)
+  nextAttemptAt      BigInt @map("next_attempt_at")
+  createdAt          BigInt @map("created_at")
+
+  @@index([status, nextAttemptAt])
+  @@map("projects_github_webhook_receipts")
+}
+
+/// Comment mapping table for thread synchronization between internal Comments and GitHub issue comments.
+model ExternalCommentLink {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  commentId       String  @map("comment_id")
+  githubCommentId String  @map("github_comment_id")
+  bodyHash        String  @map("body_hash")
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, commentId])
+  @@unique([tenantId, githubCommentId])
+  @@index([tenantId, commentId])
+  @@map("projects_external_comment_links")
+}

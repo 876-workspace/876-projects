@@ -66,4 +66,41 @@ describe('resolveDelegationPrincipal', () => {
       })
     ).rejects.toBeInstanceOf(DelegationError)
   })
+
+  it('derives orchestrator authority only from versioned verified claims', async () => {
+    const verify = vi.spyOn(client.delivery.delegation, 'verify')
+    const claims = {
+      object: 'projects.delegation-claims' as const,
+      executionId: 'exec_own',
+      parentExecutionId: 'exec_parent',
+      projectId: 'prj_own',
+      runId: 'run_own',
+      issueIds: ['iss_1'],
+      capabilities: null,
+      expiresAt: 9999999999,
+      scopeRole: 'orchestrator' as const,
+    }
+    verify.mockResolvedValue({
+      data: { ...claims, scopeVersion: 2 },
+      error: null,
+    })
+    expect(
+      (
+        await resolveDelegationPrincipal(client, config, {
+          [DELEGATION_TOKEN_ENV]: 'pjdt_raw',
+        })
+      )?.role
+    ).toBe('orchestrator')
+    verify.mockResolvedValue({
+      data: { ...claims, scopeVersion: 1 },
+      error: null,
+    })
+    expect(
+      (
+        await resolveDelegationPrincipal(client, config, {
+          [DELEGATION_TOKEN_ENV]: 'pjdt_raw',
+        })
+      )?.role
+    ).toBe('worker')
+  })
 })

@@ -14,7 +14,7 @@ import { instructionsForProfile } from './agent-instructions.js'
 const buildServerInstructions = () => instructionsForProfile('full')
 import {
   buildProjectsMcpServer,
-  createProjectsOperatorClient,
+  buildProjectsOperatorClient,
 } from './server.js'
 
 describe('server', () => {
@@ -45,7 +45,7 @@ describe('server', () => {
         headers: { 'content-type': 'application/json' },
       })
     )
-    const client = createProjectsOperatorClient({
+    const client = buildProjectsOperatorClient({
       ...config,
       delegationToken: 'pjdt_test',
       principal: {
@@ -63,7 +63,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 159 tools', async () => {
+  it('builds server with instructions and registers all 194 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -75,9 +75,24 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(159)
+    expect(toolsRes.tools.length).toBe(202)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'access_request',
+        'access_request_get',
+        'access_grant',
+        'orchestration_status',
+        'delegation_prepare',
+        'delegation_bind',
+        'delegation_runtime_update',
+        'worker_delegate',
+        'dispatch_enqueue',
+        'dispatch_list',
+        'dispatch_retry',
+        'dispatch_start',
+        'dispatch_config',
+        'agent_routing_get',
+        'agent_routing_config',
         'run_workflow_apply',
         'execution_report_promote',
         'session_start',
@@ -122,6 +137,10 @@ describe('server', () => {
         'cycle_get',
         'cycles_list',
         'change_tour_get',
+        'code_branch_create',
+        'code_branch_name_get',
+        'code_pull_request_get',
+        'code_reconcile',
         'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
@@ -132,6 +151,18 @@ describe('server', () => {
         'docs_annotate_error',
         'discussion_posts_list',
         'discussions_list',
+        'initiative_create',
+        'initiative_get',
+        'initiative_project_attach',
+        'initiative_project_detach',
+        'initiative_update',
+        'initiative_update_create',
+        'initiatives_list',
+        'project_resource_create',
+        'project_resources_list',
+        'project_update_create',
+        'project_update_draft_context',
+        'project_update_list',
         'github_issue_get',
         'guidance_resolve',
         'guidance_get',
@@ -141,6 +172,7 @@ describe('server', () => {
         'github_issue_refresh',
         'github_issue_unlink',
         'github_issue_update',
+        'github_repositories_list',
         'brief_context',
         'briefs_create',
         'briefs_delete',
@@ -192,22 +224,32 @@ describe('server', () => {
         'goal_create',
         'goal_update',
         'labels_list',
+        'phase_note_add',
+        'phase_docs_draft',
+        'phase_notes_list',
         'plan_artifact_create',
         'plan_artifact_get',
         'plan_artifact_publish',
         'plan_artifact_resolve',
         'plan_artifact_upload',
+        'plan_coordinator_claim',
         'plan_create',
+        'plan_exhibit_describe',
         'plan_export',
+        'plan_feedback_list',
         'plan_get',
         'plan_history',
         'plan_links_update',
+        'plan_phase_create',
+        'plan_phase_update',
+        'plan_phases_list',
         'plan_supersede',
         'plan_update',
         'planning_capabilities_get',
         'plans_list',
         'project_create',
         'project_get',
+        'project_overview_get',
         'project_update',
         'projects_list',
         'report_budget_variance',
@@ -234,6 +276,7 @@ describe('server', () => {
         'time_summary',
         'verification_create',
         'verification_update',
+        'work_context_get',
         'work_item_types_list',
         'workflow_states_list',
         'workspace_get',
@@ -256,6 +299,8 @@ describe('server', () => {
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(names.sort()).toEqual([
+      'access_request',
+      'access_request_get',
       'brief_context',
       'docs_check',
       'execution_report_get',
@@ -265,6 +310,9 @@ describe('server', () => {
       'guidance_resolve',
       'issue_comments',
       'issue_get',
+      'phase_docs_draft',
+      'phase_note_add',
+      'phase_notes_list',
       'session_end',
       'session_update',
       'sessions_list',
@@ -293,6 +341,7 @@ describe('server', () => {
       'workspace_get',
       'projects_list',
       'project_get',
+      'project_overview_get',
       'issues_list',
       'issue_get',
       'issue_dependencies_list',
@@ -452,8 +501,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(159)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(159)
+    expect(toolsRes.tools.length).toBe(202)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(202)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -517,7 +566,7 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    expect(buildServerInstructions()).toContain('Keep using your harness')
+    expect(buildServerInstructions()).toContain('optional guidance')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)
@@ -547,7 +596,7 @@ describe('server', () => {
     const workflowStates = toolMap.get('workflow_states_list')
     const goals = toolMap.get('goals_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
-    expect(workflowStates?.inputSchema.properties).toEqual({})
+    expect(workflowStates?.inputSchema.properties).toHaveProperty('teamId')
     expect(goals?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')

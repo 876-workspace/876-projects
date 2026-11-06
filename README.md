@@ -5,7 +5,7 @@
 | Surface    | Path         | What it is                                  |
 | ---------- | ------------ | ------------------------------------------- |
 | Web app    | `src/`       | Next.js application                         |
-| API        | `src/server` | Express + Prisma service                    |
+| API        | `apps/api/src` | Express + Prisma service                    |
 | MCP server | `mcp/`       | Published MCP executable                    |
 | Agent CLI  | `cli/`       | Published harness executables               |
 | SDK        | `sdk/`       | Public `@876/projects` client and contracts |
@@ -28,7 +28,7 @@ Configure service credentials and application environment using the package READ
 
 `pnpm dev:mcp` starts the MCP runtime. Use `docs_check` with local paths for coverage, source-hash freshness and compact templates. Publish source-anchored documentation units with `docs_write`; identical payloads replay the original atomic publication. Repository writes default to disabled.
 
-Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests use the guarded isolated loopback Postgres database described by `src/server/vitest.docs-db.config.ts`; never point them at Supabase. Feature migrations and source changes remain local until deployed.
+Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests use the guarded isolated loopback Postgres database described by `apps/api/src/vitest.docs-db.config.ts`; never point them at Supabase. Feature migrations and source changes remain local until deployed.
 
 ## License
 

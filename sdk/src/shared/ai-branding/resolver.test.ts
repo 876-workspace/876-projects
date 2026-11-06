@@ -39,7 +39,7 @@ const manifest: AiBrandManifest = {
     category: 'harnesses',
     file: 'harnesses/codex-cli.svg',
     url: '/harnesses/codex-cli.svg',
-    monochrome: true,
+    monochrome: false,
     source: 'manual',
   },
 }
@@ -111,7 +111,7 @@ describe('resolveHarnessBrand', () => {
       kind: 'asset',
       iconKey: 'harnesses/codex-cli',
       url: '/harnesses/codex-cli.svg',
-      monochrome: true,
+      monochrome: false,
     })
   })
 

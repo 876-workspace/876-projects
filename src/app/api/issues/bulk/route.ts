@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest) {
   const parsed = bulkUpdateIssuesInputSchema.safeParse(body)
   if (!parsed.success)
     return apiJson(
-      { error: 'Select 1–100 unique issues and 1–10 valid changes.' },
+      { error: 'Select 1–250 unique issues and 1–10 valid changes.' },
       { status: 422, code: 'projects/bulk-issue-update-invalid' }
     )
 

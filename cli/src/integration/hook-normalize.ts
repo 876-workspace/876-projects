@@ -45,9 +45,21 @@ export type HookEvent =
       toolInput: unknown
       toolResponse: unknown
       agentId?: string
+      agentType?: string
+      toolUseId?: string
       model?: string
       effort?: string
       transcriptPath?: string
+    }
+  | {
+      /** Agent/Task tool about to launch a sub-agent (PreToolUse). */
+      kind: 'agent-launch'
+      nativeId: string
+      toolUseId: string
+      description?: string
+      subagentType?: string
+      model?: string
+      effort?: string
     }
   | {
       kind: 'subagent-start' | 'subagent-stop'
@@ -56,6 +68,9 @@ export type HookEvent =
       agentType?: string
       model?: string
       effort?: string
+      /** Parent transcript at start; the sub-agent's own transcript at stop. */
+      transcriptPath?: string
+      agentTranscriptPath?: string
     }
   | { kind: 'pre-compact' | 'post-compact'; nativeId: string }
   | { kind: 'session-end'; nativeId: string }
@@ -170,9 +185,36 @@ export function normalizeHookPayload(
         toolResponse:
           p.tool_response ?? p.tool_output ?? p.toolResponse ?? p.output,
         agentId: str(p.agent_id) ?? str(p.agentId),
+        ...(str(p.agent_type) ? { agentType: str(p.agent_type) } : {}),
+        ...(str(p.tool_use_id) ? { toolUseId: str(p.tool_use_id) } : {}),
         model,
         ...(effort ? { effort } : {}),
         ...(transcriptPath ? { transcriptPath } : {}),
+      }
+    }
+    case 'pretooluse': {
+      // code.claude.com/docs/en/hooks#agent, verified 2026-10-31: the Agent
+      // tool input carries description, subagent_type and an optional model
+      // alias. The prompt is deliberately not read.
+      const toolName = str(p.tool_name)
+      const toolUseId = str(p.tool_use_id)
+      if (!toolName || !toolUseId || !isAgentTool(toolName))
+        return { kind: 'ignore' }
+      const input = rec(p.tool_input)
+      return {
+        kind: 'agent-launch',
+        nativeId,
+        toolUseId,
+        ...(str(input.description)
+          ? { description: str(input.description)!.slice(0, 200) }
+          : {}),
+        ...(str(input.subagent_type)
+          ? { subagentType: str(input.subagent_type) }
+          : {}),
+        ...(str(input.model) ? { model: str(input.model) } : {}),
+        ...((str(rec(input.effort).level) ?? str(input.effort))
+          ? { effort: str(rec(input.effort).level) ?? str(input.effort) }
+          : {}),
       }
     }
     case 'subagentstart':
@@ -190,6 +232,10 @@ export function normalizeHookPayload(
           str(p.agent_type) ?? str(p.subagent_type) ?? str(p.agentType),
         model,
         ...(effort ? { effort } : {}),
+        ...(transcriptPath ? { transcriptPath } : {}),
+        ...(str(p.agent_transcript_path)
+          ? { agentTranscriptPath: str(p.agent_transcript_path) }
+          : {}),
       }
     }
     case 'precompact':
@@ -204,10 +250,17 @@ export function normalizeHookPayload(
   }
 }
 
+/** Claude Code names its sub-agent tool Agent (formerly Task). */
+export function isAgentTool(toolName: string): boolean {
+  return toolName === 'Agent' || toolName === 'Task'
+}
+
 export type TodoStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
 export interface MappedTodo {
   title: string
   status: TodoStatus
+  /** Present-tense text Claude Code shows while the item runs. Local only. */
+  activeForm?: string
 }
 
 export const NATIVE_TODO_TOOLS = [
@@ -256,6 +309,9 @@ export function mapNativeTodos(
       title,
       status:
         STATUS[(str(item.status) ?? 'pending').toLowerCase()] ?? 'pending',
+      ...(str(item.activeForm)
+        ? { activeForm: str(item.activeForm)!.slice(0, 300) }
+        : {}),
     })
   }
   return out.slice(0, 50)
@@ -301,7 +357,14 @@ export function applyTaskTool(
       String(list.length + 1)
     return [
       ...list.filter((entry) => entry.id !== id),
-      { id, title, status: 'pending' as const },
+      {
+        id,
+        title,
+        status: 'pending' as const,
+        ...(str(input.activeForm)
+          ? { activeForm: str(input.activeForm)!.slice(0, 300) }
+          : {}),
+      },
     ].slice(-50)
   }
   if (bare === 'TaskUpdate') {
@@ -316,6 +379,9 @@ export function applyTaskTool(
             ...entry,
             title: str(input.subject)?.slice(0, 300) ?? entry.title,
             status: status ?? entry.status,
+            ...(str(input.activeForm)
+              ? { activeForm: str(input.activeForm)!.slice(0, 300) }
+              : {}),
           }
         : entry
     )

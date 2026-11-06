@@ -1,0 +1,401 @@
+import type {
+  DocsNavPage,
+  DocsPage,
+  DocsPageDetail,
+  DocsRevision,
+  DocsSearchResult,
+  DocsSection,
+} from '@876/projects/contracts'
+import {
+  docsProvenanceSchema,
+  docsPublicationBoundarySchema,
+  docsPublicationEvidenceSchema,
+} from '@876/projects/contracts'
+import { referenceSnapshotSchema } from '@876/projects/contracts'
+import type {
+  DocsPage as DocsPageRow,
+  DocsRevision as DocsRevisionRow,
+  DocsSection as DocsSectionRow,
+  DocsGeneratedSource,
+} from '../../db/generated/prisma/client.js'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+import * as pages from './docs.repository.js'
+import * as repository from './docs.reads.repository.js'
+
+export function listEntityDocs(
+  ...args: Parameters<typeof repository.listEntityDocs>
+) {
+  return repository.listEntityDocs(...args)
+}
+export function countProjectUnitPagesByStatus(
+  ...args: Parameters<typeof repository.countProjectUnitPagesByStatus>
+) {
+  return repository.countProjectUnitPagesByStatus(...args)
+}
+export function listProjectUnitPages(
+  ...args: Parameters<typeof repository.listProjectUnitPages>
+) {
+  return repository.listProjectUnitPages(...args)
+}
+export function findPageProvenanceSource(
+  ...args: Parameters<typeof repository.findPageProvenanceSource>
+) {
+  return repository.findPageProvenanceSource(...args)
+}
+export function listPageLinksForTarget(
+  ...args: Parameters<typeof repository.listPageLinksForTarget>
+) {
+  return repository.listPageLinksForTarget(...args)
+}
+export function listPageTitles(
+  ...args: Parameters<typeof repository.listPageTitles>
+) {
+  return repository.listPageTitles(...args)
+}
+
+/**
+ * M16 Docs-native reads. Normal readers see published state only; drafts
+ * stay behind the reviewer view.
+ */
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+type NavRow = {
+  id: string
+  key: string
+  title: string
+  summary: string | null
+  mode: string
+  lifecycle: string
+  entityId: string | null
+  parentPageId: string | null
+  navigationOrder: number | null
+  entity?: { docDepth: string } | null
+}
+
+function toNavPage(row: NavRow): DocsNavPage {
+  return {
+    id: row.id,
+    key: row.key,
+    title: row.title,
+    summary: row.summary,
+    mode: row.mode as DocsNavPage['mode'],
+    lifecycle: row.lifecycle as DocsNavPage['lifecycle'],
+    entityId: row.entityId,
+    parentPageId: row.parentPageId,
+    navigationOrder: row.navigationOrder,
+    incomplete: row.entity?.docDepth === 'outline',
+  }
+}
+
+function toPage(row: DocsPageRow): DocsPage {
+  return {
+    object: 'projects.docs-page',
+    id: row.id,
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    key: row.key,
+    title: row.title,
+    summary: row.summary,
+    entityId: row.entityId,
+    sourceReferences: row.sourceReferences,
+    mode: row.mode as DocsPage['mode'],
+    audience: row.audience as DocsPage['audience'],
+    visibility: row.visibility as DocsPage['visibility'],
+    lifecycle: row.lifecycle as DocsPage['lifecycle'],
+    parentPageId: row.parentPageId,
+    navigationOrder: row.navigationOrder,
+    publishedRevisionId: row.publishedRevisionId,
+    structureVersion: row.structureVersion,
+    createdAt: Number(row.createdAt),
+    updatedAt: Number(row.updatedAt),
+  }
+}
+
+function toSection(
+  row: DocsSectionRow & { generatedSource?: DocsGeneratedSource | null }
+): DocsSection {
+  const source = row.generatedSource
+  const generated =
+    source?.snapshotJson != null
+      ? referenceSnapshotSchema.parse({
+          rendererKey: source.rendererKey,
+          snapshot: source.snapshotJson,
+        })
+      : null
+  return {
+    ...(generated
+      ? {
+          generated: {
+            ...generated,
+            generatorVersion: source!.generatorVersion,
+            verifiedSha: source!.verifiedSha,
+          },
+        }
+      : {}),
+    object: 'projects.docs-section',
+    possiblyStale: row.possiblyStale,
+    id: row.id,
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    pageId: row.pageId,
+    key: row.key,
+    title: row.title,
+    order: row.order,
+    owner: row.owner as DocsSection['owner'],
+    bodyMarkdown: row.bodyMarkdown,
+    sourceFingerprint: row.sourceFingerprint,
+    ...(row.provenance
+      ? { provenance: docsProvenanceSchema.parse(row.provenance) }
+      : {}),
+    verifiedRevision: row.verifiedRevision,
+    verifiedAt: row.verifiedAt === null ? null : Number(row.verifiedAt),
+    visibility: row.visibility as DocsSection['visibility'],
+    version: row.version,
+    createdAt: Number(row.createdAt),
+    updatedAt: Number(row.updatedAt),
+  }
+}
+
+function toRevision(row: DocsRevisionRow): DocsRevision {
+  return {
+    object: 'projects.docs-revision',
+    id: row.id,
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    pageId: row.pageId,
+    state: row.state as DocsRevision['state'],
+    runId: row.runId,
+    executionId: row.executionId,
+    branch: row.branch,
+    pullRequestUrl: row.pullRequestUrl,
+    baseRevision: row.baseRevision,
+    headRevision: row.headRevision,
+    mergeRevision: row.mergeRevision,
+    publicationBoundary:
+      row.publicationBoundary as DocsRevision['publicationBoundary'],
+    publicationRevision: row.publicationRevision,
+    publicationEvidence: row.publicationEvidence
+      ? docsPublicationEvidenceSchema.parse(row.publicationEvidence)
+      : null,
+    draftedBy: {
+      kind: row.draftedByKind as DocsRevision['draftedBy']['kind'],
+      id: row.draftedById,
+    },
+    reason: row.reason,
+    createdAt: Number(row.createdAt),
+    publishedAt: row.publishedAt === null ? null : Number(row.publishedAt),
+  }
+}
+
+async function resolveScope(organizationId: string, projectRef: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return { data: { tenant, project }, error: null }
+}
+
+/**
+ * Cross-module existence check. Other domains route docs-page subject
+ * checks through here instead of querying Docs tables directly.
+ */
+export async function docsPageExists(
+  tenantId: string,
+  projectId: string,
+  pageId: string
+): Promise<boolean> {
+  return pages.docsPageExists(tenantId, projectId, pageId)
+}
+
+export async function listNav(
+  organizationId: string,
+  projectRef: string
+): Promise<ServiceResult<DocsNavPage[]>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const rows = await repository.listReaderPages(
+    scope.data.tenant.id,
+    scope.data.project.id
+  )
+  const visibleIds = new Set(rows.map((row) => row.id))
+  return {
+    data: rows.map((row) =>
+      toNavPage({
+        ...row,
+        parentPageId:
+          row.parentPageId && visibleIds.has(row.parentPageId)
+            ? row.parentPageId
+            : null,
+      })
+    ),
+    error: null,
+  }
+}
+
+export async function retrieveDetail(
+  organizationId: string,
+  projectRef: string,
+  pageRef: string
+): Promise<ServiceResult<DocsPageDetail>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
+  if (!resolved)
+    return { data: null, error: getError('projects/docs-page-not-found') }
+  const full = await repository.getPageWithSections(
+    tenant.id,
+    project.id,
+    resolved.page.id
+  )
+  if (!full)
+    return { data: null, error: getError('projects/docs-page-not-found') }
+  // Breadcrumb chain, root-first, guarded against parent cycles.
+  const parents: DocsNavPage[] = []
+  const seen = new Set<string>([full.id])
+  let parentId = full.parentPageId
+  while (parentId !== null && !seen.has(parentId)) {
+    seen.add(parentId)
+    const parent = await repository.getPageWithSections(
+      tenant.id,
+      project.id,
+      parentId
+    )
+    if (!parent) break
+    parents.unshift(
+      toNavPage({
+        id: parent.id,
+        key: parent.key,
+        title: parent.title,
+        summary: parent.summary,
+        mode: parent.mode,
+        lifecycle: parent.lifecycle,
+        entityId: parent.entityId,
+        parentPageId: parent.parentPageId,
+        navigationOrder: parent.navigationOrder,
+        entity: parent.entity,
+      })
+    )
+    parentId = parent.parentPageId
+  }
+  const published = full.publishedRevisionId
+    ? await repository.publishedRevision(
+        tenant.id,
+        project.id,
+        full.publishedRevisionId
+      )
+    : null
+  return {
+    data: {
+      object: 'projects.docs-page-detail',
+      publication: {
+        boundary: published?.publicationBoundary
+          ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
+          : null,
+        revision:
+          published?.publicationRevision ?? published?.mergeRevision ?? null,
+        evidence: published?.publicationEvidence
+          ? docsPublicationEvidenceSchema.parse(published.publicationEvidence)
+          : null,
+      },
+      incomplete: full.entity?.docDepth === 'outline',
+      page: toPage(full),
+      sections: full.sections.map(toSection),
+      parents,
+    },
+    error: null,
+  }
+}
+
+export async function listRevisions(
+  organizationId: string,
+  projectRef: string,
+  pageRef: string,
+  limit: number
+): Promise<ServiceResult<DocsRevision[]>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
+  if (!resolved)
+    return { data: null, error: getError('projects/docs-page-not-found') }
+  const rows = await repository.listPageRevisions(
+    tenant.id,
+    project.id,
+    resolved.page.id,
+    limit
+  )
+  return { data: rows.map(toRevision), error: null }
+}
+
+export async function search(
+  organizationId: string,
+  projectRef: string,
+  query: string
+): Promise<
+  ServiceResult<{
+    object: 'projects.docs-search-results'
+    items: DocsSearchResult[]
+  }>
+> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const needle = query.trim().toLowerCase()
+  const {
+    pages: matchedPages,
+    aliasPages,
+    entityPages,
+    sourcePages,
+    sections,
+  } = await repository.searchDocs(tenant.id, project.id, query.trim())
+  // Alias, entity-name and source-label hits are page-level matches. The
+  // contract has no dedicated variant for them, so they share the broad
+  // page-level 'summary' match rather than claiming a title hit.
+  const metadataMatches = [...aliasPages, ...entityPages, ...sourcePages]
+  const items: DocsSearchResult[] = [
+    ...matchedPages.map((page) => ({
+      pageId: page.id,
+      pageKey: page.key,
+      pageTitle: page.title,
+      pageSummary: page.summary,
+      sectionId: null,
+      sectionKey: null,
+      sectionTitle: null,
+      match: (page.title.toLowerCase().includes(needle)
+        ? 'title'
+        : 'summary') as DocsSearchResult['match'],
+    })),
+    ...metadataMatches.map((page) => ({
+      pageId: page.id,
+      pageKey: page.key,
+      pageTitle: page.title,
+      pageSummary: page.summary,
+      sectionId: null,
+      sectionKey: null,
+      sectionTitle: null,
+      match: 'summary' as DocsSearchResult['match'],
+    })),
+    ...sections.map((section) => ({
+      pageId: section.page.id,
+      pageKey: section.page.key,
+      pageTitle: section.page.title,
+      pageSummary: section.page.summary,
+      sectionId: section.id,
+      sectionKey: section.key,
+      sectionTitle: section.title,
+      match: (section.title.toLowerCase().includes(needle)
+        ? 'section-title'
+        : 'section-body') as DocsSearchResult['match'],
+    })),
+  ]
+  return {
+    data: { object: 'projects.docs-search-results', items: items.slice(0, 25) },
+    error: null,
+  }
+}

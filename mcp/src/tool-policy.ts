@@ -92,6 +92,59 @@ function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  code_pull_request_get: withAgent(read('issue.read')),
+  code_branch_name_get: withAgent(read('issue.read')),
+  github_repositories_list: withAgent(read('projects.read')),
+  code_branch_create: orchestratorWrite('issue.update', 'Issue branch'),
+  code_reconcile: orchestratorWrite('run.update', 'Pull request'),
+  agent_routing_get: orchestratorRead('execution.delegate'),
+  agent_routing_config: orchestratorWrite(
+    'policy.manage',
+    'Organization routing policy'
+  ),
+  access_request: {
+    access: 'write',
+    capability: 'execution.self.read',
+    profiles: ['agent', 'worker', 'orchestrator', 'minimal'],
+    resource: 'Authenticated execution',
+  },
+  access_request_get: read('execution.self.read', [
+    'agent',
+    'worker',
+    'orchestrator',
+    'minimal',
+  ]),
+  access_grant: orchestratorWrite(
+    'execution.delegate',
+    'Direct child access request'
+  ),
+  delegation_prepare: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  delegation_bind: orchestratorWrite(
+    'execution.delegate',
+    'Direct child execution'
+  ),
+  delegation_runtime_update: orchestratorWrite(
+    'execution.delegate',
+    'Direct child execution'
+  ),
+  worker_delegate: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  dispatch_enqueue: orchestratorWrite(
+    'execution.delegate',
+    'Caller Run, task, Brief and issue'
+  ),
+  dispatch_list: orchestratorRead('run.read'),
+  dispatch_retry: orchestratorWrite(
+    'execution.delegate',
+    'Blocked item owned by the caller'
+  ),
+  dispatch_start: orchestratorWrite('execution.delegate', 'Caller Run'),
+  dispatch_config: orchestratorWrite('run.update', 'Caller Run'),
   session_start: {
     access: 'write',
     capability: 'session.start',
@@ -116,6 +169,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'orchestrator',
     'minimal',
   ]),
+  orchestration_status: read('execution.self.read', ['agent', 'orchestrator']),
   docs_check: {
     access: 'write',
     capability: 'documentation.read',
@@ -135,6 +189,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   guidance_get: withAgent(read('projects.read', MINIMAL_PROFILES)),
   // ---- Worker surface: reads ----
   planning_capabilities_get: read('projects.read'),
+  plan_exhibit_describe: read('projects.read'),
   development_policy_get: read('projects.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
@@ -192,6 +247,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'authorize args.run against the run grant',
     MINIMAL_PROFILES
   ),
+  phase_note_add: workerWriteUnscoped(
+    'delivery.self.create',
+    'append-only handoff note on a plan phase; mutates no existing record'
+  ),
   verification_create: workerWrite(
     'verification.self.create',
     'authorize args.run and require args.executionId to equal the caller',
@@ -228,12 +287,22 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   workspace_get: orchestratorRead('projects.read'),
   projects_list: orchestratorRead('projects.read'),
   project_get: orchestratorRead('projects.read'),
+  project_overview_get: orchestratorRead('projects.read'),
   issues_list: withAgent(orchestratorRead('issue.read')),
   issue_dependencies_list: orchestratorRead('issue.read'),
   plans_list: orchestratorRead('documentation.read'),
   plan_get: orchestratorRead('documentation.read'),
   plan_history: orchestratorRead('documentation.read'),
   plan_export: orchestratorRead('documentation.read'),
+  plan_artifact_get: orchestratorRead('documentation.read'),
+  plan_artifact_resolve: orchestratorRead('documentation.read'),
+  plan_feedback_list: orchestratorRead('documentation.read'),
+  plan_phases_list: orchestratorRead('documentation.read'),
+  // Workers read phase notes to pick up where another agent stopped.
+  phase_notes_list: read('run.read'),
+  // Computed draft for docs; stores nothing.
+  phase_docs_draft: read('run.read'),
+  work_context_get: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
@@ -250,7 +319,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   // ---- Orchestrator extras: writes ----
   issue_create: withAgent(orchestratorWrite('issue.create')),
   issue_update: withAgent(
-    orchestratorWrite('issue.update', 'args.issue identifies the mutated issue')
+    workerWrite('issue.transition.assigned', 'resolved assigned issue')
   ),
   issue_dependency_create: orchestratorWrite(
     'issue.update',
@@ -266,6 +335,39 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'authorize args.projectId and args.input.runId against the grant',
     MINIMAL_PROFILES
   ),
+  initiatives_list: read('projects.read', ['agent', 'orchestrator']),
+  initiative_get: read('projects.read', ['agent', 'orchestrator']),
+  initiative_create: orchestratorWrite('goal.manage', undefined),
+  initiative_update: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_project_attach: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_project_detach: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  initiative_update_create: orchestratorWrite(
+    'goal.manage',
+    'Initiative named by args.initiative'
+  ),
+  project_update_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_draft_context: read('projects.read', [
+    'agent',
+    'orchestrator',
+  ]),
+  project_resources_list: read('projects.read', ['agent', 'orchestrator']),
+  project_update_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
+  ),
+  project_resource_create: orchestratorWrite(
+    'goal.manage',
+    'Project named by args.project'
+  ),
   goal_create: orchestratorWrite('goal.manage'),
   goal_update: orchestratorWrite('goal.manage'),
   plan_create: orchestratorWrite(
@@ -273,7 +375,16 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'draft planning documents live over plans, not runs'
   ),
   plan_update: orchestratorWrite('documentation.manage'),
+  plan_artifact_create: orchestratorWrite('documentation.manage'),
+  plan_artifact_upload: orchestratorWrite('documentation.manage'),
+  plan_artifact_publish: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
+  plan_phase_create: orchestratorWrite('documentation.manage'),
+  plan_phase_update: orchestratorWrite('documentation.manage'),
+  plan_coordinator_claim: orchestratorWrite(
+    'documentation.manage',
+    'Plan coordinator'
+  ),
   plan_supersede: orchestratorWrite('documentation.manage'),
 
   runs_create: orchestratorWrite('run.create'),
@@ -322,6 +433,8 @@ export function workerPolicyTools(): string[] {
   return [
     'issue_get',
     'issue_comments',
+    'access_request',
+    'access_request_get',
     'brief_context',
     'session_update',
     'session_end',
@@ -332,6 +445,9 @@ export function workerPolicyTools(): string[] {
     'execution_report_get',
     'guidance_resolve',
     'guidance_get',
+    'phase_note_add',
+    'phase_notes_list',
+    'phase_docs_draft',
   ]
 }
 

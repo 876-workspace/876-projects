@@ -5,6 +5,11 @@ export const guidanceEnforcementSchema = z.enum([
   'recommended',
   'optional',
 ])
+export const guidanceScopeTypeSchema = z.enum([
+  'system',
+  'organization',
+  'project',
+])
 export const guidanceApplicabilitySchema = z
   .object({
     workIntents: z.array(z.string()).default([]),
@@ -62,11 +67,15 @@ export const guidanceArtifactInputSchema = z
       'harness-guide',
       'reference',
       'template',
+      'preference',
     ]),
     ownerType: z.literal('system').default('system'),
     ownerId: z.null().default(null),
-    scopeType: z.literal('system').default('system'),
-    scopeId: z.null().default(null),
+    // 'organization' with a null scopeId is the default for every organization;
+    // scopeId (organization or project ID) narrows it. Preferences are the only
+    // kind that may be non-system scoped.
+    scopeType: guidanceScopeTypeSchema.default('system'),
+    scopeId: z.string().nullable().default(null),
     protected: z.boolean().default(false),
   })
   .strict()
@@ -172,8 +181,9 @@ export const resolvedGuidanceSchema = z.object({
   digest: z.string(),
   enforcement: guidanceEnforcementSchema,
   card: guidanceCardSchema,
-  scopeType: z.literal('system'),
-  trustTier: z.literal('system'),
+  scopeType: guidanceScopeTypeSchema,
+  scopeId: z.string().nullable().default(null),
+  trustTier: guidanceScopeTypeSchema,
   fetchWith: z.literal('guidance_get'),
 })
 export const guidanceResolveResultSchema = z.object({

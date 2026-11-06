@@ -1,4 +1,5 @@
 import { request } from '../request.js'
+import { z } from 'zod'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
 import { createListSchema } from '../list-schema.js'
@@ -12,6 +13,14 @@ import {
   planPageSummaryListSchema,
   planRevisionListSchema,
   planSchema,
+  planDryRunSchema,
+  planFeedbackSchema,
+  planFeedbackListSchema,
+  type PlanFeedbackCreateInput,
+  type PlanFeedbackResolveInput,
+  type PlanFeedbackQuery,
+  type PlanDryRun,
+  type Plan,
   type CreatePlanInput,
   type UpdatePlanInput,
   type DocumentLink,
@@ -20,6 +29,21 @@ import {
   type PlansQuery,
   type PlanWorkInput,
 } from '../plans.js'
+import {
+  phaseNoteListSchema,
+  phaseNoteSchema,
+  planPhaseListSchema,
+  planPhaseSchema,
+  type CreatePhaseNoteInput,
+  type CreatePlanPhaseInput,
+  type UpdatePlanPhaseInput,
+} from '../plan-phases.js'
+
+const phaseDocsDraftSchema = z.object({
+  object: z.literal('projects.phase-docs-draft'),
+  phaseId: z.string(),
+  markdown: z.string(),
+})
 
 export function createPlansResource(runtime: Runtime) {
   function root(org: string, project: string) {
@@ -28,7 +52,195 @@ export function createPlansResource(runtime: Runtime) {
   function item(org: string, project: string, planId: string) {
     return `${root(org, project)}/${encodeURIComponent(planId)}`
   }
+  function phaseItem(
+    org: string,
+    project: string,
+    planId: string,
+    phaseId: string
+  ) {
+    return `${item(org, project, planId)}/phases/${encodeURIComponent(phaseId)}`
+  }
+  const phases = {
+    list(
+      org: string,
+      project: string,
+      planId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, planId)}/phases`,
+          signal: options.signal,
+        },
+        planPhaseListSchema
+      )
+    },
+    create(
+      org: string,
+      project: string,
+      planId: string,
+      input: CreatePlanPhaseInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, planId)}/phases`,
+          body: input,
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    retrieve(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: phaseItem(org, project, planId, phaseId),
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    update(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      input: UpdatePlanPhaseInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: phaseItem(org, project, planId, phaseId),
+          body: input,
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    /** Replaces the phase's Issue links with exactly `issueIds`. */
+    setIssues(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      issueIds: string[],
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${phaseItem(org, project, planId, phaseId)}/issues`,
+          body: { issueIds },
+          signal: options.signal,
+        },
+        planPhaseSchema
+      )
+    },
+    addNote(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      input: CreatePhaseNoteInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${phaseItem(org, project, planId, phaseId)}/notes`,
+          body: input,
+          signal: options.signal,
+        },
+        phaseNoteSchema
+      )
+    },
+    /** Computed on demand from stored records; never persisted. */
+    docsDraft(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${phaseItem(org, project, planId, phaseId)}/docs-draft`,
+          signal: options.signal,
+        },
+        phaseDocsDraftSchema
+      )
+    },
+    /** Newest first. */
+    listNotes(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      query: { limit?: number } & RequestOptions = {}
+    ) {
+      const suffix = query.limit ? `?limit=${query.limit}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${phaseItem(org, project, planId, phaseId)}/notes${suffix}`,
+          signal: query.signal,
+        },
+        phaseNoteListSchema
+      )
+    },
+  }
   return {
+    phases,
+    describeExhibits(
+      org: string,
+      project: string,
+      ids: string[],
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org, project)}/-/exhibits/describe`,
+          body: { ids },
+          signal: options.signal,
+        },
+        z.object({
+          exhibits: z.array(
+            z.object({
+              id: z.string(),
+              version: z.number(),
+              carrier: z.enum(['block', 'exhibit']),
+              summary: z.string(),
+              whenToUse: z.string(),
+              whenNotToUse: z.string(),
+              jsonSchema: z.unknown(),
+              examples: z.array(z.unknown()),
+            })
+          ),
+          missing: z.array(z.string()),
+        })
+      )
+    },
     supersede(
       org: string,
       project: string,
@@ -123,10 +335,10 @@ export function createPlansResource(runtime: Runtime) {
         planSchema
       )
     },
-    create(
+    create<T extends CreatePlanInput>(
       org: string,
       project: string,
-      input: CreatePlanInput,
+      input: T,
       options: RequestOptions = {}
     ) {
       return request(
@@ -137,14 +349,16 @@ export function createPlansResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        planSchema
+        (input.dryRun ? planDryRunSchema : planSchema) as unknown as z.ZodType<
+          T extends { dryRun: true } ? PlanDryRun : Plan
+        >
       )
     },
-    update(
+    update<T extends UpdatePlanInput>(
       org: string,
       project: string,
       planId: string,
-      input: UpdatePlanInput,
+      input: T,
       options: RequestOptions = {}
     ) {
       return request(
@@ -155,7 +369,9 @@ export function createPlansResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        planSchema
+        (input.dryRun ? planDryRunSchema : planSchema) as unknown as z.ZodType<
+          T extends { dryRun: true } ? PlanDryRun : Plan
+        >
       )
     },
     linksUpdate(
@@ -240,6 +456,118 @@ export function createPlansResource(runtime: Runtime) {
         },
         planPageSummaryListSchema
       )
+    },
+    createFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      input: PlanFeedbackCreateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, planId)}/feedback`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    listFeedback(
+      org: string,
+      project: string,
+      planId: string,
+      query: PlanFeedbackQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.revisionId) search.set('revisionId', query.revisionId)
+      const suffix = search.size > 0 ? `?${search}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, planId)}/feedback${suffix}`,
+          signal: query.signal,
+        },
+        planFeedbackListSchema
+      )
+    },
+    resolveFeedback(
+      org: string,
+      project: string,
+      feedbackId: string,
+      input: PlanFeedbackResolveInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+          body: input,
+          signal: options.signal,
+        },
+        planFeedbackSchema
+      )
+    },
+    feedback: {
+      create(
+        org: string,
+        project: string,
+        planId: string,
+        input: PlanFeedbackCreateInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${item(org, project, planId)}/feedback`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
+      list(
+        org: string,
+        project: string,
+        planId: string,
+        query: PlanFeedbackQuery & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.revisionId) search.set('revisionId', query.revisionId)
+        const suffix = search.size > 0 ? `?${search}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${item(org, project, planId)}/feedback${suffix}`,
+            signal: query.signal,
+          },
+          planFeedbackListSchema
+        )
+      },
+      resolve(
+        org: string,
+        project: string,
+        feedbackId: string,
+        input: PlanFeedbackResolveInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${root(org, project)}/feedback/${encodeURIComponent(feedbackId)}/resolve`,
+            body: input,
+            signal: options.signal,
+          },
+          planFeedbackSchema
+        )
+      },
     },
   }
 }

@@ -1,8 +1,10 @@
+import { PROJECTS_PERMISSION_CATALOG } from '../../../product/permissions.js'
+import { definePermissionModules as modules } from '../../../permission-catalog.js'
+import type { PermissionModuleDraft } from '../../../types/product.js'
 import {
   COMMERCE_MODULES,
   EVENTS_MODULE_REGISTRY,
   FINANCE_MODULES,
-  PROJECTS_MODULES,
 } from '../modules.js'
 import { defineAppPermissionCatalog } from './index.js'
 import type { AppPermission, AppPermissionCatalog } from './types.js'
@@ -20,63 +22,33 @@ import type { AppPermission, AppPermissionCatalog } from './types.js'
  * contract + data migration that updates stored roles and assignments.
  */
 
-type ModuleDraft = {
-  key: string
-  label: string
-  actions: readonly string[]
-}
-
 /**
  * Positions are assigned from declaration order, so the order a catalog is
  * written in is the order a permission matrix renders in. Without them every
  * module and permission defaults to position 0 and sorts alphabetically.
  */
-function modules(drafts: readonly ModuleDraft[]) {
-  return drafts.map((draft, moduleIndex) => ({
-    key: draft.key,
-    label: draft.label,
-    position: moduleIndex,
-    permissions: draft.actions.map((action, actionIndex) => ({
-      action,
-      label: `${titleCase(action)} ${draft.label}`,
-      isDangerous:
-        action === 'delete' ||
-        action === 'danger-zone' ||
-        action === 'claim-ownership',
-      position: actionIndex,
-    })),
-  }))
-}
-
 const CRUD = ['view', 'create', 'edit', 'delete'] as const
 
 function crud(
   key: string,
   label: string,
   extra: readonly string[] = []
-): ModuleDraft {
+): PermissionModuleDraft {
   return { key, label, actions: [...CRUD, ...extra] }
 }
 
 function crudModule(
   definition: { key: string; label: string },
   extra: readonly string[] = []
-): ModuleDraft {
+): PermissionModuleDraft {
   return crud(definition.key, definition.label, extra)
 }
 
 function moduleActions(
   definition: { key: string; label: string },
   actions: readonly string[]
-): ModuleDraft {
+): PermissionModuleDraft {
   return { key: definition.key, label: definition.label, actions }
-}
-
-function titleCase(value: string): string {
-  return value
-    .split(/[-_]/)
-    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
-    .join(' ')
 }
 
 function withConsoleKey(permission: AppPermission): AppPermission {
@@ -235,36 +207,11 @@ export const eventsPermissionCatalog: AppPermissionCatalog =
     ]),
   })
 
-export const projectsPermissionCatalog: AppPermissionCatalog =
-  defineAppPermissionCatalog({
-    app: '876-projects',
-    modules: modules([
-      { key: 'dashboard', label: 'Dashboard', actions: ['view'] },
-      crudModule(PROJECTS_MODULES.projects, ['archive']),
-      crudModule(PROJECTS_MODULES.issues),
-      moduleActions(PROJECTS_MODULES.delivery, [
-        'view',
-        'transcripts',
-        'download-archives',
-        'manage',
-        'execute',
-        'verify',
-      ]),
-      crud('comments', 'Comments'),
-      crud('labels', 'Labels'),
-      crud('members', 'Members'),
-      moduleActions(PROJECTS_MODULES.teams, [
-        'view',
-        'create',
-        'edit',
-        'claim-ownership',
-        'manage-hierarchy',
-      ]),
-      moduleActions(PROJECTS_MODULES.reports, ['view']),
-      { key: 'docs', label: 'Docs', actions: ['maintain'] },
-      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
-    ]),
-  })
+/** Hosted identity projection; vocabulary is owned by the product. */
+export const projectsPermissionCatalog: AppPermissionCatalog = {
+  app: '876-projects',
+  ...PROJECTS_PERMISSION_CATALOG,
+}
 
 export const timePermissionCatalog: AppPermissionCatalog =
   defineAppPermissionCatalog({
