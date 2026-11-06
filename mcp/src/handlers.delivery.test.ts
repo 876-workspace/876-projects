@@ -39,6 +39,7 @@ import {
   handleAiCatalogRuntimeOptionsGet,
   handleBriefContext,
   handleBriefsCreate,
+  handleBriefsUpdate,
   handleDelegationTokenCreate,
   handleRunContext,
   handleDecisionsCreate,
@@ -599,6 +600,43 @@ describe('delivery handlers', () => {
       bodyMarkdown: 'Write the Prisma schema.',
     })
     expect(textOf(result)).toContain('schema-brief')
+  })
+
+  it('briefs_create and briefs_update show scope overlap warnings', async () => {
+    const withWarnings = {
+      ...mockBrief,
+      warnings: [
+        {
+          briefId: 'impbrf_9',
+          briefKey: 'other',
+          title: 'Other brief',
+          phaseNumber: 2,
+          paths: ['apps/api/src/a.ts'],
+        },
+      ],
+    }
+    vi.spyOn(client.delivery.briefs, 'create').mockResolvedValueOnce({
+      data: withWarnings,
+      error: null,
+    })
+    vi.spyOn(client.delivery.briefs, 'update').mockResolvedValueOnce({
+      data: withWarnings,
+      error: null,
+    })
+    const created = await handleBriefsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'schema-brief',
+      title: 'Schema brief',
+      bodyMarkdown: 'Write it.',
+    })
+    expect(textOf(created)).toContain(
+      "Warning: scope overlaps Phase 2 brief 'Other brief' on apps/api/src/a.ts"
+    )
+    const updated = await handleBriefsUpdate(client, config, {
+      brief: 'impbrf_1',
+      title: 'Renamed',
+    })
+    expect(textOf(updated)).toContain('Warning: scope overlaps')
   })
 
   it('briefs_create passes objective through to the delivery client', async () => {

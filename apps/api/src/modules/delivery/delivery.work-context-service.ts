@@ -20,6 +20,13 @@ import {
   type CompactPhaseNote,
 } from './delivery.phase-context.js'
 import { selectCurrentBrief } from './delivery.phase-service.js'
+import * as repository from './delivery.repository.js'
+import {
+  buildScopeOverlapWarnings,
+  collectLineageIds,
+  isActiveBrief,
+  type ScopeOverlapWarning,
+} from './delivery.scope-overlap.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import * as takeover from './delivery.takeover-repository.js'
 
@@ -64,6 +71,8 @@ export type WorkContextPhase = {
   } | null
   latestNote: CompactPhaseNote | null
   sessions: WorkContextSession[]
+  /** Active briefs in the project whose scope overlaps the current brief. */
+  overlaps: ScopeOverlapWarning[]
 }
 
 export type WorkContextPayload = {
@@ -138,6 +147,10 @@ function formatWorkContext(payload: Omit<WorkContextPayload, 'markdown'>) {
         ? `Latest note [${phase.latestNote.kind}]: ${phase.latestNote.bodyMarkdown.replace(/\s+/g, ' ')}`
         : 'Latest note: none'
     )
+    for (const overlap of phase.overlaps)
+      lines.push(
+        `Scope overlaps ${overlap.phaseNumber ? `Phase ${overlap.phaseNumber} ` : ''}brief '${overlap.title}' on ${overlap.paths.join(', ')}`
+      )
     for (const session of phase.sessions)
       lines.push(
         `- session ${session.executionId} ${session.title ?? ''} (${session.harness ?? 'unknown'}) ${session.status}`
@@ -216,6 +229,28 @@ export async function getWorkContext(
       ),
     ])
   const noteByPhase = new Map(notes.map((entry) => [entry.id, entry.rows[0]]))
+  const [activeBriefs, lineageEdges] = await Promise.all([
+    repository
+      .listActiveProjectBriefs(tenantId, plan.projectId)
+      .catch(() => []),
+    repository
+      .listProjectBriefLineage(tenantId, plan.projectId)
+      .catch(() => []),
+  ])
+  const overlapsFor = (briefId: string | undefined): ScopeOverlapWarning[] => {
+    const own = activeBriefs.find((brief) => brief.id === briefId)
+    if (!own || !isActiveBrief(own)) return []
+    const lineage = collectLineageIds(lineageEdges, [own.id])
+    return buildScopeOverlapWarnings(
+      own,
+      activeBriefs
+        .filter((brief) => !lineage.has(brief.id))
+        .map((brief) => ({
+          ...brief,
+          phaseNumber: brief.phase?.number ?? null,
+        }))
+    )
+  }
 
   const payload: Omit<WorkContextPayload, 'markdown'> = {
     object: 'projects.work-context',
@@ -248,6 +283,7 @@ export async function getWorkContext(
             }
           : null,
         latestNote: latest ? compactNote(latest) : null,
+        overlaps: overlapsFor(current?.id),
         sessions: executions
           .filter((row) => row.brief?.phaseId === phase.id)
           .slice(0, SESSIONS_PER_PHASE)
