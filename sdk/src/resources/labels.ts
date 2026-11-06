@@ -7,6 +7,7 @@ import {
   type CreateLabelInput,
   type RequestOptions,
   type UpdateLabelInput,
+  type UpdateLabelOptions,
 } from '../types.js'
 
 function root(organizationId: string) {
@@ -61,13 +62,15 @@ export function createLabelsResource(runtime: Runtime) {
       organizationId: string,
       labelId: string,
       input: UpdateLabelInput,
-      options: RequestOptions = {}
+      options: UpdateLabelOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'PATCH',
-          path: `${root(organizationId)}/${encodeURIComponent(labelId)}`,
+          path: `${root(organizationId)}/${encodeURIComponent(labelId)}${
+            options.resolve ? `?resolve=${options.resolve}` : ''
+          }`,
           body: input,
           signal: options.signal,
         },

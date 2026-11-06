@@ -2,6 +2,12 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as tenants from '../tenants/index.js'
+import {
+  countAppliedSubjects,
+  hasChildren,
+  moveIntoGroup,
+  validateGroupParent,
+} from './label-groups.js'
 import * as repository from './labels.repository.js'
 import type { CreateLabelBody, UpdateLabelBody } from './labels.schemas.js'
 import {
@@ -85,6 +91,19 @@ export async function create(
     return { data: null, error: getError('projects/label-name-taken') }
   }
 
+  const parentId = body.parentId ?? null
+  if (parentId !== null) {
+    if (body.isGroup)
+      return {
+        data: null,
+        error: getError('projects/label-group-invalid', {
+          description: 'A label group cannot have a parent.',
+        }),
+      }
+    const parent = await validateGroupParent(tenant.id, null, parentId)
+    if (parent.error !== null) return { data: null, error: parent.error }
+  }
+
   const now = toDbUnixSeconds(nowUnixSeconds())
   const created = await repository.create({
     id: generateId('label'),
@@ -92,6 +111,8 @@ export async function create(
     name: body.name,
     color: body.color ?? DEFAULT_LABEL_COLOR,
     description: body.description ?? null,
+    parentId,
+    isGroup: body.isGroup ?? false,
     createdAt: now,
     updatedAt: now,
   })
@@ -124,7 +145,8 @@ export async function retrieve(
 export async function update(
   organizationId: string,
   labelId: string,
-  body: UpdateLabelBody
+  body: UpdateLabelBody,
+  resolve?: 'keep-latest'
 ): Promise<ServiceResult<SerializedLabel>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -150,6 +172,46 @@ export async function update(
   if (body.color !== undefined) updateParams.color = body.color
   if (body.description !== undefined)
     updateParams.description = body.description
+
+  const groupError = (description: string) => ({
+    data: null,
+    error: getError('projects/label-group-invalid', { description }),
+  })
+  const nextParentId =
+    body.parentId !== undefined ? body.parentId : (existing.parentId ?? null)
+  const nextIsGroup = body.isGroup ?? existing.isGroup ?? false
+  if (nextIsGroup && nextParentId !== null)
+    return groupError('A label group cannot have a parent.')
+  if (body.isGroup === true && !existing.isGroup) {
+    if ((await countAppliedSubjects(tenant.id, labelId)) > 0)
+      return groupError(
+        'Remove this label from items before making it a group.'
+      )
+  }
+  if (body.isGroup === false && existing.isGroup) {
+    if (await hasChildren(tenant.id, labelId))
+      return groupError('Move or delete the group children first.')
+  }
+  if (body.isGroup !== undefined) updateParams.isGroup = body.isGroup
+  if (body.parentId !== undefined) updateParams.parentId = body.parentId
+
+  if (
+    nextParentId !== null &&
+    body.parentId !== undefined &&
+    nextParentId !== (existing.parentId ?? null)
+  ) {
+    const parent = await validateGroupParent(tenant.id, labelId, nextParentId)
+    if (parent.error !== null) return { data: null, error: parent.error }
+    const moved = await moveIntoGroup(
+      tenant.id,
+      labelId,
+      nextParentId,
+      updateParams,
+      resolve
+    )
+    if (moved.error !== null) return { data: null, error: moved.error }
+    return { data: serializeLabel(moved.data), error: null }
+  }
 
   const updated = await repository.update(tenant.id, labelId, updateParams)
   return {

@@ -40,6 +40,8 @@ export async function create(params: {
   name: string
   color: string
   description?: string | null
+  parentId?: string | null
+  isGroup?: boolean
   createdAt: bigint
   updatedAt: bigint
 }): Promise<LabelRow> {
@@ -57,6 +59,8 @@ export async function update(
     name?: string
     color?: string
     description?: string | null
+    parentId?: string | null
+    isGroup?: boolean
     updatedAt: bigint
   }
 ): Promise<LabelRow> {

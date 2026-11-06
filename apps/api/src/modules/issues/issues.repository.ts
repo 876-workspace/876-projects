@@ -1,3 +1,4 @@
+import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
@@ -313,9 +314,7 @@ export function buildWhereClause(
 
   if (options.label && options.label.length > 0) {
     const labelOrConditions = options.label.map((term) =>
-      term.startsWith('lbl_')
-        ? { labelId: term }
-        : { label: { name: { equals: term, mode: 'insensitive' } } }
+      issueLabelTermWhere(term)
     )
     andConditions.push({
       labels: {
@@ -1058,5 +1057,33 @@ export function listEventsSince(
       actorType: { not: 'integration' },
     },
     orderBy: { createdAt: 'desc' },
+  })
+}
+
+/** Drop losing labels from an Issue for label-group keep-latest resolution. */
+export async function removeLabelsForGroupKeepLatest(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    issueId: string
+    labelIds: string[]
+    createdAt: bigint
+  }
+): Promise<void> {
+  await tx.issueLabel.deleteMany({
+    where: { issueId: input.issueId, labelId: { in: input.labelIds } },
+  })
+  await tx.issueEvent.createMany({
+    data: input.labelIds.map((id) => ({
+      id: generateId('issueEvent'),
+      tenantId: input.tenantId,
+      issueId: input.issueId,
+      actorType: 'system',
+      type: 'unlabeled',
+      fromValue: id,
+      toValue: null,
+      metadata: { reason: 'label-group-keep-latest' },
+      createdAt: input.createdAt,
+    })),
   })
 }

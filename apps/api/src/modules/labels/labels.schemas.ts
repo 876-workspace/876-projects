@@ -13,6 +13,12 @@ export const createLabelBodySchema = z.strictObject({
   name: z.string().trim().min(1).max(60),
   color: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
+  parentId: z.string().trim().min(1).nullable().optional(),
+  isGroup: z.boolean().optional(),
+})
+
+export const labelMoveQuerySchema = z.strictObject({
+  resolve: z.enum(['keep-latest']).optional(),
 })
 
 export const updateLabelBodySchema = z
@@ -20,6 +26,8 @@ export const updateLabelBodySchema = z
     name: z.string().trim().min(1).max(60).optional(),
     color: z.string().trim().min(1).optional(),
     description: z.string().trim().nullable().optional(),
+    parentId: z.string().trim().min(1).nullable().optional(),
+    isGroup: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided for update',
