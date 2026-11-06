@@ -351,6 +351,10 @@ export const PROJECTS_ERRORS = {
     message: 'The implementation decision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/decision-approval-required': {
+    message: 'This project requires a person to approve decisions.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/execution-required': {
     message: 'This operation requires an identified root Execution.',
     httpStatus: 409 as HttpStatusCode,

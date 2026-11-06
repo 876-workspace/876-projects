@@ -2587,6 +2587,12 @@ export const developmentPolicyUpdateSchema = z
       .enum(['off', 'required'])
       .optional()
       .describe('Human sign-off requirement. Enforcement is future work.'),
+    decisionApproval: z
+      .enum(['agent', 'human'])
+      .optional()
+      .describe(
+        "Who may accept or reject Decisions. 'human' blocks agents from doing so."
+      ),
 
     childResultVisibility: z
       .enum(['status-only', 'summary', 'full-report'])

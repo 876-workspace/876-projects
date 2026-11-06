@@ -4533,6 +4533,29 @@ export const decisionSchema = z.object({
 export type Decision = z.infer<typeof decisionSchema>
 export const decisionListSchema = createListSchema(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
+export const decisionInboxItemSchema = decisionSchema.extend({
+  scope: z.object({
+    kind: z.enum(['plan', 'phase', 'run']),
+    /** Plan title, "Phase N · title", or the Issue key of the Run. */
+    label: z.string(),
+    runId: z.string().nullable(),
+    planId: z.string().nullable(),
+    phaseId: z.string().nullable(),
+  }),
+  author: z.object({
+    kind: z.enum(['execution', 'user']),
+    label: z.string(),
+    executionId: z.string().nullable(),
+    harnessKey: z.string().nullable(),
+  }),
+})
+export type DecisionInboxItem = z.infer<typeof decisionInboxItemSchema>
+export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
+export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
+export type ListProjectDecisionsInput = {
+  /** Defaults to `['proposed']`. */
+  status?: z.infer<typeof decisionStatusSchema>[]
+}
 export type CreateDecisionInput = {
   title: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
@@ -4557,6 +4580,8 @@ export type UpdateDecisionInput = {
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
+  /** Short note from a person accepting or rejecting. */
+  reviewNote?: string
   executionId?: string | null
 }
 
@@ -4952,6 +4977,7 @@ export const developmentTrackingPolicySchema = z.object({
     .enum(['lightweight', 'standard', 'regulated'])
     .default('lightweight'),
   docsSignoffPolicy: z.enum(['off', 'required']).default('off'),
+  decisionApproval: z.enum(['agent', 'human']).default('agent'),
   reconciliationPolicy: z
     .enum(['off', 'recommended', 'required'])
     .default('recommended'),
@@ -4997,6 +5023,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'docsImpactPolicy'
   | 'reconciliationPolicy'
   | 'developmentLinkPolicy'
+  | 'decisionApproval'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
   | 'captureMainAgent'
