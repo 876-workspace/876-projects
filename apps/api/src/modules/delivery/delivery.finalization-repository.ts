@@ -10,6 +10,7 @@ import {
   createIssueTransaction,
   type IssueTransaction,
 } from '../issues/index.js'
+import { docsDebtForRun } from '../docs/index.js'
 import { appendOutboxEvent } from '../automation/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { deliveryEventData } from './delivery.event-repository.js'
@@ -244,9 +245,12 @@ export function withRunCompletionWrite<T>(
                 where: { tenantId, projectId: run.projectId },
               }),
             ])
+          // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
+          const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
           return {
             run: {
               ...run,
+              docsDebt,
             },
             checks,
             criteria,

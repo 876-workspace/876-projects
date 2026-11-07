@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
 import { DOCS_PROJECT_TYPES, DOCS_UNIT_KINDS } from '../docs-templates.js'
 export const docsProjectProfileSchema = z.strictObject({
   containers: z
@@ -48,6 +49,16 @@ export const docsCheckUnitsInputSchema = z.strictObject({
     .array(docsUnitSourceSchema.pick({ path: true, hash: true }))
     .max(200),
   profile: docsProjectProfileSchema.optional(),
+  runId: z.string().min(1).max(200).optional(),
+  noImpact: z
+    .array(
+      z.strictObject({
+        path: z.string().min(1).max(1024),
+        reason: z.string().max(2000),
+      })
+    )
+    .max(200)
+    .optional(),
 })
 export const docsWriteUnitsInputSchema = z
   .strictObject({
@@ -89,6 +100,36 @@ export const docsCheckUnitsResultSchema = z.object({
     })
   ),
   templates: z.partialRecord(z.enum(DOCS_UNIT_KINDS), z.string()),
+  owners: z
+    .array(
+      z.object({
+        path: z.string(),
+        entityKey: z.string(),
+        entityKind: z.string(),
+        entityName: z.string(),
+      })
+    )
+    .default([]),
+  requirements: z
+    .array(
+      z.object({
+        id: z.string(),
+        rule: z.string(),
+        tier: z.enum(DOCS_REQUIREMENT_TIERS),
+        kind: z.enum(DOCS_UNIT_KINDS),
+        label: z.string(),
+        requires: z.string(),
+        paths: z.array(z.string()),
+        suggestedUnitKey: z.string(),
+        entityKey: z.string().nullable(),
+        status: z.enum(['open', 'satisfied', 'no-impact']),
+        reason: z.string().optional(),
+      })
+    )
+    .default([]),
+  rejected: z
+    .array(z.object({ path: z.string(), message: z.string() }))
+    .default([]),
 })
 export const docsWriteUnitsResultSchema = z.object({
   published: z.array(

@@ -221,8 +221,9 @@ export async function getCompactRunContext(
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
+  const docsDebt = await docs.docsDebtForRun(tenant.id, run.projectId, run.id)
   const completionState = {
-    run,
+    run: { ...run, docsDebt },
     steps,
     taskAttempts: requirements.taskAttempts,
     policy: requirements.policy,
@@ -419,7 +420,8 @@ export async function getRunContext(
   ])
 
   const serializedSteps = steps.map(serializeRunStep)
-  const runWithDocsDebt = run
+  const docsDebt = await docs.docsDebtForRun(tenant.id, run.projectId, run.id)
+  const runWithDocsDebt = { ...run, docsDebt }
   // Tracking v2: completion gating uses hard blockers only.
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;

@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
   developmentLinks: { list: vi.fn() },
   docs: {
-    getRunDocsDebt: vi.fn(async () => ({
+    docsDebtForRun: vi.fn(async () => ({
       blocked: 0,
       oldestBlockedAt: null,
       tier1Unresolved: [],
