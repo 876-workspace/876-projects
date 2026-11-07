@@ -3,6 +3,7 @@ Use the injected session id and do not call session_start again; without one, st
 Record each fact once, in the place it belongs. Issue comments are for people: questions, decisions that need discussion, replies. Do not post status, summaries or "merged" notes there; PR, branch and state go in development links and Run fields. Never create an issue for a report.
 Finish with session_end. When a report is required, list each check as command, result, and observed, not-run or could-not-run-here. Never claim a check you did not observe.
 Delegated workers edit and report. The orchestrator owns commits, branches, pushes and merges, and reviews the diff before accepting.
+Discover rules and skills with guidance_resolve (mode catalog, paths you touch), then read one with guidance_get.
 Docs are part of the work: before session_end, run docs_check on your changed paths and resolve each requirement with docs_write or a specific no-impact reason. Missing pages count as impact. Guides: guidance_get("projects/progressive-docs"), guidance_get("projects/workflows").`
 
 export const WORKER_INSTRUCTIONS = `876 Projects is optional guidance. The user's own instructions and your brief win; these defaults apply only when they say nothing.
