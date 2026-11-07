@@ -20,10 +20,16 @@ import {
   DocsDetail,
   DocsEntityRelations,
   DocsNavData,
+  DocsPageAside,
   DocsPrevNext,
   DocsToc,
+  docsCodeExamples,
 } from '@/features/docs/components/docs-data'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import {
+  loadDocsUnitMetaByKey,
+  resolveUnitMeta,
+} from '@/features/docs/docs-unit-data'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
@@ -68,6 +74,11 @@ export default async function DocsPageDetailPage({
       </div>
     )
   const detail = result.data
+  const unit = resolveUnitMeta(
+    detail.page,
+    await loadDocsUnitMetaByKey(orgId, projectId)
+  )
+  const examples = docsCodeExamples(detail, unit)
   return (
     <div className="projects-page">
       <ProjectBreadcrumb projectId={projectId} />
@@ -110,9 +121,14 @@ export default async function DocsPageDetailPage({
           </Suspense>
         }
         toc={<DocsToc detail={detail} />}
+        aside={
+          examples.length > 0 ? (
+            <DocsPageAside examples={examples} />
+          ) : undefined
+        }
       >
         <DocsMobileSections detail={detail} />
-        <DocsDetail detail={detail} />
+        <DocsDetail detail={detail} unit={unit} />
         <div className="mt-6">
           <Suspense fallback={null}>
             <DocsPageProvenanceData

@@ -1,13 +1,29 @@
 import Link from 'next/link'
-import { Markdown } from '@/components/ui/components/markdown'
 import type { DocsNavPage, DocsPageDetail } from '@876/projects/contracts'
-import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree.js'
+import {
+  loadDocsNavEntities,
+  loadDocsUnitMetaByKey,
+  resolveUnitMeta,
+} from '../docs-unit-data.js'
+import {
+  codeExamplesFromFields,
+  groupUnitPagesForNav,
+  inferUnitKind,
+  parseFieldsMarkdown,
+  type DocsCodeExample,
+  type DocsUnitMeta,
+  type DocsUnitNavPage,
+} from '../docs-units.js'
+import { DocsCodePanel } from './docs-code-panel.js'
+import { DocsUnitNav } from './docs-unit-nav.js'
+import { DocsFields } from './docs-fields.js'
+import { DocsSectionBody } from './docs-section-body.js'
 import { DocsReference } from './docs-reference.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { docsPublicationLabel } from '@876/projects/docs-publication'
@@ -166,7 +182,11 @@ export async function DocsNavData({
   base: string
   activeId?: string
 }) {
-  const result = await projects.docs.pages(orgId, projectId)
+  const [result, unitMeta, entities] = await Promise.all([
+    projects.docs.pages(orgId, projectId),
+    loadDocsUnitMetaByKey(orgId, projectId),
+    loadDocsNavEntities(orgId, projectId),
+  ])
   if (result.error)
     return (
       <ProjectsNotice
@@ -176,10 +196,17 @@ export async function DocsNavData({
     )
   // The stable authored home is rendered at /docs, not as a second article
   // in the navigation tree. Its concept categories remain top-level here.
-  const tree = buildDocsTree(
-    result.data.filter((page) => page.key !== 'docs-home')
-  )
-  if (tree.length === 0)
+  const navPages = result.data.filter((page) => page.key !== 'docs-home')
+  const unitPages: DocsUnitNavPage[] = []
+  const handWritten = navPages.filter((page) => {
+    const unit = resolveUnitMeta(page, unitMeta)
+    if (!unit) return true
+    unitPages.push({ ...page, unit })
+    return false
+  })
+  const groups = groupUnitPagesForNav(unitPages, entities)
+  const tree = buildDocsTree(handWritten)
+  if (tree.length === 0 && groups.length === 0)
     return (
       <p className="text-fg-muted text-small px-2 py-1">No Docs pages yet.</p>
     )
@@ -231,7 +258,10 @@ export async function DocsNavData({
   )
   return (
     <nav aria-label="Docs pages" className="min-w-0">
-      {renderNodes(tree)}
+      {tree.length > 0 ? renderNodes(tree) : null}
+      {groups.length > 0 ? (
+        <DocsUnitNav groups={groups} base={base} activeId={activeId} />
+      ) : null}
     </nav>
   )
 }
@@ -269,7 +299,92 @@ function readerStabilityLine(detail: DocsPageDetail): string | null {
     .join(' · ')
 }
 
-export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
+type FieldsView = {
+  fields: Record<string, unknown>
+  kind: DocsUnitMeta['kind']
+}
+
+function fieldsViewOf(
+  detail: DocsPageDetail,
+  unit: DocsUnitMeta | null | undefined
+): FieldsView | null {
+  const section = detail.sections.find((entry) => entry.key === 'fields')
+  if (!section?.bodyMarkdown) return null
+  const parsed = parseFieldsMarkdown(section.bodyMarkdown)
+  if (!parsed.ok) return null
+  return {
+    fields: parsed.fields,
+    kind: unit?.kind ?? inferUnitKind(parsed.fields),
+  }
+}
+
+/** Examples for the right-hand code panel (sdk-method and endpoint pages). */
+export function docsCodeExamples(
+  detail: DocsPageDetail,
+  unit: DocsUnitMeta | null | undefined
+): DocsCodeExample[] {
+  const view = fieldsViewOf(detail, unit)
+  return view ? codeExamplesFromFields(view.kind, view.fields) : []
+}
+
+export function DocsPageAside({ examples }: { examples: DocsCodeExample[] }) {
+  return <DocsCodePanel examples={examples} />
+}
+
+function DocsUnitStatus({
+  unit,
+  sources,
+}: {
+  unit: DocsUnitMeta | null | undefined
+  sources: readonly string[]
+}) {
+  if (unit?.status === 'stub')
+    return (
+      <div className="mt-3">
+        <ProjectsNotice
+          tone="info"
+          title="Not yet documented"
+          description="This page fills in as agents change this code."
+        >
+          {sources.length > 0 ? (
+            <ul className="text-fg-muted text-caption mt-1 font-mono">
+              {sources.map((source) => (
+                <li key={source}>{source}</li>
+              ))}
+            </ul>
+          ) : null}
+        </ProjectsNotice>
+      </div>
+    )
+  if (unit?.status === 'draft')
+    return (
+      <span
+        title="Verified when the change merges"
+        className="bg-info-soft text-fg text-caption mt-2 inline-block rounded-full px-2 py-0.5 font-medium"
+      >
+        Draft
+      </span>
+    )
+  if (unit?.status === 'stale')
+    return (
+      <span className="bg-warn-soft text-fg text-caption mt-2 inline-block rounded-full px-2 py-0.5 font-medium">
+        Out of date
+      </span>
+    )
+  return null
+}
+
+export function DocsDetail({
+  detail,
+  unit,
+}: {
+  detail: DocsPageDetail
+  unit?: DocsUnitMeta | null
+}) {
+  const fieldsView = fieldsViewOf(detail, unit)
+  const examples = fieldsView
+    ? codeExamplesFromFields(fieldsView.kind, fieldsView.fields)
+    : []
   const stability = readerStabilityLine(detail)
   const verifiedAt = Math.max(
     0,
@@ -296,6 +411,10 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
         {stability ? (
           <p className="text-fg-muted text-small">{stability}</p>
         ) : null}
+        <DocsUnitStatus
+          unit={unit}
+          sources={detail.page.sourceReferences ?? []}
+        />
         <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
           {detail.page.title}
         </h1>
@@ -332,11 +451,22 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
                   'api/errors'
                 )}
               />
+            ) : section.key === 'fields' && fieldsView ? (
+              <>
+                <DocsFields
+                  fields={fieldsView.fields}
+                  kind={fieldsView.kind}
+                  omit={examples.length > 0 ? ['examples', 'example'] : []}
+                />
+                {examples.length > 0 ? (
+                  <div className="mt-4 xl:hidden">
+                    <DocsCodePanel examples={examples} />
+                  </div>
+                ) : null}
+              </>
             ) : section.bodyMarkdown ? (
               <div className="mt-3">
-                <Markdown
-                  content={normalizeDocumentNewlines(section.bodyMarkdown)}
-                />
+                <DocsSectionBody markdown={section.bodyMarkdown} />
               </div>
             ) : null}
           </section>
