@@ -15,7 +15,7 @@ export const runtime = 'nodejs'
  * resolved server-side from the Project lead Team, returning that Team's
  * effective states.
  */
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
     module: 'issues',
     permission: 'issues.create',
@@ -24,7 +24,7 @@ export async function GET(request?: Request) {
 
   let projectId: string | undefined
   let teamId: string | undefined
-  if (request?.url) {
+  if (request.url) {
     try {
       const url = new URL(request.url)
       projectId = url.searchParams.get('projectId')?.trim() || undefined
