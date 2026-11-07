@@ -27,7 +27,9 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   external: ['@prisma/client', '.prisma/client'],
-  noExternal: ['@876/projects', 'server-only'],
+  // Dependencies declared only by the API are not resolvable from the
+  // Netlify function directory, so they ship inside dist.
+  noExternal: ['@876/projects', 'server-only', 'express-rate-limit', 'graphql'],
   esbuildPlugins: [hostedComposeSubstitution],
   esbuildOptions(options) {
     options.conditions = [
